@@ -45,7 +45,7 @@ const PDF_BLEND: Record<BlendMode, string> = {
 };
 
 function hexToRgb01(hex: string): [number, number, number] {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})/i.exec(hex.trim());
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
   if (!m) return [0, 0, 0];
   const r = m[1];
   if (r.length === 3) return [parseInt(r[0] + r[0], 16) / 255, parseInt(r[1] + r[1], 16) / 255, parseInt(r[2] + r[2], 16) / 255];

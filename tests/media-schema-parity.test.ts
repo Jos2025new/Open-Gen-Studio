@@ -20,10 +20,10 @@ async function sha256(value: unknown): Promise<string> {
 }
 
 // Recorded before Part 5 replaced literal media enums with MEDIA_KINDS-derived tuples;
-// `commands` updated after task/brand-easy added library.item.auto_link.
+// updated after task/brand-easy (`library.item.auto_link`) and task/color-profesional (color/proof/develop/pdfx4 commands).
 const BEFORE_HASHES = {
-  tools: '1e2b5d023641bd0576dd81ef88b5adba8c9f811dda61cfe83e600acf81447da7',
-  commands: 'de36443ac706e0378e423b7b60d2d220b84b027e0e76413b5f69814a60d5908b',
+  tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
+  commands: '9c8d778c824ea10b9aeb78c8e7dc02f0e4cb947b44b0d7b3f54772ec121af1f8',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };

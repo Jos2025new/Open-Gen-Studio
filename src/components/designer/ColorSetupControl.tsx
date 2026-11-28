@@ -176,7 +176,7 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
           />
           {color.precision !== '8-bit' && (
             <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
-              Stored as {color.precision}; canvas composition currently renders in 8-bit sRGB until high-precision pipeline lands.
+              Stored as {color.precision}; rendered through the active linear high-precision compositor.
             </span>
           )}
         </div>

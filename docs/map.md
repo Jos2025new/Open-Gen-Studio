@@ -28,7 +28,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 74 | 5 |
 | [id.ts](../src/lib/id.ts) | 68 | 0 |
 | [media.ts](../src/lib/media.ts) | 62 | 88 |
-| [doc.ts](../src/engine/design/doc.ts) | 61 | 104 |
+| [doc.ts](../src/engine/design/doc.ts) | 61 | 105 |
 | [catalog.ts](../src/engine/catalog.ts) | 57 | 34 |
 | [ops.ts](../src/engine/ops.ts) | 57 | 22 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 54 | 25 |
@@ -59,9 +59,9 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/ui` | 26 | 29 |
 | `src/engine` | 111 | 516 |
 | `src/engine/agent` | 71 | 187 |
-| `src/engine/color` | 22 | 13 |
+| `src/engine/color` | 22 | 14 |
 | `src/engine/commands` | 7 | 64 |
-| `src/engine/design` | 180 | 264 |
+| `src/engine/design` | 180 | 265 |
 | `src/engine/flow` | 24 | 123 |
 | `src/engine/fx` | 8 | 11 |
 | `src/engine/gpu` | 6 | 1 |

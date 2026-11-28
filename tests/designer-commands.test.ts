@@ -41,6 +41,17 @@ beforeEach(() => {
   actions.addDoc(sid, doc);
 });
 
+const COLOR_COMMANDS = [
+  'designer.color.inspect', 'designer.color.setup', 'designer.color.assign', 'designer.color.convert',
+  'designer.color.profiles', 'designer.color.profile_register',
+  'designer.object.list', 'designer.paint.inspect', 'designer.paint.set',
+  'designer.view.proof_get', 'designer.view.proof_set',
+  'designer.compositor.info',
+  'designer.develop.import_raw', 'designer.develop.inspect', 'designer.develop.set',
+  'designer.export.pdfx4', 'designer.doc.export_artifact',
+];
+const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.color.profile_register', 'designer.compositor.info']);
+
 describe('the Designer actions as commands', () => {
   it('every exported action is a command or says why it is not', () => {
     const exported = new Set(Array.from(readFileSync('src/engine/design/actions.ts', 'utf8').matchAll(/^export (?:async )?function (\w+)/gm), (m) => m[1]));
@@ -48,15 +59,16 @@ describe('the Designer actions as commands', () => {
     const ids = new Set(Object.values(DESIGNER_ACTIONS).filter((to) => !to.startsWith('- ')));
     for (const id of ids) expect(command(id), id).toBeDefined();
     const designer = allCommands().filter((c) => c.id.startsWith('designer.')).map((c) => c.id);
-    expect(designer.sort()).toEqual([...ids, ...Object.values(FX_DO), ...GROUP_COMMANDS].sort());
-    expect(designer).toHaveLength(40);
+    expect(designer.sort()).toEqual([...ids, ...Object.values(FX_DO), ...GROUP_COMMANDS, ...COLOR_COMMANDS].sort());
+    expect(designer).toHaveLength(57);
   });
 
   it('are found by the automatic index, each with a target, a schema and a one-line signature', () => {
     expect(collected.loaded.map((l) => l.file)).toEqual(expect.arrayContaining(['/src/engine/design/commands.ts', '/src/engine/design/layer.commands.ts']));
     expect(collected.skipped).toEqual([]);
     for (const spec of allCommands().filter((c) => c.id.startsWith('designer.'))) {
-      expect(spec.needs, spec.id).toContain('session');
+      if (GLOBAL_DESIGNER_COMMANDS.has(spec.id)) expect(spec.needs, spec.id).toEqual([]);
+      else expect(spec.needs, spec.id).toContain('session');
       expect(argsSchema(spec), spec.id).toMatchObject({ type: 'object', additionalProperties: false });
     }
     expect(signature(command('designer.layer.set')!)).toMatch(/^\{layer: string, name\?: string, visible\?: boolean, locked\?: boolean, opacity\?: number 0\.\.1, blend\?: "normal"\|/);
@@ -172,7 +184,7 @@ describe('the agent: find_commands and run_commands', () => {
     const all = findCommandsTool(sid, { area: 'designer' });
     const lines = all.text.split('\n');
     expect(lines[0]).toBe(`Commands run as the user's own actions in this session. Document on screen: ${doc.id} "Page", 800x600.`);
-    expect(lines).toHaveLength(41);
+    expect(lines).toHaveLength(58);
     expect(lines).toContain('designer.layer.move {layer: string, dir: 1|-1} — One place up (1) or down (-1) in the stack.');
     expect(lines.find((l) => l.startsWith('designer.doc.undo'))).toBe('designer.doc.undo {} — Takes back the last change of the document. [not now: Nothing to undo.]');
     expect(findCommandsTool(sid, { text: 'opacity' }).text.split('\n')).toHaveLength(2);

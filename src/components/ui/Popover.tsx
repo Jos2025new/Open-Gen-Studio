@@ -140,16 +140,17 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (stack[stack.length - 1]?.id !== id) return;
-      e.stopPropagation();
+      e.preventDefault();
+      e.stopImmediatePropagation();
       onCloseRef.current();
       anchor.current?.focus();
     };
     document.addEventListener('pointerdown', onPointer, true);
-    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, true);
     return () => {
       anchorEl?.removeAttribute('data-popover-open');
       document.removeEventListener('pointerdown', onPointer, true);
-      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keydown', onKey, true);
       const i = stack.findIndex((s) => s.id === id);
       if (i >= 0) stack.splice(i, 1);
     };

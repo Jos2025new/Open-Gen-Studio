@@ -70,14 +70,12 @@ export function ProofViewControl({ doc }: { doc: DesignDoc }) {
         <InlineToggle
           label="Soft-proof colors"
           checked={view.enabled}
-          tip="Simulate the chosen output profile on the canvas without changing document or export pixels"
           onChange={(enabled) => void update({ enabled })}
         />
 
         <InlineToggle
           label="Gamut warning"
           checked={view.gamutWarning}
-          tip="Highlight colors outside the proof profile gamut"
           onChange={(gamutWarning) => void update({ gamutWarning })}
         />
 
@@ -101,7 +99,6 @@ export function ProofViewControl({ doc }: { doc: DesignDoc }) {
         <InlineToggle
           label="Black-point compensation"
           checked={view.bpc}
-          tip="Map black point between working and proof profiles"
           onChange={(bpc) => void update({ bpc })}
         />
 

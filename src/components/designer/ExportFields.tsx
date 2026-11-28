@@ -22,7 +22,7 @@ export function ExportMenu<T extends string>({ label, value, options, onChange, 
       <span className="opt-value">{current?.label ?? value}</span>
       <ChevronDown size={12} />
     </button>
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="bottom-start" width={260} label={label}>
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="bottom-start" width={260} className="export-menu-pop" label={label}>
       <div className="menu" role="listbox">
         {options.map((o) => {
           const head = o.group && o.group !== group ? <div className="menu-sep-label" key={`g-${o.group}`}>{o.group}</div> : null;
@@ -52,7 +52,12 @@ export const FORMAT_INFO: Record<ExportFormat, { label: string; detail: string; 
   'avif-lossless': { label: 'AVIF lossless', detail: '12-bit RGB', icon: Image },
   pdfx4: { label: 'PDF/X-4', detail: 'Press output', icon: FileText },
 };
-export const formatOptions: MenuOption<ExportFormat>[] = (['jpg', 'png', 'webp', 'svg', 'pdf', 'png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4'] as const).map((f) => ({ value: f, ...FORMAT_INFO[f] }));
+const PRO_FORMATS = new Set<ExportFormat>(['png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4']);
+export const formatOptions: MenuOption<ExportFormat>[] = (['jpg', 'png', 'webp', 'svg', 'pdf', 'png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4'] as const).map((f) => ({
+  value: f,
+  ...FORMAT_INFO[f],
+  group: PRO_FORMATS.has(f) ? 'High-precision & Press' : 'Standard',
+}));
 const rowFormatOptions = formatOptions.filter((o) => ['jpg', 'png', 'webp', 'svg', 'pdf'].includes(o.value));
 
 /** A short text as one field, like the sliders: the name on the left, the text on the right. */
