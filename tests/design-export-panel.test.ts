@@ -44,7 +44,7 @@ describe('export panel', () => {
     choose('Format', 'EXR float');
     expect(text()).toContain('Full canvas · native size · single file');
     expect(text()).toContain('Scene-linear master');
-    expect(text()).toContain('Working profile: builtin:srgb');
+    expect(text()).toContain('Working profile: sRGB (IEC 61966-2.1)');
     expect(document.querySelector('.design-export-tabs')).toBeNull();
     expect(nums()).toHaveLength(0);
     expect(text()).toContain('Doc.exr');

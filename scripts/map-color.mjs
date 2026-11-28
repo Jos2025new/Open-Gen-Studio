@@ -39,8 +39,8 @@ export default {
     ['server/color-io.mjs', 'export async function encodeHighPrecisionBuffer'],
     ['src/components/designer/ColorSetupControl.tsx', 'export function ColorSetupControl'],
     ['src/components/designer/ColorSpacesPanel.tsx', 'export function ColorSpacesPanel'],
-    ['src/components/designer/ProofViewControl.tsx', 'export function ProofViewControl'],
-    ['src/components/designer/DevelopPanel.tsx', 'export function DevelopPanel'],
+    ['src/components/designer/ProofViewControl.tsx', 'export function ProofViewFields'],
+    ['src/components/designer/DevelopPanel.tsx', 'export function DevelopLayerFields'],
   ],
   tests: [
     'tests/color-icc-parse.test.ts',

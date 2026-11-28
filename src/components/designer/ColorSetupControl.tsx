@@ -2,20 +2,22 @@ import { useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import { assignDocProfile, convertDocProfile, setDocColorSetup } from '../../engine/color/docColor';
 import { listProfiles, profileSummaryOf, registerProfile, resolveDocColor } from '../../engine/color/profiles';
+import { useProofView } from '../../engine/color/proofStore';
 import type { ColorPrecision, MissingProfilePolicy, ProfileId, RenderingIntent } from '../../engine/color/types';
 import { usePrecisionRenderInfo } from '../../engine/design/precisionCompositionStage';
 import { toast } from '../../store/store';
-import { Palette, Upload } from '../ui/icons';
-import { Popover, usePopover } from '../ui/Popover';
+import { Eye, Palette, Upload } from '../ui/icons';
+import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button, Segmented } from '../ui/primitives';
 import { InlineSelect, InlineToggle } from './InlineControls';
+import { ProofViewFields } from './ProofViewControl';
 
-/* Document Color Setup pill and popover in Designer's top bar (T1). */
+/* Unified Document Color & Soft-Proof pill and popover in Designer's top bar (T1 + T3). */
 
 const SHORT_PRECISION: Record<ColorPrecision, string> = {
-  '8-bit': '8b',
-  '16-bit': '16b',
-  '32-bit-float': '32f',
+  '8-bit': '8-bit',
+  '16-bit': '16-bit',
+  '32-bit-float': '32-bit',
 };
 
 const INTENT_OPTIONS: Array<{ value: RenderingIntent; label: string }> = [
@@ -42,6 +44,7 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
   const pop = usePopover();
   const fileRef = useRef<HTMLInputElement>(null);
   const color = resolveDocColor(doc);
+  const { view: proof } = useProofView(doc.id);
   const renderInfo = usePrecisionRenderInfo(doc.id);
   const hasVisibleFx = doc.layers.some((l) => l.type === 'fx' && l.visible && l.opacity > 0);
   const working = profileSummaryOf(color.workingProfile, color.profileDeps);
@@ -49,6 +52,7 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
   const profiles = listProfiles(color.profileDeps);
   const rgbProfiles = profiles.filter((p) => p.space === 'RGB');
 
+  const [tab, setTab] = useState<'document' | 'proof'>('document');
   const [targetProfile, setTargetProfile] = useState<ProfileId>(color.workingProfile);
   const [busy, setBusy] = useState(false);
 
@@ -85,8 +89,18 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
     }
   };
 
-  const pillLabel = `${shortProfileLabel(working?.name ?? color.workingProfile)} · ${SHORT_PRECISION[color.precision]}`;
-  const sourceLabel = color.sourceProfileName ?? source?.name ?? 'Untagged (none)';
+  const proofActive = proof.enabled || proof.gamutWarning;
+  const proofBadge = proof.enabled && proof.gamutWarning
+    ? 'Proof + Gamut'
+    : proof.enabled
+      ? 'Proof'
+      : proof.gamutWarning
+        ? 'Gamut'
+        : null;
+  const baseLabel = `${shortProfileLabel(working?.name ?? color.workingProfile)} · ${SHORT_PRECISION[color.precision]}`;
+  const pillLabel = proofBadge ? `${baseLabel} · ${proofBadge}` : baseLabel;
+  const sourceLabel = color.sourceProfileName ?? source?.name ?? 'Untagged';
+  const profileChanged = targetProfile !== color.workingProfile;
 
   return <>
     <input
@@ -104,7 +118,8 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
       ref={pop.ref}
       size="sm"
       variant="ghost"
-      icon={Palette}
+      className={proofActive ? 'color-pill-proof' : undefined}
+      icon={proofActive ? Eye : Palette}
       aria-haspopup="dialog"
       aria-expanded={pop.open}
       aria-label={`Color setup · ${pillLabel}`}
@@ -113,102 +128,120 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
       {pillLabel}
     </Button>
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={340} label="Document color setup">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <strong style={{ fontSize: 'var(--fs-sm)' }}>Document Color Setup</strong>
-          <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{working?.space ?? 'RGB'}</span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-xs)', gap: 8 }}>
-          <span className="muted">Source profile</span>
-          <span title={color.sourceProfile ?? undefined} style={{ textAlign: 'right' }}>{sourceLabel}</span>
-        </div>
-
-        <InlineSelect
-          label="Working profile"
-          value={targetProfile}
-          options={rgbProfiles.map((p) => ({
-            value: p.id,
-            label: p.builtin ? p.name : `${p.name} (custom)`,
-          }))}
-          onChange={(v) => setTargetProfile(v)}
-        />
-
-        <div style={{ display: 'flex', gap: 6 }}>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || targetProfile === color.workingProfile}
-            onClick={() => void runProfileAction('assign')}
-            data-tip="Retain exact RGB/pixel numbers under the new profile"
-          >
-            Assign
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={busy || targetProfile === color.workingProfile}
-            onClick={() => void runProfileAction('convert')}
-            data-tip="Transform pixels and paint colors via LittleCMS"
-          >
-            Convert
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Upload}
-            disabled={busy}
-            onClick={() => fileRef.current?.click()}
-            data-tip="Load custom .icc or .icm profile"
-          >
-            Load ICC…
-          </Button>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span className="field-label">Document precision</span>
+      <PopoverHeader
+        title="Color"
+        sub={`${working?.name ?? 'sRGB'} · ${SHORT_PRECISION[color.precision]}`}
+        right={
           <Segmented
             size="sm"
-            value={color.precision}
+            value={tab}
             options={[
-              { value: '8-bit', label: '8-bit' },
-              { value: '16-bit', label: '16-bit' },
-              { value: '32-bit-float', label: '32-bit float' },
+              { value: 'document', label: 'Document' },
+              { value: 'proof', label: proofActive ? 'Proof •' : 'Soft-Proof' },
             ]}
-            onChange={(precision) => setDocColorSetup(sessionId, doc.id, { precision })}
+            onChange={setTab}
           />
-          {color.precision !== '8-bit' && (
-            <span className="muted" style={{ fontSize: 'var(--fs-xs)' }} data-testid="precision-render-status">
-              {renderInfo?.backend === 'canvas2d' && renderInfo.fallback_reason
-                ? `Stored as ${color.precision}; canvas fell back to 8-bit 2D (${renderInfo.fallback_reason}).`
-                : hasVisibleFx
-                  ? `Stored as ${color.precision}; visible FX layers currently render via 8-bit 2D fallback.`
-                  : renderInfo && renderInfo.backend !== 'canvas2d'
-                    ? `Stored as ${color.precision}; active linear compositor (${renderInfo.backend}).`
-                    : `Stored as ${color.precision}; linear high-precision compositor enabled.`}
-            </span>
-          )}
-        </div>
+        }
+      />
+      <div className="color-pop-body">
+        {tab === 'proof' ? (
+          <ProofViewFields doc={doc} />
+        ) : (
+          <div className="color-pop-section">
+            <div className="color-pop-meta">
+              <span className="muted">Source profile</span>
+              <span title={color.sourceProfile ?? undefined}>{sourceLabel}</span>
+            </div>
 
-        <InlineSelect
-          label="Missing profile"
-          value={color.missingProfilePolicy}
-          options={MISSING_POLICY_OPTIONS}
-          onChange={(missingProfilePolicy) => setDocColorSetup(sessionId, doc.id, { missingProfilePolicy })}
-        />
+            <InlineSelect
+              label="Working profile"
+              value={targetProfile}
+              options={rgbProfiles.map((p) => ({
+                value: p.id,
+                label: p.builtin ? p.name : `${p.name} (custom)`,
+              }))}
+              onChange={(v) => setTargetProfile(v)}
+            />
 
-        <InlineSelect
-          label="Rendering intent"
-          value={color.intent}
-          options={INTENT_OPTIONS}
-          onChange={(intent) => setDocColorSetup(sessionId, doc.id, { intent })}
-        />
+            <div className="color-pop-actions">
+              {profileChanged && <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void runProfileAction('assign')}
+                  data-tip="Retain exact pixel numbers under the new profile"
+                >
+                  Assign
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => void runProfileAction('convert')}
+                  data-tip="Convert pixels and paint colors to preserve appearance"
+                >
+                  Convert
+                </Button>
+              </>}
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={Upload}
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+                data-tip="Load custom .icc or .icm profile"
+              >
+                Load ICC…
+              </Button>
+            </div>
 
-        <InlineToggle
-          label="Black-point compensation"
-          checked={color.bpc}
-          onChange={(bpc) => setDocColorSetup(sessionId, doc.id, { bpc })}
-        />
+            <div className="color-pop-precision">
+              <span className="field-label">Document precision</span>
+              <Segmented
+                size="sm"
+                value={color.precision}
+                options={[
+                  { value: '8-bit', label: '8-bit' },
+                  { value: '16-bit', label: '16-bit' },
+                  { value: '32-bit-float', label: '32-bit float' },
+                ]}
+                onChange={(precision) => setDocColorSetup(sessionId, doc.id, { precision })}
+              />
+              {color.precision !== '8-bit' && (
+                <p className="opt-hint" data-testid="precision-render-status">
+                  {renderInfo?.backend === 'canvas2d' && renderInfo.fallback_reason
+                    ? `Stored as ${color.precision}; canvas fell back to 8-bit 2D (${renderInfo.fallback_reason}).`
+                    : hasVisibleFx
+                      ? `Stored as ${color.precision}; visible FX layers currently render via 8-bit 2D fallback.`
+                      : renderInfo && renderInfo.backend !== 'canvas2d'
+                        ? `Stored as ${color.precision}; active linear compositor (${renderInfo.backend}).`
+                        : `Stored as ${color.precision}; linear high-precision compositor enabled.`}
+                </p>
+              )}
+            </div>
+
+            <InlineSelect
+              label="Missing profile"
+              value={color.missingProfilePolicy}
+              options={MISSING_POLICY_OPTIONS}
+              onChange={(missingProfilePolicy) => setDocColorSetup(sessionId, doc.id, { missingProfilePolicy })}
+            />
+
+            <InlineSelect
+              label="Rendering intent"
+              value={color.intent}
+              options={INTENT_OPTIONS}
+              onChange={(intent) => setDocColorSetup(sessionId, doc.id, { intent })}
+            />
+
+            <InlineToggle
+              label="Black-point compensation"
+              checked={color.bpc}
+              onChange={(bpc) => setDocColorSetup(sessionId, doc.id, { bpc })}
+            />
+          </div>
+        )}
       </div>
     </Popover>
   </>;

@@ -29,6 +29,7 @@ import { InlineColor, InlineSlider, InlineToggle } from './InlineControls';
 import { pickedIn, useObjectSelection } from '../../engine/design/objectSelection';
 import { groupLayers, groupMembers, liveGroups, patchGroup, selectGroup, setGroupFlag, ungroup } from '../../engine/design/groups';
 import { FxEditor, FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
+import { DevelopLayerFields } from './DevelopPanel';
 import { fxTarget } from '../../engine/fx/plan';
 import { pendingRasterPaintLayer, subscribeRasterPaintGate } from '../../engine/design/rasterLimit';
 import { RasterLimitApproval, RasterLimitControls } from './RasterLimitControls';
@@ -274,6 +275,7 @@ export function LayersPanel({ sessionId, doc, selectedCurve }: { sessionId: stri
       <summary>Layer properties</summary>
       <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
         {layer.type === 'fx' ? <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} /> : <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />}
+        {layer.type === 'raster' && layer.develop && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} />}
         {layer.type === 'raster' && layer.sourceAssetId && <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />}
         {layer.type === 'text' && <TextLayerFields layer={layer} onChange={patch} />}
         {layer.type === 'vector' && layer.strokes?.length ? (() => {

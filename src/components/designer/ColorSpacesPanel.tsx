@@ -9,6 +9,7 @@ import type { ColorValue } from '../../engine/color/paintTypes';
 import { listProfiles } from '../../engine/color/profiles';
 import type { ProfileId } from '../../engine/color/types';
 import { Button } from '../ui/primitives';
+import { InlineSelect } from './InlineControls';
 
 /* Lab and ICC-derived CMYK color editor inside ColorChannels (T2). */
 
@@ -139,14 +140,12 @@ export function ColorSpacesPanel({
       ))}
     </div>
     {cmykProfiles.length > 1 && (
-      <select
-        aria-label="CMYK destination profile"
+      <InlineSelect
+        label="CMYK profile"
         value={destProfile}
-        onChange={(e) => setDestProfile(e.target.value as ProfileId)}
-        style={{ fontSize: 'var(--fs-xs)' }}
-      >
-        {cmykProfiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
+        options={cmykProfiles.map((p) => ({ value: p.id, label: p.name }))}
+        onChange={(v) => setDestProfile(v)}
+      />
     )}
     <div style={{ display: 'flex', gap: 4 }}>
       <Button

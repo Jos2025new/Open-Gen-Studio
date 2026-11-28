@@ -20,6 +20,7 @@ import { InlineSelect, InlineToggle } from './InlineControls';
 import { Folder, X } from '../ui/icons';
 
 import { exportError } from '../../engine/design/exportErrors';
+import { profileSummaryOf } from '../../engine/color/profiles';
 const groups = ['Share', 'Print', 'Work', 'Apps'];
 const stable = (value: unknown): string => JSON.stringify(value, (_k, v) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
@@ -225,7 +226,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
       {warnings.map((note) => <p className="opt-hint design-export-warn" role="note" key={note}>{note}</p>)}
       <span className="field-label design-export-title">File</span>
       {!professional && <MainOptions settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText} only={false} />}
-      {professional && <p className="opt-hint">{settings.format === 'tiff-cmyk' ? 'CMYK 8-bit · FOGRA39 · alpha removed' : settings.format === 'pdfx4' ? 'PDF/X-4 · FOGRA39 output intent · 3 mm bleed' : `Working profile: ${doc.color?.workingProfile ?? 'builtin:srgb'} · ${settings.format.startsWith('exr') ? 'linear RGB' : 'rendered RGB'}`}</p>}
+      {professional && <p className="opt-hint">{settings.format === 'tiff-cmyk' ? 'CMYK 8-bit · FOGRA39 · alpha removed' : settings.format === 'pdfx4' ? 'PDF/X-4 · FOGRA39 output intent · 3 mm bleed' : `Working profile: ${profileSummaryOf(doc.color?.workingProfile ?? 'builtin:srgb', doc.color?.profileDeps)?.name ?? 'sRGB'} · ${settings.format.startsWith('exr') ? 'linear RGB' : 'rendered RGB'}`}</p>}
       {professional && settings.format.startsWith('exr') && <InlineSelect label="EXR output" value={settings.renderMode ?? 'master'} options={[{ value: 'master', label: 'Scene-linear master' }, { value: 'rendered', label: 'Rendered view' }]} onChange={(renderMode) => patch({ renderMode })} />}
       {settings.format === 'pdfx4' && <InlineSelect label="PDF color" value={settings.pdfxColorMode ?? 'managed'} options={[{ value: 'managed', label: 'Managed RGB and CMYK' }, { value: 'cmyk', label: 'Convert RGB to CMYK' }]} onChange={(pdfxColorMode) => patch({ pdfxColorMode })} />}
       {showPrefix && <div className="brush-row">{prefixField}</div>}

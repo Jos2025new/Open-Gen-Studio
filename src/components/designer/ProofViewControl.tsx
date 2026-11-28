@@ -4,12 +4,9 @@ import { listProfiles, resolveDocColor } from '../../engine/color/profiles';
 import { setProofView, useProofView } from '../../engine/color/proofStore';
 import type { ProfileId, RenderingIntent } from '../../engine/color/types';
 import { toast } from '../../store/store';
-import { Eye } from '../ui/icons';
-import { Popover, usePopover } from '../ui/Popover';
-import { Button } from '../ui/primitives';
 import { InlineSelect, InlineToggle } from './InlineControls';
 
-/* Soft-proof and gamut-warning topbar control for Designer (T3). Display-only; never alters normal exports. */
+/* Soft-proof and gamut-warning fields hosted inside the unified Color popover (T3). */
 
 const INTENT_OPTIONS: Array<{ value: RenderingIntent; label: string }> = [
   { value: 'perceptual', label: 'Perceptual' },
@@ -18,8 +15,7 @@ const INTENT_OPTIONS: Array<{ value: RenderingIntent; label: string }> = [
   { value: 'absolute-colorimetric', label: 'Absolute colorimetric' },
 ];
 
-export function ProofViewControl({ doc }: { doc: DesignDoc }) {
-  const pop = usePopover();
+export function ProofViewFields({ doc }: { doc: DesignDoc }) {
   const { view } = useProofView(doc.id);
   const color = resolveDocColor(doc);
   const profiles = listProfiles(color.profileDeps);
@@ -36,76 +32,46 @@ export function ProofViewControl({ doc }: { doc: DesignDoc }) {
     }
   };
 
-  const active = view.enabled || view.gamutWarning;
-  const label = view.enabled && view.gamutWarning
-    ? 'Proof + Gamut'
-    : view.enabled
-      ? 'Proof'
-      : view.gamutWarning
-        ? 'Gamut'
-        : 'Proof';
+  return (
+    <div className="color-pop-section">
+      <InlineToggle
+        label="Soft-proof colors"
+        checked={view.enabled}
+        onChange={(enabled) => void update({ enabled })}
+      />
 
-  return <>
-    <Button
-      ref={pop.ref}
-      size="sm"
-      variant={active ? 'primary' : 'ghost'}
-      icon={Eye}
-      aria-haspopup="dialog"
-      aria-expanded={pop.open}
-      aria-pressed={active}
-      aria-label={`Soft proof · ${active ? 'on' : 'off'}`}
-      data-testid="proof-view-toggle"
-      onClick={pop.toggle}
-    >
-      {label}
-    </Button>
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} label="Soft-proof view">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <strong style={{ fontSize: 'var(--fs-sm)' }}>Soft-Proof & Gamut</strong>
-          <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Display only</span>
-        </div>
+      <InlineToggle
+        label="Gamut warning"
+        checked={view.gamutWarning}
+        onChange={(gamutWarning) => void update({ gamutWarning })}
+      />
 
-        <InlineToggle
-          label="Soft-proof colors"
-          checked={view.enabled}
-          onChange={(enabled) => void update({ enabled })}
-        />
+      <InlineSelect
+        label="Proof profile"
+        value={view.proofProfile}
+        options={profiles.map((p) => ({
+          value: p.id,
+          label: `${p.name} (${p.space})`,
+        }))}
+        onChange={(v) => void update({ proofProfile: v as ProfileId })}
+      />
 
-        <InlineToggle
-          label="Gamut warning"
-          checked={view.gamutWarning}
-          onChange={(gamutWarning) => void update({ gamutWarning })}
-        />
+      <InlineSelect
+        label="Proof intent"
+        value={view.intent}
+        options={INTENT_OPTIONS}
+        onChange={(v) => void update({ intent: v as RenderingIntent })}
+      />
 
-        <InlineSelect
-          label="Proof profile"
-          value={view.proofProfile}
-          options={profiles.map((p) => ({
-            value: p.id,
-            label: `${p.name} (${p.space})`,
-          }))}
-          onChange={(v) => void update({ proofProfile: v as ProfileId })}
-        />
+      <InlineToggle
+        label="Black-point compensation"
+        checked={view.bpc}
+        onChange={(bpc) => void update({ bpc })}
+      />
 
-        <InlineSelect
-          label="Proof intent"
-          value={view.intent}
-          options={INTENT_OPTIONS}
-          onChange={(v) => void update({ intent: v as RenderingIntent })}
-        />
-
-        <InlineToggle
-          label="Black-point compensation"
-          checked={view.bpc}
-          onChange={(bpc) => void update({ bpc })}
-        />
-
-        <p className="muted" style={{ fontSize: 'var(--fs-xs)', margin: 0 }}>
-          {busy ? 'Updating 33³ proof LUT…' : 'Single display transform via LittleCMS 33³ LUT. Normal exports remain unchanged.'}
-        </p>
-      </div>
-    </Popover>
-  </>;
+      <p className="opt-hint">
+        {busy ? 'Updating soft-proof preview…' : 'Display simulation only. Normal exports stay unchanged.'}
+      </p>
+    </div>
+  );
 }

@@ -22,10 +22,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 506 | 435 |
 | [store.ts](../src/store/store.ts) | 341 | 444 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 163 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 121 | 0 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 161 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 119 | 0 |
 | [actions.ts](../src/engine/design/actions.ts) | 96 | 82 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 74 | 6 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 72 | 6 |
 | [id.ts](../src/lib/id.ts) | 68 | 0 |
 | [media.ts](../src/lib/media.ts) | 62 | 88 |
 | [doc.ts](../src/engine/design/doc.ts) | 61 | 106 |
@@ -35,7 +35,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [raster.ts](../src/engine/design/raster.ts) | 52 | 43 |
 | [index.ts](../src/engine/params/index.ts) | 50 | 21 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 47 | 15 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 44 | 2 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 45 | 2 |
 | [actions.ts](../src/engine/actions.ts) | 39 | 43 |
 | [types.ts](../src/engine/providers/types.ts) | 39 | 10 |
 | [format.ts](../src/lib/format.ts) | 39 | 1 |
