@@ -9,6 +9,7 @@
 - [Pendientes del agente, proveedores y coste](pendientes-agente.md): detalle de las filas A y B.
 - [Pendientes de datos, calidad, funciones y decisiones](pendientes-sistema.md): detalle de las filas C, F y G.
 - [Pendientes del Designer, formas, brocha y render](pendientes-designer.md): detalle de las filas D.
+- [Color profesional y operación externa](../odd/tasks/professional-color.md): plan completo y carta RGB reproducible.
 - [Pendientes cerrados](pendientes-cerrados.md): lo hecho, superado u obsoleto, con su evidencia.
 - [Pendientes de la interfaz por espacios](pendientes-gui.md): Home, Create, Tools y Studio con tablero (`task/gui-cohesion`): qué queda, por qué y dónde.
 - [Cómo probar la interfaz por espacios](gui-cohesion-pruebas.md): lista para el sandbox, con qué cuesta dinero y qué es gratis.
