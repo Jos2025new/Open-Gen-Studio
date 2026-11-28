@@ -44,12 +44,33 @@ const PDF_BLEND: Record<BlendMode, string> = {
   hue: 'Hue', saturation: 'Saturation', color: 'Color', luminosity: 'Luminosity',
 };
 
-function hexToRgb01(hex: string): [number, number, number] {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
-  if (!m) return [0, 0, 0];
-  const r = m[1];
-  if (r.length === 3) return [parseInt(r[0] + r[0], 16) / 255, parseInt(r[1] + r[1], 16) / 255, parseInt(r[2] + r[2], 16) / 255];
-  return [parseInt(r.slice(0, 2), 16) / 255, parseInt(r.slice(2, 4), 16) / 255, parseInt(r.slice(4, 6), 16) / 255];
+function parseCssColor01(color: string): [number, number, number, number] {
+  const s = color.trim();
+  const hm = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
+  if (hm) {
+    const r = hm[1];
+    if (r.length === 3 || r.length === 4) {
+      return [
+        parseInt(r[0] + r[0], 16) / 255,
+        parseInt(r[1] + r[1], 16) / 255,
+        parseInt(r[2] + r[2], 16) / 255,
+        r.length === 4 ? parseInt(r[3] + r[3], 16) / 255 : 1,
+      ];
+    }
+    return [
+      parseInt(r.slice(0, 2), 16) / 255,
+      parseInt(r.slice(2, 4), 16) / 255,
+      parseInt(r.slice(4, 6), 16) / 255,
+      r.length === 8 ? parseInt(r.slice(6, 8), 16) / 255 : 1,
+    ];
+  }
+  const rm = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(s);
+  if (rm) {
+    const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+    const a = rm[4] !== undefined ? clamp01(rm[5] ? Number(rm[4]) / 100 : Number(rm[4])) : 1;
+    return [clamp01(Number(rm[1]) / 255), clamp01(Number(rm[2]) / 255), clamp01(Number(rm[3]) / 255), a];
+  }
+  return [0, 0, 0, 1];
 }
 
 interface ColorCtx {
@@ -65,6 +86,7 @@ interface ColorCtx {
 interface ResolvedPdfColor {
   space: 'cmyk' | 'iccrgb';
   values: number[];
+  alpha: number;
 }
 
 async function resolvePdfColor(
@@ -74,15 +96,15 @@ async function resolvePdfColor(
 ): Promise<ResolvedPdfColor> {
   // Preserve eligible CMYK ink numbers verbatim (e.g. K-only [0,0,0,1] vs 4-ink [0.6,0.4,0.4,1]).
   if (cv?.model === 'cmyk') {
-    return { space: 'cmyk', values: cv.channels.slice(0, 4) };
+    return { space: 'cmyk', values: cv.channels.slice(0, 4), alpha: 1 };
   }
   const rgbHex = cv ? (cv.hex ?? await colorValueToDisplayHex(cv, ctx.workingProfile, ctx.intent, ctx.bpc)) : hex;
-  const [r, g, b] = hexToRgb01(rgbHex);
+  const [r, g, b, alpha] = parseCssColor01(rgbHex);
   if (ctx.mode === 'cmyk') {
     const cmykPct = await rgbFloatToCmykFloat(new Float32Array([r, g, b]), ctx.workingBytes, ctx.destCmykBytes, ctx.intent, ctx.bpc);
-    return { space: 'cmyk', values: [cmykPct[0] / 100, cmykPct[1] / 100, cmykPct[2] / 100, cmykPct[3] / 100] };
+    return { space: 'cmyk', values: [cmykPct[0] / 100, cmykPct[1] / 100, cmykPct[2] / 100, cmykPct[3] / 100], alpha };
   }
-  return { space: 'iccrgb', values: [r, g, b] };
+  return { space: 'iccrgb', values: [r, g, b], alpha };
 }
 
 function paintOp(c: ResolvedPdfColor, stroke: boolean): string {
@@ -312,30 +334,35 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
           const shName = await addGradientShading(s.fillGradient, doc.height);
           inner.push(`${shapePathOps(s, doc.height)} W n /${shName} sh`);
         } else if (s.fill && s.fill !== 'none') {
-          if (s.fillOpacity !== undefined && s.fillOpacity < 1) {
-            inner.push(`/${ensureGs(s.fillOpacity, 1, 'normal')} gs`);
-          }
           const c = await resolvePdfColor(s.fill, s.fillColor, colorCtx);
-          inner.push(`${paintOp(c, false)}\n${shapePathOps(s, doc.height)} f`);
+          const fillAlpha = (s.fillOpacity ?? 1) * c.alpha;
+          if (fillAlpha > 0) {
+            if (fillAlpha < 1) inner.push(`/${ensureGs(fillAlpha, 1, 'normal')} gs`);
+            inner.push(`${paintOp(c, false)}\n${shapePathOps(s, doc.height)} f`);
+          }
         }
         if (s.stroke && s.stroke !== 'none' && s.strokeWidth > 0) {
-          if (s.strokeOpacity !== undefined && s.strokeOpacity < 1) {
-            inner.push(`/${ensureGs(1, s.strokeOpacity, 'normal')} gs`);
-          }
           const c = await resolvePdfColor(s.stroke, s.strokeColor, colorCtx);
-          inner.push(`${pdfNum(s.strokeWidth)} w\n${paintOp(c, true)}\n${shapePathOps(s, doc.height)} S`);
+          const strokeAlpha = (s.strokeOpacity ?? 1) * c.alpha;
+          if (strokeAlpha > 0) {
+            if (strokeAlpha < 1) inner.push(`/${ensureGs(1, strokeAlpha, 'normal')} gs`);
+            inner.push(`${pdfNum(s.strokeWidth)} w\n${paintOp(c, true)}\n${shapePathOps(s, doc.height)} S`);
+          }
         }
         inner.push('Q');
       }
     } else if (layer.type === 'text') {
       const c = await resolvePdfColor(layer.color, layer.colorValue, colorCtx);
-      inner.push('q');
-      if (layer.colorOpacity !== undefined && layer.colorOpacity < 1) {
-        inner.push(`/${ensureGs(layer.colorOpacity, 1, 'normal')} gs`);
+      const textAlpha = (layer.colorOpacity ?? 1) * c.alpha;
+      if (textAlpha > 0) {
+        inner.push('q');
+        if (textAlpha < 1) {
+          inner.push(`/${ensureGs(textAlpha, 1, 'normal')} gs`);
+        }
+        const fontBytes = opts.fontBytes ?? await loadBundledFont(layer.fontFamily, layer.fontWeight);
+        inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, doc.height, fontBytes)}`);
+        inner.push('Q');
       }
-      const fontBytes = opts.fontBytes ?? await loadBundledFont(layer.fontFamily, layer.fontWeight);
-      inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, doc.height, fontBytes)}`);
-      inner.push('Q');
     } else if (layer.type === 'raster') {
       const imgName = await addRasterImage(layer);
       if (imgName) {

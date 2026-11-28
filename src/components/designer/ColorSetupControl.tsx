@@ -3,6 +3,7 @@ import type { DesignDoc } from '../../engine/types';
 import { assignDocProfile, convertDocProfile, setDocColorSetup } from '../../engine/color/docColor';
 import { listProfiles, profileSummaryOf, registerProfile, resolveDocColor } from '../../engine/color/profiles';
 import type { ColorPrecision, MissingProfilePolicy, ProfileId, RenderingIntent } from '../../engine/color/types';
+import { usePrecisionRenderInfo } from '../../engine/design/precisionCompositionStage';
 import { toast } from '../../store/store';
 import { Palette, Upload } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
@@ -41,6 +42,8 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
   const pop = usePopover();
   const fileRef = useRef<HTMLInputElement>(null);
   const color = resolveDocColor(doc);
+  const renderInfo = usePrecisionRenderInfo(doc.id);
+  const hasVisibleFx = doc.layers.some((l) => l.type === 'fx' && l.visible);
   const working = profileSummaryOf(color.workingProfile, color.profileDeps);
   const source = color.sourceProfile ? profileSummaryOf(color.sourceProfile, color.profileDeps) : undefined;
   const profiles = listProfiles(color.profileDeps);
@@ -175,8 +178,14 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
             onChange={(precision) => setDocColorSetup(sessionId, doc.id, { precision })}
           />
           {color.precision !== '8-bit' && (
-            <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
-              Stored as {color.precision}; rendered through the active linear high-precision compositor.
+            <span className="muted" style={{ fontSize: 'var(--fs-xs)' }} data-testid="precision-render-status">
+              {renderInfo?.backend === 'canvas2d'
+                ? `Stored as ${color.precision}; canvas fell back to 8-bit 2D${renderInfo.fallback_reason ? ` (${renderInfo.fallback_reason})` : ''}.`
+                : hasVisibleFx
+                  ? `Stored as ${color.precision}; visible FX layers currently render via 8-bit 2D fallback.`
+                  : renderInfo
+                    ? `Stored as ${color.precision}; active linear compositor (${renderInfo.backend}).`
+                    : `Stored as ${color.precision}; linear high-precision compositor enabled.`}
             </span>
           )}
         </div>

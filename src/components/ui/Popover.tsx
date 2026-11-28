@@ -138,19 +138,21 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
       onCloseRef.current();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (stack[stack.length - 1]?.id !== id) return;
+      if (document.querySelector('.cmd-palette')) return;
+      if ((e.target as HTMLElement | null)?.tagName === 'SELECT') return;
       e.preventDefault();
-      e.stopImmediatePropagation();
+      e.stopPropagation();
       onCloseRef.current();
       anchor.current?.focus();
     };
     document.addEventListener('pointerdown', onPointer, true);
-    window.addEventListener('keydown', onKey, true);
+    document.addEventListener('keydown', onKey);
     return () => {
       anchorEl?.removeAttribute('data-popover-open');
       document.removeEventListener('pointerdown', onPointer, true);
-      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('keydown', onKey);
       const i = stack.findIndex((s) => s.id === id);
       if (i >= 0) stack.splice(i, 1);
     };

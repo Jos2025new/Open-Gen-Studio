@@ -37,7 +37,7 @@ export function BrushPresetMenu() {
         {now && <MenuItem icon={RotateCcw} label={`Reset ${now.label}`} disabled={!edited} onClick={() => apply(now)} />}
         {mine && <MenuItem icon={Check} label={`Update ${mine.label}`} disabled={!edited} onClick={() => { setUi({ brushPresets: saved.map((p) => (p.id === mine.id ? presetFromBrush(mine.id, mine.label, brush) : p)) }); close(); }} />}
         {naming
-          ? <form onSubmit={(e) => { e.preventDefault(); saveNew(); }}><input autoFocus aria-label="New preset name" placeholder="Preset name, Enter to save" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setNaming(false); }} className="text-input" style={{ width: '100%' }} /></form>
+          ? <form onSubmit={(e) => { e.preventDefault(); saveNew(); }}><input autoFocus aria-label="New preset name" placeholder="Preset name, Enter to save" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); setNaming(false); } }} className="text-input" style={{ width: '100%' }} /></form>
           : <MenuItem icon={Save} label="Save as new preset" onClick={() => setNaming(true)} />}
         {mine && <MenuItem icon={Trash2} danger label={confirmDelete ? `Confirm: delete ${mine.label}` : `Delete ${mine.label}`} onClick={() => {
           if (!confirmDelete) return setConfirmDelete(true);

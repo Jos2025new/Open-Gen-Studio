@@ -91,4 +91,64 @@ describe('PDF/X-4 rendered swatch and neutral wedge accuracy (pdftoppm + sharp)'
       }
     });
   }
+
+  it('honors #RRGGBBAA, #RGBA alpha and CSS rgb() colors instead of dropping alpha or falling back to black', async () => {
+    const doc = createDoc('CSS Color Edge Cases', 440, 120, '#ffffff');
+    doc.layers = [
+      newVectorLayer('Cases', [
+        { type: 'rect', x: 10, y: 10, w: 90, h: 100, radius: 0, fill: '#ff000000', stroke: null, strokeWidth: 0 },
+        { type: 'rect', x: 110, y: 10, w: 90, h: 100, radius: 0, fill: '#ff000080', stroke: null, strokeWidth: 0 },
+        { type: 'rect', x: 210, y: 10, w: 90, h: 100, radius: 0, fill: '#f008', stroke: null, strokeWidth: 0 },
+        { type: 'rect', x: 310, y: 10, w: 90, h: 100, radius: 0, fill: 'rgb(0, 255, 0)', stroke: null, strokeWidth: 0 },
+      ]),
+    ];
+
+    const res = await exportDocToPdfX4(doc, {
+      colorMode: 'cmyk',
+      destinationProfile: 'builtin:cmyk-fogra39',
+      bleedMm: 0,
+      cropMarks: false,
+      fontBytes: interFont,
+    });
+    expect(res.preflight.ok).toBe(true);
+
+    const dir = mkdtempSync(join(tmpdir(), 'ogs-pdfx4-css-'));
+    try {
+      const pdfPath = join(dir, res.filename);
+      const pngBase = join(dir, 'render');
+      writeFileSync(pdfPath, res.pdf);
+      execFileSync('pdftoppm', ['-r', '96', '-png', '-singlefile', pdfPath, pngBase]);
+      const { data, info } = await sharp(`${pngBase}.png`).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const sampleAt = (x: number, y: number): [number, number, number] => {
+        const cx = Math.min(info.width - 1, Math.max(0, Math.round((x / doc.width) * info.width)));
+        const cy = Math.min(info.height - 1, Math.max(0, Math.round((y / doc.height) * info.height)));
+        const idx = (cy * info.width + cx) * info.channels;
+        return [data[idx], data[idx + 1], data[idx + 2]];
+      };
+
+      const [tr, tg, tb] = sampleAt(55, 60); // #ff000000 -> white background
+      expect(tr).toBeGreaterThan(245);
+      expect(tg).toBeGreaterThan(245);
+      expect(tb).toBeGreaterThan(245);
+
+      const [hr, hg, hb] = sampleAt(155, 60); // #ff000080 -> 50% red over white (pink)
+      expect(hr).toBeGreaterThan(200);
+      expect(hg).toBeGreaterThan(95);
+      expect(hb).toBeGreaterThan(95);
+      expect(hr - hg).toBeGreaterThan(60);
+
+      const [sr, sg, sb] = sampleAt(255, 60); // #f008 -> ~53% red over white (pink)
+      expect(sr).toBeGreaterThan(200);
+      expect(sg).toBeGreaterThan(90);
+      expect(sb).toBeGreaterThan(90);
+      expect(sr - sg).toBeGreaterThan(60);
+
+      const [gr, gg, gb] = sampleAt(355, 60); // rgb(0, 255, 0) -> green, not black
+      expect(gg).toBeGreaterThan(140);
+      expect(gr).toBeLessThan(110);
+      expect(gb).toBeLessThan(110);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -38,7 +38,7 @@ export function InlineSlider({ label, value, min, max, step = 1, unit = '', scal
       <input className="opt-num num" style={{ width: `${Math.max(1, (draft ?? String(shown)).length) + 0.6}ch` }} type="number" disabled={disabled} min={typedLo * scale} max={typedHi === Infinity ? undefined : typedHi * scale} step={log ? 'any' : step * scale} value={draft ?? shown} aria-label={`${label} value`}
         onChange={(e) => { const v = +e.target.value / scale; if (e.target.value !== '' && Number.isFinite(v) && v >= typedLo && v <= typedHi) { setDraft(null); onChange(v); } else setDraft(e.target.value); }}
         onBlur={(e) => { if (draft !== null) commit(e.target.value); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape' && draft !== null) { e.stopPropagation(); setDraft(null); } }} />
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape' && draft !== null) { e.preventDefault(); e.stopPropagation(); setDraft(null); } }} />
       {unit && <span className="opt-unit">{unit}</span>}
     </span>
   </label>;

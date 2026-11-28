@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DesignDoc } from '../types';
 import { precisionUsesLinear } from '../color/linearPipeline';
 import { resolveDocColor } from '../color/profiles';
@@ -7,15 +7,26 @@ import { composePrecisionDocument } from './precisionComposition';
 import type { CompositorBackendKind } from '../gpu/backend';
 
 type RenderBackend = CompositorBackendKind | 'canvas2d';
-interface RenderInfo { document_id: string; backend: RenderBackend; fallback_reason: string | null }
+export interface RenderInfo { document_id: string; backend: RenderBackend; fallback_reason: string | null }
 const rendered = new Map<string, RenderInfo>();
+const listeners = new Set<() => void>();
 let latest: RenderInfo | null = null;
 export function recordPrecisionRender(documentId: string, backend: RenderBackend, reason: string | null = null): void {
+  const prev = rendered.get(documentId);
+  if (prev && prev.backend === backend && prev.fallback_reason === reason && latest === prev) return;
   latest = { document_id: documentId, backend, fallback_reason: reason };
   rendered.set(documentId, latest);
+  for (const fn of listeners) fn();
 }
 export function precisionRenderInfo(documentId?: string): RenderInfo | null {
   return documentId ? rendered.get(documentId) ?? null : latest;
+}
+function subscribePrecisionRender(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+export function usePrecisionRenderInfo(documentId: string): RenderInfo | null {
+  return useSyncExternalStore(subscribePrecisionRender, () => rendered.get(documentId) ?? null, () => null);
 }
 
 interface Frame { doc: DesignDoc; revision: unknown; hidden: string | null; canvas: HTMLCanvasElement; backend: CompositorBackendKind }
