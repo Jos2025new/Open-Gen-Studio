@@ -17,6 +17,18 @@ import type { StageState } from './stageState';
 import type { ToolDescriptor } from './tools/types';
 import { drawShapePreview } from './tools/shape';
 import { tok, accentA } from './stageTheme';
+import { applyProofLutRgba8, parseAlarmRgb } from '../../engine/color/proofEngine';
+import { peekProofLut, useProofView } from '../../engine/color/proofStore';
+
+let proofScratch: HTMLCanvasElement | null = null;
+function getProofScratch(w: number, h: number): HTMLCanvasElement {
+  if (!proofScratch) proofScratch = document.createElement('canvas');
+  if (proofScratch.width !== w || proofScratch.height !== h) {
+    proofScratch.width = w;
+    proofScratch.height = h;
+  }
+  return proofScratch;
+}
 
 export function useStageCanvas(state: StageState, { objectEditing, curveHandles }: ToolDescriptor) {
   const {
@@ -25,6 +37,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, targetSig, dismissed,
     handleMode, pivot, hoverHandle, shapeEditing, gradientSpec, handles, tBox, drag, modsHeld,
   } = state;
+  const { view: proofView, version: proofVersion } = useProofView(doc.id);
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -57,7 +70,42 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       }
       ctx.restore();
     }
-    drawDoc(ctx, doc, { hideLayerId: editingText ?? undefined });
+    const proofLut = peekProofLut(doc, proofView);
+    if (proofLut && (proofView.enabled || proofView.gamutWarning)) {
+      const scratch = getProofScratch(canvas.width, canvas.height);
+      const sctx = scratch.getContext('2d', { willReadFrequently: true });
+      if (sctx) {
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.clearRect(0, 0, scratch.width, scratch.height);
+        sctx.save();
+        sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sctx.translate(view.x, view.y);
+        sctx.scale(view.zoom, view.zoom);
+        drawDoc(sctx, doc, { hideLayerId: editingText ?? undefined });
+        sctx.restore();
+        const x0 = Math.max(0, Math.floor(view.x * dpr));
+        const y0 = Math.max(0, Math.floor(view.y * dpr));
+        const x1 = Math.min(scratch.width, Math.ceil((view.x + doc.width * view.zoom) * dpr));
+        const y1 = Math.min(scratch.height, Math.ceil((view.y + doc.height * view.zoom) * dpr));
+        if (x1 > x0 && y1 > y0) {
+          const img = sctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+          applyProofLutRgba8(img.data, proofLut, {
+            proofEnabled: proofView.enabled,
+            gamutWarning: proofView.gamutWarning,
+            alarmRgb: parseAlarmRgb(proofView.alarmColor),
+          });
+          sctx.putImageData(img, x0, y0);
+        }
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(scratch, 0, 0);
+        ctx.restore();
+      } else {
+        drawDoc(ctx, doc, { hideLayerId: editingText ?? undefined });
+      }
+    } else {
+      drawDoc(ctx, doc, { hideLayerId: editingText ?? undefined });
+    }
     // Gradient being dragged: drawn live over the page, as it will land.
     if (preview?.kind === 'gradient') paintGradient(ctx, doc, gradientSpec, preview.x0, preview.y0, preview.x1, preview.y1, getSelection(doc.id));
     drawSelect(ctx, doc, view, selDraft, modsHeld.current);
@@ -179,5 +227,5 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity]);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion]);
 }
