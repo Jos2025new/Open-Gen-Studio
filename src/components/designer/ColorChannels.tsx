@@ -1,10 +1,36 @@
 import { useState } from 'react';
 import { Segmented } from '../ui/primitives';
 import { colorRgb, colorHsl, rgbHex, hslHex, parseIntRange, setRgbChannel } from '../../lib/color';
+import type { ColorValue } from '../../engine/color/paintTypes';
+import type { ProfileId } from '../../engine/color/types';
+import { ColorSpacesPanel } from './ColorSpacesPanel';
 
-/** The channels (sliders), the A slider and the labeled fields of one row: R G B A, or H S L A in HSL. */
-export function ColorChannels({ value, hue, onHueChange, onChange, alpha, onAlphaChange }: { value: string; hue: number; onHueChange: (hue: number) => void; onChange: (color: string) => void; /** The tool's opacity in %, when the tool has one (the brush). */ alpha?: number; onAlphaChange?: (alpha: number) => void }) {
-  const [mode, setMode] = useState<'hsl' | 'rgb'>('hsl');
+/** The channels (sliders), the A slider and the labeled fields of one row: HSLA, RGBA, Lab or ICC-derived CMYK. */
+export function ColorChannels({
+  value,
+  hue,
+  onHueChange,
+  onChange,
+  alpha,
+  onAlphaChange,
+  colorValue,
+  onColorValueChange,
+  workingProfile,
+}: {
+  value: string;
+  hue: number;
+  onHueChange: (hue: number) => void;
+  onChange: (color: string) => void;
+  /** The tool's opacity in %, when the tool has one (the brush). */
+  alpha?: number;
+  onAlphaChange?: (alpha: number) => void;
+  colorValue?: ColorValue;
+  onColorValueChange?: (cv: ColorValue, hex: string) => void;
+  workingProfile?: ProfileId;
+}) {
+  const [mode, setMode] = useState<'hsl' | 'rgb' | 'lab' | 'cmyk'>(
+    colorValue?.model === 'cmyk' ? 'cmyk' : colorValue?.model === 'lab' ? 'lab' : 'hsl',
+  );
   const rgb = colorRgb(value), hsl = colorHsl(value);
   const color = (s: number, l: number) => `hsl(${hue} ${s}% ${l}%)`;
   const channels = mode === 'hsl' ? [
@@ -29,7 +55,29 @@ export function ColorChannels({ value, hue, onHueChange, onChange, alpha, onAlph
     ? [['H', 'Hue', hue, 359, 0], ['S', 'Saturation', hsl[1], 100, 1], ['L', 'Lightness', hsl[2], 100, 2]] as const
     : [['R', 'Red', rgb[0], 255, 0], ['G', 'Green', rgb[1], 255, 1], ['B', 'Blue', rgb[2], 255, 2]] as const;
   return <div className="color-channels">
-    <div className="color-channel-mode" role="group" aria-label="Color channels"><Segmented size="sm" value={mode} options={[{ value: 'hsl', label: 'HSLA', tip: 'Hue, saturation, lightness and alpha' }, { value: 'rgb', label: 'RGBA', tip: 'Red, green, blue and alpha' }]} onChange={setMode} /></div>
+    <div className="color-channel-mode" role="group" aria-label="Color channels">
+      <Segmented
+        size="sm"
+        value={mode}
+        options={[
+          { value: 'hsl', label: 'HSLA', tip: 'Hue, saturation, lightness and alpha' },
+          { value: 'rgb', label: 'RGBA', tip: 'Red, green, blue and alpha' },
+          { value: 'lab', label: 'Lab', tip: 'CIE D50 L*a*b*' },
+          { value: 'cmyk', label: 'CMYK', tip: 'ICC-derived CMYK separations' },
+        ]}
+        onChange={setMode}
+      />
+    </div>
+    {mode === 'lab' || mode === 'cmyk' ? (
+      <ColorSpacesPanel
+        mode={mode}
+        value={value}
+        colorValue={colorValue}
+        workingProfile={workingProfile}
+        onChange={onChange}
+        onColorValueChange={onColorValueChange}
+      />
+    ) : <>
     {channels.map((c, i) => <label key={c.label} className="color-channel" title={c.label}>
       <span>{c.short}</span><input className="color-track" type="range" min={0} max={c.max} step={1} value={Math.round(c.value)} aria-label={c.label} style={{ background: c.gradient }} onChange={(e) => {
         const next = Number(e.target.value);
@@ -50,5 +98,6 @@ export function ColorChannels({ value, hue, onHueChange, onChange, alpha, onAlph
         <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} style={{ width: '100%', minWidth: 0 }} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
       </label>}
     </div>
+    </>}
   </div>;
 }

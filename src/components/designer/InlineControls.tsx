@@ -66,8 +66,8 @@ export const useTokenMode = () => useStore(useShallow((s) => { const x = s.sessi
  * A color in the bar: click for the picker, a hex field, the recent colors and the saved ones (shared by every tool).
  * The color is remembered as recent when the panel closes, so dragging in the picker does not fill the list.
  */
-export function InlineColor(props: { label: string; value: string; /** The brand token the value comes from. */ token?: TokenRef; /** Only opaque 6-digit colors fit this field (page background). */ opaque?: boolean; /** CSS background of the swatch when it is not just the value (a gradient). */ preview?: string; showValue?: boolean; /** The tool's opacity (0–1) as alpha: A and #RRGGBBAA read and write it. */ alpha?: { value: number; onChange: (opacity: number) => void }; /** Just the swatch, as a round button (the brush row). */ iconOnly?: boolean; children?: ReactNode; onChange: (v: string, token?: TokenRef, prev?: TokenRef) => void }) {
-  const { label, value, onChange, showValue = false, iconOnly = false, alpha, children, preview, token, opaque } = props, binds = 'token' in props;
+export function InlineColor(props: { label: string; value: string; /** Exact managed color recipe (RGB/HSL/Lab/CMYK + profile). */ colorValue?: import('../../engine/color/paintTypes').ColorValue; onColorValueChange?: (cv: import('../../engine/color/paintTypes').ColorValue, hex: string) => void; workingProfile?: import('../../engine/color/types').ProfileId; /** The brand token the value comes from. */ token?: TokenRef; /** Only opaque 6-digit colors fit this field (page background). */ opaque?: boolean; /** CSS background of the swatch when it is not just the value (a gradient). */ preview?: string; showValue?: boolean; /** The tool's opacity (0–1) as alpha: A and #RRGGBBAA read and write it. */ alpha?: { value: number; onChange: (opacity: number) => void }; /** Just the swatch, as a round button (the brush row). */ iconOnly?: boolean; children?: ReactNode; onChange: (v: string, token?: TokenRef, prev?: TokenRef) => void }) {
+  const { label, value, onChange, showValue = false, iconOnly = false, alpha, children, preview, token, opaque, colorValue, onColorValueChange, workingProfile } = props, binds = 'token' in props;
   const pop = usePopover();
   const sw = useStore((s) => s.ui.swatches) ?? { recent: [], saved: [] };
   const [hex, setHex] = useState(() => hexShown(value, alpha?.value));
@@ -101,7 +101,7 @@ export function InlineColor(props: { label: string; value: string; /** The brand
     <Popover open={pop.open} anchor={pop.ref} onClose={close} placement="bottom-start" width={260} label={label}>
       <div className="swatch-panel">
         <ColorPlane value={value} hue={hue} onChange={pick} />
-        <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} />
+        <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />
         {children}
         <div className="swatch-row">
           <span className="picker-preview" style={{ background: hexShown(value, alpha?.value) }} aria-hidden="true" />

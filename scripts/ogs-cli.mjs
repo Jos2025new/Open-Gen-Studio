@@ -1,6 +1,12 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+
+const EXPORT_ID_RE = /^exp_[A-Za-z0-9_-]{8,64}$/;
+const SHA256_RE = /^[0-9a-f]{64}$/i;
 
 const HELP = `ogs — Open Gen Studio sandbox CLI
 Start npm run dev:sandbox and open http://127.0.0.1:5183.
@@ -8,6 +14,7 @@ Click "Link CLI to this tab" when the sandbox is ready.
 
   ogs find [--area <area>] [--text <words>] [--schema <id>]
   ogs run [<json> | --file <path>]  (otherwise reads stdin)
+  ogs fetch <export_id> --out <path>
   ogs status
   ogs --help
 
@@ -15,6 +22,7 @@ Click "Link CLI to this tab" when the sandbox is ready.
   ogs find --schema designer.doc.new
   ogs run '{"cmd":"sessions.list"}'
   ogs run '{"cmd":"designer.doc.new","args":{"width":320,"height":240,"name":"CLI pilot"}}'
+  ogs fetch exp_abc12345 --out ./sheet.png
 
 Find returns signatures and active context. Run uses that session by
 default and accepts {cmd,args?,on?} or {seq:[...],on?}.
@@ -30,23 +38,91 @@ function output(value) {
 
 const fail = (code, message) => output({ ok: false, error: { code, message } });
 
+async function fetchArtifact(base, token, exportId, outPath, signal) {
+  const url = new URL(`/x/ext/artifact/${encodeURIComponent(exportId)}`, base);
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: 'error',
+    signal,
+  });
+  if (!response.ok) {
+    const value = await response.json().catch(() => null);
+    if (typeof value?.ok === 'boolean') return output(value);
+    return fail('protocol', `Bridge returned HTTP ${response.status}.`);
+  }
+  const expectedSha = response.headers.get('x-ogs-sha256')?.toLowerCase();
+  if (!expectedSha || !SHA256_RE.test(expectedSha)) return fail('protocol', 'Missing or invalid X-OGS-Sha256 header.');
+  const expectedLength = response.headers.get('content-length');
+  const mime = response.headers.get('content-type') || 'application/octet-stream';
+  let filename = response.headers.get('x-ogs-filename') || '';
+  try { filename = decodeURIComponent(filename); } catch { /* keep raw */ }
+
+  const target = resolve(outPath);
+  await mkdir(dirname(target), { recursive: true });
+  const tempPath = `${target}.part.${randomUUID()}`;
+  const writer = createWriteStream(tempPath, { mode: 0o600, flags: 'wx' });
+  const hash = createHash('sha256');
+  let bytes = 0;
+
+  try {
+    if (!response.body) throw new Error('Empty response body.');
+    for await (const chunk of response.body) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytes += buf.length;
+      hash.update(buf);
+      if (!writer.write(buf)) {
+        await new Promise((done, reject) => {
+          writer.once('drain', done);
+          writer.once('error', reject);
+        });
+      }
+    }
+    await new Promise((done, reject) => {
+      writer.end((err) => (err ? reject(err) : done()));
+    });
+    const sha256 = hash.digest('hex');
+    if (expectedLength !== null && Number(expectedLength) !== bytes) {
+      await rm(tempPath, { force: true });
+      return fail('interrupted', 'Downloaded byte count did not match Content-Length.');
+    }
+    if (sha256 !== expectedSha) {
+      await rm(tempPath, { force: true });
+      return fail('checksum_mismatch', 'Downloaded artifact SHA-256 did not match server header.');
+    }
+    await rename(tempPath, target);
+    return output({ ok: true, export_id: exportId, out: target, bytes, sha256, mime, ...(filename ? { filename } : {}) });
+  } catch (error) {
+    writer.destroy();
+    await rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       help: { type: 'boolean', short: 'h' },
       area: { type: 'string' }, text: { type: 'string' }, schema: { type: 'string' },
-      file: { type: 'string' }, url: { type: 'string' }, token: { type: 'string' }, timeout: { type: 'string' },
+      file: { type: 'string' }, out: { type: 'string' },
+      url: { type: 'string' }, token: { type: 'string' }, timeout: { type: 'string' },
     },
   });
   const [operation, inline, ...rest] = positionals;
   if (values.help) return process.stdout.write(HELP);
-  if (!['find', 'run', 'status'].includes(operation)) return fail('usage', 'Use ogs --help.');
-  const { area, text, schema, file } = values;
-  if (rest.length || (operation !== 'run' && (inline !== undefined || file !== undefined)) ||
+  if (!['find', 'run', 'fetch', 'status'].includes(operation)) return fail('usage', 'Use ogs --help.');
+  const { area, text, schema, file, out } = values;
+  if (rest.length ||
+      ((operation === 'find' || operation === 'status') && (inline !== undefined || file !== undefined)) ||
       (operation === 'run' && inline !== undefined && file !== undefined) ||
-      (operation !== 'find' && [area, text, schema].some((value) => value !== undefined))) {
+      (operation !== 'find' && [area, text, schema].some((value) => value !== undefined)) ||
+      (operation !== 'fetch' && out !== undefined) ||
+      (operation === 'fetch' && (file !== undefined || !inline || !out))) {
     return fail('usage', 'Invalid arguments. Use ogs --help.');
+  }
+  if (operation === 'fetch' && !EXPORT_ID_RE.test(inline)) {
+    return fail('usage', 'Invalid export_id. Expected exp_<id>.');
   }
 
   let payload;
@@ -80,12 +156,15 @@ async function main() {
   if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2_147_483_647) {
     return fail('invalid', 'Timeout must be a positive integer in milliseconds.');
   }
-  const url = new URL(`/x/ext/${operation}`, base);
-  for (const [key, value] of Object.entries({ area, text, schema })) {
-    if (value !== undefined) url.searchParams.set(key, value);
-  }
   const signal = AbortSignal.timeout(timeout);
   try {
+    if (operation === 'fetch') {
+      return await fetchArtifact(base, token, inline, out, signal);
+    }
+    const url = new URL(`/x/ext/${operation}`, base);
+    for (const [key, value] of Object.entries({ area, text, schema })) {
+      if (value !== undefined) url.searchParams.set(key, value);
+    }
     const response = await fetch(url, {
       method: operation === 'run' ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

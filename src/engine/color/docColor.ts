@@ -5,6 +5,7 @@ import * as D from '../design/doc';
 import { record } from '../design/history';
 import { getBuffer, setBuffer } from '../design/raster';
 import { convertHexColor, convertRgba8 } from './lcmsEngine';
+import { convertColorValueForWorkingProfile } from './paint';
 import { isValidProfileId, loadProfileBytes, profileSummaryOf, resolveDocColor } from './profiles';
 import type {
   ColorPrecision,
@@ -127,6 +128,8 @@ export async function assignDocProfile(sessionId: string, docId: string, profile
 
 async function convertShapeColors(
   shape: VectorShape,
+  srcProfile: ProfileId,
+  dstProfile: ProfileId,
   srcBytes: Uint8Array,
   dstBytes: Uint8Array,
   intent: RenderingIntent,
@@ -134,26 +137,63 @@ async function convertShapeColors(
 ): Promise<VectorShape> {
   let changed = false;
   let fill = shape.fill;
+  let fillColor = shape.fillColor;
   let stroke = shape.stroke;
+  let strokeColor = shape.strokeColor;
   let fillGradient = shape.fillGradient;
-  if (typeof fill === 'string' && fill.startsWith('#')) {
+  let strokeGradient = shape.strokeGradient;
+
+  if (fillColor) {
+    const nextCv = await convertColorValueForWorkingProfile(fillColor, srcProfile, dstProfile, intent, bpc);
+    fillColor = nextCv;
+    if (nextCv.hex) fill = nextCv.hex;
+    changed = true;
+  } else if (typeof fill === 'string' && fill.startsWith('#')) {
     const next = await convertHexColor(fill, srcBytes, dstBytes, intent, bpc);
     if (next !== fill) { fill = next; changed = true; }
   }
-  if (typeof stroke === 'string' && stroke.startsWith('#')) {
+
+  if (strokeColor) {
+    const nextCv = await convertColorValueForWorkingProfile(strokeColor, srcProfile, dstProfile, intent, bpc);
+    strokeColor = nextCv;
+    if (nextCv.hex) stroke = nextCv.hex;
+    changed = true;
+  } else if (typeof stroke === 'string' && stroke.startsWith('#')) {
     const next = await convertHexColor(stroke, srcBytes, dstBytes, intent, bpc);
     if (next !== stroke) { stroke = next; changed = true; }
   }
-  if (fillGradient?.stops?.length) {
-    const stops = await Promise.all(fillGradient.stops.map(async (st) => {
+
+  const convertStops = async (grad: NonNullable<VectorShape['fillGradient']>) => {
+    let gradChanged = false;
+    const stops = await Promise.all(grad.stops.map(async (st) => {
+      if (st.colorValue) {
+        const nextCv = await convertColorValueForWorkingProfile(st.colorValue, srcProfile, dstProfile, intent, bpc);
+        gradChanged = true;
+        return { ...st, colorValue: nextCv, color: nextCv.hex ?? st.color };
+      }
       if (!st.color.startsWith('#')) return st;
       const next = await convertHexColor(st.color, srcBytes, dstBytes, intent, bpc);
-      if (next !== st.color) changed = true;
-      return next === st.color ? st : { ...st, color: next };
+      if (next !== st.color) { gradChanged = true; return { ...st, color: next }; }
+      return st;
     }));
-    if (changed) fillGradient = { ...fillGradient, stops };
-  }
-  return changed ? { ...shape, fill, stroke, ...(fillGradient ? { fillGradient } : {}) } : shape;
+    if (gradChanged) changed = true;
+    return gradChanged ? { ...grad, stops } : grad;
+  };
+
+  if (fillGradient?.stops?.length) fillGradient = await convertStops(fillGradient);
+  if (strokeGradient?.stops?.length) strokeGradient = await convertStops(strokeGradient);
+
+  return changed
+    ? {
+      ...shape,
+      fill,
+      stroke,
+      ...(fillColor ? { fillColor } : {}),
+      ...(strokeColor ? { strokeColor } : {}),
+      ...(fillGradient ? { fillGradient } : {}),
+      ...(strokeGradient ? { strokeGradient } : {}),
+    }
+    : shape;
 }
 
 async function convertCanvasRgba(
@@ -213,13 +253,38 @@ export async function convertDocProfile(
     }
     nextLayers = await Promise.all(doc.layers.map(async (layer): Promise<Layer> => {
       if (layer.type === 'text') {
-        const color = layer.color.startsWith('#')
-          ? await convertHexColor(layer.color, srcBytes, dstBytes, intent, bpc)
-          : layer.color;
-        return color === layer.color ? layer : { ...layer, color };
+        let color = layer.color;
+        let colorValue = layer.colorValue;
+        let runs = layer.runs;
+        let changed = false;
+        if (colorValue) {
+          colorValue = await convertColorValueForWorkingProfile(colorValue, cur.workingProfile, targetProfileId, intent, bpc);
+          if (colorValue.hex) color = colorValue.hex;
+          changed = true;
+        } else if (layer.color.startsWith('#')) {
+          const next = await convertHexColor(layer.color, srcBytes, dstBytes, intent, bpc);
+          if (next !== layer.color) { color = next; changed = true; }
+        }
+        if (runs?.length) {
+          runs = await Promise.all(runs.map(async (r) => {
+            if (r.colorValue) {
+              const nextCv = await convertColorValueForWorkingProfile(r.colorValue, cur.workingProfile, targetProfileId, intent, bpc);
+              changed = true;
+              return { ...r, colorValue: nextCv, color: nextCv.hex ?? r.color };
+            }
+            if (r.color?.startsWith('#')) {
+              const next = await convertHexColor(r.color, srcBytes, dstBytes, intent, bpc);
+              if (next !== r.color) { changed = true; return { ...r, color: next }; }
+            }
+            return r;
+          }));
+        }
+        return changed ? { ...layer, color, ...(colorValue ? { colorValue } : {}), ...(runs ? { runs } : {}) } : layer;
       }
       if (layer.type === 'vector') {
-        const shapes = await Promise.all(layer.shapes.map((s) => convertShapeColors(s, srcBytes, dstBytes, intent, bpc)));
+        const shapes = await Promise.all(
+          layer.shapes.map((s) => convertShapeColors(s, cur.workingProfile, targetProfileId, srcBytes, dstBytes, intent, bpc)),
+        );
         return { ...layer, shapes };
       }
       if (layer.type === 'raster') {

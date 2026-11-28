@@ -131,6 +131,29 @@ export async function rgbFloatToLab(
   }
 }
 
+/** Converts CIE D50 L*a*b* (Float32Array) to float RGB [0..1] in `dstRgbBytes`. */
+export async function labFloatToRgbFloat(
+  lab: Float32Array,
+  dstRgbBytes: Uint8Array,
+  intent: RenderingIntent = 'relative-colorimetric',
+  bpc = true,
+): Promise<Float32Array> {
+  if (lab.length === 0) return new Float32Array(0);
+  const lcms = await getLcms();
+  const hLab = lcms.cmsCreateLab4Profile(0);
+  const hDst = openProfile(lcms, dstRgbBytes);
+  let xf = 0;
+  try {
+    xf = lcms.cmsCreateTransform(hLab, TYPE_Lab_FLT, hDst, TYPE_RGB_FLT, lcmsIntentCode(intent), lcmsFlags(bpc, false));
+    if (!xf) throw new Error('LittleCMS could not create Lab->RGB transform.');
+    return lcms.cmsDoTransform(xf, lab, lab.length / 3) as Float32Array;
+  } finally {
+    if (xf) lcms.cmsDeleteTransform(xf);
+    lcms.cmsCloseProfile(hLab);
+    lcms.cmsCloseProfile(hDst);
+  }
+}
+
 /** Converts float RGB [0..1] to CMYK [0..100] using a bidirectional CMYK destination profile. */
 export async function rgbFloatToCmykFloat(
   rgb: Float32Array,

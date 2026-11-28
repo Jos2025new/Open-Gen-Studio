@@ -1,4 +1,9 @@
 const headers = { 'Content-Type': 'application/json', 'X-OGS-External-Tab': '1' };
+let activeBinding: string | undefined;
+
+export function getActiveExternalCliBinding(): string | undefined {
+  return activeBinding;
+}
 
 type TabEvent =
   | { type: 'ready'; binding: string }
@@ -26,6 +31,7 @@ export async function connectExternalCliTab(options: {
   function receive(event: TabEvent) {
     if (event.type === 'ready' && !binding) {
       binding = event.binding;
+      activeBinding = event.binding;
       options.onReady();
     } else if (event.type === 'cancel' && active?.id === event.id) {
       active.cancel.abort();
@@ -63,6 +69,7 @@ export async function connectExternalCliTab(options: {
       }
     }
   } finally {
+    if (binding && activeBinding === binding) activeBinding = undefined;
     transport.abort();
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();

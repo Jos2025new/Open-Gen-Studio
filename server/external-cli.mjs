@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { chmodSync, lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, createReadStream, lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createArtifactStore, EXPORT_ID_RE } from './external-cli-artifacts.mjs';
 
 const PREFIX = '/x/ext/';
 const DISCONNECTED = 'Link an Open Gen Studio sandbox tab first.';
@@ -31,17 +32,19 @@ function event(tab, value) {
   tab.stream.write(`data: ${JSON.stringify(value)}\n\n`);
 }
 
-export function createExternalCliBridge({ port, timeoutMs = 60_000 }) {
+export function createExternalCliBridge({ port, timeoutMs = 60_000, maxArtifactBytes, maxTotalArtifactBytes, artifactTtlMs }) {
   const host = `127.0.0.1:${port}`;
   const origin = `http://${host}`;
   const token = randomBytes(32).toString('hex');
   const authorization = Buffer.from(`Bearer ${token}`);
+  const artifacts = createArtifactStore({ maxArtifactBytes, maxTotalBytes: maxTotalArtifactBytes, ttlMs: artifactTtlMs });
   let file;
   let tab;
   let pending;
   let closed = false;
 
   function publish(root) {
+    artifacts.setRoot(root);
     const path = resolve(root, '.sandbox/external-cli.json');
     const temp = `${path}.${randomUUID()}`;
     try {
@@ -76,6 +79,7 @@ export function createExternalCliBridge({ port, timeoutMs = 60_000 }) {
   function close() {
     closed = true;
     if (tab) unlink(tab);
+    artifacts.close();
     if (!file) return;
     const { path, inode } = file;
     file = undefined;
@@ -128,6 +132,45 @@ export function createExternalCliBridge({ port, timeoutMs = 60_000 }) {
     send(res, 204);
   }
 
+  async function stageArtifact(req, res) {
+    if (!tab || req.headers['x-ogs-binding'] !== tab.binding) {
+      req.resume();
+      return fail(res, 403, 'forbidden', 'Invalid tab binding.');
+    }
+    try {
+      const meta = await artifacts.putStream(req, {
+        filename: req.headers['x-ogs-filename'],
+        mime: req.headers['x-ogs-mime'],
+        expectedSha256: typeof req.headers['x-ogs-sha256'] === 'string' ? req.headers['x-ogs-sha256'] : undefined,
+      });
+      if (!res.destroyed && !res.writableEnded) send(res, 200, { ok: true, ...meta });
+    } catch (error) {
+      if (!res.destroyed && !res.headersSent) {
+        fail(res, error?.status ?? 400, error?.code ?? 'invalid', error?.message ?? 'Could not store export artifact.');
+      }
+    }
+  }
+
+  function fetchArtifact(res, id) {
+    if (!EXPORT_ID_RE.test(id)) return fail(res, 400, 'invalid', 'Invalid export artifact ID.');
+    const entry = artifacts.get(id);
+    if (!entry) return fail(res, 404, 'not_found', 'Export artifact not found or expired.');
+    res.writeHead(200, {
+      'Content-Type': entry.mime,
+      'Content-Length': String(entry.bytes),
+      'X-OGS-Sha256': entry.sha256,
+      'X-OGS-Filename': encodeURIComponent(entry.filename),
+      'Cache-Control': 'no-store',
+    });
+    const stream = createReadStream(entry.path);
+    const abort = () => stream.destroy();
+    res.on('close', abort);
+    stream.on('error', () => {
+      if (!res.destroyed) res.destroy();
+    });
+    stream.pipe(res);
+  }
+
   async function middleware(req, res, next) {
     if (!req.url?.startsWith(PREFIX)) return next();
     if (req.headersDistinct.host?.length !== 1 || req.headers.host !== host ||
@@ -138,16 +181,22 @@ export function createExternalCliBridge({ port, timeoutMs = 60_000 }) {
     const url = new URL(req.url, origin);
     const operation = url.pathname.slice(PREFIX.length);
     try {
-      if (operation === 'tab' || operation === 'result') {
+      if (operation === 'tab' || operation === 'result' || operation === 'artifact') {
         if (req.headers.origin !== origin || req.headers['x-ogs-external-tab'] !== '1') {
           return fail(res, 403, 'forbidden', 'Expected a request from the sandbox page.');
         }
         if (req.method !== 'POST') return fail(res, 405, 'method', 'Expected POST.');
-        return operation === 'tab' ? link(res) : await result(req, res);
+        if (operation === 'tab') return link(res);
+        if (operation === 'artifact') return await stageArtifact(req, res);
+        return await result(req, res);
       }
       const supplied = Buffer.from(req.headers.authorization ?? '');
       if (req.headersDistinct.authorization?.length !== 1 || supplied.length !== authorization.length || !timingSafeEqual(supplied, authorization)) {
         return fail(res, 401, 'unauthorized', 'The sandbox Bearer token is required.');
+      }
+      if (operation.startsWith('artifact/')) {
+        if (req.method !== 'GET') return fail(res, 405, 'method', 'Expected GET.');
+        return fetchArtifact(res, operation.slice('artifact/'.length));
       }
       if (operation === 'find' || operation === 'status') {
         if (req.method !== 'GET') return fail(res, 405, 'method', 'Expected GET.');

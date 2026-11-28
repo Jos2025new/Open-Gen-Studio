@@ -2,9 +2,10 @@ import type { PrimSpec } from './design/primitives';
 import type { MarkerKind } from './design/markers';
 import type { ObjectMeta } from './objectMeta';
 import type { TokenRef } from './libraryTypes';
+import type { ColorValue, TextRun } from './color/paintTypes';
 
 /** One colour stop of an editable gradient: colour as #rrggbb and alpha 0–1 (SVG stop-color and stop-opacity). */
-export interface GradientStop { offset: number; color: string; alpha: number; colorToken?: TokenRef }
+export interface GradientStop { id?: string; offset: number; color: string; alpha: number; colorToken?: TokenRef; colorValue?: ColorValue }
 
 /**
  * An editable gradient in PAGE coordinates. Linear: start (x1,y1) to end (x2,y2). Radial: centre (x1,y1) and a point
@@ -31,6 +32,9 @@ export interface ShapeSpec extends ObjectMeta {
   h: number;
   fill: string | null;
   stroke: string | null;
+  /** Exact managed color recipe for fill/stroke (RGB/HSL/Lab/CMYK + profile); absent = legacy hex in working profile. */
+  fillColor?: ColorValue;
+  strokeColor?: ColorValue;
   strokeWidth: number;
   fillToken?: TokenRef;
   strokeToken?: TokenRef;
@@ -82,6 +86,9 @@ export interface TextExtras {
   strike?: boolean;
   textCase?: 'upper' | 'lower' | 'title';
   colorOpacity?: number;
+  colorValue?: ColorValue;
+  /** Styled character ranges addressable by stable id (T2). */
+  runs?: TextRun[];
   colorToken?: TokenRef;
   fontFamilyToken?: TokenRef;
   fontSizeToken?: TokenRef;

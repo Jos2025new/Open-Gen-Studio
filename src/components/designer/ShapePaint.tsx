@@ -66,11 +66,21 @@ export function PaintSwatch({ sessionId, docId, layerId, shape, side }: { sessio
   const st = g ? (end === 'first' ? g.stops[0] : g.stops[g.stops.length - 1]) : null;
   const solid = shape[f.paint] ?? (stroke ? '#ffffff' : '#d4f25a');
   const value = st ? st.color : solid;
+  const colorValue = st ? st.colorValue : (stroke ? shape.strokeColor : shape.fillColor);
   const alpha = st ? st.alpha : (shape[f.opacity] ?? 1);
   const set = (patch: Partial<VectorShape>) => patchShape(sessionId, docId, layerId, shape.id, patch);
-  const onColor = (c: string, t?: TokenRef, p?: TokenRef) => set(st ? stopPatch(shape, side, end, tokenPatch('color', c, t, p, 'alpha')) ?? {} : tokenPatch(stroke ? 'stroke' : 'fill', c, t, p));
+  const onColor = (c: string, t?: TokenRef, p?: TokenRef) => set(
+    st
+      ? stopPatch(shape, side, end, { ...tokenPatch('color', c, t, p, 'alpha'), colorValue: undefined }) ?? {}
+      : { ...tokenPatch(stroke ? 'stroke' : 'fill', c, t, p), [stroke ? 'strokeColor' : 'fillColor']: undefined },
+  );
+  const onColorValue = (cv: import('../../engine/color/paintTypes').ColorValue, hex: string) => set(
+    st
+      ? stopPatch(shape, side, end, { color: hex, colorValue: cv }) ?? {}
+      : { [f.paint]: hex, [stroke ? 'strokeColor' : 'fillColor']: cv },
+  );
   const onAlpha = (a: number) => set(st ? stopPatch(shape, side, end, { alpha: a }) ?? {} : { [f.opacity]: a });
-  return <InlineColor label={label} value={value} token={st ? tokenOf(st, 'color') : tokenOf(shape, stroke ? 'stroke' : 'fill')} preview={g ? gradientCss(g) : undefined} alpha={{ value: alpha, onChange: onAlpha }} onChange={onColor}>
+  return <InlineColor label={label} value={value} colorValue={colorValue} onColorValueChange={onColorValue} token={st ? tokenOf(st, 'color') : tokenOf(shape, stroke ? 'stroke' : 'fill')} preview={g ? gradientCss(g) : undefined} alpha={{ value: alpha, onChange: onAlpha }} onChange={onColor}>
     <div className="swatch-row" role="radiogroup" aria-label={`${label} type`}>
       {KINDS.map((k) => { const Icon = k.icon; return <button key={k.kind} type="button" role="radio" aria-checked={kind === k.kind} aria-label={k.label} data-tip={k.label} className={`opt${kind === k.kind ? ' is-on' : ''}`} onClick={() => set(paintKindPatch(shape, side, k.kind))}><Icon size={14} aria-hidden="true" /></button>; })}
     </div>
