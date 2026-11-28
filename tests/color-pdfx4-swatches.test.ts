@@ -151,4 +151,79 @@ describe('PDF/X-4 rendered swatch and neutral wedge accuracy (pdftoppm + sharp)'
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('handles transparent, percentage rgb(), translucent backgrounds, and isolates gradient clip/alpha from strokes', async () => {
+    const doc = createDoc('Gradient + Transparent Cases', 360, 120, 'transparent');
+    doc.layers = [
+      newVectorLayer('Cases', [
+        // Transparent rect should remain white page background (not black).
+        { type: 'rect', x: 10, y: 10, w: 80, h: 100, radius: 0, fill: 'transparent', stroke: null, strokeWidth: 0 },
+        // Percentage rgb(100%, 0%, 0%) should render red (not black).
+        { type: 'rect', x: 100, y: 10, w: 80, h: 100, radius: 0, fill: 'rgb(100%, 0%, 0%)', stroke: null, strokeWidth: 0 },
+        // Translucent gradient + opaque green stroke: outer stroke must not be clipped and must stay opaque green.
+        {
+          type: 'rect', x: 200, y: 20, w: 80, h: 80, radius: 0,
+          fill: null, stroke: '#00ff00', strokeWidth: 20,
+          fillGradient: {
+            kind: 'linear', x1: 200, y1: 20, x2: 280, y2: 100,
+            stops: [{ offset: 0, color: '#ff0000', alpha: 0.5 }, { offset: 1, color: '#0000ff', alpha: 0.5 }],
+          },
+        },
+        // Gradient with #ff000000 stop alpha should remain transparent (white page).
+        {
+          type: 'rect', x: 300, y: 10, w: 50, h: 100, radius: 0,
+          fill: null, stroke: null, strokeWidth: 0,
+          fillGradient: {
+            kind: 'linear', x1: 300, y1: 10, x2: 350, y2: 110,
+            stops: [{ offset: 0, color: '#ff000000', alpha: 1 }, { offset: 1, color: '#ff000000', alpha: 1 }],
+          },
+        },
+      ]),
+    ];
+
+    const res = await exportDocToPdfX4(doc, {
+      colorMode: 'managed',
+      destinationProfile: 'builtin:cmyk-fogra39',
+      bleedMm: 0,
+      cropMarks: false,
+      fontBytes: interFont,
+    });
+    expect(res.preflight.ok).toBe(true);
+
+    const dir = mkdtempSync(join(tmpdir(), 'ogs-pdfx4-grad-'));
+    try {
+      const pdfPath = join(dir, res.filename);
+      const gsPng = join(dir, 'gs.png');
+      writeFileSync(pdfPath, res.pdf);
+      execFileSync('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=png16m', '-r96', `-sOutputFile=${gsPng}`, pdfPath]);
+      const { data, info } = await sharp(gsPng).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const sampleAt = (x: number, y: number): [number, number, number] => {
+        const cx = Math.min(info.width - 1, Math.max(0, Math.round((x / doc.width) * info.width)));
+        const cy = Math.min(info.height - 1, Math.max(0, Math.round((y / doc.height) * info.height)));
+        const idx = (cy * info.width + cx) * info.channels;
+        return [data[idx], data[idx + 1], data[idx + 2]];
+      };
+
+      // Transparent fill + transparent doc.background -> white paper.
+      expect(sampleAt(50, 60)).toEqual([255, 255, 255]);
+      // rgb(100%, 0%, 0%) -> pure red in managed mode.
+      const [rr, rg, rb] = sampleAt(140, 60);
+      expect(rr).toBeGreaterThan(220);
+      expect(rg).toBeLessThan(30);
+      expect(rb).toBeLessThan(30);
+      // Outer edge of stroke (x=194, y=60) and inner edge of stroke (x=205, y=60) -> opaque green (not clipped, no 50% alpha leak).
+      const [or, og, ob] = sampleAt(194, 60);
+      expect(og).toBeGreaterThan(220);
+      expect(or).toBeLessThan(30);
+      expect(ob).toBeLessThan(30);
+      const [ir, ig, ib] = sampleAt(205, 60);
+      expect(ig).toBeGreaterThan(220);
+      expect(ir).toBeLessThan(30);
+      expect(ib).toBeLessThan(30);
+      // Gradient with #ff000000 stops -> white paper.
+      expect(sampleAt(325, 60)).toEqual([255, 255, 255]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -22,7 +22,7 @@ export function installHomeKeyGuard(): void {
   // Escape while a side panel is open go on: their window listeners are meant to work from here too.
   const bubble = (e: KeyboardEvent) => {
     if (!covered() || isPaletteKey(e) || !target(e)?.closest('.home, .space')) return;
-    if (isTraceKey(e) || (e.key === 'Escape' && useStore.getState().ui.panel)) return;
+    if (isTraceKey(e) || (e.key === 'Escape' && (useStore.getState().ui.panel || document.querySelector('.popover')))) return;
     e.stopImmediatePropagation();
   };
   document.addEventListener('keydown', bubble);

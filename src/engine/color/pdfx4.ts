@@ -46,6 +46,7 @@ const PDF_BLEND: Record<BlendMode, string> = {
 
 function parseCssColor01(color: string): [number, number, number, number] {
   const s = color.trim();
+  if (/^transparent$/i.test(s)) return [0, 0, 0, 0];
   const hm = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
   if (hm) {
     const r = hm[1];
@@ -64,11 +65,12 @@ function parseCssColor01(color: string): [number, number, number, number] {
       r.length === 8 ? parseInt(r.slice(6, 8), 16) / 255 : 1,
     ];
   }
-  const rm = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(s);
+  const rm = /^rgba?\(\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)(%?)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(s);
   if (rm) {
     const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-    const a = rm[4] !== undefined ? clamp01(rm[5] ? Number(rm[4]) / 100 : Number(rm[4])) : 1;
-    return [clamp01(Number(rm[1]) / 255), clamp01(Number(rm[2]) / 255), clamp01(Number(rm[3]) / 255), a];
+    const ch = (val: string, pct: string) => clamp01(pct ? Number(val) / 100 : Number(val) / 255);
+    const a = rm[7] !== undefined ? clamp01(rm[8] ? Number(rm[7]) / 100 : Number(rm[7])) : 1;
+    return [ch(rm[1], rm[2]), ch(rm[3], rm[4]), ch(rm[5], rm[6]), a];
   }
   return [0, 0, 0, 1];
 }
@@ -329,10 +331,14 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
       for (const s of (layer as VectorLayer).shapes) {
         inner.push('q');
         if (s.fillGradient?.stops?.length) {
-          const avgAlpha = s.fillGradient.stops.reduce((a, st) => a + st.alpha, 0) / s.fillGradient.stops.length;
-          if (avgAlpha < 1) inner.push(`/${ensureGs(avgAlpha, avgAlpha, 'normal')} gs`);
-          const shName = await addGradientShading(s.fillGradient, doc.height);
-          inner.push(`${shapePathOps(s, doc.height)} W n /${shName} sh`);
+          const avgAlpha = s.fillGradient.stops.reduce((a, st) => a + st.alpha * parseCssColor01(st.color)[3], 0) / s.fillGradient.stops.length;
+          if (avgAlpha > 0) {
+            inner.push('q');
+            if (avgAlpha < 1) inner.push(`/${ensureGs(avgAlpha, 1, 'normal')} gs`);
+            const shName = await addGradientShading(s.fillGradient, doc.height);
+            inner.push(`${shapePathOps(s, doc.height)} W n /${shName} sh`);
+            inner.push('Q');
+          }
         } else if (s.fill && s.fill !== 'none') {
           const c = await resolvePdfColor(s.fill, s.fillColor, colorCtx);
           const fillAlpha = (s.fillOpacity ?? 1) * c.alpha;
@@ -401,8 +407,15 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
   pageOps.push(`q 1 0 0 1 ${pdfNum(marginPt)} ${pdfNum(marginPt)} cm ${pdfNum(PX_TO_PT)} 0 0 ${pdfNum(PX_TO_PT)} 0 0 cm`);
   if (doc.background) {
     const bgColor = await resolvePdfColor(doc.background, undefined, colorCtx);
-    const bleedPx = bleedPt / PX_TO_PT;
-    pageOps.push(`${paintOp(bgColor, false)} ${pdfNum(-bleedPx)} ${pdfNum(-bleedPx)} ${pdfNum(doc.width + bleedPx * 2)} ${pdfNum(doc.height + bleedPx * 2)} re f`);
+    if (bgColor.alpha > 0) {
+      const bleedPx = bleedPt / PX_TO_PT;
+      const bgRect = `${paintOp(bgColor, false)} ${pdfNum(-bleedPx)} ${pdfNum(-bleedPx)} ${pdfNum(doc.width + bleedPx * 2)} ${pdfNum(doc.height + bleedPx * 2)} re f`;
+      if (bgColor.alpha < 1) {
+        pageOps.push(`q /${ensureGs(bgColor.alpha, 1, 'normal')} gs ${bgRect} Q`);
+      } else {
+        pageOps.push(bgRect);
+      }
+    }
   }
   for (const layer of doc.layers) {
     const ops = await renderLayerOps(layer);

@@ -43,7 +43,7 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
   const fileRef = useRef<HTMLInputElement>(null);
   const color = resolveDocColor(doc);
   const renderInfo = usePrecisionRenderInfo(doc.id);
-  const hasVisibleFx = doc.layers.some((l) => l.type === 'fx' && l.visible);
+  const hasVisibleFx = doc.layers.some((l) => l.type === 'fx' && l.visible && l.opacity > 0);
   const working = profileSummaryOf(color.workingProfile, color.profileDeps);
   const source = color.sourceProfile ? profileSummaryOf(color.sourceProfile, color.profileDeps) : undefined;
   const profiles = listProfiles(color.profileDeps);
@@ -179,11 +179,11 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
           />
           {color.precision !== '8-bit' && (
             <span className="muted" style={{ fontSize: 'var(--fs-xs)' }} data-testid="precision-render-status">
-              {renderInfo?.backend === 'canvas2d'
-                ? `Stored as ${color.precision}; canvas fell back to 8-bit 2D${renderInfo.fallback_reason ? ` (${renderInfo.fallback_reason})` : ''}.`
+              {renderInfo?.backend === 'canvas2d' && renderInfo.fallback_reason
+                ? `Stored as ${color.precision}; canvas fell back to 8-bit 2D (${renderInfo.fallback_reason}).`
                 : hasVisibleFx
                   ? `Stored as ${color.precision}; visible FX layers currently render via 8-bit 2D fallback.`
-                  : renderInfo
+                  : renderInfo && renderInfo.backend !== 'canvas2d'
                     ? `Stored as ${color.precision}; active linear compositor (${renderInfo.backend}).`
                     : `Stored as ${color.precision}; linear high-precision compositor enabled.`}
             </span>
