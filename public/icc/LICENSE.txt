@@ -1,0 +1,22 @@
+Built-in ICC Color Profiles — License & Provenance
+===================================================
+
+All ICC profiles bundled in this directory are released under the
+Creative Commons CC0 1.0 Universal (Public Domain Dedication) license,
+which is explicitly compatible with Apache-2.0 distribution.
+
+RGB Working Space Profiles (480 bytes each):
+  - sRGB-v4.icc
+  - DisplayP3-v4.icc
+  - Rec2020-v4.icc
+  - AdobeCompat-v4.icc
+  - ProPhoto-v4.icc
+  Source: SauceControl / Compact-ICC-Profiles
+  URL: https://github.com/saucecontrol/Compact-ICC-Profiles
+  License: CC0 1.0 Universal (Public Domain)
+
+CMYK Press Profile (bidirectional AToB + BToA, FOGRA39 coated 300% TAC):
+  - ISOcoated_v2_300_mth.icc
+  Source: Pascal de Bruijn / Amethyst CMYK ICC Profiles
+  URL: https://github.com/pmjdebruijn/amethyst-cmyk-icc-profiles
+  License: CC0 1.0 Universal (Public Domain)

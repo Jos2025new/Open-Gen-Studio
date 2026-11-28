@@ -13,6 +13,9 @@ import { editCompound } from './nodecore/edit';
 import { clearGenerationPass } from './budget';
 import { libraryAssetOwners } from './libraryGraph';
 import { isFontFile, keepInLibrary, keepInSession, storeFonts } from './fontFiles';
+import { extractIccFromImage } from './color/iccParse';
+import { registerProfile } from './color/profiles';
+import type { AssetColorMeta } from './color/types';
 
 const get = useStore.getState;
 
@@ -140,6 +143,22 @@ export async function uploadFiles(files: File[]): Promise<string[]> {
       const info = is3d ? { width: 0, height: 0, duration: undefined } : await probeMedia(blob);
       const id = uid('ast');
       await putAssetBlob(id, blob);
+      let color: AssetColorMeta | undefined;
+      if (!is3d && mime.startsWith('image/')) {
+        try {
+          const extracted = extractIccFromImage(new Uint8Array(await blob.arrayBuffer()));
+          if (extracted.icc) {
+            const summary = await registerProfile(extracted.icc, extracted.containerName, { preferHeaderName: true });
+            color = { profileId: summary.id, profileName: summary.name, space: summary.space, tagged: true, sha256: summary.sha256 };
+          } else if (extracted.srgbChunk) {
+            color = { profileId: 'builtin:srgb', profileName: 'sRGB (IEC 61966-2.1)', space: 'RGB', tagged: true };
+          } else {
+            color = { space: 'RGB', tagged: false };
+          }
+        } catch {
+          color = { space: 'RGB', tagged: false };
+        }
+      }
       out.push({
         id,
         name: given.name || f.name,
@@ -154,6 +173,7 @@ export async function uploadFiles(files: File[]): Promise<string[]> {
         mode: is3d ? 'model3d' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'image',
         stored: true,
         favorite: false,
+        ...(color ? { color } : {}),
         createdAt: Date.now(),
       });
     } catch {

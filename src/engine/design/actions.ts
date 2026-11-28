@@ -23,6 +23,7 @@ import { isProtectedImage, placementError } from './rules';
 import { rebasePaintPixels } from './paintBounds';
 import { paintModeOf, pinPaintMode } from './paintMode';
 import { awaitFrame } from '../../lib/trace';
+import { importedAssetColorPatch } from '../color/profiles';
 
 export { canvasToAsset } from './designAssets';
 export { fxSummary } from '../fx/fxCommands';
@@ -140,6 +141,7 @@ export async function placeAsset(sessionId: string, docId: string, assetId: stri
 export function placeAssetCanvas(sessionId: string, docId: string, assetId: string, canvas: HTMLCanvasElement, target: string, name?: string, targetLayer?: Layer): string | null {
   const current = getDoc(sessionId, docId);
   if (!current) return null;
+  const { docColor: nextDocColor, layerColor: lColor } = importedAssetColorPatch(current, get().assets[assetId], current.layers.length === 0);
   record(current);
   if (target === 'base') {
     const base = current.layers[0];
@@ -148,15 +150,15 @@ export function placeAssetCanvas(sessionId: string, docId: string, assetId: stri
       setBuffer(base.id, canvas);
       const rect = D.fitRect(current.width, current.height, canvas.width, canvas.height, 'cover');
       setDoc(sessionId, docId, (d) =>
-        D.updateLayer(d, base.id, { ...rect, paintBaseId: undefined, paintStrokes: undefined, pxWidth: canvas.width, pxHeight: canvas.height, rev: base.rev + 1, sourceAssetId: assetId, name: name ?? base.name }),
+        D.updateLayer(nextDocColor ? { ...d, color: nextDocColor } : d, base.id, { ...rect, paintBaseId: undefined, paintStrokes: undefined, pxWidth: canvas.width, pxHeight: canvas.height, rev: base.rev + 1, sourceAssetId: assetId, ...(lColor ? { color: lColor } : {}), name: name ?? base.name }),
       );
       setDoc(sessionId, docId, (d) => ({ ...d, activeLayerId: base.id }));
       return base.id;
     }
     const rect = D.fitRect(current.width, current.height, canvas.width, canvas.height, 'cover');
-    const layer = D.newRasterLayer(name ?? 'Background', rect, { width: canvas.width, height: canvas.height }, assetId);
+    const layer = { ...D.newRasterLayer(name ?? 'Background', rect, { width: canvas.width, height: canvas.height }, assetId), ...(lColor ? { color: lColor } : {}) };
     setBuffer(layer.id, canvas);
-    setDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'base'));
+    setDoc(sessionId, docId, (d) => D.insertLayer(nextDocColor ? { ...d, color: nextDocColor } : d, layer, 'base'));
     return layer.id;
   }
   if (targetLayer && targetLayer.type === 'raster') {
@@ -166,15 +168,15 @@ export function placeAssetCanvas(sessionId: string, docId: string, assetId: stri
     }
     setBuffer(targetLayer.id, canvas);
     const rect = { x: targetLayer.x, y: targetLayer.y, width: targetLayer.width, height: (targetLayer.width * canvas.height) / canvas.width };
-    setDoc(sessionId, docId, (d) => D.updateLayer(d, targetLayer!.id, { ...rect, paintBaseId: undefined, paintStrokes: undefined, pxWidth: canvas.width, pxHeight: canvas.height, rev: targetLayer!.rev + 1, sourceAssetId: assetId }));
+    setDoc(sessionId, docId, (d) => D.updateLayer(nextDocColor ? { ...d, color: nextDocColor } : d, targetLayer!.id, { ...rect, paintBaseId: undefined, paintStrokes: undefined, pxWidth: canvas.width, pxHeight: canvas.height, rev: targetLayer!.rev + 1, sourceAssetId: assetId, ...(lColor ? { color: lColor } : {}) }));
     return targetLayer.id;
   }
   const rect = current.layers.length
     ? D.fitRect(current.width, current.height, canvas.width, canvas.height, 'contain')
     : D.fitRect(current.width, current.height, canvas.width, canvas.height, 'cover');
-  const layer = D.newRasterLayer(name ?? `Image ${current.layers.length + 1}`, rect, { width: canvas.width, height: canvas.height }, assetId);
+  const layer = { ...D.newRasterLayer(name ?? `Image ${current.layers.length + 1}`, rect, { width: canvas.width, height: canvas.height }, assetId), ...(lColor ? { color: lColor } : {}) };
   setBuffer(layer.id, canvas);
-  setDoc(sessionId, docId, (d) => D.insertLayer(d, layer, current.layers.length ? 'above' : 'base'));
+  setDoc(sessionId, docId, (d) => D.insertLayer(nextDocColor ? { ...d, color: nextDocColor } : d, layer, current.layers.length ? 'above' : 'base'));
   return layer.id;
 }
 

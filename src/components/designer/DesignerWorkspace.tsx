@@ -24,6 +24,7 @@ import { Popover, usePopover } from '../ui/Popover';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, NewKitItems, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
+import { ColorSetupControl } from './ColorSetupControl';
 import { Stage } from './Stage';
 import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
@@ -110,6 +111,7 @@ export function DesignerWorkspace() {
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
+      {doc && <ColorSetupControl sessionId={session.id} doc={doc} />}
       {doc && <>
         <span className="topbar-group" role="toolbar" aria-label="Document">
           <IconButton ref={saveConfirm.ref} icon={Library} label="Save to Library" size="sm" disabled={busy} active={saveConfirm.open} onClick={saveConfirm.toggle} />

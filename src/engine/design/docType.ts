@@ -1,3 +1,4 @@
+import type { DocColorSettings } from '../color/types';
 import type { KitBoard, TokenRef } from '../libraryTypes';
 import type { Layer, LayerGroup } from '../types';
 import type { RememberedExport } from './exportSettings';
@@ -24,6 +25,8 @@ export interface DesignDoc {
   view?: 'studio';
   /** Its layers as elements of that entry's graph. */
   board?: KitBoard;
+  /** Document color setup (working/source ICC profile, precision, policy); absent = legacy sRGB 8-bit. */
+  color?: DocColorSettings;
   lastExport?: RememberedExport;
   createdAt: number;
   updatedAt: number;

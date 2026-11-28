@@ -9,6 +9,7 @@ import { EXPORT_FORMATS } from './exportSettings';
 import { parseTokenAlias } from '../libraryTokens';
 import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
+import { inspectDocColor } from '../color/docColor';
 
 /* The Designer's documents as commands (ADR 0030). Each wraps the action the interface already calls. */
 
@@ -60,6 +61,7 @@ export const commands = [
       const d = docOf(on);
       return {
         id: d.id, name: d.name, width: d.width, height: d.height, background: d.background,
+        color: inspectDocColor(d),
         active_layer: d.activeLayerId ?? null,
         groups: liveGroups(d).map((g) => ({ id: g.id, name: g.name, ...(g.from ? { from: g.from } : {}) })),
         layers: d.layers.map(brief),

@@ -280,6 +280,7 @@ export interface Asset {
   revertedAt?: number;
   stored: boolean;
   favorite: boolean;
+  color?: import('./color/types').AssetColorMeta;
   createdAt: number;
 }
 
@@ -473,6 +474,7 @@ export interface RasterLayer extends LayerBase {
   widthToken?: import('./libraryTypes').TokenRef;
   /** Images are protected from brush/eraser unless the user allows painting on them. */
   allowPaint?: boolean;
+  color?: import('./color/types').LayerColorMeta;
 }
 
 export interface VectorShape extends ShapeSpec {

@@ -10,7 +10,7 @@ export const MAX_BYTES = 30_000;
 export const WARN_BYTES = 27_000;
 // Generated or binary: the project regenerates them (lockfile, provider snapshots, bench runs), so a size limit
 // would only block a legitimate refresh.
-const EXEMPT = [/^package-lock\.json$/, /^tests\/fixtures\//, /^bench\//];
+const EXEMPT = [/^package-lock\.json$/, /^tests\/fixtures\//, /^bench\//, /^public\/icc\/.*\.icc$/];
 
 export function sizeViolations(files, baseline) {
   const errors = [];

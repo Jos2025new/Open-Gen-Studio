@@ -1,0 +1,206 @@
+import { useRef, useState } from 'react';
+import type { DesignDoc } from '../../engine/types';
+import { assignDocProfile, convertDocProfile, setDocColorSetup } from '../../engine/color/docColor';
+import { listProfiles, profileSummaryOf, registerProfile, resolveDocColor } from '../../engine/color/profiles';
+import type { ColorPrecision, MissingProfilePolicy, ProfileId, RenderingIntent } from '../../engine/color/types';
+import { toast } from '../../store/store';
+import { Palette, Upload } from '../ui/icons';
+import { Popover, usePopover } from '../ui/Popover';
+import { Button, Segmented } from '../ui/primitives';
+import { InlineSelect, InlineToggle } from './InlineControls';
+
+/* Document Color Setup pill and popover in Designer's top bar (T1). */
+
+const SHORT_PRECISION: Record<ColorPrecision, string> = {
+  '8-bit': '8b',
+  '16-bit': '16b',
+  '32-bit-float': '32f',
+};
+
+const INTENT_OPTIONS: Array<{ value: RenderingIntent; label: string }> = [
+  { value: 'perceptual', label: 'Perceptual' },
+  { value: 'relative-colorimetric', label: 'Relative colorimetric' },
+  { value: 'saturation', label: 'Saturation' },
+  { value: 'absolute-colorimetric', label: 'Absolute colorimetric' },
+];
+
+const MISSING_POLICY_OPTIONS: Array<{ value: MissingProfilePolicy; label: string }> = [
+  { value: 'assume-srgb', label: 'Assume sRGB' },
+  { value: 'assume-working', label: 'Assume working' },
+  { value: 'ask', label: 'Ask on import' },
+];
+
+function shortProfileLabel(name: string): string {
+  if (name.startsWith('sRGB')) return 'sRGB';
+  if (name.startsWith('Adobe RGB')) return 'Adobe RGB';
+  if (name.startsWith('ISO Coated')) return 'FOGRA39';
+  return name.length > 16 ? `${name.slice(0, 15)}…` : name;
+}
+
+export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const pop = usePopover();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const color = resolveDocColor(doc);
+  const working = profileSummaryOf(color.workingProfile, color.profileDeps);
+  const source = color.sourceProfile ? profileSummaryOf(color.sourceProfile, color.profileDeps) : undefined;
+  const profiles = listProfiles(color.profileDeps);
+  const rgbProfiles = profiles.filter((p) => p.space === 'RGB');
+
+  const [targetProfile, setTargetProfile] = useState<ProfileId>(color.workingProfile);
+  const [busy, setBusy] = useState(false);
+
+  const openPopover = () => {
+    setTargetProfile(color.workingProfile);
+    pop.toggle();
+  };
+
+  const runProfileAction = async (mode: 'assign' | 'convert') => {
+    setBusy(true);
+    try {
+      if (mode === 'assign') await assignDocProfile(sessionId, doc.id, targetProfile);
+      else await convertDocProfile(sessionId, doc.id, targetProfile, { intent: color.intent, bpc: color.bpc });
+      toast(mode === 'assign' ? 'Assigned color profile (sample values retained).' : 'Converted document to target profile.', 'info');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Color profile update failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importProfile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const summary = await registerProfile(bytes, file.name.replace(/\.(icc|icm)$/i, ''));
+      if (summary.space === 'RGB') setTargetProfile(summary.id);
+      toast(`Registered ICC profile "${summary.name}" (${summary.space}).`, 'info');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not load ICC profile.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pillLabel = `${shortProfileLabel(working?.name ?? color.workingProfile)} · ${SHORT_PRECISION[color.precision]}`;
+  const sourceLabel = color.sourceProfileName ?? source?.name ?? 'Untagged (none)';
+
+  return <>
+    <input
+      ref={fileRef}
+      type="file"
+      accept=".icc,.icm,application/vnd.iccprofile"
+      hidden
+      onChange={(e) => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = '';
+        void importProfile(file);
+      }}
+    />
+    <Button
+      ref={pop.ref}
+      size="sm"
+      variant="ghost"
+      icon={Palette}
+      aria-haspopup="dialog"
+      aria-expanded={pop.open}
+      aria-label={`Color setup · ${pillLabel}`}
+      onClick={openPopover}
+    >
+      {pillLabel}
+    </Button>
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={340} label="Document color setup">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+          <strong style={{ fontSize: 'var(--fs-sm)' }}>Document Color Setup</strong>
+          <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{working?.space ?? 'RGB'}</span>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-xs)', gap: 8 }}>
+          <span className="muted">Source profile</span>
+          <span title={color.sourceProfile ?? undefined} style={{ textAlign: 'right' }}>{sourceLabel}</span>
+        </div>
+
+        <InlineSelect
+          label="Working profile"
+          value={targetProfile}
+          options={rgbProfiles.map((p) => ({
+            value: p.id,
+            label: p.builtin ? p.name : `${p.name} (custom)`,
+          }))}
+          onChange={(v) => setTargetProfile(v)}
+        />
+
+        <div style={{ display: 'flex', gap: 6 }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy || targetProfile === color.workingProfile}
+            onClick={() => void runProfileAction('assign')}
+            data-tip="Retain exact RGB/pixel numbers under the new profile"
+          >
+            Assign
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy || targetProfile === color.workingProfile}
+            onClick={() => void runProfileAction('convert')}
+            data-tip="Transform pixels and paint colors via LittleCMS"
+          >
+            Convert
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Upload}
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+            data-tip="Load custom .icc or .icm profile"
+          >
+            Load ICC…
+          </Button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="field-label">Document precision</span>
+          <Segmented
+            size="sm"
+            value={color.precision}
+            options={[
+              { value: '8-bit', label: '8-bit' },
+              { value: '16-bit', label: '16-bit' },
+              { value: '32-bit-float', label: '32-bit float' },
+            ]}
+            onChange={(precision) => setDocColorSetup(sessionId, doc.id, { precision })}
+          />
+          {color.precision !== '8-bit' && (
+            <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
+              Stored as {color.precision}; canvas composition currently renders in 8-bit sRGB until high-precision pipeline lands.
+            </span>
+          )}
+        </div>
+
+        <InlineSelect
+          label="Missing profile"
+          value={color.missingProfilePolicy}
+          options={MISSING_POLICY_OPTIONS}
+          onChange={(missingProfilePolicy) => setDocColorSetup(sessionId, doc.id, { missingProfilePolicy })}
+        />
+
+        <InlineSelect
+          label="Rendering intent"
+          value={color.intent}
+          options={INTENT_OPTIONS}
+          onChange={(intent) => setDocColorSetup(sessionId, doc.id, { intent })}
+        />
+
+        <InlineToggle
+          label="Black-point compensation"
+          checked={color.bpc}
+          onChange={(bpc) => setDocColorSetup(sessionId, doc.id, { bpc })}
+        />
+      </div>
+    </Popover>
+  </>;
+}
