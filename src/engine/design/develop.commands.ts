@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import { docCommand, docOf, layerRef } from './commandKit';
+import { importDevelopSource, inspectDevelopLayer, updateDevelopSettings } from '../color/developEngine';
+import { DEVELOP_SOURCE_FORMATS, VIEW_TRANSFORMS } from '../color/developTypes';
+import { decodeBase64 } from '../color/profiles';
+
+/* Non-destructive RAW/EXR development commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
+
+export const commands = [
+  docCommand({
+    id: 'designer.develop.import_raw',
+    title: 'Import RAW or EXR',
+    description: 'Stores immutable RAW/DNG/EXR source by SHA-256 and creates a non-destructively developed 32-bit float layer.',
+    args: z.object({
+      base64: z.string().min(16).max(20_000_000),
+      name: z.string().trim().min(1).max(80).optional(),
+      format: z.enum(DEVELOP_SOURCE_FORMATS).optional(),
+      exposure_ev: z.number().min(-5).max(5).optional(),
+      temperature_k: z.number().min(2000).max(12000).optional(),
+      tint: z.number().min(-100).max(100).optional(),
+      highlights: z.number().min(-100).max(100).optional(),
+      shadows: z.number().min(-100).max(100).optional(),
+      contrast: z.number().min(-100).max(100).optional(),
+      view_transform: z.enum(VIEW_TRANSFORMS).optional(),
+    }).strict(),
+    effect: 'write',
+    run: (on, args) => importDevelopSource(on.session, on.doc, decodeBase64(args.base64), {
+      ...(args.name ? { name: args.name } : {}),
+      ...(args.format ? { format: args.format } : {}),
+      settings: {
+        ...(args.exposure_ev !== undefined ? { exposureEv: args.exposure_ev } : {}),
+        ...(args.temperature_k !== undefined ? { temperatureK: args.temperature_k } : {}),
+        ...(args.tint !== undefined ? { tint: args.tint } : {}),
+        ...(args.highlights !== undefined ? { highlights: args.highlights } : {}),
+        ...(args.shadows !== undefined ? { shadows: args.shadows } : {}),
+        ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
+        ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
+      },
+    }),
+  }),
+  docCommand({
+    id: 'designer.develop.inspect',
+    title: 'Inspect RAW/EXR develop settings',
+    description: 'Reads the versioned development settings, immutable sourceHash, and view transform of a RAW/EXR layer.',
+    args: z.object({ layer: layerRef }).strict(),
+    effect: 'read',
+    undo: false,
+    run: (on, args) => inspectDevelopLayer(docOf(on), args.layer),
+  }),
+  docCommand({
+    id: 'designer.develop.set',
+    title: 'Update RAW/EXR develop settings',
+    description: 'Non-destructively updates exposure (EV), white balance, highlights, shadows, contrast, or view transform (Standard/AgX/ACES).',
+    args: z.object({
+      layer: layerRef,
+      exposure_ev: z.number().min(-5).max(5).optional(),
+      temperature_k: z.number().min(2000).max(12000).optional(),
+      tint: z.number().min(-100).max(100).optional(),
+      highlights: z.number().min(-100).max(100).optional(),
+      shadows: z.number().min(-100).max(100).optional(),
+      contrast: z.number().min(-100).max(100).optional(),
+      view_transform: z.enum(VIEW_TRANSFORMS).optional(),
+    }).strict(),
+    effect: 'write',
+    run: (on, args) => updateDevelopSettings(on.session, on.doc, args.layer, {
+      ...(args.exposure_ev !== undefined ? { exposureEv: args.exposure_ev } : {}),
+      ...(args.temperature_k !== undefined ? { temperatureK: args.temperature_k } : {}),
+      ...(args.tint !== undefined ? { tint: args.tint } : {}),
+      ...(args.highlights !== undefined ? { highlights: args.highlights } : {}),
+      ...(args.shadows !== undefined ? { shadows: args.shadows } : {}),
+      ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
+      ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
+    }),
+  }),
+];

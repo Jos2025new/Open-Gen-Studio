@@ -1,0 +1,194 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import sharp from 'sharp';
+
+/* High-precision server-side image encoder (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, lossless AVIF, WebP) (T6). */
+
+const PREFIX = '/x/io/encode';
+const MAX_BODY_BYTES = 128 * 1024 * 1024;
+
+const PROFILE_FILES = {
+  'builtin:srgb': 'public/icc/sRGB-v4.icc',
+  'builtin:display-p3': 'public/icc/DisplayP3-v4.icc',
+  'builtin:rec2020': 'public/icc/Rec2020-v4.icc',
+  'builtin:adobe-compat': 'public/icc/AdobeCompat-v4.icc',
+  'builtin:prophoto': 'public/icc/ProPhoto-v4.icc',
+  'builtin:cmyk-fogra39': 'public/icc/ISOcoated_v2_300_mth.icc',
+};
+
+function resolveIccPath(root, profileId) {
+  const rel = PROFILE_FILES[profileId];
+  if (!rel) return null;
+  const full = resolve(root, rel);
+  return existsSync(full) ? full : null;
+}
+
+/**
+ * Encodes raw RGBA16 (Uint16Array / Buffer) into PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, lossless AVIF, or WebP.
+ * Returns { buffer, mime, ext, depth, colorSpace, embeddedProfile, capabilityNote }.
+ */
+export async function encodeHighPrecisionBuffer({
+  rawRgba16,
+  width,
+  height,
+  format,
+  destinationProfile = 'builtin:srgb',
+  embedProfile = true,
+  root = process.cwd(),
+}) {
+  if (!rawRgba16 || rawRgba16.byteLength !== width * height * 8) {
+    throw new Error(`Expected RGBA16 buffer of ${width * height * 8} bytes.`);
+  }
+  const buf = Buffer.isBuffer(rawRgba16)
+    ? rawRgba16
+    : Buffer.from(rawRgba16.buffer, rawRgba16.byteOffset, rawRgba16.byteLength);
+
+  let pipeline = sharp(buf, {
+    raw: { width, height, channels: 4, depth: 'ushort' },
+  });
+
+  const iccPath = embedProfile ? resolveIccPath(root, destinationProfile) : null;
+
+  if (format === 'png16') {
+    pipeline = pipeline.pipelineColorspace('rgb16').toColorspace('rgb16');
+    if (iccPath) pipeline = pipeline.withIccProfile(iccPath);
+    const out = await pipeline.png({ compressionLevel: 6 }).toBuffer();
+    return {
+      buffer: out,
+      mime: 'image/png',
+      ext: 'png',
+      depth: '16-bit',
+      colorSpace: 'RGB',
+      embeddedProfile: Boolean(iccPath),
+      capabilityNote: '16-bit lossless RGBA PNG',
+    };
+  }
+
+  if (format === 'tiff16') {
+    pipeline = pipeline.pipelineColorspace('rgb16').toColorspace('rgb16');
+    if (iccPath) pipeline = pipeline.withIccProfile(iccPath);
+    const out = await pipeline.tiff({ compression: 'lzw' }).toBuffer();
+    return {
+      buffer: out,
+      mime: 'image/tiff',
+      ext: 'tiff',
+      depth: '16-bit',
+      colorSpace: 'RGB',
+      embeddedProfile: Boolean(iccPath),
+      capabilityNote: '16-bit LZW RGBA TIFF',
+    };
+  }
+
+  if (format === 'tiff-cmyk') {
+    const cmykIcc = resolveIccPath(root, destinationProfile === 'builtin:srgb' ? 'builtin:cmyk-fogra39' : destinationProfile)
+      ?? resolveIccPath(root, 'builtin:cmyk-fogra39');
+    pipeline = pipeline.removeAlpha().pipelineColorspace('rgb16').toColorspace('cmyk');
+    if (embedProfile && cmykIcc) pipeline = pipeline.withIccProfile(cmykIcc);
+    const out = await pipeline.tiff({ compression: 'lzw' }).toBuffer();
+    return {
+      buffer: out,
+      mime: 'image/tiff',
+      ext: 'tiff',
+      depth: '8-bit',
+      colorSpace: 'CMYK',
+      embeddedProfile: Boolean(embedProfile && cmykIcc),
+      capabilityNote: 'CMYK LZW TIFF (alpha flattened; ICC FOGRA39 embedded)',
+    };
+  }
+
+  if (format === 'avif-lossless') {
+    if (iccPath) pipeline = pipeline.withIccProfile(iccPath);
+    const out = await pipeline.avif({ lossless: true, bitdepth: 12, chromaSubsampling: '4:4:4' }).toBuffer();
+    return {
+      buffer: out,
+      mime: 'image/avif',
+      ext: 'avif',
+      depth: '12-bit',
+      colorSpace: 'RGB',
+      embeddedProfile: Boolean(iccPath),
+      capabilityNote: '12-bit 4:4:4 lossless AVIF (libheif/aom)',
+    };
+  }
+
+  if (format === 'webp') {
+    if (iccPath) pipeline = pipeline.withIccProfile(iccPath);
+    const out = await pipeline.webp({ lossless: true }).toBuffer();
+    return {
+      buffer: out,
+      mime: 'image/webp',
+      ext: 'webp',
+      depth: '8-bit',
+      colorSpace: 'RGB',
+      embeddedProfile: Boolean(iccPath),
+      capabilityNote: '8-bit lossless RGBA WebP',
+    };
+  }
+
+  throw new Error(`Unsupported server high-precision format: ${format}`);
+}
+
+export function createColorIoMiddleware({ port, root = process.cwd() }) {
+  const host = `127.0.0.1:${port}`;
+  const origin = `http://${host}`;
+
+  return async function colorIoMiddleware(req, res, next) {
+    if (!req.url?.startsWith(PREFIX)) return next();
+    if (req.headersDistinct.host?.length !== 1 || req.headers.host !== host || req.headers.origin !== origin) {
+      res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'Expected loopback same-origin request.' } }));
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, error: { code: 'method', message: 'Expected POST.' } }));
+      return;
+    }
+    try {
+      const url = new URL(req.url, origin);
+      const format = url.searchParams.get('format') || 'png16';
+      const width = Number(url.searchParams.get('width'));
+      const height = Number(url.searchParams.get('height'));
+      const destinationProfile = url.searchParams.get('profile') || 'builtin:srgb';
+      const embedProfile = url.searchParams.get('embed') !== '0';
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 16384 || height > 16384) {
+        throw new Error('Invalid image dimensions.');
+      }
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+        size += chunk.length;
+        if (size > MAX_BODY_BYTES) {
+          req.resume();
+          res.writeHead(413, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: { code: 'too_large', message: 'Payload exceeds 128 MiB.' } }));
+          return;
+        }
+        chunks.push(chunk);
+      }
+      const rawRgba16 = Buffer.concat(chunks);
+      const encoded = await encodeHighPrecisionBuffer({
+        rawRgba16,
+        width,
+        height,
+        format,
+        destinationProfile,
+        embedProfile,
+        root,
+      });
+      res.writeHead(200, {
+        'Content-Type': encoded.mime,
+        'Content-Length': String(encoded.buffer.byteLength),
+        'X-OGS-Depth': encoded.depth,
+        'X-OGS-Colorspace': encoded.colorSpace,
+        'X-OGS-Embedded-Profile': encoded.embeddedProfile ? '1' : '0',
+        'Cache-Control': 'no-store',
+      });
+      res.end(encoded.buffer);
+    } catch (error) {
+      if (!res.headersSent) {
+        res.writeHead(400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: { code: 'encode_failed', message: error instanceof Error ? error.message : 'Encode failed.' } }));
+      }
+    }
+  };
+}

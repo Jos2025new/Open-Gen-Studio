@@ -1,7 +1,7 @@
-/** Checked by map.mjs: professional color management (T1–T4) and export artifact retrieval (T8 base). */
+/** Checked by map.mjs: professional color management (T1–T7) and export artifact retrieval (T8). */
 export default {
   id: 'color-management',
-  what: 'Gestión de color del Designer (T1–T4) y entrega de artefactos (T8 base): perfiles ICC CC0-1.0/SHA-256, motor LittleCMS WASM, pintura exacta por ID (RGB/HSL/Lab/CMYK), Soft-Proof/Gamut LUT 33³, compositor lineal de alta precisión (WebGPU/WebGL2/CPU Float32 con tiles y caché acotada) y bridge/CLI `ogs fetch`.',
+  what: 'Gestión de color profesional del Designer (T1–T8): perfiles ICC CC0-1.0/SHA-256, motor LittleCMS WASM, pintura exacta por ID (RGB/HSL/Lab/CMYK), Soft-Proof/Gamut LUT 33³, compositor lineal de alta precisión (WebGPU/WebGL2/CPU Float32 con tiles y caché acotada), revelado RAW/EXR (Standard/AgX/ACES), I/O 16/32-bit + CMYK/EXR/AVIF, PDF/X-4 con preflight y bridge/CLI `ogs fetch`.',
   sides: [
     ['src/engine/color/profiles.ts', 'export async function registerProfile'],
     ['src/engine/color/lcmsEngine.ts', 'export async function convertRgba8'],
@@ -12,6 +12,12 @@ export default {
     ['src/engine/color/linearPipeline.ts', 'export function blendPixelLinear'],
     ['src/engine/color/tiledBuffer.ts', 'export class TiledBuffer'],
     ['src/engine/color/highPrecisionStore.ts', 'export function setHighPrecisionBuffer'],
+    ['src/engine/color/exrCodec.ts', 'export function encodeExr'],
+    ['src/engine/color/rawDecode.ts', 'export function decodeDng'],
+    ['src/engine/color/viewTransform.ts', 'export function evalViewTransformRgb'],
+    ['src/engine/color/developEngine.ts', 'export function developSceneLinear'],
+    ['src/engine/color/pdfx4.ts', 'export async function exportDocToPdfX4'],
+    ['src/engine/color/pdfx4Preflight.ts', 'export function preflightPdfX4'],
     ['src/engine/gpu/backend.ts', 'export function probeCompositorCapabilities'],
     ['src/engine/gpu/cpuFloatCompositor.ts', 'export function createCpuFloatCompositor'],
     ['src/engine/gpu/webgpuCompositor.ts', 'export async function tryCreateWebGpuCompositor'],
@@ -20,11 +26,15 @@ export default {
     ['src/engine/design/paint.commands.ts', "id: 'designer.paint.inspect'"],
     ['src/engine/design/proof.commands.ts', "id: 'designer.view.proof_get'"],
     ['src/engine/design/compositor.commands.ts', "id: 'designer.compositor.info'"],
+    ['src/engine/design/develop.commands.ts', "id: 'designer.develop.import_raw'"],
+    ['src/engine/design/pdfx4.commands.ts', "id: 'designer.export.pdfx4'"],
     ['src/engine/design/exportArtifact.commands.ts', "id: 'designer.doc.export_artifact'"],
     ['server/external-cli-artifacts.mjs', 'export function createArtifactStore'],
+    ['server/color-io.mjs', 'export async function encodeHighPrecisionBuffer'],
     ['src/components/designer/ColorSetupControl.tsx', 'export function ColorSetupControl'],
     ['src/components/designer/ColorSpacesPanel.tsx', 'export function ColorSpacesPanel'],
     ['src/components/designer/ProofViewControl.tsx', 'export function ProofViewControl'],
+    ['src/components/designer/DevelopPanel.tsx', 'export function DevelopPanel'],
   ],
   tests: [
     'tests/color-icc-parse.test.ts',
@@ -33,6 +43,9 @@ export default {
     'tests/color-paint.test.ts',
     'tests/color-proof.test.ts',
     'tests/color-linear-precision.test.ts',
+    'tests/color-develop-raw-exr.test.ts',
+    'tests/color-io-formats.test.ts',
+    'tests/color-pdfx4.test.ts',
     'tests/external-cli-artifacts.test.ts',
   ],
 };

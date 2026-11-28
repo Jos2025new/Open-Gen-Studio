@@ -20,26 +20,26 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 500 | 434 |
-| [store.ts](../src/store/store.ts) | 339 | 438 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 162 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 120 | 0 |
-| [actions.ts](../src/engine/design/actions.ts) | 95 | 77 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 73 | 5 |
+| [types.ts](../src/engine/types.ts) | 504 | 434 |
+| [store.ts](../src/store/store.ts) | 341 | 440 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 163 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 121 | 0 |
+| [actions.ts](../src/engine/design/actions.ts) | 96 | 79 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 74 | 5 |
 | [id.ts](../src/lib/id.ts) | 68 | 0 |
 | [media.ts](../src/lib/media.ts) | 62 | 88 |
-| [doc.ts](../src/engine/design/doc.ts) | 60 | 101 |
+| [doc.ts](../src/engine/design/doc.ts) | 61 | 102 |
 | [catalog.ts](../src/engine/catalog.ts) | 57 | 34 |
 | [ops.ts](../src/engine/ops.ts) | 57 | 22 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 54 | 25 |
-| [raster.ts](../src/engine/design/raster.ts) | 50 | 43 |
+| [raster.ts](../src/engine/design/raster.ts) | 52 | 43 |
 | [index.ts](../src/engine/params/index.ts) | 50 | 21 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 47 | 15 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 43 | 1 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 44 | 1 |
 | [actions.ts](../src/engine/actions.ts) | 39 | 43 |
 | [types.ts](../src/engine/providers/types.ts) | 39 | 10 |
 | [format.ts](../src/lib/format.ts) | 39 | 1 |
-| [render.ts](../src/engine/design/render.ts) | 36 | 14 |
+| [render.ts](../src/engine/design/render.ts) | 37 | 14 |
 
 ## Por área
 
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 17 | 11 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 16 | 19 |
-| `src/components/designer` | 126 | 64 |
+| `src/components/designer` | 127 | 64 |
 | `src/components/gallery` | 11 | 13 |
 | `src/components/node` | 32 | 44 |
 | `src/components/omni` | 7 | 5 |
@@ -59,9 +59,9 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/ui` | 26 | 29 |
 | `src/engine` | 111 | 515 |
 | `src/engine/agent` | 71 | 187 |
-| `src/engine/color` | 14 | 6 |
-| `src/engine/commands` | 7 | 59 |
-| `src/engine/design` | 174 | 257 |
+| `src/engine/color` | 22 | 9 |
+| `src/engine/commands` | 7 | 61 |
+| `src/engine/design` | 177 | 259 |
 | `src/engine/flow` | 24 | 123 |
 | `src/engine/fx` | 8 | 11 |
 | `src/engine/gpu` | 5 | 1 |
@@ -74,9 +74,9 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/providers` | 15 | 99 |
 | `src/engine/skills` | 8 | 17 |
 | `src/lib` | 39 | 524 |
-| `src/store` | 19 | 440 |
+| `src/store` | 19 | 442 |
 
-295 de 876 módulos no tienen ningún test que los importe directamente.
+302 de 888 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -87,9 +87,12 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [ToolsSpace.tsx](../src/components/space/ToolsSpace.tsx)
 - [color.commands.ts](../src/engine/design/color.commands.ts)
 - [compositor.commands.ts](../src/engine/design/compositor.commands.ts)
+- [develop.commands.ts](../src/engine/design/develop.commands.ts)
 - [exportArtifact.commands.ts](../src/engine/design/exportArtifact.commands.ts)
 - [exportArtifacts.ts](../src/engine/design/exportArtifacts.ts)
+- [highPrecisionExport.ts](../src/engine/design/highPrecisionExport.ts)
 - [paint.commands.ts](../src/engine/design/paint.commands.ts)
+- [pdfx4.commands.ts](../src/engine/design/pdfx4.commands.ts)
 - [proof.commands.ts](../src/engine/design/proof.commands.ts)
 - [generation.ts](../src/engine/nodecore/generation.ts)
 - [asset.node.ts](../src/engine/nodecore/types/asset.node.ts)

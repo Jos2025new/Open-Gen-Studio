@@ -49,6 +49,7 @@
     "perfect-freehand": "1.2.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "sharp": "^0.35.5",
     "svg2pdf.js": "2.8.1",
     "zod": "^4.6.5",
     "zustand": "^5.0.15"
@@ -62,7 +63,6 @@
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^30.1.1",
     "oxlint": "1.94.0",
-    "sharp": "^0.35.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.1",
     "vitest": "^5.0.1"
