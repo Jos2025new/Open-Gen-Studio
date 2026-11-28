@@ -44,8 +44,16 @@ export const FORMAT_INFO: Record<ExportFormat, { label: string; detail: string; 
   webp: { label: 'WebP', detail: 'Smaller files for websites', icon: Shapes },
   svg: { label: 'SVG', detail: 'Scalable, for web and logos', icon: PenTool },
   pdf: { label: 'PDF', detail: 'Documents and printing', icon: FileText },
+  png16: { label: 'PNG 16-bit', detail: 'Lossless RGB', icon: Image },
+  tiff16: { label: 'TIFF 16-bit RGB', detail: 'Lossless LZW', icon: Image },
+  'tiff-cmyk': { label: 'TIFF CMYK', detail: '8-bit, no alpha', icon: Image },
+  'exr-half': { label: 'EXR half', detail: '16-bit float HDR', icon: Image },
+  'exr-float': { label: 'EXR float', detail: '32-bit float HDR', icon: Image },
+  'avif-lossless': { label: 'AVIF lossless', detail: '12-bit RGB', icon: Image },
+  pdfx4: { label: 'PDF/X-4', detail: 'Press output', icon: FileText },
 };
-export const formatOptions: MenuOption<ExportFormat>[] = (['jpg', 'png', 'webp', 'svg', 'pdf'] as const).map((f) => ({ value: f, ...FORMAT_INFO[f] }));
+export const formatOptions: MenuOption<ExportFormat>[] = (['jpg', 'png', 'webp', 'svg', 'pdf', 'png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4'] as const).map((f) => ({ value: f, ...FORMAT_INFO[f] }));
+const rowFormatOptions = formatOptions.filter((o) => ['jpg', 'png', 'webp', 'svg', 'pdf'].includes(o.value));
 
 /** A short text as one field, like the sliders: the name on the left, the text on the right. */
 export function OptText({ label, value, placeholder, maxLength = 120, onChange }: { label: string; value: string; placeholder?: string; maxLength?: number; onChange: (v: string) => void }) {
@@ -66,7 +74,7 @@ export function ExportRows({ rows, onChange }: { rows: ExportRow[]; onChange: (r
       <InlineSelect label={`Scale of file ${i + 1}`} value={r.scale} options={[...new Set([...SCALES, r.scale])].sort((a, b) => a - b).map((s) => ({ value: s, label: `${s}×` }))}
         onChange={(scale) => edit(i, { scale, suffix: r.suffix === autoSuffix(r.scale) ? autoSuffix(scale) : r.suffix })} />
       <OptText label="Suffix" value={r.suffix} placeholder="none" maxLength={20} onChange={(suffix) => edit(i, { suffix })} />
-      <InlineSelect label={`Format of file ${i + 1}`} value={r.format} options={formatOptions.map((o) => ({ value: o.value, label: o.label }))} onChange={(format) => edit(i, { format })} />
+      <InlineSelect label={`Format of file ${i + 1}`} value={r.format} options={rowFormatOptions.map((o) => ({ value: o.value, label: o.label }))} onChange={(format) => edit(i, { format })} />
       <button type="button" className="opt opt-pick is-icon" aria-label={`Remove file ${i + 1}`} disabled={rows.length < 2} onClick={() => onChange(rows.filter((_, at) => at !== i))}><X size={13} /></button>
     </div>)}
     <button type="button" className="opt opt-pick design-export-add" onClick={add}><Plus size={13} /><span className="opt-label">Add scale</span></button>

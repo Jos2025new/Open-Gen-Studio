@@ -3,6 +3,7 @@ import { docCommand, docOf, layerRef } from './commandKit';
 import { importDevelopSource, inspectDevelopLayer, updateDevelopSettings } from '../color/developEngine';
 import { DEVELOP_SOURCE_FORMATS, VIEW_TRANSFORMS } from '../color/developTypes';
 import { decodeBase64 } from '../color/profiles';
+import { readDevelopUpload } from './developUpload';
 
 /* Non-destructive RAW/EXR development commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
 
@@ -12,7 +13,8 @@ export const commands = [
     title: 'Import RAW or EXR',
     description: 'Stores immutable RAW/DNG/EXR source by SHA-256 and creates a non-destructively developed 32-bit float layer.',
     args: z.object({
-      base64: z.string().min(16).max(20_000_000),
+      base64: z.string().min(16).max(20_000_000).optional(),
+      upload_id: z.string().regex(/^upl_[A-Za-z0-9_-]{8,64}$/).optional(),
       name: z.string().trim().min(1).max(80).optional(),
       format: z.enum(DEVELOP_SOURCE_FORMATS).optional(),
       exposure_ev: z.number().min(-5).max(5).optional(),
@@ -24,19 +26,24 @@ export const commands = [
       view_transform: z.enum(VIEW_TRANSFORMS).optional(),
     }).strict(),
     effect: 'write',
-    run: (on, args) => importDevelopSource(on.session, on.doc, decodeBase64(args.base64), {
-      ...(args.name ? { name: args.name } : {}),
-      ...(args.format ? { format: args.format } : {}),
-      settings: {
-        ...(args.exposure_ev !== undefined ? { exposureEv: args.exposure_ev } : {}),
-        ...(args.temperature_k !== undefined ? { temperatureK: args.temperature_k } : {}),
-        ...(args.tint !== undefined ? { tint: args.tint } : {}),
-        ...(args.highlights !== undefined ? { highlights: args.highlights } : {}),
-        ...(args.shadows !== undefined ? { shadows: args.shadows } : {}),
-        ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
-        ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
-      },
-    }),
+    run: async (on, args) => {
+      if (Boolean(args.base64) === Boolean(args.upload_id)) {
+        throw new Error('Supply exactly one of base64 or upload_id.');
+      }
+      return importDevelopSource(on.session, on.doc, args.upload_id ? await readDevelopUpload(args.upload_id) : decodeBase64(args.base64!), {
+        ...(args.name ? { name: args.name } : {}),
+        ...(args.format ? { format: args.format } : {}),
+        settings: {
+          ...(args.exposure_ev !== undefined ? { exposureEv: args.exposure_ev } : {}),
+          ...(args.temperature_k !== undefined ? { temperatureK: args.temperature_k } : {}),
+          ...(args.tint !== undefined ? { tint: args.tint } : {}),
+          ...(args.highlights !== undefined ? { highlights: args.highlights } : {}),
+          ...(args.shadows !== undefined ? { shadows: args.shadows } : {}),
+          ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
+          ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
+        },
+      });
+    },
   }),
   docCommand({
     id: 'designer.develop.inspect',

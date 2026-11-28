@@ -39,12 +39,15 @@ export async function encodeHighPrecisionBuffer({
   if (!rawRgba16 || rawRgba16.byteLength !== width * height * 8) {
     throw new Error(`Expected RGBA16 buffer of ${width * height * 8} bytes.`);
   }
-  const buf = Buffer.isBuffer(rawRgba16)
+  // Sharp infers raw input depth from the typed array, not raw.depth.
+  // Copy an unaligned byte view before creating the 16-bit view.
+  const bytes = rawRgba16.byteOffset % 2 === 0
     ? rawRgba16
-    : Buffer.from(rawRgba16.buffer, rawRgba16.byteOffset, rawRgba16.byteLength);
+    : Uint8Array.from(new Uint8Array(rawRgba16.buffer, rawRgba16.byteOffset, rawRgba16.byteLength));
+  const samples = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
 
-  let pipeline = sharp(buf, {
-    raw: { width, height, channels: 4, depth: 'ushort' },
+  let pipeline = sharp(samples, {
+    raw: { width, height, channels: 4 },
   });
 
   const iccPath = embedProfile ? resolveIccPath(root, destinationProfile) : null;
@@ -127,13 +130,16 @@ export async function encodeHighPrecisionBuffer({
   throw new Error(`Unsupported server high-precision format: ${format}`);
 }
 
-export function createColorIoMiddleware({ port, root = process.cwd() }) {
-  const host = `127.0.0.1:${port}`;
-  const origin = `http://${host}`;
-
+export function createColorIoMiddleware({ port, root = process.cwd() } = {}) {
   return async function colorIoMiddleware(req, res, next) {
-    if (!req.url?.startsWith(PREFIX)) return next();
-    if (req.headersDistinct.host?.length !== 1 || req.headers.host !== host || req.headers.origin !== origin) {
+    if (req.url?.split('?', 1)[0] !== PREFIX) return next();
+    const localPort = port ?? req.socket.localPort;
+    const names = port ? ['127.0.0.1'] : ['127.0.0.1', 'localhost', '[::1]'];
+    const host = req.headers.host;
+    const origin = `http://${host}`;
+    const localPeer = ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    if (!localPeer || req.headersDistinct.host?.length !== 1 ||
+        !names.some(name => host === `${name}:${localPort}`) || req.headers.origin !== origin) {
       res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'Expected loopback same-origin request.' } }));
       return;
@@ -192,3 +198,9 @@ export function createColorIoMiddleware({ port, root = process.cwd() }) {
     }
   };
 }
+
+export const localColorIo = {
+  name: 'local-color-io',
+  configureServer(server) { server.middlewares.use(createColorIoMiddleware()); },
+  configurePreviewServer(server) { server.middlewares.use(createColorIoMiddleware()); },
+};

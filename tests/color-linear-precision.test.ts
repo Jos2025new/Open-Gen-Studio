@@ -163,7 +163,8 @@ describe('T4 linear high-precision compositor, tiled buffers, and bounded caches
     const info = res.results[0] as Record<string, unknown>;
     expect(info.alpha_convention).toBe(ALPHA_CONVENTION);
     expect(info.blend_policy).toEqual(BLEND_POLICY);
-    expect(['webgpu', 'webgl2', 'cpu-float']).toContain(info.backend);
+    expect(info.backend).toBeNull();
+    expect(['webgpu', 'webgl2', 'cpu-float']).toContain(info.available_backend);
   });
 
   it('passes 2048x2048 x 13-layer tiled 16-bit benchmark + 1:1 export well under 1,800 MB RSS', async () => {

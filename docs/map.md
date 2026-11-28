@@ -20,15 +20,15 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 504 | 434 |
-| [store.ts](../src/store/store.ts) | 341 | 440 |
+| [types.ts](../src/engine/types.ts) | 506 | 435 |
+| [store.ts](../src/store/store.ts) | 341 | 443 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 163 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 121 | 0 |
-| [actions.ts](../src/engine/design/actions.ts) | 96 | 79 |
+| [actions.ts](../src/engine/design/actions.ts) | 96 | 82 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 74 | 5 |
 | [id.ts](../src/lib/id.ts) | 68 | 0 |
 | [media.ts](../src/lib/media.ts) | 62 | 88 |
-| [doc.ts](../src/engine/design/doc.ts) | 61 | 102 |
+| [doc.ts](../src/engine/design/doc.ts) | 61 | 104 |
 | [catalog.ts](../src/engine/catalog.ts) | 57 | 34 |
 | [ops.ts](../src/engine/ops.ts) | 57 | 22 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 54 | 25 |
@@ -57,14 +57,14 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 9 |
 | `src/components/studio` | 8 | 7 |
 | `src/components/ui` | 26 | 29 |
-| `src/engine` | 111 | 515 |
+| `src/engine` | 111 | 516 |
 | `src/engine/agent` | 71 | 187 |
-| `src/engine/color` | 22 | 9 |
-| `src/engine/commands` | 7 | 61 |
-| `src/engine/design` | 177 | 259 |
+| `src/engine/color` | 22 | 13 |
+| `src/engine/commands` | 7 | 64 |
+| `src/engine/design` | 180 | 264 |
 | `src/engine/flow` | 24 | 123 |
 | `src/engine/fx` | 8 | 11 |
-| `src/engine/gpu` | 5 | 1 |
+| `src/engine/gpu` | 6 | 1 |
 | `src/engine/guides` | 1 | 1 |
 | `src/engine/money` | 4 | 12 |
 | `src/engine/nodecore` | 23 | 59 |
@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 99 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 39 | 524 |
-| `src/store` | 19 | 442 |
+| `src/lib` | 39 | 528 |
+| `src/store` | 19 | 445 |
 
-302 de 888 módulos no tienen ningún test que los importe directamente.
+304 de 892 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -88,9 +88,9 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [color.commands.ts](../src/engine/design/color.commands.ts)
 - [compositor.commands.ts](../src/engine/design/compositor.commands.ts)
 - [develop.commands.ts](../src/engine/design/develop.commands.ts)
+- [developUpload.ts](../src/engine/design/developUpload.ts)
 - [exportArtifact.commands.ts](../src/engine/design/exportArtifact.commands.ts)
 - [exportArtifacts.ts](../src/engine/design/exportArtifacts.ts)
-- [highPrecisionExport.ts](../src/engine/design/highPrecisionExport.ts)
 - [paint.commands.ts](../src/engine/design/paint.commands.ts)
 - [pdfx4.commands.ts](../src/engine/design/pdfx4.commands.ts)
 - [proof.commands.ts](../src/engine/design/proof.commands.ts)

@@ -5,6 +5,7 @@ declare module 'node:http' {
   }
   export interface ServerResponse {
     statusCode: number;
+    writeHead(status: number): ServerResponse;
     end(): void;
   }
   export function createServer(handler: (req: IncomingMessage, res: ServerResponse) => void): {
@@ -27,7 +28,7 @@ declare module 'node:fs/promises' {
   export function readFile(path: string): Promise<Uint8Array>;
   export function rm(path: string, options: { recursive: boolean; force: boolean }): Promise<void>;
   export function stat(path: string): Promise<{ mode: number }>;
-  export function writeFile(path: string, value: string): Promise<void>;
+  export function writeFile(path: string, value: string | Uint8Array): Promise<void>;
 }
 
 declare module 'node:crypto' {

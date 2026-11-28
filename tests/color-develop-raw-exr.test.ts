@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { blobDb } from '../src/lib/idb';
 import { developSceneLinear, getDevelopLayerRecord, importDevelopSource, updateDevelopSettings } from '../src/engine/color/developEngine';
 import { decodeExr, encodeExr, EXR_CHROMATICITIES_P3 } from '../src/engine/color/exrCodec';
 import { getHighPrecisionBuffer } from '../src/engine/color/highPrecisionStore';
@@ -68,6 +69,9 @@ function makeHdrSyntheticScene(w = 16, h = 16): Float32Array {
 
 describe('T5 RAW/EXR non-destructive development & Standard/AgX/ACES view transforms', () => {
   beforeEach(() => {
+    const blobs = new Map<string, Blob>();
+    vi.spyOn(blobDb, 'set').mockImplementation(async (key, blob) => { blobs.set(key, blob); });
+    vi.spyOn(blobDb, 'get').mockImplementation(async (key) => blobs.get(key));
     useStore.setState({ sessions: {}, activeSessionId: '' });
   });
 

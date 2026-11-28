@@ -4,23 +4,26 @@ import { ALPHA_CONVENTION, BLEND_POLICY, WORKING_PRIMARIES } from '../color/line
 import { highPrecisionStoreBytes } from '../color/highPrecisionStore';
 import { editorCacheBudget } from '../design/cacheBudget';
 import { probeCompositorCapabilities } from '../gpu/backend';
+import { precisionRenderInfo } from './precisionCompositionStage';
 
 /* High-precision linear compositor inspection command (ADR 0030, T4). Auto-discovered by commands/index.ts. */
-
-const none = z.object({}).strict();
 
 export const commands = [
   defineCommand({
     id: 'designer.compositor.info',
     title: 'Inspect linear compositor',
     description: 'Reports active GPU/CPU compositor backend, supported precisions, working primaries, alpha convention, blend policy and bounded cache usage.',
-    args: none,
+    args: z.object({ doc: z.string().optional() }).strict(),
     effect: 'read',
     needs: [],
-    run: () => {
+    run: (_ctx, { doc }) => {
       const caps = probeCompositorCapabilities();
+      const active = precisionRenderInfo(doc);
       return {
-        backend: caps.backend,
+        backend: active?.backend ?? null,
+        document_id: active?.document_id ?? null,
+        fallback_reason: active?.fallback_reason ?? null,
+        available_backend: caps.backend,
         max_precision: caps.maxPrecision,
         float32_blendable: caps.float32Blendable,
         texture_format: caps.textureFormat,

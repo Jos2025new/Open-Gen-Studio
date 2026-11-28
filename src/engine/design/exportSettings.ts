@@ -1,4 +1,7 @@
-export const EXPORT_FORMATS = ['png', 'jpg', 'webp', 'svg', 'pdf'] as const;
+const PROFESSIONAL_FORMATS = ['png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4'] as const;
+export const EXPORT_FORMATS = ['png', 'jpg', 'webp', 'svg', 'pdf', ...PROFESSIONAL_FORMATS] as const;
+export const isProfessionalFormat = (format: string): format is typeof PROFESSIONAL_FORMATS[number] => (PROFESSIONAL_FORMATS as readonly string[]).includes(format);
+export const exportExtension = (format: ExportFormat): string => ({ png16: 'png', tiff16: 'tiff', 'tiff-cmyk': 'tiff', 'exr-half': 'exr', 'exr-float': 'exr', 'avif-lossless': 'avif', pdfx4: 'pdf' } as Partial<Record<ExportFormat, string>>)[format] ?? format;
 export type ExportFormat = typeof EXPORT_FORMATS[number];
 
 export const PDF_PAPERS = {
@@ -58,6 +61,8 @@ export function pageLayout(page: PdfPage, width: number, height: number, print?:
 }
 export interface ExportSettings {
   format: ExportFormat;
+  renderMode?: 'master' | 'rendered';
+  pdfxColorMode?: 'managed' | 'cmyk';
   area: ExportArea;
   size: number | 'width' | 'long-side';
   pixels?: number;

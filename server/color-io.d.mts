@@ -19,3 +19,9 @@ export interface EncodeHighPrecisionOutput {
 }
 
 export function encodeHighPrecisionBuffer(input: EncodeHighPrecisionInput): Promise<EncodeHighPrecisionOutput>;
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+export function createColorIoMiddleware(options?: { port?: number; root?: string }):
+  (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>;
+
+export const localColorIo: import('vite').Plugin;

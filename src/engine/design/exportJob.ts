@@ -11,7 +11,7 @@ import { ExportError, exportError } from './exportErrors';
 import { checkRasterExport, drawExport, exportDoc, PREVIEW_MAX_SIDE, type RasterExport } from './exportRaster';
 import { canEmbedInPdf, collectFonts, fontFaceCss, isSlanted, woffToSfnt } from './exportText';
 import { printPixelRatio, printPreflight } from './exportPrint';
-import { autoSuffix, DEFAULT_JPEG_QUALITY, pageLayout, pdfPage, type ExportSettings } from './exportSettings';
+import { autoSuffix, DEFAULT_JPEG_QUALITY, exportExtension, isProfessionalFormat, pageLayout, pdfPage, type ExportSettings } from './exportSettings';
 import type { ObjectPick } from './objectSelection';
 import { selectionBox, selectionPath, type PixelSelection } from './pixelSelection';
 import { layerBox } from './render';
@@ -136,11 +136,15 @@ const safeSuffix = (suffix: string) => suffix.replace(/[\\/:*?"<>|\u0000-\u001f]
 export function exportFileNames(settings: ExportSettings, filename: string): string[] {
   const base = filePrefix(settings.prefix) + fileBase(filename);
   return uniqueNames(exportOutputs(settings).map((o) => ({
-    name: `${base}${safeSuffix(o.suffix ?? (typeof o.size === 'number' ? autoSuffix(o.size) : ''))}.${o.format}`,
+    name: `${base}${safeSuffix(o.suffix ?? (typeof o.size === 'number' ? autoSuffix(o.size) : ''))}.${exportExtension(o.format)}`,
   }))).map((f) => f.name);
 }
 
 export function validateExport(doc: DesignDoc, settings: ExportSettings, target: ExportTarget) {
+  if ((isProfessionalFormat(settings.format) || settings.outputs?.some((r) => isProfessionalFormat(r.format))) &&
+      (settings.area !== 'canvas' || settings.size !== 1 || !!settings.outputs?.length)) {
+    throw new ExportError('Professional formats require the canvas at native size as a single file.');
+  }
   const sized = [settings.format, ...(settings.outputs ?? []).map((o) => o.format)].some((f) => f === 'jpg' || f === 'webp');
   if (sized && settings.maxKb !== undefined
     && (!Number.isFinite(settings.maxKb) || settings.maxKb <= 0)) {
@@ -216,8 +220,25 @@ export function exportPreview(doc: DesignDoc, settings: ExportSettings, target: 
 }
 
 async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: ExportTarget, deps: SvgDeps, base: string, signal?: AbortSignal): Promise<ExportFile> {
-  const { renderDoc, options, selection } = rasterLayout(doc, settings, target, signal);
   const { format } = settings;
+  if (isProfessionalFormat(format)) {
+    let data: Uint8Array; let mime: string;
+    if (format === 'pdfx4') {
+      const { exportDocToPdfX4 } = await import('../color/pdfx4');
+      const result = await exportDocToPdfX4(doc, { colorMode: settings.pdfxColorMode ?? 'managed' });
+      if (!result.preflight.ok) throw new ExportError('PDF/X-4 structural preflight failed.');
+      data = result.pdf; mime = 'application/pdf';
+    } else {
+      const { exportDocHighPrecision } = await import('./highPrecisionExport');
+      const result = await exportDocHighPrecision(doc, { format, renderMode: settings.renderMode });
+      data = result.bytes; mime = result.mime;
+      deps.notice?.(`${result.depth} · ${result.colorSpace} · profile ${result.embeddedProfile ? 'embedded' : 'not embedded'}.`);
+    }
+    signal?.throwIfAborted();
+    const copy = new Uint8Array(data);
+    return { name: `${base}.${exportExtension(format)}`, mime, bytes: new Blob([copy], { type: mime }) };
+  }
+  const { renderDoc, options, selection } = rasterLayout(doc, settings, target, signal);
   const raster = rasterMime[format as keyof typeof rasterMime];
   const maxKb = format === 'jpg' || format === 'webp' ? settings.maxKb : undefined;
   let bytes: Blob;

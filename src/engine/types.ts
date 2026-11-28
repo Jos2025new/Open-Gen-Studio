@@ -447,6 +447,8 @@ export interface RasterStroke {
 
 export interface RasterLayer extends LayerBase {
   type: 'raster';
+  /** Versioned non-destructive RAW/EXR settings and immutable source identity. */
+  develop?: import('./color/developTypes').DevelopSettings;
   /** A full-page bucket fill, valid only until its pixels are edited. */
   pageFill?: { color: string; rev: number };
   paintBaseId?: string;

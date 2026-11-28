@@ -4,6 +4,8 @@ export default {
   sides: [
     ['scripts/dev-sandbox.mjs', 'bridge.publish(root)'],
     ['vite.config.ts', "'**/external-cli.json*'"],
+    ['server/external-cli-uploads.mjs', 'export function createUploadStore'],
+    ['scripts/ogs-cli-upload.mjs', 'export async function uploadFile'],
     ['server/external-cli.mjs', "const PREFIX = '/x/ext/';"],
     ['scripts/ogs-cli.mjs', '/.sandbox/external-cli.json'],
     ['src/App.tsx', "import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliControl"],
@@ -12,5 +14,5 @@ export default {
     ['src/engine/externalCommands.ts', "caller: 'external'"],
     ['src/engine/agent/commandCalls.ts', 'export function createsCommandDoc('],
   ],
-  tests: ['tests/external-cli.test.ts', 'tests/external-commands.test.ts'],
+  tests: ['tests/external-cli.test.ts', 'tests/external-commands.test.ts', 'tests/external-cli-uploads.test.ts'],
 };

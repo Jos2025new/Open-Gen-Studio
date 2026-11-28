@@ -68,13 +68,17 @@ async function storeImmutableRawSource(
   const sourceHash = await sha256Hex(bytes);
   const key = `raw:${sourceHash}`;
   const copy = bytes.slice();
+  const existing = await blobDb.get(key);
+  const alreadySaved = existing && await sha256Hex(new Uint8Array(await existing.arrayBuffer())) === sourceHash;
+  if (!alreadySaved) {
+    await blobDb.set(key, new Blob([copy], { type: 'application/octet-stream' }));
+    const saved = await blobDb.get(key);
+    if (!saved || await sha256Hex(new Uint8Array(await saved.arrayBuffer())) !== sourceHash) {
+      throw new Error('Could not persist the immutable RAW/EXR source.');
+    }
+  }
   sourceMem.set(sourceHash, copy);
   decodedMem.set(sourceHash, decoded);
-  try {
-    await blobDb.set(key, new Blob([copy], { type: 'application/octet-stream' }));
-  } catch {
-    // Node/Vitest without IndexedDB falls back to in-memory immutable cache.
-  }
   return { sourceHash, format, width: decoded.width, height: decoded.height };
 }
 
@@ -86,6 +90,7 @@ async function loadDecodedRawSource(sourceHash: string, format: DevelopSourceFor
     const blob = await blobDb.get(`raw:${sourceHash}`);
     if (!blob) throw new Error(`Immutable RAW/EXR source "${sourceHash}" not found.`);
     bytes = new Uint8Array(await blob.arrayBuffer());
+    if (await sha256Hex(bytes) !== sourceHash) throw new Error('Immutable RAW/EXR source hash mismatch.');
     sourceMem.set(sourceHash, bytes);
   }
   const decoded = decodeSourceBytes(bytes, format);
@@ -199,6 +204,7 @@ export async function importDevelopSource(
   const developed = developSceneLinear(src.rgba, settings);
   const rect = { x: 0, y: 0, width: Math.min(doc.width, width), height: Math.min(doc.height, height) };
   const layer: RasterLayer = D.newRasterLayer(opts.name ?? `RAW (${format.toUpperCase()})`, rect, { width, height });
+  layer.develop = settings;
   updatePreviewAndHighPrecision(layer.id, width, height, developed, settings);
 
   layerRecords.set(layer.id, { layerId: layer.id, width, height, settings });
@@ -214,6 +220,18 @@ export async function importDevelopSource(
   };
 }
 
+/** Rebuilds a persisted developed layer from its immutable source. */
+export async function restoreDevelopLayer(layer: RasterLayer): Promise<void> {
+  if (!layer.develop) return;
+  const settings = layer.develop;
+  if (settings.version !== 1) throw new Error('Unsupported RAW/EXR development settings version.');
+  const src = await loadDecodedRawSource(settings.sourceHash, settings.sourceFormat);
+  if (src.width !== layer.pxWidth || src.height !== layer.pxHeight) throw new Error('RAW/EXR source dimensions do not match the layer.');
+  updatePreviewAndHighPrecision(layer.id, src.width, src.height, developSceneLinear(src.rgba, settings), settings);
+  layerRecords.set(layer.id, { layerId: layer.id, width: src.width, height: src.height, settings });
+  emit();
+}
+
 export function getDevelopLayerRecord(layerId: string): DevelopLayerRecord | undefined {
   return layerRecords.get(layerId);
 }
@@ -221,7 +239,8 @@ export function getDevelopLayerRecord(layerId: string): DevelopLayerRecord | und
 export function inspectDevelopLayer(doc: DesignDoc, layerId: string) {
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer) throw new Error(`No layer "${layerId}" in document "${doc.id}".`);
-  const rec = layerRecords.get(layerId);
+  const rec = layer.type === 'raster' && layer.develop
+    ? { layerId, width: layer.pxWidth, height: layer.pxHeight, settings: layer.develop } : undefined;
   if (!rec) throw new Error(`Layer "${layerId}" is not a developed RAW/EXR layer.`);
   return {
     doc: doc.id,
@@ -243,15 +262,17 @@ export async function updateDevelopSettings(
 ) {
   const doc = A.getDoc(sessionId, docId);
   if (!doc) throw new Error(`No document "${docId}".`);
-  const rec = layerRecords.get(layerId);
-  if (!rec) throw new Error(`Layer "${layerId}" is not a developed RAW/EXR layer.`);
+  const layer = doc.layers.find((l) => l.id === layerId);
+  if (!layer || layer.type !== 'raster' || !layer.develop) throw new Error(`Layer "${layerId}" is not a developed RAW/EXR layer.`);
+  const rec = { layerId, width: layer.pxWidth, height: layer.pxHeight, settings: layer.develop };
   const nextSettings: DevelopSettings = { ...rec.settings, ...patch, version: 1 };
   const src = await loadDecodedRawSource(nextSettings.sourceHash, nextSettings.sourceFormat);
   const developed = developSceneLinear(src.rgba, nextSettings);
   updatePreviewAndHighPrecision(layerId, rec.width, rec.height, developed, nextSettings);
   layerRecords.set(layerId, { ...rec, settings: nextSettings });
+  setDoc(sessionId, docId, (d) => D.updateLayer(d, layerId, { develop: nextSettings, rev: layer.rev + 1 }));
   emit();
-  return inspectDevelopLayer(doc, layerId);
+  return inspectDevelopLayer(A.getDoc(sessionId, docId)!, layerId);
 }
 
 export function subscribeDevelop(cb: () => void): () => void {

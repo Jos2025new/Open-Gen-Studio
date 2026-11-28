@@ -39,6 +39,20 @@ beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserv
 afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ''; setSettings({ designExportPresets: [], designExportPinned: [] }); });
 
 describe('export panel', () => {
+  it('offers professional formats and restricts them to a native-size canvas', () => {
+    mount();
+    choose('Format', 'EXR float');
+    expect(text()).toContain('Full canvas · native size · single file');
+    expect(text()).toContain('Scene-linear master');
+    expect(text()).toContain('Working profile: builtin:srgb');
+    expect(document.querySelector('.design-export-tabs')).toBeNull();
+    expect(nums()).toHaveLength(0);
+    expect(text()).toContain('Doc.exr');
+    choose('Format', 'PNG');
+    expect(document.querySelector('.design-export-tabs')).not.toBeNull();
+    expect(nums()).toHaveLength(3);
+  });
+
   it('stacks menus opened inside a popover above it', () => {
     act(() => { root.render(createElement('div', { className: 'popover', style: { zIndex: 100 } }, createElement(ExportPanel, { sessionId: 's', doc: base }))); });
     click(field('Format'));

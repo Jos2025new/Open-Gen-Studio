@@ -32,14 +32,25 @@ export function createArtifactStore({
   maxArtifactBytes = DEFAULT_MAX_ARTIFACT_BYTES,
   maxTotalBytes = DEFAULT_MAX_TOTAL_BYTES,
   ttlMs = DEFAULT_TTL_MS,
+  namespace = 'exports',
+  prefix = 'exp',
+  clearOnStart = false,
+  reapIntervalMs,
 } = {}) {
   let dir;
+  let generation = 0;
+  let reaper;
   let totalBytes = 0;
   const entries = new Map();
 
   function setRoot(root) {
-    dir = resolve(root, '.sandbox/exports');
+    dir = resolve(root, '.sandbox', namespace);
+    if (clearOnStart) rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (reapIntervalMs && !reaper) {
+      reaper = setInterval(prune, reapIntervalMs);
+      reaper.unref();
+    }
   }
 
   function removeEntry(id) {
@@ -70,7 +81,8 @@ export function createArtifactStore({
       req.resume();
       throw new ArtifactError(400, 'invalid', 'Expected a 64-character hex SHA-256 digest.');
     }
-    const id = `exp_${randomBytes(12).toString('base64url')}`;
+    const activeGeneration = generation;
+    const id = `${prefix}_${randomBytes(12).toString('base64url')}`;
     const tempPath = resolve(dir, `${id}.tmp.${randomUUID()}`);
     const finalPath = resolve(dir, `${id}.bin`);
     const hash = createHash('sha256');
@@ -109,6 +121,7 @@ export function createArtifactStore({
         throw new ArtifactError(400, 'invalid', 'Export artifact cannot be empty.');
       }
       const sha256 = hash.digest('hex');
+      if (generation !== activeGeneration || !dir) throw new ArtifactError(503, 'disconnected', 'Artifact store closed.');
       if (expectedSha256 && sha256 !== expectedSha256.toLowerCase()) {
         failed = true;
         rmSync(tempPath, { force: true });
@@ -143,7 +156,7 @@ export function createArtifactStore({
   }
 
   function get(id) {
-    if (!EXPORT_ID_RE.test(id)) return null;
+    if (!new RegExp(`^${prefix}_[A-Za-z0-9_-]{8,64}$`).test(id)) return null;
     prune();
     const entry = entries.get(id);
     if (!entry) return null;
@@ -158,6 +171,9 @@ export function createArtifactStore({
   }
 
   function close() {
+    generation++;
+    clearInterval(reaper);
+    reaper = undefined;
     for (const id of [...entries.keys()]) removeEntry(id);
     if (dir) {
       rmSync(dir, { recursive: true, force: true });

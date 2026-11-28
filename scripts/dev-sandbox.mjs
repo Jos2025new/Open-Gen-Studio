@@ -2,7 +2,6 @@ import { cp, lstat, mkdir, realpath } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, build, preview } from 'vite';
-import { createColorIoMiddleware } from '../server/color-io.mjs';
 import { createExternalCliBridge } from '../server/external-cli.mjs';
 
 export const SANDBOX_PORT = 5183;
@@ -78,8 +77,7 @@ async function main() {
   const options = { ...sandboxOptions(production, outDir), cacheDir: '.sandbox/vite-cache' };
   if (production && !process.argv.includes('--no-build')) await build(options);
   const bridge = createExternalCliBridge({ port: SANDBOX_PORT });
-  const colorIo = createColorIoMiddleware({ port: SANDBOX_PORT, root });
-  const mount = (server) => { server.middlewares.use(colorIo); server.middlewares.use(bridge.middleware); };
+  const mount = (server) => { server.middlewares.use(bridge.middleware); };
   options.plugins = [{ name: 'sandbox-external-cli', enforce: 'pre', configureServer: mount, configurePreviewServer: mount }];
   const server = production ? await preview(options) : await createServer(options);
   const close = async () => {

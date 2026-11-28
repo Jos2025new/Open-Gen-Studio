@@ -2,6 +2,8 @@
 
 ## Dónde mirar
 
+- [Subida binaria desde la CLI](external-cli-uploads.md): importar archivos RAW y EXR desde otro harness.
+
 - [Reglas de trabajo](../AGENTS.md) y [método con agentes](metodo-trabajo.md): carriles rápido, estructura y delicado; checks en prueba.
 - [Cómo se añade cada cosa](como-se-anade.md): comando, tipo de nodo, puerto, cableado, panel, envío de pago; cada regla con su comprobación.
 - [Seguridad local](seguridad.md): riesgos reales y los descartados con prueba. Consúltala antes de avisar de un riesgo.

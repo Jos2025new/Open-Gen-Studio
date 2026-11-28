@@ -19,6 +19,9 @@ import { drawShapePreview } from './tools/shape';
 import { tok, accentA } from './stageTheme';
 import { applyProofLutRgba8, parseAlarmRgb } from '../../engine/color/proofEngine';
 import { peekProofLut, useProofView } from '../../engine/color/proofStore';
+import { recordPrecisionRender, usePrecisionStage } from '../../engine/design/precisionCompositionStage';
+import { precisionUsesLinear } from '../../engine/color/linearPipeline';
+import { resolveDocColor } from '../../engine/color/profiles';
 
 let proofScratch: HTMLCanvasElement | null = null;
 function getProofScratch(w: number, h: number): HTMLCanvasElement {
@@ -38,6 +41,8 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     handleMode, pivot, hoverHandle, shapeEditing, gradientSpec, handles, tBox, drag, modsHeld,
   } = state;
   const { view: proofView, version: proofVersion } = useProofView(doc.id);
+  const precision = usePrecisionStage(doc, rv, editingText);
+
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -70,6 +75,16 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       }
       ctx.restore();
     }
+    const drawPage = (target: CanvasRenderingContext2D) => {
+      if (precision.frame) {
+        target.drawImage(precision.frame.canvas, 0, 0);
+        recordPrecisionRender(doc.id, precision.frame.backend);
+      } else {
+        drawDoc(target, doc, { hideLayerId: editingText ?? undefined });
+        recordPrecisionRender(doc.id, 'canvas2d', precisionUsesLinear(resolveDocColor(doc).precision)
+          ? precision.error ?? 'High-precision composition pending' : null);
+      }
+    };
     const proofLut = peekProofLut(doc, proofView);
     if (proofLut && (proofView.enabled || proofView.gamutWarning)) {
       const scratch = getProofScratch(canvas.width, canvas.height);
@@ -81,7 +96,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         sctx.translate(view.x, view.y);
         sctx.scale(view.zoom, view.zoom);
-        drawDoc(sctx, doc, { hideLayerId: editingText ?? undefined });
+        drawPage(sctx);
         sctx.restore();
         const x0 = Math.max(0, Math.floor(view.x * dpr));
         const y0 = Math.max(0, Math.floor(view.y * dpr));
@@ -101,10 +116,10 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         ctx.drawImage(scratch, 0, 0);
         ctx.restore();
       } else {
-        drawDoc(ctx, doc, { hideLayerId: editingText ?? undefined });
+        drawPage(ctx);
       }
     } else {
-      drawDoc(ctx, doc, { hideLayerId: editingText ?? undefined });
+      drawPage(ctx);
     }
     // Gradient being dragged: drawn live over the page, as it will land.
     if (preview?.kind === 'gradient') paintGradient(ctx, doc, gradientSpec, preview.x0, preview.y0, preview.x1, preview.y1, getSelection(doc.id));
@@ -227,5 +242,5 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion]);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error]);
 }

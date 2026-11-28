@@ -1,7 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import {
-  getDevelopLayerRecord,
   getDevelopVersion,
   importDevelopSource,
   subscribeDevelop,
@@ -23,8 +22,9 @@ export function DevelopPanel({ sessionId, doc }: { sessionId: string; doc: Desig
   const [busy, setBusy] = useState(false);
   useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
 
-  const activeLayerId = doc.activeLayerId ?? doc.layers.find((l) => getDevelopLayerRecord(l.id))?.id ?? null;
-  const record = activeLayerId ? getDevelopLayerRecord(activeLayerId) : undefined;
+  const activeLayerId = doc.activeLayerId ?? doc.layers.find((l) => l.type === 'raster' && l.develop)?.id ?? null;
+  const layer = doc.layers.find((l) => l.id === activeLayerId);
+  const record = layer?.type === 'raster' && layer.develop ? { layerId: layer.id, settings: layer.develop } : undefined;
   const s = record?.settings;
 
   const onUpload = async (file: File | undefined) => {

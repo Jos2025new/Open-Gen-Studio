@@ -4,6 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { uploadFile } from './ogs-cli-upload.mjs';
 
 const EXPORT_ID_RE = /^exp_[A-Za-z0-9_-]{8,64}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/i;
@@ -15,6 +16,7 @@ Click "Link CLI to this tab" when the sandbox is ready.
   ogs find [--area <area>] [--text <words>] [--schema <id>]
   ogs run [<json> | --file <path>]  (otherwise reads stdin)
   ogs fetch <export_id> --out <path>
+  ogs upload <path>  (maximum 256 MiB; temporary)
   ogs status
   ogs --help
 
@@ -111,14 +113,15 @@ async function main() {
   });
   const [operation, inline, ...rest] = positionals;
   if (values.help) return process.stdout.write(HELP);
-  if (!['find', 'run', 'fetch', 'status'].includes(operation)) return fail('usage', 'Use ogs --help.');
+  if (!['find', 'run', 'fetch', 'upload', 'status'].includes(operation)) return fail('usage', 'Use ogs --help.');
   const { area, text, schema, file, out } = values;
   if (rest.length ||
       ((operation === 'find' || operation === 'status') && (inline !== undefined || file !== undefined)) ||
       (operation === 'run' && inline !== undefined && file !== undefined) ||
       (operation !== 'find' && [area, text, schema].some((value) => value !== undefined)) ||
       (operation !== 'fetch' && out !== undefined) ||
-      (operation === 'fetch' && (file !== undefined || !inline || !out))) {
+      (operation === 'fetch' && (file !== undefined || !inline || !out)) ||
+      (operation === 'upload' && (file !== undefined || !inline))) {
     return fail('usage', 'Invalid arguments. Use ogs --help.');
   }
   if (operation === 'fetch' && !EXPORT_ID_RE.test(inline)) {
@@ -161,6 +164,7 @@ async function main() {
     if (operation === 'fetch') {
       return await fetchArtifact(base, token, inline, out, signal);
     }
+    if (operation === 'upload') return output(await uploadFile(base, token, inline, signal));
     const url = new URL(`/x/ext/${operation}`, base);
     for (const [key, value] of Object.entries({ area, text, schema })) {
       if (value !== undefined) url.searchParams.set(key, value);

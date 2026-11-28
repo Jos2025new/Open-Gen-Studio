@@ -5,7 +5,7 @@ import { currentExportTarget, deliverDesignExport, prepareDesignExport, prepareD
 import { exportDownloadFile, exportFileNames, exportGeometry, validateExport } from '../../engine/design/exportJob';
 import { canChooseFolder, chooseFolder, writeFilesToFolder, type FolderHandle } from '../../engine/design/exportFolder';
 import { useObjectSelection } from '../../engine/design/objectSelection';
-import { BUILTIN_EXPORTS, DEFAULT_EXPORT, exportRows, pageLayout, PDF_PAPERS, pdfPage, type ExportSettings, type RememberedExport } from '../../engine/design/exportSettings';
+import { BUILTIN_EXPORTS, DEFAULT_EXPORT, exportRows, isProfessionalFormat, pageLayout, PDF_PAPERS, pdfPage, type ExportSettings, type RememberedExport } from '../../engine/design/exportSettings';
 import { getSelection, useSelectionVersion } from '../../engine/design/pixelSelection';
 import { rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { setSettings, useStore } from '../../store/store';
@@ -16,7 +16,7 @@ import { OptText } from './ExportFields';
 
 import { blankNotice, hasVisibleContent, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
 import { ExportMenu } from './ExportFields';
-import { InlineToggle } from './InlineControls';
+import { InlineSelect, InlineToggle } from './InlineControls';
 import { Folder, X } from '../ui/icons';
 
 import { exportError } from '../../engine/design/exportErrors';
@@ -99,6 +99,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   function patch(options: Partial<ExportSettings>) {
     const next = { ...settings, ...options };
     if (options.format && options.format !== settings.format) {
+      if (isProfessionalFormat(options.format)) Object.assign(next, { area: 'canvas', size: 1, outputs: undefined, background: undefined, fitInstagram: undefined });
       next.preset = undefined;
       next.fitInstagram = undefined;
       if (options.format !== 'png' && options.format !== 'webp') next.background = undefined;
@@ -156,6 +157,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
 
   const instagramFit = settings.preset === 'instagram' && geometry && !settings.fitInstagram
     && geometry.box.w !== geometry.box.h && geometry.box.w * 5 !== geometry.box.h * 4;
+  const professional = isProfessionalFormat(settings.format);
   const rows = exportRows(settings);
   const pageColor = settings.background !== undefined ? settings.background : doc.background ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
   const paper = rows[0].format === 'pdf' ? pdfPage(settings.pdf) : undefined;
@@ -202,27 +204,30 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
         const preset = [...BUILTIN_EXPORTS, ...custom].find((p) => p.id === id);
         apply(preset?.settings ?? { ...settings, preset: undefined, fitInstagram: undefined }, id);
       }} /></div>
-      <AreaTabs settings={settings} patch={patch} picked={!!objectPicks?.length} pixels={!!getSelection(doc.id)} />
+      {professional ? <p className="opt-hint">Full canvas · native size · single file</p> : <AreaTabs settings={settings} patch={patch} picked={!!objectPicks?.length} pixels={!!getSelection(doc.id)} />}
       {settings.area !== 'canvas' && settings.area !== 'content' && draft.target !== currentExportTarget(doc, settings) && <button type="button" className="opt opt-pick design-export-add" onClick={() => patch({ area: settings.area })}>
         <span className="opt-label">Use current {settings.area === 'layer' ? 'layer' : settings.area === 'objects' ? 'objects' : 'selection'}</span>
       </button>}
       <span className="field-label design-export-title">{paper ? 'Page' : 'Size'}</span>
-      {geometry && !paper && !settings.outputs?.length && <ExportSize patch={patch} geometry={geometry} />}
+      {!professional && geometry && !paper && !settings.outputs?.length && <ExportSize patch={patch} geometry={geometry} />}
       <MainOptions settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText} only={['paper', 'orientation', 'print']} />
-      <ScaleRows settings={settings} patch={patch} />
+      {!professional && <ScaleRows settings={settings} patch={patch} />}
       {instagramFit && <button type="button" className="opt opt-pick design-export-add" onClick={() => patch({ fitInstagram: true })}><span className="opt-label">Fit to 4:5</span></button>}
       {settings.preset === 'instagram' && settings.fitInstagram && <button type="button" className="opt opt-pick design-export-add" onClick={() => patch({ fitInstagram: false })}><span className="opt-label">Use original ratio</span></button>}
       <span className="field-label design-export-title">Preview</span>
       <div className="design-export-summary">
         <ExportPreview transparent={pageColor === null} ratio={layout ? layout.pageWidth / layout.pageHeight : geometry ? geometry.width / geometry.height : 1} image={invalid ? undefined : image ?? lastImage} stale={!image} layout={layout} />
         <div className="design-export-facts">
-          <BackgroundFields settings={settings} patch={patch} docBackground={doc.background ?? null} />
+          {!professional && <BackgroundFields settings={settings} patch={patch} docBackground={doc.background ?? null} />}
           <span>{info || '—'}{delivered ? ` · ${delivered.kb.toLocaleString()} KB` : ''}</span>
         </div>
       </div>
       {warnings.map((note) => <p className="opt-hint design-export-warn" role="note" key={note}>{note}</p>)}
       <span className="field-label design-export-title">File</span>
-      <MainOptions settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText} only={false} />
+      {!professional && <MainOptions settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText} only={false} />}
+      {professional && <p className="opt-hint">{settings.format === 'tiff-cmyk' ? 'CMYK 8-bit · FOGRA39 · alpha removed' : settings.format === 'pdfx4' ? 'PDF/X-4 · FOGRA39 output intent · 3 mm bleed' : `Working profile: ${doc.color?.workingProfile ?? 'builtin:srgb'} · ${settings.format.startsWith('exr') ? 'linear RGB' : 'rendered RGB'}`}</p>}
+      {professional && settings.format.startsWith('exr') && <InlineSelect label="EXR output" value={settings.renderMode ?? 'master'} options={[{ value: 'master', label: 'Scene-linear master' }, { value: 'rendered', label: 'Rendered view' }]} onChange={(renderMode) => patch({ renderMode })} />}
+      {settings.format === 'pdfx4' && <InlineSelect label="PDF color" value={settings.pdfxColorMode ?? 'managed'} options={[{ value: 'managed', label: 'Managed RGB and CMYK' }, { value: 'cmyk', label: 'Convert RGB to CMYK' }]} onChange={(pdfxColorMode) => patch({ pdfxColorMode })} />}
       {showPrefix && <div className="brush-row">{prefixField}</div>}
       <OutputBar settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText}
         name={<OptText label="Name" value={filename} placeholder={doc.name} onChange={(v) => { setFilename(v); setStatus(undefined); }} />} gear={<>

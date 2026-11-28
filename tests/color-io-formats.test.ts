@@ -1,12 +1,40 @@
 import sharp from 'sharp';
+import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { encodeHighPrecisionBuffer } from '../server/color-io.mjs';
+import { createColorIoMiddleware, encodeHighPrecisionBuffer } from '../server/color-io.mjs';
 import { developSceneLinear } from '../src/engine/color/developEngine';
 import { decodeExr, encodeExr, EXR_CHROMATICITIES_P3 } from '../src/engine/color/exrCodec';
 import { decodeDng, encodeSyntheticDng } from '../src/engine/color/rawDecode';
 import { applyViewTransformRgba16 } from '../src/engine/color/viewTransform';
 
 describe('T6 High-precision file I/O (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, EXR half/float, lossless AVIF)', () => {
+  it('preserves every RGBA16 channel for typed and HTTP inputs', async () => {
+    const pixels = new Uint16Array([65535, 0, 0, 65535, 0, 65535, 0, 65535]);
+    const expected = Array.from(pixels);
+    const samples = async (image: Uint8Array) => {
+      const decoded = await sharp(image).pipelineColorspace('rgb16').toColorspace('rgb16').raw({ depth: 'ushort' }).toBuffer();
+      return Array.from(new Uint16Array(decoded.buffer, decoded.byteOffset, decoded.byteLength / 2));
+    };
+    const encoded = await encodeHighPrecisionBuffer({ rawRgba16: pixels, width: 2, height: 1, format: 'png16', embedProfile: false });
+    expect(await samples(encoded.buffer)).toEqual(expected);
+
+    let middleware: ReturnType<typeof createColorIoMiddleware>;
+    const server = createServer((req, res) => { void middleware(req, res, () => { res.statusCode = 404; res.end(); }); });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Expected TCP address');
+      middleware = createColorIoMiddleware({ port: address.port });
+      const origin = `http://127.0.0.1:${address.port}`;
+      const response = await fetch(`${origin}/x/io/encode?width=2&height=1&format=png16&embed=0`, {
+        method: 'POST', headers: { origin }, body: pixels.buffer,
+      });
+      expect(response.status).toBe(200);
+      expect(await samples(new Uint8Array(await response.arrayBuffer()))).toEqual(expected);
+    } finally {
+      await new Promise<void>(resolve => server.close(resolve));
+    }
+  });
   it('encodes 16-bit PNG, 16-bit RGB TIFF, CMYK TIFF with embedded FOGRA39, and 12-bit lossless AVIF verified by sharp', async () => {
     const w = 32;
     const h = 4;

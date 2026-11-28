@@ -2,7 +2,8 @@ import { parse as parseFont } from 'opentype.js';
 import type { BlendMode, DesignDoc, Layer, RasterLayer, TextLayer, VectorLayer, VectorShape } from '../types';
 import type { GradientPaint } from '../shapeSpec';
 import { getBuffer } from '../design/raster';
-import { woffToSfnt } from '../design/exportText';
+import { isSlanted, woffToSfnt } from '../design/exportText';
+import { loadBundledFont } from '../design/exportFontFiles';
 import { rgbFloatToCmykFloat } from './lcmsEngine';
 import { DEFAULT_CMYK_PROFILE, colorValueToDisplayHex } from './paint';
 import type { ColorValue } from './paintTypes';
@@ -22,7 +23,7 @@ export interface PdfX4Options {
   cropMarks?: boolean;
   /** Optional raw RGBA8 provider for raster layers (used in headless/Node tests). */
   rasterRgba?: (layer: RasterLayer) => { width: number; height: number; data: Uint8Array } | null;
-  /** Optional WOFF/TTF/OTF font bytes for outlining text layers (0 unembedded fonts). */
+  /** Optional font override for callers that provide a specific face. */
   fontBytes?: Uint8Array | null;
 }
 
@@ -120,16 +121,28 @@ function shapePathOps(shape: VectorShape, pageH: number): string {
 function textOutlineOps(layer: TextLayer, pageH: number, fontBytes?: Uint8Array | null): string {
   const lines = layer.text.split('\n');
   const lineH = layer.fontSize * (layer.lineHeight || 1.2);
-  if (fontBytes) {
-    try {
-      const sfnt = woffToSfnt(fontBytes);
+  if (!fontBytes) throw new Error(`Cannot outline layer "${layer.name}" (${layer.id}): font "${layer.fontFamily}" weight ${layer.fontWeight} is unavailable.`);
+  try {
+      const sfnt = woffToSfnt(fontBytes, ['GSUB']);
       const copy = new Uint8Array(sfnt.byteLength);
       copy.set(sfnt);
       const font = parseFont(copy.buffer);
       const ops: string[] = [];
       lines.forEach((line, li) => {
         const baselineY = layer.y + layer.fontSize * 0.82 + li * lineH;
-        const path = font.getPath(line, layer.x, baselineY, layer.fontSize);
+        const glyphIdx = (font as unknown as { charToGlyphIndex?: (c: string) => number }).charToGlyphIndex;
+        for (const char of line) {
+          if (!/\s/u.test(char) && glyphIdx && glyphIdx.call(font, char) === 0) throw new Error(`missing glyph ${JSON.stringify(char)}`);
+        }
+        const path = font.getPath(line, layer.x, baselineY, layer.fontSize, { script: 'latn', letterSpacing: layer.letterSpacing / layer.fontSize } as Parameters<typeof font.getPath>[4]);
+        if (isSlanted(layer.italic, fontBytes)) {
+          for (const command of path.commands) {
+            const coordinates = command as unknown as Record<string, number>;
+            for (const suffix of ['', '1', '2']) {
+              if (coordinates[`x${suffix}`] !== undefined) coordinates[`x${suffix}`] += (baselineY - coordinates[`y${suffix}`]) / 4;
+            }
+          }
+        }
         let cx = 0, cy = 0;
         for (const cmd of path.commands as unknown as Array<{ type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }>) {
           if (cmd.type === 'M' && cmd.x !== undefined && cmd.y !== undefined) {
@@ -151,13 +164,11 @@ function textOutlineOps(layer: TextLayer, pageH: number, fontBytes?: Uint8Array 
           }
         }
       });
-      if (ops.length) return `${ops.join('\n')}\nf`;
-    } catch { /* fall through to geometric glyph boxes */ }
+      return ops.length ? `${ops.join('\n')}\nf` : '';
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Cannot outline layer "${layer.name}" (${layer.id}) with font "${layer.fontFamily}" weight ${layer.fontWeight}: ${reason}`);
   }
-  // Deterministic fallback glyph bar outlines (0 unembedded fonts even without font file).
-  const w = Math.max(layer.fontSize * 0.6, layer.text.length * layer.fontSize * 0.55);
-  const h = Math.max(layer.fontSize * 0.72, lines.length * lineH * 0.72);
-  return `${pdfNum(layer.x)} ${pdfNum(pageH - layer.y - h)} ${pdfNum(w)} ${pdfNum(h)} re f`;
 }
 
 function readRasterRgba(layer: RasterLayer, custom?: PdfX4Options['rasterRgba']): { width: number; height: number; data: Uint8Array } | null {
@@ -322,7 +333,8 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
       if (layer.colorOpacity !== undefined && layer.colorOpacity < 1) {
         inner.push(`/${ensureGs(layer.colorOpacity, 1, 'normal')} gs`);
       }
-      inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, doc.height, opts.fontBytes)}`);
+      const fontBytes = opts.fontBytes ?? await loadBundledFont(layer.fontFamily, layer.fontWeight);
+      inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, doc.height, fontBytes)}`);
       inner.push('Q');
     } else if (layer.type === 'raster') {
       const imgName = await addRasterImage(layer);

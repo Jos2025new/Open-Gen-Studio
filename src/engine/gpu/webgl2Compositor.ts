@@ -6,7 +6,7 @@ import type {
   CompositorLayerInput,
   GpuCompositor,
 } from './backend';
-import { createCpuFloatCompositor } from './cpuFloatCompositor';
+import { compositeWebGlNormal } from './webglNormal';
 
 /* WebGL2 fallback linear high-precision compositor (RGBA16F / RGBA32F + sampler3D T3 soft-proof LUT). */
 
@@ -89,11 +89,9 @@ export function tryCreateWebGl2Compositor(): GpuCompositor | null {
     const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: false });
     if (!gl) return null;
     const has32 = Boolean(gl.getExtension('EXT_color_buffer_float'));
-    const has16 = Boolean(gl.getExtension('EXT_color_buffer_half_float'));
-    if (!has32 && !has16) return null;
+    if (!has32) return null;
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const hardware = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'WebGL2 GPU';
-    const reference = createCpuFloatCompositor();
     const capabilities: CompositorCapabilities = {
       backend: 'webgl2',
       maxPrecision: has32 ? '32-bit-float' : '16-bit',
@@ -106,11 +104,10 @@ export function tryCreateWebGl2Compositor(): GpuCompositor | null {
     return {
       kind: 'webgl2',
       capabilities,
-      composite(layers: readonly CompositorLayerInput[], opts: CompositeOptions): Promise<TiledBuffer> {
-        return reference.composite(layers, opts);
+      async composite(layers: readonly CompositorLayerInput[], opts: CompositeOptions): Promise<TiledBuffer> {
+        return compositeWebGlNormal(gl, layers, opts);
       },
       dispose(): void {
-        reference.dispose();
         gl.getExtension('WEBGL_lose_context')?.loseContext();
       },
     };
