@@ -40,6 +40,7 @@ export function StrokeRulerOverlay({ view, docId, placing = false }: { view: Vie
     } : undefined}
     onPointerMove={(e) => { const d = drag.current; if (d) setRuler({ ...d.base, [d.end]: at(e) }); }}
     onPointerUp={() => { drag.current = null; }}>
+    {placing && <rect x={-4000} y={-4000} width={12000} height={12000} fill="transparent" />}
     {shape && <g className="stroke-ruler-guide">{shape}</g>}
     {placing && r && s && (r.kind === 'perspective' && r.points === 1 ? ['a'] as const : ['a', 'b'] as const).map((end, i) => <circle key={end} className="stroke-ruler-handle" cx={s[i].x} cy={s[i].y} r={6}
       onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { end, base: r }; }}

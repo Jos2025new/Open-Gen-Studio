@@ -1,4 +1,5 @@
 import type { DesignDoc, Layer } from '../types';
+import { hasCameraTransform, screenToDocument, type View } from './viewCoordinates';
 import { equalSpacing, snapBox, snapNow, snapTolerance, type Measure, type SnapOptions } from './snap';
 import { layerBox } from './render';
 
@@ -187,13 +188,28 @@ export function snapSessionFor(key: object, make: () => SnapSession): SnapSessio
 }
 
 /** The session of drag `key`: every layer but `ids` is a candidate; `movingId` is the layer whose box moves ('' for a handle). */
-export function snapSessionOf(key: object, doc: DesignDoc, ids: Set<string>, movingId: string, opts: SnapOptions, view: { x: number; y: number; zoom: number }, size: { w: number; h: number }): SnapSession {
+export function snapSessionOf(key: object, doc: DesignDoc, ids: Set<string>, movingId: string, opts: SnapOptions, view: View, size: { w: number; h: number }): SnapSession {
   return snapSessionFor(key, () => new SnapSession({ ...doc, layers: doc.layers.filter((l) => !ids.has(l.id)) }, movingId, opts, view.zoom, visibleDocRect(view, size)));
 }
 
 /** The part of the page on screen, in document units, for a view and a screen size (origin at the top-left). */
-export function visibleDocRect(view: { x: number; y: number; zoom: number }, size: { w: number; h: number }): { x0: number; y0: number; x1: number; y1: number } {
-  return { x0: -view.x / view.zoom, y0: -view.y / view.zoom, x1: (size.w - view.x) / view.zoom, y1: (size.h - view.y) / view.zoom };
+export function visibleDocRect(view: View, size: { w: number; h: number }): { x0: number; y0: number; x1: number; y1: number } {
+  if (!hasCameraTransform(view)) {
+    return { x0: -view.x / view.zoom, y0: -view.y / view.zoom, x1: (size.w - view.x) / view.zoom, y1: (size.h - view.y) / view.zoom };
+  }
+  const origin = { left: 0, top: 0, width: size.w, height: size.h };
+  const corners = [
+    screenToDocument({ x: 0, y: 0 }, view, origin),
+    screenToDocument({ x: size.w, y: 0 }, view, origin),
+    screenToDocument({ x: size.w, y: size.h }, view, origin),
+    screenToDocument({ x: 0, y: size.h }, view, origin),
+  ];
+  return {
+    x0: Math.min(corners[0].x, corners[1].x, corners[2].x, corners[3].x),
+    y0: Math.min(corners[0].y, corners[1].y, corners[2].y, corners[3].y),
+    x1: Math.max(corners[0].x, corners[1].x, corners[2].x, corners[3].x),
+    y1: Math.max(corners[0].y, corners[1].y, corners[2].y, corners[3].y),
+  };
 }
 
 /**

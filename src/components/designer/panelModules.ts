@@ -105,8 +105,14 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
     if (src && typeof src === 'object') {
       for (const id of ALL_MODULE_IDS) {
         const rect = src[id];
-        if (rect && typeof rect.x === 'number' && typeof rect.y === 'number' && typeof rect.w === 'number' && typeof rect.h === 'number') {
-          out[id] = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: typeof rect.z === 'number' ? rect.z : 1 };
+        if (
+          rect
+          && typeof rect.x === 'number' && Number.isFinite(rect.x)
+          && typeof rect.y === 'number' && Number.isFinite(rect.y)
+          && typeof rect.w === 'number' && Number.isFinite(rect.w)
+          && typeof rect.h === 'number' && Number.isFinite(rect.h)
+        ) {
+          out[id] = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: typeof rect.z === 'number' && Number.isFinite(rect.z) ? rect.z : 1 };
         }
       }
     }

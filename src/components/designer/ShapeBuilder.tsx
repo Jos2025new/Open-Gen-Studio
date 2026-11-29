@@ -46,11 +46,10 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
     return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); window.removeEventListener('blur', blur); };
   }, []);
   useEffect(() => {
-    // Wheel zoom and pan keep working: the Stage canvas under this overlay gets the event.
+    // Middle button and Space+drag pan the Stage: hand it the press and capture the pointer there, so it gets the rest of the drag.
+    // Wheel events bubble directly to `.stage` (which owns `onWheel` and non-passive `preventDefault`).
     const el = ref.current, canvas = el?.parentElement?.querySelector('canvas.stage-canvas');
     if (!el || !canvas) return;
-    const pass = (e: WheelEvent) => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', e)); };
-    // Middle button and Space+drag pan the Stage: hand it the press and capture the pointer there, so it gets the rest of the drag.
     const pan = (e: PointerEvent) => {
       if (e.button === 0 && !space.current) return;
       e.preventDefault(); e.stopPropagation();
@@ -58,8 +57,7 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
       canvas.dispatchEvent(new (typeof PointerEvent === 'function' ? PointerEvent : MouseEvent)('pointerdown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, pointerId: e.pointerId } as PointerEventInit));
     };
     el.addEventListener('pointerdown', pan, true);
-    el.addEventListener('wheel', pass, { passive: false });
-    return () => { el.removeEventListener('wheel', pass); el.removeEventListener('pointerdown', pan, true); };
+    return () => { el.removeEventListener('pointerdown', pan, true); };
   }, [!!got]);
 
   const touch = (g: Gesture, to: Pt) => {

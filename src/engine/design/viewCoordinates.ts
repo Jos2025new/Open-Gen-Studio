@@ -12,6 +12,13 @@ export function hasCameraTransform(camera?: ViewCamera): boolean {
   return Boolean(camera && (camera.flipX || camera.flipY || normalizeAngle(camera.rotate ?? 0) !== 0));
 }
 
+/** Extra margin around the canvas when rotated so corners and edges of `.stage` are 100% covered with zero dead zones. */
+export function stageCanvasPadding(size: { w: number; h: number }, camera?: ViewCamera): number {
+  if (!normalizeAngle(camera?.rotate ?? 0)) return 0;
+  const diag = Math.hypot(size.w, size.h);
+  return Math.max(0, Math.ceil((diag - Math.min(size.w, size.h)) / 2));
+}
+
 /** Map a client-space delta (e.g. pan drag) into untransformed viewport space. */
 export function unprojectViewportDelta(dx: number, dy: number, camera?: ViewCamera): Point {
   if (!hasCameraTransform(camera)) return { x: dx, y: dy };

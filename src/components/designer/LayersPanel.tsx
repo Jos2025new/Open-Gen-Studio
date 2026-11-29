@@ -52,6 +52,7 @@ export function LayersPanel({
   const [savedWidth, setSavedWidth] = usePref('ogs:layers-width', DEFAULT_W);
   const clampedSavedWidth = Math.min(MAX_W, Math.max(MIN_W, savedWidth));
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
+  const draftWidthRef = useRef<number | null>(null);
   const width = draftWidth ?? clampedSavedWidth;
 
   const [collapsed, setCollapsed] = usePref('ogs:layers-collapsed', false);
@@ -132,19 +133,20 @@ export function LayersPanel({
     return () => window.removeEventListener('ogs:designer-panel', open);
   }, [updateLayout, scrollModuleIntoView]);
 
-  // Escape closes temporary collapsed drawer.
+  // Escape closes temporary collapsed drawer (only if no inner Popover/input already handled it).
   useEffect(() => {
     if (!drawerModule) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerModule(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setDrawerModule(null); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerModule]);
 
-  // Re-clamp floating dialogs when the viewport resizes.
+  // Clamp persisted floating dialogs on mount AND whenever the viewport resizes.
   useEffect(() => {
-    const onResize = () => updateLayout((cur) => clampAllFloating(cur, window.innerWidth, window.innerHeight));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const clamp = () => updateLayout((cur) => clampAllFloating(cur, window.innerWidth, window.innerHeight));
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
   }, [updateLayout]);
 
   // Keep --layers-w and --layers-peek-w accurate for fitView, bottom dock, and notices.
@@ -223,7 +225,9 @@ export function LayersPanel({
           edge = 'after';
         }
       }
-      setModuleDrag({ id, startX, startY, active: true, willFloat, targetId, edge });
+      const nextDrag = { id, startX, startY, active: true, willFloat, targetId, edge };
+      moduleDragRef.current = nextDrag;
+      setModuleDrag(nextDrag);
     };
 
     const cleanup = () => {
@@ -236,6 +240,7 @@ export function LayersPanel({
     const onUp = (ev: PointerEvent) => {
       cleanup();
       const cur = moduleDragRef.current;
+      moduleDragRef.current = null;
       setModuleDrag(null);
       if (cur?.active) {
         if (cur.willFloat) {
@@ -289,6 +294,7 @@ export function LayersPanel({
       layout={layout}
       collapsed={collapsed}
       standalone
+      dockTarget={dockDropHighlight}
       drawerModule={drawerModule}
       pendingPaintLayer={pendingPaintLayer}
       onToggleModule={(id) => {
@@ -330,15 +336,23 @@ export function LayersPanel({
           aria-orientation="vertical"
           aria-label="Resize layers panel"
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); resize.current = { x: e.clientX, w: width }; }}
-          onPointerMove={(e) => { const r = resize.current; if (r) setDraftWidth(Math.round(Math.min(MAX_W, Math.max(MIN_W, r.w + r.x - e.clientX)))); }}
+          onPointerMove={(e) => {
+            const r = resize.current;
+            if (!r) return;
+            const next = Math.round(Math.min(MAX_W, Math.max(MIN_W, r.w + r.x - e.clientX)));
+            draftWidthRef.current = next;
+            setDraftWidth(next);
+          }}
           onPointerUp={() => {
             if (!resize.current) return;
             resize.current = null;
-            if (draftWidth != null) setSavedWidth(draftWidth);
+            const committed = draftWidthRef.current;
+            draftWidthRef.current = null;
             setDraftWidth(null);
+            if (committed != null) setSavedWidth(committed);
           }}
-          onPointerCancel={() => { resize.current = null; setDraftWidth(null); }}
-          onDoubleClick={() => { setDraftWidth(null); setSavedWidth(DEFAULT_W); }}
+          onPointerCancel={() => { resize.current = null; draftWidthRef.current = null; setDraftWidth(null); }}
+          onDoubleClick={() => { draftWidthRef.current = null; setDraftWidth(null); setSavedWidth(DEFAULT_W); }}
         />
 
         {!collapsed && (

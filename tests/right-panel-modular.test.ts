@@ -6,11 +6,13 @@ import {
   hasCameraTransform,
   normalizeAngle,
   screenToDocument,
+  stageCanvasPadding,
   unprojectViewportDelta,
   unprojectViewportPoint,
   zoomAt,
   type View,
 } from '../src/engine/design/viewCoordinates';
+import { visibleDocRect } from '../src/engine/design/snapSession';
 import {
   DEFAULT_PANEL_LAYOUT,
   bringFloatingToFront,
@@ -282,5 +284,24 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     layout = toggleModule(layout, 'color', { w: 500, h: 400 });
     expect(floatingOpenModules(layout)).toContain('color');
     expect(layout.floating.color!.x).toBe(savedRect.x);
+  });
+
+  it('adversarial: stageCanvasPadding covers rotated corners, visibleDocRect reflects 90deg camera, and normalizePanelLayout rejects NaN/Infinity', () => {
+    expect(stageCanvasPadding({ w: 1200, h: 700 }, { rotate: 0 })).toBe(0);
+    const pad = stageCanvasPadding({ w: 1200, h: 700 }, { rotate: 45 });
+    expect(700 + pad * 2).toBeGreaterThanOrEqual(Math.hypot(1200, 700));
+
+    // At 90deg on 1200x600 with zoom=1, x=0, y=0: visible doc y spans [-300, 900], not [0, 600].
+    const rect90 = visibleDocRect({ zoom: 1, x: 0, y: 0, rotate: 90 }, { w: 1200, h: 600 });
+    expect(rect90.y0).toBeCloseTo(-300, 3);
+    expect(rect90.y1).toBeCloseTo(900, 3);
+    expect(rect90.x0).toBeCloseTo(300, 3);
+    expect(rect90.x1).toBeCloseTo(900, 3);
+
+    // Reject NaN/Infinity in persisted floating rects.
+    const normalized = normalizePanelLayout({
+      floating: { color: { x: Number.NaN, y: 100, w: 280, h: Number.POSITIVE_INFINITY, z: 1 } },
+    });
+    expect(normalized.floating.color).toBeUndefined();
   });
 });

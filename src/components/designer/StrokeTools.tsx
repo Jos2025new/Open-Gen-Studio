@@ -7,7 +7,7 @@ import { nearestOnStroke } from '../../engine/design/strokeCut';
 import { getDoc, patchLayer } from '../../engine/design/actions';
 import { useNodeEditMode } from '../../engine/design/nodeEditMode';
 import { setShapeEdit } from '../../engine/design/objectSelection';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageLocalPoint, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { useStore } from '../../store/store';
 import { boardKey } from './boardKey';
 import { MARK } from './PathNodeTools';
@@ -39,8 +39,8 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
   useEffect(() => { if (!picked) setShapeEdit(doc.id, null); }, [picked, doc.id]);
   if (!picked) return null;
   const { layerId, strokes } = picked;
-  const rect = () => ref.current!.getBoundingClientRect();
-  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, rect());
+  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current));
+  const localToDoc = (q: { x: number; y: number }) => ({ x: (q.x - view.x) / view.zoom, y: (q.y - view.y) / view.zoom });
   const scr = (x: number, y: number) => documentToScreen({ x, y }, view, { left: 0, top: 0 });
   const layerStrokes = () => { const l = getDoc(sessionId, doc.id)?.layers.find((x) => x.id === layerId); return l?.type === 'vector' ? l.strokes ?? [] : []; };
 
@@ -57,7 +57,7 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
       if (best) begin(e, best.si, best.point);
     } else if (mode === 'cut') {
       e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId);
-      cut.current = { start: { x: e.clientX - rect().left, y: e.clientY - rect().top }, moved: false };
+      cut.current = { start: stageLocalPoint(e, ref.current, view), moved: false };
     } else if (mode === 'erase') {
       e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId);
       drag.current = { kind: 'erase', last: null, moved: false };
@@ -72,11 +72,10 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
     for (let i = 1; i <= n; i++) if (erasePickedStrokes(sessionId, doc.id, layerId, [from[0] + ((p.x - from[0]) * i) / n, from[1] + ((p.y - from[1]) * i) / n], r, !g.moved)) g.moved = true;
   };
   const move = (e: React.PointerEvent) => {
-    const g = drag.current, p = page(e);
-    setHover({ x: e.clientX - rect().left, y: e.clientY - rect().top });
+    const g = drag.current, p = page(e), at = stageLocalPoint(e, ref.current, view);
+    setHover(at);
     const c = cut.current;
     if (c) {
-      const at = { x: e.clientX - rect().left, y: e.clientY - rect().top };
       if (c.moved || Math.hypot(at.x - c.start.x, at.y - c.start.y) > 3) { c.moved = true; setTrail([c.start, at]); }
     }
     if (g?.kind === 'erase') rub(p);
@@ -91,9 +90,9 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
     const c = cut.current;
     cut.current = null; setTrail(null);
     if (c && e && e.type === 'pointerup') {
-      const to = (q: { x: number; y: number }): [number, number] => { const d = screenToDocument({ x: q.x + rect().left, y: q.y + rect().top }, view, rect()); return [d.x, d.y]; };
+      const to = (q: { x: number; y: number }): [number, number] => { const d = localToDoc(q); return [d.x, d.y]; };
       // A short drag that crosses nothing still cuts where it started, as a click.
-      if (c.moved && cutPickedStrokesAcross(sessionId, doc.id, layerId, to(c.start), to({ x: e.clientX - rect().left, y: e.clientY - rect().top }))) { /* cut across */ }
+      if (c.moved && cutPickedStrokesAcross(sessionId, doc.id, layerId, to(c.start), to(stageLocalPoint(e, ref.current, view)))) { /* cut across */ }
       else { const p = to(c.start); cutPickedStrokes(sessionId, doc.id, layerId, p[0], p[1], REACH / view.zoom); }
     }
     drag.current = null;
@@ -102,7 +101,7 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
   // Cut preview, as the path Cut shows it: a short mark across the stroke at the nearest point, perpendicular to it there.
   let mark: { a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number } } | null = null;
   if (mode === 'cut' && hover && !trail) {
-    const p = screenToDocument({ x: hover.x + rect().left, y: hover.y + rect().top }, view, rect());
+    const p = localToDoc(hover);
     let best: { stroke: Stroke; index: number; point: [number, number, number]; d: number } | null = null;
     for (const s of strokes) { const h = nearestOnStroke(s, p.x, p.y); if (h && h.distance - s.size / 2 <= REACH / view.zoom && (!best || h.distance < best.d)) best = { stroke: s, index: h.index, point: h.point, d: h.distance }; }
     if (best) {
@@ -114,13 +113,13 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
   // Bend preview: the influence ring at the pointer and the point that will move.
   let grab: { x: number; y: number } | null = null;
   if (mode === 'bend' && hover) {
-    const p = screenToDocument({ x: hover.x + rect().left, y: hover.y + rect().top }, view, rect()), g = drag.current;
+    const p = localToDoc(hover), g = drag.current;
     const q = g?.kind === 'bend' ? worldPoints(layerStrokes()[g.si])[g.point] : nearestPoint(layerStrokes(), strokes, p.x, p.y, (REACH * 2) / view.zoom);
     if (q) grab = scr(q[0], q[1]);
   }
   const live = layerStrokes();
   return <svg ref={ref} className={`stroke-ruler shape-knots path-tools is-${mode}`} style={mode === 'move' ? { pointerEvents: 'none' } : undefined} aria-label={`Stroke ${mode} tool`} onPointerDown={mode === 'move' ? undefined : down} onPointerMove={mode === 'move' ? undefined : move} onPointerUp={end} onPointerCancel={end} onPointerLeave={() => { if (!cut.current) setHover(null); }}>
-    {mode !== 'move' && <rect className="path-tools-hit" x="0" y="0" width="100%" height="100%" />}
+    {mode !== 'move' && <rect className="path-tools-hit" x={-4000} y={-4000} width={12000} height={12000} />}
     {mode === 'move' && strokes.map((picked) => {
       const si = live.findIndex((s) => s.id === picked.id), s = live[si];
       return s ? strokeHandles(s).map((i) => { const q = worldPoints(s)[i]; if (!q) return null; const c = scr(q[0], q[1]);

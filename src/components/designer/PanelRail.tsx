@@ -38,6 +38,7 @@ export function PanelRail({
   layout,
   collapsed,
   standalone = false,
+  dockTarget = false,
   drawerModule = null,
   pendingPaintLayer,
   onToggleModule,
@@ -49,6 +50,7 @@ export function PanelRail({
   layout: PanelLayout;
   collapsed: boolean;
   standalone?: boolean;
+  dockTarget?: boolean;
   drawerModule?: PanelModuleId | null;
   pendingPaintLayer: Extract<Layer, { type: 'raster' }> | undefined;
   onToggleModule: (id: PanelModuleId) => void;
@@ -61,7 +63,7 @@ export function PanelRail({
   const floatingCount = Object.keys(layout.floating).length;
 
   return (
-    <nav className={`panel-rail${standalone ? ' is-standalone' : ''}`} aria-label="Inspector modules">
+    <nav className={`panel-rail${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`} aria-label="Inspector modules">
       <div className="panel-rail-group">
         {PANEL_MODULES.map((m, idx) => {
           const prevGroup = idx > 0 ? PANEL_MODULES[idx - 1].group : m.group;

@@ -1,5 +1,6 @@
 import { drawGuides } from './drawGuides';
 import { useLayoutEffect } from 'react';
+import { stageCanvasPadding } from '../../engine/design/viewCoordinates';
 import type { Layer } from '../../engine/types';
 import { drawStroke } from '../../engine/design/brushTextures';
 import { drawDoc, layerBox } from '../../engine/design/render';
@@ -47,14 +48,18 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(size.w * dpr) || canvas.height !== Math.round(size.h * dpr)) {
-      canvas.width = Math.round(size.w * dpr);
-      canvas.height = Math.round(size.h * dpr);
+    const pad = stageCanvasPadding(size, view);
+    const cw = size.w + pad * 2;
+    const ch = size.h + pad * 2;
+    const off = pad * dpr;
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size.w, size.h);
+    ctx.setTransform(dpr, 0, 0, dpr, off, off);
+    ctx.clearRect(-pad, -pad, cw, ch);
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.zoom, view.zoom);
@@ -69,7 +74,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       const pattern = ctx.createPattern(checkerTile(), 'repeat');
       if (pattern) {
         pattern.setTransform(new DOMMatrix().translate(view.x, view.y));
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(dpr, 0, 0, dpr, off, off);
         ctx.fillStyle = pattern;
         ctx.fillRect(view.x, view.y, doc.width * view.zoom, doc.height * view.zoom);
       }
@@ -93,7 +98,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         sctx.setTransform(1, 0, 0, 1, 0, 0);
         sctx.clearRect(0, 0, scratch.width, scratch.height);
         sctx.save();
-        sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sctx.setTransform(dpr, 0, 0, dpr, off, off);
         sctx.translate(view.x, view.y);
         sctx.scale(view.zoom, view.zoom);
         drawPage(sctx);
@@ -149,8 +154,8 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.strokeStyle = '#ff4fd8';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 3]);
-      if (g.x != null) { ctx.beginPath(); ctx.moveTo(Math.round(sx(g.x)) + 0.5, 0); ctx.lineTo(Math.round(sx(g.x)) + 0.5, size.h); ctx.stroke(); }
-      if (g.y != null) { ctx.beginPath(); ctx.moveTo(0, Math.round(sy(g.y)) + 0.5); ctx.lineTo(size.w, Math.round(sy(g.y)) + 0.5); ctx.stroke(); }
+      if (g.x != null) { ctx.beginPath(); ctx.moveTo(Math.round(sx(g.x)) + 0.5, -pad); ctx.lineTo(Math.round(sx(g.x)) + 0.5, size.h + pad); ctx.stroke(); }
+      if (g.y != null) { ctx.beginPath(); ctx.moveTo(-pad, Math.round(sy(g.y)) + 0.5); ctx.lineTo(size.w + pad, Math.round(sy(g.y)) + 0.5); ctx.stroke(); }
       ctx.restore();
     }
     // Several layers picked: each one's box (dashed) and the box around all of them.

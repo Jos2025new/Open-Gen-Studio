@@ -10,9 +10,9 @@ import {
   TrianglesCenterlineDashedVertical,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { drawLayer } from '../../engine/design/render';
+import { drawDoc } from '../../engine/design/render';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
-import { MAX_ZOOM, hasCameraTransform, normalizeAngle, unprojectViewportDelta, type ViewCamera } from '../../engine/design/viewCoordinates';
+import { MAX_ZOOM, hasCameraTransform, normalizeAngle, screenToDocument, unprojectViewportDelta, type ViewCamera } from '../../engine/design/viewCoordinates';
 import { setUi, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { InlineSlider } from './InlineControls';
@@ -81,17 +81,9 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
     const ctx = cache.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, cw, ch);
-    ctx.fillStyle = doc.background && doc.background !== 'transparent' ? doc.background : '#1f2329';
-    ctx.fillRect(0, 0, cw, ch);
     ctx.save();
     ctx.scale(cw / doc.width, ch / doc.height);
-    for (const layer of doc.layers) {
-      if (!layer.visible || layer.type === 'fx') continue;
-      ctx.save();
-      ctx.globalAlpha = layer.opacity;
-      drawLayer(ctx, layer);
-      ctx.restore();
-    }
+    drawDoc(ctx, doc, {});
     ctx.restore();
   }, [doc, version]);
 
@@ -121,20 +113,27 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
     ctx.lineWidth = 1;
     ctx.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
 
-    // Viewport rectangle in document coordinates
-    const vx0 = -view.x / view.zoom;
-    const vy0 = -view.y / view.zoom;
-    const vw = stageSize.w / view.zoom;
-    const vh = stageSize.h / view.zoom;
-    const rx = ox + vx0 * scale;
-    const ry = oy + vy0 * scale;
-    const rw = vw * scale;
-    const rh = vh * scale;
+    // Visible screen viewport polygon mapped into document coordinates so the frame stays screen-aligned at any angle/flip.
+    const origin = { left: 0, top: 0, width: stageSize.w, height: stageSize.h };
+    const corners = [
+      screenToDocument({ x: 0, y: 0 }, view, origin),
+      screenToDocument({ x: stageSize.w, y: 0 }, view, origin),
+      screenToDocument({ x: stageSize.w, y: stageSize.h }, view, origin),
+      screenToDocument({ x: 0, y: stageSize.h }, view, origin),
+    ];
+    ctx.beginPath();
+    corners.forEach((pt, i) => {
+      const px = ox + pt.x * scale;
+      const py = oy + pt.y * scale;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(96, 165, 250, 0.12)';
+    ctx.fill();
     ctx.strokeStyle = '#60a5fa';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(rx, ry, rw, rh);
-    ctx.fillStyle = 'rgba(96, 165, 250, 0.12)';
-    ctx.fillRect(rx, ry, rw, rh);
+    ctx.stroke();
     ctx.restore();
   }, [doc, version, view, stageSize, angle]);
 

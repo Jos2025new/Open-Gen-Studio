@@ -33,6 +33,7 @@ export function DockedModuleCard({
   const cardRef = useRef<HTMLElement>(null);
   const resize = useRef<{ y: number; h: number } | null>(null);
   const [draftHeight, setDraftHeight] = useState<number | null>(null);
+  const draftHeightRef = useRef<number | null>(null);
   const liveHeight = draftHeight ?? height;
 
   return (
@@ -94,16 +95,20 @@ export function DockedModuleCard({
           onPointerMove={(e) => {
             const r = resize.current;
             if (!r) return;
-            setDraftHeight(Math.round(Math.min(640, Math.max(100, r.h + (e.clientY - r.y)))));
+            const next = Math.round(Math.min(640, Math.max(100, r.h + (e.clientY - r.y))));
+            draftHeightRef.current = next;
+            setDraftHeight(next);
           }}
           onPointerUp={() => {
             if (!resize.current) return;
             resize.current = null;
-            if (draftHeight != null) onResizeHeight(draftHeight);
+            const committed = draftHeightRef.current;
+            draftHeightRef.current = null;
             setDraftHeight(null);
+            if (committed != null) onResizeHeight(committed);
           }}
-          onPointerCancel={() => { resize.current = null; setDraftHeight(null); }}
-          onDoubleClick={() => { setDraftHeight(null); onResizeHeight(null); }}
+          onPointerCancel={() => { resize.current = null; draftHeightRef.current = null; setDraftHeight(null); }}
+          onDoubleClick={() => { draftHeightRef.current = null; setDraftHeight(null); onResizeHeight(null); }}
         />
       )}
     </section>
@@ -135,6 +140,7 @@ export function FloatingModuleDialog({
   const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const sizeDrag = useRef<{ sx: number; sy: number; w: number; h: number } | null>(null);
   const [draft, setDraft] = useState<FloatingRect | null>(null);
+  const draftRef = useRef<FloatingRect | null>(null);
   const live = draft ?? rect;
 
   return (
@@ -162,6 +168,7 @@ export function FloatingModuleDialog({
             window.innerHeight,
             false,
           );
+          draftRef.current = next;
           setDraft(next);
           onDockZoneHover(isOverDock(e.clientX, e.clientY));
         }}
@@ -169,15 +176,16 @@ export function FloatingModuleDialog({
           if (!moveDrag.current) return;
           moveDrag.current = null;
           onDockZoneHover(false);
+          const committed = draftRef.current;
+          draftRef.current = null;
+          setDraft(null);
           if (isOverDock(e.clientX, e.clientY)) {
-            setDraft(null);
             onDock();
             return;
           }
-          if (draft) onCommitRect({ x: draft.x, y: draft.y });
-          setDraft(null);
+          if (committed) onCommitRect({ x: committed.x, y: committed.y });
         }}
-        onPointerCancel={() => { moveDrag.current = null; onDockZoneHover(false); setDraft(null); }}
+        onPointerCancel={() => { moveDrag.current = null; onDockZoneHover(false); draftRef.current = null; setDraft(null); }}
       >
         <span className="floating-module-title">
           <GripVertical size={13} className="faint" />
@@ -208,15 +216,18 @@ export function FloatingModuleDialog({
             window.innerHeight,
             true,
           );
+          draftRef.current = next;
           setDraft(next);
         }}
         onPointerUp={() => {
           if (!sizeDrag.current) return;
           sizeDrag.current = null;
-          if (draft) onCommitRect({ w: draft.w, h: draft.h });
+          const committed = draftRef.current;
+          draftRef.current = null;
           setDraft(null);
+          if (committed) onCommitRect({ w: committed.w, h: committed.h });
         }}
-        onPointerCancel={() => { sizeDrag.current = null; setDraft(null); }}
+        onPointerCancel={() => { sizeDrag.current = null; draftRef.current = null; setDraft(null); }}
       />
     </section>
   );

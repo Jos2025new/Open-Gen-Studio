@@ -1,4 +1,4 @@
-import { hasCameraTransform, normalizeAngle, unprojectViewportPoint } from '../../engine/design/viewCoordinates';
+import { hasCameraTransform, normalizeAngle, stageCanvasPadding, unprojectViewportPoint } from '../../engine/design/viewCoordinates';
 import { canDragGuides } from './drawGuides';
 import { useEffect } from 'react';
 import type { Layer, TextLayer } from '../../engine/types';
@@ -139,6 +139,7 @@ export function Stage(props: StageProps) {
   const editingLayer = editingText ? (doc.layers.find((l) => l.id === editingText) as TextLayer | undefined) : undefined;
 
   const cameraActive = hasCameraTransform(view);
+  const canvasPad = stageCanvasPadding(size, view);
   const viewportStyle = cameraActive
     ? { transform: `rotate(${normalizeAngle(view.rotate)}deg) scale(${view.flipX ? -1 : 1}, ${view.flipY ? -1 : 1})` }
     : undefined;
@@ -147,11 +148,14 @@ export function Stage(props: StageProps) {
     <div
       ref={wrapRef}
       className="stage"
+      style={{ cursor: cursorStyle }}
       onWheel={onWheel}
       onPointerDown={(e) => { if (e.target === wrapRef.current) onPointerDown(e); }}
       onPointerMove={(e) => { if (e.target === wrapRef.current) onPointerMove(e); }}
       onPointerUp={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
       onPointerCancel={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
+      onPointerLeave={() => { cursor.leave(); setHoverHandle(null); }}
+      onDoubleClick={(e) => { if (e.target === wrapRef.current) onDoubleClick(e); }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('application/x-ogs-asset')) {
           e.preventDefault();
@@ -169,7 +173,14 @@ export function Stage(props: StageProps) {
       <canvas
         ref={canvasRef}
         className="stage-canvas"
-        style={{ width: size.w, height: size.h, cursor: cursorStyle }}
+        style={{
+          position: canvasPad ? 'absolute' : undefined,
+          left: canvasPad ? -canvasPad : undefined,
+          top: canvasPad ? -canvasPad : undefined,
+          width: size.w + canvasPad * 2,
+          height: size.h + canvasPad * 2,
+          cursor: cursorStyle,
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
