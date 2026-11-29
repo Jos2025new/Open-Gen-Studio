@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles } from '../ui/icons';
 import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
@@ -79,6 +79,7 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
 export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
   const [op, setOp] = useState<OpId | null>(null);
+  useEffect(() => { setOp(null); }, [layer?.id]);
   const imageOps = Object.values(OPS).filter((o) => o.input === 'image' && o.output === 'image' && o.id !== 'fx');
 
   if (!layer || layer.type !== 'raster') {
@@ -135,7 +136,7 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
         <div className="panel-fx-chips" role="list" aria-label="FX layers in document">
           {fxLayers.map((fx) => {
             const Icon = fxIcon(fx.group);
-            const selected = activeFx?.id === fx.id;
+            const selected = layer?.id === fx.id;
             return (
               <button
                 key={fx.id}

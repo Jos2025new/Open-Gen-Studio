@@ -8,7 +8,7 @@ import { isFilledArea } from './pathPieces';
 import { StrokeTools } from './StrokeTools';
 import { setShapeEdit, useShapeEdit } from '../../engine/design/objectSelection';
 import { useNodeEditMode } from '../../engine/design/nodeEditMode';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { patchShape, usePickedShape } from './ShapeLookFields';
 import { PrimKnots } from './ShapeHandles';
 import { MultiPathNodes } from './MultiPathNodes';
@@ -59,7 +59,7 @@ export function ShapeKnots({ view, sessionId, doc }: { view: View; sessionId: st
   if (picked.shape.type === 'path') return <PathNodes view={view} sessionId={sessionId} docId={doc.id} layerId={picked.layerId} shape={picked.shape} />;
   const s = picked.shape, rect = s.type === 'rect';
   const scr = (p: [number, number]) => documentToScreen({ x: p[0], y: p[1] }, view, { left: 0, top: 0 });
-  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect());
+  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current));
   // Knots live in the shape's own coordinates (Inkscape: knot_get in item space); a turned shape turns them with it.
   const own = (sh: VectorShape, e: { clientX: number; clientY: number }) => { const q = page(e); return toLocal(sh, q.x, q.y); };
   const at = (p: [number, number], dx = 0, dy = 0) => scr(toPage(s, p[0] + dx / view.zoom, p[1] + dy / view.zoom));

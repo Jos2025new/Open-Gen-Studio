@@ -5,7 +5,7 @@ import { getDoc } from '../../engine/design/actions';
 import { primKnotDrag, primKnots, type PrimKnot, type Pt } from '../../engine/design/primKnots';
 import { gradientKnots, moveGradientKnot } from '../../engine/design/gradientPaint';
 import { toLocal, toPage } from '../../engine/design/shapeTransform';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { patchShape, usePickedShape } from './ShapeLookFields';
 
 /*
@@ -27,7 +27,7 @@ const TIP: Record<PrimKnot, string> = {
 export function PrimKnots({ view, sessionId, docId, layerId, shape }: { view: View; sessionId: string; docId: string; layerId: string; shape: VectorShape }) {
   const ref = useRef<SVGSVGElement>(null);
   const drag = useRef<{ knot: PrimKnot; moved: boolean } | null>(null);
-  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect());
+  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current));
   const scr = (p: Pt) => { const [x, y] = toPage(shape, p[0], p[1]); return documentToScreen({ x, y }, view, { left: 0, top: 0 }); };
   const own = (sh: VectorShape, e: { clientX: number; clientY: number }): Pt => { const q = page(e); return toLocal(sh, q.x, q.y); };
   const move = (e: React.PointerEvent) => {
@@ -69,7 +69,7 @@ export function GradientKnots({ view, sessionId, doc }: { view: View; sessionId:
   if (s.fillGradient) sides.push(['fill', s.fillGradient]);
   if (s.strokeGradient) sides.push(['stroke', s.strokeGradient]);
   if (!sides.length) return null;
-  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect());
+  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current));
   const scr = (p: [number, number]) => documentToScreen({ x: p[0], y: p[1] }, view, { left: 0, top: 0 });
   const key = (side: 'fill' | 'stroke') => (side === 'fill' ? 'fillGradient' : 'strokeGradient') as 'fillGradient' | 'strokeGradient';
   return <svg ref={ref} className="stroke-ruler shape-knots" aria-label="Gradient handles">

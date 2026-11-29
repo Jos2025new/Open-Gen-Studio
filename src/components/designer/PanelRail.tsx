@@ -38,10 +38,9 @@ export function PanelRail({
   layout,
   collapsed,
   standalone = false,
+  drawerModule = null,
   pendingPaintLayer,
   onToggleModule,
-  onHoverModule,
-  onLeaveRail,
   onToggleCollapse,
   onToggleRailSide,
   onDockAll,
@@ -50,10 +49,9 @@ export function PanelRail({
   layout: PanelLayout;
   collapsed: boolean;
   standalone?: boolean;
+  drawerModule?: PanelModuleId | null;
   pendingPaintLayer: Extract<Layer, { type: 'raster' }> | undefined;
   onToggleModule: (id: PanelModuleId) => void;
-  onHoverModule?: (id: PanelModuleId) => void;
-  onLeaveRail?: () => void;
   onToggleCollapse: () => void;
   onToggleRailSide: () => void;
   onDockAll: () => void;
@@ -63,16 +61,14 @@ export function PanelRail({
   const floatingCount = Object.keys(layout.floating).length;
 
   return (
-    <nav
-      className={`panel-rail${standalone ? ' is-standalone' : ''}`}
-      aria-label="Inspector modules"
-      onMouseLeave={onLeaveRail}
-    >
+    <nav className={`panel-rail${standalone ? ' is-standalone' : ''}`} aria-label="Inspector modules">
       <div className="panel-rail-group">
         {PANEL_MODULES.map((m, idx) => {
           const prevGroup = idx > 0 ? PANEL_MODULES[idx - 1].group : m.group;
-          const isOpen = layout.openModules.includes(m.id);
           const isFloating = Boolean(layout.floating[m.id]);
+          const isOpen = standalone
+            ? drawerModule === m.id || isFloating
+            : layout.openModules.includes(m.id);
           return (
             <Fragment key={m.id}>
               {idx > 0 && prevGroup !== m.group && <span className="panel-rail-sep" aria-hidden="true" />}
@@ -81,10 +77,8 @@ export function PanelRail({
                 className={`panel-rail-btn${isOpen ? ' is-open' : ''}${isFloating ? ' is-floating' : ''}`}
                 aria-label={m.label}
                 aria-pressed={isOpen}
-                data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to pin` : m.tip}
+                data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to toggle drawer` : m.tip}
                 data-tip-side="left"
-                onMouseEnter={onHoverModule ? () => onHoverModule(m.id) : undefined}
-                onFocus={onHoverModule ? () => onHoverModule(m.id) : undefined}
                 onClick={() => onToggleModule(m.id)}
               >
                 <ModuleIcon id={m.id} size={18} />
@@ -113,7 +107,7 @@ export function PanelRail({
             <MenuItem
               icon={ArrowLeftRight}
               label={layout.railSide === 'inner' ? 'Move rail to outer edge' : 'Move rail to inner edge'}
-              detail={layout.railSide === 'inner' ? 'Currently Blender-style (next to canvas)' : 'Currently on outer right edge'}
+              detail={layout.railSide === 'inner' ? 'Currently inner edge (Blender-style)' : 'Currently outer right edge'}
               onClick={() => { onToggleRailSide(); morePop.close(); }}
             />
             <MenuItem

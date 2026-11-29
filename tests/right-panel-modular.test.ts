@@ -14,6 +14,7 @@ import {
 import {
   DEFAULT_PANEL_LAYOUT,
   bringFloatingToFront,
+  clampAllFloating,
   dockAllModules,
   dockModule,
   dockedOpenModules,
@@ -29,7 +30,7 @@ import {
   updateFloatingRect,
 } from '../src/components/designer/panelModules';
 import { publishStageView, subscribeStageCommands, type StageViewCommand } from '../src/components/designer/stageViewBus';
-import { NavigatorModule } from '../src/components/designer/NavigatorModule';
+import { NavigatorModule, navigatorMetrics, navigatorPointToDoc } from '../src/components/designer/NavigatorModule';
 import { PanelRail } from '../src/components/designer/PanelRail';
 import { DockedModuleCard, FloatingModuleDialog } from '../src/components/designer/PanelModuleCard';
 import type { DesignDoc } from '../src/engine/types';
@@ -204,8 +205,7 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
         id: 'fx',
         rect: { x: 100, y: 80, w: 280, h: 320, z: 12 },
         onFocus: vi.fn(),
-        onMove: vi.fn(),
-        onResize: vi.fn(),
+        onCommitRect: vi.fn(),
         onDock,
         onClose: vi.fn(),
         onDockZoneHover: vi.fn(),
@@ -227,5 +227,60 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
 
     act(() => root.unmount());
     host.remove();
+  });
+
+  it('adversarial: Navigator pan inverts flipX, flipY, 90deg and 30deg and fits rotated page inside 220x120', () => {
+    const W = 220, H = 120;
+    const forward = (docX: number, docY: number, docW: number, docH: number, cam: { flipX?: boolean; flipY?: boolean; rotate?: number }) => {
+      const m = navigatorMetrics(docW, docH, cam, W, H);
+      const lx = m.ox + docX * m.scale;
+      const ly = m.oy + docY * m.scale;
+      const sx = (cam.flipX ? -1 : 1) * (lx - W / 2);
+      const sy = (cam.flipY ? -1 : 1) * (ly - H / 2);
+      const rad = ((cam.rotate ?? 0) * Math.PI) / 180;
+      return { x: W / 2 + sx * Math.cos(rad) - sy * Math.sin(rad), y: H / 2 + sx * Math.sin(rad) + sy * Math.cos(rad) };
+    };
+
+    // Terra #1: 1080x1080 doc with flipX, clicking where x=806.4 is drawn must map back to 806.4 (not 273.6).
+    for (const cam of [{ flipX: true }, { flipY: true }, { rotate: 90 }, { rotate: 30 }, { rotate: 45, flipX: true }]) {
+      const drawn = forward(806.4, 210, 1080, 1080, cam);
+      const mapped = navigatorPointToDoc(drawn.x, drawn.y, 1080, 1080, cam, W, H);
+      expect(mapped.x).toBeCloseTo(806.4, 3);
+      expect(mapped.y).toBeCloseTo(210, 3);
+    }
+
+    // At 90deg on a wide 1000x500 doc, the rotated page still fits inside 220x120 without clipping.
+    const m90 = navigatorMetrics(1000, 500, { rotate: 90 }, W, H);
+    expect(m90.dw).toBeLessThanOrEqual(H - 12 + 0.01);
+    expect(m90.dh).toBeLessThanOrEqual(W - 12 + 0.01);
+  });
+
+  it('adversarial: z-index stays bounded below popovers (100), resize does not shift x, and floating rect is preserved on close/reopen', () => {
+    let layout = floatModule(DEFAULT_PANEL_LAYOUT, 'color', { x: 600, y: 120 }, { w: 1000, h: 700 });
+    layout = floatModule(layout, 'fx', { x: 200, y: 140 }, { w: 1000, h: 700 });
+    for (let i = 0; i < 200; i++) {
+      layout = bringFloatingToFront(layout, i % 2 === 0 ? 'color' : 'fx');
+    }
+    expect(layout.floating.color!.z).toBeLessThanOrEqual(2);
+    expect(layout.floating.fx!.z).toBeLessThanOrEqual(2);
+
+    // Resizing width near right edge clamps w to fit without shifting x left.
+    layout = updateFloatingRect(layout, 'color', { w: 900, h: 900 }, { w: 1000, h: 700 });
+    expect(layout.floating.color!.x).toBe(600);
+    expect(layout.floating.color!.x + layout.floating.color!.w).toBeLessThanOrEqual(992);
+    expect(layout.floating.color!.y + layout.floating.color!.h).toBeLessThanOrEqual(692);
+
+    // Shrinking window re-clamps floating dialogs inside viewport.
+    layout = clampAllFloating(layout, 500, 400);
+    expect(layout.floating.color!.x + layout.floating.color!.w).toBeLessThanOrEqual(492);
+    expect(layout.floating.color!.y + layout.floating.color!.h).toBeLessThanOrEqual(392);
+
+    // Closing a floating module via rail preserves its floating position on reopen.
+    const savedRect = { ...layout.floating.color! };
+    layout = toggleModule(layout, 'color', { w: 500, h: 400 });
+    expect(floatingOpenModules(layout)).not.toContain('color');
+    layout = toggleModule(layout, 'color', { w: 500, h: 400 });
+    expect(floatingOpenModules(layout)).toContain('color');
+    expect(layout.floating.color!.x).toBe(savedRect.x);
   });
 });

@@ -33,6 +33,17 @@ export function unprojectViewportPoint(point: Point, origin: Origin, camera?: Vi
   return { x: cx + u.x, y: cy + u.y };
 }
 
+/** Return the untransformed `.stage` rect (when inside a CSS-transformed `.stage-viewport`), or the element's own rect. */
+export function stageOriginRect(el: Element | null): Origin {
+  const host = el?.closest?.('.stage') ?? el;
+  return host ? host.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+}
+
+/** Map a client pointer event into untransformed local stage viewport coordinates. */
+export function stageLocalPoint(e: { clientX: number; clientY: number }, el: Element | null, camera?: ViewCamera): Point {
+  return unprojectViewportPoint({ x: e.clientX, y: e.clientY }, stageOriginRect(el), camera);
+}
+
 export function screenToDocument(point: Point, view: View, origin: Origin): Point {
   const local = unprojectViewportPoint(point, origin, view);
   return { x: (local.x - view.x) / view.zoom, y: (local.y - view.y) / view.zoom };

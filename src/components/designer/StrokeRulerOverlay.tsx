@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { setUi, useStore } from '../../store/store';
 import { InlineSelect, InlineToggle } from './InlineControls';
 import { setRuler, type StrokeRuler } from '../../engine/design/strokeRuler';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 
 /*
  * The stroke ruler on the page (engine/design/strokeRuler.ts): a dashed guide, and with the Ruler tool, dragging on
@@ -15,7 +15,7 @@ export function StrokeRulerOverlay({ view, docId, placing = false }: { view: Vie
   const drag = useRef<{ end: 'a' | 'b'; base: StrokeRuler } | null>(null);
   const r = ruler && ruler.docId === docId ? ruler : null;
   if (!r && !placing) return null;
-  const at = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect());
+  const at = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current));
   const s = r ? [documentToScreen(r.a, view, { left: 0, top: 0 }), documentToScreen(r.b, view, { left: 0, top: 0 })] : null;
   // Perspective: the horizon through the vanishing points, and faint rays from each so the space reads.
   const persp = r && s && r.kind === 'perspective' ? (() => {

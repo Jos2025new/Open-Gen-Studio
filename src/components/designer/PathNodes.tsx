@@ -10,7 +10,7 @@ import { breakNodes, deleteSegments, joinEnds, segmentsTo, deleteSelectedNodes, 
 import { setShapeEdit, useShapeEdit } from '../../engine/design/objectSelection';
 import { getDoc, patchLayer } from '../../engine/design/actions';
 import { toLocal, toPage } from '../../engine/design/shapeTransform';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageLocalPoint, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { patchShape } from './ShapeLookFields';
 import { snapOptsFor } from '../../engine/design/snap';
 import { pathNodeTargets, PathNodeSnapSession } from '../../engine/design/snapNodes';
@@ -88,7 +88,7 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
   const scr = (p: [number, number]) => { const [x, y] = toPage(shape, p[0], p[1]); return documentToScreen({ x, y }, view, { left: 0, top: 0 }); };
   // Pointer → own coordinates of `sh`: during a drag always the shape at its start (review: mixing it with the
   // current one drifted the other nodes).
-  const page = (e: { clientX: number; clientY: number }, sh: VectorShape = shape) => { const q = screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect()); const [x, y] = toLocal(sh, q.x, q.y); return { x, y }; };
+  const page = (e: { clientX: number; clientY: number }, sh: VectorShape = shape) => { const q = screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current)); const [x, y] = toLocal(sh, q.x, q.y); return { x, y }; };
   // Handles under nodes, and none that sit on their node (Inkscape hides zero-length handles): a node is always
   // what a click on it picks.
   // The handles of the selected nodes and their neighbours always show, even when retracted (Inkscape); the others
@@ -110,7 +110,7 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
     if (bend && d.pt && d.pt.kind !== 'node') return; // Bend mode: only nodes respond (they round); handles stay put
     const q = page(e, d.shape);
     if (d.start) {
-      const x = e.clientX - ref.current!.getBoundingClientRect().left, y = e.clientY - ref.current!.getBoundingClientRect().top;
+      const { x, y } = stageLocalPoint(e, ref.current, view);
       if (Math.hypot(x - d.start.x, y - d.start.y) > 2) { d.moved = true; setBox({ x: Math.min(d.start.x, x), y: Math.min(d.start.y, y), w: Math.abs(x - d.start.x), h: Math.abs(y - d.start.y) }); }
       return;
     }
@@ -146,8 +146,9 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
     const d = drag.current;
     if (d?.start) {
       if (d.moved) {
-        const left = Math.min(d.start.x, e.clientX - ref.current!.getBoundingClientRect().left), right = Math.max(d.start.x, e.clientX - ref.current!.getBoundingClientRect().left);
-        const top = Math.min(d.start.y, e.clientY - ref.current!.getBoundingClientRect().top), bottom = Math.max(d.start.y, e.clientY - ref.current!.getBoundingClientRect().top);
+        const cur = stageLocalPoint(e, ref.current, view);
+        const left = Math.min(d.start.x, cur.x), right = Math.max(d.start.x, cur.x);
+        const top = Math.min(d.start.y, cur.y), bottom = Math.max(d.start.y, cur.y);
         const hits = marqueeNodeSelection(d.selected, nodeSegs(d.base).seg.map((seg) => { const p = scr(d.base[seg].p[d.base[seg].p.length - 1]); return [p.x, p.y] as [number, number]; }), { left, right, top, bottom }, d.mods);
         setShapeEdit(docId, { ...edit!, node: hits[0], nodes: hits });
       } else setShapeEdit(docId, { ...edit!, node: undefined, nodes: [] });
@@ -176,7 +177,7 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
     if (e.button !== 0 || !(e.target instanceof SVGRectElement && e.target.classList.contains('node-marquee-hit'))) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { base: segs, shape, from: page(e), moved: false, selected: [...selected], initialSelected: [...selected], types: [...types], mods: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }, start: { x: e.clientX - ref.current!.getBoundingClientRect().left, y: e.clientY - ref.current!.getBoundingClientRect().top } };
+    drag.current = { base: segs, shape, from: page(e), moved: false, selected: [...selected], initialSelected: [...selected], types: [...types], mods: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }, start: stageLocalPoint(e, ref.current, view) };
   }} onDoubleClick={(e) => { if (!(e.target instanceof Element && e.target.closest('.path-node, .path-handle'))) addAt(e); }} onPointerMove={move} onPointerUp={finish} onPointerCancel={() => { drag.current = null; snapIdleStop(); setBox(null); }}>
     <rect className="node-marquee-hit" x="0" y="0" width="100%" height="100%" />
     {(mode === 'move' || mode === 'lasso') && <SelectLayer svg={ref} sessionId={sessionId} docId={docId} layerId={layerId} shape={shape} segs={segs} types={types} edit={edit} mode={selMode} interactive={picking} scr={scr} page={page} />}
@@ -204,7 +205,7 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
           // By proximity, nodes first (review: at small zoom a handle or another node could take the click).
-          const sc = { x: e.clientX - ref.current!.getBoundingClientRect().left, y: e.clientY - ref.current!.getBoundingClientRect().top };
+          const sc = stageLocalPoint(e, ref.current, view);
           const near = (q: NodePoint) => { const c = scr(q.at); return Math.hypot(c.x - sc.x, c.y - sc.y); };
           const nodes = pts.filter((q) => q.kind === 'node' && near(q) <= 8).sort((a, b) => near(a) - near(b));
           // Same spot in the path's own geometry (paths keep 2 decimals), not on screen: at low zoom distinct nodes

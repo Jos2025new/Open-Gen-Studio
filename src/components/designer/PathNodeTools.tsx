@@ -7,7 +7,7 @@ import { nodesInLasso } from '../../engine/design/lassoNodes';
 import { useNodeEditMode } from '../../engine/design/nodeEditMode';
 import { setShapeEdit, useShapeEdit } from '../../engine/design/objectSelection';
 import { toLocal, toPage } from '../../engine/design/shapeTransform';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, stageLocalPoint, type View } from '../../engine/design/viewCoordinates';
 import { layerShapes, replaceWithSubpaths, usablePieces } from './pathPieces';
 import { bandScreenPoints, eraseFilled, isFilledArea, knifeFilled } from './areaTools';
 import { useStore } from '../../store/store';
@@ -60,10 +60,9 @@ export function PathNodeTools({ mode, view, sessionId, docId, layerId, shape, se
   const [band, setBand] = useState('');
   const [trail, setTrail] = useState<Array<{ x: number; y: number }>>([]);
   const gesture = useRef<{ start: { x: number; y: number }; moved: boolean; erase?: EraseSession; area?: Pt[]; shift: boolean; pts: Array<{ x: number; y: number }> } | null>(null);
-  const rect = () => ref.current!.getBoundingClientRect();
-  const local = (p: { x: number; y: number }): Pt => { const q = screenToDocument({ x: p.x + rect().left, y: p.y + rect().top }, view, rect()); return toLocal(shape, q.x, q.y); };
+  const local = (p: { x: number; y: number }): Pt => toLocal(shape, (p.x - view.x) / view.zoom, (p.y - view.y) / view.zoom);
   const scr = (p: Pt) => { const [x, y] = toPage(shape, p[0], p[1]); return documentToScreen({ x, y }, view, { left: 0, top: 0 }); };
-  const at = (e: React.PointerEvent) => ({ x: e.clientX - rect().left, y: e.clientY - rect().top });
+  const at = (e: React.PointerEvent) => stageLocalPoint(e, ref.current, view);
   const near = (p: { x: number; y: number }): PathHit | null => { const h = nearestOnPath(pageSegs(shape), local(p)); return h && h.distance * view.zoom <= CUT_REACH ? h : null; };
 
   const down = (e: React.PointerEvent) => {

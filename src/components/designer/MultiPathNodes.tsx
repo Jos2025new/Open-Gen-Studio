@@ -3,7 +3,7 @@ import { marqueeNodeSelection, nodeSegs, serializeSegs, toggleNodeSelection } fr
 import { editablePageSegs, movePathNodeSelections, type MultiPathTarget, type PathNodeSelection } from '../../engine/design/multiPathEdit';
 import { mutateDoc } from '../../engine/design/actions';
 import { setShapeEdit, useShapeEdit } from '../../engine/design/objectSelection';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageLocalPoint, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { boardKey } from './boardKey';
 
 type Drag = { kind: 'node'; start: { x: number; y: number }; screen: { x: number; y: number }; shapeId: string; node: number; paths: PathNodeSelection[]; base: MultiPathTarget[]; moved: boolean; shift: boolean }
@@ -16,7 +16,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
   const edit = useShapeEdit((st) => st.byDoc[docId]);
   const paths = edit?.paths ?? [];
   const screen = (p: [number, number]) => documentToScreen({ x: p[0], y: p[1] }, view, { left: 0, top: 0 });
-  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect());
+  const page = (e: { clientX: number; clientY: number }) => screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current));
   const selection = (): PathNodeSelection[] => targets.map((t) => ({ layerId: t.layerId, shapeId: t.shapeId, nodes: [...(paths.find((p) => p.shapeId === t.shapeId && p.layerId === t.layerId)?.nodes ?? [])] }));
   const setSelection = (next: PathNodeSelection[]) => setShapeEdit(docId, { ...edit!, node: undefined, nodes: [], paths: next });
   useEffect(() => {
@@ -49,7 +49,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     if (!d) return;
-    const sc = { x: e.clientX - ref.current!.getBoundingClientRect().left, y: e.clientY - ref.current!.getBoundingClientRect().top };
+    const sc = stageLocalPoint(e, ref.current, view);
     if (!d.moved && Math.hypot(sc.x - d.screen.x, sc.y - d.screen.y) <= 2) return;
     if (d.kind === 'marquee') {
       d.moved = true;
@@ -62,7 +62,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
   const finish = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     if (d?.kind === 'marquee') {
-      const sc = { x: e.clientX - ref.current!.getBoundingClientRect().left, y: e.clientY - ref.current!.getBoundingClientRect().top };
+      const sc = stageLocalPoint(e, ref.current, view);
       const bounds = { left: Math.min(d.screen.x, sc.x), right: Math.max(d.screen.x, sc.x), top: Math.min(d.screen.y, sc.y), bottom: Math.max(d.screen.y, sc.y) };
       const next = d.base.map((t) => {
         const existing = d.paths.find((p) => p.shapeId === t.shapeId && p.layerId === t.layerId)?.nodes ?? [];
@@ -81,7 +81,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
     onPointerDown={(e) => {
       if (e.button !== 0 || !(e.target instanceof SVGRectElement && e.target.classList.contains('node-marquee-hit'))) return;
       e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId);
-      const p = page(e), sc = { x: e.clientX - ref.current!.getBoundingClientRect().left, y: e.clientY - ref.current!.getBoundingClientRect().top };
+      const p = page(e), sc = stageLocalPoint(e, ref.current, view);
       drag.current = { kind: 'marquee', start: p, screen: sc, paths: selection(), base: targets, moved: false, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
     }} onPointerMove={move} onPointerUp={finish} onPointerCancel={() => { drag.current = null; setBox(null); }}>
     <rect className="node-marquee-hit" x="0" y="0" width="100%" height="100%" />
@@ -92,7 +92,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
       return <g key={`${t.layerId}:${t.shapeId}`} data-path-id={t.shapeId}>
         <path className="path-outline" d={outline} />
         {indices.map((i, node) => { const pt = segs[i].p.at(-1)!; const c = screen(pt); return <rect key={`${t.shapeId}:${node}`} className={`stroke-ruler-handle shape-knot path-node${selected.includes(node) ? ' is-picked' : ''}`} data-node={node} data-multi-path-node={t.shapeId} x={c.x - 4.5} y={c.y - 4.5} width={9} height={9}
-          onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const p = page(e), sc = { x: e.clientX - ref.current!.getBoundingClientRect().left, y: e.clientY - ref.current!.getBoundingClientRect().top }; const snapshot = selection(), item = snapshot.find((v) => v.layerId === t.layerId && v.shapeId === t.shapeId), nodes = item?.nodes ?? []; if (!nodes.includes(node)) { if (!e.shiftKey) snapshot.forEach((v) => { v.nodes = []; }); if (item) item.nodes = e.shiftKey ? toggleNodeSelection(nodes, node) : [node]; } drag.current = { kind: 'node', start: p, screen: sc, shapeId: t.shapeId, node, paths: snapshot, base: targets, moved: false, shift: e.shiftKey }; }} />; })}
+          onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const p = page(e), sc = stageLocalPoint(e, ref.current, view); const snapshot = selection(), item = snapshot.find((v) => v.layerId === t.layerId && v.shapeId === t.shapeId), nodes = item?.nodes ?? []; if (!nodes.includes(node)) { if (!e.shiftKey) snapshot.forEach((v) => { v.nodes = []; }); if (item) item.nodes = e.shiftKey ? toggleNodeSelection(nodes, node) : [node]; } drag.current = { kind: 'node', start: p, screen: sc, shapeId: t.shapeId, node, paths: snapshot, base: targets, moved: false, shift: e.shiftKey }; }} />; })}
       </g>;
     })}
   </svg>;

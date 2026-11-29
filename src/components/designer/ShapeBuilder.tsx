@@ -4,7 +4,7 @@ import { setUi } from '../../store/store';
 import { onlyPick, useObjectSelection } from '../../engine/design/objectSelection';
 import { serializeSegs, type Pt } from '../../engine/design/pathNodes';
 import { applyBuilder, builderModel, faceAt, pickedShapes } from '../../engine/design/shapeBuilder';
-import { documentToScreen, screenToDocument, type View } from '../../engine/design/viewCoordinates';
+import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { boardKey } from './boardKey';
 import '../../styles/shape-builder.css';
 
@@ -27,7 +27,7 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
   const [alt, setAlt] = useState(false);
   const [del, setDel] = useState(false); // Delete mode chosen with the visible toggle; Alt flips it while held
   const space = useRef(false);
-  const page = (e: { clientX: number; clientY: number }): Pt => { const p = screenToDocument({ x: e.clientX, y: e.clientY }, view, ref.current!.getBoundingClientRect()); return [p.x, p.y]; };
+  const page = (e: { clientX: number; clientY: number }): Pt => { const p = screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current)); return [p.x, p.y]; };
   const scr = (p: Pt): Pt => { const q = documentToScreen({ x: p[0], y: p[1] }, view, { left: 0, top: 0 }); return [q.x, q.y]; };
   const cancel = () => { gesture.current = null; redraw((n) => n + 1); };
 

@@ -121,13 +121,13 @@ export function Stage(props: StageProps) {
 
   const onWheel = (e: React.WheelEvent) => wheel.wheel(e, (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect());
 
-  // Native listener so preventDefault works (React wheel handlers are passive).
+  // Native listener on the untransformed stage wrapper so rotated corner zones also prevent browser page zoom.
   useEffect(() => {
-    const c = canvasRef.current;
-    if (!c) return;
-    const stop = (e: WheelEvent) => e.preventDefault();
-    c.addEventListener('wheel', stop, { passive: false });
-    return () => c.removeEventListener('wheel', stop);
+    const el = wrapRef.current ?? canvasRef.current;
+    if (!el) return;
+    const stop = (e: Event) => e.preventDefault();
+    el.addEventListener('wheel', stop, { passive: false });
+    return () => el.removeEventListener('wheel', stop);
   }, []);
 
 
@@ -147,6 +147,11 @@ export function Stage(props: StageProps) {
     <div
       ref={wrapRef}
       className="stage"
+      onWheel={onWheel}
+      onPointerDown={(e) => { if (e.target === wrapRef.current) onPointerDown(e); }}
+      onPointerMove={(e) => { if (e.target === wrapRef.current) onPointerMove(e); }}
+      onPointerUp={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
+      onPointerCancel={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('application/x-ogs-asset')) {
           e.preventDefault();
@@ -170,7 +175,6 @@ export function Stage(props: StageProps) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerLeave={() => { cursor.leave(); setHoverHandle(null); }}
-        onWheel={onWheel}
         onDoubleClick={onDoubleClick}
       />
       <BrushCursor point={cursor.point} view={view} indicator={cursor.indicator} />

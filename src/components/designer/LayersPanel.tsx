@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { usePanelPeek } from './LayersPeek';
 import type { DesignDoc, Layer } from '../../engine/types';
 import { usePref } from '../ui/hooks';
 import { pendingRasterPaintLayer, subscribeRasterPaintGate } from '../../engine/design/rasterLimit';
+import { layerSelection, useLayerSelection } from '../../engine/design/selection';
+import { usePropsOnPick } from './usePropsOnPick';
 import {
   DEFAULT_PANEL_LAYOUT,
   bringFloatingToFront,
+  clampAllFloating,
   dockAllModules,
   dockModule,
   dockedOpenModules,
@@ -47,7 +49,11 @@ export function LayersPanel({
   const pendingPaintId = useSyncExternalStore(subscribeRasterPaintGate, pendingRasterPaintLayer);
   const pendingPaintLayer = doc.layers.find((item): item is Extract<Layer, { type: 'raster' }> => item.id === pendingPaintId && item.type === 'raster');
 
-  const [width, setWidth] = usePref('ogs:layers-width', DEFAULT_W);
+  const [savedWidth, setSavedWidth] = usePref('ogs:layers-width', DEFAULT_W);
+  const clampedSavedWidth = Math.min(MAX_W, Math.max(MIN_W, savedWidth));
+  const [draftWidth, setDraftWidth] = useState<number | null>(null);
+  const width = draftWidth ?? clampedSavedWidth;
+
   const [collapsed, setCollapsed] = usePref('ogs:layers-collapsed', false);
   const [savedLayout, setSavedLayout] = usePref<PanelLayout>('ogs:panel-layout-v2', DEFAULT_PANEL_LAYOUT);
   const layout = useMemo(() => normalizePanelLayout(savedLayout), [savedLayout]);
@@ -55,19 +61,23 @@ export function LayersPanel({
   layoutRef.current = layout;
   const updateLayout = useCallback((fn: (cur: PanelLayout) => PanelLayout) => {
     const next = fn(layoutRef.current);
+    if (next === layoutRef.current) return;
     layoutRef.current = next;
     setSavedLayout(next);
   }, [setSavedLayout]);
 
-  const peek = usePanelPeek(collapsed);
+  // Ephemeral drawer when collapsed: clicking an icon on the standalone rail toggles this without auto-pinning or mutating openModules.
+  const [drawerModule, setDrawerModule] = useState<PanelModuleId | null>(null);
+  useEffect(() => { if (!collapsed) setDrawerModule(null); }, [collapsed]);
+
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
 
-  const panelRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const resize = useRef<{ x: number; w: number } | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const [dockDropHighlight, setDockDropHighlight] = useState(false);
 
-  // Dragging a docked module's 6-dot grip: reorder in stack OR drag left to float!
   const [moduleDrag, setModuleDrag] = useState<{
     id: PanelModuleId;
     startX: number;
@@ -77,6 +87,28 @@ export function LayersPanel({
     targetId: PanelModuleId | null;
     edge: 'before' | 'after';
   } | null>(null);
+  const moduleDragRef = useRef(moduleDrag);
+  moduleDragRef.current = moduleDrag;
+
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
+
+  const scrollModuleIntoView = useCallback((id: PanelModuleId) => {
+    requestAnimationFrame(() => {
+      const el = panelRef.current?.querySelector<HTMLElement>(`.dock-module[data-module="${id}"]`);
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }, []);
+
+  // Restore usePropsOnPick (selecting an object with Edit focuses Properties without mutating when already open).
+  useLayerSelection((st) => st.byDoc[doc.id]);
+  const picked = layerSelection(doc.id, doc.activeLayerId, doc.layers.map((l) => l.id));
+  const propsTabState = layout.openModules.includes('props') && !layout.collapsedModules.includes('props') ? 'props' : 'layers';
+  usePropsOnPick(propsTabState, (next) => {
+    if (next === 'props' && !collapsedRef.current) {
+      updateLayout((cur) => ensureModuleOpen(cur, 'props'));
+      scrollModuleIntoView('props');
+    }
+  }, picked, doc.id);
 
   useEffect(() => {
     const toggle = () => setCollapsed(!collapsedRef.current);
@@ -88,13 +120,32 @@ export function LayersPanel({
     const open = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (isPanelModuleId(detail)) {
-        updateLayout((cur) => ensureModuleOpen(cur, detail));
-        setCollapsed(false);
+        if (collapsedRef.current) {
+          setDrawerModule(detail);
+        } else {
+          updateLayout((cur) => ensureModuleOpen(cur, detail));
+          scrollModuleIntoView(detail);
+        }
       }
     };
     window.addEventListener('ogs:designer-panel', open);
     return () => window.removeEventListener('ogs:designer-panel', open);
-  }, [updateLayout, setCollapsed]);
+  }, [updateLayout, scrollModuleIntoView]);
+
+  // Escape closes temporary collapsed drawer.
+  useEffect(() => {
+    if (!drawerModule) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerModule(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerModule]);
+
+  // Re-clamp floating dialogs when the viewport resizes.
+  useEffect(() => {
+    const onResize = () => updateLayout((cur) => clampAllFloating(cur, window.innerWidth, window.innerHeight));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [updateLayout]);
 
   // Keep --layers-w and --layers-peek-w accurate for fitView, bottom dock, and notices.
   useEffect(() => {
@@ -112,8 +163,10 @@ export function LayersPanel({
   const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
 
   const restoreLayout = () => {
-    setWidth(DEFAULT_W);
+    setSavedWidth(DEFAULT_W);
+    setDraftWidth(null);
     setSavedLayout(DEFAULT_PANEL_LAYOUT);
+    setDrawerModule(null);
     setCollapsed(false);
   };
 
@@ -124,7 +177,10 @@ export function LayersPanel({
         <LayersModule
           sessionId={sessionId}
           doc={doc}
-          onOpenFx={() => updateLayout((cur) => ensureModuleOpen(cur, 'fx'))}
+          onOpenFx={() => {
+            if (collapsedRef.current) setDrawerModule('fx');
+            else { updateLayout((cur) => ensureModuleOpen(cur, 'fx')); scrollModuleIntoView('fx'); }
+          }}
           onRestoreLayout={restoreLayout}
         />
       );
@@ -141,6 +197,7 @@ export function LayersPanel({
     if (e.button !== 0) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragCleanupRef.current?.();
     const startX = e.clientX;
     const startY = e.clientY;
     setModuleDrag({ id, startX, startY, active: false, willFloat: false, targetId: null, edge: 'before' });
@@ -169,29 +226,33 @@ export function LayersPanel({
       setModuleDrag({ id, startX, startY, active: true, willFloat, targetId, edge });
     };
 
-    const onUp = (ev: PointerEvent) => {
+    const cleanup = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
-      setModuleDrag((cur) => {
-        if (cur?.active) {
-          if (cur.willFloat) {
-            updateLayout((l) => floatModule(l, id, { x: ev.clientX - 140, y: ev.clientY - 18 }, viewport()));
-          } else if (cur.targetId && cur.targetId !== id) {
-            updateLayout((l) => reorderDockedModule(l, id, cur.targetId!, cur.edge));
-          }
+      dragCleanupRef.current = null;
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      cleanup();
+      const cur = moduleDragRef.current;
+      setModuleDrag(null);
+      if (cur?.active) {
+        if (cur.willFloat) {
+          if (collapsedRef.current) setDrawerModule(null);
+          updateLayout((l) => floatModule(l, id, { x: ev.clientX - 140, y: ev.clientY - 18 }, viewport()));
+        } else if (cur.targetId && cur.targetId !== id) {
+          updateLayout((l) => reorderDockedModule(l, id, cur.targetId!, cur.edge));
         }
-        return null;
-      });
+      }
     };
 
     const onCancel = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
+      cleanup();
       setModuleDrag(null);
     };
 
+    dragCleanupRef.current = cleanup;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
@@ -211,10 +272,9 @@ export function LayersPanel({
         id={id}
         rect={rect}
         onFocus={() => updateLayout((cur) => bringFloatingToFront(cur, id))}
-        onMove={(x, y) => updateLayout((cur) => updateFloatingRect(cur, id, { x, y }, viewport()))}
-        onResize={(w, h) => updateLayout((cur) => updateFloatingRect(cur, id, { w, h }, viewport()))}
+        onCommitRect={(patch) => updateLayout((cur) => updateFloatingRect(cur, id, patch, viewport()))}
         onDock={() => { updateLayout((cur) => dockModule(cur, id)); setCollapsed(false); }}
-        onClose={() => updateLayout((cur) => toggleModule(cur, id))}
+        onClose={() => updateLayout((cur) => toggleModule(cur, id, viewport()))}
         onDockZoneHover={setDockDropHighlight}
         isOverDock={isOverDock}
       >
@@ -223,42 +283,46 @@ export function LayersPanel({
     );
   });
 
-  // Single unified rail: when unpinned/collapsed it stands alone at the right edge; peeking opens only the stack beside it (never two rails).
+  // Single unified rail when unpinned/collapsed: clicking an icon toggles a temporary drawer WITHOUT pinning or mutating saved openModules.
   const collapsedRail = collapsed && (
-    <>
-      <div className="layers-peek-edge" aria-hidden onMouseEnter={peek.show} onMouseLeave={peek.hide} />
-      <PanelRail
-        layout={layout}
-        collapsed={collapsed}
-        standalone
-        pendingPaintLayer={pendingPaintLayer}
-        onHoverModule={(id) => {
-          updateLayout((cur) => ensureModuleOpen(cur, id));
-          peek.show();
-        }}
-        onLeaveRail={peek.hide}
-        onToggleModule={(id) => {
-          updateLayout((cur) => ensureModuleOpen(cur, id));
-          setCollapsed(false);
-        }}
-        onToggleCollapse={() => setCollapsed(false)}
-        onToggleRailSide={() => updateLayout(toggleRailSide)}
-        onDockAll={() => updateLayout(dockAllModules)}
-        onRestoreLayout={restoreLayout}
-      />
-    </>
+    <PanelRail
+      layout={layout}
+      collapsed={collapsed}
+      standalone
+      drawerModule={drawerModule}
+      pendingPaintLayer={pendingPaintLayer}
+      onToggleModule={(id) => {
+        if (layoutRef.current.floating[id]) {
+          updateLayout((cur) => toggleModule(cur, id, viewport()));
+          return;
+        }
+        setDrawerModule((cur) => (cur === id ? null : id));
+      }}
+      onToggleCollapse={() => {
+        if (drawerModule) {
+          updateLayout((cur) => ensureModuleOpen(cur, drawerModule));
+          setDrawerModule(null);
+        }
+        setCollapsed(false);
+      }}
+      onToggleRailSide={() => updateLayout(toggleRailSide)}
+      onDockAll={() => updateLayout(dockAllModules)}
+      onRestoreLayout={restoreLayout}
+    />
   );
 
-  if (collapsed && !peek.on) return <>{collapsedRail}{floatingDialogs}</>;
+  const isPeekDrawer = collapsed && drawerModule != null;
+  if (collapsed && !isPeekDrawer) return <>{collapsedRail}{floatingDialogs}</>;
+
+  const visibleModules = isPeekDrawer ? [drawerModule] : docked;
 
   return (
     <>
       {collapsedRail}
       <aside
         ref={panelRef}
-        className={`layers-panel modular-panel rail-${layout.railSide}${peek.on ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
+        className={`layers-panel modular-panel rail-${layout.railSide}${isPeekDrawer ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
         aria-label="Layers"
-        {...peek.panelProps}
       >
         <div
           className="layers-resize"
@@ -266,10 +330,15 @@ export function LayersPanel({
           aria-orientation="vertical"
           aria-label="Resize layers panel"
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); resize.current = { x: e.clientX, w: width }; }}
-          onPointerMove={(e) => { const r = resize.current; if (r) setWidth(Math.round(Math.min(MAX_W, Math.max(MIN_W, r.w + r.x - e.clientX)))); }}
-          onPointerUp={() => { resize.current = null; }}
-          onPointerCancel={() => { resize.current = null; }}
-          onDoubleClick={() => setWidth(DEFAULT_W)}
+          onPointerMove={(e) => { const r = resize.current; if (r) setDraftWidth(Math.round(Math.min(MAX_W, Math.max(MIN_W, r.w + r.x - e.clientX)))); }}
+          onPointerUp={() => {
+            if (!resize.current) return;
+            resize.current = null;
+            if (draftWidth != null) setSavedWidth(draftWidth);
+            setDraftWidth(null);
+          }}
+          onPointerCancel={() => { resize.current = null; setDraftWidth(null); }}
+          onDoubleClick={() => { setDraftWidth(null); setSavedWidth(DEFAULT_W); }}
         />
 
         {!collapsed && (
@@ -278,7 +347,10 @@ export function LayersPanel({
             collapsed={collapsed}
             pendingPaintLayer={pendingPaintLayer}
             onToggleModule={(id) => {
-              updateLayout((cur) => toggleModule(cur, id));
+              const wasOpen = layoutRef.current.openModules.includes(id);
+              const wasFolded = layoutRef.current.collapsedModules.includes(id);
+              updateLayout((cur) => toggleModule(cur, id, viewport()));
+              if (!wasOpen || wasFolded) scrollModuleIntoView(id);
             }}
             onToggleCollapse={() => setCollapsed(true)}
             onToggleRailSide={() => updateLayout(toggleRailSide)}
@@ -288,22 +360,31 @@ export function LayersPanel({
         )}
 
         <div className="modular-stack">
-          {docked.length === 0 ? (
+          {visibleModules.length === 0 ? (
             <div className="modular-stack-empty">
               <p className="muted">Pick a module from the vertical rail, or dock a floating panel here.</p>
             </div>
           ) : (
-            docked.map((id) => (
+            visibleModules.map((id) => (
               <DockedModuleCard
                 key={id}
                 id={id}
-                collapsed={layout.collapsedModules.includes(id)}
-                height={layout.heights[id]}
+                collapsed={!isPeekDrawer && layout.collapsedModules.includes(id)}
+                height={isPeekDrawer ? undefined : layout.heights[id]}
                 isDragging={Boolean(moduleDrag?.active && moduleDrag.id === id)}
                 dropEdge={moduleDrag?.active && !moduleDrag.willFloat && moduleDrag.targetId === id && moduleDrag.id !== id ? moduleDrag.edge : null}
-                onToggleCollapse={() => updateLayout((cur) => toggleModuleCollapse(cur, id))}
-                onFloat={(at) => updateLayout((cur) => floatModule(cur, id, at, viewport()))}
-                onClose={() => updateLayout((cur) => toggleModule(cur, id))}
+                onToggleCollapse={() => {
+                  if (isPeekDrawer) setDrawerModule(null);
+                  else updateLayout((cur) => toggleModuleCollapse(cur, id));
+                }}
+                onFloat={(at) => {
+                  if (isPeekDrawer) setDrawerModule(null);
+                  updateLayout((cur) => floatModule(cur, id, at, viewport()));
+                }}
+                onClose={() => {
+                  if (isPeekDrawer) setDrawerModule(null);
+                  else updateLayout((cur) => toggleModule(cur, id, viewport()));
+                }}
                 onResizeHeight={(h) => updateLayout((cur) => setModuleHeight(cur, id, h))}
                 onGripPointerDown={onGripPointerDown}
               >

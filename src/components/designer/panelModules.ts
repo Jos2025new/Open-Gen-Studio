@@ -24,6 +24,7 @@ export interface PanelLayout {
   openModules: PanelModuleId[];
   collapsedModules: PanelModuleId[];
   floating: Partial<Record<PanelModuleId, FloatingRect>>;
+  lastFloating?: Partial<Record<PanelModuleId, FloatingRect>>;
   heights: Partial<Record<PanelModuleId, number>>;
 }
 
@@ -60,11 +61,31 @@ export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   openModules: ['navigator', 'layers', 'props'],
   collapsedModules: [],
   floating: {},
+  lastFloating: {},
   heights: {},
 };
 
 export function isPanelModuleId(value: string): value is PanelModuleId {
   return ALL_MODULE_IDS.includes(value as PanelModuleId);
+}
+
+/** Renormalize floating z-order into compact 1..n range so dialogs stay strictly below popovers (100) and tooltips (200). */
+function normalizeFloatingZ(
+  floating: Partial<Record<PanelModuleId, FloatingRect>>,
+  topId?: PanelModuleId,
+): Partial<Record<PanelModuleId, FloatingRect>> {
+  const entries = (Object.entries(floating) as Array<[PanelModuleId, FloatingRect | undefined]>)
+    .filter((e): e is [PanelModuleId, FloatingRect] => Boolean(e[1]));
+  entries.sort((a, b) => {
+    if (topId && a[0] === topId) return 1;
+    if (topId && b[0] === topId) return -1;
+    return a[1].z - b[1].z;
+  });
+  const out: Partial<Record<PanelModuleId, FloatingRect>> = {};
+  entries.forEach(([id, rect], idx) => {
+    out[id] = { ...rect, z: idx + 1 };
+  });
+  return out;
 }
 
 /** Normalize persisted layout so newly added modules or corrupt storage never break the panel. */
@@ -79,29 +100,28 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
   const collapsedModules = Array.isArray(raw.collapsedModules)
     ? [...new Set(raw.collapsedModules.filter(isPanelModuleId))]
     : [];
-  const floating: Partial<Record<PanelModuleId, FloatingRect>> = {};
-  if (raw.floating && typeof raw.floating === 'object') {
-    for (const id of ALL_MODULE_IDS) {
-      const rect = raw.floating[id];
-      if (rect && typeof rect.x === 'number' && typeof rect.y === 'number' && typeof rect.w === 'number' && typeof rect.h === 'number') {
-        floating[id] = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: typeof rect.z === 'number' ? rect.z : 1 };
+  const parseRects = (src: Partial<Record<PanelModuleId, FloatingRect>> | undefined) => {
+    const out: Partial<Record<PanelModuleId, FloatingRect>> = {};
+    if (src && typeof src === 'object') {
+      for (const id of ALL_MODULE_IDS) {
+        const rect = src[id];
+        if (rect && typeof rect.x === 'number' && typeof rect.y === 'number' && typeof rect.w === 'number' && typeof rect.h === 'number') {
+          out[id] = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: typeof rect.z === 'number' ? rect.z : 1 };
+        }
       }
     }
-  }
+    return out;
+  };
+  const floating = normalizeFloatingZ(parseRects(raw.floating));
+  const lastFloating = parseRects(raw.lastFloating);
   const heights: Partial<Record<PanelModuleId, number>> = {};
   if (raw.heights && typeof raw.heights === 'object') {
     for (const id of ALL_MODULE_IDS) {
       const h = raw.heights[id];
-      if (typeof h === 'number' && Number.isFinite(h) && h >= 96 && h <= 800) heights[id] = Math.round(h);
+      if (typeof h === 'number' && Number.isFinite(h) && h >= 100 && h <= 640) heights[id] = Math.round(h);
     }
   }
-  return { railSide, dockedOrder, openModules, collapsedModules, floating, heights };
-}
-
-function nextZ(floating: Partial<Record<PanelModuleId, FloatingRect>>): number {
-  let max = 10;
-  for (const r of Object.values(floating)) if (r && r.z > max) max = r.z;
-  return max + 1;
+  return { railSide, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
 }
 
 export function dockedOpenModules(layout: PanelLayout): PanelModuleId[] {
@@ -114,15 +134,38 @@ export function floatingOpenModules(layout: PanelLayout): PanelModuleId[] {
   return ALL_MODULE_IDS.filter((id) => open.has(id) && Boolean(layout.floating[id]));
 }
 
-export function toggleModule(layout: PanelLayout, id: PanelModuleId): PanelLayout {
+export function toggleModule(layout: PanelLayout, id: PanelModuleId, viewport?: { w: number; h: number }): PanelLayout {
   const isOpen = layout.openModules.includes(id);
   if (isOpen) {
+    // If open & docked & folded, unfold it instead of hiding it.
+    if (!layout.floating[id] && layout.collapsedModules.includes(id)) {
+      return {
+        ...layout,
+        collapsedModules: layout.collapsedModules.filter((m) => m !== id),
+      };
+    }
     const floating = { ...layout.floating };
-    delete floating[id];
+    const lastFloating = { ...(layout.lastFloating ?? {}) };
+    if (floating[id]) {
+      lastFloating[id] = floating[id]!;
+      delete floating[id];
+    }
     return {
       ...layout,
       openModules: layout.openModules.filter((m) => m !== id),
-      floating,
+      floating: normalizeFloatingZ(floating),
+      lastFloating,
+    };
+  }
+  // Reopening a module that was previously floating restores its floating dialog.
+  const prevFloat = layout.lastFloating?.[id];
+  if (prevFloat) {
+    const rect = viewport ? clampFloatingRect(prevFloat, viewport.w, viewport.h) : prevFloat;
+    return {
+      ...layout,
+      openModules: [...layout.openModules, id],
+      collapsedModules: layout.collapsedModules.filter((m) => m !== id),
+      floating: normalizeFloatingZ({ ...layout.floating, [id]: rect }, id),
     };
   }
   return {
@@ -136,12 +179,7 @@ export function ensureModuleOpen(layout: PanelLayout, id: PanelModuleId): PanelL
   const openModules = layout.openModules.includes(id) ? layout.openModules : [...layout.openModules, id];
   const collapsedModules = layout.collapsedModules.filter((m) => m !== id);
   if (layout.floating[id]) {
-    return {
-      ...layout,
-      openModules,
-      collapsedModules,
-      floating: { ...layout.floating, [id]: { ...layout.floating[id]!, z: nextZ(layout.floating) } },
-    };
+    return bringFloatingToFront({ ...layout, openModules, collapsedModules }, id);
   }
   return { ...layout, openModules, collapsedModules };
 }
@@ -165,12 +203,40 @@ export function reorderDockedModule(layout: PanelLayout, id: PanelModuleId, targ
   return { ...layout, dockedOrder: order };
 }
 
-export function clampFloatingRect(rect: FloatingRect, vw: number, vh: number): FloatingRect {
-  const w = Math.min(Math.max(220, Math.round(rect.w)), Math.max(220, vw - 16));
-  const h = Math.min(Math.max(160, Math.round(rect.h)), Math.max(160, vh - 56));
+export function clampFloatingRect(rect: FloatingRect, vw: number, vh: number, preserveOrigin = false): FloatingRect {
+  const minW = Math.min(220, Math.max(160, vw - 16));
+  const minH = Math.min(160, Math.max(120, vh - 56));
+  const maxX = Math.max(8, vw - minW - 8);
+  const maxY = Math.max(48, vh - minH - 8);
+  if (preserveOrigin) {
+    const x = Math.min(Math.max(8, Math.round(rect.x)), maxX);
+    const y = Math.min(Math.max(48, Math.round(rect.y)), maxY);
+    const w = Math.min(Math.max(minW, Math.round(rect.w)), Math.max(minW, vw - x - 8));
+    const h = Math.min(Math.max(minH, Math.round(rect.h)), Math.max(minH, vh - y - 8));
+    return { ...rect, x, y, w, h };
+  }
+  const w = Math.min(Math.max(minW, Math.round(rect.w)), Math.max(minW, vw - 16));
+  const h = Math.min(Math.max(minH, Math.round(rect.h)), Math.max(minH, vh - 56));
   const x = Math.min(Math.max(8, Math.round(rect.x)), Math.max(8, vw - w - 8));
-  const y = Math.min(Math.max(48, Math.round(rect.y)), Math.max(48, vh - 44));
+  const y = Math.min(Math.max(48, Math.round(rect.y)), Math.max(48, vh - h - 8));
   return { ...rect, x, y, w, h };
+}
+
+export function clampAllFloating(layout: PanelLayout, vw: number, vh: number): PanelLayout {
+  const keys = Object.keys(layout.floating) as PanelModuleId[];
+  if (!keys.length) return layout;
+  let changed = false;
+  const floating: Partial<Record<PanelModuleId, FloatingRect>> = { ...layout.floating };
+  for (const id of keys) {
+    const cur = floating[id];
+    if (!cur) continue;
+    const next = clampFloatingRect(cur, vw, vh);
+    if (next.x !== cur.x || next.y !== cur.y || next.w !== cur.w || next.h !== cur.h) {
+      floating[id] = next;
+      changed = true;
+    }
+  }
+  return changed ? { ...layout, floating } : layout;
 }
 
 export function floatModule(
@@ -180,35 +246,41 @@ export function floatModule(
   viewport = { w: 1280, h: 800 },
 ): PanelLayout {
   const meta = MODULE_BY_ID[id];
+  const prev = layout.lastFloating?.[id];
   const count = Object.keys(layout.floating).length;
   const raw: FloatingRect = {
-    x: at ? at.x : Math.max(24, viewport.w - 340 - meta.defaultFloating.w - count * 22),
-    y: at ? at.y : 72 + count * 28,
-    w: meta.defaultFloating.w,
-    h: meta.defaultFloating.h,
-    z: nextZ(layout.floating),
+    x: at ? at.x : prev ? prev.x : Math.max(24, viewport.w - 360 - meta.defaultFloating.w - count * 22),
+    y: at ? at.y : prev ? prev.y : 72 + count * 28,
+    w: prev ? prev.w : meta.defaultFloating.w,
+    h: prev ? prev.h : meta.defaultFloating.h,
+    z: 99,
   };
+  const clamped = clampFloatingRect(raw, viewport.w, viewport.h);
   return {
     ...layout,
     openModules: layout.openModules.includes(id) ? layout.openModules : [...layout.openModules, id],
     collapsedModules: layout.collapsedModules.filter((m) => m !== id),
-    floating: { ...layout.floating, [id]: clampFloatingRect(raw, viewport.w, viewport.h) },
+    floating: normalizeFloatingZ({ ...layout.floating, [id]: clamped }, id),
+    lastFloating: { ...(layout.lastFloating ?? {}), [id]: clamped },
   };
 }
 
 export function dockModule(layout: PanelLayout, id: PanelModuleId): PanelLayout {
   const floating = { ...layout.floating };
   delete floating[id];
+  const lastFloating = { ...(layout.lastFloating ?? {}) };
+  delete lastFloating[id];
   return {
     ...layout,
     openModules: layout.openModules.includes(id) ? layout.openModules : [...layout.openModules, id],
     collapsedModules: layout.collapsedModules.filter((m) => m !== id),
-    floating,
+    floating: normalizeFloatingZ(floating),
+    lastFloating,
   };
 }
 
 export function dockAllModules(layout: PanelLayout): PanelLayout {
-  return { ...layout, floating: {} };
+  return { ...layout, floating: {}, lastFloating: {} };
 }
 
 export function updateFloatingRect(
@@ -219,18 +291,27 @@ export function updateFloatingRect(
 ): PanelLayout {
   const cur = layout.floating[id];
   if (!cur) return layout;
+  const isResize = (patch.w !== undefined || patch.h !== undefined) && patch.x === undefined && patch.y === undefined;
+  const clamped = clampFloatingRect({ ...cur, ...patch }, viewport.w, viewport.h, isResize);
   return {
     ...layout,
-    floating: { ...layout.floating, [id]: clampFloatingRect({ ...cur, ...patch }, viewport.w, viewport.h) },
+    floating: { ...layout.floating, [id]: clamped },
+    lastFloating: { ...(layout.lastFloating ?? {}), [id]: clamped },
   };
 }
 
 export function bringFloatingToFront(layout: PanelLayout, id: PanelModuleId): PanelLayout {
   const cur = layout.floating[id];
   if (!cur) return layout;
+  const entries = (Object.entries(layout.floating) as Array<[PanelModuleId, FloatingRect | undefined]>)
+    .filter((e): e is [PanelModuleId, FloatingRect] => Boolean(e[1]));
+  const maxZ = entries.reduce((m, [, r]) => Math.max(m, r.z), 0);
+  if (cur.z === maxZ && entries.filter(([, r]) => r.z === maxZ).length === 1 && maxZ <= entries.length) {
+    return layout;
+  }
   return {
     ...layout,
-    floating: { ...layout.floating, [id]: { ...cur, z: nextZ(layout.floating) } },
+    floating: normalizeFloatingZ(layout.floating, id),
   };
 }
 

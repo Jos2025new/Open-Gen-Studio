@@ -12,14 +12,44 @@ import {
 import type { DesignDoc } from '../../engine/types';
 import { drawLayer } from '../../engine/design/render';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
-import { MAX_ZOOM, hasCameraTransform, normalizeAngle } from '../../engine/design/viewCoordinates';
+import { MAX_ZOOM, hasCameraTransform, normalizeAngle, unprojectViewportDelta, type ViewCamera } from '../../engine/design/viewCoordinates';
 import { setUi, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { InlineSlider } from './InlineControls';
 import { dispatchStageCommand, useStageView } from './stageViewBus';
 
+const NAV_W = 220;
+const NAV_H = 120;
+const NAV_PAD = 6;
+
+export function navigatorMetrics(docW: number, docH: number, camera?: ViewCamera, W = NAV_W, H = NAV_H, pad = NAV_PAD) {
+  const angle = normalizeAngle(camera?.rotate ?? 0);
+  const rad = (angle * Math.PI) / 180;
+  const c = Math.abs(Math.cos(rad));
+  const s = Math.abs(Math.sin(rad));
+  const rotW = Math.max(1, docW * c + docH * s);
+  const rotH = Math.max(1, docW * s + docH * c);
+  const scale = Math.min((W - pad * 2) / rotW, (H - pad * 2) / rotH);
+  const dw = docW * scale;
+  const dh = docH * scale;
+  const ox = (W - dw) / 2;
+  const oy = (H - dh) / 2;
+  return { angle, scale, dw, dh, ox, oy, W, H };
+}
+
+/** Map a point in thumbnail canvas coordinates (0..W, 0..H) back into document coordinates, undoing camera rotate/flip. */
+export function navigatorPointToDoc(cx: number, cy: number, docW: number, docH: number, camera?: ViewCamera, W = NAV_W, H = NAV_H) {
+  const { scale, ox, oy } = navigatorMetrics(docW, docH, camera, W, H);
+  const u = unprojectViewportDelta(cx - W / 2, cy - H / 2, camera);
+  return {
+    x: (W / 2 + u.x - ox) / scale,
+    y: (H / 2 + u.y - oy) / scale,
+  };
+}
+
 export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const docCacheRef = useRef<HTMLCanvasElement | null>(null);
   const dragging = useRef(false);
   const snap = useStageView();
   const version = useSyncExternalStore(subscribeRaster, rasterVersion);
@@ -35,36 +65,26 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
     void ensureBuffers(doc.layers);
   }, [doc.layers]);
 
-  // Draw live thumbnail of the document.
+  // Render document layers into an offscreen cache only when doc/raster changes (never on pan/zoom frames).
   useEffect(() => {
-    const el = canvasRef.current;
-    const ctx = el?.getContext('2d');
-    if (!el || !ctx) return;
-    const W = el.width, H = el.height;
-    ctx.clearRect(0, 0, W, H);
-    const pad = 6;
-    const scale = Math.min((W - pad * 2) / doc.width, (H - pad * 2) / doc.height);
-    const dw = doc.width * scale;
-    const dh = doc.height * scale;
-    const ox = (W - dw) / 2;
-    const oy = (H - dh) / 2;
-
-    ctx.save();
-    ctx.translate(W / 2, H / 2);
-    if (angle) ctx.rotate((angle * Math.PI) / 180);
-    if (view.flipX || view.flipY) ctx.scale(view.flipX ? -1 : 1, view.flipY ? -1 : 1);
-    ctx.translate(-W / 2, -H / 2);
-
-    // Page backdrop
+    if (typeof document === 'undefined') return;
+    const cache = docCacheRef.current ?? document.createElement('canvas');
+    docCacheRef.current = cache;
+    const maxSide = 220;
+    const ratio = Math.min(maxSide / Math.max(1, doc.width), maxSide / Math.max(1, doc.height), 1);
+    const cw = Math.max(1, Math.round(doc.width * ratio));
+    const ch = Math.max(1, Math.round(doc.height * ratio));
+    if (cache.width !== cw || cache.height !== ch) {
+      cache.width = cw;
+      cache.height = ch;
+    }
+    const ctx = cache.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cw, ch);
     ctx.fillStyle = doc.background && doc.background !== 'transparent' ? doc.background : '#1f2329';
-    ctx.fillRect(ox, oy, dw, dh);
-
+    ctx.fillRect(0, 0, cw, ch);
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(ox, oy, dw, dh);
-    ctx.clip();
-    ctx.translate(ox, oy);
-    ctx.scale(scale, scale);
+    ctx.scale(cw / doc.width, ch / doc.height);
     for (const layer of doc.layers) {
       if (!layer.visible || layer.type === 'fx') continue;
       ctx.save();
@@ -73,8 +93,30 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
       ctx.restore();
     }
     ctx.restore();
+  }, [doc, version]);
 
-    // Subtle page border
+  // Fast composite: draw cached document bitmap + viewport frame on view/camera changes.
+  useEffect(() => {
+    const el = canvasRef.current;
+    const ctx = el?.getContext('2d');
+    if (!el || !ctx) return;
+    const { scale, dw, dh, ox, oy, W, H } = navigatorMetrics(doc.width, doc.height, view, el.width, el.height);
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    if (angle) ctx.rotate((angle * Math.PI) / 180);
+    if (view.flipX || view.flipY) ctx.scale(view.flipX ? -1 : 1, view.flipY ? -1 : 1);
+    ctx.translate(-W / 2, -H / 2);
+
+    const cache = docCacheRef.current;
+    if (cache && cache.width > 0 && cache.height > 0) {
+      ctx.drawImage(cache, ox, oy, dw, dh);
+    } else {
+      ctx.fillStyle = doc.background && doc.background !== 'transparent' ? doc.background : '#1f2329';
+      ctx.fillRect(ox, oy, dw, dh);
+    }
+
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 1;
     ctx.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
@@ -100,18 +142,14 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
     const el = canvasRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const pad = 6;
-    const scale = Math.min((el.width - pad * 2) / doc.width, (el.height - pad * 2) / doc.height);
-    const dw = doc.width * scale;
-    const dh = doc.height * scale;
-    const ox = (el.width - dw) / 2;
-    const oy = (el.height - dh) / 2;
+    if (!rect.width || !rect.height) return;
     const cx = ((clientX - rect.left) / rect.width) * el.width;
     const cy = ((clientY - rect.top) / rect.height) * el.height;
-    const docX = (cx - ox) / scale;
-    const docY = (cy - oy) / scale;
-    dispatchStageCommand({ kind: 'centerOn', x: docX, y: docY });
+    const pt = navigatorPointToDoc(cx, cy, doc.width, doc.height, view, el.width, el.height);
+    dispatchStageCommand({ kind: 'centerOn', x: pt.x, y: pt.y });
   };
+
+  const overlayActive = guidesShown && (!cameraActive ? rulers : true);
 
   return (
     <div className="nav-module">
@@ -146,12 +184,12 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
         />
         <IconButton
           icon={Grid2x2}
-          label={guidesShown || rulers ? 'Hide rulers & guides' : 'Show rulers & guides'}
+          label={overlayActive ? 'Hide rulers & guides' : 'Show rulers & guides'}
           size="sm"
-          active={guidesShown || rulers}
-          aria-pressed={guidesShown || rulers}
+          active={overlayActive}
+          aria-pressed={overlayActive}
           onClick={() => {
-            const next = !(guidesShown && rulers);
+            const next = !overlayActive;
             setUi({ showGuides: next, rulers: next });
           }}
         />
@@ -170,8 +208,8 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
       <div className="nav-preview-wrap">
         <canvas
           ref={canvasRef}
-          width={220}
-          height={120}
+          width={NAV_W}
+          height={NAV_H}
           className="nav-preview-canvas"
           aria-label="Canvas navigator preview"
           onPointerDown={(e) => {

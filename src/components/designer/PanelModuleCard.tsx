@@ -1,8 +1,8 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Pin, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { ModuleIcon } from './PanelRail';
-import { MODULE_BY_ID, type FloatingRect, type PanelModuleId } from './panelModules';
+import { MODULE_BY_ID, clampFloatingRect, type FloatingRect, type PanelModuleId } from './panelModules';
 
 export function DockedModuleCard({
   id,
@@ -32,13 +32,15 @@ export function DockedModuleCard({
   const meta = MODULE_BY_ID[id];
   const cardRef = useRef<HTMLElement>(null);
   const resize = useRef<{ y: number; h: number } | null>(null);
+  const [draftHeight, setDraftHeight] = useState<number | null>(null);
+  const liveHeight = draftHeight ?? height;
 
   return (
     <section
       ref={cardRef}
       data-module={id}
       className={`dock-module${collapsed ? ' is-folded' : ''}${isDragging ? ' is-dragging' : ''}${dropEdge === 'before' ? ' drop-before' : ''}${dropEdge === 'after' ? ' drop-after' : ''}`}
-      style={!collapsed && height ? { flex: `0 0 ${height}px`, height: `${height}px` } : undefined}
+      style={!collapsed && liveHeight ? { flex: `0 0 ${liveHeight}px`, height: `${liveHeight}px` } : undefined}
       aria-label={meta.label}
     >
       <header className="dock-module-head">
@@ -92,11 +94,16 @@ export function DockedModuleCard({
           onPointerMove={(e) => {
             const r = resize.current;
             if (!r) return;
-            onResizeHeight(Math.round(Math.min(640, Math.max(100, r.h + (e.clientY - r.y)))));
+            setDraftHeight(Math.round(Math.min(640, Math.max(100, r.h + (e.clientY - r.y)))));
           }}
-          onPointerUp={() => { resize.current = null; }}
-          onPointerCancel={() => { resize.current = null; }}
-          onDoubleClick={() => onResizeHeight(null)}
+          onPointerUp={() => {
+            if (!resize.current) return;
+            resize.current = null;
+            if (draftHeight != null) onResizeHeight(draftHeight);
+            setDraftHeight(null);
+          }}
+          onPointerCancel={() => { resize.current = null; setDraftHeight(null); }}
+          onDoubleClick={() => { setDraftHeight(null); onResizeHeight(null); }}
         />
       )}
     </section>
@@ -107,8 +114,7 @@ export function FloatingModuleDialog({
   id,
   rect,
   onFocus,
-  onMove,
-  onResize,
+  onCommitRect,
   onDock,
   onClose,
   onDockZoneHover,
@@ -118,8 +124,7 @@ export function FloatingModuleDialog({
   id: PanelModuleId;
   rect: FloatingRect;
   onFocus: () => void;
-  onMove: (x: number, y: number) => void;
-  onResize: (w: number, h: number) => void;
+  onCommitRect: (patch: Partial<FloatingRect>) => void;
   onDock: () => void;
   onClose: () => void;
   onDockZoneHover: (over: boolean) => void;
@@ -129,6 +134,8 @@ export function FloatingModuleDialog({
   const meta = MODULE_BY_ID[id];
   const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const sizeDrag = useRef<{ sx: number; sy: number; w: number; h: number } | null>(null);
+  const [draft, setDraft] = useState<FloatingRect | null>(null);
+  const live = draft ?? rect;
 
   return (
     <section
@@ -136,7 +143,7 @@ export function FloatingModuleDialog({
       data-floating-module={id}
       role="dialog"
       aria-label={`${meta.label} floating panel`}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 40 + rect.z }}
+      style={{ left: live.x, top: live.y, width: live.w, height: live.h, zIndex: 40 + live.z }}
       onPointerDown={onFocus}
     >
       <header
@@ -144,21 +151,33 @@ export function FloatingModuleDialog({
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          moveDrag.current = { sx: e.clientX, sy: e.clientY, x: rect.x, y: rect.y };
+          moveDrag.current = { sx: e.clientX, sy: e.clientY, x: live.x, y: live.y };
         }}
         onPointerMove={(e) => {
           const d = moveDrag.current;
           if (!d) return;
-          onMove(d.x + (e.clientX - d.sx), d.y + (e.clientY - d.sy));
+          const next = clampFloatingRect(
+            { ...live, x: d.x + (e.clientX - d.sx), y: d.y + (e.clientY - d.sy) },
+            window.innerWidth,
+            window.innerHeight,
+            false,
+          );
+          setDraft(next);
           onDockZoneHover(isOverDock(e.clientX, e.clientY));
         }}
         onPointerUp={(e) => {
           if (!moveDrag.current) return;
           moveDrag.current = null;
           onDockZoneHover(false);
-          if (isOverDock(e.clientX, e.clientY)) onDock();
+          if (isOverDock(e.clientX, e.clientY)) {
+            setDraft(null);
+            onDock();
+            return;
+          }
+          if (draft) onCommitRect({ x: draft.x, y: draft.y });
+          setDraft(null);
         }}
-        onPointerCancel={() => { moveDrag.current = null; onDockZoneHover(false); }}
+        onPointerCancel={() => { moveDrag.current = null; onDockZoneHover(false); setDraft(null); }}
       >
         <span className="floating-module-title">
           <GripVertical size={13} className="faint" />
@@ -178,15 +197,26 @@ export function FloatingModuleDialog({
           if (e.button !== 0) return;
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
-          sizeDrag.current = { sx: e.clientX, sy: e.clientY, w: rect.w, h: rect.h };
+          sizeDrag.current = { sx: e.clientX, sy: e.clientY, w: live.w, h: live.h };
         }}
         onPointerMove={(e) => {
           const d = sizeDrag.current;
           if (!d) return;
-          onResize(d.w + (e.clientX - d.sx), d.h + (e.clientY - d.sy));
+          const next = clampFloatingRect(
+            { ...live, w: d.w + (e.clientX - d.sx), h: d.h + (e.clientY - d.sy) },
+            window.innerWidth,
+            window.innerHeight,
+            true,
+          );
+          setDraft(next);
         }}
-        onPointerUp={() => { sizeDrag.current = null; }}
-        onPointerCancel={() => { sizeDrag.current = null; }}
+        onPointerUp={() => {
+          if (!sizeDrag.current) return;
+          sizeDrag.current = null;
+          if (draft) onCommitRect({ w: draft.w, h: draft.h });
+          setDraft(null);
+        }}
+        onPointerCancel={() => { sizeDrag.current = null; setDraft(null); }}
       />
     </section>
   );

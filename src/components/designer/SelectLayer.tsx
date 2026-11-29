@@ -19,7 +19,7 @@ interface Props {
 }
 const PICK_PX = 8;
 
-export function SelectLayer({ svg, sessionId, docId, layerId, shape, segs, types, edit, mode, interactive, scr, page }: Props) {
+export function SelectLayer({ sessionId, docId, layerId, shape, segs, types, edit, mode, interactive, scr, page }: Props) {
   const key = mode === 'node' ? '' : serializeSegs(segs); // only the pick modes depend on the path
   const edges = useMemo(() => (mode === 'segment' ? edgesOf(segs) : []), [key, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const faces = useMemo(() => (mode === 'face' ? facesOf(segs, shape.fillRule) : []), [key, mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -36,7 +36,7 @@ export function SelectLayer({ svg, sessionId, docId, layerId, shape, segs, types
     const same = (a: number[] | undefined, b: number[]) => [...(a ?? [])].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
     if (!same(mine.nodes ?? (mine.node == null ? [] : [mine.node]), sel.nodes) || !same(mine.segs, sel.segs) || !same(mine.faces, sel.faces)) writeSel(docId, mine, sel);
   }, [mine, sel, mode, docId]);
-  const pt = (e: { clientX: number; clientY: number }): Pt => { const r = (rect.current ??= svg.current!.getBoundingClientRect()); return [e.clientX - r.left, e.clientY - r.top]; };
+  const pt = (e: { clientX: number; clientY: number }): Pt => { const q = page(e); const c = scr([q.x, q.y]); return [c.x, c.y]; };
   const toScr = (p: Pt): Pt => { const c = scr(p); return [c.x, c.y]; };
   const pickAt = (e: { clientX: number; clientY: number }): number | null => {
     if (mode === 'segment') return pickEdge(edges, toScr, pt(e), PICK_PX)?.id ?? null;
