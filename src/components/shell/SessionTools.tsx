@@ -72,9 +72,8 @@ export function SessionBudget({ spent, limit, unknown = false }: { spent: number
   );
 }
 
-/** The open session at a glance (top bar): what it cost and holds, what is running or just ran, its latest results.
- *  "View all" goes where the full list already lives: Generations (scoped to this session) and Library. */
-export function SessionInfo({ onGenerations }: { onGenerations: () => void }) {
+/** Inner body of Session info, shared between the standalone SessionInfo popover and the unified top-bar menu. */
+export function SessionInfoContent({ onGenerations, onClose }: { onGenerations: () => void; onClose: () => void }) {
   const session = useStore((s) => s.sessions[s.activeSessionId]);
   const generations = useStore((s) => s.generations);
   const assets = useStore((s) => s.assets);
@@ -84,7 +83,6 @@ export function SessionInfo({ onGenerations }: { onGenerations: () => void }) {
   const spentUsd = useStore((s) => s.spentUsd);
   const hasUnknown = useMemo(() => spendLog.some((e) => e.unknownPrice), [spendLog]);
   const budget = budgetOn ? { limit: budgetUsd, spent: spentUsd, unknown: hasUnknown } : null;
-  const pop = usePopover();
   const id = session?.id;
   const data = useMemo(() => {
     const gens = Object.values(generations).filter((g) => g.sessionId === id).sort((a, b) => b.createdAt - a.createdAt);
@@ -94,45 +92,56 @@ export function SessionInfo({ onGenerations }: { onGenerations: () => void }) {
     return { gens, results, spend, recent: (running.length ? running : gens).slice(0, 3), running: running.length };
   }, [generations, assets, spendLog, id]);
   if (!session) return null;
-  const go = (fn: () => void) => { pop.close(); fn(); };
+  const go = (fn: () => void) => { onClose(); fn(); };
+  return (
+    <div className="si">
+      <div className="si-title" title={session.title}>{session.title || 'Untitled'}</div>
+      <section className="si-sec" aria-label="Usage">
+        <h4>Usage</h4>
+        <div className="si-tiles">
+          <div className="si-tile"><span>Spent</span><b className="num">{formatSpendAmount(data.spend.total, { unknown: data.spend.unknownCount > 0 })}</b></div>
+          <div className="si-tile"><span>Agent</span><b className="num">{formatSpendAmount(data.spend.agent, { unknown: data.spend.unknownAgent > 0 })}</b></div>
+          <div className="si-tile"><span>Media</span><b className="num">{formatSpendAmount(data.spend.media, { unknown: data.spend.unknownMedia > 0 })}</b></div>
+        </div>
+        {data.spend.byCategory.length ? <ul className="si-bars" aria-label="Spent by type">
+          {data.spend.byCategory.slice(0, 3).map((r) => (
+            <li key={r.key}><span>{SPEND_KIND[r.key] ?? r.key} <small className="num">×{r.count}</small></span><b className="num">{formatSpendAmount(r.usd, { estimated: r.estimated, unknown: r.unknownCount > 0 })}</b><i style={{ width: `${(r.usd / (data.spend.byCategory[0].usd || 1)) * 100}%` }} /></li>
+          ))}
+        </ul> : null}
+        {budget ? <SessionBudget spent={budget.spent} limit={budget.limit} unknown={budget.unknown} /> : null}
+        <div className="si-row"><Sparkles size={15} /><span>Generations</span><b className="num">{data.gens.length}</b></div>
+        <div className="si-row"><Clock size={15} /><span>Started</span><b>{formatRelative(session.createdAt)}</b></div>
+        <button type="button" className="si-more" onClick={() => go(() => setUi({ panel: 'spending' }))}><Coins size={14} />Spending details</button>
+      </section>
+      <section className="si-sec" aria-label={data.running ? 'Running' : 'Latest'}>
+        <h4>{data.running ? 'Running' : 'Latest'} <span className="num">{data.running || data.gens.length}</span></h4>
+        {data.recent.length ? data.recent.map((g) => {
+          const costLabel = runCostLabel(g);
+          return <div key={g.id} className="si-row si-gen" title={g.prompt}><span className="si-two"><span className="si-gen-text">{g.prompt || g.modelName}</span><small>{[g.modelName, g.settings.aspect, formatRelative(g.createdAt), costLabel].filter(Boolean).join(' · ')}</small></span>{statusIcon(g.status)}</div>;
+        }) : <p className="si-empty">Nothing generated in this session yet.</p>}
+        {data.gens.length ? <button type="button" className="si-more" onClick={() => go(onGenerations)}>View all</button> : null}
+      </section>
+      <section className="si-sec" aria-label="Results">
+        <h4>Results <span className="num">{data.results.length}</span></h4>
+        {data.results.slice(0, 3).map((a) => (
+          <div key={a.id} className="si-row si-file"><span className="si-thumb"><AssetMedia assetId={a.id} hoverPlay={false} /></span><span className="si-two"><span className="si-gen-text">{generations[a.generationId ?? '']?.prompt || a.kind}</span><small>{[KIND[a.kind] ?? a.kind, a.width > 0 && a.height > 0 ? `${a.width}×${a.height}` : '', generations[a.generationId ?? '']?.modelName].filter(Boolean).join(' · ')}</small></span><span className="faint">{formatRelative(a.createdAt)}</span></div>
+        ))}
+        {data.results.length ? <button type="button" className="si-more" onClick={() => go(() => setUi({ panel: 'gallery' }))}><Images size={14} />View all in Library</button> : <p className="si-empty">No results yet.</p>}
+      </section>
+    </div>
+  );
+}
+
+/** The open session at a glance (top bar): what it cost and holds, what is running or just ran, its latest results.
+ *  "View all" goes where the full list already lives: Generations (scoped to this session) and Library. */
+export function SessionInfo({ onGenerations }: { onGenerations: () => void }) {
+  const session = useStore((s) => s.sessions[s.activeSessionId]);
+  const pop = usePopover();
+  if (!session) return null;
   return <>
     <IconButton ref={pop.ref} icon={ChartNoAxesColumn} label="Session info" aria-expanded={pop.open} active={pop.open} onClick={pop.toggle} />
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} className="session-info-pop" label="Session info">
-      <div className="si">
-        <div className="si-title" title={session.title}>{session.title || 'Untitled'}</div>
-        <section className="si-sec" aria-label="Usage">
-          <h4>Usage</h4>
-          <div className="si-tiles">
-            <div className="si-tile"><span>Spent</span><b className="num">{formatSpendAmount(data.spend.total, { unknown: data.spend.unknownCount > 0 })}</b></div>
-            <div className="si-tile"><span>Agent</span><b className="num">{formatSpendAmount(data.spend.agent, { unknown: data.spend.unknownAgent > 0 })}</b></div>
-            <div className="si-tile"><span>Media</span><b className="num">{formatSpendAmount(data.spend.media, { unknown: data.spend.unknownMedia > 0 })}</b></div>
-          </div>
-          {data.spend.byCategory.length ? <ul className="si-bars" aria-label="Spent by type">
-            {data.spend.byCategory.slice(0, 3).map((r) => (
-              <li key={r.key}><span>{SPEND_KIND[r.key] ?? r.key} <small className="num">×{r.count}</small></span><b className="num">{formatSpendAmount(r.usd, { estimated: r.estimated, unknown: r.unknownCount > 0 })}</b><i style={{ width: `${(r.usd / (data.spend.byCategory[0].usd || 1)) * 100}%` }} /></li>
-            ))}
-          </ul> : null}
-          {budget ? <SessionBudget spent={budget.spent} limit={budget.limit} unknown={budget.unknown} /> : null}
-          <div className="si-row"><Sparkles size={15} /><span>Generations</span><b className="num">{data.gens.length}</b></div>
-          <div className="si-row"><Clock size={15} /><span>Started</span><b>{formatRelative(session.createdAt)}</b></div>
-          <button type="button" className="si-more" onClick={() => go(() => setUi({ panel: 'spending' }))}><Coins size={14} />Spending details</button>
-        </section>
-        <section className="si-sec" aria-label={data.running ? 'Running' : 'Latest'}>
-          <h4>{data.running ? 'Running' : 'Latest'} <span className="num">{data.running || data.gens.length}</span></h4>
-          {data.recent.length ? data.recent.map((g) => {
-            const costLabel = runCostLabel(g);
-            return <div key={g.id} className="si-row si-gen" title={g.prompt}><span className="si-two"><span className="si-gen-text">{g.prompt || g.modelName}</span><small>{[g.modelName, g.settings.aspect, formatRelative(g.createdAt), costLabel].filter(Boolean).join(' · ')}</small></span>{statusIcon(g.status)}</div>;
-          }) : <p className="si-empty">Nothing generated in this session yet.</p>}
-          {data.gens.length ? <button type="button" className="si-more" onClick={() => go(onGenerations)}>View all</button> : null}
-        </section>
-        <section className="si-sec" aria-label="Results">
-          <h4>Results <span className="num">{data.results.length}</span></h4>
-          {data.results.slice(0, 3).map((a) => (
-            <div key={a.id} className="si-row si-file"><span className="si-thumb"><AssetMedia assetId={a.id} hoverPlay={false} /></span><span className="si-two"><span className="si-gen-text">{generations[a.generationId ?? '']?.prompt || a.kind}</span><small>{[KIND[a.kind] ?? a.kind, a.width > 0 && a.height > 0 ? `${a.width}×${a.height}` : '', generations[a.generationId ?? '']?.modelName].filter(Boolean).join(' · ')}</small></span><span className="faint">{formatRelative(a.createdAt)}</span></div>
-          ))}
-          {data.results.length ? <button type="button" className="si-more" onClick={() => go(() => setUi({ panel: 'gallery' }))}><Images size={14} />View all in Library</button> : <p className="si-empty">No results yet.</p>}
-        </section>
-      </div>
+      <SessionInfoContent onGenerations={onGenerations} onClose={pop.close} />
     </Popover>
   </>;
 }

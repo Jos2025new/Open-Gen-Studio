@@ -8,7 +8,7 @@ export default {
     ['scripts/ogs-cli-upload.mjs', 'export async function uploadFile'],
     ['server/external-cli.mjs', "const PREFIX = '/x/ext/';"],
     ['scripts/ogs-cli.mjs', '/.sandbox/external-cli.json'],
-    ['src/App.tsx', "import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliControl"],
+    ['src/App.tsx', "import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliApprovalCard"],
     ['src/components/shell/ExternalCliControl.tsx', 'external-cli-approval'],
     ['src/lib/externalCliTab.ts', "fetch('/x/ext/result'"],
     ['src/engine/externalCommands.ts', "caller: 'external'"],

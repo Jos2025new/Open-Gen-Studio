@@ -97,9 +97,9 @@ it('the brightness hierarchy dims and shrinks the frame icons, steps the compose
   expect(readFileSync('src/styles/soft-contrast.css', 'utf8')).toMatch(/--soft-anchor: var\(--bg-canvas\)/);
 });
 
-it('the top bar follows the same hierarchy: a brighter, larger title, one icon size, dimmed icons', () => {
+it('the top bar follows the same hierarchy: a brighter, larger title, unified 32px controls, dimmed icons', () => {
   const css = readFileSync('src/styles/hierarchy.css', 'utf8');
   expect(css).toMatch(/\.session-title-btn \{ color: var\(--text\); font-size: 0\.875rem/);
-  expect(css).toMatch(/\.topbar-right > \.icon-btn \{ width: 1\.875rem; height: 1\.875rem; color: var\(--text-3\); \}/);
-  expect(css).toMatch(/\.topbar-menu \{ height: 1\.875rem; padding: 0 0\.625rem; font-size: var\(--fs-m\)/);
+  expect(css).toMatch(/\.topbar-right > \.icon-btn[^{]*\{ width: 2rem; height: 2rem;[^}]*color: var\(--text-3\); \}/);
+  expect(css).toMatch(/\.topbar-menu \{ height: 2rem; padding: 0 0\.625rem;[^}]*font-size: var\(--fs-m\)/);
 });

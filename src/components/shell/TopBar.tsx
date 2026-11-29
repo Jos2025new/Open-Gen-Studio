@@ -1,24 +1,17 @@
-import { SaveIndicator } from './SaveIndicator';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, History, Settings } from '../ui/icons';
+import { ArrowLeft } from '../ui/icons';
 import { renameSession, setUi, useStore } from '../../store/store';
-import { Popover, usePopover } from '../ui/Popover';
-import { SettingsPanel } from './SettingsPanel';
+import { usePopover } from '../ui/Popover';
 import { SessionSwitcher } from './SessionSwitcher';
-import { GenerationsPanel } from './GenerationsPanel';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
-import { ConnectedProviders } from './ConnectedProviders';
 import type { RemoteProviderId } from '../../engine/types';
-import { IconButton } from '../ui/primitives';
 import { WORKSPACES } from './WorkspaceMenu';
-import { HomeIcon } from './Sidebar';
-import { openHome } from './navModel';
-import { SessionInfo, SessionMenu } from './SessionTools';
 import { StudioReopen } from '../studio/StudioReopen';
 import { getLeftSlot, subscribeLeftSlot, setHomeTabsSlot } from './topbarSlot';
 import { saveStatus } from '../../store/saveStatus';
 import { connectedState } from './connectedState';
+import { TopBarRightMenu, type RightSubPanel } from './TopBarHub';
 import '../../styles/topbar-home.css';
 import '../../styles/compact-popovers.css';
 import '../../styles/topbar-groups.css';
@@ -26,15 +19,22 @@ import '../../styles/topbar-groups.css';
 export const TopbarSlotContext = createContext<HTMLDivElement | null>(null);
 
 /** Workspaces render their contextual actions into the top bar through this. */
-/** `start`: beside the session title (the document's own actions); `left`: the session switcher; `right`: the workspace slot. */
-export function TopbarActions({ children, side = 'right' }: { children: ReactNode; side?: 'left' | 'right' | 'start' }) {
+/** `start`: beside the session title; `left`: inside the right [⋮] menu (Import from Chat); `right`: workspace actions; `end`: far-right panel toggle. */
+export function TopbarActions({ children, side = 'right' }: { children: ReactNode; side?: 'left' | 'right' | 'start' | 'end' }) {
   const slot = useContext(TopbarSlotContext);
-  const switcherSlot = useSyncExternalStore(subscribeLeftSlot, getLeftSlot);
+  const menuSlot = useSyncExternalStore(subscribeLeftSlot, getLeftSlot);
   const [destination, setDestination] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
-    setDestination(document.querySelector<HTMLDivElement>(side === 'left' ? '#workspace-actions-left' : side === 'start' ? '#workspace-actions-start' : '#workspace-actions'));
-  }, [slot, side, switcherSlot]);
-  const target = side === 'right' && slot?.isConnected ? slot : side === 'left' && switcherSlot ? switcherSlot : destination;
+    const selector = side === 'left'
+      ? '#workspace-actions-left'
+      : side === 'start'
+        ? '#workspace-actions-start'
+        : side === 'end'
+          ? '#workspace-actions-end'
+          : '#workspace-actions';
+    setDestination(document.querySelector<HTMLDivElement>(selector));
+  }, [slot, side, menuSlot]);
+  const target = side === 'right' && slot?.isConnected ? slot : side === 'left' && menuSlot ? menuSlot : destination;
   return target ? createPortal(children, target) : null;
 }
 
@@ -42,9 +42,11 @@ export function TopbarActions({ children, side = 'right' }: { children: ReactNod
 function BackToWorkspace({ workspace, title }: { workspace: string; title: string }) {
   const label = `${WORKSPACES.find((w) => w.id === workspace)?.label ?? ''} · ${title || 'Untitled'}`;
   const short = label.length > 28 ? `${label.slice(0, 27)}…` : label;
-  return <button type="button" className="topbar-back" aria-label={`Back to ${label}`} title={`Back to ${label}`} onClick={() => setUi({ home: false })}>
-    <ArrowLeft size={14} /><span>{short}</span>
-  </button>;
+  return (
+    <button type="button" className="topbar-back" aria-label={`Back to ${label}`} title={`Back to ${label}`} onClick={() => setUi({ home: false })}>
+      <ArrowLeft size={14} /><span>{short}</span>
+    </button>
+  );
 }
 
 export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => void }) {
@@ -52,17 +54,14 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
   const title = useStore((s) => s.sessions[s.activeSessionId]?.title ?? '');
   const hasSession = useStore((s) => Boolean(s.sessions[s.activeSessionId]));
   const workspace = useStore((s) => s.ui.workspace);
-  // On Home the top bar keeps only Connected (a status pill) and Settings: no breadcrumb, no Generations.
   const home = useStore((s) => s.ui.home);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
   const keys = useStore((s) => s.settings.keys);
-  const settingsOpen = useStore((s) => s.ui.settingsOpen);
-  const settingsRef = useRef<HTMLButtonElement>(null);
-  const connectedPop = usePopover();
+  const menuPop = usePopover();
+  const [subPanel, setSubPanel] = useState<RightSubPanel>(null);
   const [addedProviders, setAddedProviders] = useState<RemoteProviderId[]>([]);
-  const generationsPop = usePopover();
   const connected = REMOTE_PROVIDERS.filter((p) => keys[p]?.trim());
   const link = connectedState(connected.length, useSyncExternalStore(saveStatus.subscribe, () => saveStatus.getState().reason));
   const shownProviders = [...new Set([...addedProviders, ...connected])];
@@ -71,8 +70,17 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
     if (!editing) setDraft(title);
   }, [title, editing]);
 
+  // Allow ImportFromChat inside [⋮] to close the menu cleanly before opening its own popover.
+  useEffect(() => {
+    const onCloseMenu = () => {
+      menuPop.close();
+      setSubPanel(null);
+    };
+    window.addEventListener('ogs:close-topbar-menu', onCloseMenu);
+    return () => window.removeEventListener('ogs:close-topbar-menu', onCloseMenu);
+  }, [menuPop]);
+
   // Escape on Home goes back to where the user was, unless a field has focus or a popover, panel or lightbox is open.
-  // The keyboard guard passes keys aimed at Home, so this window capture listener sees them.
   useEffect(() => {
     if (!home || !hasSession) return;
     const onKey = (e: KeyboardEvent) => {
@@ -96,13 +104,18 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
     if (draft.trim() && draft.trim() !== title) renameSession(sessionId, draft);
   };
 
+  const closeAll = () => {
+    menuPop.close();
+    setSubPanel(null);
+    setUi({ settingsOpen: false });
+  };
+
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
         {home && hasSession && <BackToWorkspace workspace={workspace} title={title} />}
         {home && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && <>
-        <button type="button" className="topbar-home" aria-label="Home" title="Home" onClick={openHome}><HomeIcon size={16} /></button>
           {editing ? (
             <input
               ref={inputRef}
@@ -126,30 +139,37 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
         </>}
         {/* Always mounted (hidden on Home), so the portals into it survive a visit to Home. */}
         <div id="workspace-actions-start" className="topbar-slot topbar-slot-start" />
-        {workspace === 'designer' && !home && <SaveIndicator />}
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        <button type="button" ref={connectedPop.ref} className={`topbar-menu topbar-pill ${connectedPop.open ? 'is-open' : ''}`} aria-expanded={connectedPop.open} onClick={() => { generationsPop.close(); setUi({ settingsOpen: false }); connectedPop.toggle(); }}>
-          <span className="topbar-pill-label">Connected</span><span className={`pool-dot ${link.on ? 'is-on' : ''}`} title={link.title} />
-        </button>
-        {!home && hasSession ? <>
-          <SessionInfo onGenerations={() => { connectedPop.close(); setUi({ settingsOpen: false }); generationsPop.toggle(); }} />
-          <IconButton ref={generationsPop.ref} icon={History} label="Generations" aria-expanded={generationsPop.open} active={generationsPop.open} onClick={() => { connectedPop.close(); setUi({ settingsOpen: false }); generationsPop.toggle(); }} />
-          <SessionMenu onRename={() => setEditing(true)} />
-        </> : null}
-        <IconButton ref={settingsRef} icon={Settings} label="Settings" active={settingsOpen} aria-expanded={settingsOpen} onClick={() => { connectedPop.close(); generationsPop.close(); setUi((u) => ({ settingsOpen: !u.settingsOpen })); }} />
+        <TopBarRightMenu
+          open={menuPop.open}
+          subPanel={subPanel}
+          onToggle={() => {
+            if (menuPop.open || subPanel) {
+              closeAll();
+            } else {
+              closeAll();
+              menuPop.setOpen(true);
+            }
+          }}
+          onClose={closeAll}
+          onOpenSub={(panel) => {
+            menuPop.close();
+            setSubPanel(panel);
+          }}
+          anchorRef={menuPop.ref}
+          home={Boolean(home)}
+          hasSession={hasSession}
+          onRename={() => setEditing(true)}
+          link={link}
+          connectedCount={connected.length}
+          shownProviders={shownProviders}
+          onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
+        />
         {!home && workspace === 'chat' ? <StudioReopen /> : null}
+        <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />
       </div>
-      <Popover open={connectedPop.open} anchor={connectedPop.ref} onClose={connectedPop.close} width={shownProviders.length ? 340 : 180} label="Connected providers" className="provider-connections-popover">
-        <ConnectedProviders providers={shownProviders} onAdd={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])} />
-      </Popover>
-      <Popover open={generationsPop.open} anchor={generationsPop.ref} onClose={generationsPop.close} width={440} label="Generations" className="generations-popover">
-        <GenerationsPanel onClose={generationsPop.close} />
-      </Popover>
-      <Popover open={settingsOpen} anchor={settingsRef} onClose={() => setUi({ settingsOpen: false })} width={520} label="Settings" className="pop-scroll settings-popover">
-        <SettingsPanel />
-      </Popover>
     </header>
   );
 }

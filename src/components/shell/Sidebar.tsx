@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderClock, Images, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus } from '../ui/icons';
+import { FolderClock, Images, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
 import { ProviderPool } from './ProviderPool';
+import { SettingsPanel } from './SettingsPanel';
+import { Popover } from '../ui/Popover';
 import { usePref } from '../ui/hooks';
 import { SidebarNav } from './SidebarNav';
 import { openHome } from './navModel';
@@ -47,6 +49,8 @@ export function Sidebar() {
   const hasUnknownSpend = useStore((s) => s.spendLog.some((e) => e.unknownPrice));
   const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const home = useStore((s) => !!s.ui.home);
+  const settingsOpen = useStore((s) => s.ui.settingsOpen);
+  const settingsRef = useRef<HTMLButtonElement>(null);
   const narrow = useNarrowScreen();
   const sidebarRef = useRef<HTMLElement>(null);
   const [wide, setWide] = usePref('ogs:sidebar-wide', false);
@@ -190,6 +194,30 @@ export function Sidebar() {
           {remaining != null && remaining < 0 ? <span className="side-badge is-warn" aria-label="Over the limit">!</span> : null}
         </button>
         <ProviderPool wide={wide} />
+        <button
+          ref={settingsRef}
+          type="button"
+          className={`side-btn side-settings ${settingsOpen ? 'is-open' : ''}`}
+          data-tip="Settings"
+          data-tip-side="right"
+          aria-label="Settings"
+          aria-expanded={settingsOpen}
+          onClick={() => setUi((u) => ({ settingsOpen: !u.settingsOpen }))}
+        >
+          <Settings size={18} strokeWidth={1.7} />
+          <span className="side-label">Settings</span>
+        </button>
+        <Popover
+          open={settingsOpen}
+          anchor={settingsRef}
+          onClose={() => setUi({ settingsOpen: false })}
+          placement="right-end"
+          width={520}
+          label="Settings"
+          className="pop-scroll settings-popover"
+        >
+          <SettingsPanel />
+        </Popover>
       </div>
     </nav>
     </>

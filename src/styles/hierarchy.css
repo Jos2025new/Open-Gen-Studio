@@ -21,12 +21,12 @@
 :root .topbar .session-title-btn > svg { color: var(--text-3); }
 :root .topbar .session-title-btn:hover > svg, :root .topbar .session-title-btn.is-open > svg { color: var(--text); }
 :root .topbar .title-input { font-size: 0.875rem; font-weight: 550; }
-:root .topbar-home, :root .topbar-left .icon-btn, :root .topbar-right > .icon-btn { width: 1.875rem; height: 1.875rem; color: var(--text-3); }
-:root .topbar-home svg, :root .topbar-left .icon-btn svg, :root .topbar-right > .icon-btn svg { width: 1rem; height: 1rem; }
-:root .topbar-left .icon-btn:hover, :root .topbar-right > .icon-btn:hover, :root .topbar-right > .icon-btn.is-active { color: var(--text); }
+:root .topbar-home, :root .topbar-left .icon-btn, :root .topbar-right > .icon-btn, :root .topbar-slot-end > .icon-btn { width: 2rem; height: 2rem; border-radius: var(--r-s); color: var(--text-3); }
+:root .topbar-home svg, :root .topbar-left .icon-btn svg, :root .topbar-right > .icon-btn svg, :root .topbar-slot-end > .icon-btn svg { width: 1rem; height: 1rem; }
+:root .topbar-left .icon-btn:hover, :root .topbar-right > .icon-btn:hover, :root .topbar-right > .icon-btn.is-active, :root .topbar-slot-end > .icon-btn:hover, :root .topbar-slot-end > .icon-btn.is-active { color: var(--text); background: var(--surface-2); }
 :root .topbar-left { gap: 0.25rem; }
 :root .topbar-right { gap: 0.375rem; }
-:root .topbar-menu { height: 1.875rem; padding: 0 0.625rem; font-size: var(--fs-m); color: var(--text-2); }
+:root .topbar-menu { height: 2rem; padding: 0 0.625rem; border-radius: var(--r-s); font-size: var(--fs-m); color: var(--text-2); }
 @media (max-width: 767px) {
   :root .topbar { --session-title-width: 10rem; }
   :root .topbar-menu { padding: 0 0.375rem; font-size: var(--fs-s); }

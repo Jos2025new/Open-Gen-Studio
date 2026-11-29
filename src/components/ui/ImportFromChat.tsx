@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, Check, X } from './icons';
 import { AssetMedia } from './AssetMedia';
 import { Popover, PopoverHeader, usePopover } from './Popover';
@@ -58,11 +58,28 @@ function ImportResults({ sessionId, canvas, source, items, noun, modes, onImport
     pop.close();
   };
   const plural = (n: number) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  const anchorRef = useRef<HTMLElement | null>(null);
+  const openImport = () => {
+    anchorRef.current = document.querySelector<HTMLElement>('.topbar-more-btn') ?? pop.ref.current;
+    window.dispatchEvent(new Event('ogs:close-topbar-menu'));
+    pop.setOpen(true);
+  };
   return (
     <>
       <TopbarActions side="left">
-      <IconButton ref={pop.ref} className={`import-chat-btn ${canvas === 'designer' ? 'designer-import-chat' : 'node-import-chat'}`} icon={ArrowDownToLine} label={`Import from ${source}`} size="sm" active={pop.open} onClick={pop.toggle} />
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={360} label={`Import from ${source}`}>
+        <button
+          ref={pop.ref}
+          type="button"
+          role="menuitem"
+          className={`pc-menu-item import-chat-btn ${canvas === 'designer' ? 'designer-import-chat' : 'node-import-chat'}`}
+          onClick={openImport}
+        >
+          <ArrowDownToLine size={15} />
+          <span>Import from {source}</span>
+          {items.length > 0 ? <span className="pc-menu-badge num">{items.length}</span> : null}
+        </button>
+      </TopbarActions>
+      <Popover open={pop.open} anchor={anchorRef} onClose={pop.close} width={360} label={`Import from ${source}`}>
         <PopoverHeader title={`Import from ${source}`} sub={items.length ? `${plural(items.length)} not here yet` : `Everything from ${source} is already here`} />
         {items.length ? (
           <>
@@ -100,7 +117,6 @@ function ImportResults({ sessionId, canvas, source, items, noun, modes, onImport
           </>
         ) : null}
       </Popover>
-      </TopbarActions>
       {notice && items.length > closedAt ? (
         <div className="node-from-chat" role="status">
           <span>{plural(items.length)} from {source}</span>
@@ -111,7 +127,7 @@ function ImportResults({ sessionId, canvas, source, items, noun, modes, onImport
           ) : (
             <Button size="sm" onClick={() => onImport(items.map((i) => i.id))}>{canvas === 'chat' ? 'Add to Chat' : 'Add as nodes'}</Button>
           )}
-          <Button size="sm" variant="ghost" onClick={pop.toggle}>Choose…</Button>
+          <Button size="sm" variant="ghost" onClick={openImport}>Choose…</Button>
           <IconButton icon={X} label="Close" size="sm" onClick={close} />
         </div>
       ) : null}

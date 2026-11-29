@@ -31,19 +31,18 @@ function mount(home: boolean): HTMLElement {
 }
 
 describe('top bar on Home', () => {
-  it('keeps Settings and a Connected pill, and drops the breadcrumb and Generations', () => {
+  it('keeps the compact [⋮] status menu on Home and drops the breadcrumb', () => {
     const host = mount(true);
     expect(host.querySelector('.ws-tag')).toBeNull();
-    expect(host.textContent).not.toContain('Generations');
-    const pill = host.querySelector('.topbar-pill') as HTMLButtonElement;
-    expect(pill.textContent).toBe('Connected');
-    expect(pill.getAttribute('aria-expanded')).toBe('false');
-    expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
+    const more = host.querySelector('.topbar-more-btn') as HTMLButtonElement;
+    expect(more).not.toBeNull();
+    expect(more.getAttribute('aria-label')).toBe('Control center');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
   });
   it('on Home the Designer save state is not shown', () => {
     setUi({ workspace: 'designer' });
     const host = mount(true);
-    expect(host.textContent).not.toMatch(/Saved|Saving/);
+    expect(host.textContent).not.toMatch(/Saved|Saving|Unsaved/);
     act(() => root!.unmount()); root = undefined; setUi({ workspace: 'chat' });
   });
   it('on Home the bar holds a slot for Home\'s tabs, next to the back pill; outside Home it does not', () => {
@@ -60,32 +59,36 @@ describe('top bar on Home', () => {
     expect(css).toMatch(/:root \.side-panel\.home-embed \{ width: auto; margin: 0 -0\.75rem; \}/);
     for (const f of ['src/components/gallery/GalleryPanel.tsx', 'src/components/gallery/GeneratedAssets.tsx']) expect(readFileSync(f, 'utf8')).toContain('rowHeightFor((expanded ? 10 : 7) - cols + (embedded ? 1 : 0))');
   });
-  it('the pill opens the Connected popover as before', () => {
+  it('the [⋮] menu opens Connected providers on Home', () => {
     const host = mount(true);
-    act(() => (host.querySelector('.topbar-pill') as HTMLButtonElement).click());
-    expect(host.querySelector('.topbar-pill')?.getAttribute('aria-expanded')).toBe('true');
+    act(() => (host.querySelector('.topbar-more-btn') as HTMLButtonElement).click());
+    expect(host.querySelector('.topbar-more-btn')?.getAttribute('aria-expanded')).toBe('true');
+    const connItem = document.querySelector('.topbar-touch-menu [role="menuitem"]') as HTMLButtonElement;
+    act(() => connItem.click());
+    expect(document.querySelector('.provider-connections-popover')).not.toBeNull();
   });
-  it('outside Home the right side is one row of icons: Connected (dot pill), session info, Generations, session actions, Settings, the Studio board', () => {
+  it('outside Home the right side keeps only [⋮] status/session menu, Studio board, and end slot', () => {
     setUi({ workspace: 'chat' });
     const host = mount(false);
     expect(host.querySelector('.ws-tag')).toBeNull();
     expect(host.querySelector('[aria-label="Switch session"]')).not.toBeNull();
-    expect(host.querySelector('.topbar-pill')?.textContent).toBe('Connected');
-    const icons = [...host.querySelectorAll('.topbar-right > .icon-btn')].map((b) => b.getAttribute('aria-label'));
-    expect(icons.slice(0, 4)).toEqual(['Session info', 'Generations', 'Session actions', 'Settings']);
+    expect(host.querySelector('.topbar-right > .topbar-more-btn')).not.toBeNull();
     expect(host.querySelector('.topbar-right > .studio-reopen-btn')).not.toBeNull();
+    expect(host.querySelector('.topbar-right > #workspace-actions-end')).not.toBeNull();
     expect(host.querySelector('[aria-label="New session"]')).toBeNull();
+    act(() => (host.querySelector('.topbar-more-btn') as HTMLButtonElement).click());
+    const menuItems = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].map((el) => el.textContent);
+    expect(menuItems.some((t) => t?.includes('Session info & spending'))).toBe(true);
+    expect(menuItems.some((t) => t?.includes('Generations'))).toBe(true);
+    expect(menuItems).toContain('Rename');
+    expect(menuItems).toContain('Delete');
   });
-  it('outside Home a Home button sits before the session and opens Home', () => {
+  it('outside Home the duplicate Home icon is omitted from the top bar (Home lives in the left sidebar)', () => {
     setUi({ workspace: 'designer' });
     const host = mount(false);
-    const btn = host.querySelector('.topbar-home') as HTMLButtonElement;
-    expect(btn.getAttribute('aria-label')).toBe('Home');
-    expect(btn.getAttribute('title')).toBe('Home');
+    expect(host.querySelector('.topbar-home')).toBeNull();
     expect(host.querySelector('.ws-tag')).toBeNull();
-    expect(btn.compareDocumentPosition(host.querySelector('[aria-label="Switch session"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    act(() => btn.click());
-    expect(useStore.getState().ui.home).toBe(true);
+    expect(host.querySelector('[aria-label="Switch session"]')).not.toBeNull();
   });
   it('on Home the Home button is absent', () => {
     const host = mount(true);

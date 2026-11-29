@@ -6,8 +6,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { ArrowUpFromLine, Library, Maximize, Minus, PanelRight, Plus, Redo2, Undo2 } from '../ui/icons';
-import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
+import { Maximize, Minus, PanelRight, Plus, Redo2, Undo2 } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
@@ -19,12 +18,13 @@ import { BrandSyncNotice } from './BrandSyncNotice';
 import { designerClipboard } from './designerClipboard';
 import { IMPORT_ACCEPT, importDesignFiles } from './designerFile';
 import { TopbarActions } from '../shell/TopBar';
-import { Button, IconButton, MenuItem } from '../ui/primitives';
+import { SaveIndicator } from '../shell/SaveIndicator';
+import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
-import { KIT_META, NewKitItems, useNewKit } from '../gallery/newKit';
+import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
-import { ColorSetupControl } from './ColorSetupControl';
+import { DocumentMenu } from './DocumentMenu';
 import { Stage } from './Stage';
 import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
@@ -35,10 +35,8 @@ export function DesignerWorkspace() {
   const session = useStore((s) => s.sessions[s.activeSessionId]);
   const visibleDocs = session.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio');
   const doc = visibleDocs.find((d) => d.id === session.activeDocId) ?? visibleDocs[0];
-  const presets = usePopover();
   const newKit = useNewKit(session.id, 'designer');
   const exportMenu = usePopover();
-  const saveConfirm = usePopover();
   const [zoom, setZoom] = useState(1);
   const [zoomDraft, setZoomDraft] = useState<string | null>(null);
   const [selectedCurve, setSelectedCurve] = useState<{ layerId: string; strokeId: string; handles: number[] } | null>(null);
@@ -74,9 +72,13 @@ export function DesignerWorkspace() {
   }, [doc, session.id]);
 
   const setExportOpen = exportMenu.setOpen;
+  const exportAnchorRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!doc || busy) return;
-    const open = () => setExportOpen(true);
+    const open = () => {
+      exportAnchorRef.current = document.querySelector<HTMLElement>('.topbar-more-btn');
+      setExportOpen(true);
+    };
     window.addEventListener('ogs:designer-export', open);
     return () => window.removeEventListener('ogs:designer-export', open);
   }, [doc?.id, busy, setExportOpen]);
@@ -91,41 +93,30 @@ export function DesignerWorkspace() {
 
   return <div className="designer">
     <input ref={importRef} type="file" accept={IMPORT_ACCEPT} multiple hidden onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void importFiles(files); }} />
-    {/* Beside the title: new document and undo/redo, one group. Right: Save to Library and the panel, then Export. Import (the
-        prompt box's +), Transform (Edit) and Canvas size (toolbox) live where they are used. */}
+    {/* Left (ultra-clean): Document ▾ (New, Save, Library, Page/Background, Color/Proof, Guides), Undo/Redo, silent SaveIndicator.
+        Right (output): SelectionChip + Export. Far right: right panel toggle. */}
     <TopbarActions side="start">
-      <span className="topbar-group" role="toolbar" aria-label="Document history">
-        <IconButton ref={presets.ref} className="designer-new-document" icon={Plus} label="New document" size="sm" onClick={presets.toggle} />
-        {doc && <>
-          <span className="topbar-sep" aria-hidden />
+      <span className="topbar-slash" aria-hidden="true">/</span>
+      <DocumentMenu sessionId={session.id} doc={doc} busy={busy} setBusy={setBusy} />
+      {doc && (
+        <span className="topbar-history" role="toolbar" aria-label="Document history">
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(session.id, doc.id)} />
           <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(session.id, doc.id)} />
-        </>}
-      </span>
-      <Popover open={presets.open} anchor={presets.ref} onClose={presets.close} label="Document presets">
-        <DocBackgroundChoice />
-        {DOC_PRESETS.map((p) => <MenuItem key={p.id} label={<span className="preset-menu-label"><span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>{p.label}</span>} detail={`${p.width} × ${p.height}`} onClick={() => { newBlankDoc(session.id, p); presets.close(); }} />)}
-        <NewKitItems sessionId={session.id} space="designer" onDone={presets.close} />
-      </Popover>
+        </span>
+      )}
+      {doc && <SaveIndicator />}
       {doc && trimmed > 0 && <span className="muted" title="Older undo steps were dropped to keep the history within its memory limit" style={{ fontSize: 'var(--fs-xs)', alignSelf: 'center' }}>History trimmed</span>}
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
-      {doc && <ColorSetupControl sessionId={session.id} doc={doc} />}
-      {doc && <>
-        <span className="topbar-group" role="toolbar" aria-label="Document">
-          <IconButton ref={saveConfirm.ref} icon={Library} label="Save to Library" size="sm" disabled={busy} active={saveConfirm.open} onClick={saveConfirm.toggle} />
-          <span className="topbar-sep" aria-hidden />
-          <IconButton icon={PanelRight} label="Show or hide right panel" size="sm" onClick={() => window.dispatchEvent(new Event('ogs:layers-toggle'))} />
-        </span>
-        <Popover open={saveConfirm.open} anchor={saveConfirm.ref} onClose={saveConfirm.close} width={300} label="Save to Library">
-          <SaveDesignToLibrary key={doc.id} space="designer" sessionId={session.id} doc={doc} busy={busy} setBusy={setBusy} onDone={saveConfirm.close} onCancel={saveConfirm.close} />
-        </Popover>
-        <Button ref={exportMenu.ref} className="topbar-export" variant="primary" icon={ArrowUpFromLine} size="sm" disabled={busy} aria-haspopup="dialog" aria-expanded={exportMenu.open} onClick={exportMenu.toggle}>Export</Button>
-        <Popover open={exportMenu.open} anchor={exportMenu.ref} onClose={exportMenu.close} width={350} label="Export design">
+      {doc && (
+        <Popover open={exportMenu.open} anchor={exportAnchorRef} onClose={exportMenu.close} width={350} label="Export design">
           <ExportPanel key={doc.id} sessionId={session.id} doc={doc} />
         </Popover>
-      </>}
+      )}
+    </TopbarActions>
+    <TopbarActions side="end">
+      {doc && <IconButton icon={PanelRight} className="topbar-panel-toggle" label="Show or hide right panel" size="sm" onClick={() => window.dispatchEvent(new Event('ogs:layers-toggle'))} />}
     </TopbarActions>
     <ImportFromChat
       sessionId={session.id}

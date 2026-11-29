@@ -130,7 +130,9 @@
 .color-fields input.color-num::-webkit-outer-spin-button,
 .color-fields input.color-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .popover.export-menu-pop { scrollbar-width: thin; }
+.color-pill { height: var(--control-h) !important; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; border: 1px solid var(--border); border-radius: var(--r-s); }
 .color-pill-proof { border-color: var(--accent) !important; color: var(--accent) !important; }
+.color-pill-gamut-dot { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: #e838a8; flex-shrink: 0; }
 .color-pop-body { padding: 0.375rem 0.625rem 0.625rem; }
 .color-pop-section { display: flex; flex-direction: column; gap: 0.625rem; }
 .color-pop-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: var(--fs-xs); }

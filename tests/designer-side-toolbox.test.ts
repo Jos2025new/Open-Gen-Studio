@@ -127,15 +127,19 @@ it('side toolbox, one popup at a time: another popup closes the tool\'s; a famil
   expect(sources).toMatch(/if \(space === 'designer'\) \{\s*announceSidePopup\('corner'\)/);
 });
 
-it('top bar: new document and undo/redo beside the title, Save to Library and the panel in one group, Export the one primary button', () => {
+it('top bar: Document menu and undo/redo beside the title, Export in control center, panel toggle at the far end', () => {
   const ws = readFileSync('src/components/designer/DesignerWorkspace.tsx', 'utf8');
-  expect(ws).toMatch(/<TopbarActions side="start">\s*<span className="topbar-group" role="toolbar" aria-label="Document history">\s*<IconButton [^>]*label="New document"[\s\S]*?label="Undo"[\s\S]*?label="Redo"/);
-  expect(ws).toMatch(/aria-label="Document">\s*<IconButton [^>]*label="Save to Library"[^\n]*\/>\s*<span className="topbar-sep" aria-hidden \/>\s*<IconButton [^>]*label="Show or hide right panel"/);
-  // Import (the prompt box's +), Transform (Edit) and Canvas size (toolbox) are not repeated in the top bar.
-  expect(ws).not.toMatch(/label="Import image"|<EditOps |<CanvasSize /);
+  const docMenu = readFileSync('src/components/designer/DocumentMenu.tsx', 'utf8');
+  const hub = readFileSync('src/components/shell/TopBarHub.tsx', 'utf8');
+  expect(ws).toMatch(/<TopbarActions side="start">[\s\S]*?<DocumentMenu [\s\S]*?aria-label="Document history"[\s\S]*?label="Undo"[\s\S]*?label="Redo"/);
+  expect(docMenu).toMatch(/New document…/);
+  expect(docMenu).toMatch(/Save to Library…/);
+  expect(ws).toMatch(/<TopbarActions side="end">\s*\{doc && <IconButton [^>]*label="Show or hide right panel"/);
+  // Import (the prompt box's +) and Transform (Edit) are not repeated in the top bar.
+  expect(ws).not.toMatch(/label="Import image"|<EditOps /);
   expect(readFileSync('src/components/composer/ComposerOptions.tsx', 'utf8')).toContain('Upload image to {canvasName}');
   expect(readFileSync('src/components/designer/ToolDock.tsx', 'utf8')).toContain("selectedVariant.action === 'size' && <div className=\"tool-dock-actions\"><CanvasSize");
-  expect(ws).toMatch(/className="topbar-export" variant="primary"/);
+  expect(hub).toMatch(/ogs:designer-export/);
   expect(readFileSync('src/components/shell/TopBar.tsx', 'utf8')).toMatch(/<\/>\}\s*\{\/\*[^*]*\*\/\}\s*<div id="workspace-actions-start" className="topbar-slot topbar-slot-start" \/>/);
 });
 

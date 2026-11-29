@@ -20,6 +20,12 @@ const SHORT_PRECISION: Record<ColorPrecision, string> = {
   '32-bit-float': '32-bit',
 };
 
+const PILL_PRECISION: Record<ColorPrecision, string> = {
+  '8-bit': '8b',
+  '16-bit': '16b',
+  '32-bit-float': '32b',
+};
+
 const INTENT_OPTIONS: Array<{ value: RenderingIntent; label: string }> = [
   { value: 'perceptual', label: 'Perceptual' },
   { value: 'relative-colorimetric', label: 'Relative colorimetric' },
@@ -33,15 +39,14 @@ const MISSING_POLICY_OPTIONS: Array<{ value: MissingProfilePolicy; label: string
   { value: 'ask', label: 'Ask on import' },
 ];
 
-function shortProfileLabel(name: string): string {
+export function shortProfileLabel(name: string): string {
   if (name.startsWith('sRGB')) return 'sRGB';
   if (name.startsWith('Adobe RGB')) return 'Adobe RGB';
   if (name.startsWith('ISO Coated')) return 'FOGRA39';
   return name.length > 16 ? `${name.slice(0, 15)}…` : name;
 }
 
-export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
-  const pop = usePopover();
+export function ColorSetupPanel({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const color = resolveDocColor(doc);
   const { view: proof } = useProofView(doc.id);
@@ -55,11 +60,6 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
   const [tab, setTab] = useState<'document' | 'proof'>('document');
   const [targetProfile, setTargetProfile] = useState<ProfileId>(color.workingProfile);
   const [busy, setBusy] = useState(false);
-
-  const openPopover = () => {
-    setTargetProfile(color.workingProfile);
-    pop.toggle();
-  };
 
   const runProfileAction = async (mode: 'assign' | 'convert') => {
     setBusy(true);
@@ -90,44 +90,22 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
   };
 
   const proofActive = proof.enabled || proof.gamutWarning;
-  const proofBadge = proof.enabled && proof.gamutWarning
-    ? 'Proof + Gamut'
-    : proof.enabled
-      ? 'Proof'
-      : proof.gamutWarning
-        ? 'Gamut'
-        : null;
-  const baseLabel = `${shortProfileLabel(working?.name ?? color.workingProfile)} · ${SHORT_PRECISION[color.precision]}`;
-  const pillLabel = proofBadge ? `${baseLabel} · ${proofBadge}` : baseLabel;
   const sourceLabel = color.sourceProfileName ?? source?.name ?? 'Untagged';
   const profileChanged = targetProfile !== color.workingProfile;
 
-  return <>
-    <input
-      ref={fileRef}
-      type="file"
-      accept=".icc,.icm,application/vnd.iccprofile"
-      hidden
-      onChange={(e) => {
-        const file = e.currentTarget.files?.[0];
-        e.currentTarget.value = '';
-        void importProfile(file);
-      }}
-    />
-    <Button
-      ref={pop.ref}
-      size="sm"
-      variant="ghost"
-      className={proofActive ? 'color-pill-proof' : undefined}
-      icon={proofActive ? Eye : Palette}
-      aria-haspopup="dialog"
-      aria-expanded={pop.open}
-      aria-label={`Color setup · ${pillLabel}`}
-      onClick={openPopover}
-    >
-      {pillLabel}
-    </Button>
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={340} label="Document color setup">
+  return (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".icc,.icm,application/vnd.iccprofile"
+        hidden
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          void importProfile(file);
+        }}
+      />
       <PopoverHeader
         title="Color"
         sub={`${working?.name ?? 'sRGB'} · ${SHORT_PRECISION[color.precision]}`}
@@ -243,6 +221,47 @@ export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: 
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+export function ColorSetupControl({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const pop = usePopover();
+  const color = resolveDocColor(doc);
+  const { view: proof } = useProofView(doc.id);
+  const working = profileSummaryOf(color.workingProfile, color.profileDeps);
+
+  const proofActive = proof.enabled || proof.gamutWarning;
+  const proofBadge = proof.enabled && proof.gamutWarning
+    ? 'Proof + Gamut'
+    : proof.enabled
+      ? 'Proof'
+      : proof.gamutWarning
+        ? 'Gamut'
+        : null;
+  const shortProfile = shortProfileLabel(working?.name ?? color.workingProfile);
+  const baseLabel = `${shortProfile} · ${SHORT_PRECISION[color.precision]}`;
+  const pillLabel = `${shortProfile}·${PILL_PRECISION[color.precision]}`;
+  const fullLabel = proofBadge ? `${baseLabel} · ${proofBadge}` : baseLabel;
+
+  return <>
+    <Button
+      ref={pop.ref}
+      size="sm"
+      variant="ghost"
+      className={proofActive ? 'color-pill color-pill-proof' : 'color-pill'}
+      icon={proofActive ? Eye : Palette}
+      aria-haspopup="dialog"
+      aria-expanded={pop.open}
+      aria-label={`Color setup · ${fullLabel}`}
+      title={`Color setup · ${fullLabel}`}
+      onClick={pop.toggle}
+    >
+      <span>{pillLabel}</span>
+      {proof.gamutWarning && <span className="color-pill-gamut-dot" aria-hidden="true" />}
+    </Button>
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={340} label="Document color setup">
+      <ColorSetupPanel key={doc.id} sessionId={sessionId} doc={doc} />
     </Popover>
   </>;
 }
