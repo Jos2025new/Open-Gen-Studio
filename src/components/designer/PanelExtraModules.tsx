@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { Sparkles } from '../ui/icons';
+import type { DesignDoc, Layer, OpId } from '../../engine/types';
+import type { RelativeTo } from '../../engine/design/transform';
+import { activeLayer } from '../../engine/design/doc';
+import { setActiveLayer } from '../../engine/design/actions';
+import { OPS } from '../../engine/ops';
+import { useStore } from '../../store/store';
+import { MenuItem } from '../ui/primitives';
+import { OpForm } from '../assets/OpForm';
+import { CanvasSize } from './CanvasSize';
+import { LayerGeometry } from './LayerGeometry';
+import { FxEditor, FxMenu, fxIcon } from './FxPanel';
+import { EditOps, ToolSettings } from './ToolSettings';
+
+export function ToolModule({
+  sessionId,
+  doc,
+  selectedCurve,
+}: {
+  sessionId: string;
+  doc: DesignDoc;
+  selectedCurve: { layerId: string; strokeId: string } | null;
+}) {
+  const tool = useStore((s) => s.ui.tool);
+  const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({
+    relativeTo: null,
+    alignAsGroup: false,
+  });
+
+  return (
+    <section className={`sidebar-tool-settings settings-${tool}`} aria-label="Active tool settings">
+      {tool === 'move' && (
+        <section id="designer-align-panel" className="sidebar-align-settings" aria-label="Align settings">
+          <h3>Align</h3>
+          <EditOps
+            sessionId={sessionId}
+            doc={doc}
+            panelOnly
+            alignPanel={{
+              ...alignPrefs,
+              setRelativeTo: (relativeTo) => setAlignPrefs((v) => ({ ...v, relativeTo })),
+              setAlignAsGroup: (alignAsGroup) => setAlignPrefs((v) => ({ ...v, alignAsGroup })),
+            }}
+          />
+        </section>
+      )}
+      {tool === 'hand' ? (
+        <p className="field-hint">Pan has no additional settings.</p>
+      ) : (
+        <ToolSettings sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
+      )}
+    </section>
+  );
+}
+
+export function TransformModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const layer = activeLayer(doc);
+  return (
+    <div className="panel-extra-stack">
+      {layer && layer.type !== 'fx' && (
+        <details className="layer-details" open>
+          <summary>Layer transform · {layer.name}</summary>
+          <fieldset className="layer-properties form-stack" disabled={layer.locked}>
+            <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
+          </fieldset>
+        </details>
+      )}
+      <details className="layer-details" open>
+        <summary>Page &amp; crop</summary>
+        <div className="panel-extra-pad">
+          <CanvasSize sessionId={sessionId} doc={doc} inline />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const layer = activeLayer(doc);
+  const [op, setOp] = useState<OpId | null>(null);
+  const imageOps = Object.values(OPS).filter((o) => o.input === 'image' && o.output === 'image' && o.id !== 'fx');
+
+  if (!layer || layer.type !== 'raster') {
+    return (
+      <div className="panel-extra-pad">
+        <p className="empty-block">Select a raster image layer to run AI operations (relight, upscale, remove background…).</p>
+      </div>
+    );
+  }
+  if (layer.locked) {
+    return (
+      <div className="panel-extra-pad">
+        <p className="empty-block">Unlock &ldquo;{layer.name}&rdquo; to run AI operations.</p>
+      </div>
+    );
+  }
+  if (op) {
+    return (
+      <div className="panel-extra-pad">
+        <OpForm
+          key={`${layer.id}:${op}`}
+          op={op}
+          target={{ kind: 'layer', sessionId, docId: doc.id, layerId: layer.id }}
+          onClose={() => setOp(null)}
+          onBack={() => setOp(null)}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="panel-ai-list">
+      <p className="muted panel-ai-caption">Target: <strong>{layer.name}</strong> · result lands on a new layer</p>
+      <div className="menu" role="menu">
+        {imageOps.map((o) => (
+          <MenuItem key={o.id} icon={Sparkles} label={o.label} detail={o.description} onClick={() => setOp(o.id)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const layer = activeLayer(doc);
+  const fxLayers = doc.layers.filter((l): l is Extract<Layer, { type: 'fx' }> => l.type === 'fx');
+  const activeFx = layer?.type === 'fx' ? layer : fxLayers[fxLayers.length - 1] ?? null;
+
+  return (
+    <div className="panel-extra-stack">
+      <div className="panel-fx-head">
+        <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Add non-destructive FX</span>
+        <FxMenu sessionId={sessionId} doc={doc} layer={layer} />
+      </div>
+      {fxLayers.length > 0 && (
+        <div className="panel-fx-chips" role="list" aria-label="FX layers in document">
+          {fxLayers.map((fx) => {
+            const Icon = fxIcon(fx.group);
+            const selected = activeFx?.id === fx.id;
+            return (
+              <button
+                key={fx.id}
+                type="button"
+                className={`panel-fx-chip${selected ? ' is-active' : ''}`}
+                onClick={() => setActiveLayer(sessionId, doc.id, fx.id)}
+              >
+                <Icon size={12} />
+                <span>{fx.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {activeFx ? (
+        <div className="panel-extra-pad">
+          <FxEditor key={activeFx.id} sessionId={sessionId} doc={doc} layer={activeFx} />
+        </div>
+      ) : (
+        <p className="empty-block">No FX layers yet. Use the sparkles button above to add blur, color grade, glow, or halftone.</p>
+      )}
+    </div>
+  );
+}

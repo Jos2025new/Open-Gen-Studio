@@ -49,12 +49,14 @@ it('pinned, the panel is the same floating card and takes no room from the stage
 
 it('the right panel uses it with no empty strip: unpinned takes no width, peeks beside the bar in its pinned width, the header pin toggles', () => {
   const panel = readFileSync('src/components/designer/LayersPanel.tsx', 'utf8');
+  const rail = readFileSync('src/components/designer/PanelRail.tsx', 'utf8');
   expect(panel).toMatch(/const peek = usePanelPeek\(collapsed\);/);
-  expect(panel).toMatch(/const handle = collapsed && <PanelPeekHandle warn=\{!!pendingPaintLayer\} tab=\{peek\.on \? tab : null\} onTab=\{\(id, pin\) => \{ setTab\(id\); if \(pin\) setCollapsed\(false\); \}\} show=\{peek\.show\} hide=\{peek\.hide\} \/>;\s*if \(collapsed && !peek\.on\) return handle;/);
-  expect(panel).toMatch(/return <>\{handle\}<aside className=\{`layers-panel/);
+  expect(panel).toMatch(/const handle = collapsed && \(\s*<PanelPeekHandle[\s\S]*?\/>\s*\);/);
+  expect(panel).toMatch(/if \(collapsed && !peek\.on\) return <>\{handle\}\{floatingDialogs\}<\/>;/);
+  expect(panel).toMatch(/className=\{`layers-panel modular-panel/);
   expect(panel).toMatch(/root\.setProperty\('--layers-w', collapsed \? '0px' : `\$\{width\}px`\);\s*root\.setProperty\('--layers-peek-w', `\$\{width\}px`\);/);
-  expect(panel).toMatch(/\$\{peek\.on \? ' is-peek' : ''\}`\} aria-label="Layers" \{\.\.\.peek\.panelProps\}>/);
-  expect(panel).toMatch(/label=\{collapsed \? 'Pin layers panel' : 'Collapse layers panel'\} size="sm" onClick=\{\(\) => setCollapsed\(!collapsed\)\}/);
+  expect(panel).toMatch(/\$\{peek\.on \? ' is-peek' : ''\}[^`]*`\}/);
+  expect(rail).toMatch(/label=\{collapsed \? 'Pin layers panel' : 'Collapse layers panel'\}/);
   expect(panel).not.toContain('is-collapsed');
   expect(readFileSync('src/styles/layers-peek.css', 'utf8')).toMatch(/\.layers-panel\.is-peek \{ position: absolute; z-index: 30; top: 0\.75rem; right: calc\(0\.75rem \+ var\(--control-h\) \+ 2 \* var\(--toolbar-padding\) \+ 0\.125rem \+ var\(--canvas-pop-gap\)\);[^}]*width: var\(--layers-peek-w, 16\.25rem\);/);
 });

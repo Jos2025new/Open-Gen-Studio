@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  hasCameraTransform,
+  normalizeAngle,
+  screenToDocument,
+  unprojectViewportDelta,
+  unprojectViewportPoint,
+  zoomAt,
+  type View,
+} from '../src/engine/design/viewCoordinates';
+import {
+  DEFAULT_PANEL_LAYOUT,
+  bringFloatingToFront,
+  dockAllModules,
+  dockModule,
+  dockedOpenModules,
+  ensureModuleOpen,
+  floatModule,
+  floatingOpenModules,
+  normalizePanelLayout,
+  reorderDockedModule,
+  setModuleHeight,
+  toggleModule,
+  toggleModuleCollapse,
+  toggleRailSide,
+  updateFloatingRect,
+} from '../src/components/designer/panelModules';
+import { publishStageView, subscribeStageCommands, type StageViewCommand } from '../src/components/designer/stageViewBus';
+import { NavigatorModule } from '../src/components/designer/NavigatorModule';
+import { PanelRail } from '../src/components/designer/PanelRail';
+import { DockedModuleCard, FloatingModuleDialog } from '../src/components/designer/PanelModuleCard';
+import type { DesignDoc } from '../src/engine/types';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('viewCoordinates camera transform (non-destructive flip & rotate)', () => {
+  const origin = { left: 100, top: 50, width: 800, height: 600 };
+
+  it('identity camera matches exact legacy screenToDocument & zoomAt', () => {
+    const view: View = { zoom: 2, x: 40, y: 20 };
+    expect(hasCameraTransform(view)).toBe(false);
+    const pt = screenToDocument({ x: 340, y: 170 }, view, origin);
+    expect(pt).toEqual({ x: 100, y: 50 });
+    const z = zoomAt(view, 400, 300, 1.5);
+    expect(z.zoom).toBeCloseTo(3);
+    expect(z.flipX).toBeUndefined();
+  });
+
+  it('flipX and flipY mirror pointer coordinates around viewport center', () => {
+    const view: View = { zoom: 1, x: 0, y: 0, flipX: true, flipY: false };
+    expect(hasCameraTransform(view)).toBe(true);
+    // Viewport center is (origin.left + 400, origin.top + 300) = (500, 350).
+    // A point 100px right of center in screen space maps to 100px left of center in local space (x = 300).
+    const local = unprojectViewportPoint({ x: 600, y: 350 }, origin, view);
+    expect(local.x).toBeCloseTo(300);
+    expect(local.y).toBeCloseTo(350 - 50);
+
+    const viewY: View = { zoom: 1, x: 0, y: 0, flipY: true };
+    const localY = unprojectViewportPoint({ x: 500, y: 450 }, origin, viewY);
+    expect(localY.x).toBeCloseTo(400);
+    expect(localY.y).toBeCloseTo(200);
+  });
+
+  it('90° rotation maps screen right delta to local up/down cleanly and preserves camera on zoomAt', () => {
+    expect(normalizeAngle(-15)).toBe(345);
+    expect(normalizeAngle(375)).toBe(15);
+    const view: View = { zoom: 2, x: 10, y: 20, rotate: 90, flipX: true };
+    const zoomed = zoomAt(view, 400, 300, 2);
+    expect(zoomed.rotate).toBe(90);
+    expect(zoomed.flipX).toBe(true);
+
+    // Visual rotate(90deg): screen (+10, 0) corresponds to unrotated (0, -10) before flipX.
+    const dRot = unprojectViewportDelta(10, 0, { rotate: 90 });
+    expect(dRot.x).toBeCloseTo(0);
+    expect(dRot.y).toBeCloseTo(-10);
+  });
+});
+
+describe('panelModules layout state (docked stack, reorder, float & dock)', () => {
+  it('normalizes partial or corrupt storage without losing modules', () => {
+    const clean = normalizePanelLayout({ railSide: 'outer', openModules: ['layers', 'bogus' as never] });
+    expect(clean.railSide).toBe('outer');
+    expect(clean.openModules).toEqual(['layers']);
+    expect(clean.dockedOrder).toContain('navigator');
+    expect(clean.dockedOrder).toContain('fx');
+  });
+
+  it('defaults to sketch stack (navigator, layers, props) with inner Blender rail', () => {
+    expect(DEFAULT_PANEL_LAYOUT.railSide).toBe('inner');
+    expect(dockedOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual(['navigator', 'layers', 'props']);
+    expect(floatingOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual([]);
+  });
+
+  it('toggles, collapses, reorders, floats, clamps, and re-docks modules', () => {
+    let layout = toggleModule(DEFAULT_PANEL_LAYOUT, 'color');
+    expect(dockedOpenModules(layout)).toContain('color');
+
+    layout = toggleModuleCollapse(layout, 'navigator');
+    expect(layout.collapsedModules).toContain('navigator');
+
+    layout = reorderDockedModule(layout, 'color', 'navigator', 'before');
+    expect(dockedOpenModules(layout)[0]).toBe('color');
+
+    layout = floatModule(layout, 'color', { x: 9999, y: -50 }, { w: 1000, h: 700 });
+    expect(dockedOpenModules(layout)).not.toContain('color');
+    expect(floatingOpenModules(layout)).toEqual(['color']);
+    // Clamped inside viewport bounds
+    expect(layout.floating.color!.x).toBeLessThanOrEqual(1000 - layout.floating.color!.w);
+    expect(layout.floating.color!.y).toBeGreaterThanOrEqual(48);
+
+    layout = floatModule(layout, 'fx', { x: 200, y: 120 }, { w: 1000, h: 700 });
+    const zBefore = layout.floating.color!.z;
+    layout = bringFloatingToFront(layout, 'color');
+    expect(layout.floating.color!.z).toBeGreaterThan(zBefore);
+    expect(layout.floating.color!.z).toBeGreaterThan(layout.floating.fx!.z);
+
+    layout = updateFloatingRect(layout, 'color', { x: 120, y: 140, w: 320, h: 360 }, { w: 1000, h: 700 });
+    expect(layout.floating.color).toMatchObject({ x: 120, y: 140, w: 320, h: 360 });
+
+    layout = dockModule(layout, 'color');
+    expect(floatingOpenModules(layout)).toEqual(['fx']);
+    expect(dockedOpenModules(layout)).toContain('color');
+
+    layout = dockAllModules(layout);
+    expect(floatingOpenModules(layout)).toEqual([]);
+
+    layout = ensureModuleOpen(layout, 'ai');
+    expect(dockedOpenModules(layout)).toContain('ai');
+
+    layout = setModuleHeight(layout, 'layers', 320);
+    expect(layout.heights.layers).toBe(320);
+    layout = setModuleHeight(layout, 'layers', null);
+    expect(layout.heights.layers).toBeUndefined();
+
+    layout = toggleRailSide(layout);
+    expect(layout.railSide).toBe('outer');
+  });
+});
+
+describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DOM interactions', () => {
+  it('NavigatorModule dispatches flip, rotate, zoom, and reset commands to stageViewBus', () => {
+    const doc = { id: 'doc-1', name: 'Test', width: 800, height: 600, layers: [] } as unknown as DesignDoc;
+    publishStageView({ docId: 'doc-1', view: { zoom: 1, x: 0, y: 0 }, size: { w: 800, h: 600 } });
+    const cmds: StageViewCommand[] = [];
+    const unsub = subscribeStageCommands((c) => cmds.push(c));
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(createElement(NavigatorModule, { doc })));
+
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Flip view horizontally (non-destructive)"]')!.click());
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Rotate view 15° clockwise"]')!.click());
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!.click());
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Fit canvas"]')!.click());
+
+    expect(cmds).toEqual([
+      { kind: 'camera', patch: { flipX: true } },
+      { kind: 'camera', patch: { rotate: 15 } },
+      { kind: 'setZoom', zoom: 1.25 },
+      { kind: 'fit' },
+    ]);
+
+    unsub();
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it('PanelRail, DockedModuleCard and FloatingModuleDialog expose grip, float, dock, and rail-side controls', () => {
+    const onToggleModule = vi.fn();
+    const onFloat = vi.fn();
+    const onDock = vi.fn();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+
+    act(() => root.render(createElement('div', null,
+      createElement(PanelRail, {
+        layout: DEFAULT_PANEL_LAYOUT,
+        collapsed: false,
+        pendingPaintLayer: undefined,
+        onToggleModule,
+        onToggleCollapse: vi.fn(),
+        onToggleRailSide: vi.fn(),
+        onDockAll: vi.fn(),
+        onRestoreLayout: vi.fn(),
+      }),
+      createElement(DockedModuleCard, {
+        id: 'color',
+        collapsed: false,
+        isDragging: false,
+        dropEdge: null,
+        onToggleCollapse: vi.fn(),
+        onFloat,
+        onClose: vi.fn(),
+        onResizeHeight: vi.fn(),
+        onGripPointerDown: vi.fn(),
+        children: createElement('div', null, 'color-body'),
+      }),
+      createElement(FloatingModuleDialog, {
+        id: 'fx',
+        rect: { x: 100, y: 80, w: 280, h: 320, z: 12 },
+        onFocus: vi.fn(),
+        onMove: vi.fn(),
+        onResize: vi.fn(),
+        onDock,
+        onClose: vi.fn(),
+        onDockZoneHover: vi.fn(),
+        isOverDock: () => false,
+        children: createElement('div', null, 'fx-body'),
+      }),
+    )));
+
+    act(() => host.querySelector<HTMLButtonElement>('.panel-rail-btn[aria-label="Color"]')!.click());
+    expect(onToggleModule).toHaveBeenCalledWith('color');
+
+    expect(host.querySelector('.dock-module-grip')).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Float Color as dialog"]')!.click());
+    expect(onFloat).toHaveBeenCalledTimes(1);
+
+    expect(host.querySelector('.floating-module[data-floating-module="fx"]')).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Dock Effects (FX)"]')!.click());
+    expect(onDock).toHaveBeenCalledTimes(1);
+
+    act(() => root.unmount());
+    host.remove();
+  });
+});

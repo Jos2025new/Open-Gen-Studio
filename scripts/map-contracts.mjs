@@ -519,7 +519,7 @@ export default [
       ['src/engine/design/rasterLimit.ts', 'export const DEFAULT_PAINT_STROKE_LIMIT = 64;'],
       ['src/components/designer/tools/paint.tsx', 'prepareStagePaint(current, erase)'],
       ['src/components/designer/StagePaintCommit.ts', 'shouldFlattenRasterPaint({ ...layer, paintStrokes: nextStrokes }'],
-      ['src/components/designer/LayersPanel.tsx', '<RasterLimitControls sessionId={sessionId}'],
+      ['src/components/designer/LayersModule.tsx', '<RasterLimitControls sessionId={sessionId}'],
       ['docs/raster-limit.md', '64 trazos o 8192 segmentos.'],
       ['bench/engines/raster-limit-parity.ts', 'export async function runRasterLimitParity'],
       ['bench/engines/main.ts', "mode === 'limit' ? runRasterLimitParity()"],

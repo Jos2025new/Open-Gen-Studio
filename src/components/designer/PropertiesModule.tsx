@@ -1,0 +1,110 @@
+import { useState } from 'react';
+import type { DesignDoc, Layer, VectorShape } from '../../engine/types';
+import { activeLayer } from '../../engine/design/doc';
+import { patchLayer } from '../../engine/design/actions';
+import { paintOpacity, paintOpacityPatch } from '../../engine/design/shapeLook';
+import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
+import { pickedIn, useObjectSelection } from '../../engine/design/objectSelection';
+import { DevelopLayerFields } from './DevelopPanel';
+import { FxEditor } from './FxPanel';
+import { InlineColor, InlineSlider, InlineToggle } from './InlineControls';
+import { LayerGeometry } from './LayerGeometry';
+import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
+import { StrokeStyleFields } from './StrokeStyleFields';
+import { TextLayerFields, TokenModeField } from './TokenFields';
+
+export function PropertiesModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const layer = activeLayer(doc);
+  const objPick = useObjectSelection((st) => st.byDoc[doc.id]);
+  const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const patch = (value: Partial<Layer>) => {
+    if (layer && !layer.locked) patchLayer(sessionId, doc.id, layer.id, value);
+  };
+
+  if (!layer) return <p className="empty-block">Select a layer to see its properties.</p>;
+
+  return (
+    <div className="panel-props-module">
+      <TokenModeField sessionId={sessionId} doc={doc} />
+      <details className="layer-details" open={propertiesOpen} onToggle={(e) => setPropertiesOpen(e.currentTarget.open)}>
+        <summary>Layer properties</summary>
+        <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
+          {layer.type === 'fx' ? (
+            <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
+          ) : (
+            <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
+          )}
+          {layer.type === 'raster' && layer.develop && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} />}
+          {layer.type === 'raster' && layer.sourceAssetId && (
+            <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />
+          )}
+          {layer.type === 'text' && <TextLayerFields layer={layer} onChange={patch} />}
+          {layer.type === 'vector' && layer.strokes?.length ? (() => {
+            const pickedHere = layer.strokes.filter((st) => pickedIn(objPick, layer.id).includes(st.id));
+            const targets = pickedHere.length ? pickedHere : layer.strokes;
+            const ids = new Set(targets.map((st) => st.id));
+            return (
+              <>
+                <p className="muted">
+                  {pickedHere.length
+                    ? `Styling ${pickedHere.length} picked stroke${pickedHere.length === 1 ? '' : 's'} of ${layer.strokes.length}.`
+                    : `No stroke picked: changes apply to all ${layer.strokes.length} strokes. Pick one with Edit (click; Ctrl-click for more) to style it alone.`}
+                </p>
+                <StrokeStyleFields
+                  value={targets[targets.length - 1]}
+                  onChange={(p) => patch({ strokes: layer.strokes!.map((st) => (ids.has(st.id) ? { ...st, ...p } : st)) })}
+                />
+              </>
+            );
+          })() : null}
+          {layer.type === 'vector' && (layer.shapes.length > 0 || !layer.strokes?.length) && (() => {
+            const pickedShapes = layer.shapes.filter((s) => pickedIn(objPick, layer.id).includes(s.id));
+            const set = (id: string, p: Partial<VectorShape>) =>
+              patch({ shapes: layer.shapes.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+            return (
+              <>
+                <p className="muted">
+                  {pickedShapes.length
+                    ? `Picked shape ${pickedShapes.length === 1 ? '' : `(${pickedShapes.length}) `}of ${layer.shapes.length}.`
+                    : `${layer.shapes.length} shapes · draw on the canvas to add more.`}
+                </p>
+                {(pickedShapes.length ? pickedShapes : layer.shapes).map((s) => (
+                  <div className="shape-properties" key={s.id}>
+                    <strong>{s.type} {layer.shapes.indexOf(s) + 1}</strong>
+                    <InlineColor
+                      label="Fill"
+                      value={s.fill ?? '#d4f25a'}
+                      token={tokenOf(s, 'fill')}
+                      showValue
+                      onChange={(c, t, p) => set(s.id, tokenPatch('fill', c, t, p))}
+                      alpha={{ value: paintOpacity(s, 'fill'), onChange: (o) => set(s.id, paintOpacityPatch('fill', o)) }}
+                    />
+                    <InlineColor
+                      label="Stroke"
+                      value={s.stroke ?? '#ffffff'}
+                      token={tokenOf(s, 'stroke')}
+                      showValue
+                      onChange={(c, t, p) => set(s.id, tokenPatch('stroke', c, t, p))}
+                      alpha={{ value: paintOpacity(s, 'stroke'), onChange: (o) => set(s.id, paintOpacityPatch('stroke', o)) }}
+                    />
+                    <InlineSlider
+                      label="Stroke width"
+                      unit="px"
+                      min={0}
+                      max={40}
+                      allowManualOverflow
+                      value={s.strokeWidth}
+                      onChange={(strokeWidth) => set(s.id, { strokeWidth })}
+                    />
+                    <ShapeSizeFields sessionId={sessionId} docId={doc.id} layerId={layer.id} shape={s} />
+                    <ShapeLookFields value={s} corners={s.type === 'rect'} smoothing blur onChange={(p) => set(s.id, p)} />
+                  </div>
+                ))}
+              </>
+            );
+          })()}
+        </fieldset>
+      </details>
+    </div>
+  );
+}

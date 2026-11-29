@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { zoomAt, type View } from '../../engine/design/viewCoordinates';
+import { unprojectViewportDelta, unprojectViewportPoint, zoomAt, type View } from '../../engine/design/viewCoordinates';
 
 /*
  * Ctrl+wheel zoom that stops at the usual levels (25, 50, 100, 150, 200 %). Single-unit wheel jitter does nothing; a
@@ -71,12 +71,16 @@ export function stageWheel(setView: Dispatch<SetStateAction<View>>) {
   let latest: View = { zoom: 1, x: 0, y: 0 };
   return {
     sync(view: View) { latest = view; },
-    wheel(e: WheelLike, rect: { left: number; top: number }) {
+    wheel(e: WheelLike, rect: { left: number; top: number; width?: number; height?: number }) {
       if (e.ctrlKey || e.metaKey) {
-        latest = zoomBy(latest, e.clientX - rect.left, e.clientY - rect.top, e.deltaY, e.timeStamp);
+        const local = unprojectViewportPoint({ x: e.clientX, y: e.clientY }, rect, latest);
+        latest = zoomBy(latest, local.x, local.y, e.deltaY, e.timeStamp);
         setView(latest);
       } else {
-        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+        setView((v) => {
+          const d = unprojectViewportDelta(-e.deltaX, -e.deltaY, v);
+          return { ...v, x: v.x + d.x, y: v.y + d.y };
+        });
       }
     },
   };

@@ -3,7 +3,7 @@ import { cursorIndicator, hasCursorPreview, type BendCursor, type CursorTools } 
 import { screenToDocument, type Point, type View } from './viewCoordinates';
 
 /** No animation loop: view changes project the last screen pointer again. */
-export function useCursorPreview(view: View, canvas: RefObject<HTMLCanvasElement | null>, options: CursorTools, bend: BendCursor | null) {
+export function useCursorPreview(view: View, canvas: RefObject<HTMLElement | null>, options: CursorTools, bend: BendCursor | null) {
   const [screen, setScreen] = useState<Point | null>(null);
   const [alt, setAlt] = useState(false);
   const [shift, setShift] = useState(false);

@@ -23,7 +23,8 @@ import { layerObjects, objectsBox } from '../../engine/design/objectOps';
 import { useSelectionVersion } from '../../engine/design/pixelSelection';
 import { useSelectSession } from './StageSelect';
 import { useModifierKeys } from './useModifierKeys';
-import { screenToDocument, zoomAt, type View } from '../../engine/design/viewCoordinates';
+import { MAX_ZOOM, normalizeAngle, screenToDocument, zoomAt, type View } from '../../engine/design/viewCoordinates';
+import { publishStageView, subscribeStageCommands } from './stageViewBus';
 import { useCursorPreview } from '../../engine/design/useCursorPreview';
 import { usePanRequest } from './usePanRequest';
 import type { Drag } from './tools/types';
@@ -101,7 +102,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   const fitted = useRef<string | null>(null);
 
   const active = activeLayer(doc);
-  const cursor = useCursorPreview(view, canvasRef, { tool, brushSize: brush.size, lineartSize: lineart.size, lineartMode, influence, active, curveSelected: Boolean(selectedCurve) }, drag.current?.kind === 'bend' ? drag.current : null);
+  const cursor = useCursorPreview(view, wrapRef, { tool, brushSize: brush.size, lineartSize: lineart.size, lineartMode, influence, active, curveSelected: Boolean(selectedCurve) }, drag.current?.kind === 'bend' ? drag.current : null);
 
   /** What the transform handles act on: the picked objects (Objects mode; an image or text is its own object) or
       picked layers (Layer mode). Locked, hidden and FX (no geometry) layers are out. */
@@ -177,8 +178,37 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     window.dispatchEvent(new CustomEvent('ogs:designer-view', { detail: view.zoom }));
   }, [view.zoom]);
 
+  useEffect(() => {
+    publishStageView({ docId: doc.id, view, size });
+  }, [doc.id, view, size]);
+
+  useEffect(() => subscribeStageCommands((cmd) => {
+    if (cmd.kind === 'fit') { fit(); return; }
+    if (cmd.kind === 'resetCamera') {
+      setView((v) => ({ ...v, flipX: false, flipY: false, rotate: 0 }));
+      return;
+    }
+    if (cmd.kind === 'camera') {
+      setView((v) => ({
+        ...v,
+        flipX: cmd.patch.flipX ?? v.flipX,
+        flipY: cmd.patch.flipY ?? v.flipY,
+        rotate: cmd.patch.rotate != null ? normalizeAngle(cmd.patch.rotate) : v.rotate,
+      }));
+      return;
+    }
+    if (cmd.kind === 'setZoom') {
+      const target = Math.min(MAX_ZOOM, Math.max(0.05, cmd.zoom));
+      setView((v) => zoomAt(v, size.w / 2, size.h / 2, target / v.zoom));
+      return;
+    }
+    if (cmd.kind === 'centerOn') {
+      setView((v) => ({ ...v, x: size.w / 2 - cmd.x * v.zoom, y: size.h / 2 - cmd.y * v.zoom }));
+    }
+  }), [fit, size]);
+
   const toDoc = useCallback((clientX: number, clientY: number) => {
-    const r = canvasRef.current!.getBoundingClientRect();
+    const r = (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect();
     return screenToDocument({ x: clientX, y: clientY }, view, r);
   }, [view]);
 

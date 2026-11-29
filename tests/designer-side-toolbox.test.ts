@@ -75,7 +75,7 @@ it('upright, the popups are vertical too: variants in a column, the chevron poin
 it('the tool help sits in the right panel and its handle; neither the bar nor the toolbox carries it', () => {
   expect(readFileSync('src/components/designer/ToolDock.tsx', 'utf8')).not.toContain('{place}');
   expect(readFileSync('src/components/designer/LayersPeek.tsx', 'utf8')).toContain('<ViewToggles tipSide="right" />');
-  expect(readFileSync('src/components/designer/LayersPanel.tsx', 'utf8')).toContain('<ViewToggles />');
+  expect(readFileSync('src/components/designer/PanelRail.tsx', 'utf8')).toContain('<ViewToggles />');
   expect(readFileSync('src/components/designer/DesignerWorkspace.tsx', 'utf8')).not.toContain('<ViewToggles');
   expect(readFileSync('src/components/studio/EmbeddedDesignerBar.tsx', 'utf8')).not.toMatch(/<ToolDock[^>]* designer[ />]/);
 });

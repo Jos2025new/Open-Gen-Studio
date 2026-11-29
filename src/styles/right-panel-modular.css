@@ -1,0 +1,519 @@
+/* Modular right panel (rail + stackable/collapsible modules + floating dialogs) & Stage camera viewport. */
+
+.stage-viewport {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+
+/* Override legacy vertical-stack rules when modular-panel is active */
+.layers-panel.modular-panel {
+  display: flex;
+  flex-direction: row;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.layers-panel.modular-panel.rail-outer {
+  flex-direction: row-reverse;
+}
+
+.layers-panel.modular-panel.is-dock-target {
+  box-shadow: inset 0 0 0 2px var(--accent), var(--bar-shadow);
+}
+
+.layers-panel.modular-panel.is-undocking {
+  opacity: 0.92;
+}
+
+/* Vertical icon rail (Blender / sketch style) */
+.panel-rail {
+  flex: 0 0 2.375rem;
+  width: 2.375rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 0.25rem;
+  background: color-mix(in srgb, var(--surface-2) 72%, var(--surface));
+  border-right: 1px solid var(--border);
+  gap: 0.25rem;
+  user-select: none;
+}
+
+.layers-panel.modular-panel.rail-outer .panel-rail {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+
+.panel-rail-group,
+.panel-rail-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 100%;
+}
+
+.panel-rail-sep {
+  width: 1.25rem;
+  height: 1px;
+  margin: 0.2rem 0;
+  background: var(--border);
+}
+
+.panel-rail-btn {
+  position: relative;
+  width: 1.875rem;
+  height: 1.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.panel-rail-btn:hover {
+  background: var(--hover-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+}
+
+.panel-rail-btn.is-open {
+  background: var(--active-bg);
+  color: var(--active-text, var(--text));
+  box-shadow: inset 0 0 0 1px var(--active-line, var(--border));
+}
+
+.panel-rail-btn.is-open::before {
+  content: '';
+  position: absolute;
+  left: -0.25rem;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  width: 0.125rem;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.layers-panel.modular-panel.rail-outer .panel-rail-btn.is-open::before {
+  left: auto;
+  right: -0.25rem;
+}
+
+.panel-rail-float-dot {
+  position: absolute;
+  top: 0.1875rem;
+  right: 0.1875rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.panel-fx-glyph {
+  font-family: ui-serif, Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+/* Stack of docked modules */
+.modular-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.modular-stack-empty {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  font-size: var(--fs-xs);
+}
+
+/* Docked module card */
+.dock-module {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.dock-module[data-module="navigator"] {
+  flex: 0 0 auto;
+}
+
+.dock-module.is-folded {
+  flex: 0 0 auto !important;
+  height: auto !important;
+}
+
+.dock-module.is-dragging {
+  opacity: 0.55;
+}
+
+.dock-module.drop-before::before,
+.dock-module.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.125rem;
+  background: var(--accent);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.dock-module.drop-before::before { top: 0; }
+.dock-module.drop-after::after { bottom: 0; }
+
+.dock-module-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  height: 1.875rem;
+  padding: 0 0.25rem 0 0.375rem;
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  user-select: none;
+}
+
+.dock-module.is-folded .dock-module-head {
+  border-bottom: 0;
+}
+
+.dock-module-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 0.15rem 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dock-module-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-module-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.dock-module-grip {
+  width: 1.375rem;
+  height: 1.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.dock-module-grip:hover {
+  background: var(--hover-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+}
+
+.dock-module-grip:active {
+  cursor: grabbing;
+}
+
+.dock-module-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.dock-module-resizer {
+  flex: 0 0 0.3125rem;
+  height: 0.3125rem;
+  cursor: ns-resize;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.dock-module-resizer:hover {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Floating dialog */
+.floating-module {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  background: var(--bar-bg, var(--surface));
+  border: 1px solid var(--bar-line, var(--border));
+  border-radius: var(--toolbar-radius, 0.625rem);
+  box-shadow: var(--bar-shadow, 0 12px 32px rgba(0, 0, 0, 0.4));
+  overflow: hidden;
+  min-width: 13.75rem;
+  min-height: 10rem;
+}
+
+.floating-module-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.3rem 0 0.5rem;
+  background: color-mix(in srgb, var(--surface-2) 75%, var(--surface));
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.floating-module-head:active {
+  cursor: grabbing;
+}
+
+.floating-module-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.floating-module-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.floating-module-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.floating-module-resize::after {
+  content: '';
+  position: absolute;
+  right: 0.1875rem;
+  bottom: 0.1875rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-right: 2px solid var(--text-2);
+  border-bottom: 2px solid var(--text-2);
+  opacity: 0.55;
+}
+
+/* Navigator module */
+.nav-module {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.375rem 0.5rem 0.45rem;
+}
+
+.nav-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem;
+}
+
+.nav-preview-wrap {
+  position: relative;
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 85%, black);
+}
+
+.nav-preview-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 11 / 6;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.nav-camera-badge {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.08rem 0.4rem;
+  font-size: 0.6875rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.nav-zoom-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.nav-zoom-pct {
+  flex: 0 0 auto;
+  min-width: 2.75rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  padding: 0.12rem 0.25rem;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  text-align: right;
+  cursor: pointer;
+}
+
+.nav-zoom-pct:hover {
+  background: var(--hover-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+}
+
+/* Layers module inside dock/floating card */
+.layers-module-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.layers-module-wrap .layer-list {
+  flex: 1 1 auto;
+  min-height: 4.5rem;
+  overflow-y: auto;
+}
+
+.layers-picked-bar {
+  padding: 0.2rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Color, FX, AI & Transform modules */
+.panel-color-module {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.panel-color-pair-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.panel-props-module,
+.panel-extra-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-extra-pad {
+  padding: 0.5rem;
+}
+
+.panel-fx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-fx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-fx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.panel-fx-chip.is-active {
+  background: var(--active-bg);
+  color: var(--active-text, var(--text));
+  border-color: var(--active-line, var(--accent));
+}
+
+.panel-ai-list {
+  padding: 0.35rem 0.35rem 0.5rem;
+}
+
+.panel-ai-caption {
+  padding: 0.15rem 0.4rem 0.35rem;
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 540px) {
+  .layers-panel.modular-panel {
+    max-width: calc(100vw - 0.75rem);
+  }
+  .floating-module {
+    max-width: calc(100vw - 1rem);
+  }
+}

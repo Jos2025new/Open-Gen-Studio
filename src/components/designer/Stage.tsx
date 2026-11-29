@@ -1,3 +1,4 @@
+import { hasCameraTransform, normalizeAngle, unprojectViewportPoint } from '../../engine/design/viewCoordinates';
 import { canDragGuides } from './drawGuides';
 import { useEffect } from 'react';
 import type { Layer, TextLayer } from '../../engine/types';
@@ -79,8 +80,9 @@ export function Stage(props: StageProps) {
     if (trySample(state, current, p, e)) return;
     // Edit tool on a guide: drag it (back onto its ruler removes it).
     if (canDragGuides(tool, guidesShown, guidesLocked)) {
-      const r = canvasRef.current!.getBoundingClientRect();
-      const px = e.clientX - r.left, py = e.clientY - r.top;
+      const r = (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect();
+      const local = unprojectViewportPoint({ x: e.clientX, y: e.clientY }, r, view);
+      const px = local.x, py = local.y;
       for (const axis of ['x', 'y'] as const) {
         const index = (current.guides?.[axis] ?? []).findIndex((at) => Math.abs((axis === 'x' ? view.x + at * view.zoom - px : view.y + at * view.zoom - py)) <= 4);
         if (index >= 0) {
@@ -117,7 +119,7 @@ export function Stage(props: StageProps) {
     releaseGesture(state, d, e);
   };
 
-  const onWheel = (e: React.WheelEvent) => wheel.wheel(e, canvasRef.current!.getBoundingClientRect());
+  const onWheel = (e: React.WheelEvent) => wheel.wheel(e, (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect());
 
   // Native listener so preventDefault works (React wheel handlers are passive).
   useEffect(() => {
@@ -136,6 +138,11 @@ export function Stage(props: StageProps) {
     : spaceDown ? 'grab' : descriptor.cursor?.(blocked) ?? 'crosshair';
   const editingLayer = editingText ? (doc.layers.find((l) => l.id === editingText) as TextLayer | undefined) : undefined;
 
+  const cameraActive = hasCameraTransform(view);
+  const viewportStyle = cameraActive
+    ? { transform: `rotate(${normalizeAngle(view.rotate)}deg) scale(${view.flipX ? -1 : 1}, ${view.flipY ? -1 : 1})` }
+    : undefined;
+
   return (
     <div
       ref={wrapRef}
@@ -153,6 +160,7 @@ export function Stage(props: StageProps) {
         void placeAsset(sessionId, doc.id, assetId, doc.layers.length ? 'new' : 'base');
       }}
     >
+      <div className="stage-viewport" style={viewportStyle}>
       <canvas
         ref={canvasRef}
         className="stage-canvas"
@@ -174,7 +182,18 @@ export function Stage(props: StageProps) {
       {objectEditing && !editLayers && <GradientKnots view={view} sessionId={sessionId} doc={doc} />}
       <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />
       <AgentGlow view={view} doc={doc} />
-      {rulers && (['top', 'left'] as const).map((side) => (
+      {editingLayer ? (
+        <TextEditor
+          layer={editingLayer}
+          view={view}
+          onDone={(text) => {
+            setEditingText(null);
+            if (text !== editingLayer.text) patchLayer(sessionId, doc.id, editingLayer.id, { text } as Partial<Layer>);
+          }}
+        />
+      ) : null}
+      </div>
+      {rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
         <Ruler key={side} side={side} view={view} size={size} guides={doc.guides}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
@@ -189,16 +208,6 @@ export function Stage(props: StageProps) {
           onContextMenu={(e) => { e.preventDefault(); if (doc.guides && (doc.guides.x.length || doc.guides.y.length)) { clearGuides(sessionId, doc.id); toast('Guides cleared', 'info'); } }}
         />
       ))}
-      {editingLayer ? (
-        <TextEditor
-          layer={editingLayer}
-          view={view}
-          onDone={(text) => {
-            setEditingText(null);
-            if (text !== editingLayer.text) patchLayer(sessionId, doc.id, editingLayer.id, { text } as Partial<Layer>);
-          }}
-        />
-      ) : null}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}
