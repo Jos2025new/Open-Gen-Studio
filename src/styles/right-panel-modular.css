@@ -52,9 +52,9 @@
 .panel-rail.is-standalone {
   position: absolute;
   z-index: 29;
-  top: 0.75rem;
+  top: 0;
   right: 0.75rem;
-  bottom: 0.75rem;
+  bottom: 0;
   border: 1px solid var(--bar-line);
   border-radius: var(--toolbar-radius);
   background: var(--bar-bg);
@@ -66,6 +66,8 @@
 }
 
 .layers-panel.modular-panel.is-peek {
+  top: 0;
+  bottom: 0;
   right: calc(0.75rem + 2.75rem + var(--canvas-pop-gap, 0.5rem));
 }
 
