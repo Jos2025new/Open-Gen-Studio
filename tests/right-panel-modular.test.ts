@@ -88,8 +88,8 @@ describe('panelModules layout state (docked stack, reorder, float & dock)', () =
     expect(clean.dockedOrder).toContain('fx');
   });
 
-  it('defaults to sketch stack (navigator, layers, props) with inner Blender rail', () => {
-    expect(DEFAULT_PANEL_LAYOUT.railSide).toBe('inner');
+  it('defaults to sketch stack (navigator, layers, props) with outer right rail', () => {
+    expect(DEFAULT_PANEL_LAYOUT.railSide).toBe('outer');
     expect(dockedOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual(['navigator', 'layers', 'props']);
     expect(floatingOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual([]);
   });
@@ -136,7 +136,7 @@ describe('panelModules layout state (docked stack, reorder, float & dock)', () =
     expect(layout.heights.layers).toBeUndefined();
 
     layout = toggleRailSide(layout);
-    expect(layout.railSide).toBe('outer');
+    expect(layout.railSide).toBe('inner');
   });
 });
 

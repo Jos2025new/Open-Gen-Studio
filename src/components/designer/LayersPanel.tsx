@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { PanelPeekHandle, usePanelPeek } from './LayersPeek';
+import { usePanelPeek } from './LayersPeek';
 import type { DesignDoc, Layer } from '../../engine/types';
 import { usePref } from '../ui/hooks';
 import { pendingRasterPaintLayer, subscribeRasterPaintGate } from '../../engine/design/rasterLimit';
@@ -31,9 +31,9 @@ import { PropertiesModule } from './PropertiesModule';
 import { ColorModule } from './ColorModule';
 import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtraModules';
 
-const MIN_W = 240;
+const MIN_W = 260;
 const MAX_W = 540;
-const DEFAULT_W = 296;
+const DEFAULT_W = 320;
 
 export function LayersPanel({
   sessionId,
@@ -49,7 +49,7 @@ export function LayersPanel({
 
   const [width, setWidth] = usePref('ogs:layers-width', DEFAULT_W);
   const [collapsed, setCollapsed] = usePref('ogs:layers-collapsed', false);
-  const [savedLayout, setSavedLayout] = usePref<PanelLayout>('ogs:panel-layout-v1', DEFAULT_PANEL_LAYOUT);
+  const [savedLayout, setSavedLayout] = usePref<PanelLayout>('ogs:panel-layout-v2', DEFAULT_PANEL_LAYOUT);
   const layout = useMemo(() => normalizePanelLayout(savedLayout), [savedLayout]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -60,7 +60,6 @@ export function LayersPanel({
   }, [setSavedLayout]);
 
   const peek = usePanelPeek(collapsed);
-  const [peekTab, setPeekTab] = useState<'props' | 'tool' | 'layers'>('props');
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
 
@@ -224,25 +223,37 @@ export function LayersPanel({
     );
   });
 
-  const handle = collapsed && (
-    <PanelPeekHandle
-      warn={!!pendingPaintLayer}
-      tab={peek.on ? peekTab : null}
-      onTab={(id, pin) => {
-        setPeekTab(id);
-        updateLayout((cur) => ensureModuleOpen(cur, id));
-        if (pin) setCollapsed(false);
-      }}
-      show={peek.show}
-      hide={peek.hide}
-    />
+  // Single unified rail: when unpinned/collapsed it stands alone at the right edge; peeking opens only the stack beside it (never two rails).
+  const collapsedRail = collapsed && (
+    <>
+      <div className="layers-peek-edge" aria-hidden onMouseEnter={peek.show} onMouseLeave={peek.hide} />
+      <PanelRail
+        layout={layout}
+        collapsed={collapsed}
+        standalone
+        pendingPaintLayer={pendingPaintLayer}
+        onHoverModule={(id) => {
+          updateLayout((cur) => ensureModuleOpen(cur, id));
+          peek.show();
+        }}
+        onLeaveRail={peek.hide}
+        onToggleModule={(id) => {
+          updateLayout((cur) => ensureModuleOpen(cur, id));
+          setCollapsed(false);
+        }}
+        onToggleCollapse={() => setCollapsed(false)}
+        onToggleRailSide={() => updateLayout(toggleRailSide)}
+        onDockAll={() => updateLayout(dockAllModules)}
+        onRestoreLayout={restoreLayout}
+      />
+    </>
   );
 
-  if (collapsed && !peek.on) return <>{handle}{floatingDialogs}</>;
+  if (collapsed && !peek.on) return <>{collapsedRail}{floatingDialogs}</>;
 
   return (
     <>
-      {handle}
+      {collapsedRail}
       <aside
         ref={panelRef}
         className={`layers-panel modular-panel rail-${layout.railSide}${peek.on ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
@@ -261,19 +272,20 @@ export function LayersPanel({
           onDoubleClick={() => setWidth(DEFAULT_W)}
         />
 
-        <PanelRail
-          layout={layout}
-          collapsed={collapsed}
-          pendingPaintLayer={pendingPaintLayer}
-          onToggleModule={(id) => {
-            updateLayout((cur) => toggleModule(cur, id));
-            if (collapsed) setCollapsed(false);
-          }}
-          onToggleCollapse={() => setCollapsed(!collapsed)}
-          onToggleRailSide={() => updateLayout(toggleRailSide)}
-          onDockAll={() => updateLayout(dockAllModules)}
-          onRestoreLayout={restoreLayout}
-        />
+        {!collapsed && (
+          <PanelRail
+            layout={layout}
+            collapsed={collapsed}
+            pendingPaintLayer={pendingPaintLayer}
+            onToggleModule={(id) => {
+              updateLayout((cur) => toggleModule(cur, id));
+            }}
+            onToggleCollapse={() => setCollapsed(true)}
+            onToggleRailSide={() => updateLayout(toggleRailSide)}
+            onDockAll={() => updateLayout(dockAllModules)}
+            onRestoreLayout={restoreLayout}
+          />
+        )}
 
         <div className="modular-stack">
           {docked.length === 0 ? (

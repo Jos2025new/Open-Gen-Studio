@@ -18,19 +18,6 @@ import { IconButton } from '../ui/primitives';
 import { InlineSlider } from './InlineControls';
 import { dispatchStageCommand, useStageView } from './stageViewBus';
 
-const MIN_LOG = Math.log(0.05);
-const MAX_LOG = Math.log(MAX_ZOOM);
-
-function zoomToSlider(zoom: number): number {
-  const clamped = Math.min(MAX_ZOOM, Math.max(0.05, zoom));
-  return (Math.log(clamped) - MIN_LOG) / (MAX_LOG - MIN_LOG);
-}
-
-function sliderToZoom(t: number): number {
-  const clamped = Math.min(1, Math.max(0, t));
-  return Math.exp(MIN_LOG + clamped * (MAX_LOG - MIN_LOG));
-}
-
 export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
@@ -224,11 +211,13 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
         <div className="nav-zoom-slider">
           <InlineSlider
             label="Zoom"
-            min={0}
-            max={1}
-            step={0.005}
-            value={zoomToSlider(view.zoom)}
-            onChange={(t) => dispatchStageCommand({ kind: 'setZoom', zoom: sliderToZoom(t) })}
+            min={0.05}
+            max={MAX_ZOOM}
+            scale={100}
+            unit="%"
+            log
+            value={Math.min(MAX_ZOOM, Math.max(0.05, view.zoom))}
+            onChange={(z) => dispatchStageCommand({ kind: 'setZoom', zoom: z })}
           />
         </div>
         <IconButton
@@ -237,14 +226,6 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
           size="sm"
           onClick={() => dispatchStageCommand({ kind: 'setZoom', zoom: view.zoom * 1.25 })}
         />
-        <button
-          type="button"
-          className="nav-zoom-pct num"
-          title="Click to reset zoom to 100%"
-          onClick={() => dispatchStageCommand({ kind: 'setZoom', zoom: 1 })}
-        >
-          {Math.round(view.zoom * 100)}%
-        </button>
       </div>
     </div>
   );

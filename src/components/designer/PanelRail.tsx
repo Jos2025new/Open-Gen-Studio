@@ -37,8 +37,11 @@ export function ModuleIcon({ id, size = 15 }: { id: PanelModuleId; size?: number
 export function PanelRail({
   layout,
   collapsed,
+  standalone = false,
   pendingPaintLayer,
   onToggleModule,
+  onHoverModule,
+  onLeaveRail,
   onToggleCollapse,
   onToggleRailSide,
   onDockAll,
@@ -46,8 +49,11 @@ export function PanelRail({
 }: {
   layout: PanelLayout;
   collapsed: boolean;
+  standalone?: boolean;
   pendingPaintLayer: Extract<Layer, { type: 'raster' }> | undefined;
   onToggleModule: (id: PanelModuleId) => void;
+  onHoverModule?: (id: PanelModuleId) => void;
+  onLeaveRail?: () => void;
   onToggleCollapse: () => void;
   onToggleRailSide: () => void;
   onDockAll: () => void;
@@ -57,7 +63,11 @@ export function PanelRail({
   const floatingCount = Object.keys(layout.floating).length;
 
   return (
-    <nav className="panel-rail" aria-label="Inspector modules">
+    <nav
+      className={`panel-rail${standalone ? ' is-standalone' : ''}`}
+      aria-label="Inspector modules"
+      onMouseLeave={onLeaveRail}
+    >
       <div className="panel-rail-group">
         {PANEL_MODULES.map((m, idx) => {
           const prevGroup = idx > 0 ? PANEL_MODULES[idx - 1].group : m.group;
@@ -71,11 +81,13 @@ export function PanelRail({
                 className={`panel-rail-btn${isOpen ? ' is-open' : ''}${isFloating ? ' is-floating' : ''}`}
                 aria-label={m.label}
                 aria-pressed={isOpen}
-                data-tip={isFloating ? `${m.label} (floating) · click to close` : m.tip}
+                data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to pin` : m.tip}
                 data-tip-side="left"
+                onMouseEnter={onHoverModule ? () => onHoverModule(m.id) : undefined}
+                onFocus={onHoverModule ? () => onHoverModule(m.id) : undefined}
                 onClick={() => onToggleModule(m.id)}
               >
-                <ModuleIcon id={m.id} size={15} />
+                <ModuleIcon id={m.id} size={18} />
                 {isFloating && <span className="panel-rail-float-dot" aria-hidden="true" />}
               </button>
             </Fragment>

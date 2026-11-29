@@ -47,12 +47,13 @@ it('pinned, the panel is the same floating card and takes no room from the stage
   expect(readFileSync('src/styles/layers-peek.css', 'utf8')).toMatch(/\.ws-designer \.layers-panel:not\(\.is-peek\) \{ position: absolute; z-index: 30; top: 0; right: 0\.75rem; bottom: 0;[^}]*border-radius: var\(--toolbar-radius\)/);
 });
 
-it('the right panel uses it with no empty strip: unpinned takes no width, peeks beside the bar in its pinned width, the header pin toggles', () => {
+it('the right panel uses it with no empty strip: unpinned takes no width, peeks beside the single rail in its pinned width, the rail pin toggles', () => {
   const panel = readFileSync('src/components/designer/LayersPanel.tsx', 'utf8');
   const rail = readFileSync('src/components/designer/PanelRail.tsx', 'utf8');
   expect(panel).toMatch(/const peek = usePanelPeek\(collapsed\);/);
-  expect(panel).toMatch(/const handle = collapsed && \(\s*<PanelPeekHandle[\s\S]*?\/>\s*\);/);
-  expect(panel).toMatch(/if \(collapsed && !peek\.on\) return <>\{handle\}\{floatingDialogs\}<\/>;/);
+  expect(panel).toMatch(/const collapsedRail = collapsed && \(/);
+  expect(panel).toMatch(/if \(collapsed && !peek\.on\) return <>\{collapsedRail\}\{floatingDialogs\}<\/>;/);
+  expect(panel).toMatch(/\{!collapsed && \(\s*<PanelRail/);
   expect(panel).toMatch(/className=\{`layers-panel modular-panel/);
   expect(panel).toMatch(/root\.setProperty\('--layers-w', collapsed \? '0px' : `\$\{width\}px`\);\s*root\.setProperty\('--layers-peek-w', `\$\{width\}px`\);/);
   expect(panel).toMatch(/\$\{peek\.on \? ' is-peek' : ''\}[^`]*`\}/);

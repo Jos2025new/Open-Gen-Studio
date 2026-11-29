@@ -55,7 +55,7 @@ export const MODULE_BY_ID: Record<PanelModuleId, PanelModuleMeta> = Object.fromE
 export const ALL_MODULE_IDS: PanelModuleId[] = PANEL_MODULES.map((m) => m.id);
 
 export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
-  railSide: 'inner',
+  railSide: 'outer',
   dockedOrder: ['navigator', 'layers', 'props', 'tool', 'color', 'transform', 'ai', 'fx'],
   openModules: ['navigator', 'layers', 'props'],
   collapsedModules: [],
@@ -70,7 +70,7 @@ export function isPanelModuleId(value: string): value is PanelModuleId {
 /** Normalize persisted layout so newly added modules or corrupt storage never break the panel. */
 export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefined): PanelLayout {
   if (!raw || typeof raw !== 'object') return DEFAULT_PANEL_LAYOUT;
-  const railSide: RailSide = raw.railSide === 'outer' ? 'outer' : 'inner';
+  const railSide: RailSide = raw.railSide === 'inner' ? 'inner' : 'outer';
   const rawOrder = Array.isArray(raw.dockedOrder) ? raw.dockedOrder.filter(isPanelModuleId) : [];
   const dockedOrder = [...new Set([...rawOrder, ...ALL_MODULE_IDS])];
   const openModules = Array.isArray(raw.openModules)
