@@ -50,7 +50,9 @@ export function LayersPanel({
   const pendingPaintLayer = doc.layers.find((item): item is Extract<Layer, { type: 'raster' }> => item.id === pendingPaintId && item.type === 'raster');
 
   const [savedWidth, setSavedWidth] = usePref('ogs:layers-width', DEFAULT_W);
-  const clampedSavedWidth = Math.min(MAX_W, Math.max(MIN_W, savedWidth));
+  const clampedSavedWidth = typeof savedWidth === 'number' && Number.isFinite(savedWidth)
+    ? Math.min(MAX_W, Math.max(MIN_W, savedWidth))
+    : DEFAULT_W;
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   const draftWidthRef = useRef<number | null>(null);
   const width = draftWidth ?? clampedSavedWidth;

@@ -173,13 +173,15 @@ export function FloatingModuleDialog({
           onDockZoneHover(isOverDock(e.clientX, e.clientY));
         }}
         onPointerUp={(e) => {
-          if (!moveDrag.current) return;
+          const d = moveDrag.current;
+          if (!d) return;
           moveDrag.current = null;
           onDockZoneHover(false);
           const committed = draftRef.current;
           draftRef.current = null;
           setDraft(null);
-          if (isOverDock(e.clientX, e.clientY)) {
+          const dragged = Boolean(committed && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4);
+          if (dragged && isOverDock(e.clientX, e.clientY)) {
             onDock();
             return;
           }

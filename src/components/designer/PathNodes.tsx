@@ -179,7 +179,7 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { base: segs, shape, from: page(e), moved: false, selected: [...selected], initialSelected: [...selected], types: [...types], mods: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }, start: stageLocalPoint(e, ref.current, view) };
   }} onDoubleClick={(e) => { if (!(e.target instanceof Element && e.target.closest('.path-node, .path-handle'))) addAt(e); }} onPointerMove={move} onPointerUp={finish} onPointerCancel={() => { drag.current = null; snapIdleStop(); setBox(null); }}>
-    <rect className="node-marquee-hit" x="0" y="0" width="100%" height="100%" />
+    <rect className="node-marquee-hit" x={-4000} y={-4000} width={12000} height={12000} />
     {(mode === 'move' || mode === 'lasso') && <SelectLayer svg={ref} sessionId={sessionId} docId={docId} layerId={layerId} shape={shape} segs={segs} types={types} edit={edit} mode={selMode} interactive={picking} scr={scr} page={page} />}
     {box && <rect className="node-marquee" x={box.x} y={box.y} width={box.w} height={box.h} />}
     <path className="path-outline" d={outline} data-tip="Double-click to add a node" onDoubleClick={addAt} />

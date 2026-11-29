@@ -72,7 +72,7 @@ export function SelectLayer({ sessionId, docId, layerId, shape, segs, types, edi
   const edgePath = (id: number) => { const e = edges.find((x) => x.id === id); return e ? serializeSegs([{ c: 'M', p: [toScr(e.from)] }, { c: e.seg.c, p: e.seg.p.map(toScr) }]) : ''; };
   const facePath = (id: number) => { const f = faces.find((x) => x.id === id); return f ? serializeSegs(f.segs.map((g) => ({ c: g.c, p: g.p.map(toScr) }))) : ''; };
   return <g className="sel-layer">
-    {interactive && mode !== 'node' && <rect className="node-marquee-hit sel-hit" x="0" y="0" width="100%" height="100%" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={end} onPointerCancel={end} onPointerLeave={() => { rect.current = null; cancelAnimationFrame(raf.current); raf.current = 0; setHover(null); }} />}
+    {interactive && mode !== 'node' && <rect className="node-marquee-hit sel-hit" x={-4000} y={-4000} width={12000} height={12000} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={end} onPointerCancel={end} onPointerLeave={() => { rect.current = null; cancelAnimationFrame(raf.current); raf.current = 0; setHover(null); }} />}
     {mode === 'segment' && hover != null && !sel.segs.includes(hover) && <path className="sel-seg is-hover" d={edgePath(hover)} />}
     {mode === 'segment' && sel.segs.map((id) => <path key={id} className="sel-seg" data-seg={id} d={edgePath(id)} />)}
     {mode === 'face' && hover != null && !sel.faces.includes(hover) && <path className="sel-face is-hover" d={facePath(hover)} />}

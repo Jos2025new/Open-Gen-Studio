@@ -121,7 +121,7 @@ export function PathNodeTools({ mode, view, sessionId, docId, layerId, shape, se
     }
   }
   return <svg ref={ref} className={`stroke-ruler shape-knots path-tools is-${mode}`} aria-label={`Path ${mode} tool`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { gesture.current = null; setTrail([]); setBand(''); }} onPointerLeave={() => setHover(null)}>
-    <rect className="path-tools-hit" x="0" y="0" width="100%" height="100%" />
+    <rect className="path-tools-hit" x={-4000} y={-4000} width={12000} height={12000} />
     {mark && <><line className="cut-mark" x1={mark.a.x} y1={mark.a.y} x2={mark.b.x} y2={mark.b.y} /><circle className="cut-dot" cx={mark.c.x} cy={mark.c.y} r={3.5} /></>}
     {mode === 'cut' && trail.length === 2 && <line className="cut-rubber" x1={trail[0].x} y1={trail[0].y} x2={trail[1].x} y2={trail[1].y} />}
     {band && <polyline className="erase-band" points={band} strokeWidth={2 * radiusPx} strokeLinecap="round" strokeLinejoin="round" />}

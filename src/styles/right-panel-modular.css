@@ -39,6 +39,8 @@
   background: color-mix(in srgb, var(--surface-2) 72%, var(--surface));
   border-right: 1px solid var(--border);
   gap: 0.3rem;
+  overflow-y: auto;
+  overflow-x: hidden;
   user-select: none;
 }
 

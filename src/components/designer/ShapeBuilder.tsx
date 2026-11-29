@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { DesignDoc } from '../../engine/types';
 import { setUi } from '../../store/store';
 import { onlyPick, useObjectSelection } from '../../engine/design/objectSelection';
@@ -82,6 +83,14 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
   const g = gesture.current, touched = g?.touched ?? [];
   const faces = model?.faces ?? [];
   const mode = del !== alt ? 'delete' : 'merge';
+  const stageHost = ref.current?.closest('.stage');
+  const hud = <>
+    {!note && <div className="shape-builder-mode" role="group" aria-label="Shape Builder mode">
+      {([['merge', 'Merge', 'Drag across regions to merge them into one shape'], ['delete', 'Delete', 'Drag across regions to delete them · hold Alt to flip the mode for a moment']] as const).map(([m, label, tip]) =>
+        <button key={m} type="button" className={`opt sb-mode${(m === 'delete') === del ? ' is-on' : ''}${m === 'delete' ? ' is-delete' : ''}`} aria-pressed={(m === 'delete') === del} data-tip={tip} onClick={() => setDel(m === 'delete')}>{label}</button>)}
+    </div>}
+    {note && <div className="stage-hint">{note}</div>}
+  </>;
   return <>
     <svg ref={ref} className="stroke-ruler shape-knots shape-builder is-placing" aria-label="Shape Builder"
       onPointerDown={(e) => {
@@ -98,6 +107,7 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
         if (cur) { touch(cur, p); redraw((n) => n + 1); } else setHover(faceAt(model, p));
       }}
       onPointerUp={done} onPointerCancel={cancel} onPointerLeave={() => setHover(-1)}>
+      <rect x={-4000} y={-4000} width={12000} height={12000} fill="transparent" />
       <defs>
         {['sb-hatch', 'sb-hatch-del'].map((id) => <pattern key={id} id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line className={id} x1="0" y1="0" x2="0" y2="6" /></pattern>)}
       </defs>
@@ -109,10 +119,6 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
       })}
       {g && g.trail.length > 1 && <polyline className={`sb-trail${mode === 'delete' ? ' is-delete' : ''}`} points={g.trail.map((q) => scr(q).join(',')).join(' ')} />}
     </svg>
-    {!note && <div className="shape-builder-mode" role="group" aria-label="Shape Builder mode">
-      {([['merge', 'Merge', 'Drag across regions to merge them into one shape'], ['delete', 'Delete', 'Drag across regions to delete them · hold Alt to flip the mode for a moment']] as const).map(([m, label, tip]) =>
-        <button key={m} type="button" className={`opt sb-mode${(m === 'delete') === del ? ' is-on' : ''}${m === 'delete' ? ' is-delete' : ''}`} aria-pressed={(m === 'delete') === del} data-tip={tip} onClick={() => setDel(m === 'delete')}>{label}</button>)}
-    </div>}
-    {note && <div className="stage-hint">{note}</div>}
+    {stageHost ? createPortal(hud, stageHost) : hud}
   </>;
 }

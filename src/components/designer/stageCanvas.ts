@@ -103,10 +103,10 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         sctx.scale(view.zoom, view.zoom);
         drawPage(sctx);
         sctx.restore();
-        const x0 = Math.max(0, Math.floor(view.x * dpr));
-        const y0 = Math.max(0, Math.floor(view.y * dpr));
-        const x1 = Math.min(scratch.width, Math.ceil((view.x + doc.width * view.zoom) * dpr));
-        const y1 = Math.min(scratch.height, Math.ceil((view.y + doc.height * view.zoom) * dpr));
+        const x0 = Math.max(0, Math.floor(off + view.x * dpr));
+        const y0 = Math.max(0, Math.floor(off + view.y * dpr));
+        const x1 = Math.min(scratch.width, Math.ceil(off + (view.x + doc.width * view.zoom) * dpr));
+        const y1 = Math.min(scratch.height, Math.ceil(off + (view.y + doc.height * view.zoom) * dpr));
         if (x1 > x0 && y1 > y0) {
           const img = sctx.getImageData(x0, y0, x1 - x0, y1 - y0);
           applyProofLutRgba8(img.data, proofLut, {
@@ -146,7 +146,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(sx(0)) + 0.5, Math.round(sy(0)) + 0.5, Math.round(doc.width * view.zoom), Math.round(doc.height * view.zoom));
     // Ruler guides across the whole view (the one being dragged replaces its saved position).
-    if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size);
+    if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
     // Snap guides: the line the moving layer sticks to, across the view.
     const g = guideLines;
     if (g.x != null || g.y != null) {

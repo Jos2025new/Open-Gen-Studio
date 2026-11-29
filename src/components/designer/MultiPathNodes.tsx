@@ -84,7 +84,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
       const p = page(e), sc = stageLocalPoint(e, ref.current, view);
       drag.current = { kind: 'marquee', start: p, screen: sc, paths: selection(), base: targets, moved: false, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
     }} onPointerMove={move} onPointerUp={finish} onPointerCancel={() => { drag.current = null; setBox(null); }}>
-    <rect className="node-marquee-hit" x="0" y="0" width="100%" height="100%" />
+    <rect className="node-marquee-hit" x={-4000} y={-4000} width={12000} height={12000} />
     {box && <rect className="node-marquee" x={box.left} y={box.top} width={box.right - box.left} height={box.bottom - box.top} />}
     {targets.flatMap((t) => {
       const segs = editablePageSegs(t.shape), indices = nodeSegs(segs).seg, selected = paths.find((p) => p.layerId === t.layerId && p.shapeId === t.shapeId)?.nodes ?? [];
