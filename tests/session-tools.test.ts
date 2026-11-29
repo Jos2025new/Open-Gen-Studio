@@ -6,8 +6,7 @@ vi.mock('../src/components/ui/AssetMedia', () => ({ AssetMedia: ({ assetId }: { 
 import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SessionInfo, SessionMenu } from '../src/components/shell/SessionTools';
-import { SessionSwitcher } from '../src/components/shell/SessionSwitcher';
-import { TopbarActions } from '../src/components/shell/TopBar';
+import { TopBar, TopbarActions } from '../src/components/shell/TopBar';
 import { createSession, useStore } from '../src/store/store';
 import type { Asset, Generation } from '../src/engine/types';
 
@@ -73,11 +72,11 @@ it('the ⋯ menu groups the session actions with Delete last, behind a confirmat
   expect(useStore.getState().sessions[sid]).toBeDefined();
 });
 
-it('the workspace import button sits in the switcher, beside its short search', () => {
+it('the workspace import item sits inside the right control center menu', () => {
   act(() => root.render(createElement(Fragment, null,
-    createElement(SessionSwitcher, { activeId: sid, title: 'Night market', onRename: () => undefined }),
+    createElement(TopBar, { slotRef: () => undefined }),
     createElement(TopbarActions, { side: 'left', children: createElement('button', { 'aria-label': 'Import from Chat', className: 'import-chat-btn' }) }))));
   expect(byLabel('Import from Chat')).toBeNull();
-  click(byLabel('Switch session'));
-  expect(document.querySelector('.switch-head .switch-actions [aria-label="Import from Chat"]')).not.toBeNull();
+  click(byLabel('Control center'));
+  expect(document.querySelector('.topbar-menu-imports [aria-label="Import from Chat"]')).not.toBeNull();
 });

@@ -104,7 +104,7 @@ export function DesignerWorkspace() {
           <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(session.id, doc.id)} />
         </span>
       )}
-      {doc && <SaveIndicator />}
+      <SaveIndicator />
       {doc && trimmed > 0 && <span className="muted" title="Older undo steps were dropped to keep the history within its memory limit" style={{ fontSize: 'var(--fs-xs)', alignSelf: 'center' }}>History trimmed</span>}
     </TopbarActions>
     <TopbarActions>

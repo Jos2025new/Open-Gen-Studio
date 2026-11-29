@@ -1,8 +1,8 @@
 /* Global topbar consistency: 48px height, subtle bottom border, 32px controls, protected title width. */
 :root .topbar { height: var(--topbar-h); min-height: var(--topbar-h); border-bottom: 1px solid var(--border); }
-:root .topbar-left { flex: 1 1 auto; min-width: 0; overflow: visible; }
+:root .topbar-left { flex: 1 1 0; min-width: 0; overflow: hidden; }
 :root .topbar-right { flex: 0 0 auto; min-width: 0; }
-:root .topbar .session-title-btn { min-width: 5.5rem; height: var(--control-h); border-radius: var(--r-s); }
+:root .topbar .session-title-btn { min-width: 4.5rem; height: var(--control-h); border-radius: var(--r-s); }
 :root .topbar .title-input { height: var(--control-h); }
 
 /* Top bar groups (Designer first): related actions share one frame, as in the canvas toolbars. */
@@ -14,7 +14,7 @@
 .topbar-group > :not(.icon-btn):not(.topbar-sep) { display: inline-flex; align-items: center; gap: 0.125rem; }
 
 .topbar-slot-start:empty, .topbar-slot-end:empty { display: none; }
-.topbar-slot-start { flex-shrink: 0; }
+.topbar-slot-start { min-width: 0; flex-shrink: 1; }
 
 /* Workspace actions end in Export; a hairline sets [⋮] and [◫] apart cleanly. */
 .topbar-right > .topbar-slot:has(.topbar-export),
@@ -81,12 +81,24 @@
   :root .topbar .selection-chip { display: none; }
 }
 
-/* Narrow viewports (<768px): keep the top bar on one 48px row, icon-only Export. */
+/* Narrow viewports (<768px): keep the top bar on one 48px row without overlapping .topbar-right. */
 @media (max-width: 767px) {
-  :root .topbar { flex-wrap: nowrap; padding: 0 0.5rem; gap: 0.25rem; --session-title-width: 7.5rem; }
-  :root .topbar .topbar-left { width: auto; flex: 1 1 auto; min-width: 0; }
+  :root .topbar { flex-wrap: nowrap; padding: 0 0.5rem; gap: 0.25rem; --session-title-width: 7rem; }
+  :root .topbar .topbar-left { width: auto; flex: 1 1 0; min-width: 0; overflow: hidden; gap: 0.25rem; }
   :root .topbar .topbar-right { flex: 0 0 auto; min-width: 0; scrollbar-width: none; }
   :root .topbar .topbar-export.btn { gap: 0; padding: 0 0.5625rem; font-size: 0; }
   :root .topbar .selection-chip { display: none; }
   .topbar-touch-menu .pc-menu-item { min-height: 2.625rem; }
+}
+
+/* Ultra-narrow mobile (<=540px, incl. 320px): keep Session, Document, Undo/Redo, Save dot, and Control center non-overlapping. */
+@media (max-width: 540px) {
+  :root .topbar { padding: 0 0.375rem; gap: 0.1875rem; --session-title-width: 5rem; }
+  :root .topbar .session-title-btn { min-width: 3rem; padding: 0.25rem; }
+  :root .topbar .topbar-slash { display: none; }
+  :root .topbar .topbar-doc-btn { padding: 0 0.375rem; font-size: var(--fs-xs); }
+  :root .topbar .topbar-history { gap: 0; margin-left: 0; }
+  :root .topbar .topbar-history .icon-btn { width: 1.75rem; }
+  :root .topbar .topbar-left .save-indicator { padding: 0 0.3125rem; }
+  :root .topbar .topbar-left .save-indicator.has-chip { gap: 0; font-size: 0; }
 }

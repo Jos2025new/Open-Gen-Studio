@@ -30,6 +30,7 @@ globalThis.ResizeObserver ??= class {
 let root: Root;
 let host: HTMLDivElement;
 let slot: HTMLDivElement;
+let startSlot: HTMLDivElement;
 const click = async (button?: Element | null) => {
   expect(button).toBeTruthy();
   await act(async () => { (button as HTMLButtonElement).click(); });
@@ -42,7 +43,9 @@ beforeEach(() => {
   host = document.createElement('div');
   slot = document.createElement('div');
   slot.id = 'workspace-actions';
-  document.body.append(host, slot);
+  startSlot = document.createElement('div');
+  startSlot.id = 'workspace-actions-start';
+  document.body.append(host, slot, startSlot);
   root = createRoot(host);
 });
 
@@ -50,6 +53,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   slot.remove();
+  startSlot.remove();
 });
 
 it.each(['designer', 'studio'] as const)('%s offers one Save to Library flow with document-specific defaults', async (space) => {
@@ -62,10 +66,10 @@ it.each(['designer', 'studio'] as const)('%s offers one Save to Library flow wit
     addDoc(s.id, doc);
   });
   const open = async () => {
-    if (space === 'studio') await click(button('File', host));
-    const container = space === 'studio' ? document.querySelector('.popover')! : slot;
+    await click(button(space === 'studio' ? 'File' : 'Document menu', space === 'studio' ? host : startSlot));
+    const container = document.querySelector('.popover')!;
     const entries = [...container.querySelectorAll('button')].filter((b) => /^Save to (Library|gallery)/i.test(b.getAttribute('aria-label') ?? b.textContent?.trim() ?? ''));
-    expect(entries.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual([space === 'studio' ? 'Save to Library…' : 'Save to Library']);
+    expect(entries.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual(['Save to Library…']);
     await click(entries[0]);
   };
   const render = async (active: typeof doc) => {
@@ -88,5 +92,5 @@ it.each(['designer', 'studio'] as const)('%s offers one Save to Library flow wit
   expect(button('Save a copy')).toBeDefined();
   await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
   expect(document.querySelector('[aria-label="Library item name"]')).toBeNull();
-  expect(document.activeElement).toBe(button(space === 'studio' ? 'File' : 'Save to Library'));
+  expect(document.activeElement).toBe(button(space === 'studio' ? 'File' : 'Document menu'));
 });

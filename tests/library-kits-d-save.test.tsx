@@ -140,18 +140,20 @@ describe('Lote D Parte 2: SaveToLibrary, 3 integrations, GraphGroup.library, and
 
   it('2b: DesignerWorkspace Save to Library defaults to Editable on a linked document', async () => {
     const slot = document.createElement('div');
-    slot.id = 'workspace-actions';
+    slot.id = 'workspace-actions-start';
     document.body.append(slot);
     const kit = await createItem({ name: 'Design Kit', kind: 'design-system', space: 'designer', by: 'user', sessionId: sid(), draft: false });
     await libraryToDesigner(sid(), kit.subject.id);
     await act(async () => root.render(createElement(DesignerWorkspace)));
 
-    await click(slot.querySelector('button[aria-label="Save to Library"]'));
+    await click(slot.querySelector('button[aria-label="Document menu"]'));
+    await click(document.querySelector('button.designer-save-library'));
     const form = document.querySelector('form.subject-new')!;
     expect(form).not.toBeNull();
     await click(findBtn('Save a copy', form));
     const copies = useStore.getState().library.filter((s) => s.copiedFrom === kit.subject.id);
     expect(copies).toHaveLength(1);
+    slot.remove();
   });
 
   it('2c: GraphGroup.library is set by libraryToNodes/nodesToLibrary, preserved on edits, and Operations/GroupNode gate overwrite on whole group', async () => {

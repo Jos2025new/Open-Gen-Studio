@@ -204,8 +204,10 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
             detail={`${p.width} × ${p.height}`}
             onClick={() => {
               const created = newBlankDoc(sessionId, p);
-              if (newProfile !== 'builtin:srgb') void assignDocProfile(sessionId, created.id, newProfile);
-              if (newPrecision !== '8-bit') setDocColorSetup(sessionId, created.id, { precision: newPrecision });
+              const profile = newProfile;
+              const precision = newPrecision;
+              if (precision !== '8-bit') setDocColorSetup(sessionId, created.id, { precision });
+              if (profile !== 'builtin:srgb') void assignDocProfile(sessionId, created.id, profile).catch(() => undefined);
               closeAll();
             }}
           />

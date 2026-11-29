@@ -29,6 +29,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { SaveIndicator } from '../src/components/shell/SaveIndicator';
 import { TopBar } from '../src/components/shell/TopBar';
 import { ColorSetupControl } from '../src/components/designer/ColorSetupControl';
+import { DocumentMenu } from '../src/components/designer/DocumentMenu';
+import { DesignerWorkspace } from '../src/components/designer/DesignerWorkspace';
 import { saveStatus } from '../src/store/saveStatus';
 import { setUi, useStore } from '../src/store/store';
 import { setProofView } from '../src/engine/color/proofStore';
@@ -130,5 +132,55 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
     act(() => genItem.click());
     expect(document.querySelector('.generations-panel')).not.toBeNull();
     expect(document.querySelector('.generations-popover .popover-header')).toBeNull();
+  });
+
+  it('P1 regression: Document -> New document -> Display P3 + 16-bit preserves both profile and 16-bit precision', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(new Uint8Array(64)));
+    try {
+      const sid = useStore.getState().activeSessionId;
+      const host = mount(createElement(DocumentMenu, { sessionId: sid, doc: undefined, busy: false, setBusy: () => undefined }));
+
+      act(() => (host.querySelector('[aria-label="Document menu"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
+
+      const profSelect = document.querySelector('[aria-label="New document color profile"]') as HTMLSelectElement;
+      const precSelect = document.querySelector('[aria-label="New document color precision"]') as HTMLSelectElement;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(profSelect, 'builtin:display-p3');
+        profSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(precSelect, '16-bit');
+        precSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+
+      const squareBtn = [...document.querySelectorAll('.popover button')].find((b) => b.textContent?.includes('Square')) as HTMLButtonElement;
+      await act(async () => {
+        squareBtn.click();
+        await new Promise((r) => setTimeout(r, 30));
+      });
+
+      const docs = useStore.getState().sessions[sid].docs;
+      const created = docs[docs.length - 1];
+      expect(created.color?.workingProfile).toBe('builtin:display-p3');
+      expect(created.color?.precision).toBe('16-bit');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('P2 regression: DesignerWorkspace without a document still shows SaveIndicator on save errors', () => {
+    saveStatus.setState({ phase: 'error', error: 'Disk copy pending', conflict: false, reason: 'disk', browserOnly: false });
+    const sid = useStore.getState().activeSessionId;
+    const startSlot = document.createElement('div');
+    startSlot.id = 'workspace-actions-start';
+    document.body.append(startSlot);
+    useStore.setState((s) => ({
+      ...s,
+      sessions: { ...s.sessions, [sid]: { ...s.sessions[sid], docs: [], activeDocId: null } },
+    }));
+    setUi({ home: false, workspace: 'designer' });
+
+    mount(createElement(DesignerWorkspace));
+    expect(startSlot.querySelector('.save-indicator')?.textContent).toContain('Save error');
+    startSlot.remove();
   });
 });

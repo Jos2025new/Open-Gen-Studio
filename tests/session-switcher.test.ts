@@ -26,8 +26,11 @@ describe('the top bar session switcher', () => {
     act(() => root.render(createElement(SessionSwitcher, { activeId: active, title: 'T', onRename: () => undefined })));
     act(() => byLabel('Switch session').click());
 
-    const head = q('.switch-head')!;
-    expect([...head.children].map((c) => c.getAttribute('aria-label') ?? c.className)).toEqual(['ml-search', 'switch-actions', 'Select several', 'New session']);
+    const top = q('.switch-top')!;
+    expect(top.querySelector('.switch-heading')?.textContent).toBe('Sessions');
+    expect(q('.switch-top-actions [aria-label="Select several"]')).not.toBeNull();
+    expect(q('.switch-top-actions .switch-new-btn')?.textContent).toContain('New');
+    expect(q('.switch-search-wrap .ml-search')).not.toBeNull();
     expect(q('.ml-foot [aria-label^="Delete"]')).toBeNull();
 
     act(() => byLabel('Select several').click());
