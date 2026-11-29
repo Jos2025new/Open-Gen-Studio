@@ -65,6 +65,13 @@ export function PanelRail({
   return (
     <nav className={`panel-rail${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`} aria-label="Inspector modules">
       <div className="panel-rail-group">
+        <IconButton
+          icon={collapsed ? PanelRightOpen : PanelRightClose}
+          label={collapsed ? 'Pin layers panel' : 'Collapse layers panel'}
+          size="sm"
+          onClick={onToggleCollapse}
+        />
+        <span className="panel-rail-sep" aria-hidden="true" />
         {PANEL_MODULES.map((m, idx) => {
           const prevGroup = idx > 0 ? PANEL_MODULES[idx - 1].group : m.group;
           const isFloating = Boolean(layout.floating[m.id]);
@@ -126,12 +133,6 @@ export function PanelRail({
             />
           </div>
         </Popover>
-        <IconButton
-          icon={collapsed ? PanelRightOpen : PanelRightClose}
-          label={collapsed ? 'Pin layers panel' : 'Collapse layers panel'}
-          size="sm"
-          onClick={onToggleCollapse}
-        />
       </div>
     </nav>
   );

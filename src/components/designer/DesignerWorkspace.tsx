@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Maximize, Minus, PanelRight, Plus, Redo2, Undo2 } from '../ui/icons';
+import { Maximize, Minus, Plus, Redo2, Undo2 } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
@@ -114,9 +114,6 @@ export function DesignerWorkspace() {
           <ExportPanel key={doc.id} sessionId={session.id} doc={doc} />
         </Popover>
       )}
-    </TopbarActions>
-    <TopbarActions side="end">
-      {doc && <IconButton icon={PanelRight} className="topbar-panel-toggle" label="Show or hide right panel" size="sm" onClick={() => window.dispatchEvent(new Event('ogs:layers-toggle'))} />}
     </TopbarActions>
     <ImportFromChat
       sessionId={session.id}
