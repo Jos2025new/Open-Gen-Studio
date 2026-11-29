@@ -30,10 +30,10 @@
   opacity: 0.92;
 }
 
-/* Vertical icon rail (Blender / sketch style) */
+/* Vertical icon rail (mirrors left sidebar: 3rem wide, 0.375rem from edge) */
 .panel-rail {
-  flex: 0 0 2.75rem;
-  width: 2.75rem;
+  flex: 0 0 3rem;
+  width: 3rem;
   min-height: 0;
   box-sizing: border-box;
   display: flex;
@@ -53,10 +53,10 @@
   position: absolute;
   z-index: 29;
   top: 0;
-  right: 0.75rem;
-  bottom: 0;
+  right: 0.375rem;
+  bottom: 0.375rem;
   border: 1px solid var(--bar-line);
-  border-radius: var(--toolbar-radius);
+  border-radius: var(--r-m, var(--toolbar-radius));
   background: var(--bar-bg);
   box-shadow: var(--bar-shadow);
 }
@@ -65,10 +65,17 @@
   box-shadow: inset 0 0 0 0.125rem var(--accent), var(--bar-shadow);
 }
 
+.ws-designer .layers-panel.modular-panel:not(.is-peek) {
+  right: 0.375rem;
+  bottom: 0.375rem;
+  border-radius: var(--r-m, var(--toolbar-radius));
+}
+
 .layers-panel.modular-panel.is-peek {
   top: 0;
-  bottom: 0;
-  right: calc(0.75rem + 2.75rem + var(--canvas-pop-gap, 0.5rem));
+  bottom: 0.375rem;
+  right: calc(0.375rem + 3rem + var(--canvas-pop-gap, 0.5rem));
+  border-radius: var(--r-m, var(--toolbar-radius));
 }
 
 .layers-panel.modular-panel.rail-outer .panel-rail {
@@ -87,12 +94,12 @@
 
 .panel-rail-group .icon-btn,
 .panel-rail-foot .icon-btn {
-  width: 2.125rem;
-  height: 2.125rem;
+  width: 2.25rem;
+  height: 2.25rem;
 }
 
 .panel-rail-sep {
-  width: 1.5rem;
+  width: 1.25rem;
   height: 1px;
   margin: 0.22rem 0;
   background: var(--border);
@@ -100,8 +107,8 @@
 
 .panel-rail-btn {
   position: relative;
-  width: 2.125rem;
-  height: 2.125rem;
+  width: 2.25rem;
+  height: 2.25rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
