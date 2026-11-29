@@ -93,7 +93,8 @@ async function setup(page: Page) {
   for (const event of ['requestfinished', 'requestfailed'] as const) page.on(event, request => writes.get(page)!.delete(request));
   await page.goto(ORIGIN); assertSandbox(page);
   await page.waitForFunction(() => (window as any).__OGS_TEST__?.().hydrated);
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await page.getByRole('button', { name: 'Document menu', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New document…', exact: true }).click();
   await page.getByRole('button', { name: 'Square 1:1 1080 × 1080', exact: true }).click();
   await page.getByRole('button', { name: 'Brush (B)', exact: true }).click();
   await page.getByRole('spinbutton', { name: 'Size value', exact: true }).fill('20');

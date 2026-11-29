@@ -50,11 +50,12 @@ async function setup(page: Page, trace?: string) {
   await page.goto(trace ? `${ORIGIN}/?trace=${encodeURIComponent(trace)}` : ORIGIN);
   assertSandbox(page);
   await page.waitForFunction(() => (window as any).__OGS_TEST__?.().hydrated);
-  if (!(await page.getByRole('button', { name: 'New document', exact: true }).isVisible())) {
+  if (!(await page.getByRole('button', { name: 'Document menu', exact: true }).isVisible())) {
     await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
     await page.getByText('Designer', { exact: true }).click();
   }
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await page.getByRole('button', { name: 'Document menu', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New document…', exact: true }).click();
   await page.getByRole('button', { name: /^Landscape 16:9/ }).first().click();
   // The sandbox keeps `ui` between runs: the lime rectangle below is the shape tool's default fill.
   await resetDesignerUi(page);

@@ -24,11 +24,12 @@ async function setup(page: Page) {
   await page.waitForFunction(() => (window as any).__OGS_TEST__?.().hydrated);
   // A fresh session: whatever the sandbox already holds stays as it is.
   await page.getByRole('button', { name: 'New session', exact: true }).click();
-  if (!(await page.getByRole('button', { name: 'New document', exact: true }).isVisible())) {
+  if (!(await page.getByRole('button', { name: 'Document menu', exact: true }).isVisible())) {
     await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
     await page.getByText('Designer', { exact: true }).click();
   }
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await page.getByRole('button', { name: 'Document menu', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New document…', exact: true }).click();
   await page.getByRole('button', { name: /^Landscape 16:9/ }).first().click();
   // The sandbox keeps `ui` between runs: every test starts from the app's own defaults.
   await resetDesignerUi(page);

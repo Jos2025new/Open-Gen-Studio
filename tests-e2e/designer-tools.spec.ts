@@ -62,8 +62,9 @@ test('stroke ruler (SAI 2): placed with the Ruler tool, the brush then paints al
   await page.goto('http://localhost:5183');
   await page.waitForFunction(() => (window as any).__OGS_TEST__?.().hydrated);
   await page.getByRole('button', { name: 'New session', exact: true }).click();
-  if (!(await page.getByRole('button', { name: 'New document', exact: true }).isVisible())) { await page.getByRole('button', { name: 'Switch workspace', exact: true }).click(); await page.getByText('Designer', { exact: true }).click(); }
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  if (!(await page.getByRole('button', { name: 'Document menu', exact: true }).isVisible())) { await page.getByRole('button', { name: 'Switch workspace', exact: true }).click(); await page.getByText('Designer', { exact: true }).click(); }
+  await page.getByRole('button', { name: 'Document menu', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New document…', exact: true }).click();
   await page.getByRole('button', { name: /^Landscape 16:9/ }).first().click();
   // The sandbox keeps `ui` between runs: every test starts from the app's own defaults.
   await resetDesignerUi(page);
@@ -106,8 +107,9 @@ test('perspective ruler: a stroke heads straight to the vanishing point it start
   await page.goto('http://localhost:5183');
   await page.waitForFunction(() => (window as any).__OGS_TEST__?.().hydrated);
   await page.getByRole('button', { name: 'New session', exact: true }).click();
-  if (!(await page.getByRole('button', { name: 'New document', exact: true }).isVisible())) { await page.getByRole('button', { name: 'Switch workspace', exact: true }).click(); await page.getByText('Designer', { exact: true }).click(); }
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  if (!(await page.getByRole('button', { name: 'Document menu', exact: true }).isVisible())) { await page.getByRole('button', { name: 'Switch workspace', exact: true }).click(); await page.getByText('Designer', { exact: true }).click(); }
+  await page.getByRole('button', { name: 'Document menu', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New document…', exact: true }).click();
   await page.getByRole('button', { name: /^Landscape 16:9/ }).first().click();
   // The sandbox keeps `ui` between runs: this stroke is measured as opaque white, so the brush is theirs.
   await resetDesignerUi(page);
