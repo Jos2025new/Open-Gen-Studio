@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import '../../styles/layers-peek.css';
 import type { DesignDoc, Layer } from '../../engine/types';
 import { usePref } from '../ui/hooks';
 import { pendingRasterPaintLayer, subscribeRasterPaintGate } from '../../engine/design/rasterLimit';
