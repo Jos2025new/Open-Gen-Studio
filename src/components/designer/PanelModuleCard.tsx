@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, GripVertical, PanelRight, Pin, X } from '../ui/icons';
+import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Minimize2, Pin, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { ModuleIcon } from './PanelRail';
 import { MODULE_BY_ID, clampFloatingRect, type FloatingRect, type PanelModuleId } from './panelModules';
@@ -143,7 +143,7 @@ export function FloatingModuleDialog({
   const draftRef = useRef<FloatingRect | null>(null);
   const live = draft ?? rect;
   const pinned = Boolean(live.pinned);
-  const DockIcon = PanelRight;
+  const DockIcon = Minimize2;
 
   return (
     <section
@@ -199,6 +199,7 @@ export function FloatingModuleDialog({
         </span>
         <div className="dock-module-actions">
           <IconButton
+            className="floating-pin-btn"
             icon={Pin}
             label={pinned ? `Unpin ${meta.label} position` : `Pin ${meta.label} in place`}
             size="sm"

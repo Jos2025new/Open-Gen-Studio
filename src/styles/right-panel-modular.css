@@ -388,6 +388,14 @@
   cursor: default;
 }
 
+.floating-module.is-pinned .floating-pin-btn {
+  color: var(--accent);
+}
+
+.floating-module.is-pinned .floating-pin-btn svg {
+  fill: currentColor;
+}
+
 .floating-module-title {
   display: inline-flex;
   align-items: center;
@@ -404,8 +412,15 @@
 .floating-module-body {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.floating-module-body > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .floating-module-resize {
@@ -517,6 +532,11 @@
   flex: 1 1 auto;
   min-height: 4.5rem;
   overflow-y: auto;
+}
+
+.layers-module-wrap .layer-actions {
+  flex: 0 0 auto;
+  margin-top: auto;
 }
 
 .layers-picked-bar {
