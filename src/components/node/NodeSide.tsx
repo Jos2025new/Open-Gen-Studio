@@ -259,7 +259,7 @@ export function DesignerCorner({ sessionId }: { sessionId: string }) {
 }
 function defaultChatFloatStyle(): { left?: number; right?: number; bottom: number } | undefined {
   const panelOnLeft = Boolean(document.querySelector('.panel-side-left'));
-  const bar = document.querySelector<HTMLElement>('.composer-tools-bar');
+  const bar = document.querySelector<HTMLElement>('.composer') ?? document.querySelector<HTMLElement>('.composer-tools-bar');
   const root = document.documentElement.classList;
   const sideInset = root.contains('sidebar-folded') ? 10 : root.contains('sidebar-wide') ? 220 : 60;
   const w = Math.min(340, window.innerWidth - sideInset - 16);
@@ -267,13 +267,13 @@ function defaultChatFloatStyle(): { left?: number; right?: number; bottom: numbe
     const r = bar.getBoundingClientRect();
     if (r.width > 0) {
       if (panelOnLeft) {
-        const x = Math.min(window.innerWidth - w - 10, r.right + 12);
+        const x = Math.min(window.innerWidth - w - 10, r.right + 20);
         return { left: Math.max(sideInset, Math.round(x)), bottom: 12 };
       }
-      const x = r.left - w - 12;
+      const x = r.left - w - 20;
       if (x >= sideInset) return { left: Math.round(x), bottom: 12 };
       // Not enough room to the left of the bar: sit right above the left edge of the bar.
-      return { left: Math.max(sideInset, Math.round(r.left)), bottom: Math.round(window.innerHeight - r.top + 10) };
+      return { left: Math.max(sideInset, Math.round(r.left)), bottom: Math.round(window.innerHeight - r.top + 14) };
     }
   }
   return panelOnLeft ? { right: 12, bottom: 12 } : { left: sideInset, bottom: 12 };
