@@ -17,6 +17,7 @@ export interface FloatingRect {
   w: number;
   h: number;
   z: number;
+  pinned?: boolean;
 }
 
 export interface PanelLayout {
@@ -123,7 +124,14 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
           && typeof rect.w === 'number' && Number.isFinite(rect.w)
           && typeof rect.h === 'number' && Number.isFinite(rect.h)
         ) {
-          out[id] = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: typeof rect.z === 'number' && Number.isFinite(rect.z) ? rect.z : 1 };
+          out[id] = {
+            x: rect.x,
+            y: rect.y,
+            w: rect.w,
+            h: rect.h,
+            z: typeof rect.z === 'number' && Number.isFinite(rect.z) ? rect.z : 1,
+            ...(rect.pinned ? { pinned: true } : {}),
+          };
         }
       }
     }

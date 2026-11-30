@@ -384,6 +384,10 @@
   cursor: grabbing;
 }
 
+.floating-module.is-pinned .floating-module-head {
+  cursor: default;
+}
+
 .floating-module-title {
   display: inline-flex;
   align-items: center;

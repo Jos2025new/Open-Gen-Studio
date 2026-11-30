@@ -289,10 +289,11 @@ export function LayersPanel({
   };
 
   const isOverDock = (clientX: number, clientY: number) => {
+    if (collapsedRef.current) return false;
     const onLeft = layoutRef.current.panelSide === 'left';
     const r = panelRef.current?.getBoundingClientRect();
-    if (r) return (onLeft ? clientX <= r.right + 24 : clientX >= r.left - 24) && clientY >= r.top && clientY <= r.bottom;
-    return onLeft ? clientX <= 120 : clientX >= window.innerWidth - 72;
+    if (!r) return false;
+    return (onLeft ? clientX <= r.right + 24 : clientX >= r.left - 24) && clientY >= r.top && clientY <= r.bottom;
   };
 
   const findDockSlot = (clientY: number, excludeId?: PanelModuleId): { targetId: PanelModuleId; edge: 'before' | 'after' } | null => {

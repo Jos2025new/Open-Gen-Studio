@@ -226,7 +226,8 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     expect(onFloat).toHaveBeenCalledTimes(1);
 
     expect(host.querySelector('.floating-module[data-floating-module="fx"]')).not.toBeNull();
-    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Dock Effects (FX) back into panel"]')!.click());
+    expect(host.querySelector('[aria-label="Pin Effects (FX) in place"]')).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Return Effects (FX) to dock"]')!.click());
     expect(onDock).toHaveBeenCalledTimes(1);
 
     act(() => root.unmount());

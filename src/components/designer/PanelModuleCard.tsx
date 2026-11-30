@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Pin, X } from '../ui/icons';
+import { ChevronDown, ChevronRight, ExternalLink, GripVertical, PanelRight, Pin, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { ModuleIcon } from './PanelRail';
 import { MODULE_BY_ID, clampFloatingRect, type FloatingRect, type PanelModuleId } from './panelModules';
@@ -142,10 +142,12 @@ export function FloatingModuleDialog({
   const [draft, setDraft] = useState<FloatingRect | null>(null);
   const draftRef = useRef<FloatingRect | null>(null);
   const live = draft ?? rect;
+  const pinned = Boolean(live.pinned);
+  const DockIcon = PanelRight;
 
   return (
     <section
-      className="floating-module"
+      className={`floating-module${pinned ? ' is-pinned' : ''}`}
       data-floating-module={id}
       role="dialog"
       aria-label={`${meta.label} floating panel`}
@@ -155,7 +157,7 @@ export function FloatingModuleDialog({
       <header
         className="floating-module-head"
         onPointerDown={(e) => {
-          if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+          if (pinned || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           moveDrag.current = { sx: e.clientX, sy: e.clientY, x: live.x, y: live.y };
         }}
@@ -191,12 +193,20 @@ export function FloatingModuleDialog({
         onPointerCancel={() => { moveDrag.current = null; onDockZoneHover(false); draftRef.current = null; setDraft(null); }}
       >
         <span className="floating-module-title">
-          <GripVertical size={13} className="faint" />
+          {!pinned && <GripVertical size={13} className="faint" />}
           <ModuleIcon id={id} size={13} />
           <span>{meta.label}</span>
         </span>
         <div className="dock-module-actions">
-          <IconButton icon={Pin} label={`Dock ${meta.label} back into panel`} size="sm" onClick={() => onDock()} />
+          <IconButton
+            icon={Pin}
+            label={pinned ? `Unpin ${meta.label} position` : `Pin ${meta.label} in place`}
+            size="sm"
+            active={pinned}
+            aria-pressed={pinned}
+            onClick={() => onCommitRect({ pinned: !pinned })}
+          />
+          <IconButton icon={DockIcon} label={`Return ${meta.label} to dock`} size="sm" onClick={() => onDock()} />
           <IconButton icon={X} label={`Close ${meta.label}`} size="sm" onClick={onClose} />
         </div>
       </header>
