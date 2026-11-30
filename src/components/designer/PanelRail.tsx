@@ -4,7 +4,6 @@ import {
   Crop,
   Eye,
   Layers as LayersIcon,
-  Maximize,
   MoreHorizontal,
   Palette,
   PanelRight,
@@ -23,8 +22,6 @@ import { Popover, usePopover } from '../ui/Popover';
 import { ViewToggles } from './ToolHelp';
 import { RasterLimitApproval } from './RasterLimitControls';
 import { MODULE_BY_ID, type PanelLayout, type PanelModuleId } from './panelModules';
-import { cycleZoomControlPlace, useZoomControlPlace, zoomPlaceLabel } from './ZoomPill';
-import { cycleDesignerToolbarPlace, toolbarPlaceLabel, useDesignerToolbarPlace } from './ToolPalette';
 
 /** Standard navigation compass (brújula) matching Lucide's 24×24 stroke aesthetic. */
 function CompassIcon({ size = 15 }: { size?: number }) {
@@ -86,8 +83,6 @@ export function PanelRail({
 }) {
   const morePop = usePopover();
   const [confirmRestore, setConfirmRestore] = useState(false);
-  const zoomPlace = useZoomControlPlace();
-  const toolbarPlace = useDesignerToolbarPlace();
   const groupRef = useRef<HTMLDivElement>(null);
   const suppressClick = useRef(false);
   const dragCleanup = useRef<(() => void) | null>(null);
@@ -246,20 +241,6 @@ export function PanelRail({
                     onClick={() => { onToggleHoverPeek(); }}
                   />
                 )}
-                <MenuItem
-                  icon={Maximize}
-                  label="Zoom control"
-                  right={<span className="kbd">{zoomPlaceLabel(zoomPlace)}</span>}
-                  detail="Top bar (default), corner pill, or hidden"
-                  onClick={() => { cycleZoomControlPlace(); }}
-                />
-                <MenuItem
-                  icon={Wrench}
-                  label="Toolbar position"
-                  right={<span className="kbd">{toolbarPlaceLabel(toolbarPlace)}</span>}
-                  detail="Bottom bar (default), left side, or right side"
-                  onClick={() => { cycleDesignerToolbarPlace(); }}
-                />
                 {onTogglePanelSide && (
                   <MenuItem
                     icon={PanelRight}

@@ -1,7 +1,7 @@
 import { useMemo, useState, type RefObject } from 'react';
 import {
   Archive, ArchiveRestore, ArrowUpFromLine, ChartNoAxesColumn, ChevronRight, Eye, EyeOff,
-  History, Loader, Pencil, Pin, PinOff, Trash,
+  History, Loader, Maximize, Pencil, Pin, PinOff, Trash, Wrench,
 } from '../ui/icons';
 import type { RemoteProviderId } from '../../engine/types';
 import { deleteSession } from '../../engine/actions';
@@ -17,6 +17,8 @@ import { GenerationsPanel } from './GenerationsPanel';
 import { RunningNote } from './SessionRow';
 import { SessionInfoContent } from './SessionTools';
 import { setLeftSlot } from './topbarSlot';
+import { cycleDesignerToolbarPlace, toolbarPlaceLabel, useDesignerToolbarPlace } from '../designer/ToolPalette';
+import { cycleZoomControlPlace, useZoomControlPlace, zoomPlaceLabel } from '../designer/ZoomPill';
 
 /** Three horizontal lines (☰) for the far-right control center trigger. */
 function MenuLinesIcon({ size = 16 }: { size?: number }) {
@@ -74,6 +76,8 @@ export function TopBarRightMenu({
   const spendLog = useStore((s) => s.spendLog);
   const generations = useStore((s) => s.generations);
   const [confirming, setConfirming] = useState(false);
+  const toolbarPlace = useDesignerToolbarPlace();
+  const zoomPlace = useZoomControlPlace();
 
   const visibleDocs = session ? session.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio') : [];
   const hasDoc = visibleDocs.length > 0;
@@ -168,6 +172,26 @@ export function TopBarRightMenu({
                     <ArrowUpFromLine size={15} aria-hidden="true" />
                     <span>Export…</span>
                     <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="pc-menu-item topbar-menu-status"
+                    onClick={() => { cycleDesignerToolbarPlace(); }}
+                  >
+                    <Wrench size={15} aria-hidden="true" />
+                    <span>Toolbar position</span>
+                    <span className="topbar-menu-meta">{toolbarPlaceLabel(toolbarPlace)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="pc-menu-item topbar-menu-status"
+                    onClick={() => { cycleZoomControlPlace(); }}
+                  >
+                    <Maximize size={15} aria-hidden="true" />
+                    <span>Zoom control</span>
+                    <span className="topbar-menu-meta">{zoomPlaceLabel(zoomPlace)}</span>
                   </button>
                   <hr className="pc-menu-sep" />
                 </>
