@@ -98,6 +98,12 @@
   height: 2.25rem;
 }
 
+.panel-rail-more svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 2.5;
+}
+
 .panel-rail-sep {
   width: 1.25rem;
   height: 1px;

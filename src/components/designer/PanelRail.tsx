@@ -120,6 +120,7 @@ export function PanelRail({
         <IconButton
           ref={morePop.ref}
           icon={MoreHorizontal}
+          className="panel-rail-more"
           label="Panel settings & layout"
           size="sm"
           aria-haspopup="menu"
