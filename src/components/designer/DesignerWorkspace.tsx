@@ -90,9 +90,10 @@ export function DesignerWorkspace() {
 
   const importRef = useRef<HTMLInputElement>(null);
   const importFiles = async (files: File[]) => { if (doc) await importDesignFiles(session.id, doc.id, files); };
+  const hydrated = useStore((s) => s.hydrated);
   useEffect(() => {
-    if (useStore.getState().ui.designerDock === 'prompt') setUi({ designerDock: 'tools' });
-  }, []);
+    if (hydrated && useStore.getState().ui.designerDock === 'prompt') setUi({ designerDock: 'tools' });
+  }, [hydrated]);
 
   useEffect(() => {
     const open = () => importRef.current?.click();
