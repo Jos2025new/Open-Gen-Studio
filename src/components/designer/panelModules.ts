@@ -20,6 +20,7 @@ export interface FloatingRect {
 
 export interface PanelLayout {
   railSide: RailSide;
+  hoverPeek: boolean;
   dockedOrder: PanelModuleId[];
   openModules: PanelModuleId[];
   collapsedModules: PanelModuleId[];
@@ -57,6 +58,7 @@ export const ALL_MODULE_IDS: PanelModuleId[] = PANEL_MODULES.map((m) => m.id);
 
 export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   railSide: 'outer',
+  hoverPeek: true,
   dockedOrder: ['navigator', 'layers', 'props', 'tool', 'color', 'transform', 'ai', 'fx'],
   openModules: ['navigator', 'layers', 'props'],
   collapsedModules: [],
@@ -92,6 +94,7 @@ function normalizeFloatingZ(
 export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefined): PanelLayout {
   if (!raw || typeof raw !== 'object') return DEFAULT_PANEL_LAYOUT;
   const railSide: RailSide = raw.railSide === 'inner' ? 'inner' : 'outer';
+  const hoverPeek = typeof raw.hoverPeek === 'boolean' ? raw.hoverPeek : true;
   const rawOrder = Array.isArray(raw.dockedOrder) ? raw.dockedOrder.filter(isPanelModuleId) : [];
   const dockedOrder = [...new Set([...rawOrder, ...ALL_MODULE_IDS])];
   const openModules = Array.isArray(raw.openModules)
@@ -127,7 +130,7 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
       if (typeof h === 'number' && Number.isFinite(h) && h >= 100 && h <= 640) heights[id] = Math.round(h);
     }
   }
-  return { railSide, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
+  return { railSide, hoverPeek, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
 }
 
 export function dockedOpenModules(layout: PanelLayout): PanelModuleId[] {
@@ -330,4 +333,8 @@ export function setModuleHeight(layout: PanelLayout, id: PanelModuleId, height: 
 
 export function toggleRailSide(layout: PanelLayout): PanelLayout {
   return { ...layout, railSide: layout.railSide === 'inner' ? 'outer' : 'inner' };
+}
+
+export function toggleHoverPeek(layout: PanelLayout): PanelLayout {
+  return { ...layout, hoverPeek: !layout.hoverPeek };
 }

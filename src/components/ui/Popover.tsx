@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowLeft } from './icons';
 
 /*
  * Dropdowns align their right edge with the trigger's chevron and open below,
@@ -175,9 +176,14 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>() {
   return { ref, open, setOpen, toggle, close };
 }
 
-export function PopoverHeader({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
+export function PopoverHeader({ title, sub, right, onBack, backLabel = 'Back' }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; onBack?: () => void; backLabel?: string }) {
   return (
     <div className="pop-head">
+      {onBack && (
+        <button type="button" className="icon-btn icon-btn-sm pop-head-back" aria-label={backLabel} title={backLabel} onClick={onBack}>
+          <ArrowLeft size={14} aria-hidden="true" />
+        </button>
+      )}
       <div className="pop-head-text">
         <div className="pop-title">{title}</div>
         {sub ? <div className="pop-sub">{sub}</div> : null}

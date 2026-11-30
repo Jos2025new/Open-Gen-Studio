@@ -3,9 +3,11 @@ import {
   ArrowLeftRight,
   Crop,
   DraftingCompass,
+  Eye,
   Layers as LayersIcon,
   MoreHorizontal,
   Palette,
+  PanelRight,
   PanelRightClose,
   PanelRightOpen,
   Pin,
@@ -40,10 +42,15 @@ export function PanelRail({
   standalone = false,
   dockTarget = false,
   drawerModule = null,
+  sidebarSide = 'left',
   pendingPaintLayer,
   onToggleModule,
+  onHoverModule,
+  onLeaveRail,
   onToggleCollapse,
   onToggleRailSide,
+  onToggleHoverPeek,
+  onToggleSidebarSide,
   onDockAll,
   onRestoreLayout,
 }: {
@@ -52,10 +59,15 @@ export function PanelRail({
   standalone?: boolean;
   dockTarget?: boolean;
   drawerModule?: PanelModuleId | null;
+  sidebarSide?: 'left' | 'right';
   pendingPaintLayer: Extract<Layer, { type: 'raster' }> | undefined;
   onToggleModule: (id: PanelModuleId) => void;
+  onHoverModule?: (id: PanelModuleId) => void;
+  onLeaveRail?: () => void;
   onToggleCollapse: () => void;
   onToggleRailSide: () => void;
+  onToggleHoverPeek?: () => void;
+  onToggleSidebarSide?: () => void;
   onDockAll: () => void;
   onRestoreLayout: () => void;
 }) {
@@ -63,7 +75,11 @@ export function PanelRail({
   const floatingCount = Object.keys(layout.floating).length;
 
   return (
-    <nav className={`panel-rail${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`} aria-label="Inspector modules">
+    <nav
+      className={`panel-rail${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`}
+      aria-label="Inspector modules"
+      onMouseLeave={onLeaveRail}
+    >
       <div className="panel-rail-group">
         <IconButton
           icon={collapsed ? PanelRightOpen : PanelRightClose}
@@ -88,6 +104,7 @@ export function PanelRail({
                 aria-pressed={isOpen}
                 data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to toggle drawer` : m.tip}
                 data-tip-side="left"
+                onMouseEnter={standalone && layout.hoverPeek && onHoverModule ? () => onHoverModule(m.id) : undefined}
                 onClick={() => onToggleModule(m.id)}
               >
                 <ModuleIcon id={m.id} size={18} />
@@ -104,21 +121,38 @@ export function PanelRail({
         <IconButton
           ref={morePop.ref}
           icon={MoreHorizontal}
-          label="Panel layout options"
+          label="Panel settings & layout"
           size="sm"
           aria-haspopup="menu"
           aria-expanded={morePop.open}
-          data-tip="Rail side, floating panels & layout"
+          data-tip="Rail settings, hover preview & layout"
           onClick={morePop.toggle}
         />
-        <Popover open={morePop.open} anchor={morePop.ref} onClose={morePop.close} placement="top-start" width={230} label="Panel layout options">
+        <Popover open={morePop.open} anchor={morePop.ref} onClose={morePop.close} placement="top-start" width={250} label="Panel settings & layout">
           <div className="menu" role="menu">
+            {onToggleHoverPeek && (
+              <MenuItem
+                icon={Eye}
+                label="Peek panels on hover"
+                right={<span className="kbd">{layout.hoverPeek ? 'On' : 'Off'}</span>}
+                detail="Preview a floating panel when hovering rail icons"
+                onClick={() => { onToggleHoverPeek(); }}
+              />
+            )}
             <MenuItem
               icon={ArrowLeftRight}
               label={layout.railSide === 'inner' ? 'Move rail to outer edge' : 'Move rail to inner edge'}
               detail={layout.railSide === 'inner' ? 'Currently inner edge (Blender-style)' : 'Currently outer right edge'}
               onClick={() => { onToggleRailSide(); morePop.close(); }}
             />
+            {onToggleSidebarSide && (
+              <MenuItem
+                icon={PanelRight}
+                label={sidebarSide === 'left' ? 'Move main sidebar to right' : 'Move main sidebar to left'}
+                detail={`Navigation bar is currently on the ${sidebarSide}`}
+                onClick={() => { onToggleSidebarSide(); morePop.close(); }}
+              />
+            )}
             <MenuItem
               icon={Pin}
               label={floatingCount ? `Dock all floating (${floatingCount})` : 'Dock all floating'}

@@ -551,6 +551,22 @@
   font-size: var(--fs-xs);
 }
 
+/* Back button inside subpanel PopoverHeader */
+.pop-head-back {
+  flex: 0 0 auto;
+  margin-left: -0.25rem;
+}
+
+/* Optional: move main left navigation sidebar to the right side */
+:root.sidebar-right .app {
+  flex-direction: row-reverse;
+}
+
+:root.sidebar-right .sidebar.is-folded {
+  left: auto;
+  right: 0;
+}
+
 @media (max-width: 540px) {
   .layers-panel.modular-panel {
     max-width: calc(100vw - 0.75rem);

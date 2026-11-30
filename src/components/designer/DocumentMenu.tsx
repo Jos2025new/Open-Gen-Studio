@@ -79,6 +79,11 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
     setSub(next);
   };
 
+  const backToMenu = () => {
+    setSub(null);
+    menuPop.setOpen(true);
+  };
+
   return (
     <>
       <button
@@ -172,7 +177,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
       </Popover>
 
       <Popover open={sub === 'new'} anchor={menuPop.ref} onClose={closeAll} width={284} align="start" placement="bottom-start" label="Document presets">
-        <PopoverHeader title="New document" />
+        <PopoverHeader title="New document" onBack={backToMenu} backLabel="Back to Document menu" />
         <DocBackgroundChoice />
         <div className="doc-create-color" aria-label="New document color setup">
           <span className="doc-create-color-label">Color</span>
@@ -217,13 +222,14 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
 
       {doc && (
         <Popover open={sub === 'library'} anchor={menuPop.ref} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save to Library">
-          <SaveDesignToLibrary key={doc.id} space="designer" sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} onDone={closeAll} onCancel={closeAll} />
+          <PopoverHeader title="Save to Library" onBack={backToMenu} backLabel="Back to Document menu" />
+          <SaveDesignToLibrary key={doc.id} space="designer" sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} onDone={closeAll} onCancel={backToMenu} />
         </Popover>
       )}
 
       {doc && (
         <Popover open={sub === 'page'} anchor={menuPop.ref} onClose={closeAll} width={320} align="start" placement="bottom-start" label="Page & background">
-          <PopoverHeader title="Page & background" sub={`${doc.width} × ${doc.height} px`} />
+          <PopoverHeader title="Page & background" sub={`${doc.width} × ${doc.height} px`} onBack={backToMenu} backLabel="Back to Document menu" />
           <div className="doc-subpanel-body">
             <CanvasSize key={doc.id} sessionId={sessionId} doc={doc} inline />
           </div>
@@ -232,13 +238,14 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
 
       {doc && (
         <Popover open={sub === 'color'} anchor={menuPop.ref} onClose={closeAll} width={340} align="start" placement="bottom-start" label="Document color setup">
+          <PopoverHeader title="Color & Soft-Proof" sub={colorMeta} onBack={backToMenu} backLabel="Back to Document menu" />
           <ColorSetupPanel key={doc.id} sessionId={sessionId} doc={doc} />
         </Popover>
       )}
 
       {doc && (
         <Popover open={sub === 'guides'} anchor={menuPop.ref} onClose={closeAll} width={320} align="start" placement="bottom-start" label="Guides & rulers">
-          <PopoverHeader title="Guides & rulers" />
+          <PopoverHeader title="Guides & rulers" onBack={backToMenu} backLabel="Back to Document menu" />
           <div className="doc-subpanel-body">
             <GuidesCard key={doc.id} sessionId={sessionId} doc={doc} />
           </div>

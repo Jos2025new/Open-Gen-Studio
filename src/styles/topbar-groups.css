@@ -1,5 +1,5 @@
 /* Global topbar consistency: 48px height, subtle bottom border, 32px controls, protected title width. */
-:root .topbar { height: var(--topbar-h); min-height: var(--topbar-h); border-bottom: 1px solid var(--border); }
+:root .topbar { height: var(--topbar-h); min-height: var(--topbar-h); border-bottom: 1px solid transparent; }
 :root .topbar-left { flex: 1 1 0; min-width: 0; max-width: none; overflow: hidden; }
 :root .topbar-right { flex: 0 0 auto; min-width: 0; }
 :root .topbar .session-title-btn { min-width: 4.5rem; height: var(--control-h); border-radius: var(--r-s); }

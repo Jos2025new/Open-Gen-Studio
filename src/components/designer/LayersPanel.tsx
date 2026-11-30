@@ -19,6 +19,7 @@ import {
   normalizePanelLayout,
   reorderDockedModule,
   setModuleHeight,
+  toggleHoverPeek,
   toggleModule,
   toggleModuleCollapse,
   toggleRailSide,
@@ -70,9 +71,29 @@ export function LayersPanel({
     setSavedLayout(next);
   }, [setSavedLayout]);
 
-  // Ephemeral drawer when collapsed: clicking an icon on the standalone rail toggles this without auto-pinning or mutating openModules.
+  // Ephemeral drawer when collapsed: hover previews without mutating openModules; click locks the drawer open without auto-pinning.
   const [drawerModule, setDrawerModule] = useState<PanelModuleId | null>(null);
-  useEffect(() => { if (!collapsed) setDrawerModule(null); }, [collapsed]);
+  const [drawerLocked, setDrawerLocked] = useState(false);
+  const hoverCloseTimer = useRef<number | undefined>(undefined);
+  const clearHoverTimer = useCallback(() => { window.clearTimeout(hoverCloseTimer.current); }, []);
+  const scheduleHoverClose = useCallback(() => {
+    window.clearTimeout(hoverCloseTimer.current);
+    hoverCloseTimer.current = window.setTimeout(() => {
+      if (panelRef.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) {
+        scheduleHoverClose();
+        return;
+      }
+      setDrawerModule((cur) => (cur ? null : cur));
+    }, 260);
+  }, []);
+  useEffect(() => () => window.clearTimeout(hoverCloseTimer.current), []);
+  useEffect(() => { if (!collapsed) { clearHoverTimer(); setDrawerModule(null); setDrawerLocked(false); } }, [collapsed, clearHoverTimer]);
+
+  const [sidebarSide, setSidebarSide] = usePref<'left' | 'right'>('ogs:sidebar-side', 'left');
+  useEffect(() => {
+    document.documentElement.classList.toggle('sidebar-right', sidebarSide === 'right');
+    return () => { document.documentElement.classList.remove('sidebar-right'); };
+  }, [sidebarSide]);
 
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
@@ -139,7 +160,7 @@ export function LayersPanel({
   // Escape closes temporary collapsed drawer (only if no inner Popover/input already handled it).
   useEffect(() => {
     if (!drawerModule) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setDrawerModule(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { setDrawerModule(null); setDrawerLocked(false); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerModule]);
@@ -299,22 +320,42 @@ export function LayersPanel({
       standalone
       dockTarget={dockDropHighlight}
       drawerModule={drawerModule}
+      sidebarSide={sidebarSide}
       pendingPaintLayer={pendingPaintLayer}
+      onHoverModule={(id) => {
+        if (layoutRef.current.floating[id] || drawerLocked) return;
+        clearHoverTimer();
+        setDrawerModule(id);
+      }}
+      onLeaveRail={() => {
+        if (!drawerLocked) scheduleHoverClose();
+      }}
       onToggleModule={(id) => {
+        clearHoverTimer();
         if (layoutRef.current.floating[id]) {
           updateLayout((cur) => toggleModule(cur, id, viewport()));
           return;
         }
-        setDrawerModule((cur) => (cur === id ? null : id));
+        if (drawerModule === id && drawerLocked) {
+          setDrawerModule(null);
+          setDrawerLocked(false);
+        } else {
+          setDrawerModule(id);
+          setDrawerLocked(true);
+        }
       }}
       onToggleCollapse={() => {
+        clearHoverTimer();
         if (drawerModule) {
           updateLayout((cur) => ensureModuleOpen(cur, drawerModule));
           setDrawerModule(null);
+          setDrawerLocked(false);
         }
         setCollapsed(false);
       }}
       onToggleRailSide={() => updateLayout(toggleRailSide)}
+      onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}
+      onToggleSidebarSide={() => setSidebarSide(sidebarSide === 'left' ? 'right' : 'left')}
       onDockAll={() => updateLayout(dockAllModules)}
       onRestoreLayout={restoreLayout}
     />
@@ -332,6 +373,8 @@ export function LayersPanel({
         ref={panelRef}
         className={`layers-panel modular-panel rail-${layout.railSide}${isPeekDrawer ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
         aria-label="Layers"
+        onMouseEnter={isPeekDrawer && !drawerLocked ? clearHoverTimer : undefined}
+        onMouseLeave={isPeekDrawer && !drawerLocked ? scheduleHoverClose : undefined}
       >
         <div
           className="layers-resize"
@@ -362,6 +405,7 @@ export function LayersPanel({
           <PanelRail
             layout={layout}
             collapsed={collapsed}
+            sidebarSide={sidebarSide}
             pendingPaintLayer={pendingPaintLayer}
             onToggleModule={(id) => {
               const wasOpen = layoutRef.current.openModules.includes(id);
@@ -371,6 +415,8 @@ export function LayersPanel({
             }}
             onToggleCollapse={() => setCollapsed(true)}
             onToggleRailSide={() => updateLayout(toggleRailSide)}
+            onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}
+            onToggleSidebarSide={() => setSidebarSide(sidebarSide === 'left' ? 'right' : 'left')}
             onDockAll={() => updateLayout(dockAllModules)}
             onRestoreLayout={restoreLayout}
           />
