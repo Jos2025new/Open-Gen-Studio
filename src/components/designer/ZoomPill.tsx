@@ -14,7 +14,7 @@ export function readZoomControlPlace(): ZoomControlPlace {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw === 'topbar' || raw === 'hidden' || raw === 'corner') return raw;
   } catch { /* ignore storage errors */ }
-  return 'corner';
+  return 'topbar';
 }
 
 export function setZoomControlPlace(next: ZoomControlPlace) {
@@ -24,7 +24,7 @@ export function setZoomControlPlace(next: ZoomControlPlace) {
 
 export function cycleZoomControlPlace(): ZoomControlPlace {
   const cur = readZoomControlPlace();
-  const next: ZoomControlPlace = cur === 'corner' ? 'topbar' : cur === 'topbar' ? 'hidden' : 'corner';
+  const next: ZoomControlPlace = cur === 'topbar' ? 'corner' : cur === 'corner' ? 'hidden' : 'topbar';
   setZoomControlPlace(next);
   return next;
 }
@@ -40,7 +40,7 @@ export function useZoomControlPlace(): ZoomControlPlace {
       };
     },
     readZoomControlPlace,
-    () => 'corner',
+    () => 'topbar',
   );
 }
 

@@ -250,7 +250,7 @@ export function PanelRail({
                   icon={Maximize}
                   label="Zoom control"
                   right={<span className="kbd">{zoomPlaceLabel(zoomPlace)}</span>}
-                  detail="Corner pill (default), top bar, or hidden"
+                  detail="Top bar (default), corner pill, or hidden"
                   onClick={() => { cycleZoomControlPlace(); }}
                 />
                 <MenuItem

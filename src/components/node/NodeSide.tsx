@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
-import { ArrowUp, GripVertical, Info, LayoutGrid, MessageSquare, Plus, Square, X } from '../ui/icons';
+import { ArrowUp, GripVertical, Info, LayoutGrid, MessageSquare, Pin, Plus, Square, X } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
 import { sendAgentMessage, stopAgent } from '../../engine/agent/runtime';
 import { recipientOf } from '../../engine/agent/recipient';
@@ -157,7 +157,7 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   );
 }
 
-type Frame = (p: { result: boolean; label: string; view: View; children: ReactNode }) => ReactElement;
+type Frame = (p: { result: boolean; label: string; view: View; pinned?: boolean; onTogglePin?: () => void; children: ReactNode }) => ReactElement;
 
 /** Header and body of the panel, inside the frame each space gives it; one selected result (Nodes only) shows its details instead. */
 function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string; space: Space; frame: Frame }) {
@@ -188,13 +188,32 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
     return () => cancelAnimationFrame(id);
   }, [shown, open, view, lastKey]);
 
+  const [chatPinned, setChatPinned] = useState(false);
   if (!open) return null;
   const Icon = shown ? Info : view === 'create' ? LayoutGrid : MessageSquare;
-  return <FrameBox result={Boolean(shown)} label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'} view={view}>
+  return <FrameBox
+    result={Boolean(shown)}
+    label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'}
+    view={view}
+    pinned={chatPinned}
+    onTogglePin={() => setChatPinned((v) => !v)}
+  >
     <div className="side-head">
-      {space === 'designer' && view === 'chat' && <span className="side-drag-grip" aria-hidden="true" title="Drag to move"><GripVertical size={14} /></span>}
+      {space === 'designer' && view === 'chat' && <span className="side-drag-grip" aria-hidden="true" title="Drag to move or undock"><GripVertical size={14} /></span>}
       <Icon size={14} />
       <span className="side-title">{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Conversation'}</span>
+      {space === 'designer' && view === 'chat' && !shown && (
+        <button
+          type="button"
+          className={`side-icon side-pin-btn${chatPinned ? ' is-pinned' : ''}`}
+          aria-label={chatPinned ? 'Unpin Conversation panel' : 'Dock Conversation to side'}
+          aria-pressed={chatPinned}
+          data-tip={chatPinned ? 'Unpin to floating dialog' : 'Dock & expand to side'}
+          onClick={() => setChatPinned((v) => !v)}
+        >
+          <Pin size={14} />
+        </button>
+      )}
       {shown ? (
         <button type="button" className="side-icon" aria-label="Close details" data-tip="Back" onClick={() => setDismissed(shown.node.id)}>
           <X size={14} />
@@ -238,21 +257,25 @@ export function DesignerCorner({ sessionId }: { sessionId: string }) {
   useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
   return <SideContent sessionId={sessionId} space="designer" frame={DesignerFrame} />;
 }
-function DesignerFrame({ label, view, children }: { result: boolean; label: string; view: View; children: ReactNode }) {
+function DesignerFrame({ label, view, pinned, onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; onTogglePin?: () => void; children: ReactNode }) {
   const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
+  const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number; wasPinned: boolean } | null>(null);
   const sizeDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
   const secRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (pinned) setRect(null);
+  }, [pinned]);
 
   if (view !== 'chat') {
     return <section className="node-side designer-corner" aria-label={label}>{children}</section>;
   }
 
-  const style = rect ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : undefined;
+  const style = !pinned && rect ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : undefined;
   const dialog = (
     <section
       ref={secRef}
-      className="node-side designer-corner is-chat-float"
+      className={`node-side designer-corner is-chat-float${pinned ? ' is-docked-side' : ''}`}
       aria-label={label}
       style={style}
       onPointerDown={(e) => {
@@ -260,11 +283,16 @@ function DesignerFrame({ label, view, children }: { result: boolean; label: stri
         if (!head || e.button !== 0 || (e.target as HTMLElement).closest('button') || !secRef.current) return;
         const r = secRef.current.getBoundingClientRect();
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        moveDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+        moveDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: pinned ? Math.min(448, Math.max(280, window.innerHeight - 128)) : r.height, wasPinned: Boolean(pinned) };
       }}
       onPointerMove={(e) => {
         const m = moveDrag.current;
         if (m) {
+          if (m.wasPinned && Math.hypot(e.clientX - m.sx, e.clientY - m.sy) < 6) return;
+          if (m.wasPinned) {
+            m.wasPinned = false;
+            onTogglePin?.();
+          }
           const next = clampFloatingRect(
             { x: m.x + (e.clientX - m.sx), y: m.y + (e.clientY - m.sy), w: m.w, h: m.h, z: 1 },
             window.innerWidth,
@@ -292,17 +320,19 @@ function DesignerFrame({ label, view, children }: { result: boolean; label: stri
       }}
     >
       {children}
-      <div
-        className="floating-module-resize"
-        aria-label="Resize Conversation dialog"
-        onPointerDown={(e) => {
-          if (e.button !== 0 || !secRef.current) return;
-          e.stopPropagation();
-          const r = secRef.current.getBoundingClientRect();
-          secRef.current.setPointerCapture(e.pointerId);
-          sizeDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
-        }}
-      />
+      {!pinned && (
+        <div
+          className="floating-module-resize"
+          aria-label="Resize Conversation dialog"
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !secRef.current) return;
+            e.stopPropagation();
+            const r = secRef.current.getBoundingClientRect();
+            secRef.current.setPointerCapture(e.pointerId);
+            sizeDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+          }}
+        />
+      )}
     </section>
   );
   return createPortal(dialog, document.body);
