@@ -752,6 +752,36 @@
   outline: none;
 }
 
+.zoom-pill-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.25rem 0.125rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.zoom-pill-preset {
+  height: 1.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.zoom-pill-preset:hover {
+  background: var(--surface-3, var(--hover-bg));
+  color: var(--text);
+}
+
+.zoom-pill-preset.is-active {
+  background: var(--active-bg);
+  color: var(--active-text, var(--text));
+  border-color: var(--active-line, var(--accent));
+}
+
 @media (max-width: 540px) {
   .layers-panel.modular-panel {
     max-width: calc(100vw - 0.75rem);

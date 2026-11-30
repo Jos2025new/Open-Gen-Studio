@@ -44,6 +44,7 @@ import { fxTarget } from '../../engine/fx/plan';
 import { hasEditableStrokes, paintModeOf } from '../../engine/design/paintMode';
 import { toast } from '../../store/store';
 import { Field, IconButton, MenuItem } from '../ui/primitives';
+import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, usePopover } from '../ui/Popover';
 import { OpForm } from '../assets/OpForm';
 import { InlineSlider } from './InlineControls';
@@ -157,6 +158,7 @@ export function LayersModule({
   const layer = activeLayer(doc);
   const pop = usePopover();
   const morePop = usePopover();
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [op, setOp] = useState<OpId | null>(null);
   const [fxEdit, setFxEdit] = useState<string | null>(null);
   const fxRow = useRef<HTMLElement | null>(null);
@@ -296,14 +298,25 @@ export function LayersModule({
             <IconButton icon={ArrowDown} label="Move layer down" size="sm" disabled={index === 0} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, -1); }} />
             <IconButton icon={Trash} label={picked.length > 1 ? `Delete ${picked.length} layers` : 'Delete layer'} size="sm" tone="danger" disabled={picked.every((id) => doc.layers.find((l) => l.id === id)?.locked)} onClick={() => deleteLayers(sessionId, doc.id, picked)} />
             <IconButton ref={morePop.ref} icon={MoreHorizontal} label="More layer actions" size="sm" aria-haspopup="menu" aria-expanded={morePop.open} data-tip="Merge down, rasterize, group · panel layout" onClick={morePop.toggle} />
-            <Popover open={morePop.open} anchor={morePop.ref} onClose={morePop.close} placement="top-start" width={220} label="More layer actions">
+            <Popover open={morePop.open} anchor={morePop.ref} onClose={() => { setConfirmRestore(false); morePop.close(); }} placement="top-start" width={230} label="More layer actions">
               <div className="menu" role="menu">
-                <MenuItem icon={Merge} label="Merge down" right={<span className="kbd">Ctrl+E</span>} detail="This layer and the one under it become one raster layer" disabled={index === 0 || layer.locked} onClick={() => { void mergeDown(sessionId, doc.id, layer.id); morePop.close(); }} />
-                {layer.type !== 'raster' && layer.type !== 'fx' && <MenuItem icon={Grid2x2} label="Rasterize layer" detail="Turn it into pixels you can paint on" disabled={layer.locked} onClick={() => { void rasterizeLayer(sessionId, doc.id, layer.id); morePop.close(); }} />}
-                {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId)
-                  ? <MenuItem icon={FolderOutput} label="Ungroup this folder" onClick={() => { ungroup(sessionId, doc.id, layer.groupId!); morePop.close(); }} />
-                  : <MenuItem icon={FolderInput} label="Group layers" right={<span className="kbd">Ctrl+G</span>} disabled={picked.length < 2} onClick={() => { groupLayers(sessionId, doc.id, picked); morePop.close(); }} />}
-                <MenuItem icon={RotateCcw} label="Restore panel layout" detail={`Width, modules & rail · page ${doc.width} × ${doc.height}`} onClick={() => { onRestoreLayout(); morePop.close(); }} />
+                {confirmRestore ? (
+                  <MenuConfirm
+                    text="Restore default panel layout? Your custom module order, rail order, side, and floating dialogs will be reset."
+                    action="Restore"
+                    onCancel={() => setConfirmRestore(false)}
+                    onConfirm={() => { setConfirmRestore(false); onRestoreLayout(); morePop.close(); }}
+                  />
+                ) : (
+                  <>
+                    <MenuItem icon={Merge} label="Merge down" right={<span className="kbd">Ctrl+E</span>} detail="This layer and the one under it become one raster layer" disabled={index === 0 || layer.locked} onClick={() => { void mergeDown(sessionId, doc.id, layer.id); morePop.close(); }} />
+                    {layer.type !== 'raster' && layer.type !== 'fx' && <MenuItem icon={Grid2x2} label="Rasterize layer" detail="Turn it into pixels you can paint on" disabled={layer.locked} onClick={() => { void rasterizeLayer(sessionId, doc.id, layer.id); morePop.close(); }} />}
+                    {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId)
+                      ? <MenuItem icon={FolderOutput} label="Ungroup this folder" onClick={() => { ungroup(sessionId, doc.id, layer.groupId!); morePop.close(); }} />
+                      : <MenuItem icon={FolderInput} label="Group layers" right={<span className="kbd">Ctrl+G</span>} disabled={picked.length < 2} onClick={() => { groupLayers(sessionId, doc.id, picked); morePop.close(); }} />}
+                    <MenuItem icon={RotateCcw} label="Restore panel layout" detail={`Width, modules & rail · page ${doc.width} × ${doc.height}`} onClick={() => setConfirmRestore(true)} />
+                  </>
+                )}
               </div>
             </Popover>
           </>

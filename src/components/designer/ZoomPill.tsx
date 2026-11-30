@@ -49,6 +49,8 @@ export function zoomPlaceLabel(place: ZoomControlPlace): string {
   return place === 'corner' ? 'Corner' : place === 'topbar' ? 'Top bar' : 'Hidden';
 }
 
+const ZOOM_PRESETS = [50, 75, 100, 150, 200, 400] as const;
+
 export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' | 'topbar' }) {
   const pop = usePopover();
   const snap = useStageView();
@@ -112,8 +114,19 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
             </label>
             <IconButton icon={Plus} label="Zoom in" size="sm" onClick={() => dispatchStageCommand({ kind: 'setZoom', zoom: view.zoom * 1.25 })} />
           </div>
+          <div className="zoom-pill-presets" role="group" aria-label="Zoom presets">
+            {ZOOM_PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`zoom-pill-preset num${pct === p ? ' is-active' : ''}`}
+                onClick={() => { dispatchStageCommand({ kind: 'setZoom', zoom: p / 100 }); pop.close(); }}
+              >
+                {p}%
+              </button>
+            ))}
+          </div>
           <div className="menu" role="menu">
-            <MenuItem label="Zoom to 100%" right={<span className="kbd">100%</span>} onClick={() => { dispatchStageCommand({ kind: 'setZoom', zoom: 1 }); pop.close(); }} />
             <MenuItem icon={Maximize} label="Fit canvas" onClick={() => { dispatchStageCommand({ kind: 'fit' }); pop.close(); }} />
             {cameraActive && (
               <MenuItem

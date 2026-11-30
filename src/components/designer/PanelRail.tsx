@@ -18,6 +18,7 @@ import {
 } from '../ui/icons';
 import type { Layer } from '../../engine/types';
 import { IconButton, MenuItem } from '../ui/primitives';
+import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, usePopover } from '../ui/Popover';
 import { ViewToggles } from './ToolHelp';
 import { RasterLimitApproval } from './RasterLimitControls';
@@ -83,6 +84,7 @@ export function PanelRail({
   onRestoreLayout: () => void;
 }) {
   const morePop = usePopover();
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const zoomPlace = useZoomControlPlace();
   const groupRef = useRef<HTMLDivElement>(null);
   const suppressClick = useRef(false);
@@ -222,50 +224,61 @@ export function PanelRail({
           data-tip="Rail settings, hover preview & layout"
           onClick={morePop.toggle}
         />
-        <Popover open={morePop.open} anchor={morePop.ref} onClose={morePop.close} placement="top-start" width={250} label="Panel settings & layout">
+        <Popover open={morePop.open} anchor={morePop.ref} onClose={() => { setConfirmRestore(false); morePop.close(); }} placement="top-start" width={250} label="Panel settings & layout">
           <div className="menu" role="menu">
-            {onToggleHoverPeek && (
-              <MenuItem
-                icon={Eye}
-                label="Peek panels on hover"
-                right={<span className="kbd">{layout.hoverPeek ? 'On' : 'Off'}</span>}
-                detail="Preview a floating panel when hovering rail icons"
-                onClick={() => { onToggleHoverPeek(); }}
+            {confirmRestore ? (
+              <MenuConfirm
+                text="Restore default panel layout? Your custom module order, rail order, side, and floating dialogs will be reset."
+                action="Restore"
+                onCancel={() => setConfirmRestore(false)}
+                onConfirm={() => { setConfirmRestore(false); onRestoreLayout(); morePop.close(); }}
               />
+            ) : (
+              <>
+                {onToggleHoverPeek && (
+                  <MenuItem
+                    icon={Eye}
+                    label="Peek panels on hover"
+                    right={<span className="kbd">{layout.hoverPeek ? 'On' : 'Off'}</span>}
+                    detail="Preview a floating panel when hovering rail icons"
+                    onClick={() => { onToggleHoverPeek(); }}
+                  />
+                )}
+                <MenuItem
+                  icon={Maximize}
+                  label="Zoom control"
+                  right={<span className="kbd">{zoomPlaceLabel(zoomPlace)}</span>}
+                  detail="Corner pill (default), top bar, or hidden"
+                  onClick={() => { cycleZoomControlPlace(); }}
+                />
+                {onTogglePanelSide && (
+                  <MenuItem
+                    icon={PanelRight}
+                    label={layout.panelSide === 'right' ? 'Move panel to left side' : 'Move panel to right side'}
+                    detail={`Inspector panel is currently on the ${layout.panelSide}`}
+                    onClick={() => { onTogglePanelSide(); morePop.close(); }}
+                  />
+                )}
+                <MenuItem
+                  icon={ArrowLeftRight}
+                  label={layout.railSide === 'inner' ? 'Move rail to outer edge' : 'Move rail to inner edge'}
+                  detail={layout.railSide === 'inner' ? 'Currently inner edge (Blender-style)' : 'Currently outer edge'}
+                  onClick={() => { onToggleRailSide(); morePop.close(); }}
+                />
+                <MenuItem
+                  icon={Pin}
+                  label={floatingCount ? `Dock all floating (${floatingCount})` : 'Dock all floating'}
+                  disabled={!floatingCount}
+                  onClick={() => { onDockAll(); morePop.close(); }}
+                />
+                <MenuItem
+                  icon={RotateCcw}
+                  label="Restore default layout"
+                  detail="Navigator, Layers & Properties stacked"
+                  onClick={() => setConfirmRestore(true)}
+                />
+              </>
             )}
-            <MenuItem
-              icon={Maximize}
-              label="Zoom control"
-              right={<span className="kbd">{zoomPlaceLabel(zoomPlace)}</span>}
-              detail="Corner pill (default), top bar, or hidden"
-              onClick={() => { cycleZoomControlPlace(); }}
-            />
-            {onTogglePanelSide && (
-              <MenuItem
-                icon={PanelRight}
-                label={layout.panelSide === 'right' ? 'Move panel to left side' : 'Move panel to right side'}
-                detail={`Inspector panel is currently on the ${layout.panelSide}`}
-                onClick={() => { onTogglePanelSide(); morePop.close(); }}
-              />
-            )}
-            <MenuItem
-              icon={ArrowLeftRight}
-              label={layout.railSide === 'inner' ? 'Move rail to outer edge' : 'Move rail to inner edge'}
-              detail={layout.railSide === 'inner' ? 'Currently inner edge (Blender-style)' : 'Currently outer edge'}
-              onClick={() => { onToggleRailSide(); morePop.close(); }}
-            />
-            <MenuItem
-              icon={Pin}
-              label={floatingCount ? `Dock all floating (${floatingCount})` : 'Dock all floating'}
-              disabled={!floatingCount}
-              onClick={() => { onDockAll(); morePop.close(); }}
-            />
-            <MenuItem
-              icon={RotateCcw}
-              label="Restore default layout"
-              detail="Navigator, Layers & Properties stacked"
-              onClick={() => { onRestoreLayout(); morePop.close(); }}
-            />
           </div>
         </Popover>
       </div>
