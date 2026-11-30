@@ -76,6 +76,12 @@ body:has(.panel-side-left) .node-side.designer-corner.is-chat-float {
   max-height: none;
   left: 3.75rem;
 }
+:root.sidebar-folded .node-side.designer-corner.is-chat-float.is-docked-side {
+  left: 0.375rem;
+}
+:root.sidebar-wide:not(.sidebar-folded) .node-side.designer-corner.is-chat-float.is-docked-side {
+  left: 13.75rem;
+}
 body:has(.panel-side-left) .node-side.designer-corner.is-chat-float.is-docked-side {
   left: auto;
   right: 0.375rem;
