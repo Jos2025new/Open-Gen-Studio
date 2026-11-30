@@ -6,7 +6,7 @@ import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fro
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
 import { Redo2, Undo2 } from '../ui/icons';
-import { useStore } from '../../store/store';
+import { setUi, useStore } from '../../store/store';
 import { newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
@@ -90,6 +90,10 @@ export function DesignerWorkspace() {
 
   const importRef = useRef<HTMLInputElement>(null);
   const importFiles = async (files: File[]) => { if (doc) await importDesignFiles(session.id, doc.id, files); };
+  useEffect(() => {
+    if (useStore.getState().ui.designerDock === 'prompt') setUi({ designerDock: 'tools' });
+  }, []);
+
   useEffect(() => {
     const open = () => importRef.current?.click();
     window.addEventListener('ogs:upload', open);
