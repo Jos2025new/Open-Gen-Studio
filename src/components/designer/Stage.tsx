@@ -39,7 +39,7 @@ export function Stage(props: StageProps) {
     sessionId, doc, insideRef, wrapRef, canvasRef, view, size, wheel, cursor, drag, spaceDown, setSpaceDown,
     editingText, setEditingText, ctrlAtDown, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,
     guidePreview, setGuidePreview, hoverHandle, setHoverHandle, loupe, guideLines, active, blocked, tBox,
-    selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode,
+    selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode, altDown, scrubbingZoom,
   } = state;
   useStageCanvas(state, descriptor);
   // ---------------------------------------------------------------------------
@@ -133,11 +133,11 @@ export function Stage(props: StageProps) {
 
   const onDoubleClick = (e: React.MouseEvent) => descriptor.doubleClick?.(state, e);
   const cursorStyle = drag.current?.kind === 'xform' && drag.current.op === 'rotate' ? 'grabbing'
-    : drag.current?.kind === 'zoom' ? 'ns-resize'
+    : scrubbingZoom ? 'ns-resize'
     : hoverHandle && objectEditing ? handleCursor(hoverHandle)
     : guidePreview || (guideHover && objectEditing) ? ((guidePreview?.axis ?? guideHover) === 'x' ? 'col-resize' : 'row-resize')
     : spaceDown ? 'grab'
-    : tool === 'zoom' && cursor.mods.alt ? 'zoom-out'
+    : tool === 'zoom' && altDown ? 'zoom-out'
     : descriptor.cursor?.(blocked) ?? 'crosshair';
   const editingLayer = editingText ? (doc.layers.find((l) => l.id === editingText) as TextLayer | undefined) : undefined;
 

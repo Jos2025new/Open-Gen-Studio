@@ -180,6 +180,7 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Mod + Shift + E | Open Export (Designer and the Designer board in Studio) |
 | V | Edit |
 | H | Pan |
+| Z | Zoom |
 | M | Select pixels |
 | I | Eyedropper |
 | B | Brush |
@@ -193,6 +194,7 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | T | Text |
 | K | Ruler |
 | Space (hold) | Pan |
+| Drag up / down (Zoom) | Zoom in / out smoothly (click zooms in, Alt-click zooms out) |
 | X / D | Swap the primary and secondary color / reset them to white and black |
 | Alt-click or Ctrl+Shift-click (color tools) | Pick a color from the canvas (Lineart: Ctrl+Shift only); the Eyedropper picks with a plain click, Shift-click for the secondary color |
 | Ctrl-click (Fill) | Fill with the secondary color; Shift-click flips Connected / All similar for that click |

@@ -38,15 +38,18 @@ export function FxCatalogList({
   layer: Layer | null;
   onAdded?: () => void;
 }) {
+  const locked = Boolean(layer?.locked);
   const add = (cmd: Extract<FxCommand, { do: 'add' }>) => {
+    if (locked) return;
     run(sessionId, doc.id, [cmd]);
     onAdded?.();
   };
   const where = layer && layer.type !== 'fx' ? `on "${layer.name}"` : layer?.type === 'fx' && layer.scope === 'layer' ? 'with this FX' : 'on everything below';
   return (
     <div className="menu fx-menu" role="menu">
-      <MenuItem icon={Contrast} label="New filter layer" detail="Several filters, over everything below" onClick={() => add({ do: 'add', group: 'filter', scope: 'below', above: layer?.id })} />
-      <MenuItem icon={Sparkles} label="New effect layer" detail="Several effects, over everything below" onClick={() => add({ do: 'add', group: 'effect', scope: 'below', above: layer?.id })} />
+      {locked && <p className="field-hint" style={{ padding: '0.25rem 0.5rem' }}>Unlock &ldquo;{layer!.name}&rdquo; to add FX.</p>}
+      <MenuItem icon={Contrast} label="New filter layer" detail="Several filters, over everything below" disabled={locked} onClick={() => add({ do: 'add', group: 'filter', scope: 'below', above: layer?.id })} />
+      <MenuItem icon={Sparkles} label="New effect layer" detail="Several effects, over everything below" disabled={locked} onClick={() => add({ do: 'add', group: 'effect', scope: 'below', above: layer?.id })} />
       {(['filter', 'effect'] as const).map((group) => (
         <div key={group}>
           <div className="menu-sep" />
@@ -56,6 +59,7 @@ export function FxCatalogList({
               key={kind}
               label={FX_DEFS[kind].label}
               tip={FX_DEFS[kind].description}
+              disabled={locked}
               onClick={() => add({ do: 'add', group, ...placement(layer), ops: [{ kind }], simple: true })}
             />
           ))}

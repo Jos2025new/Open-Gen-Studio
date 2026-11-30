@@ -206,7 +206,9 @@ export function ensureModuleOpen(layout: PanelLayout, id: PanelModuleId): PanelL
   if (layout.floating[id]) {
     return bringFloatingToFront({ ...layout, openModules, collapsedModules }, id);
   }
-  return { ...layout, openModules, collapsedModules };
+  const lastFloating = layout.lastFloating?.[id] ? { ...layout.lastFloating } : layout.lastFloating;
+  if (lastFloating && lastFloating[id]) delete lastFloating[id];
+  return { ...layout, openModules, collapsedModules, lastFloating };
 }
 
 export function toggleModuleCollapse(layout: PanelLayout, id: PanelModuleId): PanelLayout {

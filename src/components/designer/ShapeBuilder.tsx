@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DesignDoc } from '../../engine/types';
 import { setUi } from '../../store/store';
@@ -83,7 +83,10 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
   const g = gesture.current, touched = g?.touched ?? [];
   const faces = model?.faces ?? [];
   const mode = del !== alt ? 'delete' : 'merge';
-  const stageHost = ref.current?.closest('.stage');
+  const [stageHost, setStageHost] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    setStageHost(ref.current?.closest('.stage') ?? null);
+  }, []);
   const hud = <>
     {!note && <div className="shape-builder-mode" role="group" aria-label="Shape Builder mode">
       {([['merge', 'Merge', 'Drag across regions to merge them into one shape'], ['delete', 'Delete', 'Drag across regions to delete them · hold Alt to flip the mode for a moment']] as const).map(([m, label, tip]) =>

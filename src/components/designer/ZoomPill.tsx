@@ -59,22 +59,41 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
   const cameraActive = hasCameraTransform(view);
   const [fitMode, setFitMode] = useState<'page' | 'width' | null>('page');
   const fitZoomRef = useRef<number | null>(null);
+  const lastDocRef = useRef<string | null>(null);
+  const pendingFitRef = useRef<'page' | 'width' | null>(null);
 
   useEffect(() => {
+    if (snap.docId !== docId) return;
+    if (lastDocRef.current !== docId) {
+      lastDocRef.current = docId;
+      fitZoomRef.current = view.zoom;
+      pendingFitRef.current = null;
+      setFitMode('page');
+      return;
+    }
+    if (pendingFitRef.current) {
+      fitZoomRef.current = view.zoom;
+      setFitMode(pendingFitRef.current);
+      pendingFitRef.current = null;
+      return;
+    }
     if (fitZoomRef.current != null && Math.abs(view.zoom - fitZoomRef.current) > 0.005) {
       fitZoomRef.current = null;
       setFitMode(null);
     }
-  }, [view.zoom]);
+  }, [docId, snap.docId, view.zoom]);
 
   const applyFit = (mode: 'page' | 'width') => {
+    pendingFitRef.current = mode;
     setFitMode(mode);
     dispatchStageCommand({ kind: mode === 'page' ? 'fit' : 'fitWidth' });
-    requestAnimationFrame(() => { fitZoomRef.current = getStageViewSnapshot().view.zoom; });
+    // If zoom was already equal to the fitted zoom, no effect re-run occurs, so anchor fitZoomRef immediately too.
+    fitZoomRef.current = getStageViewSnapshot().view.zoom;
     pop.close();
   };
 
   const applyZoom = (zoom: number, closeMenu = false) => {
+    pendingFitRef.current = null;
     fitZoomRef.current = null;
     setFitMode(null);
     dispatchStageCommand({ kind: 'setZoom', zoom });

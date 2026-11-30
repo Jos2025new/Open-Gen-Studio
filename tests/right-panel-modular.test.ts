@@ -383,8 +383,9 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     unsub();
     globalThis.ResizeObserver = prevRO;
 
-    // Scrubby Zoom tool: drag up zooms in, drag down zooms out, click zooms in, Alt-click zooms out.
+    // Scrubby Zoom tool: drag up zooms in, drag down zooms out, and resets scrubbingZoom on pointerup.
     let currentView = { zoom: 1, x: 0, y: 0 };
+    let scrubbing = false;
     const dragRef: { current: unknown } = { current: null };
     const fakeEl = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
     const state = {
@@ -392,14 +393,26 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
       view: currentView,
       wrapRef: { current: fakeEl },
       canvasRef: { current: null },
+      setScrubbingZoom: (v: boolean) => { scrubbing = v; },
       setView: (fn: (v: typeof currentView) => typeof currentView) => { currentView = fn(currentView); },
     } as never;
 
     zoomTool.down({ state, current: {} as never, act: null, p: { x: 400, y: 300 }, e: { clientX: 400, clientY: 300 } as never });
     const d = dragRef.current as never;
     zoomTool.gestures.zoom.move({ state, d, p: { x: 400, y: 200 }, e: { clientX: 400, clientY: 200 } as never });
+    expect(scrubbing).toBe(true);
     expect(currentView.zoom).toBeGreaterThan(1.5);
     zoomTool.gestures.zoom.move({ state, d, p: { x: 400, y: 420 }, e: { clientX: 400, clientY: 420 } as never });
     expect(currentView.zoom).toBeLessThan(0.7);
+    zoomTool.gestures.zoom.up({ state, d, e: { clientX: 400, clientY: 420 } as never });
+    expect(scrubbing).toBe(false);
+
+    // ensureModuleOpen clears stale lastFloating when opening a module docked.
+    let staleLayout = floatModule(DEFAULT_PANEL_LAYOUT, 'props', { x: 100, y: 100 }, { w: 1200, h: 800 });
+    staleLayout = toggleModule(staleLayout, 'props', { w: 1200, h: 800 });
+    expect(staleLayout.lastFloating?.props).toBeDefined();
+    staleLayout = ensureModuleOpen(staleLayout, 'props');
+    expect(staleLayout.openModules).toContain('props');
+    expect(staleLayout.lastFloating?.props).toBeUndefined();
   });
 });

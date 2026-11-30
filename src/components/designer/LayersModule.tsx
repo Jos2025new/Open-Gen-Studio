@@ -161,6 +161,7 @@ export function LayersModule({
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [op, setOp] = useState<OpId | null>(null);
   const [fxEdit, setFxEdit] = useState<string | null>(null);
+  useEffect(() => { setFxEdit(null); setOp(null); }, [doc.id]);
   const fxRow = useRef<HTMLElement | null>(null);
   const patch = (value: Partial<Layer>) => { if (layer && !layer.locked) patchLayer(sessionId, doc.id, layer.id, value); };
   const index = doc.layers.findIndex((l) => l.id === layer?.id);

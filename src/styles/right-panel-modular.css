@@ -854,9 +854,21 @@
     max-width: calc(100vw - 0.75rem);
   }
   .layers-panel.modular-panel.is-peek {
-    max-width: calc(100vw - 4.75rem);
+    max-width: calc(100vw - 8.25rem);
   }
   .floating-module {
     max-width: calc(100vw - 1rem);
+  }
+  .zoom-pill-wrap.is-corner {
+    top: 0.5rem;
+    bottom: auto;
+    left: 0.5rem;
+  }
+  .ws-designer:has(.panel-side-left) .zoom-pill-wrap.is-corner {
+    left: auto;
+    right: 0.5rem;
+  }
+  .zoom-pill-wrap.is-topbar .zoom-pill-step {
+    display: none;
   }
 }

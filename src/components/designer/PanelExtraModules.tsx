@@ -47,6 +47,8 @@ export function ToolModule({
       )}
       {tool === 'hand' ? (
         <p className="field-hint">Pan has no additional settings.</p>
+      ) : tool === 'zoom' ? (
+        <p className="field-hint">Drag up or right to zoom in, down or left to zoom out · click zooms in · Alt-click zooms out.</p>
       ) : (
         <ToolSettings sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       )}
@@ -126,6 +128,7 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
   const fxLayers = doc.layers.filter((l): l is Extract<Layer, { type: 'fx' }> => l.type === 'fx');
   const activeFx = layer?.type === 'fx' ? layer : fxLayers[fxLayers.length - 1] ?? null;
   const [adding, setAdding] = useState(false);
+  useEffect(() => { setAdding(false); }, [doc.id, activeFx?.id]);
   const showCatalog = adding || !activeFx;
 
   return (

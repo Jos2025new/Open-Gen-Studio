@@ -7,16 +7,20 @@ const DRAG_THRESHOLD_PX = 4;
 
 const gestures = {
   zoom: {
-    move({ state: { setView }, d, e }) {
+    move({ state: { setView, setScrubbingZoom }, d, e }) {
       const dx = e.clientX - d.sx;
       const dy = e.clientY - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-      d.moved = true;
+      if (!d.moved) {
+        d.moved = true;
+        setScrubbingZoom(true);
+      }
       // Drag up or right to zoom in; drag down or left to zoom out (smooth scrubby zoom around press point).
       const factor = Math.exp((dx - dy) * SCRUB_SENSITIVITY);
       setView(() => zoomAt(d.base, d.ax, d.ay, factor));
     },
-    up({ state: { setView }, d, e }) {
+    up({ state: { setView, setScrubbingZoom }, d, e }) {
+      setScrubbingZoom(false);
       if (d.moved) return;
       const factor = e?.altKey ? 1 / CLICK_ZOOM_FACTOR : CLICK_ZOOM_FACTOR;
       setView(() => zoomAt(d.base, d.ax, d.ay, factor));

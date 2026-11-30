@@ -81,7 +81,9 @@ export function LayersPanel({
   const scheduleHoverClose = useCallback(() => {
     window.clearTimeout(hoverCloseTimer.current);
     hoverCloseTimer.current = window.setTimeout(() => {
-      if (panelRef.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) {
+      const activeEl = document.activeElement;
+      const selectFocused = Boolean(activeEl && activeEl.tagName === 'SELECT' && panelRef.current?.contains(activeEl));
+      if (selectFocused || panelRef.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) {
         scheduleHoverClose();
         return;
       }
@@ -356,7 +358,8 @@ export function LayersPanel({
       drawerModule={drawerModule}
       pendingPaintLayer={pendingPaintLayer}
       onHoverModule={(id) => {
-        if (layoutRef.current.floating[id] || layoutRef.current.lastFloating?.[id] || drawerLocked) return;
+        const isSavedFloat = Boolean(layoutRef.current.floating[id] || (!layoutRef.current.openModules.includes(id) && layoutRef.current.lastFloating?.[id]));
+        if (isSavedFloat || drawerLocked) return;
         clearHoverTimer();
         setDrawerModule(id);
       }}
@@ -367,7 +370,8 @@ export function LayersPanel({
       onToggleModule={(id) => {
         clearHoverTimer();
         // If this module is floating OR was closed while floating, toggle it right in its saved floating spot (never yank it back to the dock).
-        if (layoutRef.current.floating[id] || layoutRef.current.lastFloating?.[id]) {
+        const isSavedFloat = Boolean(layoutRef.current.floating[id] || (!layoutRef.current.openModules.includes(id) && layoutRef.current.lastFloating?.[id]));
+        if (isSavedFloat) {
           updateLayout((cur) => toggleModule(cur, id, viewport()));
           return;
         }

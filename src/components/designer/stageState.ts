@@ -73,7 +73,8 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   const [hoverHandle, setHoverHandle] = useState<Handle | null>(null);
   const xformRaf = useRef<number | null>(null);
   const xformAt = useRef<{ d: Extract<Drag, { kind: 'xform' }>; m: Mat } | null>(null);
-  const { shift: shiftDown, held: modsHeld } = useModifierKeys(insideRef);
+  const { shift: shiftDown, alt: altDown, held: modsHeld } = useModifierKeys(insideRef);
+  const [scrubbingZoom, setScrubbingZoom] = useState(false);
   const drag = useRef<Drag | null>(null);
   const brush = useStore((s) => s.ui.brush);
   const lineart = useStore((s) => s.ui.lineart);
@@ -148,6 +149,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   }, []);
 
   const fit = useCallback(() => setView((untouched.current = fitView(size, doc, board))), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitKeepCamera = useCallback(() => setView((v) => ({ ...v, ...fitView(size, doc, board) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   const fitWidth = useCallback(() => setView((v) => ({ ...v, ...fitWidthView(size, doc, board) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const untouched = useRef<View | null>(null);
@@ -184,7 +186,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   }, [doc.id, view, size]);
 
   useEffect(() => subscribeStageCommands((cmd) => {
-    if (cmd.kind === 'fit') { fit(); return; }
+    if (cmd.kind === 'fit') { fitKeepCamera(); return; }
     if (cmd.kind === 'fitWidth') { fitWidth(); return; }
     if (cmd.kind === 'resetCamera') {
       setView((v) => ({ ...v, flipX: false, flipY: false, rotate: 0 }));
@@ -207,7 +209,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     if (cmd.kind === 'centerOn') {
       setView((v) => ({ ...v, x: size.w / 2 - cmd.x * v.zoom, y: size.h / 2 - cmd.y * v.zoom }));
     }
-  }), [fit, fitWidth, size]);
+  }), [fitKeepCamera, fitWidth, size]);
 
   const toDoc = useCallback((clientX: number, clientY: number) => {
     const r = (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect();
@@ -248,7 +250,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     wheel, ctrlAtDown, picked, guideLines, showGuides, editingText, setEditingText, paintFrame, paintRaf,
     liveRaf, flushPaintFrame, preview, setPreview, spaceDown, setSpaceDown, objPick, shapeEditing,
     selectMode, editLayers, handleMode, setHandleMode, setPivot, hoverHandle, setHoverHandle, xformRaf,
-    xformAt, shiftDown, modsHeld, drag, tool, brush, lineart, lineartMode, influence, live, setLive,
+    xformAt, shiftDown, altDown, modsHeld, scrubbingZoom, setScrubbingZoom, drag, tool, brush, lineart, lineartMode, influence, live, setLive,
     shapeStyle, textStyle, rv, selVersion, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,
     guidePreview, setGuidePreview, selectShape, gradientSpec, selDraft, setSelDraft, loupe, editMarquee,
     setEditMarquee, active, cursor, xformTargets, setDismissedFor, dismissed, tBox, targetSig, pivot,
