@@ -304,4 +304,54 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     });
     expect(normalized.floating.color).toBeUndefined();
   });
+
+  it('PanelRail settings menu exposes hover-peek and sidebar-side toggles, and hover fires onHoverModule when standalone + hoverPeek enabled', () => {
+    const prevRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    const onHoverModule = vi.fn();
+    const onToggleHoverPeek = vi.fn();
+    const onToggleSidebarSide = vi.fn();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+
+    act(() => root.render(createElement(PanelRail, {
+      layout: DEFAULT_PANEL_LAYOUT,
+      collapsed: true,
+      standalone: true,
+      sidebarSide: 'left',
+      pendingPaintLayer: undefined,
+      onToggleModule: vi.fn(),
+      onHoverModule,
+      onLeaveRail: vi.fn(),
+      onToggleCollapse: vi.fn(),
+      onToggleRailSide: vi.fn(),
+      onToggleHoverPeek,
+      onToggleSidebarSide,
+      onDockAll: vi.fn(),
+      onRestoreLayout: vi.fn(),
+    })));
+
+    // Hovering an icon on standalone rail triggers ephemeral hover preview.
+    const navBtn = host.querySelector<HTMLButtonElement>('.panel-rail-btn[aria-label="Navigator"]')!;
+    act(() => { navBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    expect(onHoverModule).toHaveBeenCalledWith('navigator');
+
+    // Opening the "..." settings menu renders both new toggles.
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Panel settings & layout"]')!.click());
+    const menuItems = [...document.body.querySelectorAll<HTMLButtonElement>('.popover .menu button')];
+    const labels = menuItems.map((b) => b.textContent ?? '');
+    expect(labels.some((t) => t.includes('Peek panels on hover'))).toBe(true);
+    expect(labels.some((t) => t.includes('Move main sidebar to right'))).toBe(true);
+
+    act(() => menuItems.find((b) => (b.textContent ?? '').includes('Peek panels on hover'))!.click());
+    expect(onToggleHoverPeek).toHaveBeenCalledTimes(1);
+
+    act(() => menuItems.find((b) => (b.textContent ?? '').includes('Move main sidebar to right'))!.click());
+    expect(onToggleSidebarSide).toHaveBeenCalledTimes(1);
+
+    act(() => root.unmount());
+    host.remove();
+    globalThis.ResizeObserver = prevRO;
+  });
 });

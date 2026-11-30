@@ -87,6 +87,7 @@ export function LayersPanel({
     }, 260);
   }, []);
   useEffect(() => () => window.clearTimeout(hoverCloseTimer.current), []);
+  useEffect(() => { if (!drawerModule) setDrawerLocked(false); }, [drawerModule]);
   useEffect(() => { if (!collapsed) { clearHoverTimer(); setDrawerModule(null); setDrawerLocked(false); } }, [collapsed, clearHoverTimer]);
 
   const [sidebarSide, setSidebarSide] = usePref<'left' | 'right'>('ogs:sidebar-side', 'left');
