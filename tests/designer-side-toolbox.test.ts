@@ -135,7 +135,7 @@ it('top bar: Document menu and undo/redo beside the title, Export in control cen
   expect(docMenu).toMatch(/New document…/);
   expect(docMenu).toMatch(/Save to Library…/);
   expect(ws).not.toMatch(/className="topbar-panel-toggle"/);
-  expect(readFileSync('src/components/designer/PanelRail.tsx', 'utf8')).toMatch(/<div className="panel-rail-group">\s*<IconButton\s+icon=\{collapsed \? PanelRightOpen : PanelRightClose\}/);
+  expect(readFileSync('src/components/designer/PanelRail.tsx', 'utf8')).toMatch(/<div[^>]*className="panel-rail-group">\s*<IconButton\s+icon=\{collapsed \? PanelRightOpen : PanelRightClose\}/);
   // Import (the prompt box's +) and Transform (Edit) are not repeated in the top bar.
   expect(ws).not.toMatch(/label="Import image"|<EditOps /);
   expect(readFileSync('src/components/composer/ComposerOptions.tsx', 'utf8')).toContain('Upload image to {canvasName}');

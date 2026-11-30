@@ -18,6 +18,7 @@ import {
   isPanelModuleId,
   normalizePanelLayout,
   reorderDockedModule,
+  reorderRailModule,
   setModuleHeight,
   toggleHoverPeek,
   toggleModule,
@@ -233,11 +234,13 @@ export function LayersPanel({
       let targetId: PanelModuleId | null = null;
       let edge: 'before' | 'after' = 'before';
       if (!willFloat && panelRef.current) {
-        const cards = [...panelRef.current.querySelectorAll<HTMLElement>('.dock-module[data-module]')];
-        for (const card of cards) {
+        const otherCards = [...panelRef.current.querySelectorAll<HTMLElement>('.dock-module[data-module]')]
+          .filter((card) => card.dataset.module !== id);
+        for (const card of otherCards) {
           const mid = card.dataset.module as PanelModuleId;
           const r = card.getBoundingClientRect();
-          if (ev.clientY <= r.top + r.height / 2) {
+          // Use a compact header-level threshold (<= 28px) so dragging down onto a tall expanded module drops after it cleanly.
+          if (ev.clientY <= r.top + Math.min(r.height / 2, 28)) {
             targetId = mid;
             edge = 'before';
             break;
@@ -327,6 +330,7 @@ export function LayersPanel({
       onLeaveRail={() => {
         if (!drawerLocked) scheduleHoverClose();
       }}
+      onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
       onToggleModule={(id) => {
         clearHoverTimer();
         if (layoutRef.current.floating[id]) {
@@ -411,6 +415,7 @@ export function LayersPanel({
               if (!wasOpen || wasFolded) scrollModuleIntoView(id);
             }}
             onToggleCollapse={() => setCollapsed(true)}
+            onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
             onTogglePanelSide={() => updateLayout(togglePanelSide)}
             onToggleRailSide={() => updateLayout(toggleRailSide)}
             onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}

@@ -23,6 +23,7 @@ export interface PanelLayout {
   panelSide: PanelSide;
   railSide: RailSide;
   hoverPeek: boolean;
+  railOrder: PanelModuleId[];
   dockedOrder: PanelModuleId[];
   openModules: PanelModuleId[];
   collapsedModules: PanelModuleId[];
@@ -62,6 +63,7 @@ export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   panelSide: 'right',
   railSide: 'outer',
   hoverPeek: true,
+  railOrder: [...ALL_MODULE_IDS],
   dockedOrder: ['navigator', 'layers', 'props', 'tool', 'color', 'transform', 'ai', 'fx'],
   openModules: ['navigator', 'layers', 'props'],
   collapsedModules: [],
@@ -99,6 +101,8 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
   const panelSide: PanelSide = raw.panelSide === 'left' ? 'left' : 'right';
   const railSide: RailSide = raw.railSide === 'inner' ? 'inner' : 'outer';
   const hoverPeek = typeof raw.hoverPeek === 'boolean' ? raw.hoverPeek : true;
+  const rawRailOrder = Array.isArray(raw.railOrder) ? raw.railOrder.filter(isPanelModuleId) : [];
+  const railOrder = [...new Set([...rawRailOrder, ...ALL_MODULE_IDS])];
   const rawOrder = Array.isArray(raw.dockedOrder) ? raw.dockedOrder.filter(isPanelModuleId) : [];
   const dockedOrder = [...new Set([...rawOrder, ...ALL_MODULE_IDS])];
   const openModules = Array.isArray(raw.openModules)
@@ -134,7 +138,7 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
       if (typeof h === 'number' && Number.isFinite(h) && h >= 100 && h <= 640) heights[id] = Math.round(h);
     }
   }
-  return { panelSide, railSide, hoverPeek, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
+  return { panelSide, railSide, hoverPeek, railOrder, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
 }
 
 export function dockedOpenModules(layout: PanelLayout): PanelModuleId[] {
@@ -205,6 +209,15 @@ export function toggleModuleCollapse(layout: PanelLayout, id: PanelModuleId): Pa
       ? layout.collapsedModules.filter((m) => m !== id)
       : [...layout.collapsedModules, id],
   };
+}
+
+export function reorderRailModule(layout: PanelLayout, id: PanelModuleId, targetId: PanelModuleId, position: 'before' | 'after'): PanelLayout {
+  if (id === targetId) return layout;
+  const order = layout.railOrder.filter((m) => m !== id);
+  const idx = order.indexOf(targetId);
+  if (idx < 0) return layout;
+  order.splice(position === 'after' ? idx + 1 : idx, 0, id);
+  return { ...layout, railOrder: order };
 }
 
 export function reorderDockedModule(layout: PanelLayout, id: PanelModuleId, targetId: PanelModuleId, position: 'before' | 'after'): PanelLayout {

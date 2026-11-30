@@ -1,8 +1,7 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Crop,
-  DraftingCompass,
   Eye,
   Layers as LayersIcon,
   MoreHorizontal,
@@ -21,13 +20,23 @@ import { IconButton, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ViewToggles } from './ToolHelp';
 import { RasterLimitApproval } from './RasterLimitControls';
-import { PANEL_MODULES, type PanelLayout, type PanelModuleId } from './panelModules';
+import { MODULE_BY_ID, type PanelLayout, type PanelModuleId } from './panelModules';
+
+/** Standard navigation compass (brújula) matching Lucide's 24×24 stroke aesthetic. */
+function CompassIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </svg>
+  );
+}
 
 export function ModuleIcon({ id, size = 15 }: { id: PanelModuleId; size?: number }) {
   if (id === 'fx') return <span className="panel-fx-glyph" aria-hidden="true">fx</span>;
+  if (id === 'navigator') return <CompassIcon size={size} />;
   const Icon =
-    id === 'navigator' ? DraftingCompass
-    : id === 'layers' ? LayersIcon
+    id === 'layers' ? LayersIcon
     : id === 'tool' ? Wrench
     : id === 'color' ? Palette
     : id === 'transform' ? Crop
@@ -46,6 +55,7 @@ export function PanelRail({
   onToggleModule,
   onHoverModule,
   onLeaveRail,
+  onReorderRail,
   onToggleCollapse,
   onTogglePanelSide,
   onToggleRailSide,
@@ -62,6 +72,7 @@ export function PanelRail({
   onToggleModule: (id: PanelModuleId) => void;
   onHoverModule?: (id: PanelModuleId) => void;
   onLeaveRail?: () => void;
+  onReorderRail?: (id: PanelModuleId, targetId: PanelModuleId, edge: 'before' | 'after') => void;
   onToggleCollapse: () => void;
   onTogglePanelSide?: () => void;
   onToggleRailSide: () => void;
@@ -70,8 +81,81 @@ export function PanelRail({
   onRestoreLayout: () => void;
 }) {
   const morePop = usePopover();
+  const groupRef = useRef<HTMLDivElement>(null);
+  const suppressClick = useRef(false);
+  const dragCleanup = useRef<(() => void) | null>(null);
+  const [railDrag, setRailDrag] = useState<{ id: PanelModuleId; targetId: PanelModuleId | null; edge: 'before' | 'after' } | null>(null);
+  const railDragRef = useRef(railDrag);
+  railDragRef.current = railDrag;
+
+  useEffect(() => () => { dragCleanup.current?.(); }, []);
+
   const floatingCount = Object.keys(layout.floating).length;
   const tipSide = layout.panelSide === 'left' ? 'right' : 'left';
+  const orderedModules = layout.railOrder.map((id) => MODULE_BY_ID[id]);
+
+  const startRailDrag = (e: React.PointerEvent, id: PanelModuleId) => {
+    if (e.button !== 0 || !onReorderRail) return;
+    const startY = e.clientY;
+    let moved = false;
+    dragCleanup.current?.();
+
+    const onMove = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.clientY - startY) < 6) return;
+      moved = true;
+      suppressClick.current = true;
+      const btns = [...(groupRef.current?.querySelectorAll<HTMLElement>('.panel-rail-btn[data-rail-id]') ?? [])]
+        .filter((el) => el.dataset.railId !== id);
+      let targetId: PanelModuleId | null = null;
+      let edge: 'before' | 'after' = 'before';
+      for (const btn of btns) {
+        const mid = btn.dataset.railId as PanelModuleId;
+        const r = btn.getBoundingClientRect();
+        if (ev.clientY <= r.top + r.height / 2) {
+          targetId = mid;
+          edge = 'before';
+          break;
+        }
+        targetId = mid;
+        edge = 'after';
+      }
+      const next = { id, targetId, edge };
+      railDragRef.current = next;
+      setRailDrag(next);
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      dragCleanup.current = null;
+    };
+
+    const onUp = () => {
+      cleanup();
+      const cur = railDragRef.current;
+      railDragRef.current = null;
+      setRailDrag(null);
+      if (moved && cur?.targetId && cur.targetId !== id) {
+        onReorderRail(id, cur.targetId, cur.edge);
+      }
+      if (moved) {
+        window.setTimeout(() => { suppressClick.current = false; }, 0);
+      }
+    };
+
+    const onCancel = () => {
+      cleanup();
+      railDragRef.current = null;
+      setRailDrag(null);
+      suppressClick.current = false;
+    };
+
+    dragCleanup.current = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  };
 
   return (
     <nav
@@ -79,7 +163,7 @@ export function PanelRail({
       aria-label="Inspector modules"
       onMouseLeave={onLeaveRail}
     >
-      <div className="panel-rail-group">
+      <div ref={groupRef} className="panel-rail-group">
         <IconButton
           icon={collapsed ? PanelRightOpen : PanelRightClose}
           label={collapsed ? 'Pin layers panel' : 'Collapse layers panel'}
@@ -87,24 +171,31 @@ export function PanelRail({
           onClick={onToggleCollapse}
         />
         <span className="panel-rail-sep" aria-hidden="true" />
-        {PANEL_MODULES.map((m, idx) => {
-          const prevGroup = idx > 0 ? PANEL_MODULES[idx - 1].group : m.group;
+        {orderedModules.map((m, idx) => {
+          const prevGroup = idx > 0 ? orderedModules[idx - 1].group : m.group;
           const isFloating = Boolean(layout.floating[m.id]);
           const isOpen = standalone
             ? drawerModule === m.id || isFloating
             : layout.openModules.includes(m.id);
+          const isDragging = railDrag?.id === m.id;
+          const dropEdge = railDrag && railDrag.targetId === m.id && railDrag.id !== m.id ? railDrag.edge : null;
           return (
             <Fragment key={m.id}>
               {idx > 0 && prevGroup !== m.group && <span className="panel-rail-sep" aria-hidden="true" />}
               <button
                 type="button"
-                className={`panel-rail-btn${isOpen ? ' is-open' : ''}${isFloating ? ' is-floating' : ''}`}
+                data-rail-id={m.id}
+                className={`panel-rail-btn${isOpen ? ' is-open' : ''}${isFloating ? ' is-floating' : ''}${isDragging ? ' is-dragging' : ''}${dropEdge === 'before' ? ' drop-before' : ''}${dropEdge === 'after' ? ' drop-after' : ''}`}
                 aria-label={m.label}
                 aria-pressed={isOpen}
-                data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to toggle drawer` : m.tip}
+                data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to toggle drawer · drag to reorder` : `${m.tip} · drag to reorder`}
                 data-tip-side={tipSide}
-                onMouseEnter={standalone && layout.hoverPeek && onHoverModule ? () => onHoverModule(m.id) : undefined}
-                onClick={() => onToggleModule(m.id)}
+                onPointerDown={(e) => startRailDrag(e, m.id)}
+                onMouseEnter={standalone && layout.hoverPeek && onHoverModule && !railDrag ? () => onHoverModule(m.id) : undefined}
+                onClick={() => {
+                  if (suppressClick.current) return;
+                  onToggleModule(m.id);
+                }}
               >
                 <ModuleIcon id={m.id} size={18} />
                 {isFloating && <span className="panel-rail-float-dot" aria-hidden="true" />}

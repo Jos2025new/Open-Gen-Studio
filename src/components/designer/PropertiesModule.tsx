@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { DesignDoc, Layer, VectorShape } from '../../engine/types';
 import { activeLayer } from '../../engine/design/doc';
 import { patchLayer } from '../../engine/design/actions';
@@ -16,7 +15,6 @@ import { TextLayerFields, TokenModeField } from './TokenFields';
 export function PropertiesModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
   const objPick = useObjectSelection((st) => st.byDoc[doc.id]);
-  const [propertiesOpen, setPropertiesOpen] = useState(true);
   const patch = (value: Partial<Layer>) => {
     if (layer && !layer.locked) patchLayer(sessionId, doc.id, layer.id, value);
   };
@@ -26,9 +24,7 @@ export function PropertiesModule({ sessionId, doc }: { sessionId: string; doc: D
   return (
     <div className="panel-props-module">
       <TokenModeField sessionId={sessionId} doc={doc} />
-      <details className="layer-details" open={propertiesOpen} onToggle={(e) => setPropertiesOpen(e.currentTarget.open)}>
-        <summary>Layer properties</summary>
-        <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
+      <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
           {layer.type === 'fx' ? (
             <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
           ) : (
@@ -103,8 +99,7 @@ export function PropertiesModule({ sessionId, doc }: { sessionId: string; doc: D
               </>
             );
           })()}
-        </fieldset>
-      </details>
+      </fieldset>
     </div>
   );
 }

@@ -131,6 +131,26 @@
   color: var(--text);
 }
 
+.panel-rail-btn.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.panel-rail-btn.drop-before::after,
+.panel-rail-btn.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0.125rem;
+  right: 0.125rem;
+  height: 0.125rem;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.panel-rail-btn.drop-before::after { top: -0.1875rem; }
+.panel-rail-btn.drop-after::after { bottom: -0.1875rem; }
+
 .panel-rail-btn.is-open {
   background: var(--active-bg);
   color: var(--active-text, var(--text));
