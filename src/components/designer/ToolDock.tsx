@@ -99,7 +99,8 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const [height, setHeight] = useState(360);
   const promptHidden = useStore((state) => state.ui.promptHidden) ?? false;
   const bottom = inDesigner;
-  const selectedFamily = shownFamilies.find((family) => family.id === familyId) ?? currentFamily;
+  const pickedFamily = shownFamilies.find((family) => family.id === familyId);
+  const selectedFamily = (pickedFamily && !(depth === 'closed' && !pickedFamily.variants.some((variant) => variant.tool))) ? pickedFamily : currentFamily;
   const selectedVariant = selectedFamily ? selectedFamily.variants.find((variant) => variant.id === dockState.variantId) ?? toolFor(selectedFamily, currentTool, currentShape, rulerKind, brushHardness) ?? selectedFamily.variants[0] : undefined;
   const activeLayerValue = activeLayer(doc);
   // A real pick (objects, or several layers): the active layer alone is always set, so it does not count.
@@ -177,7 +178,8 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => { if (!active) chooseVariant(variant); else if (!noCard) dispatch({ type: 'settings', familyId: selectedFamily.id }); }, !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
     })}
   </div>;
-  const quickRow = bottom && selectedFamily && !stripShown && (hasQuick || (!designer && showGear)) && <div className="tool-dock-variants is-fixed is-quick" role="toolbar" aria-label="Quick settings" onKeyDown={moveToolbarFocus}>
+  const sameFamily = !selectedFamily || selectedFamily.id === currentFamily?.id;
+  const quickRow = bottom && selectedFamily && sameFamily && !stripShown && (hasQuick || (!designer && showGear)) && <div className="tool-dock-variants is-fixed is-quick" role="toolbar" aria-label="Quick settings" onKeyDown={moveToolbarFocus}>
     {inGrid && subtools && <>{iconButton(selectedVariant?.icon ?? 'brush', `${selectedVariant?.label ?? 'Brush'} tool`, true, () => undefined)}{hasQuick && <span className="tool-dock-separator" aria-hidden="true" />}</>}
     {hasQuick && <QuickControls tool={currentTool} sessionId={sessionId} doc={doc} />}
     {hasQuick && (currentTool === 'brush' || currentTool === 'eraser') && iconButton('eraser', 'Eraser', currentTool === 'eraser', () => { setUi({ tool: currentTool === 'eraser' ? 'brush' : 'eraser' }); }, false, undefined, toolKey('eraser'))}
