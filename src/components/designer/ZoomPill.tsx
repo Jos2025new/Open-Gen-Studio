@@ -87,8 +87,9 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
         anchor={pop.ref}
         onClose={pop.close}
         placement={variant === 'corner' ? 'top-start' : 'bottom-start'}
-        align={variant === 'corner' ? 'start' : 'end'}
-        width={216}
+        align="end"
+        edge="slide"
+        width={220}
         label="Canvas zoom"
       >
         <div className="zoom-pill-pop">
