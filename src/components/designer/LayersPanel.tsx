@@ -8,7 +8,7 @@ import { usePropsOnPick } from './usePropsOnPick';
 import {
   DEFAULT_PANEL_LAYOUT,
   bringFloatingToFront,
-  clampAllFloating,
+  clampFloatingRect,
   dockAllModules,
   dockModule,
   dockedOpenModules,
@@ -165,24 +165,25 @@ export function LayersPanel({
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerModule]);
 
-  // Clamp persisted floating dialogs on mount AND whenever the viewport resizes.
+  // Clamp floating dialogs on render only so shrinking the window temporarily never overwrites saved coordinates.
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
-    const clamp = () => updateLayout((cur) => clampAllFloating(cur, window.innerWidth, window.innerHeight));
-    clamp();
-    window.addEventListener('resize', clamp);
-    return () => window.removeEventListener('resize', clamp);
-  }, [updateLayout]);
+    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Keep --layers-w and --layers-peek-w accurate for fitView, bottom dock, and notices.
   useEffect(() => {
     const root = document.documentElement.style;
     root.setProperty('--layers-w', collapsed ? '0px' : `${width}px`);
     root.setProperty('--layers-peek-w', `${width}px`);
+    window.dispatchEvent(new Event('ogs:designer-layout'));
     return () => {
       root.removeProperty('--layers-w');
       root.removeProperty('--layers-peek-w');
     };
-  }, [width, collapsed]);
+  }, [width, collapsed, layout.panelSide]);
 
   const docked = dockedOpenModules(layout);
   const floating = floatingOpenModules(layout);
@@ -319,7 +320,7 @@ export function LayersPanel({
   };
 
   const floatingDialogs = floating.map((id) => {
-    const rect = layout.floating[id]!;
+    const rect = clampFloatingRect(layout.floating[id]!, vp.w, vp.h);
     return (
       <FloatingModuleDialog
         key={id}

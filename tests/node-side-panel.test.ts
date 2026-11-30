@@ -145,7 +145,7 @@ it('the Designer side toolbox opens the same panel: Create offers only Image (wi
 it('in the Designer the panel lives in the toolbox (bar or side), gives way to its popups and replaces the Conversation card', () => {
   const palette = readFileSync('src/components/designer/ToolPalette.tsx', 'utf8');
   expect(palette).toMatch(/<DesignsButton [^>]*\/>\s*<CornerButtons sessionId=\{settings\.sessionId\} space="designer" \/>/);
-  expect(palette).toMatch(/\{viewBar\}\s*<DesignerCorner sessionId=\{settings\.sessionId\} \/>/);
+  expect(palette).toMatch(/\{viewBar\}\s*<DesignerCorner sessionId=\{settings\.sessionId\}[^>]*\/>/);
   const css = readFileSync('src/styles/node-side.css', 'utf8');
   // In the bar the panel opens above it, at its left, and the tool options give way; at the side it gives way to the tool cards.
   expect(css).toMatch(/\.composer-tools-bar \.node-side\.designer-corner \{ left: 0; top: auto; bottom: calc\(100% \+ var\(--canvas-pop-gap\)\); \}/);

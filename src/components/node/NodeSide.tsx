@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
@@ -13,20 +13,29 @@ import { setComposer, setUi, useStore } from '../../store/store';
 import { FeedList, NoticeView } from '../chat/FeedList';
 import { IconButton } from '../ui/primitives';
 import { ResultSummary } from './ResultSummary';
-import { AttachStrip, SendDirect } from '../composer/Composer';
+import { AttachStrip, DesignerTargetChip, SendDirect } from '../composer/Composer';
 import { MediaControls, ModelChip } from '../composer/MediaControls';
 import { MODES } from '../composer/ModeMenu';
 import { announceSidePopup, useSidePopup } from '../designer/ToolDock';
-import { clampFloatingRect } from '../designer/panelModules';
+import { bringFloatingSurface, clampFloatingRect, floatingSurfaceZ, subscribeFloatingOrder } from '../designer/panelModules';
 
 type View = 'chat' | 'create';
 type Space = 'node' | 'designer';
+type ToolbarPlace = 'bottom' | 'left' | 'right';
 
 /** Which view of the corner panel is open, if any (Nodes and the Designer's side toolbox share it). The toolbox buttons drive it; not persisted. */
 export const useCorner = create<{ view: View; open: boolean }>(() => ({ view: 'create', open: false }));
 const openCorner = (view: View) => useCorner.setState({ view, open: true });
 /** A toolbox button: opens its view, or closes the panel when that view is already open. */
 const toggleCorner = (view: View) => useCorner.setState((s) => (s.open && s.view === view ? { open: false } : { view, open: true }));
+
+/** Preserves Designer Conversation UI state (pinned, custom floating rect, per-session draft) across Toolbar position remounts. */
+interface DesignerChatUi {
+  pinned: boolean;
+  rect: { x: number; y: number; w: number; h: number } | null;
+  drafts: Record<string, string>;
+}
+const useDesignerChatUi = create<DesignerChatUi>(() => ({ pinned: false, rect: null, drafts: {} }));
 
 // Create shows the last direct kind used while the composer is in Agent mode.
 let lastKind: MediaKind = 'image';
@@ -69,8 +78,8 @@ export function CornerButtons({ sessionId, space = 'node' }: { sessionId: string
   );
 }
 
-/** Create: the composer's direct controls, stacked (in the Designer, only the kinds, which open the prompt box). Same store as the prompt box, so both always show the same kind, model, settings, prompt and references. */
-function CreateForm({ designer = false }: { designer?: boolean }) {
+/** Create: the composer's direct controls, stacked (in Designer with bottom bar, only the kinds, which open the prompt box; with side toolbar, the full form inline). */
+function CreateForm({ designer = false, inline = false }: { designer?: boolean; inline?: boolean }) {
   const mode = useStore((s) => s.composer.mode);
   const text = useStore((s) => s.composer.text);
   const attachments = useStore((s) => s.composer.attachments);
@@ -80,9 +89,10 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   }, [mode]);
   const pickKind = (id: typeof mode) => {
     setComposer({ mode: id });
-    // In the Designer the kind's settings and prompt are the prompt box's, as in Studio.
-    if (designer) { setUi({ designerDock: 'prompt' }); useCorner.setState({ open: false }); }
+    // In the Designer with bottom bar, the kind's settings and prompt live in the prompt box, as in Studio.
+    if (designer && !inline) { setUi({ designerDock: 'prompt' }); useCorner.setState({ open: false }); }
   };
+  const showFull = !designer || inline;
   return (
     <div className="side-create">
       <div className="side-kinds" role="radiogroup" aria-label="Kind">
@@ -94,8 +104,8 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
           </button>;
         })}
       </div>
-      {designer ? null : <>
-      <div className="side-row"><ModelChip kind={kind} /></div>
+      {!showFull ? null : <>
+      <div className="side-row"><ModelChip kind={kind} />{designer && kind === 'image' ? <DesignerTargetChip /> : null}</div>
       <textarea className="side-prompt" rows={5} value={text} placeholder="Describe what you want to create…" aria-label="Prompt" onChange={(e) => setComposer({ text: e.target.value })} />
       <AttachStrip ids={attachments} />
       <button type="button" className="side-add" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
@@ -109,7 +119,8 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
 }
 
 function DesignerChatInput({ sessionId }: { sessionId: string }) {
-  const [text, setText] = useState('');
+  const text = useDesignerChatUi((s) => s.drafts[sessionId] ?? '');
+  const setText = (next: string) => useDesignerChatUi.setState((s) => ({ drafts: { ...s.drafts, [sessionId]: next } }));
   const busy = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
   const canSend = Boolean(text.trim()) && !busy;
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -137,7 +148,7 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
           aria-label="Ask Designer agent"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
             }
@@ -169,10 +180,10 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   );
 }
 
-type Frame = (p: { result: boolean; label: string; view: View; pinned?: boolean; onTogglePin?: () => void; children: ReactNode }) => ReactElement;
+type Frame = (p: { result: boolean; label: string; view: View; pinned?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) => ReactElement;
 
 /** Header and body of the panel, inside the frame each space gives it; one selected result (Nodes only) shows its details instead. */
-function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string; space: Space; frame: Frame }) {
+function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: FrameBox }: { sessionId: string; space: Space; toolbarPlace?: ToolbarPlace; frame: Frame }) {
   const { view, open } = useCorner();
   const { items, talked } = useSpaceFeed(sessionId, space);
   const allFeed = useStore((s) => (open ? s.sessions[sessionId]?.feed : undefined));
@@ -200,7 +211,8 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
     return () => cancelAnimationFrame(id);
   }, [shown, open, view, lastKey]);
 
-  const [chatPinned, setChatPinned] = useState(false);
+  const chatPinned = useDesignerChatUi((s) => s.pinned);
+  const toggleChatPinned = () => useDesignerChatUi.setState((s) => ({ pinned: !s.pinned }));
   if (!open) return null;
   const Icon = shown ? Info : view === 'create' ? LayoutGrid : MessageSquare;
   return <FrameBox
@@ -208,7 +220,8 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
     label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'}
     view={view}
     pinned={chatPinned}
-    onTogglePin={() => setChatPinned((v) => !v)}
+    toolbarPlace={toolbarPlace}
+    onTogglePin={toggleChatPinned}
   >
     <div className="side-head">
       {space === 'designer' && view === 'chat' && <span className="side-drag-grip" aria-hidden="true" title="Drag to move or undock"><GripVertical size={14} /></span>}
@@ -221,7 +234,7 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
           aria-label={chatPinned ? 'Unpin Conversation panel' : 'Dock Conversation to side'}
           aria-pressed={chatPinned}
           data-tip={chatPinned ? 'Unpin to floating dialog' : 'Dock & expand to side'}
-          onClick={() => setChatPinned((v) => !v)}
+          onClick={toggleChatPinned}
         >
           <Pin size={14} />
         </button>
@@ -240,7 +253,7 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
       {shown ? (
         <ResultSummary generation={shown.generation} asset={shown.asset} />
       ) : view === 'create' ? (
-        <CreateForm designer={space === 'designer'} />
+        <CreateForm designer={space === 'designer'} inline={space === 'designer' && toolbarPlace !== 'bottom'} />
       ) : talked || hasConversation ? (
         <FeedList sessionId={sessionId} compact />
       ) : notices.length ? (
@@ -265,49 +278,89 @@ const NodeFrame: Frame = ({ result, label, children }) => (
 );
 
 /** Designer: Create opens as a compact popup beside the toolbox; Conversation opens as a floating draggable left dialog without moving the toolbar. */
-export function DesignerCorner({ sessionId }: { sessionId: string }) {
+export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { sessionId: string; toolbarPlace?: ToolbarPlace }) {
   useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
-  return <SideContent sessionId={sessionId} space="designer" frame={DesignerFrame} />;
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const target = (e as CustomEvent<View>).detail;
+      if (target === 'chat' || target === 'create') openCorner(target);
+    };
+    window.addEventListener('ogs:designer-corner', onOpen);
+    return () => window.removeEventListener('ogs:designer-corner', onOpen);
+  }, []);
+  return <SideContent sessionId={sessionId} space="designer" toolbarPlace={toolbarPlace} frame={DesignerFrame} />;
 }
-function defaultChatFloatStyle(): { left?: number; right?: number; bottom: number } | undefined {
+function defaultChatFloatStyle(): { left?: number; right?: number; bottom: number } {
   const panelOnLeft = Boolean(document.querySelector('.panel-side-left'));
   const bar = document.querySelector<HTMLElement>('.composer') ?? document.querySelector<HTMLElement>('.composer-tools-bar');
   const root = document.documentElement.classList;
   const sideInset = root.contains('sidebar-folded') ? 10 : root.contains('sidebar-wide') ? 220 : 60;
-  const w = Math.min(340, window.innerWidth - sideInset - 16);
+  const sideEl = document.querySelector<HTMLElement>('.designer-side');
+  const sideRect = sideEl?.getBoundingClientRect();
+  const sideVisible = Boolean(sideEl && sideRect && sideRect.width > 0);
+  const hasLeftSide = sideVisible && !sideEl!.classList.contains('is-side-right');
+  const hasRightSide = sideVisible && sideEl!.classList.contains('is-side-right');
+  const leftInset = Math.max(sideInset, hasLeftSide && sideRect ? Math.round(sideRect.right + 12) : 0);
+  const rightInset = Math.max(12, hasRightSide && sideRect ? Math.round(window.innerWidth - sideRect.left + 12) : 12);
+  const w = Math.min(340, Math.max(220, window.innerWidth - leftInset - rightInset));
   if (bar) {
     const r = bar.getBoundingClientRect();
     if (r.width > 0) {
       if (panelOnLeft) {
-        const x = Math.min(window.innerWidth - w - 10, r.right + 20);
-        return { left: Math.max(sideInset, Math.round(x)), bottom: 12 };
+        const maxX = window.innerWidth - rightInset - w;
+        const x = Math.min(maxX, r.right + 20);
+        if (x >= leftInset) return { left: Math.round(x), bottom: 12 };
+        return { right: rightInset, bottom: Math.round(window.innerHeight - r.top + 14) };
       }
       const x = r.left - w - 20;
-      if (x >= sideInset) return { left: Math.round(x), bottom: 12 };
+      if (x >= leftInset) return { left: Math.round(x), bottom: 12 };
       // Not enough room to the left of the bar: sit right above the left edge of the bar.
-      return { left: Math.max(sideInset, Math.round(r.left)), bottom: Math.round(window.innerHeight - r.top + 14) };
+      return { left: Math.max(leftInset, Math.round(r.left)), bottom: Math.round(window.innerHeight - r.top + 14) };
     }
   }
-  return panelOnLeft ? { right: 12, bottom: 12 } : { left: sideInset, bottom: 12 };
+  return panelOnLeft ? { right: rightInset, bottom: 12 } : { left: leftInset, bottom: 12 };
 }
 
-function DesignerFrame({ label, view, pinned, onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; onTogglePin?: () => void; children: ReactNode }) {
-  const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) {
+  const rect = useDesignerChatUi((s) => s.rect);
+  const setRect = (next: { x: number; y: number; w: number; h: number } | null) => useDesignerChatUi.setState({ rect: next });
   const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number; wasPinned: boolean } | null>(null);
   const sizeDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
   const secRef = useRef<HTMLElement>(null);
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight, tick: 0 }));
+  const zIndex = useSyncExternalStore(subscribeFloatingOrder, () => floatingSurfaceZ('chat', 5));
+
+  useEffect(() => {
+    if (view === 'chat') bringFloatingSurface('chat');
+  }, [view]);
 
   useEffect(() => {
     if (pinned) setRect(null);
   }, [pinned]);
 
+  useEffect(() => {
+    if (view !== 'chat') return;
+    const refresh = () => setVp((cur) => ({ w: window.innerWidth, h: window.innerHeight, tick: cur.tick + 1 }));
+    window.addEventListener('resize', refresh);
+    window.addEventListener('ogs:designer-layout', refresh);
+    const mo = new MutationObserver(refresh);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      window.removeEventListener('resize', refresh);
+      window.removeEventListener('ogs:designer-layout', refresh);
+      mo.disconnect();
+    };
+  }, [view, toolbarPlace]);
+
   if (view !== 'chat') {
     return <section className="node-side designer-corner" aria-label={label}>{children}</section>;
   }
 
-  const style = !pinned
-    ? (rect ? { left: rect.x, top: rect.y, bottom: 'auto' as const, width: rect.w, height: rect.h } : defaultChatFloatStyle())
+  const clampedRect = rect ? clampFloatingRect({ ...rect, z: 1 }, vp.w, vp.h) : null;
+  const baseStyle = !pinned
+    ? (clampedRect ? { left: clampedRect.x, top: clampedRect.y, bottom: 'auto' as const, width: clampedRect.w, height: clampedRect.h } : defaultChatFloatStyle())
     : undefined;
+  const style = { ...baseStyle, zIndex };
   const dialog = (
     <section
       ref={secRef}
@@ -315,6 +368,7 @@ function DesignerFrame({ label, view, pinned, onTogglePin, children }: { result:
       aria-label={label}
       style={style}
       onPointerDown={(e) => {
+        bringFloatingSurface('chat');
         const head = (e.target as HTMLElement).closest('.side-head');
         if (!head || e.button !== 0 || (e.target as HTMLElement).closest('button') || !secRef.current) return;
         const r = secRef.current.getBoundingClientRect();

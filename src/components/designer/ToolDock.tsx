@@ -52,13 +52,12 @@ function iconButton(name: string, label: string, active: boolean, onClick: () =>
 }
 
 /** The Tools button (Designer): the active one of Select, Ruler, Pen, Brush and Eraser as its icon, and a popup grid with every variant of those families. */
-function ToolsGridButton({ icon, label, families, isActive, blockedReason, onPick, vertical }: { icon: string; label: string; families: ToolboxFamily[]; isActive: (family: ToolboxFamily, variant: ToolboxVariant) => boolean; blockedReason: (variant: ToolboxVariant) => string | null | undefined; onPick: (family: ToolboxFamily, variant: ToolboxVariant) => void; vertical: boolean }) {
+function ToolsGridButton({ icon, label, active, families, isActive, blockedReason, onPick, vertical, side = 'left' }: { icon: string; label: string; active: boolean; families: ToolboxFamily[]; isActive: (family: ToolboxFamily, variant: ToolboxVariant) => boolean; blockedReason: (variant: ToolboxVariant) => string | null | undefined; onPick: (family: ToolboxFamily, variant: ToolboxVariant) => void; vertical: boolean; side?: 'left' | 'right' }) {
   const pop = usePopover();
   useSidePopup('tools', pop.close);
-  const active = families.some((family) => family.variants.some((variant) => isActive(family, variant)));
   return <>
     {iconButton(icon, `Tools · ${label}`, active, () => { if (!pop.open) announceSidePopup('tools'); pop.toggle(); }, false, pop.ref)}
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={vertical ? 'right-start' : 'top-center'} width="content" label="Tools" className="tools-grid-pop">
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={vertical ? (side === 'right' ? 'left-start' : 'right-start') : 'top-center'} width="content" label="Tools" className="tools-grid-pop">
       <div className="menu tool-grid">
         {families.flatMap((family) => family.variants.map((variant) => <MenuItem key={`${family.id}-${variant.id}`} icon={iconFor(variant.icon)} label={variant.label} active={isActive(family, variant)} disabled={!!variant.soon || (family.variants.length > 1 && !!blockedReason(variant))} tip={variant.soon ? `Soon: ${variant.soon}` : withKey(variant.label, variantKey(variant))} onClick={() => { pop.close(); onPick(family, variant); }} />))}
       </div>
@@ -85,7 +84,7 @@ function restrictToolbox(tools?: ReadonlySet<DesignTool>): ToolboxFamily[] {
  * `vertical`: the strip turned upright; arrows Up and Down also move along it. `designer`: the Designer's own toolbox: the active
  * tool's options go to `optionsSlot`, in the bar at the bottom, and nowhere while the prompt box is there instead.
  */
-export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical = false, designer: inDesigner = false, optionsSlot = null }: { sessionId: string; doc: DesignDoc; selectedCurve?: { layerId: string; strokeId: string } | null; tools?: ReadonlySet<DesignTool>; vertical?: boolean; designer?: boolean; optionsSlot?: HTMLElement | null }) {
+export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical = false, side = 'left', designer: inDesigner = false, optionsSlot = null }: { sessionId: string; doc: DesignDoc; selectedCurve?: { layerId: string; strokeId: string } | null; tools?: ReadonlySet<DesignTool>; vertical?: boolean; side?: 'left' | 'right'; designer?: boolean; optionsSlot?: HTMLElement | null }) {
   const currentTool = useStore((state) => state.ui.tool);
   const currentShape = useStore((state) => state.ui.selectShape ?? 'rect');
   const rulerKind = useStore((state) => state.ui.strokeRulerKind ?? 'line');
@@ -226,7 +225,9 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
         })}
         {!selectedVariant?.soon && <><span className="tool-dock-grow" />
         <button type="button" className="icon-btn icon-btn-md tone-default" aria-label={depth === 'open' ? 'Hide tool settings' : 'Show tool settings'} aria-expanded={depth === 'open'} onClick={() => dispatch({ type: 'settings', familyId: selectedFamily.id })}>
-          {depth === 'open' ? (vertical ? <ChevronLeft size={16} /> : <ChevronDown size={16} />) : (vertical ? <ChevronRight size={16} /> : <ChevronUp size={16} />)}
+          {depth === 'open'
+            ? (vertical ? (side === 'right' ? <ChevronRight size={16} /> : <ChevronLeft size={16} />) : <ChevronDown size={16} />)
+            : (vertical ? (side === 'right' ? <ChevronLeft size={16} /> : <ChevronRight size={16} />) : <ChevronUp size={16} />)}
         </button></>}
       </div>}
       {/* Edit with a selection and its card not open: the contextual strip alone, where the card would open. */}
@@ -256,7 +257,10 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           return <span key="settings"><button type="button" className="icon-btn icon-btn-md tone-default" aria-label="Settings" aria-expanded={showGear && depth === 'open'} disabled={!showGear} data-tip={showGear ? 'Advanced settings of the active tool' : 'This tool has no advanced settings'} onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button></span>;
         }
         if (gridFamilies.some((f) => f.id === family.id)) {
-          return family.id === gridFamilies[0].id ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
+          const gridButtonActive = selectedFamily
+            ? gridFamilies.some((f) => f.id === selectedFamily.id)
+            : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
+          return family.id === gridFamilies[0].id ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;

@@ -142,7 +142,8 @@
 /* Designer, toolbox outside the prompt box (ToolPalette): the same strip turned upright at the left, the canvas view under
    it in one frame; variants and the settings card open at its right, aligned to its top, like the Nodes toolbox menus. */
 .designer-side { position: absolute; z-index: 10; left: 1rem; top: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.1875rem; padding: var(--toolbar-padding); border: 1px solid var(--bar-line); border-radius: var(--r-m); background: var(--bar-bg); }
-.designer-side.is-side-right { left: auto; right: calc(var(--layers-w, 0px) + 4rem); }
+.designer-side.is-side-right { left: auto; right: calc(var(--layers-w, 0px) + 1.125rem); }
+.ws-designer:has(.panel-rail.is-standalone:not(.panel-side-left)) .designer-side.is-side-right { right: 4.125rem; }
 .ws-designer:has(.panel-side-left) .designer-side.is-side-right { right: 1rem; }
 .designer-side.is-side-right .designer-palette.is-side .tool-dock-stack { left: auto; right: calc(100% + var(--toolbar-padding) + 1px + var(--canvas-pop-gap)); flex-direction: row-reverse; }
 .designer-side.is-side-right .designer-palette .icon-btn.is-active::after { left: auto; right: -0.3125rem; }

@@ -1,8 +1,8 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Minimize2, Pin, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { ModuleIcon } from './PanelRail';
-import { MODULE_BY_ID, clampFloatingRect, type FloatingRect, type PanelModuleId } from './panelModules';
+import { MODULE_BY_ID, bringFloatingSurface, clampFloatingRect, floatingSurfaceZ, subscribeFloatingOrder, type FloatingRect, type PanelModuleId } from './panelModules';
 
 export function DockedModuleCard({
   id,
@@ -144,6 +144,9 @@ export function FloatingModuleDialog({
   const live = draft ?? rect;
   const pinned = Boolean(live.pinned);
   const DockIcon = Minimize2;
+  const surfaceKey = `module:${id}`;
+  const zIndex = useSyncExternalStore(subscribeFloatingOrder, () => floatingSurfaceZ(surfaceKey, live.z));
+  useEffect(() => { bringFloatingSurface(surfaceKey); }, [surfaceKey]);
 
   return (
     <section
@@ -151,8 +154,8 @@ export function FloatingModuleDialog({
       data-floating-module={id}
       role="dialog"
       aria-label={`${meta.label} floating panel`}
-      style={{ left: live.x, top: live.y, width: live.w, height: live.h, zIndex: 40 + live.z }}
-      onPointerDown={onFocus}
+      style={{ left: live.x, top: live.y, width: live.w, height: live.h, zIndex }}
+      onPointerDown={() => { bringFloatingSurface(surfaceKey); onFocus(); }}
     >
       <header
         className="floating-module-head"

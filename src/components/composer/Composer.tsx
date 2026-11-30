@@ -21,7 +21,7 @@ import { SendDirect } from './SendDirect';
 import { ComposerStrip } from './ComposerStrip';
 import { ThreadPeek } from './ThreadPeek';
 import { ComposerOptions } from './ComposerOptions';
-import { DockSlot } from '../designer/ToolPalette';
+import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
 import { ScrollRail } from './ScrollRail';
 import { AgentSend } from './AgentSend';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
@@ -242,11 +242,20 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
     return () => window.removeEventListener('ogs:attach', pick);
   }, []);
 
+  const toolbarPlace = useDesignerToolbarPlace();
+  const sideToolbarMode = workspace === 'designer' && toolbarPlace !== 'bottom';
+
   useEffect(() => {
     if (!focusTick) return;
-    if (workspace === 'designer') setUi({ designerDock: 'prompt' });
+    if (workspace === 'designer') {
+      if (toolbarPlace !== 'bottom') {
+        window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: mode === 'agent' ? 'chat' : 'create' }));
+        return;
+      }
+      setUi({ designerDock: 'prompt' });
+    }
     requestAnimationFrame(() => taRef.current?.focus());
-  }, [focusTick]);
+  }, [focusTick, workspace, toolbarPlace, mode]);
 
   // Video cannot live on designer layers: switch the composer to image there.
   useEffect(() => {
@@ -403,6 +412,25 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
     ta.style.height = '0px';
     ta.style.height = `${Math.min(ta.scrollHeight, 180)}px`;
   }, [text, mode, showTools, workspace, promptWidth]);
+
+  if (sideToolbarMode) {
+    return (
+      <div ref={dockRef} className={`composer-dock dock-${workspace} is-side-toolbar`}>
+        <ComposerAlerts />
+        <input
+          ref={fileRef}
+          type="file"
+          accept={[PICTURE_ACCEPT, mode === 'agent' || videoRefs.videos ? 'video/mp4,video/webm' : '', mode === 'agent' ? FONT_ACCEPT : '', takesAudio ? 'audio/*' : '', mode === 'model3d' ? '.glb,model/gltf-binary' : ''].filter(Boolean).join(',')}
+          multiple={mode !== 'video' || videoRefs.multiple}
+          hidden
+          onChange={(e) => {
+            onFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div ref={dockRef} className={`composer-dock dock-${workspace}`}>

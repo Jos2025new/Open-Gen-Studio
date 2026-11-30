@@ -7,7 +7,7 @@ import { ArrowLeft } from './icons';
  * flipping above when needed. Other panels retain their explicit placement.
  */
 
-export type Placement = 'top-start' | 'top-center' | 'bottom-start' | 'bottom-center' | 'right-start' | 'right-end';
+export type Placement = 'top-start' | 'top-center' | 'bottom-start' | 'bottom-center' | 'right-start' | 'right-end' | 'left-start';
 
 const GAP = 8;
 const MARGIN = 8;
@@ -73,13 +73,17 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
     const box = a.closest(boundarySelector ?? '[data-pop-bound], .side-panel, .results-popover, .model-list, .agent-model-pop')?.getBoundingClientRect();
     const lo = Math.max(MARGIN, box?.left ?? 0);
     const hi = Math.min(vw - MARGIN, box?.right ?? vw);
-    const start = align === 'start' && placement !== 'right-start' && placement !== 'right-end' ? (edge === 'slide' ? startAlignedBound(r.left, fit ? el.offsetWidth : width, lo, hi) : Math.max(lo, Math.min(r.left, hi))) : lo;
+    const start = align === 'start' && placement !== 'right-start' && placement !== 'right-end' && placement !== 'left-start' ? (edge === 'slide' ? startAlignedBound(r.left, fit ? el.offsetWidth : width, lo, hi) : Math.max(lo, Math.min(r.left, hi))) : lo;
     const w = boundPopoverWidth(fit ? el.offsetWidth : width, start, hi);
     const contentH = el.scrollHeight;
     const next: CSSProperties = { ...(fit ? { maxWidth: Math.max(0, hi - start) } : { width: w }), visibility: 'visible' };
     if (placement === 'right-start') {
       // Beside the anchor, aligned to its top (a rail's flyout).
       next.left = Math.min(r.right + GAP, vw - w - MARGIN);
+      next.top = Math.max(MARGIN, Math.min(r.top, vh - contentH - MARGIN));
+      next.maxHeight = vh - next.top - MARGIN;
+    } else if (placement === 'left-start') {
+      next.left = Math.max(MARGIN, r.left - w - GAP);
       next.top = Math.max(MARGIN, Math.min(r.top, vh - contentH - MARGIN));
       next.maxHeight = vh - next.top - MARGIN;
     } else if (placement === 'right-end') {

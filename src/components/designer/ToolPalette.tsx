@@ -21,14 +21,14 @@ export function DockSlot({ at }: { at: 'bar' | 'options' }) {
   return at === 'bar' ? <div className="designer-dock-bar" ref={setBarSlot} /> : <div className="designer-dock-options tool-dock" ref={setOptionsSlot} />;
 }
 
-/** First button of the toolbox: the session's designs as a popup beside it (right of the side toolbox, above the bar); the picker in the corner is hidden then. */
-function DesignsButton({ sessionId, active, up = false }: { sessionId: string; active: ComponentProps<typeof ToolSettings>['doc']; up?: boolean }) {
+/** First button of the toolbox: the session's designs as a popup beside it (right of the side toolbox, left when docked on the right, above the bar); the picker in the corner is hidden then. */
+function DesignsButton({ sessionId, active, up = false, side = 'left' }: { sessionId: string; active: ComponentProps<typeof ToolSettings>['doc']; up?: boolean; side?: 'left' | 'right' }) {
   const pop = usePopover();
   useSidePopup('designs', pop.close);
   const docs = useStore((s) => s.sessions[sessionId]?.docs) ?? [active];
   return <>
     <IconButton ref={pop.ref} icon={GalleryVerticalEnd} label={`Designs · ${active.name}`} size="md" aria-haspopup="listbox" aria-expanded={pop.open} active={pop.open} onClick={() => { if (!pop.open) announceSidePopup('designs'); pop.toggle(); }} />
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={up ? 'top-start' : 'right-start'} align="start" width={212} label="Designs" className={up ? 'designs-pop is-up' : 'designs-pop'}>
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={up ? 'top-start' : side === 'right' ? 'left-start' : 'right-start'} align="start" width={212} label="Designs" className={up ? 'designs-pop is-up' : 'designs-pop'}>
       <DocumentChoices sessionId={sessionId} docs={docs} active={active} />
     </Popover>
   </>;
@@ -104,15 +104,16 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
     </div>
     <div className="designer-dock-end"><span className="tool-dock-separator" aria-hidden="true" />{viewBar}</div>
   </>, slot.bar) : null;
-  const sideClass = `designer-side${toolbarPlace === 'right' ? ' is-side-right' : ''}${toolbarPlace !== 'bottom' ? ' is-pinned-side' : ''}`;
+  const side = toolbarPlace === 'right' ? 'right' : 'left';
+  const sideClass = `designer-side${side === 'right' ? ' is-side-right' : ''}${toolbarPlace !== 'bottom' ? ' is-pinned-side' : ''}`;
   return <div className={sideClass}>
-    <DesignsButton sessionId={settings.sessionId} active={settings.doc} />
+    <DesignsButton sessionId={settings.sessionId} active={settings.doc} side={side} />
     <CornerButtons sessionId={settings.sessionId} space="designer" />
     <span className="tool-dock-separator" aria-hidden="true" />
     <div className="designer-palette is-side">
-      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} vertical />
+      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} vertical side={side} />
     </div>
     {viewBar}
-    <DesignerCorner sessionId={settings.sessionId} />
+    <DesignerCorner sessionId={settings.sessionId} toolbarPlace={toolbarPlace} />
   </div>;
 }

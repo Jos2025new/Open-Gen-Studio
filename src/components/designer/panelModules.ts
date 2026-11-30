@@ -369,3 +369,28 @@ export function toggleRailSide(layout: PanelLayout): PanelLayout {
 export function toggleHoverPeek(layout: PanelLayout): PanelLayout {
   return { ...layout, hoverPeek: !layout.hoverPeek };
 }
+
+/**
+ * Shared floating z-order across inspector floating modules and Designer's floating Conversation dialog.
+ * Stays strictly in 41..52 so popovers (100), lightbox (60), external-cli (55), and tooltips (200) always stay above.
+ */
+const floatingOrder: string[] = [];
+const floatingOrderListeners = new Set<() => void>();
+
+export function bringFloatingSurface(id: string) {
+  const idx = floatingOrder.indexOf(id);
+  if (idx === floatingOrder.length - 1 && idx >= 0) return;
+  if (idx >= 0) floatingOrder.splice(idx, 1);
+  floatingOrder.push(id);
+  floatingOrderListeners.forEach((fn) => fn());
+}
+
+export function subscribeFloatingOrder(cb: () => void) {
+  floatingOrderListeners.add(cb);
+  return () => { floatingOrderListeners.delete(cb); };
+}
+
+export function floatingSurfaceZ(id: string, fallback = 1): number {
+  const idx = floatingOrder.indexOf(id);
+  return 41 + (idx >= 0 ? Math.min(idx, 11) : Math.min(Math.max(0, fallback - 1), 11));
+}

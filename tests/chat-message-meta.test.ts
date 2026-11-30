@@ -344,7 +344,7 @@ describe('chat message metadata (step 10)', () => {
       expect(host.querySelector('.thread-toggle .num')?.textContent).toBe('3');
       const peekBadges = [...host.querySelectorAll('.thread-peek .ws-badge')].map((el) => el.textContent);
       expect(peekBadges).toEqual(['Studio', 'Canvas', 'Designer']);
-      const cornerBadges = [...host.querySelectorAll('.designer-corner .ws-badge')].map((el) => el.textContent);
+      const cornerBadges = [...document.querySelectorAll('.designer-corner .ws-badge')].map((el) => el.textContent);
       expect(cornerBadges).toEqual(['Studio', 'Canvas', 'Designer']);
     } finally {
       act(() => root.unmount());
