@@ -10,7 +10,7 @@ import { MenuItem } from '../ui/primitives';
 import { OpForm } from '../assets/OpForm';
 import { CanvasSize } from './CanvasSize';
 import { LayerGeometry } from './LayerGeometry';
-import { FxEditor, FxMenu, fxIcon } from './FxPanel';
+import { FxCatalogList, FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
 
 export function ToolModule({
@@ -125,38 +125,45 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
   const layer = activeLayer(doc);
   const fxLayers = doc.layers.filter((l): l is Extract<Layer, { type: 'fx' }> => l.type === 'fx');
   const activeFx = layer?.type === 'fx' ? layer : fxLayers[fxLayers.length - 1] ?? null;
+  const [adding, setAdding] = useState(false);
+  const showCatalog = adding || !activeFx;
 
   return (
     <div className="panel-extra-stack">
-      <div className="panel-fx-head">
-        <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Add non-destructive FX</span>
-        <FxMenu sessionId={sessionId} doc={doc} layer={layer} />
-      </div>
       {fxLayers.length > 0 && (
         <div className="panel-fx-chips" role="list" aria-label="FX layers in document">
           {fxLayers.map((fx) => {
             const Icon = fxIcon(fx.group);
-            const selected = layer?.id === fx.id;
+            const selected = !adding && activeFx?.id === fx.id;
             return (
               <button
                 key={fx.id}
                 type="button"
                 className={`panel-fx-chip${selected ? ' is-active' : ''}`}
-                onClick={() => setActiveLayer(sessionId, doc.id, fx.id)}
+                onClick={() => { setAdding(false); setActiveLayer(sessionId, doc.id, fx.id); }}
               >
                 <Icon size={12} />
                 <span>{fx.name}</span>
               </button>
             );
           })}
+          <button
+            type="button"
+            className={`panel-fx-chip${adding ? ' is-active' : ''}`}
+            onClick={() => setAdding((v) => !v)}
+          >
+            <span>{adding ? 'Back to editor' : '+ Add FX'}</span>
+          </button>
         </div>
       )}
-      {activeFx ? (
+      {showCatalog ? (
+        <div className="panel-ai-list">
+          <FxCatalogList sessionId={sessionId} doc={doc} layer={layer} onAdded={() => setAdding(false)} />
+        </div>
+      ) : (
         <div className="panel-extra-pad">
           <FxEditor key={activeFx.id} sessionId={sessionId} doc={doc} layer={activeFx} />
         </div>
-      ) : (
-        <p className="empty-block">No FX layers yet. Use the sparkles button above to add blur, color grade, glow, or halftone.</p>
       )}
     </div>
   );

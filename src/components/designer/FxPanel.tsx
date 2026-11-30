@@ -26,23 +26,64 @@ function placement(layer: Layer | null): Pick<Extract<FxCommand, { do: 'add' }>,
   return { scope: layer.type === 'fx' ? layer.scope : 'layer', above: layer.id };
 }
 
+/** Reusable inline list of filters & effects (used in both the Layers FX popover and the Effects module). */
+export function FxCatalogList({
+  sessionId,
+  doc,
+  layer,
+  onAdded,
+}: {
+  sessionId: string;
+  doc: DesignDoc;
+  layer: Layer | null;
+  onAdded?: () => void;
+}) {
+  const add = (cmd: Extract<FxCommand, { do: 'add' }>) => {
+    run(sessionId, doc.id, [cmd]);
+    onAdded?.();
+  };
+  const where = layer && layer.type !== 'fx' ? `on "${layer.name}"` : layer?.type === 'fx' && layer.scope === 'layer' ? 'with this FX' : 'on everything below';
+  return (
+    <div className="menu fx-menu" role="menu">
+      <MenuItem icon={Contrast} label="New filter layer" detail="Several filters, over everything below" onClick={() => add({ do: 'add', group: 'filter', scope: 'below', above: layer?.id })} />
+      <MenuItem icon={Sparkles} label="New effect layer" detail="Several effects, over everything below" onClick={() => add({ do: 'add', group: 'effect', scope: 'below', above: layer?.id })} />
+      {(['filter', 'effect'] as const).map((group) => (
+        <div key={group}>
+          <div className="menu-sep" />
+          <div className="menu-sep-label">{group === 'filter' ? 'Filter' : 'Effect'} {where}</div>
+          {fxKindsOf(group).map((kind) => (
+            <MenuItem
+              key={kind}
+              label={FX_DEFS[kind].label}
+              tip={FX_DEFS[kind].description}
+              onClick={() => add({ do: 'add', group, ...placement(layer), ops: [{ kind }], simple: true })}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** FX button: a new filter or effect layer, or one filter or effect on its own (an FX layer underneath). */
 export function FxMenu({ sessionId, doc, layer }: { sessionId: string; doc: DesignDoc; layer: Layer | null }) {
   const pop = usePopover();
-  const add = (cmd: Extract<FxCommand, { do: 'add' }>) => { run(sessionId, doc.id, [cmd]); pop.close(); };
-  const where = layer && layer.type !== 'fx' ? `on "${layer.name}"` : layer?.type === 'fx' && layer.scope === 'layer' ? 'with this FX' : 'on everything below';
   return <>
-    <IconButton ref={pop.ref} size="sm" icon={Sparkles} label="Filters and effects" className="layer-fx-btn" aria-haspopup="menu" aria-expanded={pop.open} disabled={layer?.locked} data-tip="Filters and effects · non-destructive, editable later (double-click the FX layer)" onClick={pop.toggle} />
+    <button
+      ref={pop.ref}
+      type="button"
+      className={`icon-btn icon-btn-sm tone-default layer-fx-btn${pop.open ? ' is-active' : ''}`}
+      aria-label="Filters and effects"
+      aria-haspopup="menu"
+      aria-expanded={pop.open}
+      disabled={layer?.locked}
+      data-tip="Filters and effects · non-destructive, editable later (double-click the FX layer)"
+      onClick={pop.toggle}
+    >
+      <span className="panel-fx-glyph" aria-hidden="true">fx</span>
+    </button>
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} label="Filters and effects" width={260}>
-      <div className="menu fx-menu" role="menu">
-        <MenuItem icon={Contrast} label="New filter layer" detail="Several filters, over everything below" onClick={() => add({ do: 'add', group: 'filter', scope: 'below', above: layer?.id })} />
-        <MenuItem icon={Sparkles} label="New effect layer" detail="Several effects, over everything below" onClick={() => add({ do: 'add', group: 'effect', scope: 'below', above: layer?.id })} />
-        {(['filter', 'effect'] as const).map((group) => <div key={group}>
-          <div className="menu-sep" />
-          <div className="menu-sep-label">{group === 'filter' ? 'Filter' : 'Effect'} {where}</div>
-          {fxKindsOf(group).map((kind) => <MenuItem key={kind} label={FX_DEFS[kind].label} tip={FX_DEFS[kind].description} onClick={() => add({ do: 'add', group, ...placement(layer), ops: [{ kind }], simple: true })} />)}
-        </div>)}
-      </div>
+      <FxCatalogList sessionId={sessionId} doc={doc} layer={layer} onAdded={pop.close} />
     </Popover>
   </>;
 }
