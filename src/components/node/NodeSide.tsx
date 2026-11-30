@@ -125,42 +125,44 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   };
   return (
     <div className="side-chat-composer">
-      <textarea
-        ref={inputRef}
-        className="side-chat-input"
-        rows={1}
-        value={text}
-        placeholder="Describe a design…"
-        aria-label="Ask Designer agent"
-        onChange={(e) => setComposer({ text: e.target.value })}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            submit();
-          }
-          e.stopPropagation();
-        }}
-      />
-      {busy ? (
-        <button
-          type="button"
-          className="side-chat-send is-stop"
-          aria-label="Stop agent"
-          onClick={() => stopAgent(sessionId, recipientOf(sessionId, undefined, undefined).id)}
-        >
-          <Square size={12} />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="side-chat-send"
-          aria-label="Send message"
-          disabled={!canSend}
-          onClick={submit}
-        >
-          <ArrowUp size={14} />
-        </button>
-      )}
+      <div className="side-chat-pill">
+        <textarea
+          ref={inputRef}
+          className="side-chat-input"
+          rows={1}
+          value={text}
+          placeholder="Describe a design…"
+          aria-label="Ask Designer agent"
+          onChange={(e) => setComposer({ text: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              submit();
+            }
+            e.stopPropagation();
+          }}
+        />
+        {busy ? (
+          <button
+            type="button"
+            className="side-chat-send is-stop"
+            aria-label="Stop agent"
+            onClick={() => stopAgent(sessionId, recipientOf(sessionId, undefined, undefined).id)}
+          >
+            <Square size={12} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="side-chat-send"
+            aria-label="Send message"
+            disabled={!canSend}
+            onClick={submit}
+          >
+            <ArrowUp size={14} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
