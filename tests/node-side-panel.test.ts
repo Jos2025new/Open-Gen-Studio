@@ -138,7 +138,7 @@ it('the Designer side toolbox opens the same panel: Create offers only Image (wi
   expect(useStore.getState().ui.designerDock).toBe('prompt');
   expect(host.querySelector('.designer-corner')).toBeNull();
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Conversation"]')?.click());
-  expect(host.querySelector('.designer-corner .feed-mock')).not.toBeNull();
+  expect(document.querySelector('.designer-corner .feed-mock')).not.toBeNull();
   act(() => root.unmount());
 });
 

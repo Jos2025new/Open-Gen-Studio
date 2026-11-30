@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
@@ -248,7 +249,7 @@ function DesignerFrame({ label, view, children }: { result: boolean; label: stri
   }
 
   const style = rect ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : undefined;
-  return (
+  const dialog = (
     <section
       ref={secRef}
       className="node-side designer-corner is-chat-float"
@@ -304,4 +305,5 @@ function DesignerFrame({ label, view, children }: { result: boolean; label: stri
       />
     </section>
   );
+  return createPortal(dialog, document.body);
 }
