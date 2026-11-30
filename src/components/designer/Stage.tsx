@@ -137,8 +137,7 @@ export function Stage(props: StageProps) {
     : hoverHandle && objectEditing ? handleCursor(hoverHandle)
     : guidePreview || (guideHover && objectEditing) ? ((guidePreview?.axis ?? guideHover) === 'x' ? 'col-resize' : 'row-resize')
     : spaceDown ? 'grab'
-    : tool === 'zoom' && altDown ? 'zoom-out'
-    : descriptor.cursor?.(blocked) ?? 'crosshair';
+    : descriptor.cursor?.(blocked, altDown) ?? 'crosshair';
   const editingLayer = editingText ? (doc.layers.find((l) => l.id === editingText) as TextLayer | undefined) : undefined;
 
   const cameraActive = hasCameraTransform(view);

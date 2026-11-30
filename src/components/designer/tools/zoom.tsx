@@ -36,7 +36,7 @@ export const zoom = {
     drag.current = { kind: 'zoom', sx: e.clientX, sy: e.clientY, ax: anchor.x, ay: anchor.y, base: view, moved: false };
   },
   gestures,
-  cursor: () => 'zoom-in',
+  cursor: (_blocked, alt) => (alt ? 'zoom-out' : 'zoom-in'),
   hideContext: true,
   bareSettings: true,
 } satisfies ToolDescriptor;

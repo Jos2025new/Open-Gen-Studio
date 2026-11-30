@@ -73,7 +73,7 @@ export interface ToolDescriptor {
   overlay?: ComponentType<{ view: View; sessionId: string; doc: DesignDoc }>;
   placeStrokeRuler?: boolean;
   showBlockReason?: boolean;
-  cursor?: (blocked: string | null) => string;
+  cursor?: (blocked: string | null, alt?: boolean) => string;
   quick?: readonly QuickKind[];
   hideSelectionChip?: boolean;
   settings?: ComponentType<ToolSettingsProps>;
