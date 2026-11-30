@@ -647,6 +647,97 @@
   right: -0.25rem;
 }
 
+/* Compact configurable Zoom pill (corner default, or topbar) */
+.zoom-pill-wrap.is-corner {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 25;
+}
+
+.ws-designer:has(.panel-side-left) .zoom-pill-wrap.is-corner {
+  left: auto;
+  right: 0.75rem;
+}
+
+.zoom-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.875rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--bar-line, var(--border));
+  border-radius: 999px;
+  background: var(--bar-bg, var(--surface));
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--bar-shadow);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.zoom-pill-wrap.is-topbar .zoom-pill-btn {
+  height: var(--control-h);
+  border-radius: var(--radius-s);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.zoom-pill-btn:hover,
+.zoom-pill-btn.is-open {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.zoom-pill-btn.has-camera {
+  color: var(--accent);
+}
+
+.zoom-pill-cam {
+  font-size: 0.6875rem;
+  opacity: 0.85;
+}
+
+.zoom-pill-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem;
+}
+
+.zoom-pill-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.2rem 0.25rem 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.zoom-pill-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.zoom-pill-input-wrap input {
+  width: 3.25rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: right;
+  font: inherit;
+  outline: none;
+}
+
 @media (max-width: 540px) {
   .layers-panel.modular-panel {
     max-width: calc(100vw - 0.75rem);

@@ -1,4 +1,3 @@
-import { MAX_ZOOM } from '../../engine/design/viewCoordinates';
 import { ToolHelpLine } from './ToolHelp';
 import { DrawingChoicePrompt } from './DrawingChoice';
 
@@ -6,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Maximize, Minus, Plus, Redo2, Undo2 } from '../ui/icons';
+import { Redo2, Undo2 } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
@@ -30,6 +29,7 @@ import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
 import { SelectionChip } from './ToolSettings';
 import { LayersPanel } from './LayersPanel';
+import { ZoomPill, useZoomControlPlace } from './ZoomPill';
 
 export function DesignerWorkspace() {
   const session = useStore((s) => s.sessions[s.activeSessionId]);
@@ -37,8 +37,7 @@ export function DesignerWorkspace() {
   const doc = visibleDocs.find((d) => d.id === session.activeDocId) ?? visibleDocs[0];
   const newKit = useNewKit(session.id, 'designer');
   const exportMenu = usePopover();
-  const [zoom, setZoom] = useState(1);
-  const [zoomDraft, setZoomDraft] = useState<string | null>(null);
+  const zoomPlace = useZoomControlPlace();
   const [selectedCurve, setSelectedCurve] = useState<{ layerId: string; strokeId: string; handles: number[] } | null>(null);
   useEffect(() => { setSelectedCurve(null); }, [doc?.id, session.id]);
   const [busy, setBusy] = useState(false);
@@ -58,12 +57,6 @@ export function DesignerWorkspace() {
   const trimmed = useSyncExternalStore(subscribeHistory, () => (doc ? historyDepth(doc.id).dropped : 0));
 
   useEffect(() => designerClipboard(session.id, doc), [doc, session.id]);
-
-  useEffect(() => {
-    const view = (e: Event) => setZoom((e as CustomEvent<number>).detail);
-    window.addEventListener('ogs:designer-view', view);
-    return () => window.removeEventListener('ogs:designer-view', view);
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => designerKey(e, session.id, doc);
@@ -121,6 +114,7 @@ export function DesignerWorkspace() {
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
+      {doc && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
         <Popover open={exportMenu.open} anchor={exportAnchorRef} onClose={exportMenu.close} width={350} label="Export design">
           <PopoverHeader
@@ -148,24 +142,10 @@ export function DesignerWorkspace() {
       <DocumentPicker sessionId={session.id} docs={visibleDocs} active={doc} />
       <ToolPalette sessionId={session.id} doc={doc} selectedCurve={selectedCurve}
         history={null}
-        view={<>
-          <IconButton icon={Plus} label="Zoom in" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('ogs:designer-zoom', { detail: 1.25 }))} />
-          <label className="zoom-value num">
-            <input aria-label="Zoom percent" inputMode="decimal" value={zoomDraft ?? Math.round(zoom * 100)} onFocus={() => setZoomDraft(String(Math.round(zoom * 100)))} onChange={(e) => setZoomDraft(e.target.value)} onBlur={(e) => {
-              const raw = e.target.value.trim().replace(',', '.');
-              const percent = Number(raw);
-              setZoomDraft(null);
-              if (raw && Number.isFinite(percent)) window.dispatchEvent(new CustomEvent('ogs:designer-zoom', { detail: Math.min(MAX_ZOOM * 100, Math.max(5, percent)) / (zoom * 100) }));
-            }} onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-              if (e.key === 'Escape') { e.currentTarget.value = String(Math.round(zoom * 100)); e.currentTarget.blur(); e.stopPropagation(); }
-            }} /><span>%</span>
-          </label>
-          <IconButton icon={Minus} label="Zoom out" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('ogs:designer-zoom', { detail: 0.8 }))} />
-          <IconButton icon={Maximize} label="Fit canvas" size="sm" onClick={() => window.dispatchEvent(new Event('ogs:designer-fit'))} />
-        </>} />
+        view={null} />
       <ToolHelpLine />
       <Stage key={doc.id} sessionId={session.id} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
+      {zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}
       <ValueNotice />
       <BrandSyncNotice sessionId={session.id} />
       <DrawingChoicePrompt sessionId={session.id} doc={doc} />

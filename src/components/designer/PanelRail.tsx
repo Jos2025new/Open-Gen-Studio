@@ -4,6 +4,7 @@ import {
   Crop,
   Eye,
   Layers as LayersIcon,
+  Maximize,
   MoreHorizontal,
   Palette,
   PanelRight,
@@ -21,6 +22,7 @@ import { Popover, usePopover } from '../ui/Popover';
 import { ViewToggles } from './ToolHelp';
 import { RasterLimitApproval } from './RasterLimitControls';
 import { MODULE_BY_ID, type PanelLayout, type PanelModuleId } from './panelModules';
+import { cycleZoomControlPlace, useZoomControlPlace, zoomPlaceLabel } from './ZoomPill';
 
 /** Standard navigation compass (brújula) matching Lucide's 24×24 stroke aesthetic. */
 function CompassIcon({ size = 15 }: { size?: number }) {
@@ -81,6 +83,7 @@ export function PanelRail({
   onRestoreLayout: () => void;
 }) {
   const morePop = usePopover();
+  const zoomPlace = useZoomControlPlace();
   const groupRef = useRef<HTMLDivElement>(null);
   const suppressClick = useRef(false);
   const dragCleanup = useRef<(() => void) | null>(null);
@@ -230,6 +233,13 @@ export function PanelRail({
                 onClick={() => { onToggleHoverPeek(); }}
               />
             )}
+            <MenuItem
+              icon={Maximize}
+              label="Zoom control"
+              right={<span className="kbd">{zoomPlaceLabel(zoomPlace)}</span>}
+              detail="Corner pill (default), top bar, or hidden"
+              onClick={() => { cycleZoomControlPlace(); }}
+            />
             {onTogglePanelSide && (
               <MenuItem
                 icon={PanelRight}
