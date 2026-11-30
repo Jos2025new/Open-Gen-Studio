@@ -567,14 +567,53 @@
   margin-left: -0.25rem;
 }
 
-/* Optional: move main left navigation sidebar to the right side */
-:root.sidebar-right .app {
+/* Inspector panel docked on the left side of Designer (mirrors right side) */
+.panel-rail.is-standalone.panel-side-left {
+  right: auto;
+  left: 0.375rem;
+}
+
+.ws-designer .layers-panel.modular-panel.panel-side-left:not(.is-peek) {
+  right: auto;
+  left: 0.375rem;
+}
+
+.layers-panel.modular-panel.panel-side-left.is-peek {
+  right: auto;
+  left: calc(0.375rem + 3rem + var(--canvas-pop-gap, 0.5rem));
+}
+
+.layers-panel.modular-panel.panel-side-left .layers-resize {
+  left: auto;
+  right: -0.1875rem;
+}
+
+.layers-panel.modular-panel.panel-side-left.rail-outer {
+  flex-direction: row;
+}
+
+.layers-panel.modular-panel.panel-side-left.rail-inner {
   flex-direction: row-reverse;
 }
 
-:root.sidebar-right .sidebar.is-folded {
+.layers-panel.modular-panel.panel-side-left.rail-outer .panel-rail {
+  border-left: 0;
+  border-right: 1px solid var(--border);
+}
+
+.layers-panel.modular-panel.panel-side-left.rail-inner .panel-rail {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+
+.layers-panel.modular-panel.panel-side-left.rail-outer .panel-rail-btn.is-open::before {
+  left: -0.25rem;
+  right: auto;
+}
+
+.layers-panel.modular-panel.panel-side-left.rail-inner .panel-rail-btn.is-open::before {
   left: auto;
-  right: 0;
+  right: -0.25rem;
 }
 
 @media (max-width: 540px) {

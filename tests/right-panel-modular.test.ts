@@ -305,12 +305,12 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     expect(normalized.floating.color).toBeUndefined();
   });
 
-  it('PanelRail settings menu exposes hover-peek and sidebar-side toggles, and hover fires onHoverModule when standalone + hoverPeek enabled', () => {
+  it('PanelRail settings menu exposes hover-peek and panel-side toggles, and hover fires onHoverModule when standalone + hoverPeek enabled', () => {
     const prevRO = globalThis.ResizeObserver;
     globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
     const onHoverModule = vi.fn();
     const onToggleHoverPeek = vi.fn();
-    const onToggleSidebarSide = vi.fn();
+    const onTogglePanelSide = vi.fn();
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
@@ -319,15 +319,14 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
       layout: DEFAULT_PANEL_LAYOUT,
       collapsed: true,
       standalone: true,
-      sidebarSide: 'left',
       pendingPaintLayer: undefined,
       onToggleModule: vi.fn(),
       onHoverModule,
       onLeaveRail: vi.fn(),
       onToggleCollapse: vi.fn(),
+      onTogglePanelSide,
       onToggleRailSide: vi.fn(),
       onToggleHoverPeek,
-      onToggleSidebarSide,
       onDockAll: vi.fn(),
       onRestoreLayout: vi.fn(),
     })));
@@ -342,13 +341,13 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     const menuItems = [...document.body.querySelectorAll<HTMLButtonElement>('.popover .menu button')];
     const labels = menuItems.map((b) => b.textContent ?? '');
     expect(labels.some((t) => t.includes('Peek panels on hover'))).toBe(true);
-    expect(labels.some((t) => t.includes('Move main sidebar to right'))).toBe(true);
+    expect(labels.some((t) => t.includes('Move panel to left side'))).toBe(true);
 
     act(() => menuItems.find((b) => (b.textContent ?? '').includes('Peek panels on hover'))!.click());
     expect(onToggleHoverPeek).toHaveBeenCalledTimes(1);
 
-    act(() => menuItems.find((b) => (b.textContent ?? '').includes('Move main sidebar to right'))!.click());
-    expect(onToggleSidebarSide).toHaveBeenCalledTimes(1);
+    act(() => menuItems.find((b) => (b.textContent ?? '').includes('Move panel to left side'))!.click());
+    expect(onTogglePanelSide).toHaveBeenCalledTimes(1);
 
     act(() => root.unmount());
     host.remove();

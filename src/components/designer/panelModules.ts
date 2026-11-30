@@ -9,6 +9,7 @@ export type PanelModuleId =
   | 'props';
 
 export type RailSide = 'inner' | 'outer';
+export type PanelSide = 'right' | 'left';
 
 export interface FloatingRect {
   x: number;
@@ -19,6 +20,7 @@ export interface FloatingRect {
 }
 
 export interface PanelLayout {
+  panelSide: PanelSide;
   railSide: RailSide;
   hoverPeek: boolean;
   dockedOrder: PanelModuleId[];
@@ -57,6 +59,7 @@ export const MODULE_BY_ID: Record<PanelModuleId, PanelModuleMeta> = Object.fromE
 export const ALL_MODULE_IDS: PanelModuleId[] = PANEL_MODULES.map((m) => m.id);
 
 export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
+  panelSide: 'right',
   railSide: 'outer',
   hoverPeek: true,
   dockedOrder: ['navigator', 'layers', 'props', 'tool', 'color', 'transform', 'ai', 'fx'],
@@ -93,6 +96,7 @@ function normalizeFloatingZ(
 /** Normalize persisted layout so newly added modules or corrupt storage never break the panel. */
 export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefined): PanelLayout {
   if (!raw || typeof raw !== 'object') return DEFAULT_PANEL_LAYOUT;
+  const panelSide: PanelSide = raw.panelSide === 'left' ? 'left' : 'right';
   const railSide: RailSide = raw.railSide === 'inner' ? 'inner' : 'outer';
   const hoverPeek = typeof raw.hoverPeek === 'boolean' ? raw.hoverPeek : true;
   const rawOrder = Array.isArray(raw.dockedOrder) ? raw.dockedOrder.filter(isPanelModuleId) : [];
@@ -130,7 +134,7 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
       if (typeof h === 'number' && Number.isFinite(h) && h >= 100 && h <= 640) heights[id] = Math.round(h);
     }
   }
-  return { railSide, hoverPeek, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
+  return { panelSide, railSide, hoverPeek, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
 }
 
 export function dockedOpenModules(layout: PanelLayout): PanelModuleId[] {
@@ -329,6 +333,10 @@ export function setModuleHeight(layout: PanelLayout, id: PanelModuleId, height: 
   if (height == null) delete heights[id];
   else heights[id] = Math.round(Math.min(640, Math.max(100, height)));
   return { ...layout, heights };
+}
+
+export function togglePanelSide(layout: PanelLayout): PanelLayout {
+  return { ...layout, panelSide: layout.panelSide === 'right' ? 'left' : 'right' };
 }
 
 export function toggleRailSide(layout: PanelLayout): PanelLayout {

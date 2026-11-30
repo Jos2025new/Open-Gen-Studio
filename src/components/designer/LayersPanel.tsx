@@ -22,6 +22,7 @@ import {
   toggleHoverPeek,
   toggleModule,
   toggleModuleCollapse,
+  togglePanelSide,
   toggleRailSide,
   updateFloatingRect,
   type PanelLayout,
@@ -89,12 +90,6 @@ export function LayersPanel({
   useEffect(() => () => window.clearTimeout(hoverCloseTimer.current), []);
   useEffect(() => { if (!drawerModule) setDrawerLocked(false); }, [drawerModule]);
   useEffect(() => { if (!collapsed) { clearHoverTimer(); setDrawerModule(null); setDrawerLocked(false); } }, [collapsed, clearHoverTimer]);
-
-  const [sidebarSide, setSidebarSide] = usePref<'left' | 'right'>('ogs:sidebar-side', 'left');
-  useEffect(() => {
-    document.documentElement.classList.toggle('sidebar-right', sidebarSide === 'right');
-    return () => { document.documentElement.classList.remove('sidebar-right'); };
-  }, [sidebarSide]);
 
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
@@ -233,7 +228,8 @@ export function LayersPanel({
       const moved = Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6;
       if (!moved) return;
       const panelRect = panelRef.current?.getBoundingClientRect();
-      const willFloat = Boolean(panelRect && ev.clientX < panelRect.left - 44);
+      const onLeft = layoutRef.current.panelSide === 'left';
+      const willFloat = Boolean(panelRect && (onLeft ? ev.clientX > panelRect.right + 44 : ev.clientX < panelRect.left - 44));
       let targetId: PanelModuleId | null = null;
       let edge: 'before' | 'after' = 'before';
       if (!willFloat && panelRef.current) {
@@ -289,9 +285,10 @@ export function LayersPanel({
   };
 
   const isOverDock = (clientX: number, clientY: number) => {
+    const onLeft = layoutRef.current.panelSide === 'left';
     const r = panelRef.current?.getBoundingClientRect();
-    if (r) return clientX >= r.left - 24 && clientY >= r.top && clientY <= r.bottom;
-    return clientX >= window.innerWidth - 72;
+    if (r) return (onLeft ? clientX <= r.right + 24 : clientX >= r.left - 24) && clientY >= r.top && clientY <= r.bottom;
+    return onLeft ? clientX <= 120 : clientX >= window.innerWidth - 72;
   };
 
   const floatingDialogs = floating.map((id) => {
@@ -321,7 +318,6 @@ export function LayersPanel({
       standalone
       dockTarget={dockDropHighlight}
       drawerModule={drawerModule}
-      sidebarSide={sidebarSide}
       pendingPaintLayer={pendingPaintLayer}
       onHoverModule={(id) => {
         if (layoutRef.current.floating[id] || drawerLocked) return;
@@ -354,9 +350,9 @@ export function LayersPanel({
         }
         setCollapsed(false);
       }}
+      onTogglePanelSide={() => updateLayout(togglePanelSide)}
       onToggleRailSide={() => updateLayout(toggleRailSide)}
       onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}
-      onToggleSidebarSide={() => setSidebarSide(sidebarSide === 'left' ? 'right' : 'left')}
       onDockAll={() => updateLayout(dockAllModules)}
       onRestoreLayout={restoreLayout}
     />
@@ -372,7 +368,7 @@ export function LayersPanel({
       {collapsedRail}
       <aside
         ref={panelRef}
-        className={`layers-panel modular-panel rail-${layout.railSide}${isPeekDrawer ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
+        className={`layers-panel modular-panel panel-side-${layout.panelSide} rail-${layout.railSide}${isPeekDrawer ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
         aria-label="Layers"
         onMouseEnter={isPeekDrawer && !drawerLocked ? clearHoverTimer : undefined}
         onMouseLeave={isPeekDrawer && !drawerLocked ? scheduleHoverClose : undefined}
@@ -386,7 +382,8 @@ export function LayersPanel({
           onPointerMove={(e) => {
             const r = resize.current;
             if (!r) return;
-            const next = Math.round(Math.min(MAX_W, Math.max(MIN_W, r.w + r.x - e.clientX)));
+            const delta = layout.panelSide === 'left' ? e.clientX - r.x : r.x - e.clientX;
+            const next = Math.round(Math.min(MAX_W, Math.max(MIN_W, r.w + delta)));
             draftWidthRef.current = next;
             setDraftWidth(next);
           }}
@@ -406,7 +403,6 @@ export function LayersPanel({
           <PanelRail
             layout={layout}
             collapsed={collapsed}
-            sidebarSide={sidebarSide}
             pendingPaintLayer={pendingPaintLayer}
             onToggleModule={(id) => {
               const wasOpen = layoutRef.current.openModules.includes(id);
@@ -415,9 +411,9 @@ export function LayersPanel({
               if (!wasOpen || wasFolded) scrollModuleIntoView(id);
             }}
             onToggleCollapse={() => setCollapsed(true)}
+            onTogglePanelSide={() => updateLayout(togglePanelSide)}
             onToggleRailSide={() => updateLayout(toggleRailSide)}
             onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}
-            onToggleSidebarSide={() => setSidebarSide(sidebarSide === 'left' ? 'right' : 'left')}
             onDockAll={() => updateLayout(dockAllModules)}
             onRestoreLayout={restoreLayout}
           />

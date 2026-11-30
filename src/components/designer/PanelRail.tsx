@@ -42,15 +42,14 @@ export function PanelRail({
   standalone = false,
   dockTarget = false,
   drawerModule = null,
-  sidebarSide = 'left',
   pendingPaintLayer,
   onToggleModule,
   onHoverModule,
   onLeaveRail,
   onToggleCollapse,
+  onTogglePanelSide,
   onToggleRailSide,
   onToggleHoverPeek,
-  onToggleSidebarSide,
   onDockAll,
   onRestoreLayout,
 }: {
@@ -59,24 +58,24 @@ export function PanelRail({
   standalone?: boolean;
   dockTarget?: boolean;
   drawerModule?: PanelModuleId | null;
-  sidebarSide?: 'left' | 'right';
   pendingPaintLayer: Extract<Layer, { type: 'raster' }> | undefined;
   onToggleModule: (id: PanelModuleId) => void;
   onHoverModule?: (id: PanelModuleId) => void;
   onLeaveRail?: () => void;
   onToggleCollapse: () => void;
+  onTogglePanelSide?: () => void;
   onToggleRailSide: () => void;
   onToggleHoverPeek?: () => void;
-  onToggleSidebarSide?: () => void;
   onDockAll: () => void;
   onRestoreLayout: () => void;
 }) {
   const morePop = usePopover();
   const floatingCount = Object.keys(layout.floating).length;
+  const tipSide = layout.panelSide === 'left' ? 'right' : 'left';
 
   return (
     <nav
-      className={`panel-rail${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`}
+      className={`panel-rail panel-side-${layout.panelSide}${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`}
       aria-label="Inspector modules"
       onMouseLeave={onLeaveRail}
     >
@@ -103,7 +102,7 @@ export function PanelRail({
                 aria-label={m.label}
                 aria-pressed={isOpen}
                 data-tip={isFloating ? `${m.label} (floating) · click to close` : standalone ? `${m.label} · click to toggle drawer` : m.tip}
-                data-tip-side="left"
+                data-tip-side={tipSide}
                 onMouseEnter={standalone && layout.hoverPeek && onHoverModule ? () => onHoverModule(m.id) : undefined}
                 onClick={() => onToggleModule(m.id)}
               >
@@ -139,20 +138,20 @@ export function PanelRail({
                 onClick={() => { onToggleHoverPeek(); }}
               />
             )}
+            {onTogglePanelSide && (
+              <MenuItem
+                icon={PanelRight}
+                label={layout.panelSide === 'right' ? 'Move panel to left side' : 'Move panel to right side'}
+                detail={`Inspector panel is currently on the ${layout.panelSide}`}
+                onClick={() => { onTogglePanelSide(); morePop.close(); }}
+              />
+            )}
             <MenuItem
               icon={ArrowLeftRight}
               label={layout.railSide === 'inner' ? 'Move rail to outer edge' : 'Move rail to inner edge'}
-              detail={layout.railSide === 'inner' ? 'Currently inner edge (Blender-style)' : 'Currently outer right edge'}
+              detail={layout.railSide === 'inner' ? 'Currently inner edge (Blender-style)' : 'Currently outer edge'}
               onClick={() => { onToggleRailSide(); morePop.close(); }}
             />
-            {onToggleSidebarSide && (
-              <MenuItem
-                icon={PanelRight}
-                label={sidebarSide === 'left' ? 'Move main sidebar to right' : 'Move main sidebar to left'}
-                detail={`Navigation bar is currently on the ${sidebarSide}`}
-                onClick={() => { onToggleSidebarSide(); morePop.close(); }}
-              />
-            )}
             <MenuItem
               icon={Pin}
               label={floatingCount ? `Dock all floating (${floatingCount})` : 'Dock all floating'}
