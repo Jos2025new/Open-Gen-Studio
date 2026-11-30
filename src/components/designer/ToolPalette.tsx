@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { GalleryVerticalEnd } from '../ui/icons';
@@ -40,8 +40,53 @@ function DesignsButton({ sessionId, active, up = false }: { sessionId: string; a
  * Where the prompt box takes the bar (Conversation, a kind in Create), the same pieces stand upright at the side, so choosing a tool
  * there brings the bar back.
  */
+export type ToolbarPlace = 'bottom' | 'left' | 'right';
+const TOOLBAR_PLACE_KEY = 'ogs:designer-toolbar-place';
+const TOOLBAR_PLACE_EVENT = 'ogs:designer-toolbar-place-change';
+
+export function readDesignerToolbarPlace(): ToolbarPlace {
+  try {
+    const raw = localStorage.getItem(TOOLBAR_PLACE_KEY);
+    if (raw === 'left' || raw === 'right' || raw === 'bottom') return raw;
+  } catch { /* ignore */ }
+  return 'bottom';
+}
+
+export function setDesignerToolbarPlace(next: ToolbarPlace) {
+  try { localStorage.setItem(TOOLBAR_PLACE_KEY, next); } catch { /* ignore */ }
+  window.dispatchEvent(new Event(TOOLBAR_PLACE_EVENT));
+}
+
+export function cycleDesignerToolbarPlace(): ToolbarPlace {
+  const cur = readDesignerToolbarPlace();
+  const next: ToolbarPlace = cur === 'bottom' ? 'left' : cur === 'left' ? 'right' : 'bottom';
+  setDesignerToolbarPlace(next);
+  return next;
+}
+
+export function useDesignerToolbarPlace(): ToolbarPlace {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener(TOOLBAR_PLACE_EVENT, cb);
+      window.addEventListener('storage', cb);
+      return () => {
+        window.removeEventListener(TOOLBAR_PLACE_EVENT, cb);
+        window.removeEventListener('storage', cb);
+      };
+    },
+    readDesignerToolbarPlace,
+    () => 'bottom',
+  );
+}
+
+export function toolbarPlaceLabel(place: ToolbarPlace): string {
+  return place === 'bottom' ? 'Bottom' : place === 'left' ? 'Left' : 'Right';
+}
+
 export function ToolPalette({ history, view, ...settings }: ComponentProps<typeof ToolSettings> & { history?: ReactNode; view: ReactNode }) {
-  const docked = (useStore((s) => s.ui.designerDock) ?? 'tools') === 'tools';
+  const toolbarPlace = useDesignerToolbarPlace();
+  const dockMode = useStore((s) => s.ui.designerDock) ?? 'tools';
+  const docked = toolbarPlace === 'bottom' && dockMode === 'tools';
   const slot = useDockSlot();
   const viewBar = <div className="designer-view" role="toolbar" aria-label="Canvas view" aria-orientation={docked ? 'horizontal' : 'vertical'}>
     {history ? <div className="view-history">{history}</div> : null}
@@ -59,7 +104,8 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
     </div>
     <div className="designer-dock-end"><span className="tool-dock-separator" aria-hidden="true" />{viewBar}</div>
   </>, slot.bar) : null;
-  return <div className="designer-side">
+  const sideClass = `designer-side${toolbarPlace === 'right' ? ' is-side-right' : ''}${toolbarPlace !== 'bottom' ? ' is-pinned-side' : ''}`;
+  return <div className={sideClass}>
     <DesignsButton sessionId={settings.sessionId} active={settings.doc} />
     <CornerButtons sessionId={settings.sessionId} space="designer" />
     <span className="tool-dock-separator" aria-hidden="true" />

@@ -47,3 +47,32 @@ body:has(.canvas-nav-pop, .node-lib-pop) .react-flow__panel.node-side, .react-fl
 .composer:has(.designer-corner) .designer-dock-options .tool-dock-stack { display: none; }
 .ws-designer:has(.designer-side, .designer-dock-start) :is(.thread-peek, .thread-peek-folded) { display: none; }
 .designer-side .canvas-nav-badged .icon-btn { width: var(--control-h); height: var(--control-h); }
+
+/* Floating draggable Conversation dialog on the left side in Designer (decoupled from toolbar dock) */
+.composer-tools-bar .node-side.designer-corner.is-chat-float,
+.designer-side .node-side.designer-corner.is-chat-float,
+.node-side.designer-corner.is-chat-float {
+  position: fixed;
+  left: 4.125rem;
+  top: 3.5rem;
+  bottom: auto;
+  width: min(21.25rem, calc(100vw - 5.5rem));
+  height: min(28rem, calc(100vh - 8rem));
+  max-height: calc(100vh - 4.5rem);
+  min-width: 16rem;
+  min-height: 14rem;
+  z-index: 45;
+  display: flex;
+  overflow: hidden;
+}
+.composer:has(.designer-corner.is-chat-float) .designer-dock-options .tool-dock-stack { display: flex; }
+.node-side.designer-corner.is-chat-float .side-head { cursor: grab; user-select: none; touch-action: none; padding-left: 0.625rem; }
+.node-side.designer-corner.is-chat-float .side-head:active { cursor: grabbing; }
+.node-side.designer-corner.is-chat-float .side-drag-grip { display: inline-flex; align-items: center; color: var(--text-3); margin-right: -0.25rem; }
+.node-side.designer-corner.is-chat-float .side-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.side-chat-composer { display: flex; align-items: flex-end; gap: 0.375rem; padding: 0.5rem 0.625rem; border-top: 1px solid var(--panel-line); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.side-chat-input { flex: 1 1 auto; min-width: 0; resize: none; padding: 0.4375rem 0.5rem; border: 1px solid var(--panel-line); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-s); line-height: 1.4; outline: none; }
+.side-chat-input:focus { border-color: var(--panel-line-focus); }
+.side-chat-send { flex: 0 0 auto; width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: opacity 0.12s ease; }
+.side-chat-send:disabled { opacity: 0.38; cursor: default; }
+.side-chat-send.is-stop { background: var(--danger); color: #fff; }

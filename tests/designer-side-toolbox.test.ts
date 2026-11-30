@@ -84,8 +84,8 @@ it('the toolbox is one row in the bar and its options sit directly above; the pr
   const palette = readFileSync('src/components/designer/ToolPalette.tsx', 'utf8');
   // Docked: Designs (popup above), Create and Conversation and their panel, the tools, the canvas view, all portaled into the bar's slot; the options go to the slot above it.
   expect(palette).toMatch(/if \(docked\) return slot\.bar && slot\.options \? createPortal\(<>\s*<div className="designer-dock-start">\s*<DesignsButton [^>]*up \/>\s*<CornerButtons sessionId=\{settings\.sessionId\} space="designer" \/>\s*<span className="tool-dock-separator" aria-hidden="true" \/>\s*<DesignerCorner sessionId=\{settings\.sessionId\} \/>\s*<\/div>\s*<div className="designer-palette is-docked">\s*<ToolDock [^>]*designer optionsSlot=\{slot\.options\} \/>\s*<\/div>\s*<div className="designer-dock-end"><span className="tool-dock-separator" aria-hidden="true" \/>\{viewBar\}<\/div>\s*<\/>, slot\.bar\) : null;/);
-  // With the prompt box in the bar, the same pieces stand upright at the left, and choosing a tool there brings the bar back.
-  expect(palette).toMatch(/<div className="designer-side">\s*<DesignsButton [^>]*\/>\s*<CornerButtons [^>]*\/>\s*<span className="tool-dock-separator" aria-hidden="true" \/>\s*<div className="designer-palette is-side">\s*<ToolDock [^>]*vertical \/>\s*<\/div>\s*\{viewBar\}\s*<DesignerCorner /);
+  // Side toolbox: vertical on left or right (independent of Conversation dialog).
+  expect(palette).toMatch(/<div className=\{sideClass\}>\s*<DesignsButton [^>]*\/>\s*<CornerButtons [^>]*\/>\s*<span className="tool-dock-separator" aria-hidden="true" \/>\s*<div className="designer-palette is-side">\s*<ToolDock [^>]*vertical \/>\s*<\/div>\s*\{viewBar\}\s*<DesignerCorner /);
   expect(palette).toMatch(/placement=\{up \? 'top-start' : 'right-start'\} align="start"[^>]*className=\{up \? 'designs-pop is-up' : 'designs-pop'\}>/);
   const composer = readFileSync('src/components/composer/Composer.tsx', 'utf8');
   expect(composer).toMatch(/<DockSlot at="options" \/>\s*<div className="composer-bar composer-tools-bar">/);
@@ -93,7 +93,7 @@ it('the toolbox is one row in the bar and its options sit directly above; the pr
   const dock = readFileSync('src/components/designer/ToolDock.tsx', 'utf8');
   expect(dock).toMatch(/const placeStack = [^\n]*optionsSlot \? createPortal\(stack, optionsSlot\) : null;/);
   expect(dock).toMatch(/if \(designer\) \{ announceSidePopup\('tools'\); setUi\(\{ designerDock: 'tools' \}\); \}/);
-  expect(readFileSync('src/components/node/NodeSide.tsx', 'utf8')).toMatch(/if \(v === 'chat'\) setUi\(\{ designerDock: open && view === 'chat' \? 'tools' : 'prompt' \}\);/);
+  expect(readFileSync('src/components/node/NodeSide.tsx', 'utf8')).toMatch(/is-chat-float/);
   const css = readFileSync('src/styles/tool-dock.css', 'utf8');
   expect(css).toMatch(/\.designer-side \.designer-palette\.is-side \.tool-dock-stack \{ left: calc\(100% \+ var\(--toolbar-padding\) \+ 1px \+ var\(--canvas-pop-gap\)\);[^}]*flex-direction: row;/);
   expect(css).toMatch(/\.designer-dock-options\.tool-dock \{ display: contents; \}/);
@@ -123,8 +123,8 @@ it('side toolbox, one popup at a time: another popup closes the tool\'s; a famil
   const sources = ['src/components/designer/ToolPalette.tsx', 'src/components/node/NodeSide.tsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
   expect(sources).toMatch(/useSidePopup\('designs', pop\.close\)/);
   expect(readFileSync('src/components/designer/ToolDock.tsx', 'utf8')).toMatch(/const designer = vertical \|\| inDesigner;\s*useSidePopup\('tools', [^\n]*, designer\);/);
-  expect(sources).toMatch(/useSidePopup\('corner', \(\) => useCorner\.setState\(\{ open: false \}\)\)/);
-  expect(sources).toMatch(/if \(space === 'designer'\) \{\s*announceSidePopup\('corner'\)/);
+  expect(sources).toMatch(/useSidePopup\('corner', \(\) => useCorner\.setState\(\(s\) => \(s\.view === 'create' \? \{ open: false \} : s\)\)\)/);
+  expect(sources).toMatch(/if \(space === 'designer' && v === 'create'\) announceSidePopup\('corner'\)/);
 });
 
 it('top bar: Document menu and undo/redo beside the title, Export in control center, panel toggle at the far end', () => {

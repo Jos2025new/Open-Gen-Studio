@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
-import { Info, LayoutGrid, MessageSquare, Plus, X } from '../ui/icons';
+import { ArrowUp, GripVertical, Info, LayoutGrid, MessageSquare, Plus, Square, X } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
+import { sendAgentMessage, stopAgent } from '../../engine/agent/runtime';
+import { recipientOf } from '../../engine/agent/recipient';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
 import { setComposer, setUi, useStore } from '../../store/store';
@@ -14,6 +16,7 @@ import { AttachStrip, SendDirect } from '../composer/Composer';
 import { MediaControls, ModelChip } from '../composer/MediaControls';
 import { MODES } from '../composer/ModeMenu';
 import { announceSidePopup, useSidePopup } from '../designer/ToolDock';
+import { clampFloatingRect } from '../designer/panelModules';
 
 type View = 'chat' | 'create';
 type Space = 'node' | 'designer';
@@ -50,10 +53,7 @@ export function CornerButtons({ sessionId, space = 'node' }: { sessionId: string
   const { items } = useSpaceFeed(sessionId, space);
   const pending = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
   const toggle = (v: View) => {
-    if (space === 'designer') {
-      announceSidePopup('corner');
-      if (v === 'chat') setUi({ designerDock: open && view === 'chat' ? 'tools' : 'prompt' });
-    }
+    if (space === 'designer' && v === 'create') announceSidePopup('corner');
     toggleCorner(v);
   };
   return (
@@ -107,7 +107,56 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   );
 }
 
-type Frame = (p: { result: boolean; label: string; children: ReactNode }) => ReactElement;
+function DesignerChatInput({ sessionId }: { sessionId: string }) {
+  const text = useStore((s) => s.composer.text);
+  const busy = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
+  const canSend = Boolean(text.trim()) && !busy;
+  const submit = () => {
+    if (!canSend) return;
+    void sendAgentMessage(text, {});
+  };
+  return (
+    <div className="side-chat-composer">
+      <textarea
+        className="side-chat-input"
+        rows={2}
+        value={text}
+        placeholder="Describe a design — the agent works in layers…"
+        aria-label="Ask Designer agent"
+        onChange={(e) => setComposer({ text: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submit();
+          }
+          e.stopPropagation();
+        }}
+      />
+      {busy ? (
+        <button
+          type="button"
+          className="side-chat-send is-stop"
+          aria-label="Stop agent"
+          onClick={() => stopAgent(sessionId, recipientOf(sessionId, undefined, undefined).id)}
+        >
+          <Square size={12} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="side-chat-send"
+          aria-label="Send message"
+          disabled={!canSend}
+          onClick={submit}
+        >
+          <ArrowUp size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+type Frame = (p: { result: boolean; label: string; view: View; children: ReactNode }) => ReactElement;
 
 /** Header and body of the panel, inside the frame each space gives it; one selected result (Nodes only) shows its details instead. */
 function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string; space: Space; frame: Frame }) {
@@ -140,8 +189,9 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
 
   if (!open) return null;
   const Icon = shown ? Info : view === 'create' ? LayoutGrid : MessageSquare;
-  return <FrameBox result={Boolean(shown)} label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'}>
+  return <FrameBox result={Boolean(shown)} label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'} view={view}>
     <div className="side-head">
+      {space === 'designer' && view === 'chat' && <span className="side-drag-grip" aria-hidden="true" title="Drag to move"><GripVertical size={14} /></span>}
       <Icon size={14} />
       <span className="side-title">{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Conversation'}</span>
       {shown ? (
@@ -164,9 +214,10 @@ function SideContent({ sessionId, space, frame: FrameBox }: { sessionId: string;
       ) : notices.length ? (
         <div className="composer-alerts">{notices.map((item) => item.type === 'notice' && <NoticeView key={item.id} item={item} sessionId={sessionId} />)}</div>
       ) : (
-        <p className="faint thread-empty">Ask the agent from the prompt box; the conversation shows here.</p>
+        <p className="faint thread-empty">Ask the agent below; the conversation shows here.</p>
       )}
     </div>
+    {space === 'designer' && view === 'chat' && !shown && <DesignerChatInput sessionId={sessionId} />}
   </FrameBox>;
 }
 
@@ -181,9 +232,76 @@ const NodeFrame: Frame = ({ result, label, children }) => (
   <Panel position="top-left" className={`node-side nodrag nowheel ${result ? 'has-result' : ''}`} aria-label={label}>{children}</Panel>
 );
 
-/** Designer: the same panel at the right of the side toolbox (inside it, so it lines up with its top); hides while a tool's popups or Designs are open. */
+/** Designer: Create opens as a compact popup beside the toolbox; Conversation opens as a floating draggable left dialog without moving the toolbar. */
 export function DesignerCorner({ sessionId }: { sessionId: string }) {
-  useSidePopup('corner', () => useCorner.setState({ open: false }));
+  useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
   return <SideContent sessionId={sessionId} space="designer" frame={DesignerFrame} />;
 }
-const DesignerFrame: Frame = ({ label, children }) => <section className="node-side designer-corner" aria-label={label}>{children}</section>;
+function DesignerFrame({ label, view, children }: { result: boolean; label: string; view: View; children: ReactNode }) {
+  const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
+  const sizeDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
+  const secRef = useRef<HTMLElement>(null);
+
+  if (view !== 'chat') {
+    return <section className="node-side designer-corner" aria-label={label}>{children}</section>;
+  }
+
+  const style = rect ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : undefined;
+  return (
+    <section
+      ref={secRef}
+      className="node-side designer-corner is-chat-float"
+      aria-label={label}
+      style={style}
+      onPointerDown={(e) => {
+        const head = (e.target as HTMLElement).closest('.side-head');
+        if (!head || e.button !== 0 || (e.target as HTMLElement).closest('button') || !secRef.current) return;
+        const r = secRef.current.getBoundingClientRect();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        moveDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+      }}
+      onPointerMove={(e) => {
+        const m = moveDrag.current;
+        if (m) {
+          const next = clampFloatingRect(
+            { x: m.x + (e.clientX - m.sx), y: m.y + (e.clientY - m.sy), w: m.w, h: m.h, z: 1 },
+            window.innerWidth,
+            window.innerHeight,
+            false,
+          );
+          setRect({ x: next.x, y: next.y, w: next.w, h: next.h });
+          return;
+        }
+        const s = sizeDrag.current;
+        if (s) {
+          const next = clampFloatingRect(
+            { x: s.x, y: s.y, w: s.w + (e.clientX - s.sx), h: s.h + (e.clientY - s.sy), z: 1 },
+            window.innerWidth,
+            window.innerHeight,
+            true,
+          );
+          setRect({ x: next.x, y: next.y, w: next.w, h: next.h });
+        }
+      }}
+      onPointerUp={() => { moveDrag.current = null; sizeDrag.current = null; }}
+      onPointerCancel={() => { moveDrag.current = null; sizeDrag.current = null; }}
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest('.side-head') && !(e.target as HTMLElement).closest('button')) setRect(null);
+      }}
+    >
+      {children}
+      <div
+        className="floating-module-resize"
+        aria-label="Resize Conversation dialog"
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !secRef.current) return;
+          e.stopPropagation();
+          const r = secRef.current.getBoundingClientRect();
+          secRef.current.setPointerCapture(e.pointerId);
+          sizeDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+        }}
+      />
+    </section>
+  );
+}
