@@ -97,9 +97,9 @@ body:has(.panel-side-left) .node-side.designer-corner.is-chat-float.is-docked-si
 .node-side.designer-corner.is-chat-float .side-head:active { cursor: grabbing; }
 .node-side.designer-corner.is-chat-float .side-drag-grip { display: inline-flex; align-items: center; color: var(--text-3); margin-right: -0.25rem; }
 .node-side.designer-corner.is-chat-float .side-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.side-chat-composer { display: flex; align-items: flex-end; gap: 0.375rem; padding: 0.5rem 0.625rem; border-top: 1px solid var(--panel-line); background: color-mix(in srgb, var(--surface) 60%, transparent); }
-.side-chat-input { flex: 1 1 auto; min-width: 0; resize: none; padding: 0.4375rem 0.5rem; border: 1px solid var(--panel-line); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-s); line-height: 1.4; outline: none; }
-.side-chat-input:focus { border-color: var(--panel-line-focus); }
-.side-chat-send { flex: 0 0 auto; width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: opacity 0.12s ease; }
+.side-chat-composer { display: flex; align-items: center; gap: 0.375rem; padding: 0.4375rem 0.75rem 0.4375rem 0.875rem; border-top: 1px solid var(--panel-line); background: transparent; }
+.side-chat-input { flex: 1 1 auto; min-width: 0; min-height: 1.5rem; max-height: 6rem; resize: none; padding: 0.25rem 0; border: 0; box-shadow: none; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-m); line-height: 1.45; outline: none; }
+.side-chat-input::placeholder { color: var(--text-3); }
+.side-chat-send { flex: 0 0 auto; width: 1.875rem; height: 1.875rem; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: opacity 0.12s ease; }
 .side-chat-send:disabled { opacity: 0.38; cursor: default; }
 .side-chat-send.is-stop { background: var(--danger); color: #fff; }

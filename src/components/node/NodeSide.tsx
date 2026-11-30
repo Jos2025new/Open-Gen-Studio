@@ -112,6 +112,13 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   const text = useStore((s) => s.composer.text);
   const busy = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
   const canSend = Boolean(text.trim()) && !busy;
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+  }, [text]);
   const submit = () => {
     if (!canSend) return;
     void sendAgentMessage(text, {});
@@ -119,10 +126,11 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   return (
     <div className="side-chat-composer">
       <textarea
+        ref={inputRef}
         className="side-chat-input"
-        rows={2}
+        rows={1}
         value={text}
-        placeholder="Describe a design — the agent works in layers…"
+        placeholder="Describe a design…"
         aria-label="Ask Designer agent"
         onChange={(e) => setComposer({ text: e.target.value })}
         onKeyDown={(e) => {
