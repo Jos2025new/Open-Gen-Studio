@@ -229,18 +229,21 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
+  min-height: 7.5rem;
+  flex: 1 0 auto;
+  overflow: hidden;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 
 .dock-module[data-module="navigator"] {
   flex: 0 0 auto;
+  min-height: 0;
 }
 
 .dock-module.is-folded {
   flex: 0 0 auto !important;
+  min-height: 1.875rem !important;
   height: auto !important;
 }
 
@@ -335,8 +338,15 @@
 .dock-module-body {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.dock-module-body > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .dock-module-resizer {
