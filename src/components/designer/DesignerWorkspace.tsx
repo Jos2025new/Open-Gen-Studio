@@ -20,7 +20,7 @@ import { IMPORT_ACCEPT, importDesignFiles } from './designerFile';
 import { TopbarActions } from '../shell/TopBar';
 import { SaveIndicator } from '../shell/SaveIndicator';
 import { IconButton } from '../ui/primitives';
-import { Popover, usePopover } from '../ui/Popover';
+import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
@@ -72,6 +72,8 @@ export function DesignerWorkspace() {
   }, [doc, session.id]);
 
   const setExportOpen = exportMenu.setOpen;
+  const exportOpenRef = useRef(exportMenu.open);
+  exportOpenRef.current = exportMenu.open;
   const exportAnchorRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!doc || busy) return;
@@ -79,8 +81,18 @@ export function DesignerWorkspace() {
       exportAnchorRef.current = document.querySelector<HTMLElement>('.topbar-more-btn');
       setExportOpen(true);
     };
+    const close = (e: Event) => {
+      if (exportOpenRef.current) {
+        e.preventDefault();
+        setExportOpen(false);
+      }
+    };
     window.addEventListener('ogs:designer-export', open);
-    return () => window.removeEventListener('ogs:designer-export', open);
+    window.addEventListener('ogs:designer-export-close', close);
+    return () => {
+      window.removeEventListener('ogs:designer-export', open);
+      window.removeEventListener('ogs:designer-export-close', close);
+    };
   }, [doc?.id, busy, setExportOpen]);
 
   const importRef = useRef<HTMLInputElement>(null);
@@ -111,6 +123,15 @@ export function DesignerWorkspace() {
       {doc && <SelectionChip docId={doc.id} />}
       {doc && (
         <Popover open={exportMenu.open} anchor={exportAnchorRef} onClose={exportMenu.close} width={350} label="Export design">
+          <PopoverHeader
+            title="Export design"
+            onBack={() => {
+              exportMenu.close();
+              window.dispatchEvent(new Event('ogs:open-topbar-menu'));
+            }}
+            backSide="right"
+            backLabel="Back to Control center"
+          />
           <ExportPanel key={doc.id} sessionId={session.id} doc={doc} />
         </Popover>
       )}

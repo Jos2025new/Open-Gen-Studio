@@ -573,6 +573,11 @@
   margin-left: -0.25rem;
 }
 
+.pop-head-back.is-right {
+  margin-left: auto;
+  margin-right: -0.25rem;
+}
+
 /* Inspector panel docked on the left side of Designer (mirrors right side) */
 .panel-rail.is-standalone.panel-side-left {
   right: auto;

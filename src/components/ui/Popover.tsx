@@ -176,19 +176,21 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>() {
   return { ref, open, setOpen, toggle, close };
 }
 
-export function PopoverHeader({ title, sub, right, onBack, backLabel = 'Back' }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; onBack?: () => void; backLabel?: string }) {
+export function PopoverHeader({ title, sub, right, onBack, backSide = 'left', backLabel = 'Back' }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; onBack?: () => void; backSide?: 'left' | 'right'; backLabel?: string }) {
+  const backBtn = onBack ? (
+    <button type="button" className={`icon-btn icon-btn-sm pop-head-back${backSide === 'right' ? ' is-right' : ''}`} aria-label={backLabel} title={backLabel} onClick={onBack}>
+      <ArrowLeft size={14} aria-hidden="true" />
+    </button>
+  ) : null;
   return (
     <div className="pop-head">
-      {onBack && (
-        <button type="button" className="icon-btn icon-btn-sm pop-head-back" aria-label={backLabel} title={backLabel} onClick={onBack}>
-          <ArrowLeft size={14} aria-hidden="true" />
-        </button>
-      )}
+      {backSide === 'left' && backBtn}
       <div className="pop-head-text">
         <div className="pop-title">{title}</div>
         {sub ? <div className="pop-sub">{sub}</div> : null}
       </div>
       {right}
+      {backSide === 'right' && backBtn}
     </div>
   );
 }

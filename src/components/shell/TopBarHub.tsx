@@ -9,7 +9,7 @@ import { formatSpendAmount, summarizeSpend } from '../../engine/spending';
 import { setSessionsArchived } from '../../store/sessionArchive';
 import { togglePinSession, useStore } from '../../store/store';
 import { setUserHidden } from '../../store/userHidden';
-import { Popover } from '../ui/Popover';
+import { Popover, PopoverHeader } from '../ui/Popover';
 import { MenuConfirm, MenuItem } from '../ui/PanelControls';
 import { ConnectedProviders } from './ConnectedProviders';
 import { ExternalCliLink } from './ExternalCliControl';
@@ -105,6 +105,11 @@ export function TopBarRightMenu({
     onClose();
   };
 
+  const backToMenu = () => {
+    setConfirming(false);
+    window.dispatchEvent(new Event('ogs:open-topbar-menu'));
+  };
+
   return (
     <>
       <button
@@ -115,7 +120,13 @@ export function TopBarRightMenu({
         aria-haspopup="menu"
         aria-expanded={open || Boolean(subPanel)}
         title={`${link.title}${runningCount > 0 ? ` · ${runningCount} running` : ''}`}
-        onClick={() => { setConfirming(false); onToggle(); }}
+        onClick={() => {
+          setConfirming(false);
+          const ev = new CustomEvent('ogs:designer-export-close', { cancelable: true });
+          window.dispatchEvent(ev);
+          if (ev.defaultPrevented) return;
+          onToggle();
+        }}
       >
         <MenuLinesIcon size={16} />
         <span
@@ -239,6 +250,7 @@ export function TopBarRightMenu({
         label="Connected providers"
         className="provider-connections-popover"
       >
+        <PopoverHeader title="Connection" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
         <div className="hub-connected-body">
           <ConnectedProviders providers={shownProviders} onAdd={onAddProvider} />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliLink />}
@@ -253,6 +265,7 @@ export function TopBarRightMenu({
         className="session-info-pop"
         label="Session info"
       >
+        <PopoverHeader title="Session info & spending" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
         <SessionInfoContent onClose={closeAll} onGenerations={() => onOpenSub('generations')} />
       </Popover>
 
@@ -264,6 +277,7 @@ export function TopBarRightMenu({
         label="Generations"
         className="generations-popover"
       >
+        <PopoverHeader title="Generations" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
         <GenerationsPanel onClose={closeAll} />
       </Popover>
     </>
