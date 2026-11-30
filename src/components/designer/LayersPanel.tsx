@@ -99,6 +99,7 @@ export function LayersPanel({
   const resize = useRef<{ x: number; w: number } | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const [dockDropHighlight, setDockDropHighlight] = useState(false);
+  const [floatDropSlot, setFloatDropSlot] = useState<{ targetId: PanelModuleId; edge: 'before' | 'after' } | null>(null);
 
   const [moduleDrag, setModuleDrag] = useState<{
     id: PanelModuleId;
@@ -294,6 +295,26 @@ export function LayersPanel({
     return onLeft ? clientX <= 120 : clientX >= window.innerWidth - 72;
   };
 
+  const findDockSlot = (clientY: number, excludeId?: PanelModuleId): { targetId: PanelModuleId; edge: 'before' | 'after' } | null => {
+    if (!panelRef.current) return null;
+    const otherCards = [...panelRef.current.querySelectorAll<HTMLElement>('.dock-module[data-module]')]
+      .filter((card) => card.dataset.module !== excludeId);
+    let targetId: PanelModuleId | null = null;
+    let edge: 'before' | 'after' = 'before';
+    for (const card of otherCards) {
+      const mid = card.dataset.module as PanelModuleId;
+      const r = card.getBoundingClientRect();
+      if (clientY <= r.top + Math.min(r.height / 2, 28)) {
+        targetId = mid;
+        edge = 'before';
+        break;
+      }
+      targetId = mid;
+      edge = 'after';
+    }
+    return targetId ? { targetId, edge } : null;
+  };
+
   const floatingDialogs = floating.map((id) => {
     const rect = layout.floating[id]!;
     return (
@@ -303,9 +324,20 @@ export function LayersPanel({
         rect={rect}
         onFocus={() => updateLayout((cur) => bringFloatingToFront(cur, id))}
         onCommitRect={(patch) => updateLayout((cur) => updateFloatingRect(cur, id, patch, viewport()))}
-        onDock={() => { updateLayout((cur) => dockModule(cur, id)); setCollapsed(false); }}
+        onDock={(dropY) => {
+          const slot = dropY != null ? findDockSlot(dropY, id) : null;
+          setFloatDropSlot(null);
+          updateLayout((cur) => {
+            const dockedLayout = dockModule(cur, id);
+            return slot ? reorderDockedModule(dockedLayout, id, slot.targetId, slot.edge) : dockedLayout;
+          });
+          setCollapsed(false);
+        }}
         onClose={() => updateLayout((cur) => toggleModule(cur, id, viewport()))}
-        onDockZoneHover={setDockDropHighlight}
+        onDockZoneHover={(over, dropY) => {
+          setDockDropHighlight(over);
+          setFloatDropSlot(over && dropY != null ? findDockSlot(dropY, id) : null);
+        }}
         isOverDock={isOverDock}
       >
         {renderModuleBody(id)}
@@ -323,7 +355,7 @@ export function LayersPanel({
       drawerModule={drawerModule}
       pendingPaintLayer={pendingPaintLayer}
       onHoverModule={(id) => {
-        if (layoutRef.current.floating[id] || drawerLocked) return;
+        if (layoutRef.current.floating[id] || layoutRef.current.lastFloating?.[id] || drawerLocked) return;
         clearHoverTimer();
         setDrawerModule(id);
       }}
@@ -333,7 +365,8 @@ export function LayersPanel({
       onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
       onToggleModule={(id) => {
         clearHoverTimer();
-        if (layoutRef.current.floating[id]) {
+        // If this module is floating OR was closed while floating, toggle it right in its saved floating spot (never yank it back to the dock).
+        if (layoutRef.current.floating[id] || layoutRef.current.lastFloating?.[id]) {
           updateLayout((cur) => toggleModule(cur, id, viewport()));
           return;
         }
@@ -437,7 +470,13 @@ export function LayersPanel({
                 collapsed={!isPeekDrawer && layout.collapsedModules.includes(id)}
                 height={isPeekDrawer ? undefined : layout.heights[id]}
                 isDragging={Boolean(moduleDrag?.active && moduleDrag.id === id)}
-                dropEdge={moduleDrag?.active && !moduleDrag.willFloat && moduleDrag.targetId === id && moduleDrag.id !== id ? moduleDrag.edge : null}
+                dropEdge={
+                  moduleDrag?.active && !moduleDrag.willFloat && moduleDrag.targetId === id && moduleDrag.id !== id
+                    ? moduleDrag.edge
+                    : floatDropSlot?.targetId === id
+                      ? floatDropSlot.edge
+                      : null
+                }
                 onToggleCollapse={() => {
                   if (isPeekDrawer) setDrawerModule(null);
                   else updateLayout((cur) => toggleModuleCollapse(cur, id));

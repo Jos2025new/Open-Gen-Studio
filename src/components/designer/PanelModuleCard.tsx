@@ -130,9 +130,9 @@ export function FloatingModuleDialog({
   rect: FloatingRect;
   onFocus: () => void;
   onCommitRect: (patch: Partial<FloatingRect>) => void;
-  onDock: () => void;
+  onDock: (dropY?: number) => void;
   onClose: () => void;
-  onDockZoneHover: (over: boolean) => void;
+  onDockZoneHover: (over: boolean, dropY?: number) => void;
   isOverDock: (clientX: number, clientY: number) => boolean;
   children: ReactNode;
 }) {
@@ -170,7 +170,8 @@ export function FloatingModuleDialog({
           );
           draftRef.current = next;
           setDraft(next);
-          onDockZoneHover(isOverDock(e.clientX, e.clientY));
+          const over = isOverDock(e.clientX, e.clientY);
+          onDockZoneHover(over, over ? e.clientY : undefined);
         }}
         onPointerUp={(e) => {
           const d = moveDrag.current;
@@ -182,7 +183,7 @@ export function FloatingModuleDialog({
           setDraft(null);
           const dragged = Boolean(committed && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4);
           if (dragged && isOverDock(e.clientX, e.clientY)) {
-            onDock();
+            onDock(e.clientY);
             return;
           }
           if (committed) onCommitRect({ x: committed.x, y: committed.y });
@@ -195,7 +196,7 @@ export function FloatingModuleDialog({
           <span>{meta.label}</span>
         </span>
         <div className="dock-module-actions">
-          <IconButton icon={Pin} label={`Dock ${meta.label}`} size="sm" onClick={onDock} />
+          <IconButton icon={Pin} label={`Dock ${meta.label} back into panel`} size="sm" onClick={() => onDock()} />
           <IconButton icon={X} label={`Close ${meta.label}`} size="sm" onClick={onClose} />
         </div>
       </header>
