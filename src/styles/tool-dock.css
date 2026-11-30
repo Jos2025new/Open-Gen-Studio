@@ -114,7 +114,7 @@
 .tool-dock .tool-dock-variants { background: var(--bar-bg); box-shadow: none; padding: 0.1875rem; }
 .tool-dock .tool-dock-variants .icon-btn { width: 2rem; height: 2rem; }
 .tool-dock .tool-dock-variants .icon-btn svg { width: 1.125rem; height: 1.125rem; }
-.tool-dock :is(.tool-dock-family, .tool-dock-variants) .icon-btn:not(.is-active):not([aria-expanded]) { opacity: .55; transition: opacity .12s; }
+.tool-dock :is(.tool-dock-family, .tool-dock-variants) .icon-btn:not(.is-active):not([aria-expanded="true"]) { opacity: .55; transition: opacity .12s; }
 .tool-dock :is(.tool-dock-family, .tool-dock-variants) .icon-btn:not(.is-active):is(:hover, :focus-visible) { opacity: 1; }
 .tool-dock :is(.tool-dock-family, .tool-dock-variants) .icon-btn[aria-disabled="true"] { opacity: .3; }
 @media (max-width: 600px) {
@@ -143,7 +143,7 @@
    it in one frame; variants and the settings card open at its right, aligned to its top, like the Nodes toolbox menus. */
 .designer-side { position: absolute; z-index: 10; left: 1rem; top: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.1875rem; padding: var(--toolbar-padding); border: 1px solid var(--bar-line); border-radius: var(--r-m); background: var(--bar-bg); }
 /* Same frame and icon tone as the main bar (.sidebar::before, .side-btn): one grey at rest, nothing dimmed. */
-.designer-side .tool-dock .tool-dock-family .icon-btn:not(.is-active):not([aria-expanded]):not([aria-disabled="true"]) { opacity: 1; }
+.designer-side .tool-dock .tool-dock-family .icon-btn:not(.is-active):not([aria-expanded="true"]):not([aria-disabled="true"]) { opacity: 1; }
 .designer-side .icon-btn:not(.is-active, :hover, :focus-visible, [aria-expanded="true"]) svg { color: var(--text-3); }
 .designer-side .designer-palette.is-side { position: static; max-width: none; }
 .designer-side .tool-dock.is-vertical { width: auto; align-items: center; }
@@ -213,7 +213,7 @@ body:has(:is(.designs-pop, .tools-grid-pop)) :is(.designer-side, .designer-dock-
 .tool-dock-stack.is-fixed { align-items: center; transition: bottom .22s ease, right .22s ease; }
 .tool-dock .tool-dock-stack > .tool-dock-variants.is-fixed { padding: 0.375rem; background: var(--bar-bg); box-shadow: var(--bar-shadow); }
 .tool-dock .tool-dock-variants.is-fixed .icon-btn { width: 2.25rem; height: 2.25rem; }
-.tool-dock .tool-dock-variants.is-fixed .icon-btn:not(.is-active):not([aria-expanded]) { opacity: .85; }
+.tool-dock .tool-dock-variants.is-fixed .icon-btn:not(.is-active):not([aria-expanded="true"]) { opacity: .85; }
 .tool-dock:not(.is-vertical) .tool-dock-stack .tool-dock-card { order: -1; }
 .tool-dock { --tool-dock-width: min(40rem, calc(100vw - 2rem)); }
 /* Hide-prompt: the last item of the toolbox bar (after a divider, no background); when the toolbox is hidden it stays as a pill at the bottom edge. */

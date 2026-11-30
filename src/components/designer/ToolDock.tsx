@@ -260,11 +260,12 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;
+        const shownActive = selectedFamily ? family.id === selectedFamily.id : active;
         const familyIcon = family.id === 'pan' && activeVariant ? activeVariant.icon : family.icon;
         const familyLabel = family.id === 'pan' && activeVariant ? activeVariant.label : family.label;
         const soonReason = family.variants.every((variant) => variant.soon) ? family.variants.find((variant) => variant.soon)?.soon : undefined;
         return <span key={family.id}>
-          {iconButton(familyIcon, `${familyLabel}${soonReason ? ` · Soon: ${soonReason}` : ''}`, active || family.id === familyId, () => {
+          {iconButton(familyIcon, `${familyLabel}${soonReason ? ` · Soon: ${soonReason}` : ''}`, shownActive, () => {
             if (soonReason) return;
             if (designer) { announceSidePopup('tools'); setUi({ designerDock: 'tools' }); }
             if (stripShown && family.id === currentFamily?.id) { setVariantsAsked(true); if (depth === 'closed') dispatch({ type: 'family', familyId: family.id }); return; }
