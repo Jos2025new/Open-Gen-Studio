@@ -53,9 +53,9 @@ body:has(.canvas-nav-pop, .node-lib-pop) .react-flow__panel.node-side, .react-fl
 .designer-side .node-side.designer-corner.is-chat-float,
 .node-side.designer-corner.is-chat-float {
   position: fixed;
-  left: 3.875rem;
-  top: 3.5rem;
-  bottom: auto;
+  left: 3.75rem;
+  top: auto;
+  bottom: 0.75rem;
   width: min(21.25rem, calc(100vw - 5.5rem));
   height: min(28rem, calc(100vh - 8rem));
   max-height: calc(100vh - 4.5rem);
