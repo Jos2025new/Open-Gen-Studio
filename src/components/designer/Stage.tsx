@@ -133,9 +133,12 @@ export function Stage(props: StageProps) {
 
   const onDoubleClick = (e: React.MouseEvent) => descriptor.doubleClick?.(state, e);
   const cursorStyle = drag.current?.kind === 'xform' && drag.current.op === 'rotate' ? 'grabbing'
+    : drag.current?.kind === 'zoom' ? 'ns-resize'
     : hoverHandle && objectEditing ? handleCursor(hoverHandle)
     : guidePreview || (guideHover && objectEditing) ? ((guidePreview?.axis ?? guideHover) === 'x' ? 'col-resize' : 'row-resize')
-    : spaceDown ? 'grab' : descriptor.cursor?.(blocked) ?? 'crosshair';
+    : spaceDown ? 'grab'
+    : tool === 'zoom' && cursor.mods.alt ? 'zoom-out'
+    : descriptor.cursor?.(blocked) ?? 'crosshair';
   const editingLayer = editingText ? (doc.layers.find((l) => l.id === editingText) as TextLayer | undefined) : undefined;
 
   const cameraActive = hasCameraTransform(view);

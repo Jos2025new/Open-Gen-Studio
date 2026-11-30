@@ -34,6 +34,8 @@ import {
 import { publishStageView, subscribeStageCommands, type StageViewCommand } from '../src/components/designer/stageViewBus';
 import { NavigatorModule, navigatorMetrics, navigatorPointToDoc } from '../src/components/designer/NavigatorModule';
 import { PanelRail } from '../src/components/designer/PanelRail';
+import { ZoomPill } from '../src/components/designer/ZoomPill';
+import { zoom as zoomTool } from '../src/components/designer/tools/zoom';
 import { DockedModuleCard, FloatingModuleDialog } from '../src/components/designer/PanelModuleCard';
 import type { DesignDoc } from '../src/engine/types';
 
@@ -352,5 +354,51 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
     act(() => root.unmount());
     host.remove();
     globalThis.ResizeObserver = prevRO;
+  });
+
+  it('ZoomPill renders inline -/+ and vertical dropdown with Fit page, Fit width and presets, and Zoom tool scrubs dynamically', () => {
+    const prevRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    const cmds: StageViewCommand[] = [];
+    const unsub = subscribeStageCommands((cmd) => cmds.push(cmd));
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+
+    act(() => root.render(createElement(ZoomPill, { docId: 'd1', variant: 'corner' })));
+    act(() => host.querySelector<HTMLButtonElement>('.zoom-pill-btn')!.click());
+
+    const items = [...document.body.querySelectorAll<HTMLButtonElement>('.zoom-pill-item')];
+    const texts = items.map((b) => b.textContent?.trim());
+    expect(texts.slice(0, 4)).toEqual(['Fit page', 'Fit width', '50%', '70%']);
+    expect(texts).toContain('150%');
+    expect(texts).toContain('400%');
+
+    act(() => items.find((b) => b.textContent?.trim() === 'Fit width')!.click());
+    expect(cmds.at(-1)).toEqual({ kind: 'fitWidth' });
+
+    act(() => root.unmount());
+    host.remove();
+    unsub();
+    globalThis.ResizeObserver = prevRO;
+
+    // Scrubby Zoom tool: drag up zooms in, drag down zooms out, click zooms in, Alt-click zooms out.
+    let currentView = { zoom: 1, x: 0, y: 0 };
+    const dragRef: { current: unknown } = { current: null };
+    const fakeEl = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
+    const state = {
+      drag: dragRef,
+      view: currentView,
+      wrapRef: { current: fakeEl },
+      canvasRef: { current: null },
+      setView: (fn: (v: typeof currentView) => typeof currentView) => { currentView = fn(currentView); },
+    } as never;
+
+    zoomTool.down({ state, current: {} as never, act: null, p: { x: 400, y: 300 }, e: { clientX: 400, clientY: 300 } as never });
+    const d = dragRef.current as never;
+    zoomTool.gestures.zoom.move({ state, d, p: { x: 400, y: 200 }, e: { clientX: 400, clientY: 200 } as never });
+    expect(currentView.zoom).toBeGreaterThan(1.5);
+    zoomTool.gestures.zoom.move({ state, d, p: { x: 400, y: 420 }, e: { clientX: 400, clientY: 420 } as never });
+    expect(currentView.zoom).toBeLessThan(0.7);
   });
 });

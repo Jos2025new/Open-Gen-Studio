@@ -1,5 +1,6 @@
 import { move } from './move';
 import { hand } from './hand';
+import { zoom } from './zoom';
 import { select } from './select';
 import { eyedropper } from './eyedropper';
 import { fill } from './fill';
@@ -17,7 +18,7 @@ import type { DesignTool } from '../../../engine/design/rules';
 import { snapIdleFeed } from '../snapIdle';
 
 export const designerTools: Record<DesignTool, ToolDescriptor> = {
-  move, hand, select, eyedropper, brush, eraser, fill, gradient, lineart,
+  move, hand, zoom, select, eyedropper, brush, eraser, fill, gradient, lineart,
   rect, ellipse, polygon, star, sector, arc, chord, line, curve, arrow,
   text, ruler, shapeBuilder,
 };
@@ -25,6 +26,7 @@ export const designerTools: Record<DesignTool, ToolDescriptor> = {
 const gestures: GestureMap = {
   ...move.gestures,
   ...hand.gestures,
+  ...zoom.gestures,
   ...select.gestures,
   ...eyedropper.gestures,
   ...brush.gestures,

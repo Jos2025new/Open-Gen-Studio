@@ -28,7 +28,7 @@ export function isProtectedImage(l: Layer | null | undefined): boolean {
   return !!l && l.type === 'raster' && !!l.sourceAssetId && !l.allowPaint;
 }
 
-export type DesignTool = 'move' | 'hand' | 'select' | 'eyedropper' | 'brush' | 'fill' | 'gradient' | 'lineart' | 'eraser' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'sector' | 'arc' | 'chord' | 'line' | 'curve' | 'arrow' | 'text' | 'ruler' | 'shapeBuilder';
+export type DesignTool = 'move' | 'hand' | 'zoom' | 'select' | 'eyedropper' | 'brush' | 'fill' | 'gradient' | 'lineart' | 'eraser' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'sector' | 'arc' | 'chord' | 'line' | 'curve' | 'arrow' | 'text' | 'ruler' | 'shapeBuilder';
 
 export const TOOL_LAYER: Partial<Record<DesignTool, LayerType>> = {
   brush: 'raster',
@@ -48,7 +48,7 @@ export const TOOL_LAYER: Partial<Record<DesignTool, LayerType>> = {
  * layer of their type when needed; paint tools only work on raster layers.
  */
 export function toolBlockReason(tool: DesignTool, active: Layer | null): string | null {
-  if (tool === 'hand' || tool === 'select' || tool === 'eyedropper' || tool === 'gradient') return null;
+  if (tool === 'hand' || tool === 'zoom' || tool === 'select' || tool === 'eyedropper' || tool === 'gradient') return null;
   if (tool === 'move') {
     if (!active) return 'Select a layer to move.';
     if (active.locked) return `"${active.name}" is locked.`;

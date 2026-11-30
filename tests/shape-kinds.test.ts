@@ -20,7 +20,7 @@ describe('merged shape tools: model', () => {
   });
   it('the toolbox has one variant per merged tool and every tool and key stays reachable', () => {
     expect(TOOLBOX.find((f) => f.id === 'edit')!.variants.map((v) => v.id)).toEqual(['edit']);
-    expect(TOOLBOX.find((f) => f.id === 'pan')!.variants.map((v) => v.id)).toEqual(['hand']);
+    expect(TOOLBOX.find((f) => f.id === 'pan')!.variants.map((v) => v.id)).toEqual(['hand', 'zoom']);
     expect(TOOLBOX.find((f) => f.id === 'shapes')!.variants.map((v) => v.id)).toEqual(['rect', 'ellipse', 'line', 'polygon', 'shape-builder']);
     expect([...toolboxTools()].sort()).toEqual(Object.keys(TOOL_NAMES).sort());
     for (const t of Object.values(DESIGN_TOOL_KEYS)) expect(toolboxTools()).toContain(t);

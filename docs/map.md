@@ -23,7 +23,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [types.ts](../src/engine/types.ts) | 514 | 437 |
 | [store.ts](../src/store/store.ts) | 346 | 445 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 169 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 125 | 0 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 124 | 0 |
 | [actions.ts](../src/engine/design/actions.ts) | 99 | 82 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 78 | 6 |
 | [id.ts](../src/lib/id.ts) | 68 | 0 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 17 | 11 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 16 | 19 |
-| `src/components/designer` | 138 | 67 |
+| `src/components/designer` | 139 | 67 |
 | `src/components/gallery` | 11 | 13 |
 | `src/components/node` | 32 | 44 |
 | `src/components/omni` | 7 | 5 |
@@ -76,7 +76,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 39 | 529 |
 | `src/store` | 19 | 447 |
 
-308 de 904 módulos no tienen ningún test que los importe directamente.
+307 de 905 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

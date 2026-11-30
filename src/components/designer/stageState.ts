@@ -6,7 +6,7 @@ import type { DesignDoc, Layer, Stroke } from '../../engine/types';
 import { layerBox } from '../../engine/design/render';
 import { activeLayer, unionBox } from '../../engine/design/doc';
 import { stageWheel } from './wheelZoom';
-import { fitView, useKeepCenter } from './fitView';
+import { fitView, fitWidthView, useKeepCenter } from './fitView';
 import { layerSelection, pickedLayers, useLayerSelection } from '../../engine/design/selection';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { dragGroups, moveGroups, pickedTargets } from './stageObjMove';
@@ -148,6 +148,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   }, []);
 
   const fit = useCallback(() => setView((untouched.current = fitView(size, doc, board))), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitWidth = useCallback(() => setView((v) => ({ ...v, ...fitWidthView(size, doc, board) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const untouched = useRef<View | null>(null);
   useKeepCenter(size, setView);
@@ -184,6 +185,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
 
   useEffect(() => subscribeStageCommands((cmd) => {
     if (cmd.kind === 'fit') { fit(); return; }
+    if (cmd.kind === 'fitWidth') { fitWidth(); return; }
     if (cmd.kind === 'resetCamera') {
       setView((v) => ({ ...v, flipX: false, flipY: false, rotate: 0 }));
       return;
@@ -205,7 +207,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     if (cmd.kind === 'centerOn') {
       setView((v) => ({ ...v, x: size.w / 2 - cmd.x * v.zoom, y: size.h / 2 - cmd.y * v.zoom }));
     }
-  }), [fit, size]);
+  }), [fit, fitWidth, size]);
 
   const toDoc = useCallback((clientX: number, clientY: number) => {
     const r = (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect();

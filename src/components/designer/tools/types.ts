@@ -16,6 +16,7 @@ import type { QuickKind } from '../QuickSettings';
 export type Drag =
   | { kind: 'pixelMove'; move: PixelMove; start: { x: number; y: number } }
   | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
+  | { kind: 'zoom'; sx: number; sy: number; ax: number; ay: number; base: View; moved: boolean }
   | { kind: 'move'; layerId: string; startX: number; startY: number; base: Layer; others?: Layer[]; again?: boolean; moved?: boolean; ctrlToggle?: string; pre?: DesignDoc }
   | { kind: 'xform'; pre?: DesignDoc; moved?: boolean; op: XformOp; h: Handle; startX: number; startY: number; cx: number; cy: number; box: { x: number; y: number; w: number; h: number }; bases: Array<{ layer: Layer; ids: string[] | null; buffers: ReturnType<typeof gestureBuffers> }> }
   | { kind: 'scale'; layerId: string; ax: number; ay: number; startDist: number; base: Layer; startX: number; startY: number; pre: DesignDoc; moved?: boolean }

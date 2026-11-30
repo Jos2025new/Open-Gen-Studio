@@ -26,7 +26,7 @@ const family = (id: string, label: string, icon: string, variants: ToolboxVarian
 
 /** One toolbox for both paint modes, in this order: Pan, Edit, Select, Ruler, Shapes, then the core group (Pen/Brush/Eraser, tool settings, Text, Layout; the Designer's Layers button follows); Drawing/Design stays a document setting inside the brush card. */
 export const TOOLBOX: ToolboxFamily[] = [
-  family('pan', 'Pan', 'hand', [v('hand', 'Pan', 'hand', 'hand')]),
+  family('pan', 'Pan', 'hand', [v('hand', 'Pan', 'hand', 'hand'), v('zoom', 'Zoom', 'zoom-in', 'zoom')]),
   family('edit', 'Edit', 'mouse-pointer-2', [v('edit', 'Edit', 'mouse-pointer-2', 'move')]),
   family('select', 'Select', 'square-dashed', [v('selection-rect', 'Rectangular selection', 'square-dashed', 'select', { selectShape: 'rect', sameSettings: true }), v('selection-ellipse', 'Elliptical selection', 'circle-dashed', 'select', { selectShape: 'ellipse', sameSettings: true }), v('lasso', 'Lasso', 'lasso', 'select', { selectShape: 'lasso', sameSettings: true }), v('selection-polygon', 'Polygonal selection', 'lasso-select', 'select', { selectShape: 'polygon' }), v('wand', 'Magic wand', 'wand-sparkles', 'select', { selectShape: 'wand' })]),
   family('ruler', 'Ruler', 'drafting-compass', [v('ruler-straight', 'Straight ruler', 'minus', 'ruler', { rulerKind: 'line' }), v('ruler-ellipse', 'Ellipse ruler', 'circle', 'ruler', { rulerKind: 'ellipse' }), v('ruler-perspective', 'Perspective ruler', 'ruler-dimension-line', 'ruler', { rulerKind: 'perspective' })]),

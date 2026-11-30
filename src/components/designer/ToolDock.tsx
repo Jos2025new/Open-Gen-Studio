@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type Ref } from 'react';
 import { applyBrushPreset, PENCIL_PRESETS } from '../../engine/design/brushPresets';
-import { EyeOff, AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, GripHorizontal, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Layers, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, type LucideIcon } from '../ui/icons';
+import { EyeOff, AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, GripHorizontal, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Layers, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import type { DesignTool } from '../../engine/design/rules';
 import { toolBlockReason } from '../../engine/design/rules';
@@ -28,7 +28,7 @@ const ICONS: Record<string, LucideIcon> = {
   'mouse-pointer-2': MousePointer2, 'move-up-right': MoveUpRight, 'paint-bucket': PaintBucket, 'pen-tool': PenTool,
   pencil: Pencil, pentagon: Pentagon, pipette: Pipette, scissors: Scissors, 'settings-2': Settings2, shapes: Shapes, square: Square,
   'square-dashed': SquareDashed, star: Star, spline: Spline, type: Type, 'wand-sparkles': WandSparkles,
-  'ruler-dimension-line': Ruler, 'squares-unite': SquaresUnite,
+  'ruler-dimension-line': Ruler, 'squares-unite': SquaresUnite, 'zoom-in': ZoomIn,
 };
 const iconFor = (name: string): LucideIcon => ICONS[name] ?? CircleHelp;
 
@@ -162,9 +162,9 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const inGrid = designer && TOOLS_GRID_FAMILIES.includes(selectedFamily?.id ?? '');
   const subtools = (selectedFamily?.variants.length ?? 0) > 1;
   const hasQuick = !!QUICK[currentTool];
-  // The eyedropper's settings (radius, source, colors) all sit in the row: no card to open.
-  const noCard = bottom && selectedVariant?.tool === 'eyedropper';
-  const showGear = !!selectedVariant && !selectedVariant.soon && currentTool !== 'hand' && !noCard;
+  // Eyedropper's settings sit in the quick row; Pan and Zoom have no advanced settings card.
+  const noCard = bottom && (selectedVariant?.tool === 'eyedropper' || selectedVariant?.tool === 'hand' || selectedVariant?.tool === 'zoom');
+  const showGear = !!selectedVariant && !selectedVariant.soon && currentTool !== 'hand' && currentTool !== 'zoom' && !noCard;
   // The eye sits at the bar's very end, after the zoom rail (the composer's slot), not inside the scrolling tool list.
   const [eyeSlot, setEyeSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setEyeSlot(optionsSlot ? document.querySelector<HTMLElement>('.composer-tools-bar > .tool-dock-eye-slot') : null); }, [optionsSlot]);
@@ -256,10 +256,13 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
         if (gridFamilies.some((f) => f.id === family.id)) {
           return family.id === gridFamilies[0].id ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
         }
-        const active = !!toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
+        const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
+        const active = !!activeVariant;
+        const familyIcon = family.id === 'pan' && activeVariant ? activeVariant.icon : family.icon;
+        const familyLabel = family.id === 'pan' && activeVariant ? activeVariant.label : family.label;
         const soonReason = family.variants.every((variant) => variant.soon) ? family.variants.find((variant) => variant.soon)?.soon : undefined;
         return <span key={family.id}>
-          {iconButton(family.icon, `${family.label}${soonReason ? ` · Soon: ${soonReason}` : ''}`, active || family.id === familyId, () => {
+          {iconButton(familyIcon, `${familyLabel}${soonReason ? ` · Soon: ${soonReason}` : ''}`, active || family.id === familyId, () => {
             if (soonReason) return;
             if (designer) { announceSidePopup('tools'); setUi({ designerDock: 'tools' }); }
             if (stripShown && family.id === currentFamily?.id) { setVariantsAsked(true); if (depth === 'closed') dispatch({ type: 'family', familyId: family.id }); return; }

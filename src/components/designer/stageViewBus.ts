@@ -12,7 +12,8 @@ export type StageViewCommand =
   | { kind: 'centerOn'; x: number; y: number }
   | { kind: 'camera'; patch: Partial<ViewCamera> }
   | { kind: 'resetCamera' }
-  | { kind: 'fit' };
+  | { kind: 'fit' }
+  | { kind: 'fitWidth' };
 
 let snapshot: StageViewSnapshot = {
   docId: null,
