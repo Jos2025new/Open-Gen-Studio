@@ -70,10 +70,10 @@ describe('quick settings above the toolbox', () => {
     expect(cells).toEqual(expect.arrayContaining(['Rectangular selection', 'Lasso', 'Magic wand', 'Straight ruler', 'Lineart', 'Curve', 'Bezier pen', 'Cutter', 'Brush', 'Pencil', 'Airbrush', 'Eraser']));
   });
 
-  it('the toolbox order is Tools, tool settings, Text, Layout, then the Layers button; Edit keeps its place before Tools', () => {
+  it('the toolbox order is Edit, Tools, tool settings, Text, Layout (panel toggle lives on the modular rail)', () => {
     const labels = [...host.querySelectorAll('[aria-label="Tools"] button')].map((b) => b.getAttribute('aria-label')!);
     const at = (name: string) => labels.findIndex((l) => l === name || l.startsWith(name));
-    const order = ['Edit', 'Tools · ', 'Settings', 'Text', 'Layout', 'Show or hide right panel'].map(at);
+    const order = ['Edit', 'Tools · ', 'Settings', 'Text', 'Layout'].map(at);
     expect(order.every((i) => i >= 0), JSON.stringify(labels)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });

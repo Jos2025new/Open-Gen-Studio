@@ -54,10 +54,10 @@ it('opens variants for a selected family and activates its tool', async () => {
   expect(useStore.getState().ui.tool).toBe('fill');
   expect(host.querySelector('[aria-label="Fill settings"]')).toBeTruthy();
 });
-it('retains the real Add control and includes Layers in the dock, without the mode switch', async () => {
+it('retains the real Add control without the mode switch or duplicate Layers dock button', async () => {
   expect(host.querySelector('button')?.textContent).toBe('Add');
   expect(host.querySelector('.tool-dock')?.contains(host.querySelector('button'))).toBe(false);
-  expect([...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Show or hide right panel')).toBe(true);
+  expect([...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Show or hide right panel')).toBe(false);
   expect(host.querySelector('.tool-dock-family .paint-mode')).toBeNull();
   await click('Brush'); expect(variants()).toBeTruthy();
 });
