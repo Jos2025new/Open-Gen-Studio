@@ -31,4 +31,4 @@ Este documento registra la resolución de los 11 hallazgos del [informe consolid
 ### Capturas post-fix
 
 - [Workspace verificado a 1280×800 (fondo blanco, footer Layers, Brush + Flow, Zoom Corner)](capturas/fix-1280x800-workspace-verificado.webp)
-- [Evaluación ciega con inspector izquierdo, vista rotada 15° y Conversation acoplado](capturas/fix-evaluacion-ciega-inspector-izq.webp)
+- [Evaluación post-fix con inspector izquierdo, barra inferior centrada libre y Conversation acoplado](capturas/fix-evaluacion-ciega-inspector-izq.webp)

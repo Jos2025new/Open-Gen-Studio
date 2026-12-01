@@ -35,15 +35,15 @@ import { claimLaneOfItem, enterLane, laneOfItem, laneState } from './lanes';
 import { MAIN_THREAD } from './threads';
 import { recipientOf } from './recipient';
 
-export async function sendAgentMessage(text: string, opts: { attachments?: string[]; agentNodeId?: string; chatNodeId?: string; keepComposerText?: boolean; onAccepted?: () => void } = {}): Promise<boolean> {
+export async function sendAgentMessage(text: string, opts: { attachments?: string[]; agentNodeId?: string; chatNodeId?: string; keepComposerText?: boolean; onAccepted?: () => void } = {}): Promise<void> {
   const st = get();
   const sessionId = st.activeSessionId;
   const canvas = agentCanvas();
   // The recipient is explicit end to end (ADR 0031, strip 2): this agent's own state, history, cards and model.
   const to = recipientOf(sessionId, opts.agentNodeId, opts.chatNodeId);
-  if (!to.error && !agentAccepts(sessionId, to.id)) return false;
-  if (to.error) { notice(sessionId, canvas, to.error, 'error'); return false; }
-  if (!text.trim() && ![...(opts.attachments ?? st.composer.attachments)].length) return false;
+  if (!to.error && !agentAccepts(sessionId, to.id)) return;
+  if (to.error) { notice(sessionId, canvas, to.error, 'error'); return; }
+  if (!text.trim() && ![...(opts.attachments ?? st.composer.attachments)].length) return;
   enterLane(sessionId, to.id);
   // The turn is reserved before the first wait (attachments, the Designer page): nothing else can enter this session meanwhile.
   setTurnChat(sessionId, opts.chatNodeId ?? chatNodeOf(sessionId), to.id);
@@ -54,7 +54,7 @@ export async function sendAgentMessage(text: string, opts: { attachments?: strin
   const reservation = new AbortController();
   controllers.set(key, reservation);
   try {
-    return await deliver(text, opts, sessionId, to, st, reservation.signal);
+    await deliver(text, opts, sessionId, to, st, reservation.signal);
   } finally {
     if (controllers.get(key) === reservation) controllers.delete(key);
     // A turn that ran clears its own flag; one that stopped before starting must not leave the agent reserved.
@@ -62,7 +62,7 @@ export async function sendAgentMessage(text: string, opts: { attachments?: strin
   }
 }
 
-async function deliver(text: string, opts: { attachments?: string[]; agentNodeId?: string; chatNodeId?: string; keepComposerText?: boolean; onAccepted?: () => void }, sessionId: string, to: { id: string }, st: ReturnType<typeof get>, stop: AbortSignal): Promise<boolean> {
+async function deliver(text: string, opts: { attachments?: string[]; agentNodeId?: string; chatNodeId?: string; keepComposerText?: boolean; onAccepted?: () => void }, sessionId: string, to: { id: string }, st: ReturnType<typeof get>, stop: AbortSignal): Promise<void> {
   // Studio is the chat canvas whatever its board shows (agentCanvas).
   const workspace = agentCanvas();
   toCanvas(sessionId, workspace, to.id);
@@ -70,7 +70,7 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   // An edited message brings its own attachments.
   const attachments = [...(opts.attachments ?? st.composer.attachments)];
   const clean = text.trim();
-  if (!clean && !attachments.length) return false;
+  if (!clean && !attachments.length) return;
   keepInSession(sessionId, attachments.flatMap((id) => fontById(id) ?? []));
   // Independent prompt nodes wired into the agent add their text to what the model reads (the chat shows only what was typed).
   const agentNode = agentNodeOf(sessionId, to.id);
@@ -92,7 +92,7 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
     const pick = agentOf(sessionId, to.id).cardPick;
     const shown = pick?.itemId === pendingItem.id ? pick.answers : Object.fromEntries(pendingItem.questions.flatMap((q) => (q.default ? [[q.id, q.default]] : [])));
     await submitAnswers(sessionId, pendingItem.id, { ...shown, note: clean }, 'typed', runId);
-    return true;
+    return;
   }
   // Typing while the settings card is open never confirms it: it closes unconfirmed and the agent answers.
   if (pending?.kind === 'settings' && pendingItem?.type === 'settings' && pendingItem.status === 'pending') {
@@ -105,7 +105,7 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
       replyToCard(sessionId, pending.toolCallId, `The user wrote instead of confirming the settings card. Nothing was confirmed; the card is closed:\n${userBlock(clean, workspace)}\nAnswer what they ask first, in text. If the work still stands, call confirm_settings again with any change they asked for (a model they named stays). Never say the settings were confirmed.\n\n${ctx}`, to.id);
       patchAgent(sessionId, { pending: undefined }, to.id);
       await llmTurn(sessionId, workspace, { route: 'settings-reply', runId, agentNodeId: to.id });
-      return true;
+      return;
     }
     patchAgent(sessionId, { pending: undefined }, to.id);
   }
@@ -118,7 +118,7 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
       // The old plan stops being approvable before the first wait; nothing that follows a wait publishes after Stop.
       patchAgent(sessionId, { revising: pendingItem.id }, to.id);
       const parts = await visibleAttachments(sessionId, workspace, attachments, runId, to.id);
-      if (stop.aborted) { patchAgent(sessionId, { revising: undefined }, to.id); return true; }
+      if (stop.aborted) { patchAgent(sessionId, { revising: undefined }, to.id); return; }
       addReplyToRequest(sessionId, clean, attachments, to.id);
       const ctx = buildContext(session(sessionId), contextOpts(sessionId, to.id, workspace, attachments));
       replyToCard(sessionId, pending.toolCallId, `The user replied instead of approving:\n${userBlock(clean, workspace)}${adjustedNote(pendingItem.plan)}\nIf the user asks something, answer it first in one or two sentences of text. If this adjusts the plan (a model, a step, duration, count, which steps to keep), also call propose_plan with revision true: keep every other step, prompt and setting exactly as they were and change only what was asked. If it is a different request, use revision false. Answering only with text leaves this plan waiting as it is (never say you left a new one).\n\n${ctx}`, to.id);
@@ -133,7 +133,7 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
       patchAgent(sessionId, { pending: undefined }, to.id);
       await offlineTurn(sessionId, to.id, workspace, 'plan-comment', runId);
     }
-    return true;
+    return;
   }
 
   // A fresh request.
@@ -149,28 +149,28 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
       notice(sessionId, workspace, `${why}, so the local planner answers. Fix it in Settings → Agent.`, 'info', undefined, { runId });
     }
     await offlineTurn(sessionId, to.id, workspace, 'new', runId);
-    return true;
+    return;
   }
   startRequest(sessionId, { request: clean, workspace, engine: engineLabel(sessionId, to.id), attachments: attachments.length });
   const own = docKit(sessionId, workspace);
   if (activeKit() || own) {
     await loadActiveKit(own);
-    if (stop.aborted) return true;
+    if (stop.aborted) return;
   }
   const ctx = buildContext(session(sessionId), contextOpts(sessionId, to.id, workspace, attachments));
   const parts = await visibleAttachments(sessionId, workspace, attachments, runId, to.id);
-  if (stop.aborted) return true;
+  if (stop.aborted) return;
   // The picked Library entry is seen, not only listed.
   const kitImages = activeKitImages().filter((id) => !attachments.includes(id));
   if (kitImages.length && agentSeesImages(sessionId, to.id)) {
     parts.push(...await attachmentParts(kitImages));
-    if (stop.aborted) return true;
+    if (stop.aborted) return;
   }
   // The Designer page travels with a new request, so "draw on this" needs no extra round.
   if (workspace === 'designer' && agentSeesImages(sessionId, to.id)) {
     const view = await canvasParts(sessionId).catch(() => 'The page could not be rendered.');
     if (typeof view !== 'string') parts.push(...view);
-    if (stop.aborted) return true;
+    if (stop.aborted) return;
   }
   // New requests retain earlier images/reference results as notes; tools can reload them (T6).
   patchAgent(sessionId, (a) => ({ history: trimReferenceResults(refreshLoadedGuides(stripImages(a.history))) }), to.id);
@@ -184,7 +184,6 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   const askFirst = agentOf(sessionId, to.id).questionRound === 0;
   pushHistory(sessionId, userMessage(`${forced}${userBlock([clean, ...wired].filter(Boolean).join('\n\n') || '(no text)', workspace)}\n\n<app_context>\n${ctx}${pickedWorkflowGuides(sessionId, to.id, askFirst)}\n</app_context>`, parts), to.id);
   await llmTurn(sessionId, workspace, { route: 'new', runId, agentNodeId: to.id });
-  return true;
 }
 
 /** The attached images as the model sees them; with a model that has no vision, a notice and text only. */

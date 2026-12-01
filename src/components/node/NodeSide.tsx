@@ -142,9 +142,7 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
       cleared = true;
       useDesignerChatUi.setState((s) => ((s.drafts[sessionId] ?? '') === sentText ? { drafts: { ...s.drafts, [sessionId]: '' } } : s));
     };
-    void sendAgentMessage(trimmed, { keepComposerText: true, onAccepted: clearDraft }).then((accepted) => {
-      if (accepted) clearDraft();
-    });
+    void sendAgentMessage(trimmed, { keepComposerText: true, onAccepted: clearDraft });
   };
   return (
     <div className="side-chat-composer">

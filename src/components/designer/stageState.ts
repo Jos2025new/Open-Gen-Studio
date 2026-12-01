@@ -149,8 +149,8 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   }, []);
 
   const fit = useCallback(() => setView((untouched.current = fitView(size, doc, board))), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fitKeepCamera = useCallback(() => setView((v) => ({ ...v, ...fitView(size, doc, board, v.rotate ?? 0) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fitWidth = useCallback(() => setView((v) => ({ ...v, ...fitWidthView(size, doc, board, v.rotate ?? 0) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitKeepCamera = useCallback(() => setView((v) => ({ ...v, ...fitView(size, doc, board, v) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitWidth = useCallback(() => setView((v) => ({ ...v, ...fitWidthView(size, doc, board, v) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const untouched = useRef<View | null>(null);
   useKeepCenter(size, setView);

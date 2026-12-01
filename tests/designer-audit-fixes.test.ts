@@ -42,27 +42,46 @@ afterEach(() => {
 });
 
 describe('Designer audit fixes (#1-#11 + walkthrough)', () => {
-  it('#7: fitView and fitWidthView account for 90-degree rotated document bounds', () => {
+  it('#7: fitView and fitWidthView account for 90-degree rotation with and without flipX/flipY', () => {
     const vp = { w: 1200, h: 700 };
     const wide = { width: 1600, height: 400 };
     const tall = { width: 400, height: 1600 };
 
-    const fitWide90 = fitView(vp, wide, undefined, 90);
-    expect(1600 * fitWide90.zoom).toBeLessThanOrEqual(700);
-    expect(400 * fitWide90.zoom).toBeLessThanOrEqual(1200);
-    // Verify rotated visual bounding box stays inside viewport (pivot = center of stage)
-    const cxW = fitWide90.x + (wide.width * fitWide90.zoom) / 2;
-    const cyW = fitWide90.y + (wide.height * fitWide90.zoom) / 2;
-    const rotCxW = vp.w / 2 - (cyW - vp.h / 2);
-    const rotCyW = vp.h / 2 + (cxW - vp.w / 2);
-    expect(rotCxW - (wide.height * fitWide90.zoom) / 2).toBeGreaterThanOrEqual(0);
-    expect(rotCyW + (wide.width * fitWide90.zoom) / 2).toBeLessThanOrEqual(vp.h - 120 + 1);
+    const applyStageTransform = (cx: number, cy: number, rotate: number, flipX: boolean, flipY: boolean) => {
+      const px = vp.w / 2, py = vp.h / 2;
+      const u = (flipX ? -1 : 1) * (cx - px);
+      const v = (flipY ? -1 : 1) * (cy - py);
+      const rad = (rotate * Math.PI) / 180;
+      return {
+        x: px + u * Math.cos(rad) - v * Math.sin(rad),
+        y: py + u * Math.sin(rad) + v * Math.cos(rad),
+      };
+    };
 
-    const fitWidthTall90 = fitWidthView(vp, tall, undefined, 90);
-    expect(1600 * fitWidthTall90.zoom).toBeLessThanOrEqual(1200);
-    const cyT = fitWidthTall90.y + (tall.height * fitWidthTall90.zoom) / 2;
-    const rotCxT = vp.w / 2 - (cyT - vp.h / 2);
-    expect(rotCxT - (tall.height * fitWidthTall90.zoom) / 2).toBeGreaterThanOrEqual(0);
+    for (const flipX of [false, true]) {
+      for (const flipY of [false, true]) {
+        const cam = { rotate: 90, flipX, flipY };
+        const fitWide = fitView(vp, wide, undefined, cam);
+        expect(1600 * fitWide.zoom).toBeLessThanOrEqual(700);
+        expect(400 * fitWide.zoom).toBeLessThanOrEqual(1200);
+        const rotW = applyStageTransform(
+          fitWide.x + (wide.width * fitWide.zoom) / 2,
+          fitWide.y + (wide.height * fitWide.zoom) / 2,
+          90, flipX, flipY,
+        );
+        expect(rotW.x - (wide.height * fitWide.zoom) / 2).toBeGreaterThanOrEqual(0);
+        expect(rotW.y + (wide.width * fitWide.zoom) / 2).toBeLessThanOrEqual(vp.h - 120 + 1);
+
+        const fitWidthTall = fitWidthView(vp, tall, undefined, cam);
+        expect(1600 * fitWidthTall.zoom).toBeLessThanOrEqual(1200);
+        const rotT = applyStageTransform(
+          fitWidthTall.x + (tall.width * fitWidthTall.zoom) / 2,
+          fitWidthTall.y + (tall.height * fitWidthTall.zoom) / 2,
+          90, flipX, flipY,
+        );
+        expect(rotT.x - (tall.height * fitWidthTall.zoom) / 2).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 
   it('#5: FxModule does not auto-select another FX layer when active layer is not FX', async () => {
@@ -215,9 +234,11 @@ describe('Designer audit fixes (#1-#11 + walkthrough)', () => {
     }
   });
 
-  it('#2 & #11: sendAgentMessage returns false when rejected; Conversation keeps draft and shows attachments', async () => {
+  it('#2 & #11: sendAgentMessage resolves undefined and skips onAccepted when rejected; Conversation keeps draft and shows attachments', async () => {
     const sid = useStore.getState().activeSessionId;
-    expect(await sendAgentMessage('   ', { keepComposerText: true })).toBe(false);
+    let accepted = false;
+    await expect(sendAgentMessage('   ', { keepComposerText: true, onAccepted: () => { accepted = true; } })).resolves.toBeUndefined();
+    expect(accepted).toBe(false);
 
     useStore.setState((s) => ({
       assets: {
