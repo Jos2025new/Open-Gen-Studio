@@ -281,12 +281,23 @@ const NodeFrame: Frame = ({ result, label, children }) => (
 export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { sessionId: string; toolbarPlace?: ToolbarPlace }) {
   useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
   useEffect(() => {
+    let raf = 0;
     const onOpen = (e: Event) => {
       const target = (e as CustomEvent<View>).detail;
-      if (target === 'chat' || target === 'create') openCorner(target);
+      if (target !== 'chat' && target !== 'create') return;
+      if (target === 'create') announceSidePopup('corner');
+      openCorner(target);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const selector = target === 'chat' ? '.designer-corner .side-chat-input' : '.designer-corner .side-prompt';
+        document.querySelector<HTMLTextAreaElement>(selector)?.focus();
+      });
     };
     window.addEventListener('ogs:designer-corner', onOpen);
-    return () => window.removeEventListener('ogs:designer-corner', onOpen);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('ogs:designer-corner', onOpen);
+    };
   }, []);
   return <SideContent sessionId={sessionId} space="designer" toolbarPlace={toolbarPlace} frame={DesignerFrame} />;
 }

@@ -21,7 +21,7 @@ import { SendDirect } from './SendDirect';
 import { ComposerStrip } from './ComposerStrip';
 import { ThreadPeek } from './ThreadPeek';
 import { ComposerOptions } from './ComposerOptions';
-import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
+import { DockSlot, readDesignerToolbarPlace, useDesignerToolbarPlace } from '../designer/ToolPalette';
 import { ScrollRail } from './ScrollRail';
 import { AgentSend } from './AgentSend';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
@@ -244,18 +244,21 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
 
   const toolbarPlace = useDesignerToolbarPlace();
   const sideToolbarMode = workspace === 'designer' && toolbarPlace !== 'bottom';
+  const lastFocusTick = useRef(focusTick);
 
   useEffect(() => {
-    if (!focusTick) return;
-    if (workspace === 'designer') {
-      if (toolbarPlace !== 'bottom') {
-        window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: mode === 'agent' ? 'chat' : 'create' }));
+    if (!focusTick || focusTick === lastFocusTick.current) return;
+    lastFocusTick.current = focusTick;
+    const st = useStore.getState();
+    if (st.ui.workspace === 'designer') {
+      if (readDesignerToolbarPlace() !== 'bottom') {
+        window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: st.composer.mode === 'agent' ? 'chat' : 'create' }));
         return;
       }
       setUi({ designerDock: 'prompt' });
     }
     requestAnimationFrame(() => taRef.current?.focus());
-  }, [focusTick, workspace, toolbarPlace, mode]);
+  }, [focusTick]);
 
   // Video cannot live on designer layers: switch the composer to image there.
   useEffect(() => {

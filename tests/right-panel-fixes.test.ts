@@ -5,9 +5,12 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined }, cacheDb: { get: async () => undefined, set: async () => undefined } }));
 import { ToolDock } from '../src/components/designer/ToolDock';
+import { setDesignerToolbarPlace } from '../src/components/designer/ToolPalette';
+import { Composer } from '../src/components/composer/Composer';
+import { DesignerCorner, useCorner } from '../src/components/node/NodeSide';
 import { bringFloatingSurface, floatingSurfaceZ } from '../src/components/designer/panelModules';
 import { createDoc } from '../src/engine/design/doc';
-import { useStore } from '../src/store/store';
+import { setComposer, setUi, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const initialUi = useStore.getState().ui;
@@ -95,5 +98,53 @@ describe('right-panel audit fixes', () => {
     expect(toolDockCss).not.toContain('calc(var(--layers-w, 0px) + 4rem)');
     expect(layersPanel).not.toContain('clampAllFloating');
     expect(workspace).not.toContain('s.hydrated');
+  });
+
+  it('focusComposer focuses the side Create/Conversation input and does not re-open on later mode/toolbar/workspace changes', async () => {
+    const rafs: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { rafs.push(cb); return rafs.length; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const sid = useStore.getState().activeSessionId;
+    setDesignerToolbarPlace('left');
+    useCorner.setState({ open: false, view: 'create' });
+    useStore.setState((s) => ({ ui: { ...s.ui, workspace: 'designer', focusComposer: 0 } }));
+    setComposer({ mode: 'image' });
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(createElement(
+        'div',
+        null,
+        createElement(Composer),
+        createElement(DesignerCorner, { sessionId: sid, toolbarPlace: 'left' }),
+      )));
+
+      // 1) New focusComposer request in image mode opens Create and focuses .side-prompt
+      await act(async () => { setUi({ focusComposer: 1 }); });
+      expect(useCorner.getState()).toEqual({ open: true, view: 'create' });
+      await act(async () => { while (rafs.length) rafs.shift()!(0); });
+      expect(document.activeElement).toBe(document.querySelector('.designer-corner .side-prompt'));
+
+      // 2) Close panel, then change mode, toolbarPlace, and workspace -> stale focusComposer=1 must NOT re-open panel
+      await act(async () => { useCorner.setState({ open: false }); });
+      await act(async () => { setComposer({ mode: 'agent' }); });
+      await act(async () => { setDesignerToolbarPlace('right'); });
+      await act(async () => { setUi({ workspace: 'chat' }); });
+      await act(async () => { setUi({ workspace: 'designer' }); });
+      expect(useCorner.getState().open).toBe(false);
+
+      // 3) New focusComposer request in agent mode opens Conversation and focuses .side-chat-input
+      await act(async () => { setUi({ focusComposer: 2 }); });
+      expect(useCorner.getState()).toEqual({ open: true, view: 'chat' });
+      await act(async () => { while (rafs.length) rafs.shift()!(0); });
+      expect(document.activeElement).toBe(document.querySelector('.designer-corner .side-chat-input'));
+    } finally {
+      setDesignerToolbarPlace('bottom');
+      useCorner.setState({ open: false, view: 'create' });
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 });

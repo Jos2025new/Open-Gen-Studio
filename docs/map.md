@@ -48,10 +48,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src` | 2 | 0 |
 | `src/components/assets` | 17 | 11 |
 | `src/components/chat` | 23 | 28 |
-| `src/components/composer` | 16 | 19 |
+| `src/components/composer` | 16 | 20 |
 | `src/components/designer` | 139 | 68 |
 | `src/components/gallery` | 11 | 13 |
-| `src/components/node` | 32 | 44 |
+| `src/components/node` | 32 | 45 |
 | `src/components/omni` | 7 | 5 |
 | `src/components/shell` | 40 | 38 |
 | `src/components/space` | 10 | 9 |
@@ -76,7 +76,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 39 | 530 |
 | `src/store` | 19 | 448 |
 
-307 de 905 módulos no tienen ningún test que los importe directamente.
+306 de 905 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
