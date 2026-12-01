@@ -84,9 +84,13 @@ export function DockedModuleCard({
         <div
           className="dock-module-resizer"
           role="separator"
+          tabIndex={0}
           aria-orientation="horizontal"
+          aria-valuemin={100}
+          aria-valuemax={640}
+          aria-valuenow={Math.round(liveHeight ?? meta.defaultHeight)}
           aria-label={`Resize ${meta.label}`}
-          title="Drag to resize · double-click to reset"
+          title="Drag or use Up/Down arrows to resize · double-click or Home/0 to reset"
           onPointerDown={(e) => {
             if (e.button !== 0 || !cardRef.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -109,6 +113,22 @@ export function DockedModuleCard({
           }}
           onPointerCancel={() => { resize.current = null; draftHeightRef.current = null; setDraftHeight(null); }}
           onDoubleClick={() => { draftHeightRef.current = null; setDraftHeight(null); onResizeHeight(null); }}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 48 : 16;
+            const currentH = Math.round(liveHeight ?? cardRef.current?.getBoundingClientRect().height ?? meta.defaultHeight);
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              onResizeHeight(Math.min(640, Math.max(100, currentH + step)));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              onResizeHeight(Math.min(640, Math.max(100, currentH - step)));
+            } else if (e.key === 'Home' || e.key === '0') {
+              e.preventDefault();
+              draftHeightRef.current = null;
+              setDraftHeight(null);
+              onResizeHeight(null);
+            }
+          }}
         />
       )}
     </section>
@@ -217,7 +237,11 @@ export function FloatingModuleDialog({
       <div className="floating-module-body">{children}</div>
       <div
         className="floating-module-resize"
+        role="separator"
+        tabIndex={0}
         aria-label={`Resize ${meta.label} dialog`}
+        aria-valuetext={`${Math.round(live.w)} × ${Math.round(live.h)}`}
+        title="Drag or use arrow keys to resize"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.stopPropagation();
@@ -245,6 +269,22 @@ export function FloatingModuleDialog({
           if (committed) onCommitRect({ w: committed.w, h: committed.h });
         }}
         onPointerCancel={() => { sizeDrag.current = null; draftRef.current = null; setDraft(null); }}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 48 : 16;
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            onCommitRect({ w: live.w + step });
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            onCommitRect({ w: live.w - step });
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            onCommitRect({ h: live.h + step });
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            onCommitRect({ h: live.h - step });
+          }
+        }}
       />
     </section>
   );

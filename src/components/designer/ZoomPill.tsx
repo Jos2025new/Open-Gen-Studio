@@ -50,6 +50,10 @@ export function zoomPlaceLabel(place: ZoomControlPlace): string {
 
 const ZOOM_PRESETS = [50, 70, 85, 100, 125, 150, 175, 200, 300, 400] as const;
 
+type FitMode = 'page' | 'width' | null;
+type FitEntry = { fitMode: FitMode; fitRefZoom: number | null };
+const docFitState = new Map<string, FitEntry>();
+
 export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' | 'topbar' }) {
   const pop = usePopover();
   const snap = useStageView();
@@ -57,45 +61,58 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
   const pct = Math.round(view.zoom * 100);
   const angle = normalizeAngle(view.rotate ?? 0);
   const cameraActive = hasCameraTransform(view);
-  const [fitMode, setFitMode] = useState<'page' | 'width' | null>('page');
-  const fitZoomRef = useRef<number | null>(null);
-  const lastDocRef = useRef<string | null>(null);
+  const saved = docFitState.get(docId);
+  const [fitMode, setFitMode] = useState<FitMode>(() => (saved ? saved.fitMode : 'page'));
+  const fitZoomRef = useRef<number | null>(saved ? saved.fitRefZoom : null);
+  const lastDocRef = useRef<string | null>(saved ? docId : null);
   const pendingFitRef = useRef<'page' | 'width' | null>(null);
+
+  const commitFit = (mode: FitMode, refZoom: number | null) => {
+    fitZoomRef.current = refZoom;
+    docFitState.set(docId, { fitMode: mode, fitRefZoom: refZoom });
+    setFitMode(mode);
+  };
 
   useEffect(() => {
     if (snap.docId !== docId) return;
     if (lastDocRef.current !== docId) {
       lastDocRef.current = docId;
-      fitZoomRef.current = view.zoom;
       pendingFitRef.current = null;
-      setFitMode('page');
+      const existing = docFitState.get(docId);
+      if (existing) {
+        if (existing.fitRefZoom != null && Math.abs(view.zoom - existing.fitRefZoom) > 0.005) {
+          commitFit(null, null);
+        } else {
+          fitZoomRef.current = existing.fitRefZoom;
+          setFitMode(existing.fitMode);
+        }
+      } else {
+        commitFit('page', view.zoom);
+      }
       return;
     }
     if (pendingFitRef.current) {
-      fitZoomRef.current = view.zoom;
-      setFitMode(pendingFitRef.current);
+      const mode = pendingFitRef.current;
       pendingFitRef.current = null;
+      commitFit(mode, view.zoom);
       return;
     }
     if (fitZoomRef.current != null && Math.abs(view.zoom - fitZoomRef.current) > 0.005) {
-      fitZoomRef.current = null;
-      setFitMode(null);
+      commitFit(null, null);
     }
   }, [docId, snap.docId, view.zoom]);
 
   const applyFit = (mode: 'page' | 'width') => {
     pendingFitRef.current = mode;
-    setFitMode(mode);
     dispatchStageCommand({ kind: mode === 'page' ? 'fit' : 'fitWidth' });
     // If zoom was already equal to the fitted zoom, no effect re-run occurs, so anchor fitZoomRef immediately too.
-    fitZoomRef.current = getStageViewSnapshot().view.zoom;
+    commitFit(mode, getStageViewSnapshot().view.zoom);
     pop.close();
   };
 
   const applyZoom = (zoom: number, closeMenu = false) => {
     pendingFitRef.current = null;
-    fitZoomRef.current = null;
-    setFitMode(null);
+    commitFit(null, null);
     dispatchStageCommand({ kind: 'setZoom', zoom });
     if (closeMenu) pop.close();
   };
@@ -193,7 +210,7 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
                 type="button"
                 role="menuitem"
                 className="zoom-pill-item"
-                onClick={() => { dispatchStageCommand({ kind: 'resetCamera' }); applyFit('page'); }}
+                onClick={() => { dispatchStageCommand({ kind: 'resetCamera' }); pop.close(); }}
               >
                 <span>Reset orientation</span>
                 <RotateCcw size={12} aria-hidden="true" />

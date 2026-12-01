@@ -22,7 +22,8 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
   const [anchor, setAnchor] = useState<Anchor>('middle-center');
   const unit = useStore((s) => s.ui.pageUnit ?? 'px'), dpi = useStore((s) => s.ui.pageDpi ?? DEFAULT_DPI);
   const setUnit = (v: PageUnit) => setUi({ pageUnit: v });
-  const [bgEdit, setBgEdit] = useState<{ background: string; backgroundToken?: TokenRef } | null>(null);
+  const [bgEdit, setBgEdit] = useState<{ background: string | null; backgroundToken?: TokenRef } | null>(null);
+  const transparentOn = bgEdit ? bgEdit.background === null : !doc.background;
   const bg = bgEdit?.background ?? doc.background ?? '#ffffff';
   const [ratio, setRatio] = useState(doc.height ? doc.width / doc.height : 1);
   const dp = Math.max(1, dpi || DEFAULT_DPI);
@@ -72,7 +73,14 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
         {unit !== 'px' && <label>DPI<input type="number" min={1} max={1200} value={dpi} onChange={(e) => setDpi(+e.target.value)} /></label>}
         <InlineColor label="Page color" opaque value={bg} token={bgEdit ? bgEdit.backgroundToken : tokenOf(doc, 'background')} onChange={(c, t, p) => setBgEdit(tokenPatch('background', c, t, p))} />
         <TokenModeField sessionId={sessionId} doc={doc} />
-        <TransparentSwatch on={!doc.background && bgEdit === null} onClick={() => { setBgEdit(null); mutateDoc(sessionId, doc.id, (d) => ({ ...d, background: null })); }} />
+        <TransparentSwatch
+          on={transparentOn}
+          onClick={() => {
+            const next = transparentOn ? '#ffffff' : null;
+            setBgEdit({ background: next, backgroundToken: undefined });
+            mutateDoc(sessionId, doc.id, (d) => ({ ...d, background: next, backgroundToken: undefined }));
+          }}
+        />
         <label className="check-row"><input type="checkbox" checked={lock} onChange={(e) => { setLock(e.target.checked); if (e.target.checked && h) setRatio(w / h); }} />Keep ratio</label>
       </div>
       <span className="field-label">Anchor · where the current page stays</span>

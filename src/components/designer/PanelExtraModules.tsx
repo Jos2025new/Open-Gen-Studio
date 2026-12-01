@@ -126,7 +126,7 @@ export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: Design
 export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
   const fxLayers = doc.layers.filter((l): l is Extract<Layer, { type: 'fx' }> => l.type === 'fx');
-  const activeFx = layer?.type === 'fx' ? layer : fxLayers[fxLayers.length - 1] ?? null;
+  const activeFx = layer?.type === 'fx' ? layer : null;
   const [adding, setAdding] = useState(false);
   useEffect(() => { setAdding(false); }, [doc.id, activeFx?.id]);
   const showCatalog = adding || !activeFx;
@@ -150,13 +150,15 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
               </button>
             );
           })}
-          <button
-            type="button"
-            className={`panel-fx-chip${adding ? ' is-active' : ''}`}
-            onClick={() => setAdding((v) => !v)}
-          >
-            <span>{adding ? 'Back to editor' : '+ Add FX'}</span>
-          </button>
+          {activeFx && (
+            <button
+              type="button"
+              className={`panel-fx-chip${adding ? ' is-active' : ''}`}
+              onClick={() => setAdding((v) => !v)}
+            >
+              <span>{adding ? 'Back to editor' : '+ Add FX'}</span>
+            </button>
+          )}
         </div>
       )}
       {showCatalog ? (

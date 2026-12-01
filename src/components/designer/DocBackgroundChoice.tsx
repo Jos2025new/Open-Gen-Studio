@@ -12,7 +12,7 @@ export function DocBackgroundChoice() {
   const [background, setBackground] = usePref<string | null>(NEW_DOC_BACKGROUND_PREF, null);
   return <div className="doc-bg-choice" role="group" aria-label="New document background">
     <span>Background</span>
-    <TransparentSwatch on={!background} onClick={() => setBackground(null)} />
+    <TransparentSwatch on={!background} onClick={() => setBackground(background ? null : '#ffffff')} />
     <InlineColor label="Background color" iconOnly value={background ?? '#ffffff'} onChange={setBackground} />
   </div>;
 }

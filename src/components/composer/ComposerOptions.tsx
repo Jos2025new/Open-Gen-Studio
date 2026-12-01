@@ -3,7 +3,7 @@ import { Bot, Check, ChevronRight, FolderOpen, Paperclip, Plus } from '../ui/ico
 import { MODES } from './ModeMenu';
 import { AssetMedia } from '../ui/AssetMedia';
 import { ALL_TOOLS, isListed, openLibrary, openTool } from '../shell/navModel';
-import { Popover, usePopover } from '../ui/Popover';
+import { Popover, usePopover, type Placement } from '../ui/Popover';
 import { newSession, selectSession, setComposer, setUi, useStore } from '../../store/store';
 import type { Workspace } from '../../engine/types';
 
@@ -18,7 +18,7 @@ function Row({ icon, label, right, active, disabled, tip, onClick }: { icon?: Re
 }
 
 /** The "+": a control center one hover away. Sections on the left, their content beside them, the three spaces below. */
-export function ComposerOptions({ label, disabled, onAdd, onAsset }: { label: string; disabled: boolean; onAdd: () => void; onAsset: (id: string) => void }) {
+export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: { label: string; disabled: boolean; onAdd: () => void; onAsset: (id: string) => void; placement?: Placement }) {
   const pop = usePopover();
   const [section, setSection] = useState<Section>('attach');
   const mode = useStore((s) => s.composer.mode);
@@ -63,7 +63,7 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset }: { label: st
     <button ref={pop.ref} type="button" className={`composer-options-trigger ${pop.open ? 'is-open' : ''}`} aria-label="Control center" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
       <Plus size={19} />
     </button>
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={420} align="start" clearOf=".composer" label="Control center" className="composer-options control-center">
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={420} align="start" placement={placement} clearOf={placement ? undefined : '.composer'} label="Control center" className="composer-options control-center">
       <div className="control-center-top">
         <nav className="control-center-nav" aria-label="Sections">
           {SECTIONS.map((s) => <button key={s.id} type="button" className={s.id === section ? 'is-current' : ''} aria-current={s.id === section ? 'true' : undefined} onMouseEnter={() => setSection(s.id)} onFocus={() => setSection(s.id)} onClick={() => setSection(s.id)}>

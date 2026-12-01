@@ -2,6 +2,7 @@ import { Copy, Music } from '../ui/icons';
 import type { Generation } from '../../engine/types';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
 import { applyLyrics, copyText } from '../../engine/actions';
+import { setDesignerChatDraft } from '../node/NodeSide';
 import { Button } from '../ui/primitives';
 
 /** Shared text result: chat keeps its original composer actions. */
@@ -12,7 +13,13 @@ export function TextResult({ g, compact = false }: { g: Generation; compact?: bo
     <div className="gen-text-actions">
       <Button size="sm" variant="ghost" icon={Copy} disabled={!g.text} onClick={() => void copyText(g.text ?? '')}>Copy</Button>
       <Button size="sm" variant="secondary" disabled={!g.text} onClick={() => {
-        setComposer({ text: g.text ?? '' });
+        const nextText = g.text ?? '';
+        const st = useStore.getState();
+        if (st.ui.workspace === 'designer' && st.composer.mode === 'agent') {
+          setDesignerChatDraft(st.activeSessionId, nextText);
+        } else {
+          setComposer({ text: nextText });
+        }
         setUi((u) => ({ focusComposer: u.focusComposer + 1, textView: null }));
         toast(`${lyrics ? 'Lyrics' : 'Transcription'} placed in the composer.`, 'info');
       }}>Use as prompt</Button>

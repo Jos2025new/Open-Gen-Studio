@@ -12,7 +12,24 @@ import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
 import { StrokeStyleFields } from './StrokeStyleFields';
 import { TextLayerFields, TokenModeField } from './TokenFields';
 
-export function PropertiesModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+function focusModule(id: 'fx' | 'transform') {
+  const el = document.querySelector<HTMLElement>(`.dock-module[data-module="${id}"], .floating-module[data-floating-module="${id}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  el.querySelector<HTMLElement>('button, input, select, [tabindex="0"]')?.focus();
+}
+
+export function PropertiesModule({
+  sessionId,
+  doc,
+  fxOpen = false,
+  transformOpen = false,
+}: {
+  sessionId: string;
+  doc: DesignDoc;
+  fxOpen?: boolean;
+  transformOpen?: boolean;
+}) {
   const layer = activeLayer(doc);
   const objPick = useObjectSelection((st) => st.byDoc[doc.id]);
   const patch = (value: Partial<Layer>) => {
@@ -21,15 +38,30 @@ export function PropertiesModule({ sessionId, doc }: { sessionId: string; doc: D
 
   if (!layer) return <p className="empty-block">Select a layer to see its properties.</p>;
 
+  const delegatedFx = layer.type === 'fx' && fxOpen;
+  const delegatedTransform = layer.type !== 'fx' && transformOpen;
+
   return (
     <div className="panel-props-module">
       <TokenModeField sessionId={sessionId} doc={doc} />
+      {delegatedFx && (
+        <div className="panel-props-delegated">
+          <span>Editing in Effects (FX)</span>
+          <button type="button" className="link" onClick={() => focusModule('fx')}>Focus FX</button>
+        </div>
+      )}
+      {delegatedTransform && (
+        <div className="panel-props-delegated">
+          <span>Geometry in Transform &amp; Page</span>
+          <button type="button" className="link" onClick={() => focusModule('transform')}>Focus Transform</button>
+        </div>
+      )}
       <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
           {layer.type === 'fx' ? (
-            <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
-          ) : (
+            !delegatedFx && <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
+          ) : !delegatedTransform ? (
             <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
-          )}
+          ) : null}
           {layer.type === 'raster' && layer.develop && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} />}
           {layer.type === 'raster' && layer.sourceAssetId && (
             <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />

@@ -5,9 +5,10 @@ import { GalleryVerticalEnd } from '../ui/icons';
 import { announceSidePopup, ToolDock, useSidePopup } from './ToolDock';
 import { ToolSettings } from './ToolSettings';
 import { DocumentChoices } from './DocumentPicker';
-import { useStore } from '../../store/store';
+import { setComposer, toast, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
+import { ComposerOptions } from '../composer/ComposerOptions';
 import { CornerButtons, DesignerCorner } from '../node/NodeSide';
 
 /**
@@ -106,6 +107,22 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
   </>, slot.bar) : null;
   const side = toolbarPlace === 'right' ? 'right' : 'left';
   const sideClass = `designer-side${side === 'right' ? ' is-side-right' : ''}${toolbarPlace !== 'bottom' ? ' is-pinned-side' : ''}`;
+  const attachAsset = (id: string) => {
+    const st = useStore.getState();
+    const kind = st.assets[id]?.kind;
+    const mode = st.composer.mode;
+    const slots = mode === 'agent' ? undefined : st.catalog.schemas[st.composer[mode].modelRef]?.slots;
+    const takesAudio = mode === 'agent' || Boolean(slots?.audio || slots?.refAudios);
+    if (mode !== 'agent' && kind === 'video' && !slots?.clips) {
+      toast('This model takes no reference videos. Extract a frame to use one as an image.', 'error');
+      return;
+    }
+    if (!takesAudio && kind === 'audio') {
+      toast('This model takes no audio.', 'error');
+      return;
+    }
+    setComposer((c) => ({ attachments: c.attachments.includes(id) ? c.attachments : [...c.attachments, id] }));
+  };
   return <div className={sideClass}>
     <DesignsButton sessionId={settings.sessionId} active={settings.doc} side={side} />
     <CornerButtons sessionId={settings.sessionId} space="designer" />
@@ -115,5 +132,12 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
     </div>
     {viewBar}
     <DesignerCorner sessionId={settings.sessionId} toolbarPlace={toolbarPlace} />
+    <ComposerOptions
+      label="Attach images"
+      disabled={false}
+      placement={side === 'right' ? 'left-start' : 'right-start'}
+      onAdd={() => window.dispatchEvent(new Event('ogs:attach'))}
+      onAsset={attachAsset}
+    />
   </div>;
 }

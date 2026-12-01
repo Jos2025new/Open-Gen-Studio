@@ -148,7 +148,16 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
     dispatchStageCommand({ kind: 'centerOn', x: pt.x, y: pt.y });
   };
 
-  const overlayActive = guidesShown && (!cameraActive ? rulers : true);
+  const bothOverlays = guidesShown && rulers;
+  const partialOverlays = !cameraActive && (guidesShown !== rulers);
+  const overlayActive = cameraActive ? guidesShown : bothOverlays;
+  const overlayLabel = cameraActive
+    ? `${guidesShown ? 'Hide' : 'Show'} guides (rulers hidden while rotated/flipped — reset orientation to show rulers)`
+    : bothOverlays
+      ? 'Hide rulers & guides'
+      : partialOverlays
+        ? 'Show both rulers & guides'
+        : 'Show rulers & guides';
 
   return (
     <div className="nav-module">
@@ -183,12 +192,16 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
         />
         <IconButton
           icon={Grid2x2}
-          label={overlayActive ? 'Hide rulers & guides' : 'Show rulers & guides'}
+          label={overlayLabel}
           size="sm"
           active={overlayActive}
           aria-pressed={overlayActive}
           onClick={() => {
-            const next = !overlayActive;
+            if (cameraActive) {
+              setUi({ showGuides: !guidesShown });
+              return;
+            }
+            const next = !bothOverlays;
             setUi({ showGuides: next, rulers: next });
           }}
         />

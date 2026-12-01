@@ -216,7 +216,10 @@ export function LayersPanel({
       case 'transform': return <TransformModule sessionId={sessionId} doc={doc} />;
       case 'ai': return <AiOpsModule sessionId={sessionId} doc={doc} />;
       case 'fx': return <FxModule sessionId={sessionId} doc={doc} />;
-      case 'props': return <PropertiesModule sessionId={sessionId} doc={doc} />;
+      case 'props': {
+        const isExpanded = (mod: PanelModuleId) => layout.openModules.includes(mod) && (Boolean(layout.floating[mod]) || (!collapsed && !layout.collapsedModules.includes(mod)));
+        return <PropertiesModule sessionId={sessionId} doc={doc} fxOpen={isExpanded('fx')} transformOpen={isExpanded('transform')} />;
+      }
     }
   };
 

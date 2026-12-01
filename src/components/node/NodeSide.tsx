@@ -10,6 +10,7 @@ import { recipientOf } from '../../engine/agent/recipient';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
 import { setComposer, useStore } from '../../store/store';
+import { fontById } from '../../engine/fontFiles';
 import { FeedList, NoticeView } from '../chat/FeedList';
 import { IconButton } from '../ui/primitives';
 import { ResultSummary } from './ResultSummary';
@@ -36,6 +37,9 @@ interface DesignerChatUi {
   drafts: Record<string, string>;
 }
 const useDesignerChatUi = create<DesignerChatUi>(() => ({ pinned: false, rect: null, drafts: {} }));
+export function setDesignerChatDraft(sessionId: string, text: string): void {
+  useDesignerChatUi.setState((s) => ({ drafts: { ...s.drafts, [sessionId]: text } }));
+}
 
 // Create shows the last direct kind used while the composer is in Agent mode.
 let lastKind: MediaKind = 'image';
@@ -115,9 +119,12 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
 
 function DesignerChatInput({ sessionId }: { sessionId: string }) {
   const text = useDesignerChatUi((s) => s.drafts[sessionId] ?? '');
-  const setText = (next: string) => useDesignerChatUi.setState((s) => ({ drafts: { ...s.drafts, [sessionId]: next } }));
+  const setText = (next: string) => setDesignerChatDraft(sessionId, next);
+  const attachments = useStore((s) => s.composer.attachments);
+  const assets = useStore((s) => s.assets);
+  const liveAttachments = attachments.filter((id) => Boolean(assets[id] || fontById(id)));
   const busy = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
-  const canSend = Boolean(text.trim()) && !busy;
+  const canSend = Boolean(text.trim() || liveAttachments.length) && !busy;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -127,12 +134,21 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   }, [text]);
   const submit = () => {
     const trimmed = text.trim();
-    if (!trimmed || busy) return;
-    setText('');
-    void sendAgentMessage(trimmed, {});
+    if ((!trimmed && !liveAttachments.length) || busy) return;
+    const sentText = text;
+    let cleared = false;
+    const clearDraft = () => {
+      if (cleared) return;
+      cleared = true;
+      useDesignerChatUi.setState((s) => ((s.drafts[sessionId] ?? '') === sentText ? { drafts: { ...s.drafts, [sessionId]: '' } } : s));
+    };
+    void sendAgentMessage(trimmed, { keepComposerText: true, onAccepted: clearDraft }).then((accepted) => {
+      if (accepted) clearDraft();
+    });
   };
   return (
     <div className="side-chat-composer">
+      {liveAttachments.length > 0 && <AttachStrip ids={liveAttachments} />}
       <div className="side-chat-pill">
         <textarea
           ref={inputRef}
@@ -314,8 +330,8 @@ function defaultChatFloatStyle(): { left?: number; right?: number; bottom: numbe
     if (r.width > 0) {
       if (panelOnLeft) {
         const maxX = window.innerWidth - rightInset - w;
-        const x = Math.min(maxX, r.right + 20);
-        if (x >= leftInset) return { left: Math.round(x), bottom: 12 };
+        const desiredX = r.right + 20;
+        if (desiredX <= maxX && desiredX >= leftInset) return { left: Math.round(desiredX), bottom: 12 };
         return { right: rightInset, bottom: Math.round(window.innerHeight - r.top + 14) };
       }
       const x = r.left - w - 20;

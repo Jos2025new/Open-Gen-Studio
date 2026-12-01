@@ -78,7 +78,7 @@ function Control({ kind, sessionId, doc }: { kind: QuickKind; sessionId: string;
     case 'lineartSize': return <InlineSlider label="Size" unit="px" min={1} max={120} value={lineart.size} onChange={(v) => setLine({ size: v })} />;
     case 'lineartOpacity': return <InlineSlider label="Opacity" unit="%" scale={100} min={0.05} max={1} step={0.01} value={lineart.opacity} onChange={(v) => setLine({ opacity: v })} />;
     case 'lineartColor': return <InlineColor label="Color" value={lineart.color} iconOnly alpha={{ value: lineart.opacity, onChange: (opacity) => setLine({ opacity }) }} token={tokenOf(lineart, 'color')} onChange={(c, t, p) => setLine(tokenPatch('color', c, t, p, 'opacity'))} />;
-    case 'strokeWidth': return <InlineSlider label="Width" unit="px" min={1} max={40} value={shape.strokeWidth} onChange={(v) => setShape({ strokeWidth: v })} />;
+    case 'strokeWidth': return <InlineSlider label="Width" unit="px" min={0} max={40} value={shape.stroke ? shape.strokeWidth : 0} onChange={(v) => setShape(v > 0 ? { strokeWidth: v, ...(shape.stroke ? {} : { stroke: '#000000' }) } : { stroke: null })} />;
     case 'stroke': return <InlineColor label="Stroke" value={shape.stroke ?? '#ffffff'} iconOnly token={tokenOf(shape, 'stroke')} onChange={(c, t, p) => setShape(tokenPatch('stroke', c, t, p))} />;
     case 'fill': return <InlineColor label="Fill" value={shape.fill ?? '#d4f25a'} iconOnly token={tokenOf(shape, 'fill')} onChange={(c, t, p) => setShape(tokenPatch('fill', c, t, p))} />;
     case 'fontSize': return <InlineSlider label="Size" unit="px" min={1} max={500} value={text.fontSize} onChange={(v) => setUi({ text: { ...useStore.getState().ui.text, fontSize: v } })} />;
