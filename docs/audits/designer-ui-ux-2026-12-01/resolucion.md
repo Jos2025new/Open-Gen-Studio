@@ -1,0 +1,34 @@
+# Resolución y verificación — Auditoría UI y UX de Designer (2026-12-01)
+
+Este documento registra la resolución de los 11 hallazgos del [informe consolidado](informe.md) y los hallazgos adicionales del recorrido ciego de usuario sobre `task/right-panel-modular`.
+
+## Resumen de cambios
+
+| # | Hallazgo | Resolución | Archivos principales |
+|---|---|---|---|
+| 1 | Inspector izquierdo tapa barra inferior a 800×600 | `.dock-designer` se centra estrictamente dentro del espacio libre a derecha/izquierda del inspector expandido o riel colapsado, y reserva también el ancho de `Conversation` cuando está acoplado al lado opuesto. | `src/styles/tool-dock.css` |
+| 2 | `Conversation` envía referencias invisibles, borra borrador de `Create` y `Use as prompt` no se refleja | `DesignerChatInput` muestra `<AttachStrip />`, habilita envío con adjuntos, pasa `{ keepComposerText: true }` para no vaciar el borrador de `Create`, y `TextResult` escribe en `setDesignerChatDraft` cuando Designer está en modo `agent`. | `src/components/node/NodeSide.tsx`, `src/engine/agent/conversation.ts`, `src/components/assets/TextResult.tsx` |
+| 3 | Mover la barra a `Left`/`Right` elimina `+ Control center` | `ToolPalette` monta `ComposerOptions` dentro de `.designer-side` con `placement` lateral (`left-start`/`right-start`), preservando *Upload image to the design*, *Attach*, *Library* y *Sessions*. | `src/components/designer/ToolPalette.tsx`, `src/components/composer/ComposerOptions.tsx`, `src/styles/tool-dock.css` |
+| 4 | Barra izquierda e inspector izquierdo compiten + ≤540 px | Reglas simétricas en `.designer-side:not(.is-side-right)` (`calc(var(--layers-w) + 1.125rem)` expandido / `4.125rem` colapsado) y anclaje `position: absolute` en `@media (max-width: 540px)` para que el inspector izquierdo no caiga debajo del lienzo. | `src/styles/tool-dock.css`, `src/styles/right-panel-modular.css` |
+| 5 | Inspector duplica editores y `Effects (FX)` selecciona otra capa | `FxModule` ya no selecciona ni edita otra capa FX cuando la capa activa no es FX. `LayersPanel` pasa `fxOpen`/`transformOpen` a `PropertiesModule`, que delega `FxEditor`/`LayerGeometry` con enlaces clicables (`Focus FX` / `Focus Transform`) fuera del `<fieldset disabled>`. | `src/components/designer/PanelExtraModules.tsx`, `src/components/designer/PropertiesModule.tsx`, `src/components/designer/LayersPanel.tsx` |
+| 6 | `ZoomPill` vuelve a marcar `Fit page` al cambiar de posición | `fitMode` y `fitRefZoom` se persisten por `docId` en un `Map` a nivel de módulo (`docFitState`). | `src/components/designer/ZoomPill.tsx` |
+| 7 | `Fit page` y `Fit width` desbordan con vista rotada | `fitView` y `fitWidthView` calculan escala con `rotatedBounds(doc, rotationDeg)` y origen compensado alrededor del pivote central de `.stage-viewport` (`rotatedOrigin`). | `src/components/designer/fitView.ts`, `src/components/designer/stageState.ts` |
+| 8 | `Show rulers & guides` ambiguo con cámara rotada/reflejada | Con cámara transformada, `NavigatorModule` anuncia que las reglas están ocultas y solo alterna `showGuides`; en vista normal distingue estado parcial (`Show both rulers & guides`). | `src/components/designer/NavigatorModule.tsx` |
+| 9 | `Reset orientation` en menú de zoom cambiaba encuadre | `Reset orientation` en `ZoomPill` despacha únicamente `resetCamera` y conserva el zoom manual, igual que `Navigator`. | `src/components/designer/ZoomPill.tsx` |
+| 10 | Asas del inspector inaccesibles por teclado | `tabIndex={0}`, atributos ARIA (`aria-valuemin`/`max`/`now`/`valuetext`) y manejo de flechas/`Home` añadidos a `.dock-module-resizer` y `.floating-module-resize`. | `src/components/designer/PanelModuleCard.tsx`, `src/styles/right-panel-modular.css` |
+| 11 | `Conversation` borra borrador local aunque el motor rechace el envío | `sendAgentMessage` retorna `Promise<boolean>` e invoca `onAccepted` solo tras registrar el mensaje; `DesignerChatInput` conserva el borrador si es rechazado. | `src/engine/agent/conversation.ts`, `src/components/node/NodeSide.tsx` |
+| Extra | Fondo transparente irreversible, footer de `Layers` cortado, tooltips sobre popups, `Flow` apretado y `Width` engañoso en `Rectangle` | `TransparentSwatch` alterna `null ↔ '#ffffff'` en `CanvasSize` y `DocBackgroundChoice`; `.layer-actions` hace `flex-wrap: wrap`; `.tooltip` se oculta sobre `[aria-expanded="true"]`; sliders de `Brush` fijan ancho sin aplastar `Flow`; `QuickSettings` `strokeWidth` refleja `0 px` sin trazo y activa `#000000` al subir `> 0`. | `src/components/designer/CanvasSize.tsx`, `src/components/designer/DocBackgroundChoice.tsx`, `src/components/designer/QuickSettings.tsx`, `src/styles/designer.css`, `src/styles/right-panel-modular.css`, `src/styles/tool-dock.css` |
+
+## Verificación
+
+- **Checks estáticos y de contratos:** `node scripts/check-all.mjs` (22/22 `PASS`, incluyendo `tsc`, `docs`, `sizes`, `css-units`, `dead-exports`, `map`).
+- **Tests automatizados:** 10 suites existentes (`82/82 PASS`) + nueva suite `tests/designer-audit-fixes.test.ts` (`7/7 PASS`), cubriendo `fitView`/`fitWidthView` rotados a 90° con verificación de pivote, `FxModule`, `ZoomPill`, `NavigatorModule`, redimensionado por teclado, `Conversation` (adjuntos y rechazo de envío) y toggle de fondo transparente.
+- **Auditoría independiente de código:** revisó el diff completo contra los 11 hallazgos; sus 6 observaciones (pivote de rotación en `fitView.ts`, sacar `Focus FX`/`Focus Transform` de `<fieldset disabled>`, reemplazar `MutationObserver` por props desde `LayersPanel`, `aria-valuetext` y tipos estrictos en tests) fueron integradas y re-verificadas.
+- **Verificación visual en sandbox (`http://127.0.0.1:5183/`) + recorrido ciego post-fix:**
+  - Pasada dirigida: `PASS` en 800×600 (inspector izquierdo + barra inferior sin solapamiento, clic en `+ Control center` verificado), 800×600 (barra izquierda + inspector izquierdo), 540×700 (inspector izquierdo superpuesto sin caer debajo del lienzo), 1280×800 (fondo blanco reversible, footer de `Layers` completo, `Effects (FX)` vs `Properties`, `Brush` + `Flow`, tooltips ocultos, `ZoomPill` persistente + `Fit page` rotado + `Reset orientation`).
+  - Pasada ciega post-fix: confirmó flujo fluido de dibujo, zoom, rotación, flotantes y preservación de borrador en `Conversation`; detectó además solapamiento de `Conversation` acoplado/flotante a la derecha con la barra inferior cuando el inspector está a la izquierda, corregido en `src/components/node/NodeSide.tsx` y `src/styles/tool-dock.css`.
+
+### Capturas post-fix
+
+- [Workspace verificado a 1280×800 (fondo blanco, footer Layers, Brush + Flow, Zoom Corner)](capturas/fix-1280x800-workspace-verificado.webp)
+- [Evaluación ciega con inspector izquierdo, vista rotada 15° y Conversation acoplado](capturas/fix-evaluacion-ciega-inspector-izq.webp)
