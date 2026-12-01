@@ -19,10 +19,18 @@ beforeEach(() => {
   useStore.setState({ ui: { ...st.ui, workspace: 'designer', designerDock: 'tools' }, composer: { ...st.composer, attachments: [] } });
 });
 describe('attachments from the Designer tools dock', () => {
-  it('reveals the prompt and its successfully attached references', async () => {
-    await attachFiles([new File(['image'], 'reference.png', { type: 'image/png' })]);
-    expect(useStore.getState().composer.attachments).toHaveLength(1);
-    expect(useStore.getState().ui.designerDock).toBe('prompt');
+  it('reveals Create/Conversation for attached references without moving the tools dock', async () => {
+    const opened: string[] = [];
+    const onCorner = (e: Event) => opened.push((e as CustomEvent<string>).detail);
+    window.addEventListener('ogs:designer-corner', onCorner);
+    try {
+      await attachFiles([new File(['image'], 'reference.png', { type: 'image/png' })]);
+      expect(useStore.getState().composer.attachments).toHaveLength(1);
+      expect(useStore.getState().ui.designerDock).toBe('tools');
+      expect(opened).toEqual([useStore.getState().composer.mode === 'agent' ? 'chat' : 'create']);
+    } finally {
+      window.removeEventListener('ogs:designer-corner', onCorner);
+    }
   });
   it('keeps the tools when no file is selected or accepted', async () => {
     await attachFiles([]);

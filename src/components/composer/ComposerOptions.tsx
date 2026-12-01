@@ -33,7 +33,9 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset }: { label: st
     });
     return () => cancelAnimationFrame(frame);
   }, [pop.open]);
-  const promptDock = () => { if (workspace === 'designer') setUi({ designerDock: 'prompt' }); };
+  const openDesignerCorner = (view: 'chat' | 'create') => {
+    if (workspace === 'designer') window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: view }));
+  };
   const pick = (fn: () => void) => () => { pop.close(); fn(); };
   const canvasName = workspace === 'designer' ? 'the design' : workspace === 'node' ? 'the node canvas' : '';
   const toolsShown = workspace === 'designer' && dockPref === 'tools';
@@ -54,7 +56,7 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset }: { label: st
     if (section === 'tools') return ALL_TOOLS.map((t) => <Row key={t.id} icon={<t.icon size={17} />} label={t.label} onClick={pick(() => openTool(t))} />);
     return MODES.filter((m) => m.id !== 'agent').map((m) => {
       const off = workspace === 'designer' && (m.id === 'video' || m.id === 'audio' || m.id === 'model3d');
-      return <Row key={m.id} icon={<m.icon size={17} />} label={m.label} active={m.id === mode} disabled={off} tip={off ? 'Designer layers hold images, text and shapes' : undefined} right={m.id === mode ? <Check size={14} className="menu-right" /> : null} onClick={pick(() => { setComposer({ mode: m.id }); promptDock(); })} />;
+      return <Row key={m.id} icon={<m.icon size={17} />} label={m.label} active={m.id === mode} disabled={off} tip={off ? 'Designer layers hold images, text and shapes' : undefined} right={m.id === mode ? <Check size={14} className="menu-right" /> : null} onClick={pick(() => { setComposer({ mode: m.id }); openDesignerCorner('create'); })} />;
     });
   };
   return <>
@@ -67,7 +69,7 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset }: { label: st
           {SECTIONS.map((s) => <button key={s.id} type="button" className={s.id === section ? 'is-current' : ''} aria-current={s.id === section ? 'true' : undefined} onMouseEnter={() => setSection(s.id)} onFocus={() => setSection(s.id)} onClick={() => setSection(s.id)}>
             <span>{s.label}</span>{s.id === section ? <ChevronRight size={14} /> : null}
           </button>)}
-          <button type="button" className={`control-center-agent ${mode === 'agent' ? 'is-on' : ''}`} aria-pressed={mode === 'agent'} onClick={pick(() => { setComposer({ mode: 'agent' }); promptDock(); })}>
+          <button type="button" className={`control-center-agent ${mode === 'agent' ? 'is-on' : ''}`} aria-pressed={mode === 'agent'} onClick={pick(() => { setComposer({ mode: 'agent' }); openDesignerCorner('chat'); })}>
             <Bot size={15} /><span>Agent</span>{mode === 'agent' ? <Check size={14} /> : null}
           </button>
         </nav>

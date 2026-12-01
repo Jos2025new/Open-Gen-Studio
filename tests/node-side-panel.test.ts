@@ -133,10 +133,10 @@ it('the Designer side toolbox opens the same panel: Create offers only Image (wi
   expect(host.querySelector('.tools .canvas-nav-badge')?.textContent).toBe('1');
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Create"]')?.click());
   expect([...host.querySelectorAll<HTMLButtonElement>('.designer-corner .side-kind')].map((b) => `${b.textContent?.trim()}${b.disabled ? ' off' : ''}`)).toEqual(['Image', 'Video off', 'Audio off', '3D off']);
-  expect(host.querySelector('.designer-corner .side-prompt')).toBeNull();
+  expect(host.querySelector('.designer-corner .side-prompt')).not.toBeNull();
   act(() => host.querySelector<HTMLElement>('.designer-corner .side-kind')?.click());
-  expect(useStore.getState().ui.designerDock).toBe('prompt');
-  expect(host.querySelector('.designer-corner')).toBeNull();
+  expect(useStore.getState().ui.designerDock).not.toBe('prompt');
+  expect(host.querySelector('.designer-corner')).not.toBeNull();
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Conversation"]')?.click());
   expect(document.querySelector('.designer-corner .feed-mock')).not.toBeNull();
   act(() => root.unmount());

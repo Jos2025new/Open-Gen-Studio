@@ -21,7 +21,7 @@ import { SendDirect } from './SendDirect';
 import { ComposerStrip } from './ComposerStrip';
 import { ThreadPeek } from './ThreadPeek';
 import { ComposerOptions } from './ComposerOptions';
-import { DockSlot, readDesignerToolbarPlace, useDesignerToolbarPlace } from '../designer/ToolPalette';
+import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
 import { ScrollRail } from './ScrollRail';
 import { AgentSend } from './AgentSend';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
@@ -251,11 +251,8 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
     lastFocusTick.current = focusTick;
     const st = useStore.getState();
     if (st.ui.workspace === 'designer') {
-      if (readDesignerToolbarPlace() !== 'bottom') {
-        window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: st.composer.mode === 'agent' ? 'chat' : 'create' }));
-        return;
-      }
-      setUi({ designerDock: 'prompt' });
+      window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: st.composer.mode === 'agent' ? 'chat' : 'create' }));
+      return;
     }
     requestAnimationFrame(() => taRef.current?.focus());
   }, [focusTick]);

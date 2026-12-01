@@ -9,7 +9,7 @@ import { sendAgentMessage, stopAgent } from '../../engine/agent/runtime';
 import { recipientOf } from '../../engine/agent/recipient';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
-import { setComposer, setUi, useStore } from '../../store/store';
+import { setComposer, useStore } from '../../store/store';
 import { FeedList, NoticeView } from '../chat/FeedList';
 import { IconButton } from '../ui/primitives';
 import { ResultSummary } from './ResultSummary';
@@ -78,8 +78,8 @@ export function CornerButtons({ sessionId, space = 'node' }: { sessionId: string
   );
 }
 
-/** Create: the composer's direct controls, stacked (in Designer with bottom bar, only the kinds, which open the prompt box; with side toolbar, the full form inline). */
-function CreateForm({ designer = false, inline = false }: { designer?: boolean; inline?: boolean }) {
+/** Create: the composer's direct controls, stacked inline so opening Create never swaps or moves the Designer toolbox. */
+function CreateForm({ designer = false }: { designer?: boolean }) {
   const mode = useStore((s) => s.composer.mode);
   const text = useStore((s) => s.composer.text);
   const attachments = useStore((s) => s.composer.attachments);
@@ -89,10 +89,7 @@ function CreateForm({ designer = false, inline = false }: { designer?: boolean; 
   }, [mode]);
   const pickKind = (id: typeof mode) => {
     setComposer({ mode: id });
-    // In the Designer with bottom bar, the kind's settings and prompt live in the prompt box, as in Studio.
-    if (designer && !inline) { setUi({ designerDock: 'prompt' }); useCorner.setState({ open: false }); }
   };
-  const showFull = !designer || inline;
   return (
     <div className="side-create">
       <div className="side-kinds" role="radiogroup" aria-label="Kind">
@@ -104,7 +101,6 @@ function CreateForm({ designer = false, inline = false }: { designer?: boolean; 
           </button>;
         })}
       </div>
-      {!showFull ? null : <>
       <div className="side-row"><ModelChip kind={kind} />{designer && kind === 'image' ? <DesignerTargetChip /> : null}</div>
       <textarea className="side-prompt" rows={5} value={text} placeholder="Describe what you want to create…" aria-label="Prompt" onChange={(e) => setComposer({ text: e.target.value })} />
       <AttachStrip ids={attachments} />
@@ -113,7 +109,6 @@ function CreateForm({ designer = false, inline = false }: { designer?: boolean; 
       </button>
       <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
       <div className="side-generate"><SendDirect kind={kind} /></div>
-      </>}
     </div>
   );
 }
@@ -253,7 +248,7 @@ function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: FrameBo
       {shown ? (
         <ResultSummary generation={shown.generation} asset={shown.asset} />
       ) : view === 'create' ? (
-        <CreateForm designer={space === 'designer'} inline={space === 'designer' && toolbarPlace !== 'bottom'} />
+        <CreateForm designer={space === 'designer'} />
       ) : talked || hasConversation ? (
         <FeedList sessionId={sessionId} compact />
       ) : notices.length ? (

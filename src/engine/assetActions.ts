@@ -201,6 +201,8 @@ export async function attachFiles(all: File[]): Promise<void> {
   const inputs = ids.filter((id) => !models.includes(id));
   if (inputs.length) {
     setComposer((c) => ({ attachments: [...c.attachments, ...inputs] }));
-    if (get().ui.workspace === 'designer') setUi({ designerDock: 'prompt' });
+    if (get().ui.workspace === 'designer' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: get().composer.mode === 'agent' ? 'chat' : 'create' }));
+    }
   }
 }

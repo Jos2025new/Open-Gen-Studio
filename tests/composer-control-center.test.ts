@@ -34,15 +34,27 @@ describe('the "+" control center', () => {
     act(() => { byText('.control-center-nav button', 'Create').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
     expect(labels('.control-center-pane button')).toEqual(['Image', 'Video', 'Audio', '3D']);
   });
-  it('Create and Agent change the mode; in Designer they bring the prompt back, and Designer returns to the tools', () => {
+  it('Create and Agent change the mode; in Designer they open Conversation/Create without moving the toolbox off the bottom dock', () => {
     act(() => setUi({ workspace: 'designer', designerDock: 'tools' }));
-    openCenter();
-    act(() => byText('.control-center-nav button', 'Agent').click());
-    expect(useStore.getState().composer.mode).toBe('agent');
-    expect(useStore.getState().ui.designerDock).toBe('prompt');
-    act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
-    act(() => byText('.control-center-spaces button', 'Designer').click());
-    expect(useStore.getState().ui.designerDock).toBe('tools');
+    const opened: string[] = [];
+    const onCorner = (e: Event) => opened.push((e as CustomEvent<string>).detail);
+    window.addEventListener('ogs:designer-corner', onCorner);
+    try {
+      openCenter();
+      act(() => byText('.control-center-nav button', 'Agent').click());
+      expect(useStore.getState().composer.mode).toBe('agent');
+      expect(useStore.getState().ui.designerDock).toBe('tools');
+      expect(opened).toEqual(['chat']);
+
+      act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
+      act(() => { byText('.control-center-nav button', 'Create').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+      act(() => byText('.control-center-pane button', 'Image').click());
+      expect(useStore.getState().composer.mode).toBe('image');
+      expect(useStore.getState().ui.designerDock).toBe('tools');
+      expect(opened).toEqual(['chat', 'create']);
+    } finally {
+      window.removeEventListener('ogs:designer-corner', onCorner);
+    }
   });
   it('a space button changes the workspace', () => {
     act(() => setUi({ workspace: 'chat' }));
