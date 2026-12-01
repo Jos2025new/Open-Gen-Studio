@@ -24,13 +24,14 @@ it('a pinned panel leaves its margin on both sides, keeping the center', () => {
   expect(v.x).toBeCloseTo(260 + 12 + 24);
 });
 
-it('the prompt box is centered on that same line, narrowing to clear the panel', () => {
+it('the prompt box is centered in the free space beside the panel, narrowing to clear it on either side', () => {
   const css = readFileSync('src/styles/tool-dock.css', 'utf8');
-  expect(css).toMatch(/\.ws-designer \.dock-designer \{ left: 50%; transform: translateX\(-50%\);/);
+  expect(css).toMatch(/\.ws-designer \.dock-designer \{\s*left: calc\(\(100% - var\(--layers-w, 0px\) - 0\.375rem\) \/ 2\);\s*transform: translateX\(-50%\);/);
+  expect(css).toMatch(/\.ws-designer:has\(\.layers-panel\.modular-panel\.panel-side-left:not\(\.is-peek\)\) \.dock-designer \{\s*left: calc\(\(100% \+ var\(--layers-w, 0px\) \+ 0\.375rem\) \/ 2\);/);
   // A peeking panel floats over: only a pinned panel sets the width the box centers against.
   expect(readFileSync('src/components/designer/LayersPanel.tsx', 'utf8')).toContain("root.setProperty('--layers-w', collapsed ? '0px' : `${width}px`);");
-  // The toolbox bar is as wide as the prompt box in the other spaces, centered on the same line.
-  expect(css).toContain('.ws-designer .dock-designer:has(.composer-tools-bar) { width: min(50rem, calc(100% - 2 * var(--layers-w, 0px) - 3rem)); }');
+  // The toolbox bar is constrained to the free width beside the panel.
+  expect(css).toMatch(/\.ws-designer \.dock-designer:has\(\.composer-tools-bar\) \{\s*max-width: calc\(100% - var\(--layers-w, 0px\) - 2rem\);/);
   expect(css).toContain('.composer-dock:has(.composer-tools-bar) { width: min(50rem, calc(100% - 3rem)); }');
   // The toolbox bar is as wide as its contents, centred in the dock (no empty stretch between its groups).
   expect(css).toContain('.composer-dock .composer:has(.composer-tools-bar) { width: max-content; max-width: 100%; margin-inline: auto; }');
