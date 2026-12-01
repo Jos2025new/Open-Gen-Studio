@@ -1,0 +1,224 @@
+import { useMemo, useRef } from 'react';
+import { Camera, ImagePlus, Upload, X } from '../ui/icons';
+import { uploadFiles } from '../../engine/actions';
+import { supportsLastFrame } from '../../engine/officialLimits';
+import { PICTURE_ACCEPT } from '../../lib/imports';
+import { setComposer, toast, useStore } from '../../store/store';
+import { AssetMedia } from '../ui/AssetMedia';
+import { Popover, usePopover } from '../ui/Popover';
+import { isListed } from '../shell/navModel';
+import { applyCameraMove, CAMERA_MOVES, detectCameraMove } from './videoDirector';
+
+function FrameSlot({
+  label,
+  assetId,
+  disabled,
+  disabledTip,
+  recentIds,
+  onPick,
+  onClear,
+}: {
+  label: string;
+  assetId: string | undefined;
+  disabled?: boolean;
+  disabledTip?: string;
+  recentIds: string[];
+  onPick: (id: string) => void;
+  onClear: () => void;
+}) {
+  const pop = usePopover();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const assets = useStore((s) => s.assets);
+
+  const onUpload = async (files: FileList | null) => {
+    const imgs = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!imgs.length) {
+      toast('Choose an image file.', 'error');
+      return;
+    }
+    const ids = await uploadFiles([imgs[0]]);
+    const picked = ids.find((id) => useStore.getState().assets[id]?.kind === 'image');
+    if (picked) onPick(picked);
+  };
+
+  return (
+    <div className={`vd-slot ${assetId ? 'has-asset' : ''} ${disabled ? 'is-disabled' : ''}`}>
+      <button
+        ref={pop.ref}
+        type="button"
+        className="vd-slot-btn"
+        disabled={disabled}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={pop.open}
+        data-tip={disabled ? disabledTip : assetId ? `Change ${label}` : `Pick ${label}`}
+        title={disabled ? disabledTip : label}
+        onClick={() => { if (!disabled) pop.toggle(); }}
+      >
+        {assetId && assets[assetId] ? (
+          <span className="vd-slot-thumb">
+            <AssetMedia assetId={assetId} hoverPlay={false} autoPlay={false} draggable={false} />
+          </span>
+        ) : (
+          <span className="vd-slot-empty">
+            <ImagePlus size={14} />
+          </span>
+        )}
+        <span className="vd-slot-meta">
+          <span className="vd-slot-label">{label}</span>
+          <span className="vd-slot-sub">{disabled ? 'Not supported' : assetId ? (assets[assetId]?.name || 'Selected') : 'Optional'}</span>
+        </span>
+      </button>
+      {assetId && !disabled ? (
+        <button type="button" className="vd-slot-clear" aria-label={`Clear ${label}`} onClick={onClear}>
+          <X size={12} />
+        </button>
+      ) : null}
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        accept={PICTURE_ACCEPT}
+        onChange={(e) => {
+          void onUpload(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} label={`Pick ${label}`}>
+        <div className="vd-pick">
+          {recentIds.length ? (
+            <div className="vd-pick-grid">
+              {recentIds.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`vd-pick-tile ${id === assetId ? 'is-selected' : ''}`}
+                  aria-label={assets[id]?.name || `Use image as ${label}`}
+                  onClick={() => {
+                    onPick(id);
+                    pop.close();
+                  }}
+                >
+                  <AssetMedia assetId={id} hoverPlay={false} autoPlay={false} draggable={false} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="vd-pick-empty">No images in session or Library yet.</p>
+          )}
+          <button
+            type="button"
+            className="vd-upload-btn"
+            onClick={() => {
+              pop.close();
+              fileRef.current?.click();
+            }}
+          >
+            <Upload size={13} />
+            Upload image
+          </button>
+        </div>
+      </Popover>
+    </div>
+  );
+}
+
+/**
+ * Higgsfield-style visual direction bar for Video mode:
+ * explicit First/Last frame slots + reversible Camera move preset chips.
+ */
+export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
+  const text = useStore((s) => s.composer.text);
+  const attachments = useStore((s) => s.composer.attachments);
+  const lastFrameId = useStore((s) => s.composer.videoLastFrame ?? undefined);
+  const modelRef = useStore((s) => s.composer.video.modelRef);
+  const model = useStore((s) => s.catalog.models[modelRef]);
+  const schema = useStore((s) => s.catalog.schemas[modelRef]);
+  const assets = useStore((s) => s.assets);
+  const library = useStore((s) => s.library);
+
+  const imageAttachments = attachments.filter((id) => assets[id]?.kind === 'image');
+  const firstFrameId = imageAttachments[0];
+  const canLastFrame = supportsLastFrame(schema, model);
+  const activeMove = detectCameraMove(text);
+
+  const recentIds = useMemo(() => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const add = (id: string | undefined) => {
+      if (!id || seen.has(id) || assets[id]?.kind !== 'image') return;
+      seen.add(id);
+      out.push(id);
+    };
+    for (const s of Object.values(library)) {
+      add(s.frontalAssetId);
+      for (const id of s.refAssetIds ?? []) add(id);
+    }
+    const sorted = Object.values(assets)
+      .filter((a) => a.kind === 'image' && isListed(a))
+      .sort((a, b) => b.createdAt - a.createdAt);
+    for (const a of sorted) add(a.id);
+    return out.slice(0, 12);
+  }, [assets, library]);
+
+  const setFirstFrame = (id: string) => {
+    setComposer((c) => {
+      const rest = c.attachments.filter((a) => a !== id && a !== firstFrameId);
+      return { attachments: [id, ...rest] };
+    });
+  };
+  const clearFirstFrame = () => {
+    if (!firstFrameId) return;
+    setComposer((c) => ({ attachments: c.attachments.filter((a) => a !== firstFrameId) }));
+  };
+  const setLastFrame = (id: string) => setComposer({ videoLastFrame: id });
+  const clearLastFrame = () => setComposer({ videoLastFrame: null });
+
+  const disabledTip = `${model?.name ?? 'This model'} does not support a Last frame slot`;
+
+  return (
+    <section className={`vd-bar ${compact ? 'is-compact' : ''}`} aria-label="Video direction">
+      <div className="vd-frames" role="group" aria-label="Keyframes">
+        <FrameSlot
+          label="First frame"
+          assetId={firstFrameId}
+          recentIds={recentIds}
+          onPick={setFirstFrame}
+          onClear={clearFirstFrame}
+        />
+        <FrameSlot
+          label="Last frame"
+          assetId={canLastFrame && lastFrameId && assets[lastFrameId] ? lastFrameId : undefined}
+          disabled={!canLastFrame}
+          disabledTip={disabledTip}
+          recentIds={recentIds}
+          onPick={setLastFrame}
+          onClear={clearLastFrame}
+        />
+      </div>
+      <div className="vd-camera" role="group" aria-label="Camera move">
+        <span className="vd-camera-head">
+          <Camera size={12} />
+          <span>Camera move</span>
+        </span>
+        <div className="vd-camera-chips">
+          {CAMERA_MOVES.map((m) => {
+            const on = activeMove === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                className={`vd-chip ${on ? 'is-active' : ''}`}
+                aria-pressed={on}
+                data-tip={m.directive}
+                onClick={() => setComposer({ text: applyCameraMove(useStore.getState().composer.text, m.id) })}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}

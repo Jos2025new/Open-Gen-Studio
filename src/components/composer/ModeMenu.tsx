@@ -8,7 +8,7 @@ export const MODES: Array<{ id: ComposerMode; label: string; icon: LucideIcon; d
   { id: 'agent', label: 'Agent', icon: Bot, desc: 'Plans and runs multi-step work, with skills and workflows' },
   { id: 'image', label: 'Image', icon: Image, desc: 'Generate images directly with a chosen model' },
   { id: 'video', label: 'Video', icon: Film, desc: 'Generate video directly with a chosen model' },
-  { id: 'audio', label: 'Audio', icon: Music, desc: 'Music and song lyrics with a chosen model' },
+  { id: 'audio', label: 'Audio', icon: Music, desc: 'Voice, music, SFX and lyrics with a chosen model' },
   { id: 'model3d', label: '3D', icon: Box, desc: 'Generate GLB models from text or reference images' },
 ];
 

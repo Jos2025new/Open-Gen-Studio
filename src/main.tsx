@@ -38,6 +38,7 @@ import './styles/right-panel-modular.css';
 import './styles/sidebar-nav.css';
 import './styles/home.css';
 import './styles/space.css';
+import './styles/media-quick.css';
 import './styles/save-guard.css';
 import './styles/writer-lock.css';
 import './styles/studio.css';

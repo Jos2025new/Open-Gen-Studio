@@ -33,14 +33,14 @@ async function click(label: string) {
   await act(async () => button!.click());
 }
 it('shows exactly five categories in the requested order', () => {
-  expect([...host.querySelectorAll('.agent-model-role')].map(el => el.textContent)).toEqual(['Director', 'Image', 'Video', 'Music', '3D']);
+  expect([...host.querySelectorAll('.agent-model-role')].map(el => el.textContent)).toEqual(['Director', 'Image', 'Video', 'Audio', '3D']);
 });
 it('does not discard saved choices simply by opening Models', () => {
   expect(useStore.getState().composer.videoRoutes).toEqual({ image: 'old::video' });
   expect(useStore.getState().settings.ops.edit).toBe('old::image');
   expect(picks.reset).not.toHaveBeenCalled();
 });
-it.each([['Image', 'image'], ['Video', 'video'], ['Music', 'audio'], ['3D', 'model3d']])('%s uses automatic variants and selects its media kind', async (label, kind) => {
+it.each([['Image', 'image'], ['Video', 'video'], ['Audio', 'audio'], ['3D', 'model3d']])('%s uses automatic variants and selects its media kind', async (label, kind) => {
   await click(label);
   expect(host.querySelector('[data-kind]')?.getAttribute('data-auto-variants')).toBe('true');
   await click('Pick model');

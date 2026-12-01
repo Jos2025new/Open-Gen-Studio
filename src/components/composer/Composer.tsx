@@ -18,6 +18,7 @@ import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Chip } from '../ui/primitives';
 import { SendDirect } from './SendDirect';
+import { VideoDirectorBar } from './VideoDirectorBar';
 import { ComposerStrip } from './ComposerStrip';
 import { ThreadPeek } from './ThreadPeek';
 import { ComposerOptions } from './ComposerOptions';
@@ -480,6 +481,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
           <ScrollRail className="composer-tools-rail" backLabel="Previous tools" onLabel="More tools"><DockSlot at="bar" /></ScrollRail><span className="tool-dock-eye-slot" />
         </div></> : <>
         <AttachStrip ids={mode === 'agent' ? attachments.filter((id) => assets[id] || fontById(id)) : liveAttachments} />
+        {mode === 'video' ? <VideoDirectorBar compact /> : null}
         <div className="composer-prompt-row is-compact">
           <ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />
           <textarea

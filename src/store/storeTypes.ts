@@ -59,6 +59,8 @@ export interface ComposerState {
   times?: Record<string, number>;
   /** Trim [start, end] per attached video (clip models). */
   trims?: Record<string, [number, number]>;
+  /** Explicit end/last frame asset id for direct video generation when supported by the model. */
+  videoLastFrame?: string | null;
   editing: { generationId: string } | null;
   designerTarget: 'new' | 'replace';
 }

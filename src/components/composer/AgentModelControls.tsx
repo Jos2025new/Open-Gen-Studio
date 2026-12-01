@@ -15,7 +15,7 @@ import { ModelList } from './ModelList';
 import { setSessionModelAsDefault } from '../../engine/agent/sessionModel';
 
 type PickerId = 'director' | MediaKind;
-const label: Record<PickerId, string> = { director: 'Director', image: 'Image', video: 'Video', audio: 'Music', model3d: '3D' };
+const label: Record<PickerId, string> = { director: 'Director', image: 'Image', video: 'Video', audio: 'Audio', model3d: '3D' };
 
 function modelName(ref: string | null | undefined): string {
   if (!ref) return 'No connected model';
