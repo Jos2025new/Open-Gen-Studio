@@ -221,3 +221,31 @@
     display: none;
   }
 }
+
+@media (max-width: 40rem) {
+  .designer-persona-bar {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.1875rem;
+    margin-left: 0.125rem;
+  }
+  .designer-persona-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .persona-seg,
+  .persona-photo-actions {
+    flex: 0 0 auto;
+  }
+  .persona-seg-btn {
+    height: 1.5rem;
+    padding: 0 0.4375rem;
+    font-size: var(--fs-xs);
+  }
+  .persona-pill-btn {
+    height: 1.5rem;
+    padding: 0 0.4375rem;
+  }
+}

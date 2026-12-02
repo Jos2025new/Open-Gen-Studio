@@ -71,6 +71,14 @@ export function CropOverlay({
     setRect({ x: 0, y: 0, width: doc.width, height: doc.height });
   }, [doc.id, doc.width, doc.height]);
 
+  // Reframe the canvas on crop activation so right-edge handles stay clear of the right inspector.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('ogs:designer-fit'));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [doc.id]);
+
   const cancel = useCallback(() => {
     setUi({ designerCropActive: false });
   }, []);

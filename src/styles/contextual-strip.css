@@ -22,7 +22,7 @@
 .contextual-action-strip.is-pinned { border-color: var(--accent-line); }
 .contextual-action-strip > * { flex: none; }
 .contextual-action-strip .opt { height: 1.875rem; border-radius: var(--r-full); }
-.contextual-action-strip .opt-slider { min-width: 6.25rem; }
+.contextual-action-strip .opt-slider { min-width: 7.5rem; }
 .contextual-action-strip .ctx-act-primary { background: var(--active-bg); color: var(--active-text); font-weight: 550; }
 .contextual-action-strip .ctx-strip-sep { width: 1px; height: 1.125rem; background: var(--panel-line); margin: 0 0.125rem; }
 .contextual-action-strip .ctx-strip-pin { width: 1.875rem; padding: 0; justify-content: center; }

@@ -184,8 +184,8 @@
     min-height: 0;
     min-width: 0;
   }
-  .designer .dock-designer {
-    bottom: 3.625rem;
+  .ws-designer .dock-designer {
+    bottom: 3.75rem;
     max-width: calc(100vw - 1rem);
   }
 }
@@ -244,6 +244,7 @@
   }
 
   .workspace.ws-chat.has-studio-board {
+    --studio-w: 0rem !important;
     padding-right: 0;
     padding-top: 2.75rem;
   }
@@ -261,14 +262,19 @@
     width: 100%;
   }
 
-  .workspace.ws-chat.has-studio-board.studio-mobile-chat .composer-dock {
+  .workspace.ws-chat.has-studio-board.studio-mobile-chat .composer-dock,
+  .workspace.ws-chat.has-studio-board.studio-mobile-chat:has(.chat-empty) .composer-dock {
     left: 50%;
+    right: auto;
+    transform: translateX(-50%);
     width: calc(100% - 1.25rem);
+    max-width: calc(100% - 1.25rem);
   }
 
   .workspace.ws-chat.has-studio-board.studio-mobile-board > .chat,
-  .workspace.ws-chat.has-studio-board.studio-mobile-board > .composer-dock {
-    display: none;
+  .workspace.ws-chat.has-studio-board.studio-mobile-board > .composer-dock,
+  .workspace.ws-chat.has-studio-board.studio-mobile-board .composer-dock {
+    display: none !important;
   }
 
   .workspace.ws-chat.has-studio-board.studio-mobile-board > .studio-board {
@@ -355,7 +361,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  width: 7.75rem;
+  width: 10rem;
   padding: var(--sp-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-m);
@@ -425,6 +431,12 @@
 
 .tqr-hand-btn {
   width: 100%;
+}
+
+.tqr-icon-btn {
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
 }
 
 .tqr-label {

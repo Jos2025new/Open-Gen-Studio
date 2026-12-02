@@ -81,10 +81,12 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
       });
     };
     window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
     window.addEventListener(PANEL_LAYOUT_SYNC_EVENT, onLayoutSync);
     window.addEventListener('ogs:thumb-rail-toggle', onToggleRail);
     return () => {
       window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       window.removeEventListener(PANEL_LAYOUT_SYNC_EVENT, onLayoutSync);
       window.removeEventListener('ogs:thumb-rail-toggle', onToggleRail);
     };
@@ -157,26 +159,26 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
       <div className="tqr-actions">
         <button
           type="button"
-          className="tqr-btn"
+          className="tqr-btn tqr-icon-btn"
           aria-label="Undo"
+          data-tip="Undo"
           disabled={!undoReady}
           data-tqr-action="undo"
           onClick={onUndo}
         >
-          <Undo2 size={16} />
-          <span className="tqr-label">Undo</span>
+          <Undo2 size={16} aria-hidden="true" />
         </button>
 
         <button
           type="button"
-          className={`tqr-btn${isEraser ? ' is-active' : ''}`}
+          className={`tqr-btn tqr-icon-btn${isEraser ? ' is-active' : ''}`}
           aria-label="Eraser"
+          data-tip="Eraser (E)"
           aria-pressed={isEraser}
           data-tqr-action="eraser"
           onClick={toggleEraser}
         >
-          <Eraser size={16} />
-          <span className="tqr-label">Eraser</span>
+          <Eraser size={16} aria-hidden="true" />
         </button>
       </div>
     </aside>
