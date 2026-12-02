@@ -45,6 +45,7 @@ export function SendDirect({ kind, onLaunch, compact = false }: { kind: MediaKin
         aria-label={`Generate · ${costLabel(check.estimate, { short: true })}`}
         onClick={onClick}
         aria-disabled={!check.ok}
+        data-blocked={!check.ok ? 'true' : undefined}
         data-tip={check.ok ? (unknown ? 'Price not published: you will confirm first' : check.overLimit ? 'Over your spending limit: you will confirm first' : 'Generate (Enter)') : check.reason}
       >
         {compact ? <ArrowUp size={16} strokeWidth={2.2} /> : <><Zap size={14} strokeWidth={2} /><span>Generate</span><span className="send-cost num">{costLabel(check.estimate, { short: true })}</span></>}

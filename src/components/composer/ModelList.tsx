@@ -18,7 +18,7 @@ export function priceHint(m: ModelSummary): string {
   if (m.provider === 'local') return 'Free';
   const sku = m.price?.skus[0];
   if (!sku) return '';
-  const per = sku.unit === 'second' ? '/s' : sku.unit === 'megapixel' ? '/MP' : m.kind === 'image' ? '/img' : m.kind === 'audio' ? (m.textOutput ? '/text' : '/song') : m.kind === 'model3d' ? '/model' : '/clip';
+  const per = sku.unit === 'second' ? '/s' : sku.unit === 'megapixel' ? '/MP' : sku.unit === 'kchar' ? '/1k ch' : m.kind === 'image' ? '/img' : m.kind === 'audio' ? (m.textOutput ? '/text' : '/song') : m.kind === 'model3d' ? '/model' : '/clip';
   // ≥ a floor (the price varies or the cheapest tier is shown); ≈ an estimate; nothing prefixed means the listed price is exact.
   const mark = m.price?.lowerBound ? '≥ ' : m.price?.approximate ? '≈ ' : '';
   return `${mark}${formatUsd(sku.usd)}${per}`;
@@ -48,6 +48,11 @@ function badges(m: ModelSummary): string[] {
   if (m.kind === 'model3d') out.push(m.acceptsText && m.acceptsImage ? 'Text/Image' : m.acceptsImage ? 'Image in' : 'Text');
   if (m.kind === 'video' && m.needsVideo) out.push('Video in');
   else if (m.kind === 'video' && m.acceptsImage) out.push(m.acceptsText ? 'I2V' : 'I2V only');
+  if (m.kind === 'audio') {
+    if (m.tags.includes('speech')) out.push('Voice');
+    else if (m.tags.includes('sound effects')) out.push('SFX');
+    else if (!m.textOutput) out.push('Music');
+  }
   if (m.textOutput) out.push('Text out');
   return out;
 }

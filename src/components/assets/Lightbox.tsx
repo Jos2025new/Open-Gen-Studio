@@ -9,6 +9,7 @@ import { AssetMedia } from '../ui/AssetMedia';
 import { Button, IconButton } from '../ui/primitives';
 import { AssetActions, AttachButton, DownloadButton, FavoriteButton, SendToMenu } from './AssetActions';
 import { GenerationInfo } from './GenerationInfo';
+import { QuickMediaTrim } from './QuickMediaTrim';
 import { Viewer3DControls, Viewer3DDock } from './Viewer3DControls';
 
 function VersionThumb({ assetId }: { assetId: string }) {
@@ -165,6 +166,7 @@ export function Lightbox() {
         {/* Operations under the picture, as a floating bar. */}
         <div className="lb-dock">
           {asset.kind === 'model3d' ? <Viewer3DDock /> : null}
+          {asset.kind === 'audio' || asset.kind === 'video' ? <QuickMediaTrim assetId={assetId} /> : null}
           <AssetActions assetId={assetId} parentId={generation?.id} />
         </div>
       </div>

@@ -10,12 +10,13 @@ import type { ComposerMode, MediaKind } from '../../engine/types';
 import { MODES } from '../composer/ModeMenu';
 import { MediaControls, ModelChip } from '../composer/MediaControls';
 import { AttachStrip, SendDirect } from '../composer/Composer';
+import { VideoDirectorBar } from '../composer/VideoDirectorBar';
 import { SpaceHead } from './SpaceFrame';
 
 const PLACEHOLDER: Record<MediaKind, string> = {
   image: 'Describe the image…',
   video: 'Describe the shot and the motion…',
-  audio: 'Describe the music: genre, mood, tempo, instruments, voice…',
+  audio: 'Describe the audio: voice, music, sound effects, mood, tempo…',
   model3d: 'Describe the object, material and shape…',
 };
 const CREATE_MODES = MODES.filter((m): m is (typeof MODES)[number] & { id: MediaKind } => m.id !== 'agent');
@@ -67,6 +68,7 @@ export function SpacePanel() {
           }} />
       </div>
       <div className="space-controls" aria-label="Model" data-pop-bound><ModelChip kind={mode} fitSpace /></div>
+      {mode === 'video' ? <VideoDirectorBar /> : null}
       <div className="space-card">
         <span className="space-card-label">References</span>
         <AttachStrip ids={live} />

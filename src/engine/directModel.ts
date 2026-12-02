@@ -35,6 +35,9 @@ export function buildDirectSpec(kind: MediaKind, sessionId: string, estimate?: E
   const audioAttachments = st.composer.attachments.filter((id) => st.assets[id]?.kind === 'audio');
   const slots = st.catalog.schemas[modelRef]?.slots ?? {};
   const routed = routeVideoInputs(slots, attachments, videoAttachments);
+  const rawLastFrame = st.composer.videoLastFrame && st.assets[st.composer.videoLastFrame]?.kind === 'image' ? st.composer.videoLastFrame : undefined;
+  const lastFrame = kind === 'video' && rawLastFrame && slots.lastFrame ? rawLastFrame : undefined;
+  const keyframeTail = kind === 'video' && rawLastFrame && !slots.lastFrame && slots.keyframes && !routed.images.includes(rawLastFrame) ? [rawLastFrame] : [];
   const parentId = st.composer.editing?.generationId;
   return {
     sessionId,
@@ -49,7 +52,7 @@ export function buildDirectSpec(kind: MediaKind, sessionId: string, estimate?: E
           ? { refs: audioAttachments }
           : kind === 'model3d'
             ? { refs: attachments }
-            : { refs: [...routed.images, ...routed.videos, ...audioAttachments], firstFrame: routed.firstFrame }),
+            : { refs: [...routed.images, ...keyframeTail, ...routed.videos, ...audioAttachments], firstFrame: routed.firstFrame, ...(lastFrame ? { lastFrame } : {}) }),
       times: pick(st.composer.times, attachments),
       trims: pick(st.composer.trims, videoAttachments),
     },
