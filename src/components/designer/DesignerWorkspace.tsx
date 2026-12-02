@@ -29,6 +29,7 @@ import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
 import { SelectionChip } from './ToolSettings';
 import { LayersPanel } from './LayersPanel';
+import { ThumbQuickRail } from './ThumbQuickRail';
 import { ZoomPill, useZoomControlPlace } from './ZoomPill';
 
 export function DesignerWorkspace() {
@@ -149,6 +150,7 @@ export function DesignerWorkspace() {
         view={null} />
       <ToolHelpLine />
       <Stage key={doc.id} sessionId={session.id} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
+      <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(session.id, doc.id)} />
       {zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}
       <ValueNotice />
       <BrandSyncNotice sessionId={session.id} />

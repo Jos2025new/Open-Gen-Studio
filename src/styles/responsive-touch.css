@@ -1,0 +1,434 @@
+/* Responsive Touch & Tablet Ergonomics (Slice 3 — Mobile 1-hand & Tablet Stylus).
+   Strict rem units for interface lengths (px-to-rem compliant); < 15 KB. */
+
+/* Coarse pointer touch targets: 44px (2.75rem) without altering desktop pointer:fine. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 2.75rem;
+  }
+  .icon-btn,
+  .tool-btn,
+  .panel-rail-btn,
+  .mbs-quick-btn,
+  .tqr-btn,
+  .studio-mobile-tab {
+    min-width: var(--control-h);
+    min-height: var(--control-h);
+  }
+}
+
+/* ============================================================================
+   1. Designer Mobile Bottom Sheet (<= 768px)
+   ============================================================================ */
+.mbs-root {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 32;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.mbs-sheet {
+  pointer-events: auto;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 3.125rem;
+  z-index: 33;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  transition: height 0.18s ease;
+}
+
+.mbs-sheet.is-peek {
+  height: 22vh;
+  min-height: 7.5rem;
+  max-height: 25vh;
+}
+
+.mbs-sheet.is-half {
+  height: 48vh;
+  min-height: 14rem;
+}
+
+.mbs-sheet.is-full {
+  height: 82vh;
+  max-height: calc(100dvh - 6.5rem);
+}
+
+.mbs-header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+}
+
+.mbs-handle {
+  width: 100%;
+  height: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mbs-handle-pill {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: var(--r-full);
+  background: var(--border-strong);
+}
+
+.mbs-handle:hover .mbs-handle-pill,
+.mbs-handle:focus-visible .mbs-handle-pill {
+  background: var(--text-2);
+}
+
+.mbs-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-2) var(--sp-3);
+}
+
+.mbs-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--text);
+  margin-right: auto;
+}
+
+.mbs-detent-tag {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-transform: capitalize;
+  padding: 0.125rem 0.4375rem;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.mbs-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.mbs-quickbar {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  min-height: 3.125rem;
+  z-index: 34;
+}
+
+.mbs-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3125rem;
+  height: 2.5rem;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mbs-quick-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.mbs-quick-btn.is-active {
+  background: var(--active-bg);
+  color: var(--active-text);
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 768px) {
+  .designer {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding-bottom: 0;
+    height: 100%;
+    min-width: 0;
+  }
+  .designer > .stage {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+  .designer .dock-designer {
+    bottom: 3.625rem;
+    max-width: calc(100vw - 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mbs-sheet {
+    transition: none;
+  }
+}
+
+/* ============================================================================
+   2. Studio Mobile Switcher (Chat | Board) on <= 768px
+   ============================================================================ */
+.studio-mobile-tabs {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .studio-mobile-tabs {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 16;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-1);
+    padding: var(--sp-1) var(--sp-2);
+    height: 2.75rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .studio-mobile-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 100%;
+    border: 1px solid transparent;
+    border-radius: var(--r-s);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--fs-s);
+    font-weight: 500;
+  }
+
+  .studio-mobile-tab.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+    border-color: var(--border-strong);
+  }
+
+  .studio-reopen-btn {
+    display: inline-flex;
+  }
+
+  .workspace.ws-chat.has-studio-board {
+    padding-right: 0;
+    padding-top: 2.75rem;
+  }
+
+  .workspace.ws-chat.has-studio-board .studio-divider {
+    display: none;
+  }
+
+  .workspace.ws-chat.has-studio-board.studio-mobile-chat > .studio-board {
+    display: none;
+  }
+
+  .workspace.ws-chat.has-studio-board.studio-mobile-chat > .chat {
+    display: flex;
+    width: 100%;
+  }
+
+  .workspace.ws-chat.has-studio-board.studio-mobile-chat .composer-dock {
+    left: 50%;
+    width: calc(100% - 1.25rem);
+  }
+
+  .workspace.ws-chat.has-studio-board.studio-mobile-board > .chat,
+  .workspace.ws-chat.has-studio-board.studio-mobile-board > .composer-dock {
+    display: none;
+  }
+
+  .workspace.ws-chat.has-studio-board.studio-mobile-board > .studio-board {
+    display: flex;
+    position: absolute;
+    top: 2.75rem;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100% !important;
+    border-left: 0;
+  }
+}
+
+/* ============================================================================
+   3. Home Narrow Mobile Fixes (<= 540px)
+   ============================================================================ */
+@media (max-width: 540px) {
+  .app,
+  .main,
+  .workspace,
+  .home,
+  .home-inner {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .home {
+    overflow-x: hidden;
+  }
+
+  .home-inner {
+    padding: var(--sp-3);
+    gap: 1.5rem;
+  }
+
+  .topbar {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    min-width: 0;
+  }
+
+  .pc-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: baseline;
+  }
+
+  .pc-stat {
+    flex: 1 1 3.75rem;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .pc-stat + .pc-stat {
+    border-left: 0;
+  }
+
+  .pc-stat small {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .home-continue {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+   4. Tablet Auxiliary-Hand Thumb Quick Rail (768px–1180px or opt-in)
+   ============================================================================ */
+.thumb-quick-rail {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 7.75rem;
+  padding: var(--sp-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-float);
+}
+
+.thumb-quick-rail.tqr-edge-left {
+  left: 0.625rem;
+  right: auto;
+}
+
+.thumb-quick-rail.tqr-edge-right {
+  right: 0.625rem;
+  left: auto;
+}
+
+.tqr-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.tqr-sliders .opt {
+  width: 100%;
+  min-width: 0;
+}
+
+.tqr-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.tqr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 2.25rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-s);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tqr-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.tqr-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tqr-btn.is-active {
+  background: var(--active-bg);
+  color: var(--active-text);
+  border-color: var(--accent);
+}
+
+.tqr-hand-btn {
+  width: 100%;
+}
+
+.tqr-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

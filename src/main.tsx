@@ -43,6 +43,7 @@ import './styles/writer-lock.css';
 import './styles/studio.css';
 import './styles/node-side.css';
 import './styles/node-notices.css';
+import './styles/responsive-touch.css';
 import { App } from './App';
 import { installDoneNotice } from './lib/doneNotice';
 import { installOwnFonts } from './engine/fontFiles';
