@@ -79,7 +79,7 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   const runId = uid('turn');
   autoTitleSession(sessionId, clean || 'Edit');
   appendFeed(sessionId, { ...feedBase(workspace), type: 'user', text: clean, mode: 'agent', attachments, meta: messageMeta(workspace, { runId, agent: undefined, ...(opts.chatNodeId ? { chatNodeId: opts.chatNodeId } : {}), ...(to.id !== MAIN_THREAD ? { agentNodeId: to.id, toAgentNodeIds: [to.id] } : {}) }, sessionId, to.id) });
-  if (!opts.attachments) setComposer(opts.keepComposerText ? { attachments: [] } : { text: '', attachments: [] });
+  if (!opts.attachments) setComposer(opts.keepComposerText ? { attachments: [], videoLastFrame: null } : { text: '', attachments: [], videoLastFrame: null });
   opts.onAccepted?.();
 
   const pending = agentOf(sessionId, to.id).pending;

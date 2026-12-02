@@ -1,5 +1,5 @@
 import { uid } from './id';
-import { putAssetBlob } from './idb';
+import { getAssetBlob, putAssetBlob } from './idb';
 import type { Asset } from '../engine/types';
 import { addAssets, useStore } from '../store/store';
 
@@ -137,26 +137,73 @@ export function encodeWavPcm16(channels: Float32Array[], sampleRate: number): Bl
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-/** Decode an audio Blob locally via WebAudio; returns null cleanly if unavailable or unsupported. */
+/** Parse a standard 16-bit PCM RIFF/WAVE buffer without WebAudio (works in Node/CLI/tests too). */
+export function decodeWavPcm16(buffer: ArrayBuffer): DecodedAudio | null {
+  if (buffer.byteLength < 44) return null;
+  const view = new DataView(buffer);
+  const tag = (off: number) => String.fromCharCode(view.getUint8(off), view.getUint8(off + 1), view.getUint8(off + 2), view.getUint8(off + 3));
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+  let offset = 12;
+  let numChannels = 0;
+  let sampleRate = 0;
+  let bitsPerSample = 0;
+  let audioFormat = 0;
+  let dataOffset = -1;
+  let dataBytes = 0;
+  while (offset + 8 <= buffer.byteLength) {
+    const id = tag(offset);
+    const size = view.getUint32(offset + 4, true);
+    const body = offset + 8;
+    if (id === 'fmt ' && size >= 16 && body + 16 <= buffer.byteLength) {
+      audioFormat = view.getUint16(body, true);
+      numChannels = view.getUint16(body + 2, true);
+      sampleRate = view.getUint32(body + 4, true);
+      bitsPerSample = view.getUint16(body + 14, true);
+    } else if (id === 'data') {
+      dataOffset = body;
+      dataBytes = Math.min(size, buffer.byteLength - body);
+      break;
+    }
+    offset = body + size + (size % 2);
+  }
+  if (audioFormat !== 1 || bitsPerSample !== 16 || numChannels < 1 || sampleRate <= 0 || dataOffset < 0) return null;
+  const frames = Math.floor(dataBytes / (numChannels * 2));
+  if (frames <= 0) return null;
+  const channels = Array.from({ length: numChannels }, () => new Float32Array(frames));
+  let pos = dataOffset;
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < numChannels; c++) {
+      const s = view.getInt16(pos, true);
+      channels[c][i] = s < 0 ? s / 0x8000 : s / 0x7fff;
+      pos += 2;
+    }
+  }
+  return { channels, sampleRate, duration: frames / sampleRate };
+}
+
+/** Decode an audio Blob locally via WebAudio (with pure-JS WAV PCM16 fallback); returns null cleanly if unsupported. */
 export async function decodeAudioBlob(blob: Blob): Promise<DecodedAudio | null> {
+  const buf = await blob.arrayBuffer().catch(() => null);
+  if (!buf) return null;
   const Ctor = (globalThis as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
     ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  let ctx: AudioContext | null = null;
-  try {
-    ctx = new Ctor();
-    const buf = await blob.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(buf.slice(0));
-    const channels: Float32Array[] = [];
-    for (let c = 0; c < decoded.numberOfChannels; c++) {
-      channels.push(new Float32Array(decoded.getChannelData(c)));
+  if (Ctor) {
+    let ctx: AudioContext | null = null;
+    try {
+      ctx = new Ctor();
+      const decoded = await ctx.decodeAudioData(buf.slice(0));
+      const channels: Float32Array[] = [];
+      for (let c = 0; c < decoded.numberOfChannels; c++) {
+        channels.push(new Float32Array(decoded.getChannelData(c)));
+      }
+      return { channels, sampleRate: decoded.sampleRate, duration: decoded.duration };
+    } catch {
+      // Fall through to pure-JS WAV parser below.
+    } finally {
+      if (ctx) void ctx.close().catch(() => undefined);
     }
-    return { channels, sampleRate: decoded.sampleRate, duration: decoded.duration };
-  } catch {
-    return null;
-  } finally {
-    if (ctx) void ctx.close().catch(() => undefined);
   }
+  return decodeWavPcm16(buf);
 }
 
 /** Save a trimmed WAV Blob as a new local session asset ($0), never overwriting the original. */
@@ -187,4 +234,32 @@ export async function saveTrimmedWavAsset(
   await putAssetBlob(id, wavBlob);
   addAssets([asset]);
   return id;
+}
+
+/** Trim an existing local audio asset and persist a new WAV asset ($0) without overwriting the original. */
+export async function trimAudioAssetToWav(opts: {
+  assetId: string;
+  startSec: number;
+  endSec: number;
+  volumePct?: number;
+  fadeSec?: number;
+}): Promise<{ assetId: string; duration: number; mime: 'audio/wav' }> {
+  const source = useStore.getState().assets[opts.assetId];
+  if (!source || source.kind !== 'audio') throw new Error(`No audio asset "${opts.assetId}".`);
+  if (opts.endSec <= opts.startSec) throw new Error('endSec must be greater than startSec.');
+  const blob = await getAssetBlob(opts.assetId);
+  if (!blob) throw new Error(`Audio bytes for "${opts.assetId}" are not stored locally.`);
+  const decoded = await decodeAudioBlob(blob);
+  if (!decoded) throw new Error(`Audio asset "${opts.assetId}" could not be decoded locally.`);
+  const clampedStart = Math.max(0, Math.min(decoded.duration, opts.startSec));
+  const clampedEnd = Math.max(clampedStart + 0.05, Math.min(decoded.duration, opts.endSec));
+  const processed = trimAndFadePcm(decoded.channels, decoded.sampleRate, {
+    startSec: clampedStart,
+    endSec: clampedEnd,
+    volumePct: opts.volumePct ?? 100,
+    fadeSec: opts.fadeSec ?? 0,
+  });
+  const wavBlob = encodeWavPcm16(processed, decoded.sampleRate);
+  const newId = await saveTrimmedWavAsset(source, wavBlob, clampedStart, clampedEnd);
+  return { assetId: newId, duration: Math.max(0.1, +(clampedEnd - clampedStart).toFixed(2)), mime: 'audio/wav' };
 }

@@ -73,11 +73,12 @@ export async function reuseGeneration(g: Generation): Promise<void> {
     }
     for (const key of Object.keys(g.settings.extras ?? {})) if (!(key in (settings.extras ?? {}))) omitted.push(`parameter ${key}`);
     if (!schema) omitted.push('settings without an available model schema');
-    const inputIds = [...new Set([g.inputs.firstFrame, ...g.inputs.refs, g.inputs.lastFrame].filter((id): id is string => Boolean(id)))];
+    const inputIds = [...new Set([g.inputs.firstFrame, ...g.inputs.refs, ...(kind === 'video' ? [] : [g.inputs.lastFrame])].filter((id): id is string => Boolean(id)))];
     const attachments = inputIds.filter((id) => current.assets[id]);
-    for (const id of inputIds) if (!current.assets[id]) omitted.push(`asset ${id}`);
+    const videoLastFrame = kind === 'video' && g.inputs.lastFrame && current.assets[g.inputs.lastFrame] ? g.inputs.lastFrame : null;
+    for (const id of [...inputIds, ...(kind === 'video' && g.inputs.lastFrame ? [g.inputs.lastFrame] : [])]) if (!current.assets[id]) omitted.push(`asset ${id}`);
     const onlyLive = <T,>(values: Record<string, T> | undefined) => values ? Object.fromEntries(Object.entries(values).filter(([id]) => attachments.includes(id))) : undefined;
-    setComposer((c) => ({ mode: kind, text: g.prompt, attachments, times: onlyLive(g.inputs.times), trims: onlyLive(g.inputs.trims), editing: { generationId: g.id },
+    setComposer((c) => ({ mode: kind, text: g.prompt, attachments, videoLastFrame, times: onlyLive(g.inputs.times), trims: onlyLive(g.inputs.trims), editing: { generationId: g.id },
       userPicked: { ...c.userPicked, [kind]: true }, [kind]: { modelRef: ref, settings: { ...settings, realism: g.settings.realism, capture: g.settings.capture, shot: g.settings.shot } } }));
     openReuseSpace({ space: 'create', toolSeed: undefined });
   }

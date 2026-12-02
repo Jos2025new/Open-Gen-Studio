@@ -45,7 +45,7 @@ export function deleteGeneration(generationId: string): void {
     for (const id of assetIds) delete assets[id];
     const s = moved[g.sessionId];
     const sessions = s ? { ...moved, [g.sessionId]: { ...s, feed: s.feed.filter((f) => !(f.type === 'generation' && f.generationId === generationId)) } } : moved;
-    return { generations, assets, sessions, composer: { ...st.composer, attachments: st.composer.attachments.filter((a) => !assetIds.includes(a)) } };
+    return { generations, assets, sessions, composer: { ...st.composer, attachments: st.composer.attachments.filter((a) => !assetIds.includes(a)), ...(st.composer.videoLastFrame && assetIds.includes(st.composer.videoLastFrame) ? { videoLastFrame: null } : {}) } };
   });
   if (g.sessionId in get().sessions) editCompound(g.sessionId, 'delete generation', (gr) => ({ ...gr, nodes: gr.nodes.map((n) => runsGeneration(n.data) && n.data.generationId === generationId ? { ...n, data: { ...n.data, generationId: undefined } as GraphNode['data'] } : n) }), { silent: true });
   if (assetIds.length) void deleteAssetBlobs(assetIds);
@@ -62,7 +62,7 @@ export function deleteAssets(ids: string[]): void {
     const assets = { ...st.assets };
     deletable.forEach((id) => delete assets[id]);
     const { generations, sessions } = dropResults(st, set);
-    return { assets, generations, sessions, composer: { ...st.composer, attachments: st.composer.attachments.filter((a) => !set.has(a)) } };
+    return { assets, generations, sessions, composer: { ...st.composer, attachments: st.composer.attachments.filter((a) => !set.has(a)), ...(st.composer.videoLastFrame && set.has(st.composer.videoLastFrame) ? { videoLastFrame: null } : {}) } };
   });
   void deleteAssetBlobs(deletable);
 }

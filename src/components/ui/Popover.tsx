@@ -79,15 +79,15 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
     const next: CSSProperties = { ...(fit ? { maxWidth: Math.max(0, hi - start) } : { width: w }), visibility: 'visible' };
     if (placement === 'right-start') {
       // Beside the anchor, aligned to its top (a rail's flyout).
-      next.left = Math.min(r.right + GAP, vw - w - MARGIN);
+      next.left = Math.max(MARGIN, Math.min(r.right + GAP, vw - w - MARGIN));
       next.top = Math.max(MARGIN, Math.min(r.top, vh - contentH - MARGIN));
       next.maxHeight = vh - next.top - MARGIN;
     } else if (placement === 'left-start') {
-      next.left = Math.max(MARGIN, r.left - w - GAP);
+      next.left = Math.max(MARGIN, Math.min(r.left - w - GAP, vw - w - MARGIN));
       next.top = Math.max(MARGIN, Math.min(r.top, vh - contentH - MARGIN));
       next.maxHeight = vh - next.top - MARGIN;
     } else if (placement === 'right-end') {
-      next.left = Math.min(r.right + GAP, vw - w - MARGIN);
+      next.left = Math.max(MARGIN, Math.min(r.right + GAP, vw - w - MARGIN));
       next.bottom = Math.max(MARGIN, vh - r.bottom);
       next.maxHeight = r.bottom - MARGIN;
     } else {

@@ -69,11 +69,13 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
   }, [assetId, asset]);
 
   // Live preview constraints: keep <audio>/<video> currentTime inside [startSec, endSec] and apply volume + fade.
+  // When closed or unmounted, restore the media element's previous volume and detach listeners cleanly.
   useEffect(() => {
-    if (!asset || (asset.kind !== 'audio' && asset.kind !== 'video')) return;
+    if (!open || !asset || (asset.kind !== 'audio' && asset.kind !== 'video')) return;
     const findMedia = () => document.querySelector<HTMLMediaElement>('.lb-stage audio, .lb-stage video');
     const media = findMedia();
     if (!media) return;
+    const prevVolume = Number.isFinite(media.volume) ? media.volume : 1;
 
     const onMeta = () => {
       if (Number.isFinite(media.duration) && media.duration > 0) {
@@ -98,8 +100,9 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
       media.removeEventListener('loadedmetadata', onMeta);
       media.removeEventListener('timeupdate', syncPlayback);
       media.removeEventListener('play', syncPlayback);
+      media.volume = prevVolume;
     };
-  }, [asset, assetId, startSec, endSec, volumePct, fadeSec]);
+  }, [open, asset, assetId, startSec, endSec, volumePct, fadeSec]);
 
   const peaks = useMemo(() => {
     if (decoded?.channels[0]) return computeWaveformPeaks(decoded.channels[0], 48);
@@ -139,17 +142,21 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
     }
   };
 
+  const isVideo = asset.kind === 'video';
+  const stripLabel = isVideo ? 'Preview range' : 'Quick Trim';
+
   return (
-    <section className={`qmt-strip ${open ? 'is-open' : ''}`} aria-label="Quick Trim">
+    <section className={`qmt-strip ${open ? 'is-open' : ''}`} aria-label={stripLabel}>
       <div className="qmt-head">
         <button
           type="button"
           className="qmt-toggle"
           aria-expanded={open}
+          data-tip={isVideo ? 'Loop range in preview player (does not export a trimmed video file)' : 'Trim audio locally and save as WAV ($0)'}
           onClick={() => setOpen((v) => !v)}
         >
           <Scissors size={13} />
-          <span>Quick Trim</span>
+          <span>{stripLabel}</span>
           <span className="qmt-range num">{startSec.toFixed(1)}s – {endSec.toFixed(1)}s</span>
           {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </button>

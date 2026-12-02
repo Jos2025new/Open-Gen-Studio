@@ -375,6 +375,7 @@ export async function editInComposer(generationId: string): Promise<void> {
     mode: kind,
     text: g.prompt,
     attachments: kind === 'image' || kind === 'audio' ? g.inputs.refs.filter((id) => get().assets[id]) : g.inputs.firstFrame && get().assets[g.inputs.firstFrame] ? [g.inputs.firstFrame] : [],
+    videoLastFrame: kind === 'video' && g.inputs.lastFrame && get().assets[g.inputs.lastFrame] ? g.inputs.lastFrame : null,
     editing: { generationId },
     [kind]: { ...c[kind], modelRef: g.modelRef, settings: { ...g.settings } },
   }));
