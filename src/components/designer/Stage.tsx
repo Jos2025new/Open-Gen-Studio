@@ -28,10 +28,13 @@ import { getDesignerTool, moveGesture, releaseGesture } from './tools/registry';
 import { beginPan } from './tools/hand';
 import { trySample } from './tools/eyedropper';
 import { Ruler } from './StageRuler';
+import { CropOverlay } from './CropOverlay';
 
 /** `board`: Studio's embedded Designer: the box whose focus gates the keys, and the room the fit leaves at the bottom. */
 export function Stage(props: StageProps) {
   const tool = useStore((s) => s.ui.tool);
+  const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
+  const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
@@ -199,6 +202,8 @@ export function Stage(props: StageProps) {
       {objectEditing && !editLayers && <GradientKnots view={view} sessionId={sessionId} doc={doc} />}
       <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />
       <AgentGlow view={view} doc={doc} />
+      {cropActive && !props.board ? <CropOverlay sessionId={sessionId} doc={doc} view={view} /> : null}
+      {beforeAfter && !props.board ? <div className="stage-before-badge" role="status" aria-live="polite">Original (Before)</div> : null}
       {editingLayer ? (
         <TextEditor
           layer={editingLayer}

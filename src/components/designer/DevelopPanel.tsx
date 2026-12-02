@@ -1,37 +1,109 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DesignDoc, RasterLayer } from '../../engine/types';
 import {
+  autoDevelopLayer,
   getDevelopVersion,
+  initRasterDevelop,
   subscribeDevelop,
+  syncDevelopPreview,
   updateDevelopSettings,
 } from '../../engine/color/developEngine';
-import { VIEW_TRANSFORMS, type ViewTransformId } from '../../engine/color/developTypes';
+import { DEFAULT_DEVELOP_SETTINGS, VIEW_TRANSFORMS, type DevelopSettings, type ViewTransformId } from '../../engine/color/developTypes';
 import { VIEW_TRANSFORM_CATALOG } from '../../engine/color/viewTransform';
 import { toast } from '../../store/store';
+import { RotateCcw, Sparkles } from '../ui/icons';
+import { Button } from '../ui/primitives';
 import { InlineSelect, InlineSlider } from './InlineControls';
 
-/* Non-destructive RAW / EXR Develop section inside Layer properties (T5). */
+/* Non-destructive Develop section inside Layer properties for RAW, EXR and regular 8/16-bit photos. */
 
-export function DevelopLayerFields({ sessionId, doc, layer }: { sessionId: string; doc: DesignDoc; layer: RasterLayer }) {
+const NEUTRAL_RASTER: Omit<DevelopSettings, 'sourceHash' | 'sourceFormat'> = {
+  ...DEFAULT_DEVELOP_SETTINGS,
+  viewTransform: 'standard-srgb-v1',
+};
+
+export function DevelopLayerFields({
+  sessionId,
+  doc,
+  layer,
+  allowInit = false,
+}: {
+  sessionId: string;
+  doc: DesignDoc;
+  layer: RasterLayer;
+  allowInit?: boolean;
+}) {
   useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
-  const s = layer.develop;
-  if (!s) return null;
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    syncDevelopPreview(layer);
+  }, [layer.id, layer.develop]);
+
+  const existing = layer.develop;
+  if (!existing && !allowInit) return null;
+  const s = existing ?? { ...NEUTRAL_RASTER, sourceHash: `raster:${layer.id}`, sourceFormat: 'raster' as const };
 
   const patch = async (p: Parameters<typeof updateDevelopSettings>[3]) => {
     try {
-      await updateDevelopSettings(sessionId, doc.id, layer.id, p);
+      if (!layer.develop) {
+        initRasterDevelop(sessionId, doc.id, layer.id, { settings: p, recordHistory: true });
+        return;
+      }
+      await updateDevelopSettings(sessionId, doc.id, layer.id, p, { recordHistory: true });
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Develop update failed.', 'error');
     }
   };
 
+  const runAuto = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await autoDevelopLayer(sessionId, doc.id, layer.id);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Auto-Develop failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = () => void patch({
+    exposureEv: 0,
+    temperatureK: 6500,
+    tint: 0,
+    highlights: 0,
+    shadows: 0,
+    contrast: 0,
+    viewTransform: s.sourceFormat === 'raster' ? 'standard-srgb-v1' : DEFAULT_DEVELOP_SETTINGS.viewTransform,
+  });
+
+  const isDirty = Boolean(existing) && (
+    s.exposureEv !== 0
+    || s.temperatureK !== 6500
+    || s.tint !== 0
+    || s.highlights !== 0
+    || s.shadows !== 0
+    || s.contrast !== 0
+  );
+
   return (
     <div className="develop-layer-fields" data-testid="develop-layer-fields">
       <div className="color-pop-meta">
-        <span className="field-label">RAW / EXR Develop</span>
+        <span className="field-label">{s.sourceFormat === 'raster' ? 'Photo Develop' : 'RAW / EXR Develop'}</span>
         <span className="muted" title={`Immutable source (${s.sourceHash.slice(0, 12)}…)`}>
           {s.sourceFormat.toUpperCase()} · {VIEW_TRANSFORM_CATALOG[s.viewTransform].label.split(' ')[0]}
         </span>
+      </div>
+      <div className="develop-quick-actions">
+        <Button size="sm" variant="secondary" icon={Sparkles} disabled={busy} onClick={() => void runAuto()} title="Local Auto-Develop ($0, reversible)">
+          Auto-Develop
+        </Button>
+        {isDirty && (
+          <Button size="sm" variant="ghost" icon={RotateCcw} disabled={busy} onClick={reset} title="Reset develop adjustments">
+            Reset
+          </Button>
+        )}
       </div>
       <InlineSlider label="Exposure" unit="EV" min={-5} max={5} step={0.1} value={s.exposureEv} onChange={(v) => void patch({ exposureEv: v })} />
       <InlineSlider label="Temperature" unit="K" min={2000} max={12000} step={50} value={s.temperatureK} onChange={(v) => void patch({ temperatureK: v })} />

@@ -137,9 +137,20 @@ export function LayersPanel({
 
   useEffect(() => {
     const toggle = () => setCollapsed(!collapsedRef.current);
+    const focusModule = (ev: Event) => {
+      const id = (ev as CustomEvent).detail;
+      if (!isPanelModuleId(id)) return;
+      if (collapsedRef.current) setCollapsed(false);
+      updateLayout((cur) => ensureModuleOpen(cur, id));
+      scrollModuleIntoView(id);
+    };
     window.addEventListener('ogs:layers-toggle', toggle);
-    return () => window.removeEventListener('ogs:layers-toggle', toggle);
-  }, [setCollapsed]);
+    window.addEventListener('ogs:panel-focus-module', focusModule);
+    return () => {
+      window.removeEventListener('ogs:layers-toggle', toggle);
+      window.removeEventListener('ogs:panel-focus-module', focusModule);
+    };
+  }, [setCollapsed, updateLayout, scrollModuleIntoView]);
 
   useEffect(() => {
     const open = (e: Event) => {

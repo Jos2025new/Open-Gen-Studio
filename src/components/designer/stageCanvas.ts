@@ -23,6 +23,9 @@ import { peekProofLut, useProofView } from '../../engine/color/proofStore';
 import { recordPrecisionRender, usePrecisionStage } from '../../engine/design/precisionCompositionStage';
 import { precisionUsesLinear } from '../../engine/color/linearPipeline';
 import { resolveDocColor } from '../../engine/color/profiles';
+import { getDevelopBeforeCanvas } from '../../engine/color/developEngine';
+import { getBuffer, setBuffer } from '../../engine/design/raster';
+import { useStore } from '../../store/store';
 
 let proofScratch: HTMLCanvasElement | null = null;
 function getProofScratch(w: number, h: number): HTMLCanvasElement {
@@ -43,6 +46,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   } = state;
   const { view: proofView, version: proofVersion } = useProofView(doc.id);
   const precision = usePrecisionStage(doc, rv, editingText);
+  const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -81,6 +85,29 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     const drawPage = (target: CanvasRenderingContext2D) => {
+      if (beforeAfter) {
+        // Render-only Before comparison: bypass FX layers and swap developed raster buffers with raw originals without touching store or Undo history.
+        const swapped: Array<[string, HTMLCanvasElement]> = [];
+        for (const layer of doc.layers) {
+          if (layer.type !== 'raster' || !layer.develop) continue;
+          const orig = getDevelopBeforeCanvas(layer);
+          const cur = getBuffer(layer.id);
+          if (orig && cur) {
+            swapped.push([layer.id, cur]);
+            setBuffer(layer.id, orig);
+          }
+        }
+        try {
+          const previewDoc = {
+            ...doc,
+            layers: doc.layers.map((l) => (l.type === 'fx' ? { ...l, visible: false } : l)),
+          };
+          drawDoc(target, previewDoc, { hideLayerId: editingText ?? undefined });
+        } finally {
+          for (const [id, cur] of swapped) setBuffer(id, cur);
+        }
+        return;
+      }
       if (precision.frame) {
         target.drawImage(precision.frame.canvas, 0, 0);
         recordPrecisionRender(doc.id, precision.frame.backend);
@@ -247,5 +274,5 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error]);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter]);
 }

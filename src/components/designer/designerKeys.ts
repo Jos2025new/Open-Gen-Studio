@@ -64,6 +64,11 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     showValueNotice(`${ui.tool === 'eraser' ? 'Eraser' : 'Brush'} size ${size} px`);
     return;
   }
+  if (!tools && !mod && !e.altKey && !e.shiftKey && e.key === '\\' && ui.designerPersona === 'photo') {
+    e.preventDefault();
+    setUi({ designerBeforeAfter: !ui.designerBeforeAfter });
+    return;
+  }
   // Ctrl/Cmd + `=` / `+` zoom in, `-` zoom out, `0` fit (the buttons' events); numpad keys by `code`. Always cancelled: the browser would zoom the page.
   const zoomKey = e.code === 'NumpadAdd' ? '+' : e.code === 'NumpadSubtract' ? '-' : e.code === 'Numpad0' ? '0' : e.key;
   if (mod && !e.altKey && (zoomKey === '=' || zoomKey === '+' || zoomKey === '-' || zoomKey === '0')) {

@@ -8,7 +8,7 @@ export const VIEW_TRANSFORMS = [
 
 export type ViewTransformId = (typeof VIEW_TRANSFORMS)[number];
 
-export const DEVELOP_SOURCE_FORMATS = ['dng', 'raw', 'exr'] as const;
+export const DEVELOP_SOURCE_FORMATS = ['dng', 'raw', 'exr', 'raster'] as const;
 export type DevelopSourceFormat = (typeof DEVELOP_SOURCE_FORMATS)[number];
 
 export interface DevelopSettings {

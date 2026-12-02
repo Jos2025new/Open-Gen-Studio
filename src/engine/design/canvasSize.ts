@@ -72,3 +72,21 @@ export function trimToContent(sessionId: string, docId: string): string | null {
   resizeBy(sessionId, docId, w, h, -x, -y);
   return null;
 }
+
+/** Interactive document crop: trims the page to `rect` (doc coords) in a single Undo step. */
+export function cropCanvas(
+  sessionId: string,
+  docId: string,
+  rect: { x: number; y: number; width: number; height: number },
+  opts: { record?: boolean } = {},
+): string | null {
+  const doc = getDoc(sessionId, docId);
+  if (!doc) return 'No design.';
+  const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
+  const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
+  const w = Math.max(1, Math.min(doc.width - x, MAX_SIDE, Math.round(rect.width)));
+  const h = Math.max(1, Math.min(doc.height - y, MAX_SIDE, Math.round(rect.height)));
+  if (x === 0 && y === 0 && w === doc.width && h === doc.height) return null;
+  resizeBy(sessionId, docId, w, h, -x, -y, opts);
+  return null;
+}
