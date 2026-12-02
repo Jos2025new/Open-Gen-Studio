@@ -8,6 +8,9 @@ export const VIEW_TRANSFORMS = [
 
 export type ViewTransformId = (typeof VIEW_TRANSFORMS)[number];
 
+export const RAW_IMPORT_FORMATS = ['dng', 'raw', 'exr'] as const;
+export type RawImportFormat = (typeof RAW_IMPORT_FORMATS)[number];
+
 export const DEVELOP_SOURCE_FORMATS = ['dng', 'raw', 'exr', 'raster'] as const;
 export type DevelopSourceFormat = (typeof DEVELOP_SOURCE_FORMATS)[number];
 

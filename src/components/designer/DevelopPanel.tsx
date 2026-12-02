@@ -4,6 +4,7 @@ import {
   autoDevelopLayer,
   getDevelopVersion,
   initRasterDevelop,
+  resetDevelopLayer,
   subscribeDevelop,
   syncDevelopPreview,
   updateDevelopSettings,
@@ -21,6 +22,23 @@ const NEUTRAL_RASTER: Omit<DevelopSettings, 'sourceHash' | 'sourceFormat'> = {
   ...DEFAULT_DEVELOP_SETTINGS,
   viewTransform: 'standard-srgb-v1',
 };
+
+/** Pure helper: true whenever any tone/WB slider OR viewTransform differs from neutral. */
+export function isDevelopDirty(
+  settings: DevelopSettings | undefined,
+  defaultTransform: ViewTransformId = 'standard-srgb-v1',
+): boolean {
+  if (!settings) return false;
+  return (
+    settings.exposureEv !== 0
+    || settings.temperatureK !== 6500
+    || settings.tint !== 0
+    || settings.highlights !== 0
+    || settings.shadows !== 0
+    || settings.contrast !== 0
+    || settings.viewTransform !== defaultTransform
+  );
+}
 
 export function DevelopLayerFields({
   sessionId,
@@ -47,7 +65,7 @@ export function DevelopLayerFields({
   const patch = async (p: Parameters<typeof updateDevelopSettings>[3]) => {
     try {
       if (!layer.develop) {
-        initRasterDevelop(sessionId, doc.id, layer.id, { settings: p, recordHistory: true });
+        await initRasterDevelop(sessionId, doc.id, layer.id, { settings: p, recordHistory: true });
         return;
       }
       await updateDevelopSettings(sessionId, doc.id, layer.id, p, { recordHistory: true });
@@ -68,24 +86,17 @@ export function DevelopLayerFields({
     }
   };
 
-  const reset = () => void patch({
-    exposureEv: 0,
-    temperatureK: 6500,
-    tint: 0,
-    highlights: 0,
-    shadows: 0,
-    contrast: 0,
-    viewTransform: s.sourceFormat === 'raster' ? 'standard-srgb-v1' : DEFAULT_DEVELOP_SETTINGS.viewTransform,
-  });
+  const reset = () => {
+    if (!layer.develop) return;
+    void resetDevelopLayer(sessionId, doc.id, layer.id).catch((err) => {
+      toast(err instanceof Error ? err.message : 'Develop reset failed.', 'error');
+    });
+  };
 
-  const isDirty = Boolean(existing) && (
-    s.exposureEv !== 0
-    || s.temperatureK !== 6500
-    || s.tint !== 0
-    || s.highlights !== 0
-    || s.shadows !== 0
-    || s.contrast !== 0
-  );
+  const defaultTransform: ViewTransformId = s.sourceFormat === 'raster'
+    ? 'standard-srgb-v1'
+    : DEFAULT_DEVELOP_SETTINGS.viewTransform;
+  const isDirty = isDevelopDirty(existing, defaultTransform);
 
   return (
     <div className="develop-layer-fields" data-testid="develop-layer-fields">

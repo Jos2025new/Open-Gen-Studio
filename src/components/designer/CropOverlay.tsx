@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import { cropCanvas } from '../../engine/design/canvasSize';
+import { unprojectViewportDelta, type View } from '../../engine/design/viewCoordinates';
 import { setUi, toast } from '../../store/store';
 import { Check, X } from '../ui/icons';
 import { Button } from '../ui/primitives';
@@ -50,7 +51,96 @@ export function clampCropRect(r: CropRect, docW: number, docH: number): CropRect
   return { x, y, width, height };
 }
 
-type DragHandle = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w';
+export type CropDragHandle = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w';
+
+/**
+ * Pure crop drag solver:
+ * - Maps screen deltas through camera inverse (zoom, rotate, flipX/flipY) into document space.
+ * - When `ratio` is locked, scales both axes uniformly from the opposite anchor against `[0, 0, docW, docH]`
+ *   so hitting a document edge never distorts the aspect ratio.
+ */
+export function applyCropDrag(
+  orig: CropRect,
+  handle: CropDragHandle,
+  screenDx: number,
+  screenDy: number,
+  view: Pick<View, 'zoom' | 'rotate' | 'flipX' | 'flipY'>,
+  docW: number,
+  docH: number,
+  ratio: number | null,
+): CropRect {
+  const unproj = unprojectViewportDelta(screenDx, screenDy, view);
+  const zoom = Math.max(0.05, view.zoom);
+  const dx = unproj.x / zoom;
+  const dy = unproj.y / zoom;
+  const { x, y, width, height } = orig;
+
+  if (handle === 'move') {
+    return clampCropRect({ x: x + dx, y: y + dy, width, height }, docW, docH);
+  }
+
+  let nx = x;
+  let ny = y;
+  let nw = width;
+  let nh = height;
+  if (handle.includes('e')) nw = width + dx;
+  if (handle.includes('s')) nh = height + dy;
+  if (handle.includes('w')) { nx = x + dx; nw = width - dx; }
+  if (handle.includes('n')) { ny = y + dy; nh = height - dy; }
+
+  const minSide = Math.min(MIN_SIDE, docW, docH);
+
+  if (!ratio) {
+    if (nw < minSide) {
+      if (handle.includes('w')) nx -= minSide - nw;
+      nw = minSide;
+    }
+    if (nh < minSide) {
+      if (handle.includes('n')) ny -= minSide - nh;
+      nh = minSide;
+    }
+    // Clamp edges against document bounds without shifting the opposite anchor.
+    if (nx < 0) { nw += nx; nx = 0; }
+    if (ny < 0) { nh += ny; ny = 0; }
+    if (nx + nw > docW) nw = docW - nx;
+    if (ny + nh > docH) nh = docH - ny;
+    return clampCropRect({ x: nx, y: ny, width: nw, height: nh }, docW, docH);
+  }
+
+  // Fixed-ratio resize: derive primary dimension, then clamp BOTH axes by the same factor from the opposite anchor.
+  const anchorRight = x + width;
+  const anchorBottom = y + height;
+  const availW = Math.max(1, handle.includes('w') ? anchorRight : docW - x);
+  const availH = Math.max(1, handle.includes('n') ? anchorBottom : docH - y);
+
+  if (handle === 'n' || handle === 's') {
+    nh = Math.max(minSide, nh);
+    nw = nh * ratio;
+  } else {
+    nw = Math.max(minSide, nw);
+    nh = nw / ratio;
+  }
+
+  const maxScale = Math.min(1, availW / Math.max(1e-6, nw), availH / Math.max(1e-6, nh));
+  nw *= maxScale;
+  nh *= maxScale;
+
+  let finalW = Math.max(1, Math.min(Math.floor(availW), Math.round(nw)));
+  let finalH = Math.max(1, Math.round(finalW / ratio));
+  if (finalH > availH) {
+    finalH = Math.max(1, Math.floor(availH));
+    finalW = Math.max(1, Math.min(Math.floor(availW), Math.round(finalH * ratio)));
+  }
+
+  const finalX = handle.includes('w') ? Math.round(anchorRight - finalW) : Math.round(x);
+  const finalY = handle.includes('n') ? Math.round(anchorBottom - finalH) : Math.round(y);
+  return {
+    x: Math.max(0, Math.min(docW - finalW, finalX)),
+    y: Math.max(0, Math.min(docH - finalH, finalY)),
+    width: finalW,
+    height: finalH,
+  };
+}
 
 export function CropOverlay({
   sessionId,
@@ -59,11 +149,11 @@ export function CropOverlay({
 }: {
   sessionId: string;
   doc: DesignDoc;
-  view: { x: number; y: number; zoom: number };
+  view: View;
 }) {
   const [aspect, setAspect] = useState<CropAspectId>('free');
   const [rect, setRect] = useState<CropRect>(() => ({ x: 0, y: 0, width: doc.width, height: doc.height }));
-  const dragRef = useRef<{ handle: DragHandle; startX: number; startY: number; orig: CropRect } | null>(null);
+  const dragRef = useRef<{ handle: CropDragHandle; startX: number; startY: number; orig: CropRect } | null>(null);
   const ratio = CROP_ASPECTS.find((a) => a.id === aspect)?.ratio ?? null;
 
   useEffect(() => {
@@ -109,7 +199,7 @@ export function CropOverlay({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [apply, cancel]);
 
-  const startDrag = (handle: DragHandle) => (e: React.PointerEvent) => {
+  const startDrag = (handle: CropDragHandle) => (e: React.PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -120,38 +210,7 @@ export function CropOverlay({
     const d = dragRef.current;
     if (!d) return;
     e.stopPropagation();
-    const dx = (e.clientX - d.startX) / Math.max(0.05, view.zoom);
-    const dy = (e.clientY - d.startY) / Math.max(0.05, view.zoom);
-    const { x, y, width, height } = d.orig;
-    if (d.handle === 'move') {
-      setRect(clampCropRect({ x: x + dx, y: y + dy, width, height }, doc.width, doc.height));
-      return;
-    }
-    let nx = x;
-    let ny = y;
-    let nw = width;
-    let nh = height;
-    if (d.handle.includes('e')) nw = width + dx;
-    if (d.handle.includes('s')) nh = height + dy;
-    if (d.handle.includes('w')) { nx = x + dx; nw = width - dx; }
-    if (d.handle.includes('n')) { ny = y + dy; nh = height - dy; }
-    if (nw < MIN_SIDE) {
-      if (d.handle.includes('w')) nx -= MIN_SIDE - nw;
-      nw = MIN_SIDE;
-    }
-    if (nh < MIN_SIDE) {
-      if (d.handle.includes('n')) ny -= MIN_SIDE - nh;
-      nh = MIN_SIDE;
-    }
-    if (ratio) {
-      if (d.handle === 'n' || d.handle === 's') {
-        nw = nh * ratio;
-      } else {
-        nh = nw / ratio;
-        if (d.handle.includes('n')) ny = y + height - nh;
-      }
-    }
-    setRect(clampCropRect({ x: nx, y: ny, width: nw, height: nh }, doc.width, doc.height));
+    setRect(applyCropDrag(d.orig, d.handle, e.clientX - d.startX, e.clientY - d.startY, view, doc.width, doc.height, ratio));
   };
 
   const endDrag = (e: React.PointerEvent) => {

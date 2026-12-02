@@ -7,6 +7,12 @@ import { checkExportSize } from './exportLimits';
 import { DEFAULT_JPEG_QUALITY } from './exportSettings';
 import { drawDoc } from './render';
 
+let coldDevelopRestorer: ((doc: DesignDoc) => Promise<void>) | null = null;
+/** Registered by developEngine so cold 8-bit exports rebuild developed layers without creating an import cycle. */
+export function registerExportDevelopRestorer(fn: (doc: DesignDoc) => Promise<void>): void {
+  coldDevelopRestorer = fn;
+}
+
 export const PREVIEW_MAX_SIDE = 512;
 
 export type RasterMime = 'image/png' | 'image/jpeg' | 'image/webp';
@@ -87,6 +93,8 @@ export function drawExport(doc: DesignDoc, type: RasterMime = 'image/png', optio
 }
 
 export async function exportDoc(doc: DesignDoc, type: RasterMime = 'image/png', options?: RasterExport): Promise<Blob> {
+  // Cold export: ensure developed RAW/EXR/Raster layers are rebuilt from their immutable blobDb source before drawing.
+  if (coldDevelopRestorer) await coldDevelopRestorer(doc);
   const width = options?.width ?? doc.width;
   const height = options?.height ?? doc.height;
   const { canvas, ctx, background } = drawExport(doc, type, options);

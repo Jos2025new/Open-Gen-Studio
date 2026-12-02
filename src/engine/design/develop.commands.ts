@@ -1,11 +1,29 @@
 import { z } from 'zod';
+import { defineCommand } from '../commands/types';
+import { setUi, useStore } from '../../store/store';
 import { docCommand, docOf, layerRef } from './commandKit';
-import { importDevelopSource, inspectDevelopLayer, updateDevelopSettings } from '../color/developEngine';
-import { DEVELOP_SOURCE_FORMATS, VIEW_TRANSFORMS } from '../color/developTypes';
+import {
+  autoDevelopLayer,
+  importDevelopSource,
+  initRasterDevelop,
+  inspectDevelopLayer,
+  resetDevelopLayer,
+  updateDevelopSettings,
+} from '../color/developEngine';
+import { RAW_IMPORT_FORMATS, VIEW_TRANSFORMS } from '../color/developTypes';
 import { decodeBase64 } from '../color/profiles';
 import { readDevelopUpload } from './developUpload';
 
-/* Non-destructive RAW/EXR development commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
+/* Non-destructive RAW/EXR/Photo development & persona commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
+
+const PHOTO_TOOL_SET = new Set(['move', 'select', 'brush', 'eraser', 'eyedropper', 'zoom', 'hand']);
+
+function resolveTargetLayer(on: { session: string; doc: string }, layer?: string): string {
+  const doc = docOf(on);
+  const id = layer ?? doc.activeLayerId;
+  if (!id) throw new Error('No active layer in this document.');
+  return id;
+}
 
 export const commands = [
   docCommand({
@@ -16,7 +34,7 @@ export const commands = [
       base64: z.string().min(16).max(20_000_000).optional(),
       upload_id: z.string().regex(/^upl_[A-Za-z0-9_-]{8,64}$/).optional(),
       name: z.string().trim().min(1).max(80).optional(),
-      format: z.enum(DEVELOP_SOURCE_FORMATS).optional(),
+      format: z.enum(RAW_IMPORT_FORMATS).optional(),
       exposure_ev: z.number().min(-5).max(5).optional(),
       temperature_k: z.number().min(2000).max(12000).optional(),
       tint: z.number().min(-100).max(100).optional(),
@@ -44,6 +62,30 @@ export const commands = [
         },
       });
     },
+  }),
+  docCommand({
+    id: 'designer.develop.enable',
+    title: 'Enable Photo Develop on raster layer',
+    description: 'Persists the original pixels of a raster layer and enables non-destructive Photo Develop in one Undo step.',
+    args: z.object({ layer: layerRef.optional() }).strict(),
+    effect: 'write',
+    run: (on, args) => initRasterDevelop(on.session, on.doc, resolveTargetLayer(on, args.layer), { recordHistory: true }),
+  }),
+  docCommand({
+    id: 'designer.develop.auto',
+    title: 'Auto-Develop photo layer',
+    description: 'Runs local ($0) one-click Auto-Develop on a raster layer, reversible in a single Undo step.',
+    args: z.object({ layer: layerRef.optional() }).strict(),
+    effect: 'write',
+    run: (on, args) => autoDevelopLayer(on.session, on.doc, resolveTargetLayer(on, args.layer)),
+  }),
+  docCommand({
+    id: 'designer.develop.reset',
+    title: 'Reset develop adjustments',
+    description: 'Resets exposure, white balance, highlights, shadows, contrast, and view transform to neutral in one Undo step.',
+    args: z.object({ layer: layerRef.optional() }).strict(),
+    effect: 'write',
+    run: (on, args) => resetDevelopLayer(on.session, on.doc, resolveTargetLayer(on, args.layer)),
   }),
   docCommand({
     id: 'designer.develop.inspect',
@@ -78,5 +120,41 @@ export const commands = [
       ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
       ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
     }),
+  }),
+  defineCommand({
+    id: 'designer.ui.persona',
+    title: 'Switch Designer persona',
+    description: 'Switches Designer between Design and Photo personas and optionally toggles Simple / Studio layout density.',
+    args: z.object({
+      persona: z.enum(['design', 'photo']),
+      simple: z.boolean().optional(),
+    }).strict(),
+    effect: 'write',
+    needs: [],
+    run: (_ctx, args) => {
+      // check-commands: reads-active reads current UI tool to keep photo-compatible tools when switching persona.
+      const ui = useStore.getState().ui;
+      if (args.persona === 'photo') {
+        const nextTool = PHOTO_TOOL_SET.has(ui.tool) ? ui.tool : 'move';
+        setUi({
+          designerPersona: 'photo',
+          designerBeforeAfter: false,
+          tool: nextTool,
+          ...(args.simple !== undefined ? { designerSimpleMode: args.simple } : {}),
+        });
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('ogs:panel-focus-module', { detail: 'props' }));
+        }
+      } else {
+        setUi({
+          designerPersona: 'design',
+          designerBeforeAfter: false,
+          designerCropActive: false,
+          ...(args.simple !== undefined ? { designerSimpleMode: args.simple } : {}),
+        });
+      }
+      const next = useStore.getState().ui;
+      return { persona: next.designerPersona ?? 'design', simple: Boolean(next.designerSimpleMode) };
+    },
   }),
 ];
