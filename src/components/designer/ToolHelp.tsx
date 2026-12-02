@@ -37,7 +37,7 @@ export const TOOL_HELP: Record<DesignTool, string> = {
 
 export function ToolHelpLine() {
   const tool = useStore((s) => s.ui.tool);
-  const on = useStore((s) => s.ui.toolHelp ?? true);
+  const on = useStore((s) => s.ui.toolHelp ?? false);
   if (!on) return null;
   return <div className="tool-help" role="status" aria-live="polite">
     <strong>{TOOL_NAMES[tool]}</strong><span>{TOOL_HELP[tool]}</span>
@@ -47,7 +47,7 @@ export function ToolHelpLine() {
 
 /** The view group's switches (what you see, not how tools act): page rulers and guides, and the tool help line. */
 export function ViewToggles({ tipSide }: { tipSide?: 'right' }) {
-  const help = useStore((s) => s.ui.toolHelp ?? true);
+  const help = useStore((s) => s.ui.toolHelp ?? false);
   return <>
     <IconButton icon={HelpCircle} label={`${help ? 'Hide' : 'Show'} tool help`} size="sm" tipSide={tipSide} active={help} aria-pressed={help} onClick={() => setUi({ toolHelp: !help })} />
   </>;

@@ -100,6 +100,8 @@ export interface UiState extends PageUiPrefs {
   toolHelp?: boolean;
   /** Designer bottom bar: toolbox or prompt box. */
   designerDock?: 'tools' | 'prompt'; promptHidden?: boolean;
+  /** Active Designer persona: vector/design (default) or focused photo editing. */
+  designerPersona?: 'design' | 'photo';
   /** Gradient tool (the main color is the brush color). */
   gradient?: { shape: 'linear' | 'radial'; mode: 'two' | 'fade'; color2: string; reverse?: boolean; opacity: number };
   /** Style of new Lineart strokes (editable afterwards per layer). */

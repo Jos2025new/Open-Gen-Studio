@@ -107,7 +107,7 @@
 /* The panes share the tallest one's height: rows keep their own height and stack from the top instead of spreading out. */
 .brush-card-pane > * { flex: none; }
 .brush-card-pane { justify-content: flex-start; }
-.tool-dock-card .opt:not(.opt-presets):not(.is-icon):not(.paint-mode) { height: 2.25rem; box-sizing: border-box; }
+.tool-dock-card .opt:not(.opt-presets):not(.is-icon):not(.paint-mode):not(.opt-choice) { height: 2.25rem; box-sizing: border-box; }
 .brush-card .opt.opt-presets { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.125rem; }
 .brush-card .opt-presets button { width: auto; }
 /* Hierarchy: the toolbox leads, the variant row follows (lighter, smaller); in both, only the active item is at full strength. */
