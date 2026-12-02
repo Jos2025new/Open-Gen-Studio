@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ChevronDown, ChevronRight, Crop, Eye, Library, Palette, Plus, Ruler, Save,
+  ArrowUpFromLine, ChevronDown, ChevronRight, Crop, Eye, Library, Palette, Plus, Ruler, Save,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { newBlankDoc } from '../../engine/design/actions';
@@ -147,6 +147,21 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
               >
                 <Library size={15} aria-hidden="true" />
                 <span>Save to Library…</span>
+                <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="pc-menu-item topbar-menu-status designer-doc-export"
+                disabled={busy}
+                onClick={() => {
+                  closeAll();
+                  window.dispatchEvent(new Event('ogs:designer-export'));
+                }}
+              >
+                <ArrowUpFromLine size={15} aria-hidden="true" />
+                <span>Export…</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
 

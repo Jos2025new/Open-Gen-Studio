@@ -82,6 +82,14 @@ export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: Design
   const layer = activeLayer(doc);
   const [op, setOp] = useState<OpId | null>(null);
   useEffect(() => { setOp(null); }, [layer?.id]);
+  useEffect(() => {
+    const onOp = (e: Event) => {
+      const next = (e as CustomEvent<OpId>).detail;
+      if (next && OPS[next]) setOp(next);
+    };
+    window.addEventListener('ogs:designer-ai-op', onOp);
+    return () => window.removeEventListener('ogs:designer-ai-op', onOp);
+  }, []);
   const imageOps = Object.values(OPS).filter((o) => o.input === 'image' && o.output === 'image' && o.id !== 'fx');
 
   if (!layer || layer.type !== 'raster') {

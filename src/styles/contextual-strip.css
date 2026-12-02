@@ -1,0 +1,68 @@
+/* Floating Contextual Action Strip over .stage (Slice 1 UX-Next). All UI lengths in rem (px-to-rem compliant). */
+.contextual-action-strip {
+  position: absolute;
+  z-index: 22;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.375rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.25rem 0.375rem;
+  background: var(--bar-bg);
+  border: 1px solid var(--panel-line-focus);
+  border-radius: var(--r-full);
+  box-shadow: var(--shadow-float);
+  overflow-x: auto;
+  scrollbar-width: none;
+  transition: opacity 0.08s var(--ease);
+}
+.contextual-action-strip::-webkit-scrollbar { display: none; }
+.contextual-action-strip.is-hidden { opacity: 0; pointer-events: none; }
+.contextual-action-strip.is-pinned { border-color: var(--accent-line); }
+.contextual-action-strip > * { flex: none; }
+.contextual-action-strip .opt { height: 1.875rem; border-radius: var(--r-full); }
+.contextual-action-strip .opt-slider { min-width: 6.25rem; }
+.contextual-action-strip .ctx-act-primary { background: var(--active-bg); color: var(--active-text); font-weight: 550; }
+.contextual-action-strip .ctx-strip-sep { width: 1px; height: 1.125rem; background: var(--panel-line); margin: 0 0.125rem; }
+.contextual-action-strip .ctx-strip-pin { width: 1.875rem; padding: 0; justify-content: center; }
+.contextual-action-strip .ctx-strip-pin.is-pinned { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+
+@media (pointer: coarse) {
+  .contextual-action-strip { min-height: 2.75rem; padding: 0.25rem 0.5rem; }
+  .contextual-action-strip .opt,
+  .contextual-action-strip .ctx-strip-pin { height: 2.25rem; min-width: 2.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contextual-action-strip { transition: none; }
+}
+
+/* Brush > Settings layout repair: prevent clipping of Tip (.opt-choice), Brush row fields, and Roundness. */
+.brush-card { grid-template-columns: minmax(14.5rem, 1fr) minmax(15rem, 1fr); }
+.brush-card-head > .brush-row { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.brush-card-head > .brush-row > .opt-slider { flex: 1 1 6.5rem; min-width: 6.5rem; }
+.tool-dock-card .opt.opt-choice { height: auto; min-height: 2.25rem; }
+.brush-tip-fields { min-width: 9.5rem; }
+.brush-tip-fields .opt-slider { min-width: 8.5rem; }
+@media (max-width: 42.5rem) {
+  .brush-card { grid-template-columns: minmax(0, 1fr); }
+  .brush-card-tabs { border-left: 0; border-top: 1px solid var(--panel-line); }
+}
+
+/* ToolDock free-corridor guard: opening wide inspector modules or docked Conversation never pushes ToolDock off-screen. */
+@media (min-width: 33.8125rem) {
+  .ws-designer .dock-designer {
+    max-width: min(50rem, max(15rem, calc(100% - var(--layers-w, 0rem) - 2rem)));
+  }
+  .ws-designer .dock-designer .composer:has(.composer-tools-bar) {
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .ws-designer .dock-designer .composer-tools-bar {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ws-designer .dock-designer .composer-tools-bar::-webkit-scrollbar { display: none; }
+}

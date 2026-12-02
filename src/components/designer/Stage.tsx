@@ -1,7 +1,8 @@
 import { hasCameraTransform, normalizeAngle, stageCanvasPadding, unprojectViewportPoint } from '../../engine/design/viewCoordinates';
 import { canDragGuides } from './drawGuides';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Layer, TextLayer } from '../../engine/types';
+import { ContextualActionStrip } from './ContextualActionStrip';
 import { endDragPreview } from '../../engine/design/render';
 import { activeLayer } from '../../engine/design/doc';
 import { snapIdleStop } from './snapIdle';
@@ -42,6 +43,7 @@ export function Stage(props: StageProps) {
     selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode, altDown, scrubbingZoom,
   } = state;
   useStageCanvas(state, descriptor);
+  const [dragging, setDragging] = useState(false);
   // ---------------------------------------------------------------------------
   // Keyboard
 
@@ -106,12 +108,14 @@ export function Stage(props: StageProps) {
       if (over !== guideHover) setGuideHover(over);
     }
     if (!d) return;
+    if (!dragging) setDragging(true);
     moveGesture(state, d, p, e, onPointerMove);
   };
 
   const onPointerUp = (e?: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    if (dragging) setDragging(false);
     snapIdleStop();
     endDragPreview();
     if (!d) return;
@@ -210,6 +214,16 @@ export function Stage(props: StageProps) {
         />
       ) : null}
       </div>
+      {!editingText && !editMarquee && (
+        <ContextualActionStrip
+          sessionId={sessionId}
+          doc={doc}
+          view={view}
+          size={size}
+          tBox={tBox}
+          dragging={dragging}
+        />
+      )}
       {rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
         <Ruler key={side} side={side} view={view} size={size} guides={doc.guides}
           onPointerDown={(e) => {

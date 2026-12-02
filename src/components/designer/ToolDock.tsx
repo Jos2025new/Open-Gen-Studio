@@ -59,7 +59,7 @@ function ToolsGridButton({ icon, label, active, families, isActive, blockedReaso
     {iconButton(icon, `Tools · ${label}`, active, () => { if (!pop.open) announceSidePopup('tools'); pop.toggle(); }, false, pop.ref)}
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={vertical ? (side === 'right' ? 'left-start' : 'right-start') : 'top-center'} width="content" label="Tools" className="tools-grid-pop">
       <div className="menu tool-grid">
-        {families.flatMap((family) => family.variants.map((variant) => <MenuItem key={`${family.id}-${variant.id}`} icon={iconFor(variant.icon)} label={variant.label} active={isActive(family, variant)} disabled={!!variant.soon || (family.variants.length > 1 && !!blockedReason(variant))} tip={variant.soon ? `Soon: ${variant.soon}` : withKey(variant.label, variantKey(variant))} onClick={() => { pop.close(); onPick(family, variant); }} />))}
+        {families.flatMap((family) => family.variants.filter((variant) => !variant.soon).map((variant) => <MenuItem key={`${family.id}-${variant.id}`} icon={iconFor(variant.icon)} label={variant.label} active={isActive(family, variant)} disabled={family.variants.length > 1 && !!blockedReason(variant)} tip={withKey(variant.label, variantKey(variant))} onClick={() => { pop.close(); onPick(family, variant); }} />))}
       </div>
     </Popover>
   </>;
