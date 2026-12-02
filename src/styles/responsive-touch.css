@@ -187,8 +187,11 @@
   .ws-designer .dock-designer,
   .ws-designer .composer-dock:has(.composer-tools-bar) {
     bottom: 3.75rem !important;
-    left: 50%;
-    max-width: calc(100vw - 1rem);
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: calc(100% - 1rem) !important;
+    max-width: calc(100% - 1rem) !important;
   }
 }
 
