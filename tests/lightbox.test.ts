@@ -19,6 +19,13 @@ vi.mock('../src/lib/idb', () => ({
   loadAssetUrl: async (id: string) => (blobs.has(id) ? `blob:${id}` : null),
 }));
 
+vi.mock('../src/engine/design/actions', async (original) => ({
+  ...(await original<typeof import('../src/engine/design/actions')>()),
+  openAssetInDesigner: vi.fn(async () => {
+    setUi({ workspace: 'designer', home: false, space: undefined, panel: null });
+  }),
+}));
+
 import { Lightbox } from '../src/components/assets/Lightbox';
 import { useViewer3d } from '../src/components/assets/viewer3d';
 import type { Asset, Generation } from '../src/engine/types';
@@ -106,11 +113,11 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     expect(host.querySelector('.lb-side')).toBeNull();
     expect(host.querySelector('.lb-stage')).toBeTruthy();
 
-    // 2. Top-right cluster keeps icons in exact order: Download, Favorite, Attach, Send to, Info, Close
+    // 2. Top-right cluster keeps Edit photo (for images) + icons in exact order
     const topCluster = host.querySelector('.lb-top-actions')!;
     expect(topCluster).toBeTruthy();
-    const topLabels = [...topCluster.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-    expect(topLabels).toEqual(['Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
+    const topLabels = [...topCluster.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    expect(topLabels).toEqual(['Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
 
     // Closed by default
     expect(host.querySelector('.lb-info-panel')).toBeNull();
@@ -155,6 +162,26 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     expect(panel).toBeTruthy();
     expect(panel.querySelector('.v3d')).toBeTruthy();
     expect(panel.textContent).toContain('3D controls');
+
+    cleanup();
+  });
+
+  it('opens Designer in photo persona when clicking Edit photo on an image asset', async () => {
+    act(() => {
+      root.render(createElement(Lightbox));
+    });
+    const editPhotoBtn = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].find(
+      (b) => b.textContent?.trim() === 'Edit photo',
+    )!;
+    expect(editPhotoBtn).toBeTruthy();
+    await act(async () => {
+      editPhotoBtn.click();
+      await Promise.resolve();
+    });
+    const ui = useStore.getState().ui;
+    expect(ui.lightbox).toBeNull();
+    expect(ui.workspace).toBe('designer');
+    expect(ui.designerPersona).toBe('photo');
 
     cleanup();
   });
@@ -283,8 +310,8 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
       root.render(createElement(Lightbox));
     });
 
-    const topLabels = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].map((b) => b.getAttribute('aria-label'));
-    expect(topLabels).toEqual(['Deshacer versión', 'Rehacer versión', 'Historial de versiones', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
+    const topLabels = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    expect(topLabels).toEqual(['Deshacer versión', 'Rehacer versión', 'Historial de versiones', 'Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
 
     const undoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Deshacer versión"]')!;
     const redoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Rehacer versión"]')!;

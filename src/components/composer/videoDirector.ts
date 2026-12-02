@@ -1,4 +1,57 @@
+import type { InputSlots } from '../../engine/types';
+
 export type CameraMoveId = 'static' | 'dolly-in' | 'dolly-out' | 'orbit' | 'crane-up' | 'pan' | 'handheld';
+
+export interface PrimaryVideoImageRole {
+  role: 'firstFrame' | 'keyframe' | 'reference' | 'none';
+  label: string;
+  tip: string;
+  disabled?: boolean;
+}
+
+/**
+ * Determine the real input role the first image attachment plays for the active video model,
+ * matching `routeVideoInputs` (`src/engine/params/inputs.ts`) so the UI never promises
+ * "First frame" when the payload will actually send a keyframe or reference image.
+ */
+export function primaryVideoImageRole(
+  slots: InputSlots | undefined,
+  hasExtraImageRefs = false,
+): PrimaryVideoImageRole {
+  if (!slots) {
+    return { role: 'firstFrame', label: 'First frame', tip: 'Opening frame (model schema loading)' };
+  }
+  if (slots.keyframes) {
+    return {
+      role: 'keyframe',
+      label: 'Start keyframe',
+      tip: 'Sent as the opening keyframe in this model’s keyframe sequence',
+    };
+  }
+  if (slots.firstFrame && !(slots.frameRules?.refsWithFirst === false && hasExtraImageRefs)) {
+    return {
+      role: 'firstFrame',
+      label: 'First frame',
+      tip: 'Sent as the explicit opening frame (firstFrame) of the video',
+    };
+  }
+  if (slots.images || slots.mixedRefs) {
+    return {
+      role: 'reference',
+      label: 'Reference image',
+      tip:
+        slots.frameRules?.refsWithFirst === false && hasExtraImageRefs
+          ? 'This model does not combine First frame with extra references; images are sent as references'
+          : 'This model has no dedicated First frame slot; image is sent as a reference',
+    };
+  }
+  return {
+    role: 'none',
+    label: 'First frame',
+    tip: 'This model does not accept input images',
+    disabled: true,
+  };
+}
 
 export interface CameraMovePreset {
   id: CameraMoveId;

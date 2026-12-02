@@ -7,11 +7,12 @@ import { setComposer, toast, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, usePopover } from '../ui/Popover';
 import { isListed } from '../shell/navModel';
-import { applyCameraMove, CAMERA_MOVES, detectCameraMove } from './videoDirector';
+import { applyCameraMove, CAMERA_MOVES, detectCameraMove, primaryVideoImageRole } from './videoDirector';
 
 function FrameSlot({
   label,
   assetId,
+  tip,
   disabled,
   disabledTip,
   recentIds,
@@ -20,6 +21,7 @@ function FrameSlot({
 }: {
   label: string;
   assetId: string | undefined;
+  tip?: string;
   disabled?: boolean;
   disabledTip?: string;
   recentIds: string[];
@@ -51,8 +53,8 @@ function FrameSlot({
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={pop.open}
-        data-tip={disabled ? disabledTip : assetId ? `Change ${label}` : `Pick ${label}`}
-        title={disabled ? disabledTip : label}
+        data-tip={disabled ? disabledTip : tip ?? (assetId ? `Change ${label}` : `Pick ${label}`)}
+        title={disabled ? disabledTip : tip ?? label}
         onClick={() => { if (!disabled) pop.toggle(); }}
       >
         {assetId && assets[assetId] ? (
@@ -139,6 +141,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
 
   const imageAttachments = attachments.filter((id) => assets[id]?.kind === 'image');
   const firstFrameId = imageAttachments[0];
+  const primaryRole = primaryVideoImageRole(schema?.slots, imageAttachments.length > 1);
   const canLastFrame = supportsLastFrame(schema, model);
   const activeMove = detectCameraMove(text);
 
@@ -180,8 +183,11 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
     <section className={`vd-bar ${compact ? 'is-compact' : ''}`} aria-label="Video direction">
       <div className="vd-frames" role="group" aria-label="Keyframes">
         <FrameSlot
-          label="First frame"
-          assetId={firstFrameId}
+          label={primaryRole.label}
+          assetId={primaryRole.disabled ? undefined : firstFrameId}
+          tip={primaryRole.tip}
+          disabled={primaryRole.disabled}
+          disabledTip={primaryRole.tip}
           recentIds={recentIds}
           onPick={setFirstFrame}
           onClear={clearFirstFrame}

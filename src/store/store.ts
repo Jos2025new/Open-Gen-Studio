@@ -216,6 +216,7 @@ const initial: AppState = {
     audio: { modelRef: '', settings: { count: 1, advanced: {} } },
     model3d: { modelRef: '', settings: { count: 1, advanced: {} } },
     attachments: [],
+    videoLastFrame: null,
     editing: null,
     designerTarget: 'new',
   },
@@ -561,7 +562,11 @@ export { toast, dismissToast } from './toasts';
 
 export function newSession(): string {
   const s = createSession();
-  set((st) => ({ sessions: { ...st.sessions, [s.id]: s }, activeSessionId: s.id }));
+  set((st) => ({
+    sessions: { ...st.sessions, [s.id]: s },
+    activeSessionId: s.id,
+    composer: { ...st.composer, videoLastFrame: null },
+  }));
   return s.id;
 }
 
