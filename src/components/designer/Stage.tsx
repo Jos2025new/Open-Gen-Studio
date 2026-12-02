@@ -1,6 +1,6 @@
 import { hasCameraTransform, normalizeAngle, stageCanvasPadding, unprojectViewportPoint } from '../../engine/design/viewCoordinates';
 import { canDragGuides } from './drawGuides';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Layer, TextLayer } from '../../engine/types';
 import { endDragPreview } from '../../engine/design/render';
 import { activeLayer } from '../../engine/design/doc';
@@ -14,7 +14,9 @@ import { handleCursor } from './stageSprites';
 import { GradientKnots } from './ShapeHandles';
 import { TextEditor } from './TextEditor';
 import type { DesignTool } from '../../engine/design/rules';
-import { getDoc, patchLayer, placeAsset } from '../../engine/design/actions';
+import { getDoc, patchLayer, placeAsset, redoDoc, undoDoc } from '../../engine/design/actions';
+import { canRedo, canUndo } from '../../engine/design/history';
+import { createTouchGestureTracker } from './touchGestures';
 import { toast, useStore } from '../../store/store';
 import { SampleLoupe } from './SampleLoupe';
 import { clearGuides, type GuideAxis } from '../../engine/design/guides';
@@ -35,6 +37,7 @@ export function Stage(props: StageProps) {
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
+  const touchGestures = useRef(createTouchGestureTracker());
   const {
     sessionId, doc, insideRef, wrapRef, canvasRef, view, size, wheel, cursor, drag, spaceDown, setSpaceDown,
     editingText, setEditingText, ctrlAtDown, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,
@@ -66,6 +69,10 @@ export function Stage(props: StageProps) {
 
   // ---------------------------------------------------------------------------
   const onPointerDown = (e: React.PointerEvent) => {
+    touchGestures.current.onDown(e, Boolean(drag.current));
+    if (e.pointerType === 'touch' && (touchGestures.current.shouldRejectTouchPaint(e.pointerType, e.timeStamp) || touchGestures.current.touchCount() >= 2)) {
+      return;
+    }
     ctrlAtDown.current = e.ctrlKey || e.metaKey;
     markDown(e);
     if (editingText) return;
@@ -96,6 +103,7 @@ export function Stage(props: StageProps) {
     descriptor.down?.({ state, current, act: activeLayer(current), p, e });
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    touchGestures.current.onMove(e);
     const p = toDoc(e.clientX, e.clientY);
     cursor.move(e);
     const d = drag.current;
@@ -114,9 +122,24 @@ export function Stage(props: StageProps) {
     drag.current = null;
     snapIdleStop();
     endDragPreview();
+    if (e) {
+      const gesture = touchGestures.current.onUp(e, Boolean(d));
+      if (gesture === 'undo' && canUndo(doc.id)) {
+        undoDoc(sessionId, doc.id);
+        toast('Undo', 'info');
+      } else if (gesture === 'redo' && canRedo(doc.id)) {
+        redoDoc(sessionId, doc.id);
+        toast('Redo', 'info');
+      }
+    }
     if (!d) return;
 
     releaseGesture(state, d, e);
+  };
+
+  const onPointerCancel = (e?: React.PointerEvent) => {
+    if (e) touchGestures.current.onCancel(e);
+    onPointerUp(undefined);
   };
 
   const onWheel = (e: React.WheelEvent) => wheel.wheel(e, (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect());
@@ -155,7 +178,7 @@ export function Stage(props: StageProps) {
       onPointerDown={(e) => { if (e.target === wrapRef.current) onPointerDown(e); }}
       onPointerMove={(e) => { if (e.target === wrapRef.current) onPointerMove(e); }}
       onPointerUp={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
-      onPointerCancel={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
+      onPointerCancel={(e) => { if (e.target === wrapRef.current) onPointerCancel(e); }}
       onPointerLeave={() => { cursor.leave(); setHoverHandle(null); }}
       onDoubleClick={(e) => { if (e.target === wrapRef.current) onDoubleClick(e); }}
       onDragOver={(e) => {
@@ -186,7 +209,7 @@ export function Stage(props: StageProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={() => { cursor.leave(); setHoverHandle(null); }}
         onDoubleClick={onDoubleClick}
       />

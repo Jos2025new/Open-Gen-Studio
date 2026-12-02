@@ -36,6 +36,8 @@ import { LayersModule } from './LayersModule';
 import { PropertiesModule } from './PropertiesModule';
 import { ColorModule } from './ColorModule';
 import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtraModules';
+import { MOBILE_SHEET_MODULES, MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
+import { PANEL_LAYOUT_SYNC_EVENT } from './ThumbQuickRail';
 
 const MIN_W = 260;
 const MAX_W = 540;
@@ -71,7 +73,25 @@ export function LayersPanel({
     if (next === layoutRef.current) return;
     layoutRef.current = next;
     setSavedLayout(next);
+    window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: next }));
   }, [setSavedLayout]);
+
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const detail = (e as CustomEvent<PanelLayout | undefined>).detail;
+      if (!detail) return;
+      const normalized = normalizePanelLayout(detail);
+      if (normalized.panelSide === layoutRef.current.panelSide) return;
+      layoutRef.current = normalized;
+      setSavedLayout(normalized);
+    };
+    window.addEventListener(PANEL_LAYOUT_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(PANEL_LAYOUT_SYNC_EVENT, onSync);
+  }, [setSavedLayout]);
+
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobileSheetDetent, setMobileSheetDetent] = useState<SheetDetent>('half');
+  const [mobileSheetModule, setMobileSheetModule] = useState<PanelModuleId>('layers');
 
   // Ephemeral drawer when collapsed: hover previews without mutating openModules; click locks the drawer open without auto-pinning.
   const [drawerModule, setDrawerModule] = useState<PanelModuleId | null>(null);
@@ -145,6 +165,11 @@ export function LayersPanel({
     const open = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (isPanelModuleId(detail)) {
+        if (window.innerWidth <= 768 && MOBILE_SHEET_MODULES.includes(detail)) {
+          setMobileSheetModule(detail);
+          setMobileSheetOpen(true);
+          return;
+        }
         if (collapsedRef.current) {
           setDrawerModule(detail);
         } else {
@@ -173,17 +198,20 @@ export function LayersPanel({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  const isMobile = vp.w <= 768;
+
   // Keep --layers-w and --layers-peek-w accurate for fitView, bottom dock, and notices.
   useEffect(() => {
     const root = document.documentElement.style;
     root.setProperty('--layers-w', collapsed ? '0px' : `${width}px`);
     root.setProperty('--layers-peek-w', `${width}px`);
+    if (isMobile) root.setProperty('--layers-w', '0px');
     window.dispatchEvent(new Event('ogs:designer-layout'));
     return () => {
       root.removeProperty('--layers-w');
       root.removeProperty('--layers-peek-w');
     };
-  }, [width, collapsed, layout.panelSide]);
+  }, [width, collapsed, isMobile, layout.panelSide]);
 
   const docked = dockedOpenModules(layout);
   const floating = floatingOpenModules(layout);
@@ -193,6 +221,7 @@ export function LayersPanel({
     setSavedWidth(DEFAULT_W);
     setDraftWidth(null);
     setSavedLayout(DEFAULT_PANEL_LAYOUT);
+    window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: DEFAULT_PANEL_LAYOUT }));
     setDrawerModule(null);
     setCollapsed(false);
   };
@@ -403,6 +432,20 @@ export function LayersPanel({
       onRestoreLayout={restoreLayout}
     />
   );
+
+  if (isMobile) {
+    return (
+      <MobileBottomSheet
+        renderModule={renderModuleBody}
+        open={mobileSheetOpen}
+        onOpenChange={setMobileSheetOpen}
+        detent={mobileSheetDetent}
+        onDetentChange={setMobileSheetDetent}
+        activeModule={mobileSheetModule}
+        onActiveModuleChange={setMobileSheetModule}
+      />
+    );
+  }
 
   const isPeekDrawer = collapsed && drawerModule != null;
   if (collapsed && !isPeekDrawer) return <>{collapsedRail}{floatingDialogs}</>;

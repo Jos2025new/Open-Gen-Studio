@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store/store';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { ensureSchema, loadCatalogs, loadLlmCatalog } from './engine/catalog';
@@ -24,6 +24,7 @@ import { TooltipLayer } from './components/ui/TooltipLayer';
 import { HomeView } from './components/shell/HomeView';
 import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
+import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
 import { TraceControl } from './components/shell/TraceControl';
@@ -38,6 +39,13 @@ export function App() {
   const omni = useStore((s) => !!s.ui.omni);
   const board = useStudioBoard();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const [mobileStudioTab, setMobileStudioTab] = useState<StudioMobileTab>('chat');
+  const prevBoardOpen = useRef(board.open);
+  useEffect(() => {
+    if (!board.open) setMobileStudioTab('chat');
+    else if (!prevBoardOpen.current && window.innerWidth <= 768) setMobileStudioTab('board');
+    prevBoardOpen.current = board.open;
+  }, [board.open]);
 
 
   useEffect(() => {
@@ -78,7 +86,8 @@ export function App() {
           <TopBar slotRef={setSlot} />
           <SaveGuardBanner />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliApprovalCard />}
-          <div className={`workspace ws-${omni ? 'node' : workspace} ${home ? 'is-home' : ''} ${space && !home ? 'is-space' : ''} ${omni ? 'is-omni' : ''} ${!omni && workspace === 'chat' && board.open ? 'has-studio-board' : ''}`} style={!omni && workspace === 'chat' ? ({ ['--studio-w' as string]: `${board.open ? board.width : 0}px` }) : undefined}>
+          <div className={`workspace ws-${omni ? 'node' : workspace} ${home ? 'is-home' : ''} ${space && !home ? 'is-space' : ''} ${omni ? 'is-omni' : ''} ${!omni && workspace === 'chat' && board.open ? `has-studio-board studio-mobile-${mobileStudioTab}` : ''}`} style={!omni && workspace === 'chat' ? ({ ['--studio-w' as string]: `${board.open ? board.width : 0}px` }) : undefined}>
+            {!omni && workspace === 'chat' && board.open ? <StudioMobileTabs tab={mobileStudioTab} onChange={setMobileStudioTab} /> : null}
             {omni ? <OmniWorkspace /> : <>
               {workspace === 'chat' ? <ChatWorkspace /> : workspace === 'node' ? <NodeWorkspace /> : <DesignerWorkspace />}
               <Composer />
