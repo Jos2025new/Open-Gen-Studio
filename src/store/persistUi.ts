@@ -56,6 +56,8 @@ export type PersistedUi = Pick<
   | 'strokeRulerKind'
   | 'toolHelp'
   | 'promptHidden'
+  | 'designerPersona'
+  | 'designerSimpleMode'
   | 'drawingChoice'
   | 'autoSelect'
   | 'homeDrafts'
@@ -92,6 +94,8 @@ export function pickUi(ui: UiState): PersistedUi {
     strokeRulerKind: ui.strokeRulerKind,
     toolHelp: ui.toolHelp,
     promptHidden: ui.promptHidden,
+    designerPersona: ui.designerPersona,
+    designerSimpleMode: ui.designerSimpleMode,
     drawingChoice: ui.drawingChoice,
     autoSelect: ui.autoSelect,
     homeDrafts: ui.homeDrafts,

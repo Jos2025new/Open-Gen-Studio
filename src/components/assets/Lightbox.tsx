@@ -1,6 +1,7 @@
 import { Model3DViewer } from './Model3DViewer';
 import { useEffect, useState } from 'react';
-import { ChevronsLeft, ChevronsRight, History, Info, Redo2, RotateCcw, Undo2, X } from '../ui/icons';
+import { ChevronsLeft, ChevronsRight, History, Info, Redo2, RotateCcw, SlidersHorizontal, Undo2, X } from '../ui/icons';
+import { openAssetInPhotoMode } from '../designer/DesignerPersonaBar';
 import { jumpToAssetRevision, normalizeAssetRevisions, redoAssetRevision, revertAssetToOriginal, undoAssetRevision } from '../../engine/assetRevisions';
 import { formatDateTime } from '../../lib/format';
 import { loadAssetUrl, peekAssetUrl } from '../../lib/idb';
@@ -112,6 +113,18 @@ export function Lightbox() {
               <IconButton icon={Redo2} label="Rehacer versión" size="sm" disabled={revIndex >= versions.length - 1 || revBusy} onClick={() => void runRev(() => redoAssetRevision(assetId))} />
               <IconButton icon={History} label="Historial de versiones" size="sm" active={historyOpen} aria-pressed={historyOpen} onClick={toggleHistory} />
             </>
+          ) : null}
+          {asset.kind === 'image' ? (
+            <Button
+              size="sm"
+              icon={SlidersHorizontal}
+              onClick={() => {
+                setUi({ lightbox: null });
+                void openAssetInPhotoMode(useStore.getState().activeSessionId, assetId);
+              }}
+            >
+              Edit photo
+            </Button>
           ) : null}
           <DownloadButton assetId={assetId} />
           <FavoriteButton assetId={assetId} />

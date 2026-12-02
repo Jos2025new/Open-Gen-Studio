@@ -36,6 +36,7 @@ import './styles/designer-connected.css';
 import './styles/designer-connected-2.css';
 import './styles/right-panel-modular.css';
 import './styles/contextual-strip.css';
+import './styles/designer-persona.css';
 import './styles/sidebar-nav.css';
 import './styles/home.css';
 import './styles/space.css';

@@ -62,7 +62,7 @@ export function PropertiesModule({
           ) : !delegatedTransform ? (
             <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
           ) : null}
-          {layer.type === 'raster' && layer.develop && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} />}
+          {layer.type === 'raster' && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} allowInit />}
           {layer.type === 'raster' && layer.sourceAssetId && (
             <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />
           )}
