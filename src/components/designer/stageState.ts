@@ -164,7 +164,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
 
   // Expose view controls to the toolbar.
   useEffect(() => {
-    const onFit = () => fit();
+    const onFit = (e: Event) => ((e as CustomEvent<{ keepCamera?: boolean }>).detail?.keepCamera ? fitKeepCamera() : fit());
     const onZoom = (e: Event) => {
       const factor = (e as CustomEvent<number>).detail;
       setView((v) => zoomAt(v, size.w / 2, size.h / 2, factor));
@@ -175,7 +175,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
       window.removeEventListener('ogs:designer-fit', onFit);
       window.removeEventListener('ogs:designer-zoom', onZoom);
     };
-  }, [fit, size]);
+  }, [fit, fitKeepCamera, size]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('ogs:designer-view', { detail: view.zoom }));

@@ -436,4 +436,46 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
       spy.mockRestore();
     }
   });
+
+  it('deduplicates concurrent ensureDevelopBeforeCanvas calls after cold reload and emits once', async () => {
+    const {
+      getDevelopVersion,
+      subscribeDevelop,
+    } = await import('../src/engine/color/developEngine');
+    const sessionId = makeSession();
+    const doc = A.newBlankDoc(sessionId, { label: 'BeforeDedup', width: 16, height: 16 });
+    const layerId = A.addEmptyLayer(sessionId, doc.id, 'raster')!;
+    const origRgba = new Float32Array(16 * 16 * 4);
+    for (let i = 0; i < origRgba.length; i += 4) {
+      origRgba[i] = 0.25; origRgba[i + 1] = 0.35; origRgba[i + 2] = 0.45; origRgba[i + 3] = 1;
+    }
+    await initRasterDevelop(sessionId, doc.id, layerId, {
+      settings: { exposureEv: 1.0 },
+      overrideRgba: origRgba,
+      recordHistory: false,
+    });
+    const developedLayer = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId);
+    if (!developedLayer || developedLayer.type !== 'raster') throw new Error('expected developed raster layer');
+
+    clearDevelopMemoryCaches();
+    expect(getDevelopBeforeCanvas(developedLayer)).toBeNull();
+
+    let notifications = 0;
+    const unsub = subscribeDevelop(() => { notifications += 1; });
+    const beforeVer = getDevelopVersion();
+    try {
+      const [c1, c2, c3] = await Promise.all([
+        ensureDevelopBeforeCanvas(developedLayer),
+        ensureDevelopBeforeCanvas(developedLayer),
+        ensureDevelopBeforeCanvas(developedLayer),
+      ]);
+      expect(c1).not.toBeNull();
+      expect(c2).toBe(c1);
+      expect(c3).toBe(c1);
+      expect(notifications).toBe(1);
+      expect(getDevelopVersion()).toBe(beforeVer + 1);
+    } finally {
+      unsub();
+    }
+  });
 });

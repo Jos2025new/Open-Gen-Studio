@@ -3,7 +3,7 @@ import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { stageCanvasPadding } from '../../engine/design/viewCoordinates';
 import type { Layer } from '../../engine/types';
 import { drawStroke } from '../../engine/design/brushTextures';
-import { drawDoc, layerBox } from '../../engine/design/render';
+import { drawDoc, drawLayer, layerBox } from '../../engine/design/render';
 import { unionBox } from '../../engine/design/doc';
 import { drawEditMarquee } from './StageEditMarquee';
 import { worldPoints } from '../../engine/design/strokes';
@@ -24,7 +24,6 @@ import { recordPrecisionRender, usePrecisionStage } from '../../engine/design/pr
 import { precisionUsesLinear } from '../../engine/color/linearPipeline';
 import { resolveDocColor } from '../../engine/color/profiles';
 import { ensureDevelopBeforeCanvas, getDevelopBeforeCanvas, getDevelopVersion, subscribeDevelop } from '../../engine/color/developEngine';
-import { getBuffer, setBuffer } from '../../engine/design/raster';
 import { useStore } from '../../store/store';
 
 let proofScratch: HTMLCanvasElement | null = null;
@@ -87,28 +86,33 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     }
     const drawPage = (target: CanvasRenderingContext2D) => {
       if (beforeAfter) {
-        // Render-only Before comparison: bypass FX layers and swap developed raster buffers with raw originals without touching store or Undo history.
-        const swapped: Array<[string, HTMLCanvasElement]> = [];
+        // Render-only Before comparison: draw non-FX layers directly, substituting developed raster layers
+        // with their untouched before-canvas without mutating raster buffers (no rv loop, no IDB write, no Undo).
+        target.save();
+        target.beginPath();
+        target.rect(0, 0, doc.width, doc.height);
+        target.clip();
+        if (doc.background) {
+          target.fillStyle = doc.background;
+          target.fillRect(0, 0, doc.width, doc.height);
+        }
         for (const layer of doc.layers) {
-          if (layer.type !== 'raster' || !layer.develop) continue;
-          const orig = getDevelopBeforeCanvas(layer);
-          const cur = getBuffer(layer.id);
-          if (orig && cur) {
-            swapped.push([layer.id, cur]);
-            setBuffer(layer.id, orig);
-          } else if (!orig) {
+          if (!layer.visible || layer.opacity <= 0 || layer.type === 'fx' || layer.id === editingText) continue;
+          if (layer.type === 'raster' && layer.develop) {
+            const orig = getDevelopBeforeCanvas(layer);
+            if (orig && orig.width && orig.height) {
+              target.save();
+              target.globalAlpha = layer.opacity;
+              if (layer.transform) target.transform(...layer.transform);
+              target.drawImage(orig, layer.x, layer.y, layer.width, layer.height);
+              target.restore();
+              continue;
+            }
             void ensureDevelopBeforeCanvas(layer).catch(() => undefined);
           }
+          drawLayer(target, layer);
         }
-        try {
-          const previewDoc = {
-            ...doc,
-            layers: doc.layers.map((l) => (l.type === 'fx' ? { ...l, visible: false } : l)),
-          };
-          drawDoc(target, previewDoc, { hideLayerId: editingText ?? undefined });
-        } finally {
-          for (const [id, cur] of swapped) setBuffer(id, cur);
-        }
+        target.restore();
         return;
       }
       if (precision.frame) {

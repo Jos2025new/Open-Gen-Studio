@@ -161,10 +161,10 @@ export function CropOverlay({
     setRect({ x: 0, y: 0, width: doc.width, height: doc.height });
   }, [doc.id, doc.width, doc.height]);
 
-  // Reframe the canvas on crop activation so right-edge handles stay clear of the right inspector.
+  // Reframe the canvas on crop activation so right-edge handles stay clear of the right inspector, preserving camera rotation/flip.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('ogs:designer-fit'));
+      window.dispatchEvent(new CustomEvent('ogs:designer-fit', { detail: { keepCamera: true } }));
     });
     return () => cancelAnimationFrame(id);
   }, [doc.id]);
@@ -180,7 +180,7 @@ export function CropOverlay({
       return;
     }
     setUi({ designerCropActive: false });
-    window.dispatchEvent(new Event('ogs:designer-fit'));
+    window.dispatchEvent(new CustomEvent('ogs:designer-fit', { detail: { keepCamera: true } }));
   }, [sessionId, doc.id, rect]);
 
   useEffect(() => {

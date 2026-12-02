@@ -52,6 +52,7 @@ export function clearDevelopMemoryCaches(): void {
   sourceMem.clear();
   decodedMem.clear();
   beforeCanvasMem.clear();
+  inFlightBefore.clear();
   layerRecords.clear();
 }
 
@@ -560,15 +561,29 @@ export function getDevelopBeforeCanvas(layer: RasterLayer): HTMLCanvasElement | 
   return hydrateBeforeCanvas(layer.id, src);
 }
 
+const inFlightBefore = new Map<string, Promise<HTMLCanvasElement | null>>();
+
 /** Async hydration of the untouched original canvas from blobDb so Before / After works even after cold reload. */
-export async function ensureDevelopBeforeCanvas(layer: RasterLayer): Promise<HTMLCanvasElement | null> {
+export function ensureDevelopBeforeCanvas(layer: RasterLayer): Promise<HTMLCanvasElement | null> {
   const cached = getDevelopBeforeCanvas(layer);
-  if (cached) return cached;
-  if (!layer.develop) return null;
-  const src = await loadDecodedRawSource(layer.develop.sourceHash, layer.develop.sourceFormat);
-  const canvas = hydrateBeforeCanvas(layer.id, src);
-  if (canvas) emit();
-  return canvas;
+  if (cached) return Promise.resolve(cached);
+  if (!layer.develop) return Promise.resolve(null);
+  const key = `${layer.id}:${layer.develop.sourceHash}`;
+  const existing = inFlightBefore.get(key);
+  if (existing) return existing;
+  const { sourceHash, sourceFormat } = layer.develop;
+  const pending = (async () => {
+    try {
+      const src = await loadDecodedRawSource(sourceHash, sourceFormat);
+      const canvas = hydrateBeforeCanvas(layer.id, src);
+      if (canvas) emit();
+      return canvas;
+    } finally {
+      inFlightBefore.delete(key);
+    }
+  })();
+  inFlightBefore.set(key, pending);
+  return pending;
 }
 
 /** Re-syncs raster preview buffer when Undo/Redo changes or removes `layer.develop`. */
