@@ -1,9 +1,9 @@
 import { blobDb } from '../../lib/idb';
-import { setDoc } from '../../store/store';
+import { setDoc, useStore } from '../../store/store';
 import type { DesignDoc, RasterLayer } from '../types';
-import * as A from '../design/actions';
 import * as D from '../design/doc';
 import { record } from '../design/history';
+import { registerExportDevelopRestorer } from '../design/exportRaster';
 import { cloneCanvas, getBuffer, setBuffer } from '../design/raster';
 import { decodeExr } from './exrCodec';
 import { setHighPrecisionBuffer } from './highPrecisionStore';
@@ -15,15 +15,24 @@ import {
   type DevelopLayerRecord,
   type DevelopSettings,
   type DevelopSourceFormat,
+  type RawImportFormat,
 } from './developTypes';
 
-/* Non-destructive RAW / EXR development engine with SHA-256 immutable source storage in blobDb (`raw:<sha256>`) (T5). */
+/* Non-destructive RAW / EXR / Raster development engine with SHA-256 immutable source storage in blobDb (`raw:<sha256>`) (T5). */
 
 interface DecodedSource {
   width: number;
   height: number;
   rgba: Float32Array;
+  rgba8?: Uint8ClampedArray;
   format: DevelopSourceFormat;
+}
+
+const RASTER_MAGIC = [0x4f, 0x47, 0x53, 0x52] as const; // 'OGSR'
+const RASTER_HEADER_BYTES = 12;
+
+function getDoc(sessionId: string, docId: string): DesignDoc | undefined {
+  return useStore.getState().sessions[sessionId]?.docs.find((d) => d.id === docId);
 }
 
 const sourceMem = new Map<string, Uint8Array>();
@@ -38,6 +47,14 @@ function emit() {
   for (const fn of listeners) fn();
 }
 
+/** Clears RAM caches (sourceMem, decodedMem, beforeCanvasMem, layerRecords) while leaving blobDb intact (simulates cold reload). */
+export function clearDevelopMemoryCaches(): void {
+  sourceMem.clear();
+  decodedMem.clear();
+  beforeCanvasMem.clear();
+  layerRecords.clear();
+}
+
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
@@ -45,13 +62,51 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function detectFormat(bytes: Uint8Array, hint?: DevelopSourceFormat): DevelopSourceFormat {
+function detectFormat(bytes: Uint8Array, hint?: RawImportFormat): RawImportFormat {
   if (bytes.length >= 4 && bytes[0] === 0x76 && bytes[1] === 0x2f && bytes[2] === 0x31 && bytes[3] === 0x01) return 'exr';
   if (bytes.length >= 4 && ((bytes[0] === 0x49 && bytes[1] === 0x49) || (bytes[0] === 0x4d && bytes[1] === 0x4d))) return 'dng';
   return hint ?? 'raw';
 }
 
+function encodeRasterSourceBytes(width: number, height: number, rgba8: Uint8ClampedArray | Uint8Array): Uint8Array {
+  const expected = width * height * 4;
+  if (rgba8.length !== expected) throw new Error('Raster source pixel length mismatch.');
+  const out = new Uint8Array(RASTER_HEADER_BYTES + expected);
+  out[0] = RASTER_MAGIC[0];
+  out[1] = RASTER_MAGIC[1];
+  out[2] = RASTER_MAGIC[2];
+  out[3] = RASTER_MAGIC[3];
+  const view = new DataView(out.buffer, out.byteOffset, RASTER_HEADER_BYTES);
+  view.setUint32(4, width, true);
+  view.setUint32(8, height, true);
+  out.set(rgba8, RASTER_HEADER_BYTES);
+  return out;
+}
+
+function decodeRasterSourceBytes(bytes: Uint8Array): DecodedSource {
+  if (
+    bytes.length < RASTER_HEADER_BYTES
+    || bytes[0] !== RASTER_MAGIC[0]
+    || bytes[1] !== RASTER_MAGIC[1]
+    || bytes[2] !== RASTER_MAGIC[2]
+    || bytes[3] !== RASTER_MAGIC[3]
+  ) {
+    throw new Error('Corrupt immutable raster develop source header.');
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, RASTER_HEADER_BYTES);
+  const width = view.getUint32(4, true);
+  const height = view.getUint32(8, true);
+  const expected = width * height * 4;
+  if (bytes.length !== RASTER_HEADER_BYTES + expected) {
+    throw new Error('Corrupt immutable raster develop source payload.');
+  }
+  const rgba8 = new Uint8ClampedArray(expected);
+  rgba8.set(bytes.subarray(RASTER_HEADER_BYTES));
+  return { width, height, rgba: rgba8ToSceneLinear(rgba8), rgba8, format: 'raster' };
+}
+
 function decodeSourceBytes(bytes: Uint8Array, format: DevelopSourceFormat): DecodedSource {
+  if (format === 'raster') return decodeRasterSourceBytes(bytes);
   if (format === 'exr') {
     const img = decodeExr(bytes);
     return { width: img.width, height: img.height, rgba: img.rgba, format: 'exr' };
@@ -60,13 +115,7 @@ function decodeSourceBytes(bytes: Uint8Array, format: DevelopSourceFormat): Deco
   return { width: img.width, height: img.height, rgba: img.rgba, format };
 }
 
-/** Stores immutable RAW/EXR bytes by SHA-256 under `raw:<sha256>` in blobDb + memory cache. */
-async function storeImmutableRawSource(
-  bytes: Uint8Array,
-  hint?: DevelopSourceFormat,
-): Promise<{ sourceHash: string; format: DevelopSourceFormat; width: number; height: number }> {
-  const format = detectFormat(bytes, hint);
-  const decoded = decodeSourceBytes(bytes, format);
+async function persistImmutableBytes(bytes: Uint8Array): Promise<string> {
   const sourceHash = await sha256Hex(bytes);
   const key = `raw:${sourceHash}`;
   const copy = bytes.slice();
@@ -76,12 +125,37 @@ async function storeImmutableRawSource(
     await blobDb.set(key, new Blob([copy], { type: 'application/octet-stream' }));
     const saved = await blobDb.get(key);
     if (!saved || await sha256Hex(new Uint8Array(await saved.arrayBuffer())) !== sourceHash) {
-      throw new Error('Could not persist the immutable RAW/EXR source.');
+      throw new Error('Could not persist the immutable develop source.');
     }
   }
   sourceMem.set(sourceHash, copy);
+  return sourceHash;
+}
+
+/** Stores immutable RAW/EXR bytes by SHA-256 under `raw:<sha256>` in blobDb + memory cache. */
+async function storeImmutableRawSource(
+  bytes: Uint8Array,
+  hint?: RawImportFormat,
+): Promise<{ sourceHash: string; format: RawImportFormat; width: number; height: number }> {
+  const format = detectFormat(bytes, hint);
+  const decoded = decodeSourceBytes(bytes, format);
+  const sourceHash = await persistImmutableBytes(bytes);
   decodedMem.set(sourceHash, decoded);
   return { sourceHash, format, width: decoded.width, height: decoded.height };
+}
+
+/** Stores untouched raster RGBA8 bytes losslessly by SHA-256 under `raw:<sha256>` in blobDb + memory cache. */
+async function storeImmutableRasterSource(
+  width: number,
+  height: number,
+  rgba8: Uint8ClampedArray,
+): Promise<{ sourceHash: string; decoded: DecodedSource }> {
+  const bytes = encodeRasterSourceBytes(width, height, rgba8);
+  const sourceHash = await persistImmutableBytes(bytes);
+  const copy8 = new Uint8ClampedArray(rgba8);
+  const decoded: DecodedSource = { width, height, rgba: rgba8ToSceneLinear(copy8), rgba8: copy8, format: 'raster' };
+  decodedMem.set(sourceHash, decoded);
+  return { sourceHash, decoded };
 }
 
 function srgbToLinearChannel(u: number): number {
@@ -98,6 +172,26 @@ export function rgba8ToSceneLinear(data: Uint8ClampedArray | Uint8Array): Float3
     out[i + 3] = data[i + 3] / 255;
   }
   return out;
+}
+
+function buildRgba8Canvas(width: number, height: number, rgba8: Uint8ClampedArray): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const img = ctx.createImageData(width, height);
+  img.data.set(rgba8);
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function hydrateBeforeCanvas(layerId: string, src: DecodedSource): HTMLCanvasElement | null {
+  const rgba8 = src.rgba8 ?? applyViewTransformRgba8(src.rgba, 'standard-srgb-v1');
+  const canvas = buildRgba8Canvas(src.width, src.height, rgba8);
+  if (canvas) beforeCanvasMem.set(layerId, canvas);
+  return canvas;
 }
 
 /** Pure local ($0) auto-develop estimator from scene-linear RGBA luminance and white balance. */
@@ -143,45 +237,15 @@ export function computeAutoDevelop(
   return { exposureEv, temperatureK, tint: 0, highlights, shadows, contrast };
 }
 
-function captureRasterSource(layer: RasterLayer, overrideRgba?: Float32Array): { sourceHash: string; decoded: DecodedSource } {
-  const sourceHash = layer.develop?.sourceHash ?? `raster:${layer.id}`;
-  const hit = decodedMem.get(sourceHash);
-  if (hit && !overrideRgba) return { sourceHash, decoded: hit };
-  if (overrideRgba) {
-    const decoded: DecodedSource = { width: layer.pxWidth, height: layer.pxHeight, rgba: overrideRgba, format: 'raster' };
-    decodedMem.set(sourceHash, decoded);
-    return { sourceHash, decoded };
-  }
-  const buf = getBuffer(layer.id);
-  if (!buf) {
-    const fallback = new Float32Array(layer.pxWidth * layer.pxHeight * 4);
-    for (let i = 0; i < fallback.length; i += 4) { fallback[i] = 0.18; fallback[i + 1] = 0.18; fallback[i + 2] = 0.18; fallback[i + 3] = 1; }
-    const decoded: DecodedSource = { width: layer.pxWidth, height: layer.pxHeight, rgba: fallback, format: 'raster' };
-    decodedMem.set(sourceHash, decoded);
-    return { sourceHash, decoded };
-  }
-  if (!beforeCanvasMem.has(layer.id)) beforeCanvasMem.set(layer.id, cloneCanvas(buf));
-  const ctx = buf.getContext('2d', { willReadFrequently: true });
-  const img = ctx?.getImageData(0, 0, buf.width, buf.height);
-  const rgba = img ? rgba8ToSceneLinear(img.data) : new Float32Array(buf.width * buf.height * 4);
-  const decoded: DecodedSource = { width: buf.width, height: buf.height, rgba, format: 'raster' };
-  decodedMem.set(sourceHash, decoded);
-  return { sourceHash, decoded };
-}
-
-async function loadDecodedRawSource(sourceHash: string, format: DevelopSourceFormat, layer?: RasterLayer): Promise<DecodedSource> {
+async function loadDecodedRawSource(sourceHash: string, format: DevelopSourceFormat): Promise<DecodedSource> {
   const hit = decodedMem.get(sourceHash);
   if (hit) return hit;
-  if (format === 'raster') {
-    if (layer) return captureRasterSource(layer).decoded;
-    throw new Error(`Raster develop source "${sourceHash}" not loaded.`);
-  }
   let bytes = sourceMem.get(sourceHash);
   if (!bytes) {
     const blob = await blobDb.get(`raw:${sourceHash}`);
-    if (!blob) throw new Error(`Immutable RAW/EXR source "${sourceHash}" not found.`);
+    if (!blob) throw new Error(`Immutable ${format.toUpperCase()} develop source "${sourceHash}" not found.`);
     bytes = new Uint8Array(await blob.arrayBuffer());
-    if (await sha256Hex(bytes) !== sourceHash) throw new Error('Immutable RAW/EXR source hash mismatch.');
+    if (await sha256Hex(bytes) !== sourceHash) throw new Error(`Immutable ${format.toUpperCase()} source hash mismatch.`);
     sourceMem.set(sourceHash, bytes);
   }
   const decoded = decodeSourceBytes(bytes, format);
@@ -254,16 +318,8 @@ function updatePreviewAndHighPrecision(
 
   if (typeof document !== 'undefined') {
     const rgba8 = applyViewTransformRgba8(linearRgba, settings.viewTransform);
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const img = ctx.createImageData(width, height);
-      img.data.set(rgba8);
-      ctx.putImageData(img, 0, 0);
-      setBuffer(layerId, canvas);
-    }
+    const canvas = buildRgba8Canvas(width, height, rgba8);
+    if (canvas) setBuffer(layerId, canvas);
   }
 }
 
@@ -274,11 +330,11 @@ export async function importDevelopSource(
   bytes: Uint8Array,
   opts: {
     name?: string;
-    format?: DevelopSourceFormat;
+    format?: RawImportFormat;
     settings?: Partial<Omit<DevelopSettings, 'version' | 'sourceHash' | 'sourceFormat'>>;
   } = {},
 ): Promise<{ layer: string; width: number; height: number; settings: DevelopSettings; view_transform_meta: typeof VIEW_TRANSFORM_CATALOG[DevelopSettings['viewTransform']] }> {
-  const doc = A.getDoc(sessionId, docId);
+  const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error(`No document "${docId}".`);
   const { sourceHash, format, width, height } = await storeImmutableRawSource(bytes, opts.format);
   const src = await loadDecodedRawSource(sourceHash, format);
@@ -296,6 +352,7 @@ export async function importDevelopSource(
   const rect = { x: 0, y: 0, width: Math.min(doc.width, width), height: Math.min(doc.height, height) };
   const layer: RasterLayer = D.newRasterLayer(opts.name ?? `RAW (${format.toUpperCase()})`, rect, { width, height });
   layer.develop = settings;
+  hydrateBeforeCanvas(layer.id, src);
   updatePreviewAndHighPrecision(layer.id, width, height, developed, settings);
 
   layerRecords.set(layer.id, { layerId: layer.id, width, height, settings });
@@ -311,13 +368,14 @@ export async function importDevelopSource(
   };
 }
 
-/** Rebuilds a persisted developed layer from its immutable source. */
+/** Rebuilds a persisted developed layer (RAW, EXR, or Raster) from its immutable blobDb source. */
 export async function restoreDevelopLayer(layer: RasterLayer): Promise<void> {
   if (!layer.develop) return;
   const settings = layer.develop;
-  if (settings.version !== 1) throw new Error('Unsupported RAW/EXR development settings version.');
+  if (settings.version !== 1) throw new Error('Unsupported develop settings version.');
   const src = await loadDecodedRawSource(settings.sourceHash, settings.sourceFormat);
-  if (src.width !== layer.pxWidth || src.height !== layer.pxHeight) throw new Error('RAW/EXR source dimensions do not match the layer.');
+  if (src.width !== layer.pxWidth || src.height !== layer.pxHeight) throw new Error('Develop source dimensions do not match the layer.');
+  hydrateBeforeCanvas(layer.id, src);
   updatePreviewAndHighPrecision(layer.id, src.width, src.height, developSceneLinear(src.rgba, settings), settings);
   layerRecords.set(layer.id, { layerId: layer.id, width: src.width, height: src.height, settings });
   emit();
@@ -344,8 +402,8 @@ export function inspectDevelopLayer(doc: DesignDoc, layerId: string) {
   };
 }
 
-/** Enables non-destructive Develop settings on any regular 8/16-bit RasterLayer without mutating original pixels. */
-export function initRasterDevelop(
+/** Enables non-destructive Develop on any regular RasterLayer, persisting untouched pixels in blobDb BEFORE developing. */
+export async function initRasterDevelop(
   sessionId: string,
   docId: string,
   layerId: string,
@@ -355,12 +413,37 @@ export function initRasterDevelop(
     overrideRgba?: Float32Array;
   } = {},
 ) {
-  const doc = A.getDoc(sessionId, docId);
+  const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error(`No document "${docId}".`);
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer || layer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
   if (layer.develop) return inspectDevelopLayer(doc, layerId);
-  const { sourceHash, decoded } = captureRasterSource(layer, opts.overrideRgba);
+
+  let width = layer.pxWidth;
+  let height = layer.pxHeight;
+  let rgba8: Uint8ClampedArray;
+  if (opts.overrideRgba) {
+    rgba8 = applyViewTransformRgba8(opts.overrideRgba, 'standard-srgb-v1');
+  } else {
+    const buf = getBuffer(layer.id);
+    if (!buf) throw new Error(`Raster pixels for layer "${layerId}" are not loaded.`);
+    width = buf.width;
+    height = buf.height;
+    const ctx = buf.getContext('2d', { willReadFrequently: true });
+    const img = ctx?.getImageData(0, 0, width, height);
+    if (!img) throw new Error(`Could not read raster pixels for layer "${layerId}".`);
+    rgba8 = new Uint8ClampedArray(img.data);
+  }
+
+  const { sourceHash, decoded } = await storeImmutableRasterSource(width, height, rgba8);
+
+  // Re-read live document after async persistence so concurrent edits are never overwritten.
+  const liveDoc = getDoc(sessionId, docId);
+  if (!liveDoc) throw new Error(`No document "${docId}".`);
+  const liveLayer = liveDoc.layers.find((l) => l.id === layerId);
+  if (!liveLayer || liveLayer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
+  if (liveLayer.develop) return inspectDevelopLayer(liveDoc, layerId);
+
   const settings: DevelopSettings = {
     ...DEFAULT_DEVELOP_SETTINGS,
     viewTransform: 'standard-srgb-v1',
@@ -368,9 +451,10 @@ export function initRasterDevelop(
     version: 1,
     sourceHash,
     sourceFormat: 'raster',
-    sourceName: layer.name,
+    sourceName: liveLayer.name,
   };
-  if (opts.recordHistory !== false) record(doc);
+  if (opts.recordHistory !== false) record(liveDoc);
+  hydrateBeforeCanvas(layerId, decoded);
   const developed = developSceneLinear(decoded.rgba, settings);
   updatePreviewAndHighPrecision(layerId, decoded.width, decoded.height, developed, settings);
   layerRecords.set(layerId, { layerId, width: decoded.width, height: decoded.height, settings });
@@ -380,10 +464,10 @@ export function initRasterDevelop(
     return D.updateLayer(d, layerId, { develop: settings, rev: cur.rev + 1 });
   });
   emit();
-  return inspectDevelopLayer(A.getDoc(sessionId, docId)!, layerId);
+  return inspectDevelopLayer(getDoc(sessionId, docId)!, layerId);
 }
 
-/** Updates non-destructive develop settings from the immutable source without ever mutating source bytes. */
+/** Updates non-destructive develop settings from the immutable persisted source without ever mutating source bytes. */
 export async function updateDevelopSettings(
   sessionId: string,
   docId: string,
@@ -391,13 +475,13 @@ export async function updateDevelopSettings(
   patch: Partial<Omit<DevelopSettings, 'version' | 'sourceHash' | 'sourceFormat'>>,
   opts: { recordHistory?: boolean } = {},
 ) {
-  const doc = A.getDoc(sessionId, docId);
+  const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error(`No document "${docId}".`);
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer || layer.type !== 'raster' || !layer.develop) throw new Error(`Layer "${layerId}" is not a developed RAW/EXR layer.`);
-  const src = await loadDecodedRawSource(layer.develop.sourceHash, layer.develop.sourceFormat, layer);
+  const src = await loadDecodedRawSource(layer.develop.sourceHash, layer.develop.sourceFormat);
   // Re-read live document state after await so concurrent edits are never overwritten.
-  const liveDoc = A.getDoc(sessionId, docId);
+  const liveDoc = getDoc(sessionId, docId);
   if (!liveDoc) throw new Error(`No document "${docId}".`);
   const liveLayer = liveDoc.layers.find((l) => l.id === layerId);
   if (!liveLayer || liveLayer.type !== 'raster' || !liveLayer.develop) {
@@ -405,6 +489,7 @@ export async function updateDevelopSettings(
   }
   const nextSettings: DevelopSettings = { ...liveLayer.develop, ...patch, version: 1 };
   if (opts.recordHistory) record(liveDoc);
+  hydrateBeforeCanvas(layerId, src);
   const developed = developSceneLinear(src.rgba, nextSettings);
   updatePreviewAndHighPrecision(layerId, src.width, src.height, developed, nextSettings);
   layerRecords.set(layerId, { layerId, width: src.width, height: src.height, settings: nextSettings });
@@ -414,7 +499,30 @@ export async function updateDevelopSettings(
     return D.updateLayer(d, layerId, { develop: nextSettings, rev: cur.rev + 1 });
   });
   emit();
-  return inspectDevelopLayer(A.getDoc(sessionId, docId)!, layerId);
+  return inspectDevelopLayer(getDoc(sessionId, docId)!, layerId);
+}
+
+/** Resets develop settings to neutral in a single Undo step. */
+export async function resetDevelopLayer(sessionId: string, docId: string, layerId: string) {
+  const doc = getDoc(sessionId, docId);
+  if (!doc) throw new Error(`No document "${docId}".`);
+  const layer = doc.layers.find((l) => l.id === layerId);
+  if (!layer || layer.type !== 'raster' || !layer.develop) throw new Error(`Layer "${layerId}" is not a developed layer.`);
+  return updateDevelopSettings(
+    sessionId,
+    docId,
+    layerId,
+    {
+      exposureEv: 0,
+      temperatureK: 6500,
+      tint: 0,
+      highlights: 0,
+      shadows: 0,
+      contrast: 0,
+      viewTransform: layer.develop.sourceFormat === 'raster' ? 'standard-srgb-v1' : DEFAULT_DEVELOP_SETTINGS.viewTransform,
+    },
+    { recordHistory: true },
+  );
 }
 
 /** Local ($0) one-click Auto-Develop reversible in a single Undo step. */
@@ -424,41 +532,42 @@ export async function autoDevelopLayer(
   layerId: string,
   opts: { overrideRgba?: Float32Array } = {},
 ) {
-  const doc = A.getDoc(sessionId, docId);
+  const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error(`No document "${docId}".`);
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer || layer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
   record(doc);
   if (!layer.develop) {
-    initRasterDevelop(sessionId, docId, layerId, { recordHistory: false, overrideRgba: opts.overrideRgba });
+    await initRasterDevelop(sessionId, docId, layerId, { recordHistory: false, overrideRgba: opts.overrideRgba });
   }
-  const curDoc = A.getDoc(sessionId, docId);
+  const curDoc = getDoc(sessionId, docId);
   const curLayer = curDoc?.layers.find((l) => l.id === layerId);
   if (!curLayer || curLayer.type !== 'raster' || !curLayer.develop) {
     throw new Error(`Layer "${layerId}" could not initialize develop.`);
   }
-  const src = await loadDecodedRawSource(curLayer.develop.sourceHash, curLayer.develop.sourceFormat, curLayer);
+  const src = await loadDecodedRawSource(curLayer.develop.sourceHash, curLayer.develop.sourceFormat);
   const autoPatch = computeAutoDevelop(src.rgba);
   return updateDevelopSettings(sessionId, docId, layerId, autoPatch, { recordHistory: false });
 }
 
-/** Untouched original canvas for instant zero-mutation Before / After comparison in Stage. */
+/** Untouched original canvas for instant zero-mutation Before / After comparison in Stage (sync cache hit). */
 export function getDevelopBeforeCanvas(layer: RasterLayer): HTMLCanvasElement | null {
   const cached = beforeCanvasMem.get(layer.id);
   if (cached) return cached;
   if (!layer.develop || typeof document === 'undefined') return null;
   const src = decodedMem.get(layer.develop.sourceHash);
   if (!src) return null;
-  const rgba8 = applyViewTransformRgba8(src.rgba, 'standard-srgb-v1');
-  const canvas = document.createElement('canvas');
-  canvas.width = src.width;
-  canvas.height = src.height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  const img = ctx.createImageData(src.width, src.height);
-  img.data.set(rgba8);
-  ctx.putImageData(img, 0, 0);
-  beforeCanvasMem.set(layer.id, canvas);
+  return hydrateBeforeCanvas(layer.id, src);
+}
+
+/** Async hydration of the untouched original canvas from blobDb so Before / After works even after cold reload. */
+export async function ensureDevelopBeforeCanvas(layer: RasterLayer): Promise<HTMLCanvasElement | null> {
+  const cached = getDevelopBeforeCanvas(layer);
+  if (cached) return cached;
+  if (!layer.develop) return null;
+  const src = await loadDecodedRawSource(layer.develop.sourceHash, layer.develop.sourceFormat);
+  const canvas = hydrateBeforeCanvas(layer.id, src);
+  if (canvas) emit();
   return canvas;
 }
 
@@ -476,7 +585,10 @@ export function syncDevelopPreview(layer: RasterLayer): void {
   }
   if (rec && rec.settings === layer.develop) return;
   const src = decodedMem.get(layer.develop.sourceHash);
-  if (!src) return;
+  if (!src) {
+    void restoreDevelopLayer(layer).catch(() => undefined);
+    return;
+  }
   updatePreviewAndHighPrecision(layer.id, src.width, src.height, developSceneLinear(src.rgba, layer.develop), layer.develop);
   layerRecords.set(layer.id, { layerId: layer.id, width: src.width, height: src.height, settings: layer.develop });
   emit();
@@ -490,3 +602,14 @@ export function subscribeDevelop(cb: () => void): () => void {
 export function getDevelopVersion(): number {
   return devVersion;
 }
+
+registerExportDevelopRestorer(async (doc) => {
+  for (const layer of doc.layers) {
+    if (layer.type === 'raster' && layer.visible && layer.develop) {
+      const rec = layerRecords.get(layer.id);
+      if (!rec || JSON.stringify(rec.settings) !== JSON.stringify(layer.develop)) {
+        await restoreDevelopLayer(layer);
+      }
+    }
+  }
+});

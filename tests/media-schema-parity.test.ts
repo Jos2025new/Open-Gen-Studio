@@ -20,11 +20,12 @@ async function sha256(value: unknown): Promise<string> {
 }
 
 // Recorded before Part 5 replaced literal media enums with MEDIA_KINDS-derived tuples;
-// updated after task/brand-easy (`library.item.auto_link`) and task/color-profesional
-// (new color/proof/develop/pdfx4 commands + expanded EXPORT_FORMATS in `export_design`).
+// updated after task/brand-easy (`library.item.auto_link`), task/color-profesional
+// (new color/proof/develop/pdfx4 commands + expanded EXPORT_FORMATS in `export_design`),
+// and task/ux-f1 hardening (`designer.doc.crop`, `designer.develop.enable/auto/reset`, `designer.ui.persona`, `studio.audio.trim_wav`).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: '9c8d778c824ea10b9aeb78c8e7dc02f0e4cb947b44b0d7b3f54772ec121af1f8',
+  commands: '38c823a52bf86fddbd0c9f8a22c746a6596f8520bea507a8f5956b6745d3612d',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };

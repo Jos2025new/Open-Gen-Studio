@@ -9,6 +9,7 @@ import { EXPORT_FORMATS } from './exportSettings';
 import { parseTokenAlias } from '../libraryTokens';
 import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
+import { cropCanvas } from './canvasSize';
 import { inspectDocColor } from '../color/docColor';
 
 /* The Designer's documents as commands (ADR 0030). Each wraps the action the interface already calls. */
@@ -177,6 +178,24 @@ export const commands = [
       const asset = await A.saveDocToGallery(on.session, on.doc);
       if (!asset) throw new Error('The document could not be saved.');
       return { asset: asset.id };
+    },
+  }),
+  docCommand({
+    id: 'designer.doc.crop',
+    title: 'Crop document',
+    description: 'Crops the document page to (x, y, width, height) in document pixels, reversible in a single Undo step.',
+    args: z.object({
+      x: z.number().int().min(0),
+      y: z.number().int().min(0),
+      width: side,
+      height: side,
+    }).strict(),
+    effect: 'write',
+    run: (on, args) => {
+      const err = cropCanvas(on.session, on.doc, { x: args.x, y: args.y, width: args.width, height: args.height });
+      if (err) throw new Error(err);
+      const d = docOf(on);
+      return { doc: d.id, width: d.width, height: d.height };
     },
   }),
   docCommand({

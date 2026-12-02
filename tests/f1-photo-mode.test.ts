@@ -2,17 +2,27 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { blobDb } from '../src/lib/idb';
 import {
   autoDevelopLayer,
+  clearDevelopMemoryCaches,
   computeAutoDevelop,
+  developSceneLinear,
+  ensureDevelopBeforeCanvas,
   getDevelopBeforeCanvas,
   initRasterDevelop,
+  resetDevelopLayer,
+  restoreDevelopLayer,
   rgba8ToSceneLinear,
   updateDevelopSettings,
 } from '../src/engine/color/developEngine';
+import { DEVELOP_SOURCE_FORMATS, RAW_IMPORT_FORMATS } from '../src/engine/color/developTypes';
+import { applyViewTransformRgba8 } from '../src/engine/color/viewTransform';
 import * as A from '../src/engine/design/actions';
 import { cropCanvas } from '../src/engine/design/canvasSize';
 import { historyDepth } from '../src/engine/design/history';
 import { getBuffer, setBuffer } from '../src/engine/design/raster';
-import { clampCropRect, fitCropAspect } from '../src/components/designer/CropOverlay';
+import { argsSchema, command, run } from '../src/engine/commands';
+import { offered } from '../src/components/shell/commandPaletteModel';
+import { applyCropDrag, clampCropRect, fitCropAspect } from '../src/components/designer/CropOverlay';
+import { isDevelopDirty } from '../src/components/designer/DevelopPanel';
 import {
   openAssetInPhotoMode,
   PHOTO_TOOLS,
@@ -95,7 +105,6 @@ function makeRasterDoc(sessionId: string, w = 160, h = 100) {
   const layerId = A.addEmptyLayer(sessionId, doc.id, 'raster')!;
   const canvas = makeFakeCanvas(w, h);
   const ctx = canvas.getContext('2d')!;
-  // Fill with a slightly dark, warm-tinted image so Auto-Develop has clear work to do.
   const img = ctx.createImageData(w, h);
   for (let i = 0; i < img.data.length; i += 4) {
     img.data[i] = 72;
@@ -105,14 +114,15 @@ function makeRasterDoc(sessionId: string, w = 160, h = 100) {
   }
   ctx.putImageData(img, 0, 0);
   setBuffer(layerId, canvas);
-  return { doc: A.getDoc(sessionId, doc.id)!, layerId };
+  return { doc: A.getDoc(sessionId, doc.id)!, layerId, originalRgba8: new Uint8ClampedArray(img.data) };
 }
 
-describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge', () => {
+describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR 0030 Commands', () => {
   const origWindow = globalThis.window;
   const origDocument = globalThis.document;
   const origCustomEvent = globalThis.CustomEvent;
   const origElement = globalThis.Element;
+  const fakeBlobStore = new Map<string, Blob>();
 
   beforeAll(() => {
     if (typeof globalThis.Element === 'undefined') {
@@ -140,8 +150,10 @@ describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge'
         }
       };
     }
-    vi.spyOn(blobDb, 'set').mockResolvedValue(undefined);
-    vi.spyOn(blobDb, 'get').mockResolvedValue(undefined);
+    vi.spyOn(blobDb, 'set').mockImplementation(async (k: string, v: Blob) => {
+      fakeBlobStore.set(k, v);
+    });
+    vi.spyOn(blobDb, 'get').mockImplementation(async (k: string) => fakeBlobStore.get(k));
   });
 
   afterAll(() => {
@@ -149,9 +161,12 @@ describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge'
     (globalThis as unknown as { document: unknown }).document = origDocument;
     (globalThis as unknown as { CustomEvent: unknown }).CustomEvent = origCustomEvent;
     (globalThis as unknown as { Element: unknown }).Element = origElement;
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {
+    fakeBlobStore.clear();
+    clearDevelopMemoryCaches();
     setUi({
       workspace: 'designer',
       tool: 'rect',
@@ -174,7 +189,6 @@ describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge'
       expect(ui.tool).toBe('move');
       expect(events).toEqual(['props']);
 
-      // Leaving photo mode clears ephemeral comparison & crop overlays.
       setUi({ tool: 'brush', designerBeforeAfter: true, designerCropActive: true });
       switchDesignerPersona('design');
       ui = useStore.getState().ui;
@@ -218,12 +232,10 @@ describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge'
         getModifierState: () => false,
       }) as unknown as KeyboardEvent;
 
-    // In Design mode, backslash does nothing.
     switchDesignerPersona('design');
     designerKey(makeKey(), sessionId, doc);
     expect(useStore.getState().ui.designerBeforeAfter).toBe(false);
 
-    // In Photo mode, backslash toggles Before/After with zero Undo history mutations.
     switchDesignerPersona('photo');
     designerKey(makeKey(), sessionId, doc);
     expect(useStore.getState().ui.designerBeforeAfter).toBe(true);
@@ -234,62 +246,126 @@ describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge'
     expect(historyDepth(doc.id).undo).toBe(beforeUndo);
   });
 
-  it('supports universal non-destructive Develop + local $0 Auto-Develop on normal RasterLayer reversible in 1 Undo step', async () => {
+  it('persists original raster pixels in blobDb, survives cold reload with zero double-baking, hydrates Before/After, and exports identically', async () => {
+    const sessionId = makeSession();
+    const { doc, layerId, originalRgba8 } = makeRasterDoc(sessionId, 16, 16);
+
+    // 1. Enable develop + apply strong +1.2 EV exposure.
+    const inited = await initRasterDevelop(sessionId, doc.id, layerId, {
+      settings: { exposureEv: 1.2 },
+      recordHistory: true,
+    });
+    expect(inited.settings.sourceFormat).toBe('raster');
+    expect(inited.settings.sourceHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(fakeBlobStore.has(`raw:${inited.settings.sourceHash}`)).toBe(true);
+
+    // 2. Simulate full tab reload: wipe all RAM develop caches (blobDb remains).
+    clearDevelopMemoryCaches();
+    const coldLayer = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)!;
+    expect(coldLayer.type).toBe('raster');
+    if (coldLayer.type !== 'raster') return;
+
+    // Before/After cold hydration restores exact untouched original pixels.
+    expect(getDevelopBeforeCanvas(coldLayer)).toBeNull();
+    const beforeCanvas = await ensureDevelopBeforeCanvas(coldLayer);
+    expect(beforeCanvas).not.toBeNull();
+    const beforePixels = beforeCanvas!.getContext('2d')!.getImageData(0, 0, 16, 16).data;
+    expect(Array.from(beforePixels.slice(0, 16))).toEqual(Array.from(originalRgba8.slice(0, 16)));
+
+    // 3. Re-adjust slider after cold reload -> must NOT double-bake on top of +1.2 EV buffer!
+    clearDevelopMemoryCaches();
+    await updateDevelopSettings(sessionId, doc.id, layerId, { exposureEv: 0.5, contrast: 20 });
+    const afterReAdjust = getBuffer(layerId)!.getContext('2d')!.getImageData(0, 0, 16, 16).data;
+
+    // Reference: direct development of untouched original pixels with final settings.
+    const refLinear = developSceneLinear(rgba8ToSceneLinear(originalRgba8), {
+      ...inited.settings,
+      exposureEv: 0.5,
+      contrast: 20,
+    });
+    const refRgba8 = applyViewTransformRgba8(refLinear, 'standard-srgb-v1');
+    expect(Array.from(afterReAdjust.slice(0, 32))).toEqual(Array.from(refRgba8.slice(0, 32)));
+
+    // 4. Cold restore (as run by exportDoc / composePrecisionDocument) produces identical pixels.
+    clearDevelopMemoryCaches();
+    const reopenedLayer = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)!;
+    if (reopenedLayer.type === 'raster') {
+      await restoreDevelopLayer(reopenedLayer);
+      const exportedPixels = getBuffer(layerId)!.getContext('2d')!.getImageData(0, 0, 16, 16).data;
+      expect(Array.from(exportedPixels.slice(0, 32))).toEqual(Array.from(refRgba8.slice(0, 32)));
+    }
+  });
+
+  it('supports local $0 Auto-Develop in 1 Undo step and shows Reset when only viewTransform changes', async () => {
     const sessionId = makeSession();
     const { doc, layerId } = makeRasterDoc(sessionId, 32, 32);
 
-    // Pure auto-develop heuristic raises exposure on a dark warm raster.
     const raw = getBuffer(layerId)!.getContext('2d')!.getImageData(0, 0, 32, 32);
-    const linear = rgba8ToSceneLinear(raw.data);
-    const auto = computeAutoDevelop(linear);
+    const auto = computeAutoDevelop(rgba8ToSceneLinear(raw.data));
     expect(auto.exposureEv).toBeGreaterThan(0);
 
-    // Auto-Develop initializes develop on a normal RasterLayer and records exactly 1 Undo step.
     const beforeUndo = historyDepth(doc.id).undo;
     const result = await autoDevelopLayer(sessionId, doc.id, layerId);
-    expect(result).not.toBeNull();
+    expect(result.settings.sourceFormat).toBe('raster');
     expect(historyDepth(doc.id).undo).toBe(beforeUndo + 1);
 
-    const updatedDoc = A.getDoc(sessionId, doc.id)!;
-    const layer = updatedDoc.layers.find((l) => l.id === layerId)!;
-    expect(layer.type === 'raster' && layer.develop?.sourceFormat).toBe('raster');
-    expect(layer.type === 'raster' && layer.develop?.exposureEv).toBe(result!.settings.exposureEv);
-
-    // Original unmodified canvas is available for zero-mutation Before comparison.
-    if (layer.type === 'raster') {
-      const beforeCanvas = getDevelopBeforeCanvas(layer);
-      expect(beforeCanvas).not.toBeNull();
-      expect(beforeCanvas!.width).toBe(32);
-    }
-
-    // 1 Undo step completely reverts Auto-Develop.
     A.undoDoc(sessionId, doc.id);
     const reverted = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)!;
     expect(reverted.type === 'raster' && reverted.develop).toBeUndefined();
 
-    // Re-init explicitly and adjust settings without race conditions.
-    const inited = initRasterDevelop(sessionId, doc.id, layerId);
-    expect(inited?.settings.sourceFormat).toBe('raster');
-    await updateDevelopSettings(sessionId, doc.id, layerId, { contrast: 25, viewTransform: 'agx-inset-v1' });
-    const afterPatch = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)!;
-    expect(afterPatch.type === 'raster' && afterPatch.develop?.contrast).toBe(25);
-    expect(afterPatch.type === 'raster' && afterPatch.develop?.viewTransform).toBe('agx-inset-v1');
+    // Changing ONLY viewTransform to AgX marks develop dirty so Reset appears, and resetDevelopLayer restores standard in 1 Undo step.
+    const inited = await initRasterDevelop(sessionId, doc.id, layerId);
+    expect(isDevelopDirty(inited.settings, 'standard-srgb-v1')).toBe(false);
+    const agx = await updateDevelopSettings(sessionId, doc.id, layerId, { viewTransform: 'agx-inset-v1' });
+    expect(isDevelopDirty(agx.settings, 'standard-srgb-v1')).toBe(true);
+
+    const undoBeforeReset = historyDepth(doc.id).undo;
+    const resetRes = await resetDevelopLayer(sessionId, doc.id, layerId);
+    expect(resetRes.settings.viewTransform).toBe('standard-srgb-v1');
+    expect(isDevelopDirty(resetRes.settings, 'standard-srgb-v1')).toBe(false);
+    expect(historyDepth(doc.id).undo).toBe(undoBeforeReset + 1);
   });
 
-  it('crops canvas interactively with aspect presets and reverts in 1 Undo step', () => {
+  it('keeps fixed aspect ratio strictly unbroken at document edges and handles rotated/flipped camera drags in CropOverlay', () => {
     const sessionId = makeSession();
     const { doc, layerId } = makeRasterDoc(sessionId, 400, 300);
 
     const square = fitCropAspect(400, 300, 1);
     expect(square).toEqual({ x: 50, y: 0, width: 300, height: 300 });
-    const clamped = clampCropRect({ x: -20, y: 10, width: 500, height: 50 }, 400, 300);
-    expect(clamped).toEqual({ x: 0, y: 10, width: 400, height: 50 });
+    expect(clampCropRect({ x: -20, y: 10, width: 500, height: 50 }, 400, 300)).toEqual({ x: 0, y: 10, width: 400, height: 50 });
 
+    // 1:1 crop starting at (50, 50, 150, 150) dragged way past bottom/right edge on 400x300 doc:
+    // availW = 350, availH = 250 -> must clamp uniformly to 250x250 (NEVER 350x250).
+    const hitEdge = applyCropDrag(
+      { x: 50, y: 50, width: 150, height: 150 },
+      'se',
+      500,
+      500,
+      { zoom: 1, rotate: 0, flipX: false, flipY: false },
+      400,
+      300,
+      1,
+    );
+    expect(hitEdge.width).toBe(hitEdge.height);
+    expect(hitEdge).toEqual({ x: 50, y: 50, width: 250, height: 250 });
+
+    // Rotated 90° + flipX camera drag: screen (+40, 0) unprojects to doc (0, -40) under rotate=90, flipX=true.
+    const movedCam = applyCropDrag(
+      { x: 100, y: 100, width: 100, height: 100 },
+      'move',
+      40,
+      0,
+      { zoom: 1, rotate: 90, flipX: true, flipY: false },
+      400,
+      300,
+      null,
+    );
+    expect(movedCam).toEqual({ x: 100, y: 60, width: 100, height: 100 });
+
+    // Interactive cropCanvas reverts in 1 Undo step.
     const beforeUndo = historyDepth(doc.id).undo;
-    const err = cropCanvas(sessionId, doc.id, { x: 40, y: 20, width: 200, height: 160 });
-    expect(err).toBeNull();
+    expect(cropCanvas(sessionId, doc.id, { x: 40, y: 20, width: 200, height: 160 })).toBeNull();
     expect(historyDepth(doc.id).undo).toBe(beforeUndo + 1);
-
     const cropped = A.getDoc(sessionId, doc.id)!;
     expect(cropped.width).toBe(200);
     expect(cropped.height).toBe(160);
@@ -297,14 +373,53 @@ describe('Fase 1 Slice 2: Designer Photo Mode, Universal Develop, Crop & Bridge'
     expect(movedLayer.type === 'raster' && movedLayer.x).toBe(-40);
     expect(movedLayer.type === 'raster' && movedLayer.y).toBe(-20);
 
-    // 1 Undo step restores original document size and layer coordinates.
     A.undoDoc(sessionId, doc.id);
     const restored = A.getDoc(sessionId, doc.id)!;
     expect(restored.width).toBe(400);
     expect(restored.height).toBe(300);
-    const restoredLayer = restored.layers.find((l) => l.id === layerId)!;
-    expect(restoredLayer.type === 'raster' && restoredLayer.x).toBe(0);
-    expect(restoredLayer.type === 'raster' && restoredLayer.y).toBe(0);
+  });
+
+  it('registers all 5 ADR 0030 commands with clean schemas, exposes them in CommandPalette offered(), and excludes raster from import_raw', async () => {
+    // RAW_IMPORT_FORMATS never advertises 'raster' in designer.develop.import_raw, while DEVELOP_SOURCE_FORMATS includes 'raster'.
+    expect(RAW_IMPORT_FORMATS).toEqual(['dng', 'raw', 'exr']);
+    expect(DEVELOP_SOURCE_FORMATS).toEqual(['dng', 'raw', 'exr', 'raster']);
+    const importSpec = command('designer.develop.import_raw')!;
+    const importSchema = argsSchema(importSpec) as { properties?: { format?: { enum?: string[] } } };
+    expect(importSchema.properties?.format?.enum).toEqual(['dng', 'raw', 'exr']);
+
+    // All 5 new commands are offered in CommandPalette (plain scalar args).
+    const offeredIds = new Set(offered().commands.map((c) => c.id));
+    for (const id of [
+      'designer.doc.crop',
+      'designer.develop.enable',
+      'designer.develop.auto',
+      'designer.develop.reset',
+      'designer.ui.persona',
+    ]) {
+      expect(offeredIds.has(id)).toBe(true);
+    }
+
+    const sessionId = makeSession();
+    const { doc, layerId } = makeRasterDoc(sessionId, 120, 80);
+    const on = { session: sessionId, doc: doc.id };
+
+    const personaRes = await run({ cmd: 'designer.ui.persona', args: { persona: 'photo', simple: true } }, { caller: 'cli' });
+    expect(personaRes.ok).toBe(true);
+    expect(useStore.getState().ui.designerPersona).toBe('photo');
+    expect(useStore.getState().ui.designerSimpleMode).toBe(true);
+
+    const enRes = await run({ cmd: 'designer.develop.enable', on, args: { layer: layerId } }, { caller: 'cli' });
+    expect(enRes.ok).toBe(true);
+    const autoRes = await run({ cmd: 'designer.develop.auto', on, args: { layer: layerId } }, { caller: 'cli' });
+    expect(autoRes.ok).toBe(true);
+    const resetRes = await run({ cmd: 'designer.develop.reset', on, args: { layer: layerId } }, { caller: 'cli' });
+    expect(resetRes.ok).toBe(true);
+    expect(A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)?.type === 'raster').toBe(true);
+
+    const cropRes = await run({ cmd: 'designer.doc.crop', on, args: { x: 10, y: 10, width: 60, height: 40 } }, { caller: 'cli' });
+    expect(cropRes.ok).toBe(true);
+    expect(A.getDoc(sessionId, doc.id)!.width).toBe(60);
+    expect(A.getDoc(sessionId, doc.id)!.height).toBe(40);
   });
 
   it('opens an image asset directly in Designer Photo mode via openAssetInPhotoMode', async () => {
