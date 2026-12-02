@@ -47,10 +47,12 @@ const COLOR_COMMANDS = [
   'designer.object.list', 'designer.paint.inspect', 'designer.paint.set',
   'designer.view.proof_get', 'designer.view.proof_set',
   'designer.compositor.info',
-  'designer.develop.import_raw', 'designer.develop.inspect', 'designer.develop.set',
+  'designer.develop.import_raw', 'designer.develop.enable', 'designer.develop.auto', 'designer.develop.reset',
+  'designer.develop.inspect', 'designer.develop.set',
+  'designer.doc.crop', 'designer.ui.persona',
   'designer.export.pdfx4', 'designer.doc.export_artifact',
 ];
-const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.color.profile_register', 'designer.compositor.info']);
+const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.color.profile_register', 'designer.compositor.info', 'designer.ui.persona']);
 
 describe('the Designer actions as commands', () => {
   it('every exported action is a command or says why it is not', () => {
@@ -60,7 +62,7 @@ describe('the Designer actions as commands', () => {
     for (const id of ids) expect(command(id), id).toBeDefined();
     const designer = allCommands().filter((c) => c.id.startsWith('designer.')).map((c) => c.id);
     expect(designer.sort()).toEqual([...ids, ...Object.values(FX_DO), ...GROUP_COMMANDS, ...COLOR_COMMANDS].sort());
-    expect(designer).toHaveLength(57);
+    expect(designer).toHaveLength(62);
   });
 
   it('are found by the automatic index, each with a target, a schema and a one-line signature', () => {
@@ -184,7 +186,7 @@ describe('the agent: find_commands and run_commands', () => {
     const all = findCommandsTool(sid, { area: 'designer' });
     const lines = all.text.split('\n');
     expect(lines[0]).toBe(`Commands run as the user's own actions in this session. Document on screen: ${doc.id} "Page", 800x600.`);
-    expect(lines).toHaveLength(58);
+    expect(lines).toHaveLength(63);
     expect(lines).toContain('designer.layer.move {layer: string, dir: 1|-1} — One place up (1) or down (-1) in the stack.');
     expect(lines.find((l) => l.startsWith('designer.doc.undo'))).toBe('designer.doc.undo {} — Takes back the last change of the document. [not now: Nothing to undo.]');
     expect(findCommandsTool(sid, { text: 'opacity' }).text.split('\n')).toHaveLength(2);
