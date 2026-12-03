@@ -39,3 +39,14 @@ it('the prompt box is centered in the free space beside the panel, narrowing to 
   expect(readFileSync('src/styles/prompt-box.css', 'utf8')).toMatch(/\.composer-dock:is\(\.dock-chat, \.dock-node\), [^{]*\{ width: min\(50rem, calc\(100% - 12rem\)\); \}/);
   expect(readFileSync('src/components/designer/stageState.ts', 'utf8')).toContain('fitView(size, doc, board)');
 });
+
+it('fitView on tablet with open inspector subtracts panel width once (never collapses to 6% zoom)', async () => {
+  const { fitView } = await import('../src/components/designer/fitView');
+  document.documentElement.style.setProperty('--layers-w', '320px');
+  try {
+    const v = fitView({ w: 772, h: 1100 }, { width: 864, height: 1080 });
+    expect(v.zoom).toBeGreaterThan(0.4);
+  } finally {
+    document.documentElement.style.removeProperty('--layers-w');
+  }
+});

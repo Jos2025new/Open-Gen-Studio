@@ -5,6 +5,7 @@ import { activeLayer } from '../../engine/design/doc';
 import { patchLayer } from '../../engine/design/actions';
 import { cornerRadii } from '../../engine/design/shapeLook';
 import { editShape, useObjectSelection, useShapeEdit } from '../../engine/design/objectSelection';
+import { layerSelection, useLayerSelection } from '../../engine/design/selection';
 import { pickGroups } from '../../engine/design/multiObjectOps';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { hasCameraTransform, normalizeAngle, type View } from '../../engine/design/viewCoordinates';
@@ -104,6 +105,7 @@ export function ContextualActionStrip({
   const tool = useStore((s) => s.ui.tool);
   const selectMode = useStore((s) => s.ui.selectMode ?? 'objects');
   const objSelection = useObjectSelection((st) => st.byDoc[doc.id] ?? null);
+  useLayerSelection((st) => st.byDoc[doc.id]);
   const shapeEdit = useShapeEdit((st) => st.byDoc[doc.id]);
   const pickedShape = usePickedShape(doc);
   const editCount = useEditCount(doc);
@@ -115,7 +117,8 @@ export function ContextualActionStrip({
   const multiShapeCount = selectMode === 'objects'
     ? pickGroups(doc, objSelection ?? []).reduce((sum, g) => sum + (g.layer.type === 'vector' ? g.ids.length : 0), 0)
     : 0;
-  const isMulti = multiShapeCount > 1 || editCount > 1;
+  const multiLayerCount = layerSelection(doc.id, doc.activeLayerId, doc.layers.map((l) => l.id)).length;
+  const isMulti = multiShapeCount > 1 || editCount > 1 || multiLayerCount > 1;
   const selectedVector: { layerId: string; shape: VectorShape } | null = !isMulti && selectMode === 'objects' ? pickedShape : null;
   const selectedText: TextLayer | null = !isMulti && !selectedVector && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
   const selectedRaster: RasterLayer | null = !isMulti && !selectedText && !selectedVector && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;

@@ -57,9 +57,12 @@ export function fitView(size: { w: number; h: number }, doc: { width: number; he
   const bottom = board?.bottom ?? (phone ? 12 : 120);
   const panel = !board && !phone ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) || 0 : 0;
   const side = panel ? pad + panel + 12 : board || phone ? pad : Math.max(pad, 72);
+  // Keep symmetrical margins on wide desktop; on narrow/tablet viewports where 2*side collapses the stage, subtract panel once.
+  const symW = size.w - side * 2;
+  const availW = panel && symW < size.w * 0.35 ? Math.max(120, size.w - pad - side) : Math.max(120, symW);
   const { rotate } = normalizeCamera(camera);
   const { effW, effH } = rotatedBounds(doc, rotate);
-  const zoom = Math.max(0.05, Math.min((size.w - side * 2) / effW, (size.h - pad - bottom) / effH, 4));
+  const zoom = Math.max(0.05, Math.min(availW / effW, (size.h - pad - bottom) / effH, 4));
   const ty = Math.max(pad / 2 + (effH * zoom) / 2, (size.h - bottom) / 2);
   return { zoom, ...rotatedOrigin(size, doc, zoom, size.w / 2, ty, camera) };
 }
@@ -71,9 +74,11 @@ export function fitWidthView(size: { w: number; h: number }, doc: { width: numbe
   const bottom = board?.bottom ?? (phone ? 12 : 120);
   const panel = !board && !phone ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) || 0 : 0;
   const side = panel ? pad + panel + 12 : board || phone ? pad : Math.max(pad, 72);
+  const symW = size.w - side * 2;
+  const availW = panel && symW < size.w * 0.35 ? Math.max(120, size.w - pad - side) : Math.max(120, symW);
   const { rotate } = normalizeCamera(camera);
   const { effW, effH } = rotatedBounds(doc, rotate);
-  const zoom = Math.max(0.05, Math.min((size.w - side * 2) / effW, 8));
+  const zoom = Math.max(0.05, Math.min(availW / effW, 8));
   const ty = Math.max(pad / 2 + (effH * zoom) / 2, (size.h - bottom) / 2);
   return { zoom, ...rotatedOrigin(size, doc, zoom, size.w / 2, ty, camera) };
 }

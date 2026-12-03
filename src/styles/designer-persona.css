@@ -178,6 +178,15 @@
 
 .crop-bar > * { flex-shrink: 0; }
 
+@media (max-width: 48rem) {
+  .crop-bar {
+    right: 0.5rem;
+    max-width: calc(100% - 1rem);
+    top: auto !important;
+    bottom: 4rem;
+  }
+}
+
 .crop-ratios {
   display: inline-flex;
   align-items: center;

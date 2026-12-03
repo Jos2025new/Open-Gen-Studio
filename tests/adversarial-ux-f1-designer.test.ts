@@ -287,6 +287,26 @@ describe('UX-F1 designer regressions', () => {
         // `sh_line` is the picked object in Objects mode, NOT `text1`!
         expect(strip.textContent).not.toContain('Font');
         expect(strip.textContent).toContain('Edit nodes');
+
+        // Also when 2 layers (text1 + vec1) are multi-selected via layerSelection in Objects mode (no single shape pick):
+        // isMulti must be true and must NOT render single-layer Text controls ("Font").
+        setObjectPick(doc.id, null);
+        setLayerPicks(doc.id, [text1, vec1]);
+        await act(async () => {
+          root.render(
+            createElement(ContextualActionStrip, {
+              sessionId: sid,
+              doc: A.getDoc(sid, doc.id)!,
+              view: { x: 0, y: 0, zoom: 1 },
+              size: { w: 1000, h: 700 },
+              tBox: { x: 100, y: 100, w: 200, h: 200 },
+              dragging: false,
+            }),
+          );
+        });
+        const multiStrip = host.querySelector('.contextual-action-strip')!;
+        expect(multiStrip).toBeTruthy();
+        expect(multiStrip.textContent).not.toContain('Font');
       } finally {
         act(() => root.unmount());
         host.remove();
