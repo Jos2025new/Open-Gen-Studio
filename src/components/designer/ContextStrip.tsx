@@ -86,8 +86,8 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
     </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedShape ? <div className="tool-settings" role="group" aria-label={editing ? 'Editing shape' : 'Selected shape'}>
       {/* One click transforms; double-click or «Edit shape» edits (docs/plan-edicion-formas.md). */}
       {editing ? <>
-        <NodeModeButtons target={{ sessionId, docId: doc.id, layerId: selectedShape.layerId, shape: selectedShape.shape }} />
         {isPath && !selectedShape.shape.prim && <SelectModeButtons docId={doc.id} shape={selectedShape.shape as VectorShape} />}
+        <NodeModeButtons target={{ sessionId, docId: doc.id, layerId: selectedShape.layerId, shape: selectedShape.shape }} />
         {isPath && !selectedShape.shape.prim && <NodeMoreMenu sessionId={sessionId} docId={doc.id} layerId={selectedShape.layerId} shape={selectedShape.shape as VectorShape} />}
         <NodeDoneButton docId={doc.id} />
       </> : variant === 'strip' ? <>
