@@ -1,8 +1,7 @@
-import type { View } from '../../../engine/design/viewCoordinates';
-import { bezierPath, type BezierPoint } from './bezierGeometry';
+import type { StageState } from '../stageState';
+import { bezierPath } from './bezierGeometry';
 
-type Point = { x: number; y: number };
-export function BezierOverlay({ view, points, hover }: { view: View; points: BezierPoint[]; hover: Point | null }) {
+export function BezierOverlay({ state: { view, bezier: { points, hover } } }: { state: StageState }) {
   if (!points.length) return null;
   const draft = hover ? [...points, { ...hover, dx: 0, dy: 0 }] : points;
   const r = 4 / view.zoom;

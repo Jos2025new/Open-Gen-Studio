@@ -8,6 +8,21 @@ import { decodeDng, encodeSyntheticDng } from '../src/engine/color/rawDecode';
 import { applyViewTransformRgba16 } from '../src/engine/color/viewTransform';
 
 describe('T6 High-precision file I/O (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, EXR half/float, lossless AVIF)', () => {
+  it('embeds sRGB in PNG16 without changing the encoded samples', async () => {
+    const rawRgba16 = new Uint16Array([4112, 10794, 17219, 65535]);
+    const input = { rawRgba16, width: 1, height: 1, format: 'png16' as const };
+    const untagged = await encodeHighPrecisionBuffer({ ...input, embedProfile: false });
+    const tagged = await encodeHighPrecisionBuffer({ ...input, embedProfile: true });
+    const metadata = await sharp(tagged.buffer).metadata();
+    expect(tagged.embeddedProfile).toBe(true);
+    expect(metadata.icc?.length).toBeGreaterThan(0);
+    const png = Buffer.from(tagged.buffer);
+    const offset = 8 + 12 + png.readUInt32BE(8);
+    expect(png.toString('ascii', offset + 4, offset + 8)).toBe('iCCP');
+    const end = offset + 12 + png.readUInt32BE(offset);
+    expect(Buffer.concat([png.subarray(0, offset), png.subarray(end)])).toEqual(Buffer.from(untagged.buffer));
+  });
+
   it('preserves every RGBA16 channel for typed and HTTP inputs', async () => {
     const pixels = new Uint16Array([65535, 0, 0, 65535, 0, 65535, 0, 65535]);
     const expected = Array.from(pixels);

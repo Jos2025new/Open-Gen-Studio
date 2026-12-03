@@ -128,7 +128,14 @@ describe('SendDirect blocked state', () => {
 
 describe('VideoDirectorBar (honest slot labels, camera moves, payload & videoLastFrame lifecycle)', () => {
   it('preserves video choices across mode changes while isolating audio inputs', () => {
-    setComposer({ text: 'A moving scene', attachments: ['img1', 'img2', 'vid1', 'aud1'], videoLastFrame: 'img2', videoCameraMove: 'orbit' });
+    setComposer({
+      text: 'A moving scene',
+      attachments: ['img1', 'img2', 'vid1', 'aud1'],
+      times: { img1: 0.5 },
+      trims: { vid1: [0.25, 1.5] },
+      videoLastFrame: 'img2',
+      videoCameraMove: 'orbit',
+    });
     const el = mount(createElement(ModeMenu));
     const choose = (label: string) => {
       act(() => el.querySelector<HTMLButtonElement>('.mode-btn')!.click());
@@ -141,12 +148,17 @@ describe('VideoDirectorBar (honest slot labels, camera moves, payload & videoLas
     expect(audio.inputs?.refs).toEqual(['aud1']);
     expect(audio.inputs?.firstFrame).toBeUndefined();
     expect(audio.inputs?.lastFrame).toBeUndefined();
+    expect(audio.inputs?.times).toBeUndefined();
+    expect(audio.inputs?.trims).toBeUndefined();
     choose('Video');
     const composer = useStore.getState().composer;
     expect(composer.attachments).toEqual(['img1', 'img2', 'vid1', 'aud1']);
     expect(composer.videoLastFrame).toBe('img2');
     expect(composer.videoCameraMove).toBe('orbit');
-    expect(buildDirectSpec('video', useStore.getState().activeSessionId).prompt).toContain('[Camera:');
+    const video = buildDirectSpec('video', useStore.getState().activeSessionId);
+    expect(video.prompt).toContain('[Camera:');
+    expect(video.inputs?.times).toEqual({ img1: 0.5 });
+    expect(video.inputs?.trims).toEqual({ vid1: [0.25, 1.5] });
   });
 
   it('adds, switches, and toggles off camera directives cleanly without clobbering user text', () => {

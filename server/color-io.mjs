@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
 /* High-precision server-side image encoder (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, lossless AVIF, WebP) (T6). */
@@ -21,6 +23,25 @@ function resolveIccPath(root, profileId) {
   if (!rel) return null;
   const full = resolve(root, rel);
   return existsSync(full) ? full : null;
+}
+
+// Sharp's ICC operation converts pixels. For already encoded sRGB samples,
+// attach the profile as PNG metadata and keep the original IDAT bytes.
+function attachPngIcc(png, icc) {
+  const nameAndMethod = Buffer.from('sRGB\0\0', 'ascii');
+  const data = Buffer.concat([nameAndMethod, deflateSync(icc)]);
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length);
+  chunk.write('iCCP', 4, 'ascii');
+  data.copy(chunk, 8);
+  let crc = 0xffffffff;
+  for (const byte of chunk.subarray(4, -4)) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
+  const endOfHeader = 8 + 12 + png.readUInt32BE(8);
+  return Buffer.concat([png.subarray(0, endOfHeader), chunk, png.subarray(endOfHeader)]);
 }
 
 /**
@@ -54,10 +75,11 @@ export async function encodeHighPrecisionBuffer({
 
   if (format === 'png16') {
     pipeline = pipeline.pipelineColorspace('rgb16').toColorspace('rgb16');
-    if (iccPath) pipeline = pipeline.withIccProfile(iccPath);
+    const attachSrgb = iccPath && destinationProfile === 'builtin:srgb';
+    if (iccPath && !attachSrgb) pipeline = pipeline.withIccProfile(iccPath);
     const out = await pipeline.png({ compressionLevel: 6 }).toBuffer();
     return {
-      buffer: out,
+      buffer: attachSrgb ? attachPngIcc(out, await readFile(iccPath)) : out,
       mime: 'image/png',
       ext: 'png',
       depth: '16-bit',

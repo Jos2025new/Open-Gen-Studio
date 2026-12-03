@@ -54,8 +54,10 @@ export function buildDirectSpec(kind: MediaKind, sessionId: string, estimate?: E
           : kind === 'model3d'
             ? { refs: attachments }
             : { refs: [...routed.images, ...keyframeTail, ...routed.videos, ...audioAttachments], firstFrame: routed.firstFrame, ...(lastFrame ? { lastFrame } : {}) }),
-      times: pick(st.composer.times, attachments),
-      trims: pick(st.composer.trims, videoAttachments),
+      ...(kind !== 'audio' && {
+        times: pick(st.composer.times, attachments),
+        trims: pick(st.composer.trims, videoAttachments),
+      }),
     },
     origin: workspace === 'node' ? 'node' : workspace === 'designer' ? 'designer' : 'composer',
     place: placeFor(st.ui, workspace),

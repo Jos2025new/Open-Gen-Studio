@@ -219,7 +219,7 @@
  },
  "tool:video_edit": {
   "kind": "tool",
-  "title": "Edit video",
+  "title": "Edit video by prompt",
   "op": "video_edit",
   "params": {
    "instruction": ""

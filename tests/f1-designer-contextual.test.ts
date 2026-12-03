@@ -185,7 +185,7 @@ describe('Designer cleanup (DocumentMenu Export & ToolHelp default)', () => {
     expect(host.querySelector('.tool-help')).toBeTruthy();
   });
 
-  it('ToolsGridButton hides the 4 disabled soon variants in the interactive Tools grid', async () => {
+  it('ToolsGridButton shows the Bézier pen and hides unavailable variants', async () => {
     const slot = document.createElement('div');
     host.append(slot);
     await act(async () => {
@@ -195,7 +195,7 @@ describe('Designer cleanup (DocumentMenu Export & ToolHelp default)', () => {
     expect(toolsBtn).toBeTruthy();
     await act(async () => toolsBtn.click());
     const cells = [...document.querySelectorAll('.tools-grid-pop .menu-item')].map((b) => b.textContent);
-    expect(cells).toEqual(expect.arrayContaining(['Brush', 'Pencil', 'Lineart', 'Eraser']));
-    for (const planned of ['Bezier pen', 'Cutter', 'Sculpt', 'Blur']) expect(cells).not.toContain(planned);
+    expect(cells).toEqual(expect.arrayContaining(['Brush', 'Pencil', 'Lineart', 'Bezier pen', 'Eraser']));
+    for (const planned of ['Cutter', 'Sculpt', 'Blur']) expect(cells).not.toContain(planned);
   });
 });

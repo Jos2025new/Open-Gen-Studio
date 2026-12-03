@@ -83,7 +83,7 @@ Sobre cualquier imagen o vídeo puedes pedir, con palabras o desde el menú, una
 | Grid-split | imagen → imagen · gratis, local | Corta una imagen en cuadrícula en imágenes sueltas. |
 | Join clips | vídeo → vídeo · gratis, local | Une clips en un solo vídeo, con música de fondo si quieres. |
 | Upscale video | vídeo → vídeo | Más resolución y detalle para un clip. |
-| Edit video | vídeo → vídeo | Describe un cambio y se aplica a todo el clip. |
+| Edit video by prompt | vídeo → vídeo | Describe un cambio y se aplica a todo el clip. |
 | Extend video | vídeo → vídeo | Alarga el clip con acción nueva. |
 | Edit region | imagen → imagen | Pinta una zona y cambia solo esa parte. |
 | Remove object | imagen → imagen | Pinta un objeto y desaparece; el fondo se rellena. |
@@ -186,7 +186,7 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | B | Brush |
 | G | Fill |
 | U | Gradient |
-| P | Lineart |
+| P | Bezier pen |
 | E | Eraser |
 | R | Rectangle |
 | O | Ellipse |

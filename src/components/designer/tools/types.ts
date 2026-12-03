@@ -71,7 +71,7 @@ export interface ToolDescriptor {
   pan?: boolean;
   objectEditing?: boolean;
   curveHandles?: 'always' | 'edit';
-  overlay?: ComponentType<{ view: View; sessionId: string; doc: DesignDoc }>;
+  overlay?: ComponentType<{ view: View; sessionId: string; doc: DesignDoc; state: StageState }>;
   placeStrokeRuler?: boolean;
   showBlockReason?: boolean;
   cursor?: (blocked: string | null, alt?: boolean) => string;
