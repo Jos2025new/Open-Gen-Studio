@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import sharp from 'sharp';
 import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
