@@ -36,7 +36,7 @@ export const TOOLBOX: ToolboxFamily[] = [
   family('eraser', 'Eraser', 'eraser', [v('eraser', 'Eraser', 'eraser', 'eraser')]),
   family('settings', 'Settings', 'settings-2', [soon('settings', 'Toolbox settings', 'settings-2', 'Toolbox preferences are planned.')]),
   family('text', 'Text', 'type', [v('text', 'Text', 'type', 'text')]),
-  family('layout', 'Layout', 'layout-panel-top', [v('sizes', 'Sizes', 'crop', undefined, { action: 'size' }), soon('grid', 'Grid', 'grid-3x3', 'A layout grid is planned.'), v('guides', 'Guides', 'ruler-dimension-line', undefined, { action: 'guides' }), soon('templates', 'Templates', 'layout-template', 'Templates are planned.')]),
+  family('layout', 'Layout', 'layout-panel-top', [v('sizes', 'Sizes', 'crop', undefined, { action: 'size' }), v('guides', 'Guides', 'ruler-dimension-line', undefined, { action: 'guides' })]),
 ];
 
 /** In the Designer, these families share one button (Tools) whose popup grid holds all their variants; the button stands where the first of them is. */

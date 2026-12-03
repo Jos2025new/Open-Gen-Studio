@@ -58,8 +58,13 @@ export function ToolModule({
 
 export function TransformModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
+  const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({ relativeTo: null, alignAsGroup: false });
   return (
     <div className="panel-extra-stack">
+      <details className="layer-details" open>
+        <summary>Align</summary>
+        <div className="panel-extra-pad"><EditOps sessionId={sessionId} doc={doc} panelOnly alignPanel={{ ...alignPrefs, setRelativeTo: (relativeTo) => setAlignPrefs((v) => ({ ...v, relativeTo })), setAlignAsGroup: (alignAsGroup) => setAlignPrefs((v) => ({ ...v, alignAsGroup })) }} /></div>
+      </details>
       {layer && layer.type !== 'fx' && (
         <details className="layer-details" open>
           <summary>Layer transform · {layer.name}</summary>

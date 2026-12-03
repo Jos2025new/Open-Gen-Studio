@@ -9,7 +9,7 @@ import { docModes, familyPatch, tokenChoices, tokenOf, tokenPatch } from '../../
 import type { KitTokenType, TokenRef } from '../../engine/libraryTypes';
 import type { DesignDoc, TextLayer, TextStyle } from '../../engine/types';
 import { Field, MenuItem } from '../ui/primitives';
-import { InlineColor, InlineSelect, InlineToggle, useTokenMode } from './InlineControls';
+import { InlineColor, InlineSelect, InlineSlider, InlineToggle, useTokenMode } from './InlineControls';
 
 /* What the tokens of the brand in use give besides its colors: fonts, sizes and the mode of the page. */
 const key = (r: TokenRef) => `{${r.kit}/${r.token}}`;
@@ -89,6 +89,11 @@ export function TextLayerFields({ layer, onChange }: { layer: TextLayer; onChang
     <FontField value={layer} onChange={onChange} />
     <div className="property-grid"><Field label="Size"><input type="number" min={4} max={1000} value={layer.fontSize} onChange={(e) => onChange({ fontSize: Math.min(1000, Math.max(4, +e.target.value)) })} /></Field><Field label="Weight"><select value={layer.fontWeight} onChange={(e) => onChange({ fontWeight: +e.target.value })}>{[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => <option key={w}>{w}</option>)}</select></Field></div>
     <SizeTokenField value={layer} onChange={onChange} />
+    <InlineSlider label="Line height" min={0.5} max={3} step={0.1} value={layer.lineHeight} onChange={(lineHeight) => onChange({ lineHeight })} />
+    <InlineSlider label="Spacing" unit="px" min={-10} max={40} step={0.5} value={layer.letterSpacing} onChange={(letterSpacing) => onChange({ letterSpacing })} />
+    <InlineSelect label="Case" value={layer.textCase ?? 'none'} options={[{ value: 'none', label: 'As typed' }, { value: 'upper', label: 'UPPER' }, { value: 'lower', label: 'lower' }, { value: 'title', label: 'Title Case' }]} onChange={(v) => onChange({ textCase: v === 'none' ? undefined : v as TextStyle['textCase'] })} />
+    <InlineToggle label="Underline" checked={!!layer.underline} onChange={(on) => onChange({ underline: on || undefined })} />
+    <InlineToggle label="Strikethrough" checked={!!layer.strike} onChange={(on) => onChange({ strike: on || undefined })} />
     <InlineToggle label="Italic" checked={!!layer.italic} onChange={(on) => onChange({ italic: on || undefined })} />
     <Field label="Text color"><InlineColor label="Text color" value={layer.color} colorValue={layer.colorValue} onColorValueChange={(colorValue, color) => onChange({ color, colorValue })} alpha={{ value: layer.colorOpacity ?? 1, onChange: (o) => onChange({ colorOpacity: o < 1 ? o : undefined }) }} token={tokenOf(layer, 'color')} onChange={(c, t, p) => onChange({ ...tokenPatch('color', c, t, p), colorValue: undefined })} /></Field>
     <Field label="Alignment"><select value={layer.align} onChange={(e) => onChange({ align: e.target.value as TextLayer['align'] })}>{['left', 'center', 'right'].map((a) => <option key={a}>{a}</option>)}</select></Field>

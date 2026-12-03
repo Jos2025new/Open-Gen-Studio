@@ -108,7 +108,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   const isLeftHanded = panelSide === 'left';
   const isEraser = tool === 'eraser';
 
-  const setBrush = (patch: Partial<typeof brush>) => {
+  const setBrush = (patch: { size?: number; opacity?: number }) => {
     if (tool === 'lineart') setUi({ lineart: { ...useStore.getState().ui.lineart, ...patch } });
     else setUi({ brush: { ...useStore.getState().ui.brush, ...patch } });
   };
