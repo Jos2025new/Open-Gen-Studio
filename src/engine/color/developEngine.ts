@@ -6,7 +6,7 @@ import { record } from '../design/history';
 import { registerExportDevelopRestorer } from '../design/exportRaster';
 import { cloneCanvas, getBuffer, setBuffer } from '../design/raster';
 import { decodeExr } from './exrCodec';
-import { setHighPrecisionBuffer } from './highPrecisionStore';
+import { setHighPrecisionBuffer, deleteHighPrecisionBuffer } from './highPrecisionStore';
 import { decodeDng } from './rawDecode';
 import { TiledBuffer } from './tiledBuffer';
 import { applyViewTransformRgba8, VIEW_TRANSFORM_CATALOG } from './viewTransform';
@@ -312,7 +312,8 @@ function updatePreviewAndHighPrecision(
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 4;
-      tb.setPixel(x, y, linearRgba[idx], linearRgba[idx + 1], linearRgba[idx + 2], linearRgba[idx + 3]);
+      const alpha = linearRgba[idx + 3];
+      tb.setPixel(x, y, linearRgba[idx] * alpha, linearRgba[idx + 1] * alpha, linearRgba[idx + 2] * alpha, alpha);
     }
   }
   setHighPrecisionBuffer(layerId, tb);
@@ -373,8 +374,10 @@ export async function importDevelopSource(
 export async function restoreDevelopLayer(layer: RasterLayer): Promise<void> {
   if (!layer.develop) return;
   const settings = layer.develop;
+  const liveAtStart = Object.values(useStore.getState().sessions).some((session) => session.docs.some((doc) => doc.layers.some((item) => item.id === layer.id)));
   if (settings.version !== 1) throw new Error('Unsupported develop settings version.');
   const src = await loadDecodedRawSource(settings.sourceHash, settings.sourceFormat);
+  if (liveAtStart && !Object.values(useStore.getState().sessions).some((session) => session.docs.some((doc) => doc.layers.some((item) => item.id === layer.id && item.type === 'raster' && item.develop === settings)))) return;
   if (src.width !== layer.pxWidth || src.height !== layer.pxHeight) throw new Error('Develop source dimensions do not match the layer.');
   hydrateBeforeCanvas(layer.id, src);
   updatePreviewAndHighPrecision(layer.id, src.width, src.height, developSceneLinear(src.rgba, settings), settings);
@@ -404,7 +407,21 @@ export function inspectDevelopLayer(doc: DesignDoc, layerId: string) {
 }
 
 /** Enables non-destructive Develop on any regular RasterLayer, persisting untouched pixels in blobDb BEFORE developing. */
-export async function initRasterDevelop(
+const pendingInitializations = new Map<string, Promise<ReturnType<typeof inspectDevelopLayer>>>();
+
+export async function initRasterDevelop(sessionId: string, docId: string, layerId: string, opts: { settings?: Partial<Omit<DevelopSettings, 'version' | 'sourceHash' | 'sourceFormat'>>; recordHistory?: boolean; overrideRgba?: Float32Array } = {}) {
+  const key = `${sessionId}:${docId}:${layerId}`;
+  const pending = pendingInitializations.get(key);
+  if (pending) {
+    await pending;
+    return opts.settings && Object.keys(opts.settings).length ? updateDevelopSettings(sessionId, docId, layerId, opts.settings, { recordHistory: opts.recordHistory }) : inspectDevelopLayer(getDoc(sessionId, docId)!, layerId);
+  }
+  const task = initRasterDevelopOnce(sessionId, docId, layerId, opts);
+  pendingInitializations.set(key, task);
+  try { return await task; } finally { if (pendingInitializations.get(key) === task) pendingInitializations.delete(key); }
+}
+
+async function initRasterDevelopOnce(
   sessionId: string,
   docId: string,
   layerId: string,
@@ -537,7 +554,6 @@ export async function autoDevelopLayer(
   if (!doc) throw new Error(`No document "${docId}".`);
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer || layer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
-  record(doc);
   if (!layer.develop) {
     await initRasterDevelop(sessionId, docId, layerId, { recordHistory: false, overrideRgba: opts.overrideRgba });
   }
@@ -548,11 +564,14 @@ export async function autoDevelopLayer(
   }
   const src = await loadDecodedRawSource(curLayer.develop.sourceHash, curLayer.develop.sourceFormat);
   const autoPatch = computeAutoDevelop(src.rgba);
+  record(doc);
   return updateDevelopSettings(sessionId, docId, layerId, autoPatch, { recordHistory: false });
 }
 
 /** Untouched original canvas for instant zero-mutation Before / After comparison in Stage (sync cache hit). */
 export function getDevelopBeforeCanvas(layer: RasterLayer): HTMLCanvasElement | null {
+  const exists = Object.values(useStore.getState().sessions).some((session) => session.docs.some((doc) => doc.layers.some((item) => item.id === layer.id)));
+  if (!exists) return null;
   const cached = beforeCanvasMem.get(layer.id);
   if (cached) return cached;
   if (!layer.develop || typeof document === 'undefined') return null;
@@ -575,6 +594,8 @@ export function ensureDevelopBeforeCanvas(layer: RasterLayer): Promise<HTMLCanva
   const pending = (async () => {
     try {
       const src = await loadDecodedRawSource(sourceHash, sourceFormat);
+      const stillExists = Object.values(useStore.getState().sessions).some((session) => session.docs.some((doc) => doc.layers.some((item) => item.id === layer.id && item.type === 'raster' && item.develop?.sourceHash === sourceHash)));
+      if (!stillExists) return null;
       const canvas = hydrateBeforeCanvas(layer.id, src);
       if (canvas) emit();
       return canvas;
@@ -594,6 +615,7 @@ export function syncDevelopPreview(layer: RasterLayer): void {
     if (orig && rec) {
       setBuffer(layer.id, cloneCanvas(orig));
       layerRecords.delete(layer.id);
+      deleteHighPrecisionBuffer(layer.id);
       emit();
     }
     return;

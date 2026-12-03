@@ -1,3 +1,4 @@
+import { syncDevelopPreview } from '../color/developEngine';
 import { uid } from '../../lib/id';
 import { getAssetBlob } from '../../lib/idb';
 import { blobToCanvas, createCanvas, ctx2d, fetchBlob } from '../../lib/media';
@@ -373,6 +374,7 @@ export function undoDoc(sessionId: string, docId: string): void {
   if (prev) {
     const restored = keepDocMeta(prev, doc);
     (setDoc(sessionId, docId, () => restored), prunePicks(restored), pruneNodePick(doc, restored), releaseUnused(rasterBufferIds(doc.layers)));
+    for (const layer of restored.layers) if (layer.type === 'raster') syncDevelopPreview(layer);
   }
 }
 
@@ -383,6 +385,7 @@ export function redoDoc(sessionId: string, docId: string): void {
   if (next) {
     const restored = keepDocMeta(next, doc);
     (setDoc(sessionId, docId, () => restored), prunePicks(restored), pruneNodePick(doc, restored), releaseUnused(rasterBufferIds(doc.layers)));
+    for (const layer of restored.layers) if (layer.type === 'raster') syncDevelopPreview(layer);
   }
 }
 

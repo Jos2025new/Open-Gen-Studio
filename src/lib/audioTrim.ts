@@ -60,6 +60,7 @@ export function fallbackWaveformPeaks(seed: string, bars = 48): number[] {
 
 /** Compute live gain multiplier (0..1) for preview playback given trim range, volume% and fade(s). */
 export function liveGainAt(timeSec: number, opts: TrimAudioOptions): number {
+  if (![timeSec, opts.startSec, opts.endSec, opts.volumePct, opts.fadeSec].every(Number.isFinite)) return 0;
   const base = Math.max(0, Math.min(1, opts.volumePct / 100));
   const span = Math.max(0, opts.endSec - opts.startSec);
   const fade = Math.max(0, Math.min(opts.fadeSec, span / 2));
@@ -213,7 +214,7 @@ export async function saveTrimmedWavAsset(
   startSec: number,
   endSec: number,
 ): Promise<string> {
-  const duration = Math.max(0.1, +(endSec - startSec).toFixed(2));
+  const duration = endSec - startSec;
   const base = (source.name || 'audio').replace(/\.[^.]+$/, '');
   const id = uid('as');
   const asset: Asset = {
@@ -251,8 +252,9 @@ export async function trimAudioAssetToWav(opts: {
   if (!blob) throw new Error(`Audio bytes for "${opts.assetId}" are not stored locally.`);
   const decoded = await decodeAudioBlob(blob);
   if (!decoded) throw new Error(`Audio asset "${opts.assetId}" could not be decoded locally.`);
-  const clampedStart = Math.max(0, Math.min(decoded.duration, opts.startSec));
-  const clampedEnd = Math.max(clampedStart + 0.05, Math.min(decoded.duration, opts.endSec));
+  if (![opts.startSec, opts.endSec, opts.volumePct ?? 100, opts.fadeSec ?? 0].every(Number.isFinite) || opts.startSec >= decoded.duration || opts.endSec <= 0) throw new Error('Trim range does not intersect the audio.');
+  const clampedStart = Math.max(0, opts.startSec);
+  const clampedEnd = Math.min(decoded.duration, opts.endSec);
   const processed = trimAndFadePcm(decoded.channels, decoded.sampleRate, {
     startSec: clampedStart,
     endSec: clampedEnd,
@@ -261,5 +263,5 @@ export async function trimAudioAssetToWav(opts: {
   });
   const wavBlob = encodeWavPcm16(processed, decoded.sampleRate);
   const newId = await saveTrimmedWavAsset(source, wavBlob, clampedStart, clampedEnd);
-  return { assetId: newId, duration: Math.max(0.1, +(clampedEnd - clampedStart).toFixed(2)), mime: 'audio/wav' };
+  return { assetId: newId, duration: clampedEnd - clampedStart, mime: 'audio/wav' };
 }

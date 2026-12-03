@@ -32,7 +32,7 @@ function resizeBy(sessionId: string, docId: string, width: number, height: numbe
   setSelection(docId, null);
   // Page-sized paint layers follow the new page, so the brush reaches all of it.
   const doc = getDoc(sessionId, docId);
-  for (const l of doc?.layers ?? []) if (l.type === 'raster' && !l.sourceAssetId) rebasePaintLayer(sessionId, docId, l.id);
+  for (const l of doc?.layers ?? []) if (l.type === 'raster' && !l.sourceAssetId && !l.develop) rebasePaintLayer(sessionId, docId, l.id);
   extendSolidPageFills(sessionId, docId, fills);
 }
 
@@ -82,6 +82,7 @@ export function cropCanvas(
 ): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
+  if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) || rect.width <= 0 || rect.height <= 0 || rect.x >= doc.width || rect.y >= doc.height || rect.x + rect.width <= 0 || rect.y + rect.height <= 0) return 'Crop does not intersect the canvas.';
   const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
   const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
   const w = Math.max(1, Math.min(doc.width - x, MAX_SIDE, Math.round(rect.width)));

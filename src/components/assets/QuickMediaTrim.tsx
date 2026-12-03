@@ -29,7 +29,7 @@ export function openAudioInTranscribe(assetId: string): void {
 export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: string; defaultOpen?: boolean }) {
   const asset = useStore((s) => s.assets[assetId]);
   const [open, setOpen] = useState(defaultOpen);
-  const initialDur = asset?.duration && asset.duration > 0 ? +asset.duration.toFixed(1) : 10;
+  const initialDur = asset?.duration && Number.isFinite(asset.duration) && asset.duration > 0 ? asset.duration : 10;
   const [duration, setDuration] = useState<number>(initialDur);
   const [startSec, setStartSec] = useState<number>(0);
   const [endSec, setEndSec] = useState<number>(initialDur);
@@ -40,7 +40,7 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
 
   // Reset trim range whenever the viewed asset changes.
   useEffect(() => {
-    const dur = asset?.duration && asset.duration > 0 ? +asset.duration.toFixed(1) : 10;
+    const dur = asset?.duration && Number.isFinite(asset.duration) && asset.duration > 0 ? asset.duration : 10;
     setDuration(dur);
     setStartSec(0);
     setEndSec(dur);
@@ -60,7 +60,7 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
       if (!alive || !result) return;
       setDecoded(result);
       if (result.duration > 0) {
-        const dur = +result.duration.toFixed(1);
+        const dur = result.duration;
         setDuration(dur);
         setEndSec((prev) => (prev === 10 || prev > dur ? dur : prev));
       }
@@ -79,7 +79,7 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
 
     const onMeta = () => {
       if (Number.isFinite(media.duration) && media.duration > 0) {
-        const dur = +media.duration.toFixed(1);
+        const dur = media.duration;
         setDuration(dur);
         setEndSec((prev) => (prev > dur || prev === 10 ? dur : prev));
       }
@@ -111,7 +111,8 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
 
   if (!asset || (asset.kind !== 'audio' && asset.kind !== 'video')) return null;
 
-  const span = Math.max(0.1, endSec - startSec);
+  const trimStep = duration < 0.1 ? Math.min(0.001, duration / 10) : 0.1;
+  const span = Math.max(0, endSec - startSec);
   const maxFade = Math.max(0, +Math.min(5, span / 2).toFixed(1));
   const safeFade = Math.min(fadeSec, maxFade);
 
@@ -157,7 +158,7 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
         >
           <Scissors size={13} />
           <span>{stripLabel}</span>
-          <span className="qmt-range num">{startSec.toFixed(1)}s – {endSec.toFixed(1)}s</span>
+          <span className="qmt-range num">{startSec.toFixed(duration < 0.1 ? 2 : 1)}s – {endSec.toFixed(duration < 0.1 ? 2 : 1)}s</span>
           {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </button>
         {asset.kind === 'audio' ? (
@@ -198,19 +199,19 @@ export function QuickMediaTrim({ assetId, defaultOpen = false }: { assetId: stri
               label="Start (s)"
               value={startSec}
               min={0}
-              max={Math.max(0.1, +(endSec - 0.1).toFixed(1))}
-              step={0.1}
+              max={Math.max(0, endSec - trimStep)}
+              step={trimStep}
               unit="s"
-              onChange={(v) => setStartSec(+Math.min(endSec - 0.1, Math.max(0, v)).toFixed(1))}
+              onChange={(v) => setStartSec(Math.min(endSec - trimStep, Math.max(0, v)))}
             />
             <InlineSlider
               label="End (s)"
               value={endSec}
-              min={Math.min(duration, +(startSec + 0.1).toFixed(1))}
-              max={Math.max(0.2, duration)}
-              step={0.1}
+              min={Math.min(duration, startSec + trimStep)}
+              max={duration}
+              step={trimStep}
               unit="s"
-              onChange={(v) => setEndSec(+Math.max(startSec + 0.1, Math.min(duration, v)).toFixed(1))}
+              onChange={(v) => setEndSec(Math.max(startSec + trimStep, Math.min(duration, v)))}
             />
             <InlineSlider
               label="Volume (%)"

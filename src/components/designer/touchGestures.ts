@@ -51,6 +51,7 @@ export function createTouchGestureTracker(): TouchGestureTracker {
         return;
       }
       if (e.pointerType !== 'touch') return;
+      if (activeTouches.size > 0 && e.timeStamp - gestureStartTime > MAX_TAP_DURATION_MS) activeTouches.clear();
       if (activeTouches.size === 0) {
         gestureStartTime = e.timeStamp;
         maxTouches = 0;
@@ -113,7 +114,8 @@ export function createTouchGestureTracker(): TouchGestureTracker {
 
     shouldRejectTouchPaint(pointerType, now) {
       if (pointerType !== 'touch') return false;
-      if (penActive) return true;
+      if (penActive && now - lastPenTime <= PEN_PALM_WINDOW_MS) return true;
+      penActive = false;
       return lastPenTime >= 0 && now - lastPenTime <= PEN_PALM_WINDOW_MS;
     },
 

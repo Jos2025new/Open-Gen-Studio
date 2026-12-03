@@ -119,7 +119,7 @@ export const commands = [
       ...(args.shadows !== undefined ? { shadows: args.shadows } : {}),
       ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
       ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
-    }),
+    }, { recordHistory: true }),
   }),
   defineCommand({
     id: 'designer.ui.persona',
