@@ -17,6 +17,7 @@
 | 05 | [05-propuesta-designer-y-sistema-contextual.md](05-propuesta-designer-y-sistema-contextual.md) | Especificación ejecutable del nuevo `Designer`: `Contextual Action Strip`, `ToolsPopover` sin botones `soon`, sub-barra `Vector Edit`, orden nuclear, fix de `Brush > Settings`, corredor libre en `.stage`, `Simple ↔ Studio`, Tablet Zurdo/Diestro + `Thumb Quick Rail`, Móvil `100dvh` + `Bottom Sheet` y tabla de aterrizaje `< 30 KB`. |
 | 06 | [06-propuesta-modos-foto-video-audio.md](06-propuesta-modos-foto-video-audio.md) | Especificación de las Personas `Photo` (Float32, `Crop`, `1-Tap Auto-Develop`, Curva 2D + Histograma, IA en lienzo y lote), `Video` (*Shot Director* DoP + *Mix*, `First ↔ Last`, `Escenas ↔ Pistas`, `Compound Clips`) y `Audio` (`Voice · Music · SFX`, Onda WebAudio, `Beat Sync`, `-14 LUFS`, 3 carriles) + comandos `ADR 0030` y nodos `ADR 0031`. |
 | 07 | [07-auditoria-critica-y-verificacion.md](07-auditoria-critica-y-verificacion.md) | Auditoría crítica adversarial cruzada, contradicciones resueltas, verificación frente a las 6 prioridades y reglas de identidad, mapa de archivos cercanos a `30 KB`, matriz de impacto vs. esfuerzo y plan maestro en Olas `0`–`5`. |
+| 08 | [08-matriz-cierre-37.md](08-matriz-cierre-37.md) | Estado y evidencia de las 37 entradas de la auditoría UX-F1. |
 
 ---
 
