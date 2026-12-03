@@ -351,7 +351,7 @@ export const OPS: Record<OpId, OpDef> = {
   },
   video_edit: {
     id: 'video_edit',
-    label: 'Edit video',
+    label: 'Edit video by prompt',
     description: 'Describe a change to apply to the whole clip.',
     input: 'video',
     output: 'video',

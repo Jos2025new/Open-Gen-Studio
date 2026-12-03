@@ -54,7 +54,10 @@ export function Sidebar() {
   const narrow = useNarrowScreen();
   const sidebarRef = useRef<HTMLElement>(null);
   const [wide, setWide] = usePref('ogs:sidebar-wide', false);
-  const [folded, setFolded] = usePref('ogs:sidebar-folded', false);
+  const [savedFolded, setSavedFolded] = usePref('ogs:sidebar-folded', false);
+  const [mobileFolded, setMobileFolded] = useState(true);
+  const folded = narrow ? mobileFolded : savedFolded;
+  const setFolded = (value: boolean) => narrow ? setMobileFolded(value) : setSavedFolded(value);
   // Folded, the bar peeks: hovering or focusing its icon shows it floating over the workspace, in
   // the chosen width, without moving anything; leaving hides it after a short pause; clicking the icon pins it.
   const [peek, setPeek] = useState(false);

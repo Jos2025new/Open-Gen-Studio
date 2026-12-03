@@ -100,6 +100,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
     </button>
     <Popover open={pop.open} anchor={pop.ref} onClose={close} placement="bottom-start" width={260} label={label}>
       <div className="swatch-panel">
+        <button type="button" className="opt" onClick={close} aria-label={`Close ${label} color picker`}>Done</button>
         <ColorPlane value={value} hue={hue} onChange={pick} />
         <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />
         {children}

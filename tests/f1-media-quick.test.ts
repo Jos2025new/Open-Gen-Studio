@@ -28,6 +28,7 @@ vi.mock('../src/components/ui/Popover', async (original) => ({
     open ? createElement('div', { className: 'mock-popover' }, children) : null,
 }));
 
+import { ModeMenu } from '../src/components/composer/ModeMenu';
 import { SendDirect } from '../src/components/composer/SendDirect';
 import { VideoDirectorBar } from '../src/components/composer/VideoDirectorBar';
 import { applyCameraMove, CAMERA_MOVES, detectCameraMove, primaryVideoImageRole } from '../src/components/composer/videoDirector';
@@ -76,6 +77,7 @@ beforeEach(() => {
       text: '',
       attachments: [],
       videoLastFrame: null,
+      videoCameraMove: null,
       audio: { ...st.composer.audio, modelRef: '' },
       video: { ...st.composer.video, modelRef: 'local::demo-video' },
     },
@@ -125,6 +127,28 @@ describe('SendDirect blocked state', () => {
 });
 
 describe('VideoDirectorBar (honest slot labels, camera moves, payload & videoLastFrame lifecycle)', () => {
+  it('preserves video choices across mode changes while isolating audio inputs', () => {
+    setComposer({ text: 'A moving scene', attachments: ['img1', 'img2', 'vid1', 'aud1'], videoLastFrame: 'img2', videoCameraMove: 'orbit' });
+    const el = mount(createElement(ModeMenu));
+    const choose = (label: string) => {
+      act(() => el.querySelector<HTMLButtonElement>('.mode-btn')!.click());
+      const button = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((item) => item.querySelector('.menu-label')?.textContent === label)!;
+      act(() => button.click());
+    };
+    choose('Audio');
+    const audio = buildDirectSpec('audio', useStore.getState().activeSessionId);
+    expect(audio.prompt).toBe('A moving scene');
+    expect(audio.inputs?.refs).toEqual(['aud1']);
+    expect(audio.inputs?.firstFrame).toBeUndefined();
+    expect(audio.inputs?.lastFrame).toBeUndefined();
+    choose('Video');
+    const composer = useStore.getState().composer;
+    expect(composer.attachments).toEqual(['img1', 'img2', 'vid1', 'aud1']);
+    expect(composer.videoLastFrame).toBe('img2');
+    expect(composer.videoCameraMove).toBe('orbit');
+    expect(buildDirectSpec('video', useStore.getState().activeSessionId).prompt).toContain('[Camera:');
+  });
+
   it('adds, switches, and toggles off camera directives cleanly without clobbering user text', () => {
     const base = 'Neon rain over Tokyo alley';
     const withDolly = applyCameraMove(base, 'dolly-in');

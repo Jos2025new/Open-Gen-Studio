@@ -85,6 +85,14 @@ function restrictToolbox(tools?: ReadonlySet<DesignTool>): ToolboxFamily[] {
  * tool's options go to `optionsSlot`, in the bar at the bottom, and nowhere while the prompt box is there instead.
  */
 export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical = false, side = 'left', designer: inDesigner = false, optionsSlot = null }: { sessionId: string; doc: DesignDoc; selectedCurve?: { layerId: string; strokeId: string } | null; tools?: ReadonlySet<DesignTool>; vertical?: boolean; side?: 'left' | 'right'; designer?: boolean; optionsSlot?: HTMLElement | null }) {
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
+  const dragHandlers = {
+    onPointerDownCapture: (e: React.PointerEvent) => { dragged.current = false; dragStart.current = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null; },
+    onPointerMoveCapture: (e: React.PointerEvent) => { if (dragStart.current && Math.hypot(e.clientX - dragStart.current.x, e.clientY - dragStart.current.y) > 8) dragged.current = true; },
+    onClickCapture: (e: React.MouseEvent) => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); dragged.current = false; } },
+    onPointerCancelCapture: () => { dragStart.current = null; dragged.current = false; },
+  };
   const currentTool = useStore((state) => state.ui.tool);
   const currentShape = useStore((state) => state.ui.selectShape ?? 'rect');
   const rulerKind = useStore((state) => state.ui.strokeRulerKind ?? 'line');
@@ -249,7 +257,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       </section>}
     </div>)}
     {bottom && promptHidden && pillHome && createPortal(hideButton, pillHome)}
-    <div className="tool-dock-family" role="toolbar" aria-label="Tools" aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
+    <div className="tool-dock-family" {...dragHandlers} role="toolbar" aria-label="Tools" aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
       {shownFamilies.map((family) => {
         // Designer: the toolbox's Settings button is the active tool's advanced settings (the card the gear opened). Open, it is lit, not
         // selected: only the current tool wears the selected look.
