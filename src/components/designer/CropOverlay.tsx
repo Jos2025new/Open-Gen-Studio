@@ -259,7 +259,7 @@ export function CropOverlay({
         className="crop-bar"
         role="toolbar"
         aria-label="Crop controls"
-        style={{ left: left + wPx / 2, top: top + hPx + 10 }}
+        style={{ top: `clamp(0.5rem, ${top + hPx + 10}px, calc(100% - 3rem))` }}
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="crop-ratios" role="group" aria-label="Crop aspect ratio">

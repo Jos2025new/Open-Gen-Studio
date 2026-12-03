@@ -157,8 +157,14 @@
 
 .crop-bar {
   position: absolute;
-  transform: translateX(-50%);
-  display: inline-flex;
+  left: 0.5rem;
+  right: calc(var(--layers-w, 0rem) + 0.5rem);
+  width: max-content;
+  max-width: calc(100% - var(--layers-w, 0rem) - 1rem);
+  margin-inline: auto;
+  box-sizing: border-box;
+  overflow-x: auto;
+  display: flex;
   align-items: center;
   gap: var(--sp-2);
   padding: 0.25rem 0.5rem;
@@ -169,6 +175,8 @@
   z-index: 32;
   white-space: nowrap;
 }
+
+.crop-bar > * { flex-shrink: 0; }
 
 .crop-ratios {
   display: inline-flex;

@@ -54,3 +54,6 @@
 .layer-objects-chevron:focus { outline: none; box-shadow: none; }
 .layer-objects-chevron:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 4px; }
 .designer:has(.stage-hint) .tool-help { display: none; }
+
+/* Keep editing guidance inside the canvas area when the inspector overlays it. */
+.stage .stage-hint { left: 0.75rem; transform: none; max-width: calc(100% - var(--layers-w, 0rem) - 1.5rem); box-sizing: border-box; }
