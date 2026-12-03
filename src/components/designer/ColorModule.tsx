@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
+import type { ColorValue } from '../../engine/color/paintTypes';
+import { tokenPatch } from '../../engine/design/tokenBind';
 import { setUi, useStore } from '../../store/store';
 import { colorHsl } from '../../lib/color';
 import { ColorPair } from './ColorPair';
 import { ColorPlane } from './ColorPlane';
 import { ColorChannels } from './ColorChannels';
+import { patchShape, usePickedShape } from './ShapeLookFields';
 
 export function ColorModule({ doc }: { doc: DesignDoc }) {
   const brush = useStore((s) => s.ui.brush);
-  const color = brush.color || '#ffffff';
+  const sessionId = useStore((s) => s.activeSessionId);
+  const picked = usePickedShape(doc);
+  const [target, setTarget] = useState<'brush' | 'fill' | 'stroke'>('brush');
+  const shape = target === 'brush' ? null : picked?.shape;
+  const color = (target === 'fill' ? shape?.fill : target === 'stroke' ? shape?.stroke : brush.color) || '#ffffff';
+  const colorValue = target === 'fill' ? shape?.fillColor : target === 'stroke' ? shape?.strokeColor : undefined;
+  const opacity = target === 'fill' ? shape?.fillOpacity : target === 'stroke' ? shape?.strokeOpacity : brush.opacity;
   const [hue, setHue] = useState(() => colorHsl(color)[0] ?? 0);
 
   useEffect(() => {
@@ -16,26 +25,36 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
     if (s > 0) setHue(h);
   }, [color]);
 
-  const setColor = (nextHex: string) => {
-    setUi({ brush: { ...useStore.getState().ui.brush, color: nextHex } });
+  const setColor = (hex: string, value?: ColorValue) => {
+    if (target === 'brush') {
+      setUi({ brush: { ...useStore.getState().ui.brush, color: hex } });
+    } else if (picked) {
+      patchShape(sessionId, doc.id, picked.layerId, picked.shape.id, target === 'fill'
+        ? { ...tokenPatch('fill', hex), fillColor: value, fillGradient: undefined }
+        : { ...tokenPatch('stroke', hex), strokeColor: value, strokeGradient: undefined });
+    }
+  };
+  const setOpacity = (pct: number) => {
+    const value = Math.max(0, Math.min(1, pct / 100));
+    if (target === 'brush') setUi({ brush: { ...useStore.getState().ui.brush, opacity: Math.max(0.01, value) } });
+    else if (picked) patchShape(sessionId, doc.id, picked.layerId, picked.shape.id, target === 'fill' ? { fillOpacity: value } : { strokeOpacity: value });
   };
 
   return (
     <div className="panel-color-module">
-      <div className="panel-color-pair-row">
-        <ColorPair compact />
-        <span className="muted num" style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)' }}>{color.toUpperCase()}</span>
-      </div>
-      <ColorPlane value={color} hue={hue} onChange={setColor} />
-      <ColorChannels
-        value={color}
-        hue={hue}
-        onHueChange={setHue}
-        onChange={setColor}
-        alpha={Math.round((brush.opacity ?? 1) * 100)}
-        onAlphaChange={(pct) => setUi({ brush: { ...useStore.getState().ui.brush, opacity: Math.max(0.01, Math.min(1, pct / 100)) } })}
-        workingProfile={doc.color?.workingProfile ?? 'builtin:srgb'}
-      />
+      <label>Color target <select aria-label="Color target" value={target} onChange={(e) => setTarget(e.target.value as typeof target)}>
+        <option value="fill">Fill</option><option value="stroke">Stroke</option><option value="brush">Brush</option>
+      </select></label>
+      {target !== 'brush' && !picked ? <p className="field-hint">Select one editable shape to change its {target}.</p> : <>
+        <div className="panel-color-pair-row">
+          {target === 'brush' && <ColorPair compact />}
+          <span className="muted num" style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)' }}>{color.toUpperCase()}</span>
+        </div>
+        <ColorPlane value={color} hue={hue} onChange={(hex) => setColor(hex)} />
+        <ColorChannels value={color} colorValue={colorValue} hue={hue} onHueChange={setHue} onChange={(hex) => setColor(hex)}
+          onColorValueChange={(value, hex) => setColor(hex, value)} alpha={Math.round((opacity ?? 1) * 100)} onAlphaChange={setOpacity}
+          workingProfile={doc.color?.workingProfile ?? 'builtin:srgb'} />
+      </>}
     </div>
   );
 }
