@@ -8,7 +8,7 @@ import { editShape, useObjectSelection, useShapeEdit } from '../../engine/design
 import { pickGroups } from '../../engine/design/multiObjectOps';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { hasCameraTransform, normalizeAngle, type View } from '../../engine/design/viewCoordinates';
-import { setUi, useStore } from '../../store/store';
+import { useStore } from '../../store/store';
 import { InlineColor, InlineSelect, InlineSlider } from './InlineControls';
 import { FontField } from './TokenFields';
 import { PaintSwatch } from './ShapePaint';
@@ -16,6 +16,7 @@ import { patchShape, usePickedShape } from './ShapeLookFields';
 import { BooleanOps } from './BooleanOps';
 import { EditOps } from './ToolSettings';
 import { useEditCount } from './EditCard';
+import { switchDesignerPersona } from './DesignerPersonaBar';
 
 export interface StripBox { x: number; y: number; w: number; h: number }
 export interface StripPos { left: number; top: number; placement: 'above' | 'below' | 'pinned' }
@@ -115,9 +116,9 @@ export function ContextualActionStrip({
     ? pickGroups(doc, objSelection ?? []).reduce((sum, g) => sum + (g.layer.type === 'vector' ? g.ids.length : 0), 0)
     : 0;
   const isMulti = multiShapeCount > 1 || editCount > 1;
-  const selectedText: TextLayer | null = !isMulti && active?.type === 'text' && !active.locked ? active : null;
-  const selectedVector: { layerId: string; shape: VectorShape } | null = !isMulti && !selectedText && selectMode === 'objects' ? pickedShape : null;
-  const selectedRaster: RasterLayer | null = !isMulti && !selectedText && !selectedVector && active?.type === 'raster' && !active.locked ? active : null;
+  const selectedVector: { layerId: string; shape: VectorShape } | null = !isMulti && selectMode === 'objects' ? pickedShape : null;
+  const selectedText: TextLayer | null = !isMulti && !selectedVector && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
+  const selectedRaster: RasterLayer | null = !isMulti && !selectedText && !selectedVector && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;
 
   if (!selectedText && !selectedVector && !selectedRaster && !isMulti) return null;
 
@@ -237,7 +238,7 @@ export function ContextualActionStrip({
           <button
             type="button"
             className="opt ctx-act-primary"
-            onClick={() => { setUi({ designerPersona: 'photo' }); openPanel('props'); }}
+            onClick={() => { switchDesignerPersona('photo'); openPanel('props'); }}
             data-tip="Switch to focused Photo editing"
           >
             <SlidersHorizontal size={13} aria-hidden="true" />

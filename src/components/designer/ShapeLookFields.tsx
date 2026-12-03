@@ -50,7 +50,7 @@ export function usePickedShape(doc: DesignDoc): { layerId: string; shape: Vector
   const pick = onlyPick(useObjectSelection((st) => st.byDoc[doc.id]));
   if (!pick || pick.ids.length !== 1) return null;
   const l = doc.layers.find((x) => x.id === pick.layerId);
-  if (!l || l.type !== 'vector' || l.locked) return null;
+  if (!l || l.type !== 'vector' || l.locked || l.visible === false) return null;
   const shape = l.shapes.find((s) => s.id === pick.ids[0]);
   return shape ? { layerId: l.id, shape } : null;
 }

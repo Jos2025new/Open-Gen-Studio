@@ -62,6 +62,8 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
 
   const tool = useStore((s) => s.ui.tool);
   const brush = useStore((s) => s.ui.brush);
+  const lineart = useStore((s) => s.ui.lineart);
+  const paint = tool === 'lineart' ? lineart : brush;
 
   useEffect(() => {
     if (tool !== 'eraser') prevToolRef.current = tool;
@@ -107,7 +109,8 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   const isEraser = tool === 'eraser';
 
   const setBrush = (patch: Partial<typeof brush>) => {
-    setUi({ brush: { ...useStore.getState().ui.brush, ...patch } });
+    if (tool === 'lineart') setUi({ lineart: { ...useStore.getState().ui.lineart, ...patch } });
+    else setUi({ brush: { ...useStore.getState().ui.brush, ...patch } });
   };
 
   const toggleEraser = () => {
@@ -141,7 +144,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
           max={100}
           step={1}
           typedRange={[1, BRUSH_MAX_SIZE]}
-          value={brush.size}
+          value={paint.size}
           onChange={(v) => setBrush({ size: Math.round(v) })}
         />
         <InlineSlider
@@ -151,7 +154,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
           min={0.01}
           max={1}
           step={0.01}
-          value={brush.opacity}
+          value={paint.opacity}
           onChange={(v) => setBrush({ opacity: v })}
         />
       </div>

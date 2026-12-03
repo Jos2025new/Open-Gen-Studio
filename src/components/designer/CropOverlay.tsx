@@ -227,8 +227,8 @@ export function CropOverlay({
 
   const left = view.x + rect.x * view.zoom;
   const top = view.y + rect.y * view.zoom;
-  const wPx = Math.max(16, rect.width * view.zoom);
-  const hPx = Math.max(16, rect.height * view.zoom);
+  const wPx = rect.width * view.zoom;
+  const hPx = rect.height * view.zoom;
 
   return (
     <div
