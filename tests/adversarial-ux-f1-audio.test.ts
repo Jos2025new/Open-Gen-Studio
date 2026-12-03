@@ -5,9 +5,8 @@ import { describe, expect, it } from 'vitest';
 import './adversarial-ux-f1-helpers';
 import { newSession, useStore } from '../src/store/store';
 import * as A from '../src/engine/design/actions';
-import { cropCanvas } from '../src/engine/design/canvasSize';
 import { run } from '../src/engine/commands';
-import { decodeWavPcm16, encodeWavPcm16, liveGainAt, trimAndFadePcm, trimAudioAssetToWav } from '../src/lib/audioTrim';
+import { encodeWavPcm16, liveGainAt, trimAndFadePcm, trimAudioAssetToWav } from '../src/lib/audioTrim';
 import { QuickMediaTrim } from '../src/components/assets/QuickMediaTrim';
 import { assetBlobs } from './adversarial-ux-f1-helpers';
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, vi } from 'vitest';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 
 vi.mock('../src/engine/color/lcmsEngine', () => ({}));
 vi.mock('../src/engine/color/proofEngine', () => ({

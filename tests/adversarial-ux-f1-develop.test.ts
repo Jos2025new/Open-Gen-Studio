@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import './adversarial-ux-f1-helpers';
 import { newSession, useStore } from '../src/store/store';
-import { autoDevelopLayer, clearDevelopMemoryCaches, getDevelopLayerRecord, initRasterDevelop, restoreDevelopLayer, syncDevelopPreview, updateDevelopSettings } from '../src/engine/color/developEngine';
+import { autoDevelopLayer, clearDevelopMemoryCaches, getDevelopLayerRecord, initRasterDevelop, restoreDevelopLayer, updateDevelopSettings } from '../src/engine/color/developEngine';
 import { getHighPrecisionBuffer } from '../src/engine/color/highPrecisionStore';
 import { composePrecisionDocument } from '../src/engine/design/precisionComposition';
 import * as A from '../src/engine/design/actions';

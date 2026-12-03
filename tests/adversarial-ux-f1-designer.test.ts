@@ -247,7 +247,7 @@ describe('UX-F1 designer regressions', () => {
       const doc = A.newBlankDoc(sid, { label: 'MultiMismatch', width: 800, height: 600 });
       const text1 = A.addTextLayer(sid, doc.id, 'Title', { x: 100, y: 100, width: 200 }, {})!;
       const vec1 = A.addVectorLayer(sid, doc.id, [
-        { id: 'sh_line', type: 'line', x: 100, y: 300, w: 200, h: 0, fill: null, stroke: '#ff0000', strokeWidth: 4 },
+        { type: 'line', radius: 0, x: 100, y: 300, w: 200, h: 0, fill: null, stroke: '#ff0000', strokeWidth: 4 },
       ])!;
 
       // Pick the vector shape in Objects mode while `text1` is activeLayer? No:
@@ -298,8 +298,8 @@ describe('UX-F1 designer regressions', () => {
       const doc = A.newBlankDoc(sid, { label: 'MultiObjectControls', width: 800, height: 600 });
       const textId = A.addTextLayer(sid, doc.id, 'Title', { x: 100, y: 100, width: 200 }, {})!;
       const vectorId = A.addVectorLayer(sid, doc.id, [
-        { id: 'shape-one', type: 'line', x: 100, y: 300, w: 80, h: 0, fill: null, stroke: '#ff0000', strokeWidth: 4 },
-        { id: 'shape-two', type: 'line', x: 200, y: 300, w: 80, h: 0, fill: null, stroke: '#00ff00', strokeWidth: 4 },
+        { type: 'line', radius: 0, x: 100, y: 300, w: 80, h: 0, fill: null, stroke: '#ff0000', strokeWidth: 4 },
+        { type: 'line', radius: 0, x: 200, y: 300, w: 80, h: 0, fill: null, stroke: '#00ff00', strokeWidth: 4 },
       ])!;
       A.setActiveLayer(sid, doc.id, textId);
       const currentVector = A.getDoc(sid, doc.id)!.layers.find((layer) => layer.id === vectorId);

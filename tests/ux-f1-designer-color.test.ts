@@ -15,7 +15,7 @@ import { newSession } from '../src/store/store';
 it('applies managed Lab color to the selected fill without changing stroke', () => {
   const sid = newSession();
   const doc = newBlankDoc(sid, { label: 'Color', width: 100, height: 100 });
-  const layerId = addVectorLayer(sid, doc.id, [{ type: 'rect', x: 0, y: 0, w: 40, h: 40, fill: '#ffffff', stroke: '#000000', strokeWidth: 1 }])!;
+  const layerId = addVectorLayer(sid, doc.id, [{ type: 'rect', radius: 0, x: 0, y: 0, w: 40, h: 40, fill: '#ffffff', stroke: '#000000', strokeWidth: 1 }])!;
   const current = getDoc(sid, doc.id)!;
   const layer = current.layers.find((l) => l.id === layerId)!;
   if (layer.type !== 'vector') throw new Error('expected vector');

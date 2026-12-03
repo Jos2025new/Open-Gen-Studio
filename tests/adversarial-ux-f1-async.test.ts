@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import './adversarial-ux-f1-helpers';
-import { newSession, useStore } from '../src/store/store';
-import { clearDevelopMemoryCaches, ensureDevelopBeforeCanvas, getDevelopBeforeCanvas, initRasterDevelop, updateDevelopSettings } from '../src/engine/color/developEngine';
+import { newSession } from '../src/store/store';
+import { clearDevelopMemoryCaches, ensureDevelopBeforeCanvas, getDevelopBeforeCanvas, initRasterDevelop } from '../src/engine/color/developEngine';
 import * as A from '../src/engine/design/actions';
 import { createColoredRasterLayer, setBlobGetDelay } from './adversarial-ux-f1-helpers';
 
