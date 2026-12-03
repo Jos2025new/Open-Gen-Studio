@@ -68,14 +68,20 @@ describe('Cold-reload Before/After React mount & CropOverlay keepCamera', () => 
     let renders = 0;
     let hydrations = 0;
     let hydrationPromise: Promise<HTMLCanvasElement | null> | null = null;
+    const drawnSources: CanvasImageSource[] = [];
     const startVer = getDevelopVersion();
 
     function ColdBeforeHarness() {
       renders += 1;
       const devVer = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
       useLayoutEffect(() => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d')!;
         const orig = getDevelopBeforeCanvas(rasterLayer);
-        if (!orig) {
+        if (orig) {
+          ctx.drawImage(orig, rasterLayer.x, rasterLayer.y, rasterLayer.width, rasterLayer.height);
+          drawnSources.push(orig);
+        } else {
           hydrations += 1;
           hydrationPromise = ensureDevelopBeforeCanvas(rasterLayer);
         }
@@ -87,14 +93,18 @@ describe('Cold-reload Before/After React mount & CropOverlay keepCamera', () => 
       root.render(createElement(ColdBeforeHarness));
     });
     expect(hydrationPromise).not.toBeNull();
+    expect(drawnSources).toHaveLength(0);
     await act(async () => {
       await hydrationPromise;
     });
 
+    const hydrated = getDevelopBeforeCanvas(rasterLayer);
     expect(hydrations).toBe(1);
     expect(renders).toBeLessThanOrEqual(3);
     expect(getDevelopVersion()).toBe(startVer + 1);
-    expect(getDevelopBeforeCanvas(rasterLayer)).not.toBeNull();
+    expect(hydrated).not.toBeNull();
+    // Automatic repaint after async hydration draws the exact untouched before-canvas without any other state change.
+    expect(drawnSources).toEqual([hydrated]);
     expect(useStore.getState().ui.designerPersona).toBe('photo');
   });
 

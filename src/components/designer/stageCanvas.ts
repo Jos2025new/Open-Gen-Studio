@@ -1,5 +1,5 @@
 import { drawGuides } from './drawGuides';
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { stageCanvasPadding } from '../../engine/design/viewCoordinates';
 import type { Layer } from '../../engine/types';
 import { drawStroke } from '../../engine/design/brushTextures';
@@ -47,6 +47,16 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   const precision = usePrecisionStage(doc, rv, editingText);
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
+
+  // Pre-warm Before/After untouched source canvases in the background after a cold reload
+  // so toggling Before/After paints the original immediately (deduplicated via inFlightBefore).
+  useEffect(() => {
+    for (const layer of doc.layers) {
+      if (layer.type === 'raster' && layer.develop && !getDevelopBeforeCanvas(layer)) {
+        void ensureDevelopBeforeCanvas(layer).catch(() => undefined);
+      }
+    }
+  }, [doc.layers, beforeAfter]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
