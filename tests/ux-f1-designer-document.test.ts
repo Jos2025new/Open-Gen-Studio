@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined }, cacheDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined }, getAssetBlob: async () => undefined, putAssetBlob: async () => undefined }));
 import { DocumentMenu } from '../src/components/designer/DocumentMenu';
-import { newSession, useStore } from '../src/store/store';
+import { newSession, setUi, useStore } from '../src/store/store';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
@@ -24,5 +24,18 @@ it.each([['px', '192', '96', 192, 96], ['mm', '25.4', '50.8', 96, 192], ['in', '
     act(() => (document.querySelector('.doc-create-size button') as HTMLButtonElement).click());
     const doc = useStore.getState().sessions[sid].docs.at(-1)!;
     expect([doc.width, doc.height]).toEqual([expectedW, expectedH]);
+  } finally { act(() => root.unmount()); host.remove(); }
+});
+
+ it.each([['design', 'move'], ['photo', 'hand']] as const)('starts a new %s document with the expected tool', (persona, expected) => {
+  const sid = newSession(); setUi({ designerPersona: persona, tool: 'hand' });
+  const host = document.createElement('div'); document.body.append(host); const root = createRoot(host);
+  try {
+    act(() => root.render(createElement(DocumentMenu, { sessionId: sid, doc: undefined, busy: false, setBusy: () => undefined })));
+    act(() => (host.querySelector('[aria-label="Document menu"]') as HTMLButtonElement).click());
+    act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
+    act(() => (document.querySelector('.doc-create-size button') as HTMLButtonElement).click());
+    expect(useStore.getState().sessions[sid].docs).toHaveLength(1);
+    expect(useStore.getState().ui.tool).toBe(expected);
   } finally { act(() => root.unmount()); host.remove(); }
 });

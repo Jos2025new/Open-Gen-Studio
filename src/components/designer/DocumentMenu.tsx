@@ -11,7 +11,7 @@ import { assignDocProfile, setDocColorSetup } from '../../engine/color/docColor'
 import { listProfiles, profileSummaryOf, resolveDocColor } from '../../engine/color/profiles';
 import { useProofView } from '../../engine/color/proofStore';
 import type { ColorPrecision, ProfileId } from '../../engine/color/types';
-import { saveNow } from '../../store/store';
+import { saveNow, setUi, useStore } from '../../store/store';
 import { saveStatus } from '../../store/saveStatus';
 import { AspectGlyph } from '../composer/MediaControls';
 import { NewKitItems } from '../gallery/newKit';
@@ -76,6 +76,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
 
   const createDocument = (preset: { label: string; width: number; height: number }) => {
     const created = newBlankDoc(sessionId, preset);
+    if ((useStore.getState().ui.designerPersona ?? 'design') === 'design') setUi({ tool: 'move' });
     if (newPrecision !== '8-bit') setDocColorSetup(sessionId, created.id, { precision: newPrecision });
     if (newProfile !== 'builtin:srgb') void assignDocProfile(sessionId, created.id, newProfile).catch(() => undefined);
     closeAll();
