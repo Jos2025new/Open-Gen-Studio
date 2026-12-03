@@ -6,7 +6,7 @@ import { ModuleIcon } from './PanelRail';
 
 export type SheetDetent = 'peek' | 'half' | 'full';
 
-export const MOBILE_SHEET_MODULES: readonly PanelModuleId[] = ['layers', 'props', 'fx', 'navigator'] as const;
+export const MOBILE_SHEET_MODULES: readonly PanelModuleId[] = ['layers', 'props', 'fx', 'navigator', 'ai', 'transform'] as const;
 
 const DETENT_ORDER: readonly SheetDetent[] = ['peek', 'half', 'full'] as const;
 
@@ -71,7 +71,7 @@ export function MobileBottomSheet({
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false);
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
