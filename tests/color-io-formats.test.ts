@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer';
 import sharp from 'sharp';
 import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
@@ -17,11 +16,13 @@ describe('T6 High-precision file I/O (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, EX
     const metadata = await sharp(tagged.buffer).metadata();
     expect(tagged.embeddedProfile).toBe(true);
     expect(metadata.icc?.length).toBeGreaterThan(0);
-    const png = Buffer.from(tagged.buffer);
-    const offset = 8 + 12 + png.readUInt32BE(8);
-    expect(png.toString('ascii', offset + 4, offset + 8)).toBe('iCCP');
-    const end = offset + 12 + png.readUInt32BE(offset);
-    expect(Buffer.concat([png.subarray(0, offset), png.subarray(end)])).toEqual(Buffer.from(untagged.buffer));
+    const png = tagged.buffer;
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    const offset = 8 + 12 + view.getUint32(8);
+    expect(new TextDecoder().decode(png.subarray(offset + 4, offset + 8))).toBe('iCCP');
+    const end = offset + 12 + view.getUint32(offset);
+    expect(png.subarray(0, offset)).toEqual(untagged.buffer.subarray(0, offset));
+    expect(png.subarray(end)).toEqual(untagged.buffer.subarray(offset));
   });
 
   it('preserves every RGBA16 channel for typed and HTTP inputs', async () => {
