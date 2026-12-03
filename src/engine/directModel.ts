@@ -1,3 +1,4 @@
+import { CAMERA_MOVES } from '../components/composer/videoDirector';
 import { ensureSchema, sentModelRef } from './catalog';
 import { placeFor } from './place';
 import { routeVideoInputs } from './params';
@@ -42,7 +43,7 @@ export function buildDirectSpec(kind: MediaKind, sessionId: string, estimate?: E
   return {
     sessionId,
     kind: kind === 'audio' && st.catalog.models[modelRef]?.textOutput ? 'text' : kind,
-    prompt: text,
+    prompt: kind === 'video' && st.composer.videoCameraMove ? [text, `[Camera: ${CAMERA_MOVES.find((m) => m.id === st.composer.videoCameraMove)?.directive}]`].filter(Boolean).join('\n') : text,
     modelRef,
     settings: { ...settings, seed: parentId ? settings.seed : undefined },
     inputs: {

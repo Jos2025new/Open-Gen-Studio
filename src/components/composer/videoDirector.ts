@@ -28,7 +28,7 @@ export function primaryVideoImageRole(
       tip: 'Sent as the opening keyframe in this model’s keyframe sequence',
     };
   }
-  if (slots.firstFrame && !(slots.frameRules?.refsWithFirst === false && hasExtraImageRefs)) {
+  if (slots.firstFrame && (!(slots.frameRules?.refsWithFirst === false && hasExtraImageRefs) || !(slots.images || slots.mixedRefs))) {
     return {
       role: 'firstFrame',
       label: 'First frame',
@@ -88,7 +88,7 @@ export function applyCameraMove(prompt: string, moveId: CameraMoveId): string {
   const preset = CAMERA_MOVES.find((m) => m.id === moveId);
   if (!preset) return prompt;
   const current = detectCameraMove(prompt);
-  const stripped = prompt.replace(/\s*\[Camera:\s*[^\]]+\]/gi, '').trim();
+  const stripped = prompt.replace(/ *\[Camera:\s*([^\]]+)\]/gi, (tag, raw: string) => CAMERA_MOVES.some((m) => [m.directive, m.label, m.id].some((v) => v.toLowerCase() === raw.trim().toLowerCase())) ? '' : tag).trim();
   if (current === moveId) return stripped;
   const tag = `[Camera: ${preset.directive}]`;
   return stripped ? `${stripped} ${tag}` : tag;

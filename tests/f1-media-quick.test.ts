@@ -179,7 +179,10 @@ describe('VideoDirectorBar (honest slot labels, camera moves, payload & videoLas
     const orbitChip = [...el.querySelectorAll<HTMLButtonElement>('.vd-chip')].find((b) => b.textContent === 'Orbit')!;
     act(() => orbitChip.click());
     expect(useStore.getState().composer.text).toContain('Mountain sunrise');
-    expect(detectCameraMove(useStore.getState().composer.text)).toBe('orbit');
+    expect(useStore.getState().composer.text).toBe('Mountain sunrise');
+    expect(useStore.getState().composer.videoCameraMove).toBe('orbit');
+    expect(buildDirectSpec('video', useStore.getState().activeSessionId).prompt).toContain(CAMERA_MOVES.find((m) => m.id === 'orbit')!.directive);
+    expect(buildDirectSpec('audio', useStore.getState().activeSessionId).prompt).toBe('Mountain sunrise');
 
     // (a) Model with firstFrame + lastFrame
     act(() => {

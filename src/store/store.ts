@@ -217,6 +217,7 @@ const initial: AppState = {
     model3d: { modelRef: '', settings: { count: 1, advanced: {} } },
     attachments: [],
     videoLastFrame: null,
+    videoCameraMove: null,
     editing: null,
     designerTarget: 'new',
   },
@@ -565,7 +566,7 @@ export function newSession(): string {
   set((st) => ({
     sessions: { ...st.sessions, [s.id]: s },
     activeSessionId: s.id,
-    composer: { ...st.composer, videoLastFrame: null },
+    composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null },
   }));
   return s.id;
 }

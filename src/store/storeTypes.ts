@@ -61,6 +61,7 @@ export interface ComposerState {
   trims?: Record<string, [number, number]>;
   /** Explicit end/last frame asset id for direct video generation when supported by the model. */
   videoLastFrame?: string | null;
+  videoCameraMove?: import('../components/composer/videoDirector').CameraMoveId | null;
   editing: { generationId: string } | null;
   designerTarget: 'new' | 'replace';
 }

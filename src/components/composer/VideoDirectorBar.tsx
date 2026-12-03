@@ -7,7 +7,7 @@ import { setComposer, toast, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, usePopover } from '../ui/Popover';
 import { isListed } from '../shell/navModel';
-import { applyCameraMove, CAMERA_MOVES, detectCameraMove, primaryVideoImageRole } from './videoDirector';
+import { CAMERA_MOVES, primaryVideoImageRole } from './videoDirector';
 
 function FrameSlot({
   label,
@@ -130,7 +130,7 @@ function FrameSlot({
  * explicit First/Last frame slots + reversible Camera move preset chips.
  */
 export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
-  const text = useStore((s) => s.composer.text);
+  const activeMove = useStore((s) => s.composer.videoCameraMove ?? null);
   const attachments = useStore((s) => s.composer.attachments);
   const lastFrameId = useStore((s) => s.composer.videoLastFrame ?? undefined);
   const modelRef = useStore((s) => s.composer.video.modelRef);
@@ -143,7 +143,6 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   const firstFrameId = imageAttachments[0];
   const primaryRole = primaryVideoImageRole(schema?.slots, imageAttachments.length > 1);
   const canLastFrame = supportsLastFrame(schema, model);
-  const activeMove = detectCameraMove(text);
 
   const recentIds = useMemo(() => {
     const out: string[] = [];
@@ -165,16 +164,19 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   }, [assets, library]);
 
   const setFirstFrame = (id: string) => {
+    if (id === firstFrameId) return;
     setComposer((c) => {
-      const rest = c.attachments.filter((a) => a !== id && a !== firstFrameId);
-      return { attachments: [id, ...rest] };
+      const rest = c.attachments.filter((a) => a !== id);
+      const index = firstFrameId ? rest.indexOf(firstFrameId) : -1;
+      if (index >= 0) rest.splice(index, 1, id); else rest.push(id);
+      return { attachments: rest, ...(c.videoLastFrame === id ? { videoLastFrame: null } : {}) };
     });
   };
   const clearFirstFrame = () => {
     if (!firstFrameId) return;
     setComposer((c) => ({ attachments: c.attachments.filter((a) => a !== firstFrameId) }));
   };
-  const setLastFrame = (id: string) => setComposer({ videoLastFrame: id });
+  const setLastFrame = (id: string) => { if (id === firstFrameId) { toast('Choose a different last frame.', 'error'); return; } setComposer({ videoLastFrame: id }); };
   const clearLastFrame = () => setComposer({ videoLastFrame: null });
 
   const disabledTip = `${model?.name ?? 'This model'} does not support a Last frame slot`;
@@ -217,7 +219,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
                 className={`vd-chip ${on ? 'is-active' : ''}`}
                 aria-pressed={on}
                 data-tip={m.directive}
-                onClick={() => setComposer({ text: applyCameraMove(useStore.getState().composer.text, m.id) })}
+                onClick={() => setComposer({ videoCameraMove: activeMove === m.id ? null : m.id })}
               >
                 {m.label}
               </button>
