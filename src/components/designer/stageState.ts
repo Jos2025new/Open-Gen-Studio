@@ -28,6 +28,7 @@ import { publishStageView, subscribeStageCommands } from './stageViewBus';
 import { useCursorPreview } from '../../engine/design/useCursorPreview';
 import { usePanRequest } from './usePanRequest';
 import type { Drag } from './tools/types';
+import { useBezierSession } from './tools/bezierSession';
 
 export type StageProps = { sessionId: string; doc: DesignDoc; selectedCurve: CurveSelection; setSelectedCurve: (value: CurveSelection) => void; board?: { scope: RefObject<HTMLElement | null>; bottom: number } };
 
@@ -84,6 +85,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   const [live, setLive] = useState<Stroke | null>(null);
   const shapeStyle = useStore((s) => s.ui.shape);
   const textStyle = useStore((s) => s.ui.text);
+  const bezier = useBezierSession(sessionId, doc.id, tool, shapeStyle, insideRef);
   const rv = useSyncExternalStore(subscribeRaster, rasterVersion);
   const selVersion = useSelectionVersion();
   const rulers = useStore((s) => s.ui.rulers ?? false) && !board;
@@ -250,7 +252,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     wheel, ctrlAtDown, picked, guideLines, showGuides, editingText, setEditingText, paintFrame, paintRaf,
     liveRaf, flushPaintFrame, preview, setPreview, spaceDown, setSpaceDown, objPick, shapeEditing,
     selectMode, editLayers, handleMode, setHandleMode, setPivot, hoverHandle, setHoverHandle, xformRaf,
-    xformAt, shiftDown, altDown, modsHeld, scrubbingZoom, setScrubbingZoom, drag, tool, brush, lineart, lineartMode, influence, live, setLive,
+    xformAt, shiftDown, altDown, modsHeld, scrubbingZoom, setScrubbingZoom, drag, tool, brush, lineart, lineartMode, influence, live, setLive, bezier,
     shapeStyle, textStyle, rv, selVersion, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,
     guidePreview, setGuidePreview, selectShape, gradientSpec, selDraft, setSelDraft, loupe, editMarquee,
     setEditMarquee, active, cursor, xformTargets, setDismissedFor, dismissed, tBox, targetSig, pivot,

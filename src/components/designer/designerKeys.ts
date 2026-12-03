@@ -150,7 +150,7 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     const kept = deleteLayers(sessionId, doc.id, ids);
     if (kept) toast(kept === ids.length ? `"${layer.name}" is locked. Unlock it to delete it.` : `${kept} locked layer${kept === 1 ? '' : 's'} kept.`, 'info');
   } else if (!mod && !e.altKey && !e.shiftKey && DESIGN_TOOL_KEYS[e.key.toLowerCase()]) {
-    const tool = DESIGN_TOOL_KEYS[e.key.toLowerCase()];
+    const tool = e.key.toLowerCase() === 'p' && (ui.designerPersona === 'photo' || (tools && !tools.has('bezier'))) ? 'lineart' : DESIGN_TOOL_KEYS[e.key.toLowerCase()];
     if (tool === 'select' && ui.tool === 'select' && (!tools || tools.has('select'))) {
       // M while already in Select cycles its shape: rectangle, ellipse, lasso, polygon, magic wand.
       e.preventDefault();

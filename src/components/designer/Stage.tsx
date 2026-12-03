@@ -32,6 +32,7 @@ import { beginPan } from './tools/hand';
 import { trySample } from './tools/eyedropper';
 import { Ruler } from './StageRuler';
 import { CropOverlay } from './CropOverlay';
+import { BezierOverlay } from './tools/bezierOverlay';
 
 /** `board`: Studio's embedded Designer: the box whose focus gates the keys, and the room the fit leaves at the bottom. */
 export function Stage(props: StageProps) {
@@ -46,7 +47,7 @@ export function Stage(props: StageProps) {
     sessionId, doc, insideRef, wrapRef, canvasRef, view, size, wheel, cursor, drag, spaceDown, setSpaceDown,
     editingText, setEditingText, ctrlAtDown, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,
     guidePreview, setGuidePreview, hoverHandle, setHoverHandle, loupe, guideLines, active, blocked, tBox,
-    selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode, altDown, scrubbingZoom,
+    selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode, altDown, scrubbingZoom, bezier,
   } = state;
   useStageCanvas(state, descriptor);
   const [dragging, setDragging] = useState(false);
@@ -105,6 +106,10 @@ export function Stage(props: StageProps) {
       }
     }
 
+    if (tool === 'bezier') {
+      if (bezier.down(p, view.zoom)) drag.current = { kind: 'bezier' };
+      return;
+    }
     descriptor.down?.({ state, current, act: activeLayer(current), p, e });
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -112,6 +117,7 @@ export function Stage(props: StageProps) {
     const p = toDoc(e.clientX, e.clientY);
     cursor.move(e);
     const d = drag.current;
+    if (!d && tool === 'bezier') bezier.hoverAt(p);
     if (!d) descriptor.hover?.({ state, p, e });
     if (!d && canDragGuides(tool, guidesShown, guidesLocked)) {
       const near = (axis: GuideAxis) => (doc.guides?.[axis] ?? []).some((at) => Math.abs((axis === 'x' ? p.x : p.y) - at) * view.zoom <= 4);
@@ -145,6 +151,7 @@ export function Stage(props: StageProps) {
   };
 
   const onPointerCancel = (e?: React.PointerEvent) => {
+    if (drag.current?.kind === 'bezier') bezier.cancel();
     if (e) touchGestures.current.onCancel(e);
     onPointerUp(undefined);
   };
@@ -225,6 +232,7 @@ export function Stage(props: StageProps) {
       <SampleLoupe ref={loupe} />
       <StrokeRulerOverlay view={view} docId={doc.id} placing={descriptor.placeStrokeRuler} />
       {objectEditing && (!editLayers || shapeEditing) && <ShapeKnots view={view} sessionId={sessionId} doc={doc} />}
+      {tool === 'bezier' && <BezierOverlay view={view} points={bezier.points} hover={bezier.hover} />}
       {ToolOverlay && <ToolOverlay view={view} sessionId={sessionId} doc={doc} />}
       {objectEditing && !editLayers && <GradientKnots view={view} sessionId={sessionId} doc={doc} />}
       <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />

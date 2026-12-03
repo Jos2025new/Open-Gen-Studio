@@ -14,6 +14,7 @@ import type { View } from '../../../engine/design/viewCoordinates';
 import type { QuickKind } from '../QuickSettings';
 
 export type Drag =
+  | { kind: 'bezier' }
   | { kind: 'pixelMove'; move: PixelMove; start: { x: number; y: number } }
   | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
   | { kind: 'zoom'; sx: number; sy: number; ax: number; ay: number; base: View; moved: boolean }

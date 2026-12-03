@@ -20,10 +20,11 @@ import { snapIdleFeed } from '../snapIdle';
 export const designerTools: Record<DesignTool, ToolDescriptor> = {
   move, hand, zoom, select, eyedropper, brush, eraser, fill, gradient, lineart,
   rect, ellipse, polygon, star, sector, arc, chord, line, curve, arrow,
-  text, ruler, shapeBuilder,
+  text, ruler, shapeBuilder, bezier: { quick: ['strokeWidth', 'stroke', 'fill'], settings: ShapeSettings },
 };
 
 const gestures: GestureMap = {
+  bezier: { move: ({ state, p }) => state.bezier.move(p) },
   ...move.gestures,
   ...hand.gestures,
   ...zoom.gestures,

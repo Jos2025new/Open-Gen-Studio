@@ -18,6 +18,7 @@ export const TOOL_HELP: Record<DesignTool, string> = {
   brush: 'Paint on the layer named in the strip · Alt-click picks a colour · with a stroke ruler on (Ruler, K), strokes follow it',
   fill: 'Click to fill the area of similar colour, on a new layer · Alt-click picks a colour · Threshold is in the strip',
   gradient: 'Drag a line from the first colour to the second · inside the selection if there is one',
+  bezier: 'Click to place anchors · drag for tangents · click the first anchor to close · Enter finishes · Escape cancels',
   lineart: 'Draw editable pressure strokes · Alt-drag bends a stroke · switch to Edit mode to move points',
   eraser: 'Erase on the active layer · size and opacity are in the strip',
   rect: 'Drag to draw a rectangle',

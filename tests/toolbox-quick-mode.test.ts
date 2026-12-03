@@ -67,8 +67,8 @@ describe('quick settings above the toolbox', () => {
     expect(bar.filter((l) => l?.startsWith('Tools · '))).toHaveLength(1);
     await act(async () => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Tools · '))!.click());
     const cells = [...document.querySelectorAll('.tools-grid-pop .menu-item')].map((b) => b.textContent);
-    expect(cells).toEqual(expect.arrayContaining(['Rectangular selection', 'Lasso', 'Magic wand', 'Straight ruler', 'Lineart', 'Curve', 'Brush', 'Pencil', 'Airbrush', 'Eraser']));
-    for (const planned of ['Bezier pen', 'Cutter', 'Sculpt', 'Blur']) expect(cells).not.toContain(planned);
+    expect(cells).toEqual(expect.arrayContaining(['Rectangular selection', 'Lasso', 'Magic wand', 'Straight ruler', 'Lineart', 'Curve', 'Bezier pen', 'Brush', 'Pencil', 'Airbrush', 'Eraser']));
+    for (const planned of ['Cutter', 'Sculpt', 'Blur']) expect(cells).not.toContain(planned);
   });
 
   it('the toolbox order is Edit, Tools, tool settings, Text, Layout (panel toggle lives on the modular rail)', () => {
