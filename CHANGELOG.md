@@ -1,0 +1,85 @@
+# Changelog
+
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: `78e784f8` (2026-12-01).
+
+> Las fechas son las del cierre de cada entrega en `main`. El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
+
+## Diciembre 2026
+
+### Panel modular, cámara y Conversation en el Designer (2026-12-01) · [080](docs/history/080-2026-12-W49-panel-modular-designer.md)
+- **Inspector modular:** el panel lateral del Designer ahora son módulos (capas, propiedades, navegador…) que puedes reordenar, colapsar, redimensionar con ratón o teclado, acoplar a la izquierda o a la derecha (riel interno o externo) o dejar flotando.
+- **Cámara unificada:** `Navigator` (vista previa, zoom, rotación y espejo), `ZoomPill` (esquina, barra superior u oculta) y la herramienta `Zoom (Z)`. Ajustar a vista y a ancho funcionan también con el lienzo rotado o en espejo, y las reglas y guías avisan cuando la cámara está transformada.
+- **Conversation** separada de **Create**: flotante o acoplada a todo el alto, sin mover la barra de herramientas, con tira de adjuntos.
+- **Effects (FX)** integrado en el inspector.
+- Auditoría de UX/UI y pruebas a ciegas de usuario nuevo antes de integrar ([informe](docs/audits/designer-ui-ux-2026-12-01/informe.md)).
+
+## Noviembre 2026
+
+### CLI externo `ogs`, piloto en sandbox (2026-11-28) · [079](docs/history/079-2026-11-W48-cli-externo-sandbox.md)
+- Nuevo comando `ogs` (`--help`, `find`, `run`, `status`) para que un agente externo use los mismos comandos que el agente interno ([ADR 0030](docs/decisions/0030-nucleo-de-comandos.md)).
+- **Solo en `npm run dev:sandbox`**, ligado a `127.0.0.1:5183` y a una pestaña que tú vinculas. Token efímero con permisos `0600` y aprobación contextual (Approve / Reject) para escribir, gastar o borrar.
+
+### Color profesional (2026-11-28)
+- Gestión de color ICC: perfiles, pintura exacta en CMYK, Lab y RGB, Soft-Proof y aviso de gamut.
+- Composición lineal de 16/32 bits por WebGPU, WebGL2 o CPU.
+- Revelado RAW y EXR (Standard, AgX, ACES) en `Layer properties`; importación de `.dng` y `.exr`.
+- Exportación en 16/32 bits, CMYK, EXR y AVIF, y **PDF/X-4** con comprobación previa.
+- `ogs fetch` y `ogs upload`.
+
+### Barra superior minimalista (2026-11-29)
+- Barra plana y compacta: sesión y `Document ▾`, deshacer y rehacer, `Save` con indicador de estado y reintento; Centro de Control `☰` a la derecha. `Settings` pasa al fondo de la barra lateral.
+
+### Marca sincronizada en vivo (2026-11-27) · [078](docs/history/078-2026-11-W48-brand-sync-y-pulido.md)
+- Logos y componentes de marca enlazados: al cambiar el original se actualizan sus instancias, o lo haces tú con **Update now**, **On demand** o **Revert**.
+- Tokens de radio y de grosor de trazo.
+- Incorporación estilo Canva: arrastras tus archivos una vez y **Link all** los enlaza en un clic.
+- Exportación SVG con enlace a `vigente/<nombre>.png` para abrirla en Inkscape.
+- Guía: [marca y tokens](docs/guia-marca-y-tokens.md).
+
+### Kits de marca en Library (2026-11-24) · [077](docs/history/077-2026-11-W48-kits-marca.md)
+- Design systems, brand kits y moodboards en Library, con versiones inmutables, tokens, componentes, fuentes propias y categorías. El agente también puede usarlos.
+- Library, recursos y generaciones quedan protegidos contra guardados que pierdan datos.
+- Grupos vacíos y anidados en Nodes y en Library, con confirmación al borrar.
+
+### Dinero más estricto (2026-11-21 a 2026-11-23) · [074](docs/history/074-2026-11-W47-master-listas-dinero.md), [075](docs/history/075-2026-11-W47-master-dinero-checks.md), [076](docs/history/076-2026-11-W47-master-dinero-dplus.md), [072](docs/history/072-2026-11-W47-master-arrastre-envios.md)
+- **Un solo veredicto de presupuesto.** «Continue once» vale solo para esa acción; al pasar el tope el resumen vuelve a preguntar.
+- **Sin precio nunca es 0 \$:** se muestra «≥\$X» o «Price unknown», y un reintento más caro de lo aprobado se detiene.
+- **Registro durable de envíos:** antes de cada petición facturable se guarda el intento. Si no se pudo guardar, no se envía y la app dice «Nothing was charged» con opción de reintentar.
+- Recargas locales y gratis visibles, con **Retry** gratis.
+
+### Nodes más rápido y más sólido (2026-11-18 a 2026-11-22) · [068](docs/history/068-2026-11-W47-master-nucleo-nodos.md), [069](docs/history/069-2026-11-W47-master-cierre-fusion.md), [070](docs/history/070-2026-11-W47-master-workers-integracion.md), [071](docs/history/071-2026-11-W47-master-solid.md), [072](docs/history/072-2026-11-W47-master-arrastre-envios.md), [073](docs/history/073-2026-11-W47-master-posicion-vista-subnet.md)
+- Nuevo núcleo de nodos ([ADR 0031](docs/decisions/0031-nucleo-de-nodos.md)): una sola vía de cableado y listas cerradas de tipos, puertos y medios.
+- Varios agentes en paralelo, con un hilo por agente.
+- Arrastre con 200 nodos: de unos 43 a unos 52 fps, y un solo paso de deshacer por gesto.
+- La posición y la vista de cada espacio se conservan al recargar.
+- Guía para quien añade piezas: [cómo se añade](docs/como-se-anade.md).
+
+### Visor, historial de versiones y persistencia en SQLite (2026-11-15/16) · [065](docs/history/065-2026-11-W46-persistencia-sqlite.md), [066](docs/history/066-2026-11-W47-visor-historial-fusion.md), [067](docs/history/067-2026-11-W47-master-estabilizacion.md)
+- Persistencia en SQLite junto a los datos flexibles, para que la biblioteca no pierda nada.
+- Visor con **Revertir** y **Aplicar al original**, y barra con nombres habituales (Pintar, Editar, Variaciones, Convertir, Mejorar).
+- Vista previa de exportación más rápida (de ~1015 ms a 3-8 ms).
+- Una referencia que falta queda marcada como inválida en vez de sustituirse por la activa.
+- Corregido el aviso «Disk copy… Failed to fetch» al recargar.
+
+### Agente más ágil (2026-11-14) · [064](docs/history/064-2026-11-W46-menos-llamadas.md)
+- `run_commands` agrupa pasos y evita rondas extra de descubrimiento: menos llamadas al modelo y menos espera.
+
+### Claves en el llavero del sistema (2026-11-13) · [063](docs/history/063-2026-11-W46-claves.md)
+- **Las claves ya no están en texto plano en `data/state.json`.** Viven en el llavero del sistema (`secret-tool`); la página solo guarda un marcador (`ogs:****1234`).
+- Las llamadas a proveedores pasan por un proxy local con lista cerrada de hosts, que añade la clave en el servidor.
+- Sin llavero, las claves van a `data/keys.json` (permisos 600) y Settings → Providers lo avisa.
+- Al arrancar, una migración única mueve las claves antiguas y deja copias `*.bak-keys-<fecha>`. **Bórralas a mano cuando verifiques que todo funciona:** conservan las claves viejas en texto plano.
+- Detalle en [docs/seguridad.md](docs/seguridad.md).
+
+### Objetos, grupos, SVG y PDF (2026-11-12) · [060](docs/history/060-2026-11-W46.md), [061](docs/history/061-2026-11-W46-cierre.md)
+- Selección por objeto (`Ctrl+Alt+clic` elige lo de debajo, doble clic entra en un grupo), `Ctrl+G` con subgrupos y orden de apilado con teclado.
+- SVG de ida y vuelta con Inkscape, Illustrator, Figma y Canva ([intercambio SVG](docs/intercambio-svg.md)).
+- PDF fiel con transparencias, mezclas y máscaras.
+
+### Pincel y lápiz (2026-11-01) · [057](docs/history/057-2026-11-W44.md), [058](docs/history/058-2026-11-W45.md)
+- Modo **Dabs** (espaciado, dispersión, variación de tamaño y ángulo, flujo), ocho presets de lápiz, bordes vivos (Tooth, Graphite, Edge) y calibración del grafito por dureza de mina.
+- Borrador raster que ya no desplaza el contorno de la capa.
+
+## Octubre 2026
+
+El trabajo anterior al 8 de octubre y el de octubre (Designer al estilo Inkscape, Spaces, modos del agente, Home, protección de guardado, precios de OpenRouter, etc.) está en [docs/history/](docs/history/README.md), entradas 001 a 056.
