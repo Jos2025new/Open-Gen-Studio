@@ -24,10 +24,7 @@ Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desd
 - **Por ahora solo en `npm run dev:sandbox`**, ligado a `127.0.0.1:5183` y a una pestaña que tú vinculas. Token efímero con permisos `0600` y aprobación contextual (Approve / Reject) para escribir, gastar o borrar.
 
 ### Color profesional (2026-11-28)
-- Gestión de color ICC: perfiles, pintura exacta en CMYK, Lab y RGB, Soft-Proof y aviso de gamut.
-- Composición lineal de 16/32 bits con WebGL2 en las capas compatibles y CPU Float32 como alternativa.
-- Revelado RAW y EXR (Standard, AgX, ACES) en `Layer properties`; importación de `.dng` y `.exr`.
-- Exportación PNG16, TIFF16 y **PDF/X-4** con comprobación previa (probadas junto con el revelado DNG); también EXR, AVIF y CMYK.
+Revela archivos DNG en Designer, ajusta colores en RGB, Lab o CMYK y comprueba qué tonos quedan fuera del perfil de impresión. Exporta en PNG o TIFF de 16 bits, o prepara un PDF/X‑4 con comprobación previa. También puedes importar EXR y exportar EXR o AVIF.
 
 ### Marca sincronizada en vivo (2026-11-27) · [078](docs/history/078-2026-11-W48-brand-sync-y-pulido.md)
 - Logos y componentes de marca enlazados: al cambiar el original se actualizan sus instancias, o lo haces tú con **Update now**, **On demand** o **Revert**.

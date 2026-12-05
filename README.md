@@ -29,7 +29,7 @@ Cada sesión tiene tres lienzos. Pasas de uno a otro sin perder nada, y el agent
 | --- | --- |
 | **Chat** | Conversar con el agente. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
 | **Node** | Ver el trabajo como un flujo de tarjetas conectadas: cambiar un ajuste, volver a ejecutar un paso, ramificar. Cada nodo guarda sus propios ajustes. |
-| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Exporta en PNG, JPG, SVG, PDF (incluido PDF/X-4), y con gestión de color ICC, 16/32 bits, CMYK, EXR y AVIF. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. |
+| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. |
 
 Puedes pedirle al agente que se mueva por ti: «llévalo a nodos», «mándalo al Designer», «vuelve al chat». Los resultados viajan contigo y no se generan de nuevo.
 
@@ -306,7 +306,6 @@ Hecho con React 19, Vite, TypeScript, zustand, @xyflow/react, IndexedDB, zod y V
 
 - **Hecha para trabajar en tu ordenador, tú solo.** Por eso no pide usuarios ni contraseña. Si la publicas como web estática, pierdes la copia en disco y las rutas auxiliares `/x/*`.
 - **Precios de Atlas Cloud:** antes de generar, la app pide a Atlas el precio exacto. Si esa consulta falla, muestra un mínimo (`≥`) y el plan sigue esperando tu aprobación: un mínimo nunca se toma como precio cerrado.
-- **Primer guardado en un sandbox nuevo:** puede mostrar «Disk copy pending» hasta que la copia en disco se asienta. Tus datos están a salvo y la mejora está en curso (ver [persistencia protegida](docs/persistencia-protegida.md)).
 - **Vídeos de entrada grandes:** fal y NanoGPT los reciben embebidos, así que conviene usar clips ligeros.
 
 ## Licencia
