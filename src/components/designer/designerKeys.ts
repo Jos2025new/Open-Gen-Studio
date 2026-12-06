@@ -64,7 +64,12 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     showValueNotice(`${ui.tool === 'eraser' ? 'Eraser' : 'Brush'} size ${size} px`);
     return;
   }
-  if (!tools && !mod && !e.altKey && !e.shiftKey && e.key === '\\' && ui.designerPersona === 'photo') {
+  if (!tools && !mod && !e.altKey && !e.shiftKey && k === 'c') {
+    e.preventDefault();
+    setUi({ designerCropActive: !ui.designerCropActive, designerBeforeAfter: false });
+    return;
+  }
+  if (!tools && !mod && !e.altKey && !e.shiftKey && e.key === '\\' && layer?.type === 'raster' && Boolean(layer.develop)) {
     e.preventDefault();
     setUi({ designerBeforeAfter: !ui.designerBeforeAfter });
     return;
@@ -150,7 +155,7 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     const kept = deleteLayers(sessionId, doc.id, ids);
     if (kept) toast(kept === ids.length ? `"${layer.name}" is locked. Unlock it to delete it.` : `${kept} locked layer${kept === 1 ? '' : 's'} kept.`, 'info');
   } else if (!mod && !e.altKey && !e.shiftKey && DESIGN_TOOL_KEYS[e.key.toLowerCase()]) {
-    const tool = e.key.toLowerCase() === 'p' && (ui.designerPersona === 'photo' || (tools && !tools.has('bezier'))) ? 'lineart' : DESIGN_TOOL_KEYS[e.key.toLowerCase()];
+    const tool = e.key.toLowerCase() === 'p' && tools && !tools.has('bezier') ? 'lineart' : DESIGN_TOOL_KEYS[e.key.toLowerCase()];
     if (tool === 'select' && ui.tool === 'select' && (!tools || tools.has('select'))) {
       // M while already in Select cycles its shape: rectangle, ellipse, lasso, polygon, magic wand.
       e.preventDefault();

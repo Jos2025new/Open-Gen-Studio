@@ -27,8 +27,8 @@ it.each([['px', '192', '96', 192, 96], ['mm', '25.4', '50.8', 96, 192], ['in', '
   } finally { act(() => root.unmount()); host.remove(); }
 });
 
- it.each([['design', 'move'], ['photo', 'hand']] as const)('starts a new %s document with the expected tool', (persona, expected) => {
-  const sid = newSession(); setUi({ designerPersona: persona, tool: 'hand' });
+it('starts a new document with the Edit/Select (move) tool', () => {
+  const sid = newSession(); setUi({ tool: 'hand' });
   const host = document.createElement('div'); document.body.append(host); const root = createRoot(host);
   try {
     act(() => root.render(createElement(DocumentMenu, { sessionId: sid, doc: undefined, busy: false, setBusy: () => undefined })));
@@ -36,6 +36,6 @@ it.each([['px', '192', '96', 192, 96], ['mm', '25.4', '50.8', 96, 192], ['in', '
     act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
     act(() => (document.querySelector('.doc-create-size button') as HTMLButtonElement).click());
     expect(useStore.getState().sessions[sid].docs).toHaveLength(1);
-    expect(useStore.getState().ui.tool).toBe(expected);
+    expect(useStore.getState().ui.tool).toBe('move');
   } finally { act(() => root.unmount()); host.remove(); }
 });

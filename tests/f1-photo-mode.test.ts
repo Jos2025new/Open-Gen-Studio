@@ -23,11 +23,6 @@ import { argsSchema, command, run } from '../src/engine/commands';
 import { offered } from '../src/components/shell/commandPaletteModel';
 import { applyCropDrag, clampCropRect, fitCropAspect } from '../src/components/designer/CropOverlay';
 import { isDevelopDirty } from '../src/components/designer/DevelopPanel';
-import {
-  openAssetInPhotoMode,
-  PHOTO_TOOLS,
-  switchDesignerPersona,
-} from '../src/components/designer/DesignerPersonaBar';
 import { designerKey } from '../src/components/designer/designerKeys';
 import { pickUi } from '../src/store/persistUi';
 import { setUi, useStore } from '../src/store/store';
@@ -175,59 +170,30 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
     setUi({
       workspace: 'designer',
       tool: 'rect',
-      designerPersona: 'design',
-      designerSimpleMode: false,
       designerBeforeAfter: false,
       designerCropActive: false,
     });
   });
 
-  it('switches between Design and Photo personas, filters tools, and focuses properties', () => {
-    const events: string[] = [];
-    const onFocus = (e: Event) => events.push(String((e as CustomEvent).detail));
-    window.addEventListener('ogs:panel-focus-module', onFocus);
-    try {
-      switchDesignerPersona('photo');
-      let ui = useStore.getState().ui;
-      expect(ui.designerPersona).toBe('photo');
-      expect(PHOTO_TOOLS.has(ui.tool)).toBe(true);
-      expect(ui.tool).toBe('move');
-      expect(events).toEqual(['props']);
-
-      setUi({ tool: 'brush', designerBeforeAfter: true, designerCropActive: true });
-      switchDesignerPersona('design');
-      ui = useStore.getState().ui;
-      expect(ui.designerPersona).toBe('design');
-      expect(ui.designerBeforeAfter).toBe(false);
-      expect(ui.designerCropActive).toBe(false);
-    } finally {
-      window.removeEventListener('ogs:panel-focus-module', onFocus);
-    }
-  });
-
-  it('persists designerPersona and designerSimpleMode while keeping Before/After and Crop ephemeral', () => {
+  it('keeps Before/After and Live Crop ephemeral in pickUi (never persisted)', () => {
     setUi({
-      designerPersona: 'photo',
-      designerSimpleMode: true,
       designerBeforeAfter: true,
       designerCropActive: true,
     });
     const picked = pickUi(useStore.getState().ui);
-    expect(picked.designerPersona).toBe('photo');
-    expect(picked.designerSimpleMode).toBe(true);
     expect('designerBeforeAfter' in picked).toBe(false);
     expect('designerCropActive' in picked).toBe(false);
   });
 
-  it('toggles Before / After with \\ shortcut in Photo mode without mutating Undo history', () => {
+  it('toggles Live Crop with C and Before / After with \\ only when active raster layer has Develop, without mutating Undo history', async () => {
     const sessionId = makeSession();
-    const { doc } = makeRasterDoc(sessionId);
+    const { doc, layerId } = makeRasterDoc(sessionId);
     const beforeUndo = historyDepth(doc.id).undo;
 
-    const makeKey = () =>
+    const makeKey = (key: string, code: string) =>
       ({
-        key: '\\',
-        code: 'Backslash',
+        key,
+        code,
         ctrlKey: false,
         metaKey: false,
         altKey: false,
@@ -237,18 +203,29 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
         getModifierState: () => false,
       }) as unknown as KeyboardEvent;
 
-    switchDesignerPersona('design');
-    designerKey(makeKey(), sessionId, doc);
+    // C toggles Live Crop on/off cleanly without mutating Undo history.
+    designerKey(makeKey('c', 'KeyC'), sessionId, doc);
+    expect(useStore.getState().ui.designerCropActive).toBe(true);
+    designerKey(makeKey('c', 'KeyC'), sessionId, doc);
+    expect(useStore.getState().ui.designerCropActive).toBe(false);
+    expect(historyDepth(doc.id).undo).toBe(beforeUndo);
+
+    // Without Develop enabled, `\` does not activate Before/After.
+    designerKey(makeKey('\\', 'Backslash'), sessionId, doc);
     expect(useStore.getState().ui.designerBeforeAfter).toBe(false);
 
-    switchDesignerPersona('photo');
-    designerKey(makeKey(), sessionId, doc);
+    // Once Develop is enabled on the active raster layer, `\` toggles Before/After without touching Undo history.
+    await initRasterDevelop(sessionId, doc.id, layerId, { settings: { exposureEv: 0.4 }, recordHistory: false });
+    const devDoc = A.getDoc(sessionId, doc.id)!;
+    const undoAfterInit = historyDepth(doc.id).undo;
+
+    designerKey(makeKey('\\', 'Backslash'), sessionId, devDoc);
     expect(useStore.getState().ui.designerBeforeAfter).toBe(true);
-    expect(historyDepth(doc.id).undo).toBe(beforeUndo);
+    expect(historyDepth(doc.id).undo).toBe(undoAfterInit);
 
-    designerKey(makeKey(), sessionId, doc);
+    designerKey(makeKey('\\', 'Backslash'), sessionId, devDoc);
     expect(useStore.getState().ui.designerBeforeAfter).toBe(false);
-    expect(historyDepth(doc.id).undo).toBe(beforeUndo);
+    expect(historyDepth(doc.id).undo).toBe(undoAfterInit);
   });
 
   it('persists original raster pixels in blobDb, survives cold reload with zero double-baking, hydrates Before/After, and exports identically', async () => {
@@ -384,7 +361,7 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
     expect(restored.height).toBe(300);
   });
 
-  it('registers all 5 ADR 0030 commands with clean schemas, exposes them in CommandPalette offered(), and excludes raster from import_raw', async () => {
+  it('registers all 4 ADR 0030 develop/crop commands with clean schemas, exposes them in CommandPalette offered(), and excludes raster from import_raw', async () => {
     // RAW_IMPORT_FORMATS never advertises 'raster' in designer.develop.import_raw, while DEVELOP_SOURCE_FORMATS includes 'raster'.
     expect(RAW_IMPORT_FORMATS).toEqual(['dng', 'raw', 'exr']);
     expect(DEVELOP_SOURCE_FORMATS).toEqual(['dng', 'raw', 'exr', 'raster']);
@@ -392,26 +369,21 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
     const importSchema = argsSchema(importSpec) as { properties?: { format?: { enum?: string[] } } };
     expect(importSchema.properties?.format?.enum).toEqual(['dng', 'raw', 'exr']);
 
-    // All 5 new commands are offered in CommandPalette (plain scalar args).
+    // All 4 photo/crop commands are offered in CommandPalette (plain scalar args), and cosmetic persona command is gone.
     const offeredIds = new Set(offered().commands.map((c) => c.id));
     for (const id of [
       'designer.doc.crop',
       'designer.develop.enable',
       'designer.develop.auto',
       'designer.develop.reset',
-      'designer.ui.persona',
     ]) {
       expect(offeredIds.has(id)).toBe(true);
     }
+    expect(command('designer.ui.persona')).toBeUndefined();
 
     const sessionId = makeSession();
     const { doc, layerId } = makeRasterDoc(sessionId, 120, 80);
     const on = { session: sessionId, doc: doc.id };
-
-    const personaRes = await run({ cmd: 'designer.ui.persona', args: { persona: 'photo', simple: true } }, { caller: 'cli' });
-    expect(personaRes.ok).toBe(true);
-    expect(useStore.getState().ui.designerPersona).toBe('photo');
-    expect(useStore.getState().ui.designerSimpleMode).toBe(true);
 
     const enRes = await run({ cmd: 'designer.develop.enable', on, args: { layer: layerId } }, { caller: 'cli' });
     expect(enRes.ok).toBe(true);
@@ -425,21 +397,6 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
     expect(cropRes.ok).toBe(true);
     expect(A.getDoc(sessionId, doc.id)!.width).toBe(60);
     expect(A.getDoc(sessionId, doc.id)!.height).toBe(40);
-  });
-
-  it('opens an image asset directly in Designer Photo mode via openAssetInPhotoMode', async () => {
-    const sessionId = makeSession();
-    const spy = vi.spyOn(A, 'openAssetInDesigner').mockImplementation(async () => {
-      setUi({ workspace: 'designer' });
-    });
-    try {
-      await openAssetInPhotoMode(sessionId, 'asset_img_1');
-      expect(spy).toHaveBeenCalledWith(sessionId, 'asset_img_1');
-      expect(useStore.getState().ui.workspace).toBe('designer');
-      expect(useStore.getState().ui.designerPersona).toBe('photo');
-    } finally {
-      spy.mockRestore();
-    }
   });
 
   it('deduplicates concurrent ensureDevelopBeforeCanvas calls after cold reload and emits once', async () => {

@@ -81,6 +81,8 @@ export function shortcutGroups(): ShortcutGroup[] {
         { keys: 'Ctrl+Shift+G', action: 'Ungroup the picked shapes' },
         { keys: 'Home / Page Up / Page Down / End', action: 'Selection to front / forward / backward / to back (objects inside their layer; layers in Layer mode)' },
         { keys: 'Shift+R', action: 'Show or hide rulers' },
+        { keys: 'C', action: 'Toggle Live crop on the canvas' },
+        { keys: '\\', action: 'Toggle Before / After compare on a developed photo layer' },
         { keys: 'Shift+M', action: 'Shape Builder: drag across regions of the picked shapes to merge them (Delete mode or Alt removes them, Esc cancels)' },
         { keys: 'Ctrl+Alt+U / S / I / E', action: 'Union, Subtract, Intersect, Exclude the picked shapes (on macOS the browser takes Cmd+Alt+I/U for DevTools: use the buttons)' },
         { keys: 'Delete (with a selection)', action: 'Erase the selected pixels' },

@@ -30,7 +30,6 @@ import { DocumentPicker } from './DocumentPicker';
 import { SelectionChip } from './ToolSettings';
 import { LayersPanel } from './LayersPanel';
 import { ThumbQuickRail } from './ThumbQuickRail';
-import { DesignerPersonaBar } from './DesignerPersonaBar';
 import { ZoomPill, useZoomControlPlace } from './ZoomPill';
 
 export function DesignerWorkspace() {
@@ -43,8 +42,6 @@ export function DesignerWorkspace() {
   const [selectedCurve, setSelectedCurve] = useState<{ layerId: string; strokeId: string; handles: number[] } | null>(null);
   useEffect(() => { setSelectedCurve(null); }, [doc?.id, session.id]);
   const [busy, setBusy] = useState(false);
-  const persona = useStore((s) => s.ui.designerPersona ?? 'design');
-  const simpleMode = useStore((s) => Boolean(s.ui.designerSimpleMode));
   const assets = useStore((s) => s.assets);
   const generations = useStore((s) => s.generations);
   // Chat images not in a design yet: one click (or "send it to the Designer" to the agent) opens each as a design.
@@ -104,15 +101,13 @@ export function DesignerWorkspace() {
     return () => window.removeEventListener('ogs:upload', open);
   }, []);
 
-  const designerClass = `designer${simpleMode ? ' is-simple-mode' : ''}${persona === 'photo' ? ' is-photo-persona' : ''}`;
-  return <div className={designerClass}>
+  return <div className="designer">
     <input ref={importRef} type="file" accept={IMPORT_ACCEPT} multiple hidden onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void importFiles(files); }} />
     {/* Left (ultra-clean): Document ▾ (New, Save, Library, Page/Background, Color/Proof, Guides), Undo/Redo, silent SaveIndicator.
         Right (output): SelectionChip + Export. Far right: right panel toggle. */}
     <TopbarActions side="start">
       <span className="topbar-slash" aria-hidden="true">/</span>
       <DocumentMenu sessionId={session.id} doc={doc} busy={busy} setBusy={setBusy} />
-      <DesignerPersonaBar hasDoc={Boolean(doc)} />
       {doc && (
         <span className="topbar-history" role="toolbar" aria-label="Document history">
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(session.id, doc.id)} />

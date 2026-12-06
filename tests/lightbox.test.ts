@@ -166,24 +166,31 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     cleanup();
   });
 
-  it('opens Designer in photo persona when clicking Edit photo on an image asset', async () => {
-    act(() => {
-      root.render(createElement(Lightbox));
-    });
-    const editPhotoBtn = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].find(
-      (b) => b.textContent?.trim() === 'Edit photo',
-    )!;
-    expect(editPhotoBtn).toBeTruthy();
-    await act(async () => {
-      editPhotoBtn.click();
-      await Promise.resolve();
-    });
-    const ui = useStore.getState().ui;
-    expect(ui.lightbox).toBeNull();
-    expect(ui.workspace).toBe('designer');
-    expect(ui.designerPersona).toBe('photo');
-
-    cleanup();
+  it('opens Designer and focuses Properties/Develop when clicking Edit photo on an image asset', async () => {
+    const focused: string[] = [];
+    const onFocus = (e: Event) => focused.push(String((e as CustomEvent).detail));
+    window.addEventListener('ogs:panel-focus-module', onFocus);
+    try {
+      act(() => {
+        root.render(createElement(Lightbox));
+      });
+      const editPhotoBtn = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].find(
+        (b) => b.textContent?.trim() === 'Edit photo',
+      )!;
+      expect(editPhotoBtn).toBeTruthy();
+      await act(async () => {
+        editPhotoBtn.click();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const ui = useStore.getState().ui;
+      expect(ui.lightbox).toBeNull();
+      expect(ui.workspace).toBe('designer');
+      expect(focused).toContain('props');
+    } finally {
+      window.removeEventListener('ogs:panel-focus-module', onFocus);
+      cleanup();
+    }
   });
 
   it('renders one bottom dock row of plain group tabs, swaps it for a back arrow plus ops, opens op form with price, and filters by asset kind', () => {

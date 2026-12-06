@@ -214,7 +214,7 @@ describe('UX-F1 designer regressions', () => {
       // Hide the active text layer!
       A.patchLayer(sid, doc.id, textId, { visible: false });
       A.setActiveLayer(sid, doc.id, textId);
-      setUi({ tool: 'move', selectMode: 'objects', designerPersona: 'design', designerBeforeAfter: true });
+      setUi({ tool: 'move', selectMode: 'objects', designerBeforeAfter: true });
 
       const host = document.createElement('div');
       document.body.append(host);

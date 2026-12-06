@@ -1,7 +1,7 @@
 import { Model3DViewer } from './Model3DViewer';
 import { useEffect, useState } from 'react';
 import { ChevronsLeft, ChevronsRight, History, Info, Redo2, RotateCcw, SlidersHorizontal, Undo2, X } from '../ui/icons';
-import { openAssetInPhotoMode } from '../designer/DesignerPersonaBar';
+import { openAssetInDesigner } from '../../engine/design/actions';
 import { jumpToAssetRevision, normalizeAssetRevisions, redoAssetRevision, revertAssetToOriginal, undoAssetRevision } from '../../engine/assetRevisions';
 import { formatDateTime } from '../../lib/format';
 import { loadAssetUrl, peekAssetUrl } from '../../lib/idb';
@@ -120,7 +120,11 @@ export function Lightbox() {
               icon={SlidersHorizontal}
               onClick={() => {
                 setUi({ lightbox: null });
-                void openAssetInPhotoMode(useStore.getState().activeSessionId, assetId);
+                void openAssetInDesigner(useStore.getState().activeSessionId, assetId).then(() => {
+                  if (useStore.getState().ui.workspace === 'designer') {
+                    window.dispatchEvent(new CustomEvent('ogs:panel-focus-module', { detail: 'props' }));
+                  }
+                });
               }}
             >
               Edit photo

@@ -11,8 +11,8 @@ import {
 } from '../../engine/color/developEngine';
 import { DEFAULT_DEVELOP_SETTINGS, VIEW_TRANSFORMS, type DevelopSettings, type ViewTransformId } from '../../engine/color/developTypes';
 import { VIEW_TRANSFORM_CATALOG } from '../../engine/color/viewTransform';
-import { toast } from '../../store/store';
-import { RotateCcw, Sparkles } from '../ui/icons';
+import { setUi, toast, useStore } from '../../store/store';
+import { Contrast, RotateCcw, Sparkles } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { InlineSelect, InlineSlider } from './InlineControls';
 
@@ -52,6 +52,7 @@ export function DevelopLayerFields({
   allowInit?: boolean;
 }) {
   useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
+  const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -110,6 +111,20 @@ export function DevelopLayerFields({
         <Button size="sm" variant="secondary" icon={Sparkles} disabled={busy} onClick={() => void runAuto()} title="Local Auto-Develop ($0, reversible)">
           Auto-Develop
         </Button>
+        {existing && (
+          <Button
+            size="sm"
+            variant={beforeAfter ? 'secondary' : 'ghost'}
+            icon={Contrast}
+            aria-pressed={beforeAfter}
+            data-testid="develop-before-after-btn"
+            disabled={busy}
+            onClick={() => setUi({ designerBeforeAfter: !beforeAfter })}
+            title="Compare original before Develop (\\)"
+          >
+            Before / After
+          </Button>
+        )}
         {isDirty && (
           <Button size="sm" variant="ghost" icon={RotateCcw} disabled={busy} onClick={reset} title="Reset develop adjustments">
             Reset

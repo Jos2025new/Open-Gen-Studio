@@ -31,7 +31,6 @@ import {
   Send,
   Shuffle,
   SkipForward,
-  SlidersHorizontal,
   Star,
   Sun,
   WandSparkles,
@@ -44,7 +43,6 @@ import { OPS, opsFor } from '../../engine/ops';
 import { downloadAsset, libraryItem, saveSheetViews, sendToNodes, SUBJECT_KINDS, subjectFromAsset, toggleFavorite, addAsReference } from '../../engine/actions';
 import { createItem, saveItem } from '../../engine/libraryVersions';
 import { uid } from '../../lib/id';
-import { openAssetInPhotoMode } from '../designer/DesignerPersonaBar';
 import { beginAssetEdit } from '../../engine/assetRevisions';
 import { openAssetInDesigner } from '../../engine/design/actions';
 import type { Graph, OpId, Subject, SubjectKind } from '../../engine/types';
@@ -332,16 +330,6 @@ export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: '
                   onClick={() => {
                     close();
                     void openAssetInDesigner(sessionId, assetId);
-                  }}
-                />
-                <MenuItem
-                  icon={SlidersHorizontal}
-                  label="Edit photo"
-                  tip="Open in Photo mode (Develop, Crop, Before / After)"
-                  onClick={() => {
-                    close();
-                    setUi({ lightbox: null });
-                    void openAssetInPhotoMode(sessionId, assetId);
                   }}
                 />
                 <MenuItem

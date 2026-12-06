@@ -13,6 +13,8 @@ import {
   subscribeDevelop,
 } from '../src/engine/color/developEngine';
 import { CropOverlay } from '../src/components/designer/CropOverlay';
+import { DevelopLayerFields } from '../src/components/designer/DevelopPanel';
+import { TransformModule } from '../src/components/designer/PanelExtraModules';
 import { newSession, setUi, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,7 +38,7 @@ describe('Cold-reload Before/After React mount & CropOverlay keepCamera', () => 
     host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
-    setUi({ workspace: 'designer', designerPersona: 'photo', designerBeforeAfter: false, designerCropActive: false });
+    setUi({ workspace: 'designer', designerBeforeAfter: false, designerCropActive: false });
   });
 
   afterEach(() => {
@@ -105,7 +107,47 @@ describe('Cold-reload Before/After React mount & CropOverlay keepCamera', () => 
     expect(hydrated).not.toBeNull();
     // Automatic repaint after async hydration draws the exact untouched before-canvas without any other state change.
     expect(drawnSources).toEqual([hydrated]);
-    expect(useStore.getState().ui.designerPersona).toBe('photo');
+  });
+
+  it('exposes Live crop (C) inside Transform & Page and Before / After (\\) inside Photo Develop panel', async () => {
+    const sessionId = newSession();
+    const doc = A.newBlankDoc(sessionId, { label: 'LiveCropPanel', width: 200, height: 150 });
+    const layerId = A.addEmptyLayer(sessionId, doc.id, 'raster')!;
+    const origRgba = new Float32Array(200 * 150 * 4);
+    for (let i = 0; i < origRgba.length; i += 4) { origRgba[i] = 0.4; origRgba[i + 1] = 0.5; origRgba[i + 2] = 0.6; origRgba[i + 3] = 1; }
+
+    // 1. Live crop button in TransformModule toggles designerCropActive
+    await act(async () => {
+      root.render(createElement(TransformModule, { sessionId, doc: A.getDoc(sessionId, doc.id)! }));
+    });
+    const liveCropBtn = host.querySelector<HTMLButtonElement>('[data-testid="live-crop-btn"]')!;
+    expect(liveCropBtn).toBeTruthy();
+    expect(liveCropBtn.textContent).toContain('Live crop');
+    expect(liveCropBtn.title).toContain('(C)');
+    await act(async () => liveCropBtn.click());
+    expect(useStore.getState().ui.designerCropActive).toBe(true);
+
+    // 2. Before / After button appears in DevelopLayerFields once Develop is enabled and toggles designerBeforeAfter
+    const rawLayer = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)!;
+    if (rawLayer.type !== 'raster') throw new Error('expected raster layer');
+    await act(async () => {
+      root.render(createElement(DevelopLayerFields, { sessionId, doc: A.getDoc(sessionId, doc.id)!, layer: rawLayer, allowInit: true }));
+    });
+    expect(host.querySelector('[data-testid="develop-before-after-btn"]')).toBeNull();
+
+    await initRasterDevelop(sessionId, doc.id, layerId, { settings: { exposureEv: 0.5 }, overrideRgba: origRgba, recordHistory: false });
+    const devLayer = A.getDoc(sessionId, doc.id)!.layers.find((l) => l.id === layerId)!;
+    if (devLayer.type !== 'raster') throw new Error('expected developed raster layer');
+    await act(async () => {
+      root.render(createElement(DevelopLayerFields, { sessionId, doc: A.getDoc(sessionId, doc.id)!, layer: devLayer, allowInit: true }));
+    });
+    const baBtn = host.querySelector<HTMLButtonElement>('[data-testid="develop-before-after-btn"]')!;
+    expect(baBtn).toBeTruthy();
+    expect(baBtn.textContent).toContain('Before / After');
+    await act(async () => baBtn.click());
+    expect(useStore.getState().ui.designerBeforeAfter).toBe(true);
+    await act(async () => baBtn.click());
+    expect(useStore.getState().ui.designerBeforeAfter).toBe(false);
   });
 
   it('CropOverlay dispatches ogs:designer-fit with keepCamera: true on mount to preserve camera rotation', async () => {

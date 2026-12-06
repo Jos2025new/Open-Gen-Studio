@@ -9,7 +9,7 @@ import { layerSelection, useLayerSelection } from '../../engine/design/selection
 import { pickGroups } from '../../engine/design/multiObjectOps';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { hasCameraTransform, normalizeAngle, type View } from '../../engine/design/viewCoordinates';
-import { useStore } from '../../store/store';
+import { setUi, useStore } from '../../store/store';
 import { InlineColor, InlineSelect, InlineSlider } from './InlineControls';
 import { FontField } from './TokenFields';
 import { PaintSwatch } from './ShapePaint';
@@ -17,7 +17,6 @@ import { patchShape, usePickedShape } from './ShapeLookFields';
 import { BooleanOps } from './BooleanOps';
 import { EditOps } from './ToolSettings';
 import { useEditCount } from './EditCard';
-import { switchDesignerPersona } from './DesignerPersonaBar';
 
 export interface StripBox { x: number; y: number; w: number; h: number }
 export interface StripPos { left: number; top: number; placement: 'above' | 'below' | 'pinned' }
@@ -241,11 +240,20 @@ export function ContextualActionStrip({
           <button
             type="button"
             className="opt ctx-act-primary"
-            onClick={() => { switchDesignerPersona('photo'); openPanel('props'); }}
-            data-tip="Switch to focused Photo editing"
+            onClick={() => openPanel('props')}
+            data-tip="Open Photo Develop adjustments"
           >
             <SlidersHorizontal size={13} aria-hidden="true" />
-            <span>Edit photo</span>
+            <span>Develop</span>
+          </button>
+          <button
+            type="button"
+            className="opt"
+            onClick={() => setUi({ designerCropActive: true, designerBeforeAfter: false })}
+            data-tip="Live crop on canvas (C)"
+          >
+            <Crop size={13} aria-hidden="true" />
+            <span>Crop</span>
           </button>
           <button
             type="button"
@@ -264,15 +272,6 @@ export function ContextualActionStrip({
           >
             <Eraser size={13} aria-hidden="true" />
             <span>Remove object</span>
-          </button>
-          <button
-            type="button"
-            className="opt"
-            onClick={() => openPanel('transform')}
-            data-tip="Open Page & crop"
-          >
-            <Crop size={13} aria-hidden="true" />
-            <span>Page &amp; crop</span>
           </button>
         </>
       )}

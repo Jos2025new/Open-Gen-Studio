@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { defineCommand } from '../commands/types';
-import { setUi, useStore } from '../../store/store';
 import { docCommand, docOf, layerRef } from './commandKit';
 import {
   autoDevelopLayer,
@@ -14,9 +12,7 @@ import { RAW_IMPORT_FORMATS, VIEW_TRANSFORMS } from '../color/developTypes';
 import { decodeBase64 } from '../color/profiles';
 import { readDevelopUpload } from './developUpload';
 
-/* Non-destructive RAW/EXR/Photo development & persona commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
-
-const PHOTO_TOOL_SET = new Set(['move', 'select', 'brush', 'eraser', 'eyedropper', 'zoom', 'hand']);
+/* Non-destructive RAW/EXR/Photo development commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
 
 function resolveTargetLayer(on: { session: string; doc: string }, layer?: string): string {
   const doc = docOf(on);
@@ -120,41 +116,5 @@ export const commands = [
       ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
       ...(args.view_transform !== undefined ? { viewTransform: args.view_transform } : {}),
     }, { recordHistory: true }),
-  }),
-  defineCommand({
-    id: 'designer.ui.persona',
-    title: 'Switch Designer persona',
-    description: 'Switches Designer between Design and Photo personas and optionally toggles Simple / Studio layout density.',
-    args: z.object({
-      persona: z.enum(['design', 'photo']),
-      simple: z.boolean().optional(),
-    }).strict(),
-    effect: 'write',
-    needs: [],
-    run: (_ctx, args) => {
-      // check-commands: reads-active reads current UI tool to keep photo-compatible tools when switching persona.
-      const ui = useStore.getState().ui;
-      if (args.persona === 'photo') {
-        const nextTool = PHOTO_TOOL_SET.has(ui.tool) ? ui.tool : 'move';
-        setUi({
-          designerPersona: 'photo',
-          designerBeforeAfter: false,
-          tool: nextTool,
-          ...(args.simple !== undefined ? { designerSimpleMode: args.simple } : {}),
-        });
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('ogs:panel-focus-module', { detail: 'props' }));
-        }
-      } else {
-        setUi({
-          designerPersona: 'design',
-          designerBeforeAfter: false,
-          designerCropActive: false,
-          ...(args.simple !== undefined ? { designerSimpleMode: args.simple } : {}),
-        });
-      }
-      const next = useStore.getState().ui;
-      return { persona: next.designerPersona ?? 'design', simple: Boolean(next.designerSimpleMode) };
-    },
   }),
 ];

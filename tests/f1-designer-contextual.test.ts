@@ -45,7 +45,7 @@ beforeEach(() => {
   const doc = createDoc('CtxTest', 800, 600);
   docId = doc.id;
   addDoc(sid, doc);
-  setUi({ tool: 'move', selectMode: 'objects', designerPersona: 'design', toolHelp: undefined });
+  setUi({ tool: 'move', selectMode: 'objects', toolHelp: undefined, designerCropActive: false });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -135,7 +135,7 @@ describe('ContextualActionStrip', () => {
     expect(strip.textContent).toContain('Radius');
   });
 
-  it('renders Edit photo, Remove BG, Remove object and Page & crop for a Raster layer', async () => {
+  it('renders Develop, Crop, Remove BG and Remove object for a Raster layer without any persona switch', async () => {
     const rasterId = addEmptyLayer(sid, docId, 'raster')!;
     setActiveLayer(sid, docId, rasterId);
     const panels: string[] = [];
@@ -147,11 +147,11 @@ describe('ContextualActionStrip', () => {
       });
       const btns = [...host.querySelectorAll<HTMLButtonElement>('.contextual-action-strip button')];
       const labels = btns.map((b) => b.textContent?.trim());
-      expect(labels).toEqual(expect.arrayContaining(['Edit photo', 'Remove BG', 'Remove object', 'Page & crop']));
-      await act(async () => btns.find((b) => b.textContent?.includes('Edit photo'))!.click());
-      expect(useStore.getState().ui.designerPersona).toBe('photo');
-      await act(async () => btns.find((b) => b.textContent?.includes('Page & crop'))!.click());
-      expect(panels).toContain('transform');
+      expect(labels).toEqual(expect.arrayContaining(['Develop', 'Crop', 'Remove BG', 'Remove object']));
+      await act(async () => btns.find((b) => b.textContent?.includes('Develop'))!.click());
+      expect(panels).toContain('props');
+      await act(async () => btns.find((b) => b.textContent?.includes('Crop'))!.click());
+      expect(useStore.getState().ui.designerCropActive).toBe(true);
     } finally {
       window.removeEventListener('ogs:designer-panel', onPanel);
     }

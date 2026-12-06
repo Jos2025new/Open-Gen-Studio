@@ -10,7 +10,6 @@ import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ComposerOptions } from '../composer/ComposerOptions';
 import { CornerButtons, DesignerCorner } from '../node/NodeSide';
-import { PHOTO_TOOLS } from './DesignerPersonaBar';
 
 /**
  * The prompt dock leaves two slots: the bar takes the toolbox (Designs, Create and Conversation, the tools, the canvas view)
@@ -88,8 +87,6 @@ export function toolbarPlaceLabel(place: ToolbarPlace): string {
 export function ToolPalette({ history, view, ...settings }: ComponentProps<typeof ToolSettings> & { history?: ReactNode; view: ReactNode }) {
   const toolbarPlace = useDesignerToolbarPlace();
   const dockMode = useStore((s) => s.ui.designerDock) ?? 'tools';
-  const persona = useStore((s) => s.ui.designerPersona ?? 'design');
-  const personaTools = persona === 'photo' ? PHOTO_TOOLS : undefined;
   const docked = toolbarPlace === 'bottom' && dockMode === 'tools';
   const slot = useDockSlot();
   const viewBar = <div className="designer-view" role="toolbar" aria-label="Canvas view" aria-orientation={docked ? 'horizontal' : 'vertical'}>
@@ -104,7 +101,7 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
       <DesignerCorner sessionId={settings.sessionId} />
     </div>
     <div className="designer-palette is-docked">
-      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} tools={personaTools} designer optionsSlot={slot.options} />
+      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} designer optionsSlot={slot.options} />
     </div>
     <div className="designer-dock-end"><span className="tool-dock-separator" aria-hidden="true" />{viewBar}</div>
   </>, slot.bar) : null;
@@ -131,7 +128,7 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
     <CornerButtons sessionId={settings.sessionId} space="designer" />
     <span className="tool-dock-separator" aria-hidden="true" />
     <div className="designer-palette is-side">
-      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} tools={personaTools} vertical side={side} />
+      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} vertical side={side} />
     </div>
     {viewBar}
     <DesignerCorner sessionId={settings.sessionId} toolbarPlace={toolbarPlace} />

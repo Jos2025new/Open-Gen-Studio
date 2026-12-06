@@ -100,9 +100,7 @@ export interface UiState extends PageUiPrefs {
   toolHelp?: boolean;
   /** Designer bottom bar: toolbox or prompt box. */
   designerDock?: 'tools' | 'prompt'; promptHidden?: boolean;
-  /** Designer lens (Design vs Photo), presentational density (Simple vs Studio), Before/After compare and Crop overlay. */
-  designerPersona?: 'design' | 'photo';
-  designerSimpleMode?: boolean;
+  /** Ephemeral Designer canvas overlays: Before/After develop compare and interactive Live Crop. */
   designerBeforeAfter?: boolean;
   designerCropActive?: boolean;
   /** Gradient tool (the main color is the brush color). */

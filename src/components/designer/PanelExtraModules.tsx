@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Sparkles } from '../ui/icons';
+import { Crop, Sparkles } from '../ui/icons';
 import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
 import { activeLayer } from '../../engine/design/doc';
 import { setActiveLayer } from '../../engine/design/actions';
 import { OPS } from '../../engine/ops';
-import { useStore } from '../../store/store';
-import { MenuItem } from '../ui/primitives';
+import { setUi, useStore } from '../../store/store';
+import { Button, MenuItem } from '../ui/primitives';
 import { OpForm } from '../assets/OpForm';
 import { CanvasSize } from './CanvasSize';
 import { LayerGeometry } from './LayerGeometry';
@@ -58,6 +58,7 @@ export function ToolModule({
 
 export function TransformModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
+  const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
   const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({ relativeTo: null, alignAsGroup: false });
   return (
     <div className="panel-extra-stack">
@@ -76,6 +77,20 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
       <details className="layer-details" open>
         <summary>Page &amp; crop</summary>
         <div className="panel-extra-pad">
+          <div className="transform-live-crop-row">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={Crop}
+              aria-pressed={cropActive}
+              data-testid="live-crop-btn"
+              title="Live crop on canvas (C)"
+              onClick={() => setUi({ designerCropActive: !cropActive, designerBeforeAfter: false })}
+            >
+              Live crop
+            </Button>
+            <span className="muted num" style={{ fontSize: 'var(--fs-xs)' }}>C</span>
+          </div>
           <CanvasSize sessionId={sessionId} doc={doc} inline />
         </div>
       </details>
