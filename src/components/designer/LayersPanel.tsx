@@ -160,6 +160,11 @@ export function LayersPanel({
     const focusModule = (ev: Event) => {
       const id = (ev as CustomEvent).detail;
       if (!isPanelModuleId(id)) return;
+      if (window.innerWidth <= 768 && MOBILE_SHEET_MODULES.includes(id)) {
+        setMobileSheetModule(id);
+        setMobileSheetOpen(true);
+        return;
+      }
       if (collapsedRef.current) setCollapsed(false);
       updateLayout((cur) => ensureModuleOpen(cur, id));
       scrollModuleIntoView(id);
@@ -217,10 +222,12 @@ export function LayersPanel({
     root.setProperty('--layers-w', collapsed ? '0px' : `${width}px`);
     root.setProperty('--layers-peek-w', `${width}px`);
     if (isMobile) root.setProperty('--layers-w', '0px');
+    document.documentElement.dataset.panelSide = layout.panelSide;
     window.dispatchEvent(new Event('ogs:designer-layout'));
     return () => {
       root.removeProperty('--layers-w');
       root.removeProperty('--layers-peek-w');
+      delete document.documentElement.dataset.panelSide;
     };
   }, [width, collapsed, isMobile, layout.panelSide]);
 

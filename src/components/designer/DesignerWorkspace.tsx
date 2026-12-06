@@ -40,7 +40,15 @@ export function DesignerWorkspace() {
   const exportMenu = usePopover();
   const zoomPlace = useZoomControlPlace();
   const [selectedCurve, setSelectedCurve] = useState<{ layerId: string; strokeId: string; handles: number[] } | null>(null);
-  useEffect(() => { setSelectedCurve(null); }, [doc?.id, session.id]);
+  useEffect(() => {
+    setSelectedCurve(null);
+    const { designerCropActive, designerBeforeAfter } = useStore.getState().ui;
+    if (designerCropActive || designerBeforeAfter) setUi({ designerCropActive: false, designerBeforeAfter: false });
+  }, [doc?.id, session.id]);
+  useEffect(() => () => {
+    const { designerCropActive, designerBeforeAfter } = useStore.getState().ui;
+    if (designerCropActive || designerBeforeAfter) setUi({ designerCropActive: false, designerBeforeAfter: false });
+  }, []);
   const [busy, setBusy] = useState(false);
   const assets = useStore((s) => s.assets);
   const generations = useStore((s) => s.generations);

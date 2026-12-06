@@ -56,8 +56,9 @@ export function PropertiesModule({
           <button type="button" className="link" onClick={() => focusModule('transform')}>Focus Transform</button>
         </div>
       )}
-      <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
-          {layer.type === 'raster' && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} allowInit />}
+      <div className="layer-properties form-stack" aria-label="Layer properties">
+          {layer.type === 'raster' && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} allowInit locked={layer.locked} />}
+          <fieldset className="layer-properties-lock form-stack" disabled={layer.locked}>
           {layer.type === 'fx' ? (
             !delegatedFx && <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
           ) : !delegatedTransform ? (
@@ -131,7 +132,8 @@ export function PropertiesModule({
               </>
             );
           })()}
-      </fieldset>
+          </fieldset>
+      </div>
     </div>
   );
 }

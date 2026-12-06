@@ -66,13 +66,23 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
   }
   if (!tools && !mod && !e.altKey && !e.shiftKey && k === 'c') {
     e.preventDefault();
+    if (e.repeat) return;
     setUi({ designerCropActive: !ui.designerCropActive, designerBeforeAfter: false });
     return;
   }
-  if (!tools && !mod && !e.altKey && !e.shiftKey && e.key === '\\' && layer?.type === 'raster' && Boolean(layer.develop)) {
-    e.preventDefault();
-    setUi({ designerBeforeAfter: !ui.designerBeforeAfter });
-    return;
+  if (!tools && !mod && !e.altKey && !e.shiftKey && e.key === '\\') {
+    if (ui.designerBeforeAfter) {
+      e.preventDefault();
+      if (e.repeat) return;
+      setUi({ designerBeforeAfter: false });
+      return;
+    }
+    if (layer?.type === 'raster' && Boolean(layer.develop)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      setUi({ designerBeforeAfter: true, designerCropActive: false });
+      return;
+    }
   }
   // Ctrl/Cmd + `=` / `+` zoom in, `-` zoom out, `0` fit (the buttons' events); numpad keys by `code`. Always cancelled: the browser would zoom the page.
   const zoomKey = e.code === 'NumpadAdd' ? '+' : e.code === 'NumpadSubtract' ? '-' : e.code === 'Numpad0' ? '0' : e.key;
@@ -82,6 +92,8 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     else window.dispatchEvent(new CustomEvent('ogs:designer-zoom', { detail: zoomKey === '-' ? 0.8 : 1.25 }));
     return;
   }
+  // While Live crop is active, keep canvas shortcuts (undo, delete, arrows, tool switches) from mutating the layer behind the overlay.
+  if (!tools && ui.designerCropActive) return;
   if (mod && (k === 'z' || k === 'y')) {
     // Ctrl+Z undo; Ctrl+Shift+Z and Ctrl+Y redo.
     e.preventDefault();

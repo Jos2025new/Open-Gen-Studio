@@ -68,12 +68,26 @@
   margin: var(--sp-1) 0;
 }
 
+.layer-properties-lock {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.layer-properties-lock:disabled { opacity: 0.5; }
+.form-stack.layer-properties-lock > .opt { flex: none; }
+
 .transform-live-crop-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
   margin-bottom: var(--sp-2);
+}
+
+.transform-live-crop-row .btn[aria-pressed="true"] {
+  background: var(--active-bg);
+  color: var(--active-text);
 }
 
 .stage-before-badge {
@@ -176,6 +190,11 @@
 }
 
 .crop-bar > * { flex-shrink: 0; }
+
+:root[data-panel-side="left"] .crop-bar {
+  left: calc(var(--layers-w, 0rem) + 0.5rem);
+  right: 0.5rem;
+}
 
 @media (max-width: 48rem) {
   .crop-bar {

@@ -248,7 +248,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   };
 
   return {
-    sessionId, doc, selectedCurve, setSelectedCurve, insideRef, wrapRef, canvasRef, size, view, setView,
+    sessionId, doc, board, selectedCurve, setSelectedCurve, insideRef, wrapRef, canvasRef, size, view, setView,
     wheel, ctrlAtDown, picked, guideLines, showGuides, editingText, setEditingText, paintFrame, paintRaf,
     liveRaf, flushPaintFrame, preview, setPreview, spaceDown, setSpaceDown, objPick, shapeEditing,
     selectMode, editLayers, handleMode, setHandleMode, setPivot, hoverHandle, setHoverHandle, xformRaf,

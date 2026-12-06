@@ -21,7 +21,6 @@
 .contextual-action-strip:focus-within { border-color: var(--panel-line-focus); }
 .contextual-action-strip::-webkit-scrollbar { display: none; }
 .contextual-action-strip.is-hidden { opacity: 0; pointer-events: none; }
-.contextual-action-strip.is-pinned { border-color: var(--panel-line-focus); }
 .contextual-action-strip > * { flex: none; }
 .contextual-action-strip .opt { height: 1.875rem; border-radius: var(--r-full); }
 .contextual-action-strip .opt-slider { min-width: 7.5rem; }

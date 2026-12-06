@@ -80,7 +80,7 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
           <div className="transform-live-crop-row">
             <Button
               size="sm"
-              variant="secondary"
+              variant={cropActive ? 'secondary' : 'ghost'}
               icon={Crop}
               aria-pressed={cropActive}
               data-testid="live-crop-btn"
@@ -89,7 +89,7 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
             >
               Live crop
             </Button>
-            <span className="muted num" style={{ fontSize: 'var(--fs-xs)' }}>C</span>
+            <span className="muted num" aria-hidden="true" style={{ fontSize: 'var(--fs-xs)' }}>C</span>
           </div>
           <CanvasSize sessionId={sessionId} doc={doc} inline />
         </div>

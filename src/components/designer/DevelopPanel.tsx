@@ -45,11 +45,13 @@ export function DevelopLayerFields({
   doc,
   layer,
   allowInit = false,
+  locked = false,
 }: {
   sessionId: string;
   doc: DesignDoc;
   layer: RasterLayer;
   allowInit?: boolean;
+  locked?: boolean;
 }) {
   useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
@@ -108,10 +110,10 @@ export function DevelopLayerFields({
         </span>
       </div>
       <div className="develop-quick-actions">
-        <Button size="sm" variant="secondary" icon={Sparkles} disabled={busy} onClick={() => void runAuto()} title="Local Auto-Develop ($0, reversible)">
+        <Button size="sm" variant="secondary" icon={Sparkles} disabled={busy || locked} onClick={() => void runAuto()} title="Local Auto-Develop ($0, reversible)">
           Auto-Develop
         </Button>
-        {existing && (
+        {(existing || beforeAfter) && (
           <Button
             size="sm"
             variant={beforeAfter ? 'secondary' : 'ghost'}
@@ -119,30 +121,32 @@ export function DevelopLayerFields({
             aria-pressed={beforeAfter}
             data-testid="develop-before-after-btn"
             disabled={busy}
-            onClick={() => setUi({ designerBeforeAfter: !beforeAfter })}
+            onClick={() => setUi({ designerBeforeAfter: !beforeAfter, ...(beforeAfter ? {} : { designerCropActive: false }) })}
             title="Compare original before Develop (\)"
           >
             Before / After
           </Button>
         )}
         {isDirty && (
-          <Button size="sm" variant="ghost" icon={RotateCcw} disabled={busy} onClick={reset} title="Reset develop adjustments">
+          <Button size="sm" variant="ghost" icon={RotateCcw} disabled={busy || locked} onClick={reset} title="Reset develop adjustments">
             Reset
           </Button>
         )}
       </div>
-      <InlineSlider label="Exposure" unit="EV" min={-5} max={5} step={0.1} value={s.exposureEv} onChange={(v) => void patch({ exposureEv: v })} />
-      <InlineSlider label="Temperature" unit="K" min={2000} max={12000} step={50} value={s.temperatureK} onChange={(v) => void patch({ temperatureK: v })} />
-      <InlineSlider label="Tint" min={-100} max={100} step={1} value={s.tint} onChange={(v) => void patch({ tint: v })} />
-      <InlineSlider label="Highlights" min={-100} max={100} step={1} value={s.highlights} onChange={(v) => void patch({ highlights: v })} />
-      <InlineSlider label="Shadows" min={-100} max={100} step={1} value={s.shadows} onChange={(v) => void patch({ shadows: v })} />
-      <InlineSlider label="Contrast" min={-100} max={100} step={1} value={s.contrast} onChange={(v) => void patch({ contrast: v })} />
-      <InlineSelect
-        label="View transform"
-        value={s.viewTransform}
-        options={VIEW_TRANSFORMS.map((id) => ({ value: id, label: VIEW_TRANSFORM_CATALOG[id].label }))}
-        onChange={(v) => void patch({ viewTransform: v as ViewTransformId })}
-      />
+      <fieldset className="layer-properties-lock form-stack" disabled={locked}>
+        <InlineSlider label="Exposure" unit="EV" min={-5} max={5} step={0.1} value={s.exposureEv} onChange={(v) => void patch({ exposureEv: v })} />
+        <InlineSlider label="Temperature" unit="K" min={2000} max={12000} step={50} value={s.temperatureK} onChange={(v) => void patch({ temperatureK: v })} />
+        <InlineSlider label="Tint" min={-100} max={100} step={1} value={s.tint} onChange={(v) => void patch({ tint: v })} />
+        <InlineSlider label="Highlights" min={-100} max={100} step={1} value={s.highlights} onChange={(v) => void patch({ highlights: v })} />
+        <InlineSlider label="Shadows" min={-100} max={100} step={1} value={s.shadows} onChange={(v) => void patch({ shadows: v })} />
+        <InlineSlider label="Contrast" min={-100} max={100} step={1} value={s.contrast} onChange={(v) => void patch({ contrast: v })} />
+        <InlineSelect
+          label="View transform"
+          value={s.viewTransform}
+          options={VIEW_TRANSFORMS.map((id) => ({ value: id, label: VIEW_TRANSFORM_CATALOG[id].label }))}
+          onChange={(v) => void patch({ viewTransform: v as ViewTransformId })}
+        />
+      </fieldset>
     </div>
   );
 }

@@ -18,7 +18,7 @@ import type { DesignTool } from '../../engine/design/rules';
 import { getDoc, patchLayer, placeAsset, redoDoc, undoDoc } from '../../engine/design/actions';
 import { canRedo, canUndo } from '../../engine/design/history';
 import { createTouchGestureTracker } from './touchGestures';
-import { toast, useStore } from '../../store/store';
+import { setUi, toast, useStore } from '../../store/store';
 import { SampleLoupe } from './SampleLoupe';
 import { clearGuides, type GuideAxis } from '../../engine/design/guides';
 import { getSelection } from '../../engine/design/pixelSelection';
@@ -49,6 +49,11 @@ export function Stage(props: StageProps) {
     selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode, altDown, scrubbingZoom, bezier,
   } = state;
   useStageCanvas(state, descriptor);
+  useEffect(() => {
+    if (!props.board && beforeAfter && !doc.layers.some((l) => l.type === 'raster' && Boolean(l.develop))) {
+      setUi({ designerBeforeAfter: false });
+    }
+  }, [props.board, beforeAfter, doc.layers]);
   const [dragging, setDragging] = useState(false);
   // ---------------------------------------------------------------------------
   // Keyboard
@@ -243,7 +248,7 @@ export function Stage(props: StageProps) {
         />
       ) : null}
       </div>
-      {!editingText && !editMarquee && !cropActive && (
+      {!props.board && !editingText && !editMarquee && !cropActive && (
         <ContextualActionStrip
           sessionId={sessionId}
           doc={doc}

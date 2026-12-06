@@ -45,7 +45,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   } = state;
   const { view: proofView, version: proofVersion } = useProofView(doc.id);
   const precision = usePrecisionStage(doc, rv, editingText);
-  const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
+  const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter)) && !state.board;
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
 
   // Pre-warm Before/After untouched source canvases in the background after a cold reload
