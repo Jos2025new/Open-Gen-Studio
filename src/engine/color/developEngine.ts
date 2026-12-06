@@ -493,6 +493,10 @@ export async function updateDevelopSettings(
   patch: Partial<Omit<DevelopSettings, 'version' | 'sourceHash' | 'sourceFormat'>>,
   opts: { recordHistory?: boolean } = {},
 ) {
+  for (const key of ['exposureEv', 'temperatureK', 'tint', 'highlights', 'shadows', 'contrast'] as const) {
+    const v = patch[key];
+    if (v !== undefined && !Number.isFinite(v)) throw new Error('Develop parameter must be finite.');
+  }
   const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error(`No document "${docId}".`);
   const layer = doc.layers.find((l) => l.id === layerId);

@@ -149,6 +149,7 @@ export function decodeWavPcm16(buffer: ArrayBuffer): DecodedAudio | null {
   let sampleRate = 0;
   let bitsPerSample = 0;
   let audioFormat = 0;
+  let isPcm = false;
   let dataOffset = -1;
   let dataBytes = 0;
   while (offset + 8 <= buffer.byteLength) {
@@ -160,6 +161,15 @@ export function decodeWavPcm16(buffer: ArrayBuffer): DecodedAudio | null {
       numChannels = view.getUint16(body + 2, true);
       sampleRate = view.getUint32(body + 4, true);
       bitsPerSample = view.getUint16(body + 14, true);
+      if (audioFormat === 1) {
+        isPcm = bitsPerSample === 16;
+      } else if (audioFormat === 0xfffe && size >= 40 && body + 40 <= buffer.byteLength) {
+        const validBits = view.getUint16(body + 18, true);
+        const subFormat = view.getUint16(body + 24, true);
+        isPcm = subFormat === 1 && bitsPerSample === 16 && (validBits === 16 || validBits === 0);
+      } else {
+        isPcm = false;
+      }
     } else if (id === 'data') {
       dataOffset = body;
       dataBytes = Math.min(size, buffer.byteLength - body);
@@ -167,7 +177,7 @@ export function decodeWavPcm16(buffer: ArrayBuffer): DecodedAudio | null {
     }
     offset = body + size + (size % 2);
   }
-  if (audioFormat !== 1 || bitsPerSample !== 16 || numChannels < 1 || sampleRate <= 0 || dataOffset < 0) return null;
+  if (!isPcm || numChannels < 1 || sampleRate <= 0 || dataOffset < 0) return null;
   const frames = Math.floor(dataBytes / (numChannels * 2));
   if (frames <= 0) return null;
   const channels = Array.from({ length: numChannels }, () => new Float32Array(frames));

@@ -2,6 +2,8 @@
 
 Detalle de las filas D del [índice](pendientes.md). Prioridad, **origen** y evidencia como en [pendientes-agente](pendientes-agente.md). Los pendientes de rendimiento y guardado del render tienen una sola fuente, [render-estado](render-estado.md), sección «Pendiente (fuente única)»: no se duplican aquí (D14).
 
+> **Nota arquitectónica (`85e38344`):** no añadir estado efímero específico de un lienzo en `useStore.ui` global compartido con `EmbeddedDesigner`.
+
 ## Bugs hallados por tests adversariales (2026-11-12)
 
 Estado 2026-11-12: D62–D70 corregidos y validados con sus casos originales ([historial 061](history/061-2026-11-W46-cierre.md)). D67: el export omite la forma no finita y avisa, en vez de fallar. D69: tope por elementos producidos (`MAX_USE_ELEMENTS`). Quedan `npm test` completo y la prueba en sandbox (D61). Las descripciones siguientes registran los fallos originales.

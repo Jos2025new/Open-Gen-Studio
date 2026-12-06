@@ -85,8 +85,10 @@ export function cropCanvas(
   if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) || rect.width <= 0 || rect.height <= 0 || rect.x >= doc.width || rect.y >= doc.height || rect.x + rect.width <= 0 || rect.y + rect.height <= 0) return 'Crop does not intersect the canvas.';
   const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
   const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
-  const w = Math.max(1, Math.min(doc.width - x, MAX_SIDE, Math.round(rect.width)));
-  const h = Math.max(1, Math.min(doc.height - y, MAX_SIDE, Math.round(rect.height)));
+  const right = Math.min(doc.width, Math.round(rect.x + rect.width));
+  const bottom = Math.min(doc.height, Math.round(rect.y + rect.height));
+  const w = Math.max(1, Math.min(MAX_SIDE, right - x));
+  const h = Math.max(1, Math.min(MAX_SIDE, bottom - y));
   if (x === 0 && y === 0 && w === doc.width && h === doc.height) return null;
   resizeBy(sessionId, docId, w, h, -x, -y, opts);
   return null;

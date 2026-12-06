@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Eraser, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { BRUSH_MAX_SIZE } from '../../engine/design/brushEngine';
+import { activeLayer } from '../../engine/design/doc';
 import type { DesignTool } from '../../engine/design/rules';
 import { InlineSlider } from './InlineControls';
+import { pickTool } from './pickTool';
 import {
   DEFAULT_PANEL_LAYOUT,
   normalizePanelLayout,
@@ -114,7 +116,11 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   };
 
   const toggleEraser = () => {
-    setUi({ tool: isEraser ? prevToolRef.current : 'eraser' });
+    const st = useStore.getState();
+    const sess = st.sessions[st.activeSessionId];
+    const visibleDocs = sess?.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio') ?? [];
+    const doc = visibleDocs.find((d) => d.id === sess?.activeDocId) ?? visibleDocs[0];
+    pickTool(isEraser ? prevToolRef.current : 'eraser', doc ? activeLayer(doc) : null);
   };
 
   return (

@@ -14,10 +14,12 @@ import { readDevelopUpload } from './developUpload';
 
 /* Non-destructive RAW/EXR/Photo development commands (ADR 0030, T5). Auto-discovered by src/engine/commands/index.ts. */
 
-function resolveTargetLayer(on: { session: string; doc: string }, layer?: string): string {
+function resolveMutableLayer(on: { session: string; doc: string }, layer?: string): string {
   const doc = docOf(on);
   const id = layer ?? doc.activeLayerId;
   if (!id) throw new Error('No active layer in this document.');
+  const target = doc.layers.find((l) => l.id === id);
+  if (target?.locked) throw new Error(`"${target.name}" is locked. Unlock it first.`);
   return id;
 }
 
@@ -65,7 +67,7 @@ export const commands = [
     description: 'Persists the original pixels of a raster layer and enables non-destructive Photo Develop in one Undo step.',
     args: z.object({ layer: layerRef.optional() }).strict(),
     effect: 'write',
-    run: (on, args) => initRasterDevelop(on.session, on.doc, resolveTargetLayer(on, args.layer), { recordHistory: true }),
+    run: (on, args) => initRasterDevelop(on.session, on.doc, resolveMutableLayer(on, args.layer), { recordHistory: true }),
   }),
   docCommand({
     id: 'designer.develop.auto',
@@ -73,7 +75,7 @@ export const commands = [
     description: 'Runs local ($0) one-click Auto-Develop on a raster layer, reversible in a single Undo step.',
     args: z.object({ layer: layerRef.optional() }).strict(),
     effect: 'write',
-    run: (on, args) => autoDevelopLayer(on.session, on.doc, resolveTargetLayer(on, args.layer)),
+    run: (on, args) => autoDevelopLayer(on.session, on.doc, resolveMutableLayer(on, args.layer)),
   }),
   docCommand({
     id: 'designer.develop.reset',
@@ -81,7 +83,7 @@ export const commands = [
     description: 'Resets exposure, white balance, highlights, shadows, contrast, and view transform to neutral in one Undo step.',
     args: z.object({ layer: layerRef.optional() }).strict(),
     effect: 'write',
-    run: (on, args) => resetDevelopLayer(on.session, on.doc, resolveTargetLayer(on, args.layer)),
+    run: (on, args) => resetDevelopLayer(on.session, on.doc, resolveMutableLayer(on, args.layer)),
   }),
   docCommand({
     id: 'designer.develop.inspect',
@@ -107,7 +109,7 @@ export const commands = [
       view_transform: z.enum(VIEW_TRANSFORMS).optional(),
     }).strict(),
     effect: 'write',
-    run: (on, args) => updateDevelopSettings(on.session, on.doc, args.layer, {
+    run: (on, args) => updateDevelopSettings(on.session, on.doc, resolveMutableLayer(on, args.layer), {
       ...(args.exposure_ev !== undefined ? { exposureEv: args.exposure_ev } : {}),
       ...(args.temperature_k !== undefined ? { temperatureK: args.temperature_k } : {}),
       ...(args.tint !== undefined ? { tint: args.tint } : {}),

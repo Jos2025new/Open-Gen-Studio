@@ -21,9 +21,9 @@ import {
   createTouchGestureTracker,
 } from '../src/components/designer/touchGestures';
 import { StudioMobileTabs, type StudioMobileTab } from '../src/components/studio/StudioMobileTabs';
-import { addTextLayer, ensureDoc, getDoc, redoDoc, undoDoc } from '../src/engine/design/actions';
+import { addEmptyLayer, addTextLayer, ensureDoc, getDoc, redoDoc, undoDoc } from '../src/engine/design/actions';
 import { canRedo, canUndo } from '../src/engine/design/history';
-import { setUi, useStore } from '../src/store/store';
+import { newSession, setUi, useStore } from '../src/store/store';
 import { DEFAULT_PANEL_LAYOUT, type PanelLayout } from '../src/components/designer/panelModules';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -116,6 +116,10 @@ describe('MobileBottomSheet (Designer mobile <= 768px)', () => {
 
 describe('ThumbQuickRail (Tablet stylus auxiliary hand)', () => {
   it('toggles Diestro/Zurdo in 1 tap, syncs panelSide to storage & event, and toggles Eraser', () => {
+    const prevSessionId = useStore.getState().activeSessionId;
+    const sid = newSession();
+    const doc = ensureDoc(sid);
+    addEmptyLayer(sid, doc.id, 'raster');
     setUi({ tool: 'brush', brush: { ...useStore.getState().ui.brush, size: 16, opacity: 0.8 } });
     const synced: PanelLayout[] = [];
     const onSync = (e: Event) => {
@@ -174,6 +178,7 @@ describe('ThumbQuickRail (Tablet stylus auxiliary hand)', () => {
       expect(host.querySelector('input[aria-label="Opacity"]')).not.toBeNull();
     } finally {
       window.removeEventListener(PANEL_LAYOUT_SYNC_EVENT, onSync);
+      useStore.setState({ activeSessionId: prevSessionId });
     }
   });
 });
