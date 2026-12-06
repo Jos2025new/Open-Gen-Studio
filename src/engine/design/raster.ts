@@ -473,9 +473,9 @@ let failureReported = false;
 /** One scheduled write per layer: a newer change replaces the waiting one, so several strokes share one write. */
 function cancelScheduled(layerId: string): void {
   const t = timers.get(layerId);
-  if (t !== undefined) { window.clearTimeout(t); timers.delete(layerId); }
+  if (t !== undefined) { clearTimeout(t); timers.delete(layerId); }
   const h = idles.get(layerId);
-  if (h !== undefined) { window.cancelIdleCallback?.(h); idles.delete(layerId); }
+  if (h !== undefined) { if (typeof window !== 'undefined') window.cancelIdleCallback?.(h); idles.delete(layerId); }
 }
 
 function schedulePersist(layerId: string): void {
@@ -608,9 +608,7 @@ export function releaseBuffers(liveIds: Iterable<string>, wereLive: Iterable<str
 export async function deleteBuffers(layerIds: string[]): Promise<void> {
   for (const id of layerIds) {
     buffers.delete(id);
-    const t = timers.get(id);
-    if (t) window.clearTimeout(t);
-    timers.delete(id);
+    cancelScheduled(id);
     pending.delete(id);
     rasterSaved(id);
   }

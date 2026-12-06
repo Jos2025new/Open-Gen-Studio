@@ -18,7 +18,7 @@ import { applyViewTransformRgba8 } from '../src/engine/color/viewTransform';
 import * as A from '../src/engine/design/actions';
 import { cropCanvas } from '../src/engine/design/canvasSize';
 import { historyDepth } from '../src/engine/design/history';
-import { getBuffer, setBuffer } from '../src/engine/design/raster';
+import { deleteBuffers, getBuffer, pendingRaster, setBuffer } from '../src/engine/design/raster';
 import { argsSchema, command, run } from '../src/engine/commands';
 import { offered } from '../src/components/shell/commandPaletteModel';
 import { applyCropDrag, clampCropRect, fitCropAspect } from '../src/components/designer/CropOverlay';
@@ -154,9 +154,14 @@ describe('Fase 1 Slice 2 + Hardening: Photo Mode, Persistent Develop, Crop & ADR
       fakeBlobStore.set(k, v);
     });
     vi.spyOn(blobDb, 'get').mockImplementation(async (k: string) => fakeBlobStore.get(k));
+    vi.spyOn(blobDb, 'delMany').mockImplementation(async (keys: string[]) => {
+      for (const k of keys) fakeBlobStore.delete(k);
+    });
   });
 
-  afterAll(() => {
+  afterAll(async () => {
+    const pending = pendingRaster();
+    if (pending.length) await deleteBuffers(pending);
     (globalThis as unknown as { window: unknown }).window = origWindow;
     (globalThis as unknown as { document: unknown }).document = origDocument;
     (globalThis as unknown as { CustomEvent: unknown }).CustomEvent = origCustomEvent;
