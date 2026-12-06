@@ -29,7 +29,7 @@ Cada sesión tiene tres lienzos. Pasas de uno a otro sin perder nada, y el agent
 | --- | --- |
 | **Chat** | Conversar con el agente. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
 | **Node** | Ver el trabajo como un flujo de tarjetas conectadas: cambiar un ajuste, volver a ejecutar un paso, ramificar. Cada nodo guarda sus propios ajustes. |
-| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Exporta en PNG, JPG, SVG o PDF. |
+| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. |
 
 Puedes pedirle al agente que se mueva por ti: «llévalo a nodos», «mándalo al Designer», «vuelve al chat». Los resultados viajan contigo y no se generan de nuevo.
 
@@ -250,13 +250,19 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 
 La app se ejecuta en tu navegador. Mientras corre `npm run dev`, el servidor local guarda además una copia en la carpeta **`data/`**:
 
-- `data/state.json`: sesiones, ajustes y generaciones. **Incluye tus claves**, así que no la compartas.
+- `data/state.json` y `data/store-v2/`: sesiones, ajustes y generaciones, con SQLite para el historial de versiones y la biblioteca. **No incluyen tus claves**: viven en el llavero del sistema (`secret-tool`). Si tu sistema no lo tiene o falla, se guardan en `data/keys.json` (permisos 600) y Settings → Providers te lo avisa.
 - `data/asset/`: tus imágenes y vídeos como archivos normales.
 - `data/raster/`: las capas del Designer.
 
 Si borras el almacenamiento del navegador, todo vuelve desde `data/` al recargar. Para hacer una copia de seguridad, copia esa carpeta, o descárgala desde **Settings → Download all as ZIP** (sale sin tus claves). «Wipe all data» no la borra: la aparta como `data.bak-<fecha>`. La app también guarda copias automáticas y rechaza un guardado que perdería de golpe gran parte de tus sesiones.
 
-`data/` está fuera de git.
+`data/` está fuera de git. Si venías de una versión anterior, la primera vez que arranca mueve tus claves al llavero y deja copias (`*.bak-keys-<fecha>`, `backups/`, `data.bak-*` e instantáneas de `store-v2`) que **todavía pueden contener las claves antiguas**: bórralas a mano cuando verifiques que todo funciona.
+
+---
+
+## Qué hay de nuevo
+
+Marca sincronizada en vivo, color profesional, claves en el llavero, panel modular y CLI externo, entre otras cosas. Mira el [**CHANGELOG**](CHANGELOG.md).
 
 ---
 
@@ -267,6 +273,8 @@ npm run dev:sandbox
 ```
 
 Arranca una copia aislada en <http://localhost:5183> con su propia carpeta, `.sandbox/data`. Es el lugar para probar cambios y automatizaciones: lo que pase ahí no llega a tus sesiones reales.
+
+Solo en el sandbox hay un **CLI externo** (piloto): `npm run cli -- --help` (`find`, `run`, `status`, `fetch`, `upload`) deja que un agente de fuera use los mismos comandos que el agente interno, sobre una pestaña que tú vinculas y con tu aprobación para escribir, gastar o borrar ([ADR 0030](docs/decisions/0030-nucleo-de-comandos.md)).
 
 ---
 
@@ -282,6 +290,7 @@ Arranca una copia aislada en <http://localhost:5183> con su propia carpeta, `.sa
 Por dónde empezar:
 
 - [**Mapa del código**](docs/map.md): qué depende de qué y qué lugares deben decir lo mismo. Léelo antes de cambiar nada.
+- [**CHANGELOG**](CHANGELOG.md): qué cambió y cuándo, en lenguaje de usuario.
 - [**Documentación**](docs/README.md): cada función con su código y su test, las decisiones tomadas y el historial.
 - [**AGENTS.md**](AGENTS.md): las reglas para agentes de IA que trabajan en este repositorio.
 
@@ -289,15 +298,15 @@ Hecho con React 19, Vite, TypeScript, zustand, @xyflow/react, IndexedDB, zod y V
 
 ## Seguridad, en corto
 
-- **Tus claves están en texto plano** en `data/state.json` y en el navegador. Es tu ordenador: no compartas esa carpeta.
+- **Tus claves están en el llavero del sistema**, no en `data/state.json` ni en la página (que solo guarda un marcador `ogs:****1234`). Las llamadas a los proveedores pasan por un proxy local con lista cerrada de hosts. Sin llavero, quedan en `data/keys.json` con permisos 600. Como siempre, conviene no compartir `data/` ni sus copias.
 - **Otra web que visites no puede leer ni borrar tus datos**, y con `--host` ningún otro dispositivo de tu red puede tocarlos: el almacén solo responde a tu propio ordenador.
 - El detalle, con la prueba de cada punto, está en [docs/seguridad.md](docs/seguridad.md).
 
-## Limitaciones conocidas
+## Alcance y límites
 
-- **Pensada para uso local y para una sola persona.** No tiene usuarios ni contraseña; publicada como web estática perdería la copia en disco y las rutas auxiliares `/x/*`.
-- **Precios de Atlas Cloud:** antes de generar, la app pide a Atlas el precio exacto de esa petición. Si esa consulta falla, muestra un mínimo (`≥`) y el plan sigue esperando tu aprobación: nunca se toma un mínimo como precio cerrado.
-- **Vídeos de entrada grandes:** fal y NanoGPT los reciben embebidos y pueden superar su tamaño máximo.
+- **Hecha para trabajar en tu ordenador, tú solo.** Por eso no pide usuarios ni contraseña. Si la publicas como web estática, pierdes la copia en disco y las rutas auxiliares `/x/*`.
+- **Precios de Atlas Cloud:** antes de generar, la app pide a Atlas el precio exacto. Si esa consulta falla, muestra un mínimo (`≥`) y el plan sigue esperando tu aprobación: un mínimo nunca se toma como precio cerrado.
+- **Vídeos de entrada grandes:** fal y NanoGPT los reciben embebidos, así que conviene usar clips ligeros.
 
 ## Licencia
 
