@@ -6,6 +6,11 @@ Lista única de lo que sigue abierto, ordenada por prioridad y con la **fecha de
 
 **Cómo se mantiene.** Una fila por ítem, con ID estable (A1, B2…) que usan los archivos de detalle. Al cerrar uno: se quita de aquí y de su detalle y se añade a [cerrados](pendientes-cerrados.md) con commit o test. Un ítem nuevo lleva su fecha de hoy. Evidencia: **código** (leído), **test**, **sandbox** (puerto 5183), **usuario**, **informe** (prueba de GPT del 2026-10-21), **propuesta** (sin implementar).
 
+## Núcleo de nodos y UX-F1, pendientes actuales (2026-12-06)
+
+- **Ola 0 prioritaria en `main` (`HTTP 400 /x/store/v2/commit` + carrera `unlink`):** fallo preexistente de persistencia protegida en sandbox fresco (`Disk copy pending`, `disk.ts`/`store-b.js` exige `delta.full` y `disk.ts` silencia HTTP 400) y carrera intermitente de `unlink` en `tests/external-cli-uploads.test.ts:93`.
+- **Diferido a Olas 2–5 (`task/ux-f1` cerró Fase 1 y podó `DesignerPersonaBar`):** personas dedicadas `Photo`/`Video`/`Audio`, perfiles de espacio/`QuickAccess`, Curva 2D/Histograma, Timeline multipista/`-14 LUFS`, nodos `develop`/`sequence`/`audiomix`, y ampliación de `Ctrl+K`. Ver [081](history/081-2026-12-W49-ux-f1.md) y [ux-next](ux-next/README.md).
+
 ## Núcleo de nodos, tras la fusión (2026-11-19)
 
 El núcleo de nodos (ADR 0031) y el hilo por agente están en `main`. La sesión 2026-11-19/20 fusionó en `main` la rama menor de Grok, la fricción y los nombres de agentes, el gasto por una sola puerta, el descriptor y los avisos. La revisión SOLID de Opus (14 hallazgos) está en `main` (2026-11-20). La sesión maestra 4 (2026-11-21) fusionó el arrastre con 200 nodos y el registro durable de envíos; la 5, la posición al recargar y la vista por espacio; la 6 (2026-11-22), las listas cerradas, una vía de cableado y el núcleo del dinero; la 7, el dinero crítico y los checks de disciplina; la 8 (2026-11-22/23), los arreglos urgentes de dinero, el núcleo D+ (`f43b5352`: ticket por aprobación, puerta `paidSend` no rodeable, huella real, pase único por paso y recarga local visible con Retry gratis; absorbe y cierra **p9**) y **p10** (`e476225a`: rejilla espacial, paneles y zonas de clic). Lo pendiente tras la sesión 8 está resumido abajo y detallado en [076](history/076-2026-11-W47-master-dinero-dplus.md).

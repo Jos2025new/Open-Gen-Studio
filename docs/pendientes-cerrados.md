@@ -4,6 +4,11 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `task/ux-f1` (2026-12-06, pendiente de fusión en `main`; detalle en [081](history/081-2026-12-W49-ux-f1.md))
+
+- **Studio estrecho (≤768 px) y ergonomía móvil/tablet:** `StudioMobileTabs` (`Chat | Board`), `MobileBottomSheet` en 1 fila (`50px`), `Sidebar` oculto en móvil, `ThumbQuickRail` Zurdo/Diestro, gestos táctiles con rechazo de palma y `fitView` exacto en tablet (`tests/f1-mobile-tablet.test.ts`, `tests/fit-view.test.ts`).
+- **Tira contextual, Photo Develop universal, `Live crop (C)`, Bézier (`P`), Vídeo/Audio:** `ContextualActionStrip` (excluida de Studio embebido), revelado no destructivo `OGSR` en `blobDb` (arriba en `Properties` con `Before / After (\)` operativo en capas bloqueadas), `CropOverlay`, Pluma Bézier, `New document…` `px/mm/in`, `Color` `Fill·Stroke·Brush`, `VideoDirectorBar`, `Audio` unificado y recorte local WAV (`$0`). Evidencia en [08-matriz-cierre-37.md](ux-next/08-matriz-cierre-37.md) y `tests/ux-f1-audit-regressions.test.ts`.
+
 ## Cerrado el 2026-11-01 (rama `task/gui-compact`)
 
 - **Tecla en el tooltip de la caja, franja con selección y Properties al elegir** (commit `ce97e87c`): los tooltips de variantes leen la tecla de `DESIGN_TOOL_KEYS` («Brush  B»); con Edit y selección real la tira aparece sin tarjeta; con Edit, una selección real nueva (objetos o varias capas) abre Properties y Layers se queda; cortar o borrar sin efecto no deja paso de deshacer (`6e054662`). Evidencia: código `ToolDock.tsx`, `usePropsOnPick.ts`; tests `tests/tool-dock-strip-and-keys.test.ts`, `tests/designer-props-on-pick.test.ts`. Prueba visual: no hecha. Detalle en [toolbox-dock](designer-controles/toolbox-dock.md) y [capas](designer-controles/capas.md).

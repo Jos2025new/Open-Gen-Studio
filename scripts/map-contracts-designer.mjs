@@ -150,4 +150,50 @@ export default [
     ['docs/designer-controles/documentos.md', '## Exportación de fase 1'],
   ],
   tests: ['tests/design-export-job.test.ts', 'tests/studio-designer.test.ts', 'tests/designer-keys.test.ts'],
+}, {
+  id: 'designer-live-crop',
+  what: 'Recorte interactivo Live crop (C): botón único en Page & crop y tira contextual (excluida en tablero embebido), CropOverlay sin captura dentro de inputs y atajos aislados al recortar.',
+  sides: [
+    ['src/components/designer/CropOverlay.tsx', 'export function CropOverlay'],
+    ['src/components/designer/PanelExtraModules.tsx', 'data-testid="live-crop-btn"'],
+    ['src/components/designer/ContextualActionStrip.tsx', 'Live crop on canvas (C)'],
+    ['src/components/designer/designerKeys.ts', 'designerCropActive'],
+    ['src/engine/design/commands.ts', 'designer.doc.crop'],
+    ['src/engine/shortcuts.ts', 'Toggle Live crop on the canvas'],
+  ],
+  tests: ['tests/f1-before-after-mount.test.ts', 'tests/ux-f1-audit-regressions.test.ts', 'tests/designer-commands.test.ts'],
+}, {
+  id: 'designer-photo-develop',
+  what: 'Photo Develop universal con OGSR en blobDb: cabecera en PropertiesModule, Before / After (\\) habilitado incluso en capas bloqueadas con salida segura e ignorado en Studio embebido.',
+  sides: [
+    ['src/engine/color/developEngine.ts', 'initRasterDevelop'],
+    ['src/engine/design/develop.commands.ts', 'designer.develop.enable'],
+    ['src/components/designer/DevelopPanel.tsx', 'data-testid="develop-before-after-btn"'],
+    ['src/components/designer/PropertiesModule.tsx', '<DevelopLayerFields'],
+    ['src/components/designer/stageCanvas.ts', '!state.board'],
+    ['src/components/designer/Stage.tsx', 'stage-before-badge'],
+  ],
+  tests: ['tests/f1-photo-mode.test.ts', 'tests/f1-before-after-mount.test.ts', 'tests/adversarial-ux-f1-develop.test.ts', 'tests/ux-f1-audit-regressions.test.ts'],
+}, {
+  id: 'designer-contextual-and-bezier',
+  what: 'ContextualActionStrip aislada fuera de tablero embebido y Pluma Bézier (P) punto a punto con tiradores.',
+  sides: [
+    ['src/components/designer/ContextualActionStrip.tsx', 'export function ContextualActionStrip'],
+    ['src/components/designer/Stage.tsx', '<ContextualActionStrip'],
+    ['src/components/designer/tools/bezierSession.ts', 'export function useBezierSession'],
+    ['src/components/designer/tools/bezierOverlay.tsx', 'export function BezierOverlay'],
+    ['src/components/designer/tools/registry.ts', 'bezier: {'],
+    ['src/engine/shortcuts.ts', "p: 'bezier'"],
+  ],
+  tests: ['tests/f1-designer-contextual.test.ts', 'tests/ux-f1-designer-bezier.test.ts', 'tests/adversarial-ux-f1-designer.test.ts'],
+}, {
+  id: 'designer-mobile-touch',
+  what: 'Ergonomía móvil/tablet: MobileBottomSheet (1 fila), ogs:panel-focus-module móvil, ThumbQuickRail Zurdo/Diestro y rechazo de palma.',
+  sides: [
+    ['src/components/designer/MobileBottomSheet.tsx', 'export function MobileBottomSheet'],
+    ['src/components/designer/ThumbQuickRail.tsx', 'export function ThumbQuickRail'],
+    ['src/components/designer/touchGestures.ts', 'createTouchGestureTracker'],
+    ['src/components/designer/LayersPanel.tsx', '<MobileBottomSheet'],
+  ],
+  tests: ['tests/f1-mobile-tablet.test.ts', 'tests/ux-f1-audit-regressions.test.ts'],
 }];

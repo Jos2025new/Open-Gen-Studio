@@ -43,4 +43,16 @@ export default [
     ],
     tests: ['tests/video-direction-policy.test.ts'],
   },
+  {
+    id: 'video-director-and-audio-trim',
+    what: 'VideoDirectorBar sin contaminar el prompt con cámara ni mezclar roles First/Last, y recorte WAV PCM16 local ($0) en QuickMediaTrim con comando studio.audio.trim_wav.',
+    sides: [
+      ['src/components/composer/VideoDirectorBar.tsx', 'export function VideoDirectorBar'],
+      ['src/components/composer/videoDirector.ts', 'applyCameraMove'],
+      ['src/lib/audioTrim.ts', 'export function encodeWavPcm16'],
+      ['src/components/assets/QuickMediaTrim.tsx', 'export function QuickMediaTrim'],
+      ['src/engine/audioTrim.commands.ts', 'studio.audio.trim_wav'],
+    ],
+    tests: ['tests/f1-media-quick.test.ts', 'tests/adversarial-ux-f1-audio.test.ts'],
+  },
 ];

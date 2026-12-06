@@ -1,10 +1,16 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: `78e784f8` (2026-12-01).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: `task/ux-f1` · [081](docs/history/081-2026-12-W49-ux-f1.md) (2026-12-06; `main` en `932db11a`).
 
-> Las fechas son las del cierre de cada entrega en `main`. El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
+> Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## Diciembre 2026
+
+### UX-F1: contextualización, Photo Develop universal, Bézier, móvil/tablet y audio/vídeo (2026-12-06, `task/ux-f1`) · [081](docs/history/081-2026-12-W49-ux-f1.md)
+- **Tira contextual e inteligencia directa:** barra flotante sobre el objeto seleccionado (`Develop`, `Crop`, `Remove BG`, `Remove object` en raster; propiedades vectoriales/texto y alineación multi-selección) y TopBar conservada limpia bajo ADR 0024 sin modos cosméticos.
+- **Photo Develop universal y recorte unificado:** cualquier imagen soporta revelado no destructivo (`OGSR` en `blobDb`, 16/32-bit, `Auto-Develop` `$0`, `Before / After (\)` incluso con capa bloqueada) arriba del todo en `Properties`, y un único `Live crop (C)` en `Transform & Page` + tira contextual con proporciones y soporte rotado/espejado.
+- **Vector y documentos:** Pluma Bézier punto a punto (`P`), `Edit (V)` inicial, `New document…` en `px`/`mm`/`in` con perfiles separados y destino `Fill · Stroke · Brush` en `Color`.
+- **Móvil, tablet y medios:** `Sidebar` oculta en móvil, `MobileBottomSheet` en 1 fila (`50px`), `ThumbQuickRail` Zurdo/Diestro, gestos táctiles, pestañas `Chat | Board` en Studio (`≤768 px`), `VideoDirectorBar`, modo `Audio` unificado y recorte local WAV (`$0`).
 
 ### Panel modular, cámara y Conversation en el Designer (2026-12-01) · [080](docs/history/080-2026-12-W49-panel-modular-designer.md)
 - **Inspector modular:** el panel lateral del Designer ahora son módulos (capas, propiedades, navegador…) que puedes reordenar, colapsar, redimensionar con ratón o teclado, acoplar a la izquierda o a la derecha (riel interno o externo) o dejar flotando.

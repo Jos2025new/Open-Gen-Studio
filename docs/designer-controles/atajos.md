@@ -19,7 +19,7 @@ El manejador es `designerKey` (`designerKeys.ts:31`), registrado en la ventana p
 | B: Brush | Tecla (`shortcuts.ts:4`) | `ui.tool = brush` | Igual | Listada | Igual que hoy | se conserva | no dibujado |
 | G: Fill | Tecla (`shortcuts.ts:4`) | `ui.tool = fill` | Igual | Listada | Igual que hoy | se conserva | no dibujado |
 | U: Gradient | Tecla (`shortcuts.ts:4`) | `ui.tool = gradient` | Igual | Listada | Igual que hoy | se conserva | no dibujado |
-| P: Lineart | Tecla (`shortcuts.ts:4`) | `ui.tool = lineart` | Igual | Listada | Igual que hoy | se conserva | no dibujado |
+| P: Bezier pen | Tecla (`shortcuts.ts:4`) | `ui.tool = bezier` (`lineart` en tablero embebido) | Si `toolBlockReason` no la bloquea | Listada | Igual que hoy | implementado | sandbox |
 | E: Eraser | Tecla (`shortcuts.ts:4`) | `ui.tool = eraser` | Igual | Listada | Igual que hoy | se conserva | no dibujado |
 | R: Rectangle | Tecla (`shortcuts.ts:4`) | `ui.tool = rect` | Igual | Listada; sin tecla propia: Polygon, Star, Sector, Arc, Chord, Curve, Arrow | Igual que hoy | se conserva | no dibujado |
 | O: Ellipse | Tecla (`shortcuts.ts:4`) | `ui.tool = ellipse` | Igual | Listada | Igual que hoy | se conserva | no dibujado |
@@ -30,7 +30,9 @@ El manejador es `designerKey` (`designerKeys.ts:31`), registrado en la ventana p
 | Ctrl/Cmd+Shift+E | Tecla ([designerKeys.ts](../../src/components/designer/designerKeys.ts)) | Abre Export | Hay documento, con foco en el tablero en Studio | Listada («Mod + Shift + E») | Igual que hoy | implementado | sandbox pendiente |
 | Ctrl+Z | Tecla (`designerKeys.ts:38`) | `undoDoc` | Hay documento | Listada | Igual que hoy | se conserva | no dibujado |
 | Ctrl+Shift+Z / Ctrl+Y | Tecla (misma rama) | `redoDoc` | Hay documento | Ctrl+Y no aparece en la lista del Designer (sí en la de Nodes) | Igual que hoy | se conserva | no dibujado |
-| Shift+R | Tecla (`designerKeys.ts:43`) | `ui.rulers` | Solo en el Designer completo (no en Studio) | Listada | Igual que hoy | se conserva | no dibujado |
+| Shift+R | Tecla (`designerKeys.ts`) | `ui.rulers` | Solo en el Designer completo (no en Studio) | Listada | Igual que hoy | se conserva | no dibujado |
+| C: Live crop | Tecla (`shortcuts.ts`, `designerKeys.ts`) | `ui.designerCropActive` (limpia `designerBeforeAfter`) | Designer completo, fuera de campos y sin repetir al mantener (`!e.repeat`) | Listada | Igual que hoy | implementado | sandbox |
+| \ : Before / After | Tecla (`shortcuts.ts`, `designerKeys.ts`) | `ui.designerBeforeAfter` (limpia `designerCropActive`) | Activa en capa `raster` con `develop`; siempre permite apagar aunque se cambie de capa sin `develop` (`!e.repeat`) | Listada | Igual que hoy | implementado | sandbox |
 | Ctrl+G | Tecla ([designerKeys.ts](../../src/components/designer/designerKeys.ts)) | `groupPicks` (formas elegidas, de una o varias capas: van a la capa de la más alta; la capa vacía se conserva; conserva el aspecto: las formas de una capa con opacidad, fusión u ocultación propias entran en un subgrupo que las lleva; avisa y no agrupa si hay máscara de píxeles o una capa de efectos que alcanza solo a parte) o `groupLayers` | Con ≥2 formas elegidas; si no, ≥2 capas o aviso | Listada | Igual que hoy | implementado 2026-11-10 | sandbox: Ctrl+G entre dos capas |
 | Inicio / RePág / AvPág / Fin | Tecla (misma rama) y botones de la barra contextual (`StackOrder.tsx`) | `restackSelection`: al frente, adelante, atrás, al fondo | Edit con algo elegido: objetos dentro de su capa; capas en modo Layer | Listada | — | implementado 2026-11-10 | sandbox: botones vistos, Inicio y Fin |
 | Ctrl+E | Tecla (`designerKeys.ts:51`) | `mergeDown` | Hay capa activa | NO aparece en Settings → Shortcuts (sí en el menú More de capas) | Igual que hoy | se conserva | no dibujado |

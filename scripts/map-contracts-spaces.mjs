@@ -74,4 +74,13 @@ export default [
     ],
     tests: ['tests/prompt-history.test.ts', 'tests/prompt-history-ui.test.ts', 'tests/prompt-history-wipe.test.ts'],
   },
+  {
+    id: 'studio-mobile-tabs',
+    what: 'Studio en móvil (<= 768 px): pestañas apiladas Chat | Board con StudioMobileTabs sin ocultar la columna Generations.',
+    sides: [
+      ['src/components/studio/StudioMobileTabs.tsx', 'export function StudioMobileTabs'],
+      ['src/App.tsx', '<StudioMobileTabs'],
+    ],
+    tests: ['tests/f1-mobile-tablet.test.ts'],
+  },
 ];
