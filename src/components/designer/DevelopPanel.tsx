@@ -120,7 +120,7 @@ export function DevelopLayerFields({
             data-testid="develop-before-after-btn"
             disabled={busy}
             onClick={() => setUi({ designerBeforeAfter: !beforeAfter })}
-            title="Compare original before Develop (\\)"
+            title="Compare original before Develop (\)"
           >
             Before / After
           </Button>

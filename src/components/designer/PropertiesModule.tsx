@@ -57,12 +57,12 @@ export function PropertiesModule({
         </div>
       )}
       <fieldset className="layer-properties form-stack" disabled={layer.locked} aria-label="Layer properties">
+          {layer.type === 'raster' && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} allowInit />}
           {layer.type === 'fx' ? (
             !delegatedFx && <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
           ) : !delegatedTransform ? (
             <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
           ) : null}
-          {layer.type === 'raster' && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} allowInit />}
           {layer.type === 'raster' && layer.sourceAssetId && (
             <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />
           )}
