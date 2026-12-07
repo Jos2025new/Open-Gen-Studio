@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import type { View, ViewCamera } from '../../engine/design/viewCoordinates';
 
+export type StageFitMode = 'page' | 'width';
+
 export interface StageViewSnapshot {
   docId: string | null;
   view: View;
   size: { w: number; h: number };
+  fitMode?: StageFitMode;
 }
 
 export type StageViewCommand =

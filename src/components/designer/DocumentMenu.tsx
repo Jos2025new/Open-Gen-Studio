@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Crop, Eye, Library, Palette, Plus, Ruler, Save,
+  ArrowUpFromLine, ChevronDown, ChevronRight, Eye, Frame, ImagePlus, Library, Palette, Plus, Save,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { newBlankDoc } from '../../engine/design/actions';
@@ -21,9 +21,8 @@ import { MenuItem } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
-import { GuidesCard } from './GuidesCard';
 
-type DocSubPanel = 'new' | 'library' | 'page' | 'color' | 'guides' | null;
+type DocSubPanel = 'new' | 'library' | 'page' | 'color' | null;
 
 const SHORT_PREC: Record<ColorPrecision, string> = {
   '8-bit': '8b',
@@ -40,8 +39,8 @@ interface DocumentMenuProps {
 
 /**
  * Unified "Document ▾" menu for Designer's left top bar:
- * groups New document (+ color on creation), Save now, Save to Library,
- * Page & background (CanvasSize), Color & Soft-Proof (ColorSetupPanel), and Guides & rulers (GuidesCard).
+ * groups file/I-O actions (New document, Import image / SVG, Save now, Save to Library, Export)
+ * and Document setup (Page & background, Color & Soft-Proof).
  */
 export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProps) {
   const menuPop = usePopover();
@@ -108,6 +107,9 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
         aria-expanded={menuPop.open || Boolean(sub)}
         title={proofActive ? `Document · ${colorMeta}` : 'Document properties & actions'}
         onClick={() => {
+          const ev = new CustomEvent('ogs:designer-export-close', { cancelable: true });
+          window.dispatchEvent(ev);
+          if (ev.defaultPrevented) return;
           if (menuPop.open || sub) closeAll();
           else menuPop.setOpen(true);
         }}
@@ -137,6 +139,20 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
 
           {doc && (
             <>
+              <button
+                type="button"
+                role="menuitem"
+                className="pc-menu-item topbar-menu-status designer-doc-import"
+                disabled={busy}
+                onClick={() => {
+                  closeAll();
+                  window.dispatchEvent(new Event('ogs:upload'));
+                }}
+              >
+                <ImagePlus size={15} aria-hidden="true" />
+                <span>Import image / SVG…</span>
+              </button>
+
               <button
                 type="button"
                 role="menuitem"
@@ -170,7 +186,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
                 disabled={busy}
                 onClick={() => {
                   closeAll();
-                  window.dispatchEvent(new Event('ogs:designer-export'));
+                  window.dispatchEvent(new CustomEvent('ogs:designer-export', { detail: { source: 'document' } }));
                 }}
               >
                 <ArrowUpFromLine size={15} aria-hidden="true" />
@@ -179,9 +195,10 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
               </button>
 
               <hr className="pc-menu-sep" />
+              <div className="pc-menu-label" role="presentation">Document setup</div>
 
               <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => openSub('page')}>
-                <Crop size={15} aria-hidden="true" />
+                <Frame size={15} aria-hidden="true" />
                 <span>Page &amp; background</span>
                 <span className="topbar-menu-meta num">{doc.width}×{doc.height}</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
@@ -191,12 +208,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
                 {proofActive ? <Eye size={15} aria-hidden="true" /> : <Palette size={15} aria-hidden="true" />}
                 <span>Color &amp; Soft-Proof</span>
                 <span className="topbar-menu-meta num">{colorMeta}</span>
-                <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-              </button>
-
-              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => openSub('guides')}>
-                <Ruler size={15} aria-hidden="true" />
-                <span>Guides &amp; rulers</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
             </>
@@ -267,15 +278,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
         <Popover open={sub === 'color'} anchor={menuPop.ref} onClose={closeAll} width={340} align="start" placement="bottom-start" label="Document color setup">
           <PopoverHeader title="Color & Soft-Proof" sub={colorMeta} onBack={backToMenu} backLabel="Back to Document menu" />
           <ColorSetupPanel key={doc.id} sessionId={sessionId} doc={doc} />
-        </Popover>
-      )}
-
-      {doc && (
-        <Popover open={sub === 'guides'} anchor={menuPop.ref} onClose={closeAll} width={320} align="start" placement="bottom-start" label="Guides & rulers">
-          <PopoverHeader title="Guides & rulers" onBack={backToMenu} backLabel="Back to Document menu" />
-          <div className="doc-subpanel-body">
-            <GuidesCard key={doc.id} sessionId={sessionId} doc={doc} />
-          </div>
         </Popover>
       )}
     </>

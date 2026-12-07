@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
+  ChevronRight,
   Grid2x2,
   Maximize,
   Minus,
@@ -15,6 +16,7 @@ import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/desi
 import { MAX_ZOOM, hasCameraTransform, normalizeAngle, screenToDocument, unprojectViewportDelta, type ViewCamera } from '../../engine/design/viewCoordinates';
 import { setUi, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
+import { focusGuidesInPanel } from './GuidesCard';
 import { InlineSlider } from './InlineControls';
 import { dispatchStageCommand, useStageView } from './stageViewBus';
 
@@ -60,6 +62,7 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   const stageSize = snap.docId === doc.id ? snap.size : { w: 800, h: 600 };
   const angle = normalizeAngle(view.rotate ?? 0);
   const cameraActive = hasCameraTransform(view);
+  const guideCount = (doc.guides?.x.length ?? 0) + (doc.guides?.y.length ?? 0);
 
   useEffect(() => {
     void ensureBuffers(doc.layers);
@@ -276,6 +279,41 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
           size="sm"
           onClick={() => dispatchStageCommand({ kind: 'setZoom', zoom: view.zoom * 1.25 })}
         />
+      </div>
+
+      <div className="nav-guides-row" role="group" aria-label="Guides & rulers">
+        <div className="nav-guides-toggles">
+          <button
+            type="button"
+            className={`nav-guide-chip${rulers && !cameraActive ? ' is-on' : ''}`}
+            aria-label="Toggle rulers (Shift+R)"
+            aria-pressed={rulers && !cameraActive}
+            title={cameraActive ? 'Rulers unavailable while view is rotated or flipped' : 'Toggle page rulers (Shift+R)'}
+            onClick={() => setUi({ rulers: !rulers })}
+          >
+            Rulers
+          </button>
+          <button
+            type="button"
+            className={`nav-guide-chip num${guidesShown ? ' is-on' : ''}`}
+            aria-label="Toggle guides"
+            aria-pressed={guidesShown}
+            title="Toggle guides visibility"
+            onClick={() => setUi({ showGuides: !guidesShown })}
+          >
+            Guides{guideCount > 0 ? ` · ${guideCount}` : ''}
+          </button>
+        </div>
+        <button
+          type="button"
+          className="nav-guides-more"
+          aria-label="Open Guides & rulers panel"
+          title="Lock, snap & exact guide positions in Transform & Page"
+          onClick={() => focusGuidesInPanel()}
+        >
+          <span>Guides…</span>
+          <ChevronRight size={11} aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined }, cacheDb: { get: async () => undefined, set: async () => undefined } }));
 import { ToolDock } from '../src/components/designer/ToolDock';
-import { createDoc } from '../src/engine/design/doc';
+import { createDoc, newRasterLayer } from '../src/engine/design/doc';
 import { pickUi } from '../src/store/persistUi';
 import { setUi, useStore } from '../src/store/store';
 
@@ -90,6 +90,8 @@ describe('quick settings above the toolbox', () => {
   });
 
   it('the Eraser button switches brush and eraser and back', async () => {
+    const paint = newRasterLayer('Paint', { x: 0, y: 0, width: 100, height: 100 }, { width: 100, height: 100 });
+    await act(async () => root.render(createElement(ToolDock, { sessionId: 'test', doc: { ...createDoc('Dock', 100, 100), paintMode: 'drawing', layers: [paint], activeLayerId: paint.id }, designer: true, optionsSlot })));
     await enter();
     const toggle = () => act(async () => quick()!.querySelector<HTMLButtonElement>('button[aria-label="Eraser"]')!.click());
     await toggle();

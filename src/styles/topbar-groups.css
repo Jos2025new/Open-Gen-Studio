@@ -23,8 +23,8 @@
 .topbar-slot-end { padding-left: 0.25rem; }
 .topbar-export.btn { height: var(--control-h); padding: 0 0.75rem; border: 1px solid var(--border); border-radius: var(--r-s); background: var(--surface-2); color: var(--text); font-weight: 500; flex-shrink: 0; }
 .topbar-export.btn:hover, .topbar-export.btn[aria-expanded="true"] { border-color: var(--border-strong); background: var(--surface-3, var(--surface)); color: var(--text); }
-.designer-save-library { width: var(--control-h); height: var(--control-h); border-radius: calc(var(--toolbar-radius) - 3px); color: var(--text-2); flex-shrink: 0; }
-.designer-save-library:hover { color: var(--text); background: var(--surface-3, var(--surface)); }
+.topbar-group .designer-save-library { width: var(--control-h); height: var(--control-h); border-radius: calc(var(--toolbar-radius) - 3px); color: var(--text-2); flex-shrink: 0; }
+.topbar-group .designer-save-library:hover { color: var(--text); background: var(--surface-3, var(--surface)); }
 
 .save-issue-pop { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem 0.75rem 0.75rem; font-size: var(--fs-s); }
 .save-issue-msg { margin: 0; color: var(--text-2); line-height: 1.4; overflow-wrap: anywhere; }
@@ -39,6 +39,17 @@
 .topbar-doc-btn.has-proof { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .topbar-doc-proof-icon { flex-shrink: 0; }
 .doc-subpanel-body { padding: 0.625rem 0.75rem 0.75rem; }
+
+/* Standalone Guides & rulers trigger & popover in Designer right TopBar (ADR 0024: frameless until active/open). */
+.topbar-guides-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); border: 0; border-radius: var(--r-s); background: transparent; color: var(--text-2); cursor: pointer; flex-shrink: 0; transition: background 0.12s ease, color 0.12s ease; }
+.topbar-guides-btn:hover, .topbar-guides-btn.is-open { background: var(--surface-2); color: var(--text); }
+.topbar-guides-btn.is-active { color: var(--accent); }
+.guides-pop-body { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem 0.625rem 0.5rem; }
+.guides-pop-body .field-hint { margin: 0; font-size: var(--fs-xs); }
+.guides-pop-sep { border: 0; border-top: 1px solid var(--border); margin: 0.125rem 0; }
+.guides-pop-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.guides-pop-more { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.3125rem 0.375rem; border: 0; border-radius: var(--r-s); background: transparent; color: var(--text-2); font-size: var(--fs-xs); text-align: left; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+.guides-pop-more:hover { background: var(--surface-2); color: var(--text); }
 
 .topbar-history { display: inline-flex; align-items: center; gap: 0.125rem; margin-left: 0.125rem; flex-shrink: 0; }
 .topbar-history .icon-btn { width: var(--control-h); height: var(--control-h); border-radius: var(--r-s); color: var(--text-3); }
@@ -106,6 +117,7 @@
   :root .topbar .topbar-left .save-indicator { width: 1.125rem; padding: 0; justify-content: center; gap: 0; font-size: 0; }
   :root .topbar .topbar-left .save-indicator.has-chip { width: 1.125rem; padding: 0; gap: 0; font-size: 0; }
   :root .topbar .topbar-right { flex: 0 0 auto; gap: 0.125rem; }
+  :root .topbar .topbar-guides-btn { display: none; }
   :root .topbar .topbar-slot-end { padding-left: 0; }
 }
 

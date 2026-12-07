@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/layers-peek.css';
 import type { DesignDoc, Layer } from '../../engine/types';
 import { usePref } from '../ui/hooks';
@@ -217,7 +217,7 @@ export function LayersPanel({
   const isMobile = vp.w <= 768;
 
   // Keep --layers-w and --layers-peek-w accurate for fitView, bottom dock, and notices.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement.style;
     root.setProperty('--layers-w', collapsed ? '0px' : `${width}px`);
     root.setProperty('--layers-peek-w', `${width}px`);

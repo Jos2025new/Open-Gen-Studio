@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Crop } from '../ui/icons';
+import { Frame } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { ANCHORS, MAX_SIDE, resizeCanvas, trimToContent, type Anchor } from '../../engine/design/canvasSize';
+import { ANCHORS, MAX_SIDE, measureTrimBox, resizeCanvas, trimToContent, type Anchor } from '../../engine/design/canvasSize';
 import { FORMAT_PRESETS, PAGE_UNITS, DEFAULT_DPI, orientationOf, presetPx, pxToUnit, unitToPx, type Orientation, type PageUnit } from '../../engine/design/pageUnits';
-import { mutateDoc } from '../../engine/design/actions';
+import { getDoc, mutateDoc } from '../../engine/design/actions';
 import { setUi, toast, useStore } from '../../store/store';
 import { Button, IconButton, Segmented } from '../ui/primitives';
 import { TokenModeField } from './TokenFields';
@@ -41,11 +41,30 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
     }
     setUi({ pageDpi: v });
   };
+  const [trimPreview, setTrimPreview] = useState<{ width: number; height: number } | null>(null);
   const step = unit === 'px' ? 1 : unit === 'in' ? 0.01 : 0.1;
-  const open = () => { setW(doc.width); setH(doc.height); pop.toggle(); };
+  const open = () => { setW(doc.width); setH(doc.height); setTrimPreview(null); pop.toggle(); };
   const done = (err: string | null) => { if (err) toast(err, 'error'); else pop.close(); };
   useEffect(() => { if (inline) { setW(doc.width); setH(doc.height); } }, [inline, doc.width, doc.height]);
+  useEffect(() => { setTrimPreview(null); }, [doc.id, doc.width, doc.height, doc.updatedAt, doc.layers]);
   useEffect(() => { setBgEdit(null); }, [doc.background]);
+  const requestTrim = () => {
+    const m = measureTrimBox(doc);
+    if (!m.ok) { toast(m.error, 'error'); return; }
+    if (!m.changed) { toast('Page already fits the visible content.', 'info'); return; }
+    setTrimPreview({ width: m.width, height: m.height });
+  };
+  const confirmTrim = () => {
+    const target = trimPreview;
+    setTrimPreview(null);
+    const err = trimToContent(sessionId, doc.id);
+    if (err) { toast(err, 'error'); return; }
+    const updated = getDoc(sessionId, doc.id);
+    const tw = updated?.width ?? target?.width ?? doc.width;
+    const th = updated?.height ?? target?.height ?? doc.height;
+    toast(`Trimmed to ${tw}×${th} px · Ctrl+Z to undo`, 'info');
+    pop.close();
+  };
   const setWidth = (v: number) => { setW(v); if (lock) setH(Math.round(v / ratio)); };
   const setHeight = (v: number) => { setH(v); if (lock) setW(Math.round(v * ratio)); };
   const pickPreset = (id: string) => {
@@ -89,14 +108,26 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
       </div>
       <button type="button" className="opt anchor-center" onClick={() => setAnchor('middle-center')} disabled={anchor === 'middle-center'}>Center</button>
       <div className="confirm-pop-actions">
-        <Button size="sm" variant="ghost" onClick={() => done(trimToContent(sessionId, doc.id))} data-tip="The page shrinks to the visible layers">Trim to content</Button>
-        <Button size="sm" variant="primary" onClick={apply}>Apply</Button>
+        {trimPreview ? (
+          <div className="canvas-size-trim-confirm" role="group" aria-label="Confirm trim to content">
+            <span className="canvas-size-trim-msg num">Trim to {trimPreview.width}×{trimPreview.height} px?</span>
+            <div className="canvas-size-trim-btns">
+              <Button size="sm" variant="ghost" onClick={() => setTrimPreview(null)}>Cancel</Button>
+              <Button size="sm" variant="primary" onClick={confirmTrim}>Trim</Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <Button size="sm" variant="ghost" onClick={requestTrim} data-tip="The page shrinks to the visible layers">Trim to content</Button>
+            <Button size="sm" variant="primary" onClick={apply}>Apply</Button>
+          </>
+        )}
       </div>
   </div>;
   if (inline) return form;
   return <>
-    <IconButton ref={pop.ref} icon={Crop} label={`Canvas size · ${doc.width} × ${doc.height}`} size="sm" active={pop.open} onClick={open} />
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={250} label="Canvas size">
+    <IconButton ref={pop.ref} icon={Frame} label={`Canvas size · ${doc.width} × ${doc.height}`} size="sm" active={pop.open} onClick={open} />
+    <Popover open={pop.open} anchor={pop.ref} onClose={() => { setTrimPreview(null); pop.close(); }} width={250} label="Canvas size">
       {form}
     </Popover>
   </>;

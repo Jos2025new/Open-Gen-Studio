@@ -24,6 +24,7 @@ import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
 import { DocumentMenu } from './DocumentMenu';
+import { GuidesMenuButton } from './GuidesCard';
 import { Stage } from './Stage';
 import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
@@ -80,7 +81,7 @@ export function DesignerWorkspace() {
   useEffect(() => {
     if (!doc || busy) return;
     const open = () => {
-      exportAnchorRef.current = document.querySelector<HTMLElement>('.topbar-more-btn');
+      exportAnchorRef.current = document.querySelector<HTMLElement>('.topbar-doc-btn') ?? document.querySelector<HTMLElement>('.topbar-more-btn');
       setExportOpen(true);
     };
     const close = (e: Event) => {
@@ -111,8 +112,8 @@ export function DesignerWorkspace() {
 
   return <div className="designer">
     <input ref={importRef} type="file" accept={IMPORT_ACCEPT} multiple hidden onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void importFiles(files); }} />
-    {/* Left (ultra-clean): Document ▾ (New, Save, Library, Page/Background, Color/Proof, Guides), Undo/Redo, silent SaveIndicator.
-        Right (output): SelectionChip + Export. Far right: right panel toggle. */}
+    {/* Left (ultra-clean): Document ▾ (New, Import, Save, Library, Export, Page/Background, Color/Proof), Undo/Redo, silent SaveIndicator.
+        Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
       <span className="topbar-slash" aria-hidden="true">/</span>
       <DocumentMenu sessionId={session.id} doc={doc} busy={busy} setBusy={setBusy} />
@@ -127,18 +128,20 @@ export function DesignerWorkspace() {
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
+      {doc && <GuidesMenuButton sessionId={session.id} doc={doc} />}
       {doc && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
-        <Popover open={exportMenu.open} anchor={exportAnchorRef} onClose={exportMenu.close} width={350} label="Export design">
-          <PopoverHeader
-            title="Export design"
-            onBack={() => {
-              exportMenu.close();
-              window.dispatchEvent(new Event('ogs:open-topbar-menu'));
-            }}
-            backSide="right"
-            backLabel="Back to Control center"
-          />
+        <Popover
+          open={exportMenu.open}
+          anchor={exportAnchorRef}
+          onClose={exportMenu.close}
+          width={350}
+          align="start"
+          edge="slide"
+          placement="bottom-start"
+          label="Export design"
+        >
+          <PopoverHeader title="Export design" />
           <ExportPanel key={doc.id} sessionId={session.id} doc={doc} />
         </Popover>
       )}

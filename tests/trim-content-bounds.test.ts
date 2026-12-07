@@ -10,7 +10,7 @@ vi.mock('../src/lib/idb', () => ({
 // A paint layer whose pixels were measured empty (null), as rasterBounds reports it.
 vi.mock('../src/engine/design/rasterBounds', async (orig) => ({ ...(await orig<object>()), rasterPaintedBox: () => null }));
 
-import { trimToContent } from '../src/engine/design/canvasSize';
+import { measureTrimBox, trimToContent } from '../src/engine/design/canvasSize';
 import { addDoc, getDoc } from '../src/engine/design/actions';
 import { createDoc, newRasterLayer, newVectorLayer } from '../src/engine/design/doc';
 import { useStore } from '../src/store/store';
@@ -42,5 +42,23 @@ describe('trim to content measures what is painted', () => {
     const { sid, id } = setup([newVectorLayer('s', [rect(0, 0, 9000, 50)])]);
     expect(trimToContent(sid, id)).toMatch(/8192/);
     expect(getDoc(sid, id)!.width).toBe(100);
+  });
+
+  it('measureTrimBox previews target size, detects already-fitted page, and rejects empty/oversized docs without mutating', () => {
+    const smaller = setup([newVectorLayer('s', [rect(10, 20, 30, 40)])]);
+    expect(measureTrimBox(getDoc(smaller.sid, smaller.id)!)).toEqual({ ok: true, x: 10, y: 20, width: 30, height: 40, changed: true });
+    expect([getDoc(smaller.sid, smaller.id)!.width, getDoc(smaller.sid, smaller.id)!.height]).toEqual([100, 100]);
+
+    const exact = setup([newVectorLayer('s', [rect(0, 0, 100, 100)])]);
+    expect(measureTrimBox(getDoc(exact.sid, exact.id)!)).toEqual({ ok: true, x: 0, y: 0, width: 100, height: 100, changed: false });
+
+    const empty = setup([]);
+    const mEmpty = measureTrimBox(getDoc(empty.sid, empty.id)!);
+    expect(mEmpty.ok).toBe(false);
+
+    const huge = setup([newVectorLayer('s', [rect(0, 0, 9000, 50)])]);
+    const mHuge = measureTrimBox(getDoc(huge.sid, huge.id)!);
+    expect(mHuge.ok).toBe(false);
+    if (!mHuge.ok) expect(mHuge.error).toMatch(/8192/);
   });
 });

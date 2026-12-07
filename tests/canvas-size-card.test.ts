@@ -6,7 +6,7 @@ vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: a
 import { CanvasSize } from '../src/components/designer/CanvasSize';
 import { canDragGuides } from '../src/components/designer/drawGuides';
 import { addDoc, getDoc, mutateDoc, undoDoc } from '../src/engine/design/actions';
-import { createDoc } from '../src/engine/design/doc';
+import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { FORMAT_PRESETS, presetPx } from '../src/engine/design/pageUnits';
 import { sanitizeUi } from '../src/store/persistUi';
 import { useStore } from '../src/store/store';
@@ -57,6 +57,54 @@ describe('Canvas size card', () => {
     await act(async () => root.unmount()); root = createRoot(host); await render();
     expect(input('DPI').value).toBe('300');
     expect(host.querySelector('[role="radio"][aria-checked="true"], button[aria-pressed="true"]')).toBeTruthy();
+  });
+  it('Trim to content asks for inline confirmation with target size, supports Cancel, and toasts on confirm', async () => {
+    const rect = (x: number, y: number, w: number, h: number) => ({ type: 'rect' as const, x, y, w, h, fill: '#fff', stroke: null, strokeWidth: 0, radius: 0, join: 'round' as const });
+    mutateDoc(sid, id, (d) => ({ ...d, layers: [newVectorLayer('box', [rect(10, 20, 30, 40)])] }));
+    useStore.setState((s) => ({ ui: { ...s.ui, toasts: [] } }));
+    await render();
+
+    await press('Trim to content');
+    expect(host.textContent).toContain('Trim to 30×40 px?');
+    expect([getDoc(sid, id)!.width, getDoc(sid, id)!.height]).toEqual([200, 100]);
+
+    await press('Cancel');
+    expect(host.textContent).not.toContain('Trim to 30×40 px?');
+    expect([getDoc(sid, id)!.width, getDoc(sid, id)!.height]).toEqual([200, 100]);
+
+    await press('Trim to content');
+    await press('Trim');
+    expect([getDoc(sid, id)!.width, getDoc(sid, id)!.height]).toEqual([30, 40]);
+    expect(useStore.getState().ui.toasts.at(-1)?.text).toMatch(/Trimmed to 30×40 px.*Ctrl\+Z/i);
+
+    undoDoc(sid, id);
+    const restored = getDoc(sid, id)!;
+    expect([restored.width, restored.height]).toEqual([200, 100]);
+    expect(restored.layers).toHaveLength(1);
+    expect(restored.layers[0]).toMatchObject({ name: 'box', type: 'vector' });
+    const shape = restored.layers[0].type === 'vector' ? restored.layers[0].shapes[0] : null;
+    expect(shape).toMatchObject({ type: 'rect', x: 10, y: 20, w: 30, h: 40 });
+  });
+  it('Trim to content notifies when already fitted or empty without showing confirmation', async () => {
+    const rect = (x: number, y: number, w: number, h: number) => ({ type: 'rect' as const, x, y, w, h, fill: '#fff', stroke: null, strokeWidth: 0, radius: 0, join: 'round' as const });
+    // Empty doc
+    useStore.setState((s) => ({ ui: { ...s.ui, toasts: [] } }));
+    await press('Trim to content');
+    expect(host.querySelector('.canvas-size-trim-confirm')).toBeNull();
+    expect(useStore.getState().ui.toasts.at(-1)).toMatchObject({ level: 'error', text: expect.stringMatching(/Nothing is drawn/i) });
+
+    // Already exact size (200x100)
+    mutateDoc(sid, id, (d) => ({ ...d, layers: [newVectorLayer('full', [rect(0, 0, 200, 100)])] }));
+    useStore.setState((s) => ({ ui: { ...s.ui, toasts: [] } }));
+    await render();
+    await press('Trim to content');
+    expect(host.querySelector('.canvas-size-trim-confirm')).toBeNull();
+    expect(useStore.getState().ui.toasts.at(-1)).toMatchObject({ level: 'info', text: expect.stringMatching(/already fits/i) });
+  });
+  it('standalone CanvasSize button uses Frame icon instead of Crop', async () => {
+    await act(async () => root.render(createElement(CanvasSize, { sessionId: sid, doc: getDoc(sid, id)!, inline: false })));
+    expect(host.querySelector('.lucide-frame')).not.toBeNull();
+    expect(host.querySelector('.lucide-crop')).toBeNull();
   });
 });
 

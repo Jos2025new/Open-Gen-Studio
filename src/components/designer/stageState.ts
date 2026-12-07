@@ -32,6 +32,16 @@ import { useBezierSession } from './tools/bezierSession';
 
 export type StageProps = { sessionId: string; doc: DesignDoc; selectedCurve: CurveSelection; setSelectedCurve: (value: CurveSelection) => void; board?: { scope: RefObject<HTMLElement | null>; bottom: number } };
 
+function sameView(a: View | null | undefined, b: View | null | undefined): boolean {
+  return !!a && !!b
+    && a.zoom === b.zoom
+    && a.x === b.x
+    && a.y === b.y
+    && (a.rotate ?? 0) === (b.rotate ?? 0)
+    && Boolean(a.flipX) === Boolean(b.flipX)
+    && Boolean(a.flipY) === Boolean(b.flipY);
+}
+
 export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve, board }: StageProps, tool: DesignTool, objectEditing: boolean) {
   const insideRef = useBoardFocus(board?.scope);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -150,9 +160,21 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     return () => ro.disconnect();
   }, []);
 
-  const fit = useCallback(() => setView((untouched.current = fitView(size, doc, board))), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fitKeepCamera = useCallback(() => setView((v) => ({ ...v, ...fitView(size, doc, board, v) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fitWidth = useCallback(() => setView((v) => ({ ...v, ...fitWidthView(size, doc, board, v) })), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fittedView = useRef<{ mode: 'page' | 'width'; view: View; pending?: boolean } | null>(null);
+  const fit = useCallback(() => {
+    setView((untouched.current = fitView(size, doc, board)));
+    fittedView.current = { mode: 'page', view: untouched.current, pending: true };
+  }, [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitKeepCamera = useCallback(() => setView((v) => {
+    const next = { ...v, ...fitView(size, doc, board, v) };
+    fittedView.current = { mode: 'page', view: next, pending: true };
+    return next;
+  }), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitWidth = useCallback(() => setView((v) => {
+    const next = { ...v, ...fitWidthView(size, doc, board, v) };
+    fittedView.current = { mode: 'width', view: next, pending: true };
+    return next;
+  }), [size, doc.width, doc.height, board?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const untouched = useRef<View | null>(null);
   useKeepCenter(size, setView);
@@ -183,8 +205,25 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     window.dispatchEvent(new CustomEvent('ogs:designer-view', { detail: view.zoom }));
   }, [view.zoom]);
 
+  useLayoutEffect(() => {
+    if (board) return;
+    const onLayout = () => {
+      const activeFit = fittedView.current;
+      if (!activeFit) return;
+      if (activeFit.mode === 'width') { fitWidth(); return; }
+      if (sameView(activeFit.view, untouched.current)) fit();
+      else fitKeepCamera();
+    };
+    window.addEventListener('ogs:designer-layout', onLayout);
+    return () => window.removeEventListener('ogs:designer-layout', onLayout);
+  }, [board, fit, fitKeepCamera, fitWidth]);
+
   useEffect(() => {
-    publishStageView({ docId: doc.id, view, size });
+    const matched = sameView(fittedView.current?.view, view);
+    const fitMode = matched ? fittedView.current?.mode : undefined;
+    if (matched && fittedView.current) fittedView.current.pending = false;
+    else if (!fittedView.current?.pending) fittedView.current = null;
+    publishStageView({ docId: doc.id, view, size, fitMode });
   }, [doc.id, view, size]);
 
   useEffect(() => subscribeStageCommands((cmd) => {

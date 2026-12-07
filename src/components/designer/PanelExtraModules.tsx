@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Crop, Sparkles } from '../ui/icons';
 import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
@@ -9,6 +9,7 @@ import { setUi, useStore } from '../../store/store';
 import { Button, MenuItem } from '../ui/primitives';
 import { OpForm } from '../assets/OpForm';
 import { CanvasSize } from './CanvasSize';
+import { GuidesCard, consumePendingGuidesFocus } from './GuidesCard';
 import { LayerGeometry } from './LayerGeometry';
 import { FxCatalogList, FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
@@ -60,6 +61,24 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
   const layer = activeLayer(doc);
   const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
   const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({ relativeTo: null, alignAsGroup: false });
+  const guidesRef = useRef<HTMLDetailsElement>(null);
+  const [guidesOpen, setGuidesOpen] = useState(true);
+  const guideCount = (doc.guides?.x.length ?? 0) + (doc.guides?.y.length ?? 0);
+
+  useEffect(() => {
+    const focusGuides = () => {
+      setGuidesOpen(true);
+      requestAnimationFrame(() => guidesRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    };
+    if (consumePendingGuidesFocus()) focusGuides();
+    const onFocus = () => {
+      consumePendingGuidesFocus();
+      focusGuides();
+    };
+    window.addEventListener('ogs:designer-focus-guides', onFocus);
+    return () => window.removeEventListener('ogs:designer-focus-guides', onFocus);
+  }, []);
+
   return (
     <div className="panel-extra-stack">
       <details className="layer-details" open>
@@ -92,6 +111,18 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
             <span className="muted num" aria-hidden="true" style={{ fontSize: 'var(--fs-xs)' }}>C</span>
           </div>
           <CanvasSize sessionId={sessionId} doc={doc} inline />
+        </div>
+      </details>
+      <details
+        ref={guidesRef}
+        className="layer-details"
+        data-section="guides"
+        open={guidesOpen}
+        onToggle={(e) => setGuidesOpen(e.currentTarget.open)}
+      >
+        <summary>Guides &amp; rulers{guideCount > 0 ? ` · ${guideCount}` : ''}</summary>
+        <div className="panel-extra-pad">
+          <GuidesCard sessionId={sessionId} doc={doc} />
         </div>
       </details>
     </div>

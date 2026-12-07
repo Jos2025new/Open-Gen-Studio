@@ -159,22 +159,44 @@ describe('ContextualActionStrip', () => {
 });
 
 describe('Designer cleanup (DocumentMenu Export & ToolHelp default)', () => {
-  it('DocumentMenu includes Export… and dispatches ogs:designer-export', async () => {
-    let fired = 0;
-    const onExport = () => { fired += 1; };
+  it('DocumentMenu includes Import, Export, Document setup (Page + Color), and excludes Guides & rulers', async () => {
+    const sources: Array<unknown> = [];
+    let uploads = 0;
+    const onExport = (e: Event) => { sources.push((e as CustomEvent).detail); };
+    const onUpload = () => { uploads += 1; };
     window.addEventListener('ogs:designer-export', onExport);
+    window.addEventListener('ogs:upload', onUpload);
     try {
       await act(async () => {
         root.render(createElement(DocumentMenu, { sessionId: sid, doc: getDoc(sid, docId), busy: false, setBusy: () => undefined }));
       });
       await act(async () => host.querySelector<HTMLButtonElement>('.topbar-doc-btn')!.click());
+      const menu = document.querySelector<HTMLElement>('.topbar-touch-menu')!;
+      expect(menu.querySelector('.pc-menu-label')?.textContent).toBe('Document setup');
+
+      const menuItems = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+      const labels = menuItems.map((b) => b.textContent ?? '');
+      expect(labels.some((t) => t.includes('Import image / SVG…'))).toBe(true);
+      expect(labels.some((t) => t.includes('Guides & rulers'))).toBe(false);
+
+      const pageItem = menuItems.find((b) => b.textContent?.includes('Page & background'))!;
+      expect(pageItem).toBeTruthy();
+      expect(pageItem.querySelector('.lucide-frame')).not.toBeNull();
+      expect(pageItem.querySelector('.lucide-crop')).toBeNull();
+      expect(menuItems.some((b) => b.textContent?.includes('Color & Soft-Proof'))).toBe(true);
+
+      await act(async () => document.querySelector<HTMLButtonElement>('.designer-doc-import')!.click());
+      expect(uploads).toBe(1);
+
+      await act(async () => host.querySelector<HTMLButtonElement>('.topbar-doc-btn')!.click());
       const exportItem = document.querySelector<HTMLButtonElement>('.designer-doc-export')!;
       expect(exportItem).toBeTruthy();
       expect(exportItem.textContent).toContain('Export');
       await act(async () => exportItem.click());
-      expect(fired).toBe(1);
+      expect(sources).toEqual([{ source: 'document' }]);
     } finally {
       window.removeEventListener('ogs:designer-export', onExport);
+      window.removeEventListener('ogs:upload', onUpload);
     }
   });
 

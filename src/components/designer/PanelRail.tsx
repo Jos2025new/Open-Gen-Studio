@@ -4,6 +4,7 @@ import {
   Crop,
   Eye,
   Layers as LayersIcon,
+  Maximize,
   MoreHorizontal,
   Palette,
   PanelRight,
@@ -22,6 +23,8 @@ import { Popover, usePopover } from '../ui/Popover';
 import { ViewToggles } from './ToolHelp';
 import { RasterLimitApproval } from './RasterLimitControls';
 import { MODULE_BY_ID, type PanelLayout, type PanelModuleId } from './panelModules';
+import { cycleDesignerToolbarPlace, toolbarPlaceLabel, useDesignerToolbarPlace } from './ToolPalette';
+import { cycleZoomControlPlace, useZoomControlPlace, zoomPlaceLabel } from './ZoomPill';
 
 /** Standard navigation compass (brújula) matching Lucide's 24×24 stroke aesthetic. */
 function CompassIcon({ size = 15 }: { size?: number }) {
@@ -83,6 +86,8 @@ export function PanelRail({
 }) {
   const morePop = usePopover();
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const toolbarPlace = useDesignerToolbarPlace();
+  const zoomPlace = useZoomControlPlace();
   const groupRef = useRef<HTMLDivElement>(null);
   const suppressClick = useRef(false);
   const dragCleanup = useRef<(() => void) | null>(null);
@@ -214,14 +219,23 @@ export function PanelRail({
           ref={morePop.ref}
           icon={MoreHorizontal}
           className="panel-rail-more"
-          label="Panel settings & layout"
+          label="Workspace & layout"
           size="sm"
           aria-haspopup="menu"
           aria-expanded={morePop.open}
-          data-tip="Rail settings, hover preview & layout"
+          data-tip="Canvas controls & panel layout"
           onClick={morePop.toggle}
         />
-        <Popover open={morePop.open} anchor={morePop.ref} onClose={() => { setConfirmRestore(false); morePop.close(); }} placement="top-start" width={250} label="Panel settings & layout">
+        <Popover
+          open={morePop.open}
+          anchor={morePop.ref}
+          onClose={() => { setConfirmRestore(false); morePop.close(); }}
+          placement="top-start"
+          align={layout.panelSide === 'left' ? 'start' : 'end'}
+          edge="slide"
+          width={268}
+          label="Workspace & layout"
+        >
           <div className="menu" role="menu">
             {confirmRestore ? (
               <MenuConfirm
@@ -232,6 +246,21 @@ export function PanelRail({
               />
             ) : (
               <>
+                <div className="pc-menu-label" role="presentation">Canvas</div>
+                <MenuItem
+                  icon={Wrench}
+                  label="Toolbar position"
+                  right={<span className="kbd">{toolbarPlaceLabel(toolbarPlace)}</span>}
+                  onClick={() => { cycleDesignerToolbarPlace(); }}
+                />
+                <MenuItem
+                  icon={Maximize}
+                  label="Zoom control"
+                  right={<span className="kbd">{zoomPlaceLabel(zoomPlace)}</span>}
+                  onClick={() => { cycleZoomControlPlace(); }}
+                />
+                <hr className="pc-menu-sep" />
+                <div className="pc-menu-label" role="presentation">Panel</div>
                 {onToggleHoverPeek && (
                   <MenuItem
                     icon={Eye}

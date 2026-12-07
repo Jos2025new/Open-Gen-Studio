@@ -44,11 +44,11 @@ export interface PanelModuleMeta {
 }
 
 export const PANEL_MODULES: readonly PanelModuleMeta[] = [
-  { id: 'navigator', label: 'Navigator', shortLabel: 'Nav', tip: 'Navigator · preview, zoom, flip & rotate view', group: 1, defaultHeight: 200, defaultFloating: { w: 260, h: 250 } },
+  { id: 'navigator', label: 'Navigator', shortLabel: 'Nav', tip: 'Navigator · preview, zoom, flip & rotate view', group: 1, defaultHeight: 228, defaultFloating: { w: 260, h: 276 } },
   { id: 'layers', label: 'Layers', shortLabel: 'Layers', tip: 'Layers · stack, blend, opacity & groups', group: 1, defaultHeight: 240, defaultFloating: { w: 280, h: 340 } },
   { id: 'tool', label: 'Tool', shortLabel: 'Tool', tip: 'Tool settings · active tool options & align', group: 1, defaultHeight: 220, defaultFloating: { w: 280, h: 320 } },
   { id: 'color', label: 'Color', shortLabel: 'Color', tip: 'Color · wheel, channels, Lab & CMYK', group: 2, defaultHeight: 280, defaultFloating: { w: 280, h: 340 } },
-  { id: 'transform', label: 'Transform & Page', shortLabel: 'Crop', tip: 'Transform & Page · layer geometry, page size & trim', group: 2, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
+  { id: 'transform', label: 'Transform & Page', shortLabel: 'Crop', tip: 'Transform & Page · layer geometry, page size, trim & guides', group: 2, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
   { id: 'ai', label: 'AI Operations', shortLabel: 'AI', tip: 'AI Operations · relight, upscale, remove background…', group: 3, defaultHeight: 260, defaultFloating: { w: 300, h: 360 } },
   { id: 'fx', label: 'Effects (FX)', shortLabel: 'FX', tip: 'Effects & filters · non-destructive FX layers', group: 3, defaultHeight: 260, defaultFloating: { w: 290, h: 340 } },
   { id: 'props', label: 'Properties', shortLabel: 'Props', tip: 'Layer properties · adjustments, RAW/EXR, text & vector', group: 3, defaultHeight: 240, defaultFloating: { w: 290, h: 360 } },

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, createElement } from 'react';
+import { act, createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 vi.mock('../src/lib/idb', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/idb')>();
@@ -13,13 +13,17 @@ vi.mock('../src/lib/idb', async (importOriginal) => {
 import { fitView, fitWidthView } from '../src/components/designer/fitView';
 import { DocBackgroundChoice } from '../src/components/designer/DocBackgroundChoice';
 import { CanvasSize } from '../src/components/designer/CanvasSize';
+import { LayersPanel } from '../src/components/designer/LayersPanel';
 import { FxModule } from '../src/components/designer/PanelExtraModules';
 import { DockedModuleCard, FloatingModuleDialog } from '../src/components/designer/PanelModuleCard';
-import { ZoomPill } from '../src/components/designer/ZoomPill';
+import { Stage } from '../src/components/designer/Stage';
+import { DEFAULT_PANEL_LAYOUT, type PanelLayout } from '../src/components/designer/panelModules';
+import { PANEL_LAYOUT_SYNC_EVENT } from '../src/components/designer/ThumbQuickRail';
+import { ZoomPill, setZoomControlPlace } from '../src/components/designer/ZoomPill';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
 import { DesignerCorner, setDesignerChatDraft, useCorner } from '../src/components/node/NodeSide';
 import { createDoc, NEW_DOC_BACKGROUND_PREF } from '../src/engine/design/doc';
-import { publishStageView, subscribeStageCommands } from '../src/components/designer/stageViewBus';
+import { dispatchStageCommand, getStageViewSnapshot, publishStageView, subscribeStageCommands } from '../src/components/designer/stageViewBus';
 import { sendAgentMessage } from '../src/engine/agent/conversation';
 import { useStore } from '../src/store/store';
 
@@ -161,6 +165,61 @@ describe('Designer audit fixes (#1-#11 + walkthrough)', () => {
     }
   });
 
+  it('A1: ZoomPill invalidates fit on pan, avoids premature fitWidth active race, and syncs on published fitMode', async () => {
+    const docId = 'doc_zoom_pan_sync';
+    const commands: Array<{ kind: string }> = [];
+    const offCmd = subscribeStageCommands((cmd) => commands.push(cmd));
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const findItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.zoom-pill-item')].find((b) => b.textContent?.includes(label));
+
+    try {
+      publishStageView({ docId, view: { zoom: 0.5, x: 24, y: 100 }, size: { w: 1200, h: 700 }, fitMode: 'page' });
+      await act(async () => root.render(createElement(ZoomPill, { docId, variant: 'topbar' })));
+
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit page')?.classList.contains('is-active')).toBe(true);
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+
+      // Panning without changing zoom clears Fit page active state.
+      await act(async () => {
+        publishStageView({ docId, view: { zoom: 0.5, x: 48, y: 100 }, size: { w: 1200, h: 700 } });
+      });
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit page')?.classList.contains('is-active')).toBe(false);
+
+      // Clicking Fit width dispatches fitWidth but does NOT mark Fit width active until stage publishes the updated snapshot.
+      await act(async () => { findItem('Fit width')?.click(); });
+      expect(commands.at(-1)).toEqual({ kind: 'fitWidth' });
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit width')?.classList.contains('is-active')).toBe(false);
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+
+      await act(async () => {
+        publishStageView({ docId, view: { zoom: 0.72, x: 24, y: 80 }, size: { w: 1200, h: 700 }, fitMode: 'width' });
+      });
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit width')?.classList.contains('is-active')).toBe(true);
+
+      // Manual preset clears fit, and external fitMode: 'page' (Ctrl+0 / Navigator) restores it.
+      await act(async () => { findItem('200%')?.click(); });
+      await act(async () => {
+        publishStageView({ docId, view: { zoom: 2, x: -500, y: -200 }, size: { w: 1200, h: 700 } });
+      });
+      await act(async () => {
+        publishStageView({ docId, view: { zoom: 0.5, x: 24, y: 100 }, size: { w: 1200, h: 700 }, fitMode: 'page' });
+      });
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit page')?.classList.contains('is-active')).toBe(true);
+      expect(findItem('Fit width')?.classList.contains('is-active')).toBe(false);
+    } finally {
+      offCmd();
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+
   it('#8: NavigatorModule reflects hidden rulers when view is rotated and only toggles guides', async () => {
     const doc = createDoc('Rot', 200, 200);
     useStore.setState((s) => ({ ui: { ...s.ui, rulers: false, showGuides: false } }));
@@ -293,6 +352,115 @@ describe('Designer audit fixes (#1-#11 + walkthrough)', () => {
     } finally {
       await act(async () => root.unmount());
       host.remove();
+    }
+  });
+
+  it('A1 regression: StrictMode keeps fitMode on fitWidth/fit, layout panelSide refits active fit, and unmounted hidden ZoomPill stays cleared at 200%', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const doc = createDoc('StrictLayout', 1920, 1080);
+    useStore.setState((s) => ({
+      sessions: { ...s.sessions, [sid]: { ...s.sessions[sid], docs: [doc], activeDocId: doc.id } },
+    }));
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    const origClientW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const origClientH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1440 });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 900 });
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const findItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.zoom-pill-item')].find((b) => b.textContent?.includes(label));
+
+    try {
+      await act(async () => root.render(createElement(
+        StrictMode,
+        null,
+        createElement(Stage, { sessionId: sid, doc, selectedCurve: null, setSelectedCurve: () => undefined }),
+        createElement(LayersPanel, { sessionId: sid, doc, selectedCurve: null }),
+        createElement(ZoomPill, { docId: doc.id, variant: 'topbar' }),
+      )));
+
+      expect(getStageViewSnapshot().fitMode).toBe('page');
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit page')?.getAttribute('aria-checked')).toBe('true');
+
+      // Fit width under StrictMode keeps fitMode === 'width' and clears right panel (320px).
+      await act(async () => { findItem('Fit width')?.click(); });
+      expect(getStageViewSnapshot().fitMode).toBe('width');
+      expect(getStageViewSnapshot().view.x).toBeCloseTo(24);
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit width')?.getAttribute('aria-checked')).toBe('true');
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+
+      // Moving panel to left side refits active Fit width so the canvas shifts past the 320px left panel.
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: { ...DEFAULT_PANEL_LAYOUT, panelSide: 'left' } }));
+      });
+      expect(document.documentElement.dataset.panelSide).toBe('left');
+      expect(getStageViewSnapshot().fitMode).toBe('width');
+      expect(getStageViewSnapshot().view.x).toBeCloseTo(356);
+      await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      expect(findItem('Fit width')?.getAttribute('aria-checked')).toBe('true');
+
+      // Manual zoom (200%) clears fit, and subsequent panel moves keep the user's custom view.
+      await act(async () => { findItem('200%')?.click(); });
+      expect(getStageViewSnapshot().fitMode).toBeUndefined();
+      const manualX = getStageViewSnapshot().view.x;
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: { ...DEFAULT_PANEL_LAYOUT, panelSide: 'right' } }));
+      });
+      expect(getStageViewSnapshot().view.zoom).toBeCloseTo(2);
+      expect(getStageViewSnapshot().view.x).toBeCloseTo(manualX);
+
+      // Camera rotation (90deg) and flips clear both Stage fitMode and ZoomPill aria-checked on horizontal canvas.
+      for (const patch of [{ rotate: 90 }, { flipX: true }, { flipY: true }]) {
+        await act(async () => { dispatchStageCommand({ kind: 'resetCamera' }); });
+        await act(async () => { dispatchStageCommand({ kind: 'fit' }); });
+        expect(getStageViewSnapshot().fitMode).toBe('page');
+        await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+        expect(findItem('Fit page')?.getAttribute('aria-checked')).toBe('true');
+        await act(async () => { dispatchStageCommand({ kind: 'camera', patch }); });
+        expect(getStageViewSnapshot().fitMode).toBeUndefined();
+        expect(findItem('Fit page')?.getAttribute('aria-checked')).toBe('false');
+        await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+        await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+        expect(findItem('Fit page')?.getAttribute('aria-checked')).toBe('false');
+        await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      }
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      if (origClientW) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientW);
+      else delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+      if (origClientH) Object.defineProperty(HTMLElement.prototype, 'clientHeight', origClientH);
+      else delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });
+    }
+
+    // Starting with ZoomPill hidden, zooming to 200%, then revealing ZoomPill never marks Fit page active.
+    const hiddenDocId = 'doc_zoom_hidden_start';
+    const host2 = document.createElement('div');
+    document.body.append(host2);
+    const root2 = createRoot(host2);
+    try {
+      setZoomControlPlace('hidden');
+      publishStageView({ docId: hiddenDocId, view: { zoom: 0.5, x: 24, y: 100 }, size: { w: 1200, h: 700 }, fitMode: 'page' });
+      publishStageView({ docId: hiddenDocId, view: { zoom: 2, x: -500, y: -200 }, size: { w: 1200, h: 700 } });
+      setZoomControlPlace('topbar');
+      await act(async () => root2.render(createElement(ZoomPill, { docId: hiddenDocId, variant: 'topbar' })));
+      await act(async () => { host2.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
+      const items = [...document.querySelectorAll<HTMLButtonElement>('.zoom-pill-item')];
+      expect(items.find((b) => b.textContent?.includes('Fit page'))?.getAttribute('aria-checked')).toBe('false');
+      expect(items.find((b) => b.textContent?.includes('200%'))?.getAttribute('aria-checked')).toBe('true');
+    } finally {
+      setZoomControlPlace('topbar');
+      await act(async () => root2.unmount());
+      host2.remove();
     }
   });
 });

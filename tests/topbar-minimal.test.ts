@@ -33,6 +33,8 @@ import { DocumentMenu } from '../src/components/designer/DocumentMenu';
 import { DesignerWorkspace } from '../src/components/designer/DesignerWorkspace';
 import { saveStatus } from '../src/store/saveStatus';
 import { setUi, useStore } from '../src/store/store';
+import { addDoc } from '../src/engine/design/actions';
+import { createDoc } from '../src/engine/design/doc';
 import { setProofView } from '../src/engine/color/proofStore';
 import type { DesignDoc } from '../src/engine/types';
 
@@ -104,38 +106,49 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
     expect(pill.getAttribute('aria-label')).toContain('Proof + Gamut');
   });
 
-  it('TopBar keeps only [⋮] on the right (plus panel end slot) and opens Connected, Session spending, and Generations cleanly', () => {
-    setUi({ home: false, workspace: 'designer', settingsOpen: false });
-    const host = mount(createElement(TopBar, { slotRef: () => undefined }));
+  it('TopBar keeps only [⋮] on the right with Status/This session groups (no Designer items) and opens Connected, Session spending, and Generations cleanly', () => {
+    const sid = useStore.getState().activeSessionId;
+    const prevSession = useStore.getState().sessions[sid];
+    addDoc(sid, createDoc('HubClean', 400, 300));
+    try {
+      setUi({ home: false, workspace: 'designer', settingsOpen: false });
+      const host = mount(createElement(TopBar, { slotRef: () => undefined }));
 
-    const menuBtn = host.querySelector('.topbar-more-btn') as HTMLButtonElement;
-    expect(menuBtn).not.toBeNull();
+      const menuBtn = host.querySelector('.topbar-more-btn') as HTMLButtonElement;
+      expect(menuBtn).not.toBeNull();
 
-    act(() => menuBtn.click());
-    const items = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')];
-    expect(items.map((b) => b.textContent)).not.toContain('Save to Library');
-    expect(items.map((b) => b.textContent)).not.toContain('Settings');
+      act(() => menuBtn.click());
+      const sectionLabels = [...document.querySelectorAll('.topbar-touch-menu .pc-menu-label')].map((el) => el.textContent);
+      expect(sectionLabels).toEqual(['Status', 'This session']);
+      const items = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')];
+      const texts = items.map((b) => b.textContent ?? '');
+      expect(texts).not.toContain('Save to Library');
+      expect(texts).not.toContain('Settings');
+      expect(texts.some((t) => /Export…|Toolbar position|Zoom control/.test(t))).toBe(false);
 
-    const connItem = items.find((b) => /Connected|Local|Offline/.test(b.textContent ?? '')) as HTMLButtonElement;
-    act(() => connItem.click());
-    expect(document.querySelector('.provider-connections')).not.toBeNull();
+      const connItem = items.find((b) => /Connected|Local|Offline/.test(b.textContent ?? '')) as HTMLButtonElement;
+      act(() => connItem.click());
+      expect(document.querySelector('.provider-connections')).not.toBeNull();
 
-    act(() => menuBtn.click());
-    act(() => menuBtn.click());
-    const spendItem = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].find((b) => b.textContent?.includes('Session info & spending')) as HTMLButtonElement;
-    act(() => spendItem.click());
-    expect(document.querySelector('.session-info-pop')).not.toBeNull();
+      act(() => menuBtn.click());
+      act(() => menuBtn.click());
+      const spendItem = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].find((b) => b.textContent?.includes('Session info & spending')) as HTMLButtonElement;
+      act(() => spendItem.click());
+      expect(document.querySelector('.session-info-pop')).not.toBeNull();
 
-    act(() => menuBtn.click());
-    act(() => menuBtn.click());
-    const genItem = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].find((b) => b.textContent?.includes('Generations')) as HTMLButtonElement;
-    act(() => genItem.click());
-    expect(document.querySelector('.generations-panel')).not.toBeNull();
-    expect(document.querySelector('.generations-popover .popover-header')).toBeNull();
+      act(() => menuBtn.click());
+      act(() => menuBtn.click());
+      const genItem = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].find((b) => b.textContent?.includes('Generations')) as HTMLButtonElement;
+      act(() => genItem.click());
+      expect(document.querySelector('.generations-panel')).not.toBeNull();
+      expect(document.querySelector('.generations-popover .popover-header')).toBeNull();
+    } finally {
+      useStore.setState((s) => ({ sessions: { ...s.sessions, [sid]: prevSession } }));
+    }
   });
 
   it('P1 regression: Document -> New document -> Display P3 + 16-bit preserves both profile and 16-bit precision', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(new Uint8Array(64)));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Uint8Array(64)));
     try {
       const sid = useStore.getState().activeSessionId;
       const host = mount(createElement(DocumentMenu, { sessionId: sid, doc: undefined, busy: false, setBusy: () => undefined }));
@@ -153,15 +166,13 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       });
 
       const squareBtn = [...document.querySelectorAll('.popover button')].find((b) => b.textContent?.includes('Square')) as HTMLButtonElement;
-      await act(async () => {
-        squareBtn.click();
-        await new Promise((r) => setTimeout(r, 30));
-      });
-
-      const docs = useStore.getState().sessions[sid].docs;
-      const created = docs[docs.length - 1];
-      expect(created.color?.workingProfile).toBe('builtin:display-p3');
-      expect(created.color?.precision).toBe('16-bit');
+      act(() => { squareBtn.click(); });
+      await vi.waitFor(() => {
+        const docs = useStore.getState().sessions[sid].docs;
+        const created = docs[docs.length - 1];
+        expect(created?.color?.workingProfile).toBe('builtin:display-p3');
+        expect(created?.color?.precision).toBe('16-bit');
+      }, { timeout: 2000 });
     } finally {
       fetchSpy.mockRestore();
     }
@@ -182,5 +193,94 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
     mount(createElement(DesignerWorkspace));
     expect(startSlot.querySelector('.save-indicator')?.textContent).toContain('Save error');
     startSlot.remove();
+  });
+
+  it('B4a: Export popover anchors solely to Document button from Document menu and shortcut, returns focus on Escape, and closes when opening Control center', () => {
+    const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const sid = useStore.getState().activeSessionId;
+    const prevSession = useStore.getState().sessions[sid];
+    const doc = createDoc('AnchorTest', 400, 300);
+    try {
+      addDoc(sid, doc);
+      setUi({ home: false, workspace: 'designer', settingsOpen: false });
+      const host = mount(createElement('div', null, createElement(TopBar, { slotRef: () => undefined }), createElement(DesignerWorkspace)));
+      const docBtn = host.querySelector('.topbar-doc-btn')!;
+      const moreBtn = host.querySelector('.topbar-more-btn')!;
+      expect(docBtn).not.toBeNull();
+      expect(moreBtn).not.toBeNull();
+
+      // Opening via Document menu anchors to .topbar-doc-btn without Back to Control center and focuses inside Export design.
+      act(() => { (docBtn as HTMLButtonElement).click(); });
+      act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
+      const exportPop = document.querySelector('[aria-label="Export design"]')!;
+      expect(exportPop).not.toBeNull();
+      expect(docBtn.hasAttribute('data-popover-open')).toBe(true);
+      expect(moreBtn.hasAttribute('data-popover-open')).toBe(false);
+      expect(document.querySelector('[aria-label="Back to Control center"]')).toBeNull();
+      expect(exportPop.contains(document.activeElement)).toBe(true);
+
+      // Escape closes Export and restores focus to Document button.
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+      expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
+      expect(document.activeElement).toBe(docBtn);
+
+      // Shortcut event (Ctrl+Shift+E) also anchors to .topbar-doc-btn without Back to Control center.
+      act(() => { window.dispatchEvent(new Event('ogs:designer-export')); });
+      expect(docBtn.hasAttribute('data-popover-open')).toBe(true);
+      expect(moreBtn.hasAttribute('data-popover-open')).toBe(false);
+      expect(document.querySelector('[aria-label="Export design"]')).not.toBeNull();
+      expect(document.querySelector('[aria-label="Back to Control center"]')).toBeNull();
+
+      // Clicking Control center ([☰•]) while Export is open closes Export and opens Control center cleanly.
+      act(() => { (moreBtn as HTMLButtonElement).click(); });
+      expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Control center"]')).not.toBeNull();
+
+      // Clicking Document while Export (anchored to Document) is open closes Export without opening Document menu on top.
+      act(() => { (moreBtn as HTMLButtonElement).click(); });
+      act(() => { (docBtn as HTMLButtonElement).click(); });
+      act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
+      expect(document.querySelector('[aria-label="Export design"]')).not.toBeNull();
+      act(() => { (docBtn as HTMLButtonElement).click(); });
+      expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Document menu"]')).toBeNull();
+    } finally {
+      getCtxSpy.mockRestore();
+      delete document.documentElement.dataset.panelSide;
+      useStore.setState((s) => ({ sessions: { ...s.sessions, [sid]: prevSession } }));
+    }
+  });
+
+  it('A4 regression: Export popover opened from Document menu slides within narrow mobile viewport instead of shrinking below 350px', () => {
+    const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const sid = useStore.getState().activeSessionId;
+    const prevSession = useStore.getState().sessions[sid];
+    const doc = createDoc('MobileExport', 400, 300);
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 });
+    try {
+      addDoc(sid, doc);
+      setUi({ home: false, workspace: 'designer', settingsOpen: false });
+      const host = mount(createElement('div', null, createElement(TopBar, { slotRef: () => undefined }), createElement(DesignerWorkspace)));
+      const docBtn = host.querySelector('.topbar-doc-btn') as HTMLButtonElement;
+      docBtn.getBoundingClientRect = () => ({ left: 140, right: 226, top: 6, bottom: 34, width: 86, height: 28, x: 140, y: 6, toJSON: () => ({}) } as DOMRect);
+
+      act(() => { docBtn.click(); });
+      act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
+      const pop = document.querySelector<HTMLElement>('[aria-label="Export design"]')!;
+      expect(pop).not.toBeNull();
+      expect(pop.style.width).toBe('350px');
+      expect(parseFloat(pop.style.left) + 350).toBeLessThanOrEqual(375 - 8);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });
+      getCtxSpy.mockRestore();
+      delete document.documentElement.dataset.panelSide;
+      useStore.setState((s) => ({ sessions: { ...s.sessions, [sid]: prevSession } }));
+    }
   });
 });

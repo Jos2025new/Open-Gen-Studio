@@ -26,6 +26,7 @@
 .pc-menu-item.is-on { color: var(--text); background: var(--surface-2); }
 .pc-menu-item .pc-count { margin-left: auto; color: var(--text-3); font-size: var(--fs-xs); }
 .pc-menu-sep { width: calc(100% - 0.75rem); margin: 0.25rem 0.375rem; border: 0; border-top: 1px solid var(--border); }
+.pc-menu-label { padding: 0.375rem 0.625rem 0.1875rem; font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); letter-spacing: 0.02em; user-select: none; }
 
 /* Image-first card: the media fills it; controls and details show on hover, focus or first tap. */
 .pc-card, .pc-inked {

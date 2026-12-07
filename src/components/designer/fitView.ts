@@ -45,42 +45,46 @@ function rotatedOrigin(
   return { x: cx - (doc.width * zoom) / 2, y: cy - (doc.height * zoom) / 2 };
 }
 
-/**
- * Fit canvas: centered in the window, on one line with the prompt box (tool-dock.css). The pinned right panel floats, so
- * the margin it needs is left on both sides: the canvas never sits under it and pinning does not move the center.
- * Studio's embedded Designer (`board`) reserves its own bottom and has no such panel.
- */
-export function fitView(size: { w: number; h: number }, doc: { width: number; height: number }, board?: { bottom: number }, camera: FitCamera = 0) {
+function stageMetrics(size: { w: number; h: number }, board: { bottom: number } | undefined, preferSingleSide: boolean) {
   // Thin margin, as Photoshop or Krita; the bottom clears the bar and the sides the toolbox and the panel's tabs (a phone stacks the panel under a shorter stage).
   const pad = size.w < 500 ? 12 : 24;
   const phone = window.innerWidth <= 540;
   const bottom = board?.bottom ?? (phone ? 12 : 120);
   const panel = !board && !phone ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) || 0 : 0;
   const side = panel ? pad + panel + 12 : board || phone ? pad : Math.max(pad, 72);
-  // Keep symmetrical margins on wide desktop; on narrow/tablet viewports where 2*side collapses the stage, subtract panel once.
+  // Keep symmetrical margins on wide desktop for fitView; fitWidthView and narrow/tablet fallback subtract panel once.
   const symW = size.w - side * 2;
-  const availW = panel && symW < size.w * 0.35 ? Math.max(120, size.w - pad - side) : Math.max(120, symW);
+  const singleSide = panel > 0 && (preferSingleSide || symW < size.w * 0.35);
+  const availW = singleSide ? Math.max(120, size.w - pad - side) : Math.max(120, symW);
+  const panelSide = document.documentElement.dataset.panelSide === 'left' ? 'left' : 'right';
+  const targetCenterX = singleSide
+    ? (panelSide === 'left' ? (size.w + side - pad) / 2 : (size.w - side + pad) / 2)
+    : size.w / 2;
+  return { pad, bottom, availW, targetCenterX };
+}
+
+/**
+ * Fit canvas: centered in the window, on one line with the prompt box (tool-dock.css). The pinned right panel floats, so
+ * the margin it needs is left on both sides: the canvas never sits under it and pinning does not move the center.
+ * Studio's embedded Designer (`board`) reserves its own bottom and has no such panel.
+ */
+export function fitView(size: { w: number; h: number }, doc: { width: number; height: number }, board?: { bottom: number }, camera: FitCamera = 0) {
+  const { pad, bottom, availW, targetCenterX } = stageMetrics(size, board, false);
   const { rotate } = normalizeCamera(camera);
   const { effW, effH } = rotatedBounds(doc, rotate);
   const zoom = Math.max(0.05, Math.min(availW / effW, (size.h - pad - bottom) / effH, 4));
   const ty = Math.max(pad / 2 + (effH * zoom) / 2, (size.h - bottom) / 2);
-  return { zoom, ...rotatedOrigin(size, doc, zoom, size.w / 2, ty, camera) };
+  return { zoom, ...rotatedOrigin(size, doc, zoom, targetCenterX, ty, camera) };
 }
 
 /** Fit document width inside the available stage width, aligned cleanly at the top when taller than the viewport. */
 export function fitWidthView(size: { w: number; h: number }, doc: { width: number; height: number }, board?: { bottom: number }, camera: FitCamera = 0) {
-  const pad = size.w < 500 ? 12 : 24;
-  const phone = window.innerWidth <= 540;
-  const bottom = board?.bottom ?? (phone ? 12 : 120);
-  const panel = !board && !phone ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) || 0 : 0;
-  const side = panel ? pad + panel + 12 : board || phone ? pad : Math.max(pad, 72);
-  const symW = size.w - side * 2;
-  const availW = panel && symW < size.w * 0.35 ? Math.max(120, size.w - pad - side) : Math.max(120, symW);
+  const { pad, bottom, availW, targetCenterX } = stageMetrics(size, board, true);
   const { rotate } = normalizeCamera(camera);
   const { effW, effH } = rotatedBounds(doc, rotate);
   const zoom = Math.max(0.05, Math.min(availW / effW, 8));
   const ty = Math.max(pad / 2 + (effH * zoom) / 2, (size.h - bottom) / 2);
-  return { zoom, ...rotatedOrigin(size, doc, zoom, size.w / 2, ty, camera) };
+  return { zoom, ...rotatedOrigin(size, doc, zoom, targetCenterX, ty, camera) };
 }
 
 /** A window that changes size keeps what the user framed around the middle of the view. */

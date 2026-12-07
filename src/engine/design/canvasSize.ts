@@ -59,17 +59,31 @@ function paintedBox(l: Layer): Box | null {
   return unionBox([b, ...shownLayer(l).shapes.map((s) => (strokeReach(s) > 0 || (s.blur ?? 0) > 0 ? blurRegion(s) : shapeBox(s)))]);
 }
 
+export type TrimMeasurement =
+  | { ok: true; x: number; y: number; width: number; height: number; changed: boolean }
+  | { ok: false; error: string };
+
+/** Measure the tight integer bounding box of all visible layers without mutating the document. */
+export function measureTrimBox(doc: DesignDoc): TrimMeasurement {
+  const box = unionBox(doc.layers.filter((l) => l.visible).map(paintedBox).filter((b): b is Box => Boolean(b)));
+  if (!box || box.w < 1 || box.h < 1) return { ok: false, error: 'Nothing is drawn to trim to.' };
+  const x = Math.floor(box.x), y = Math.floor(box.y);
+  const width = Math.ceil(box.x + box.w) - x, height = Math.ceil(box.y + box.h) - y;
+  if (width > MAX_SIDE || height > MAX_SIDE) {
+    return { ok: false, error: `The content needs ${width} × ${height} px; the page goes up to ${MAX_SIDE} px a side. Nothing changed.` };
+  }
+  const changed = !(x === 0 && y === 0 && width === doc.width && height === doc.height);
+  return { ok: true, x, y, width, height, changed };
+}
+
 /** The page shrinks (or grows) to the box of every visible layer; never cut: past MAX_SIDE it refuses. */
 export function trimToContent(sessionId: string, docId: string): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
-  const box = unionBox(doc.layers.filter((l) => l.visible).map(paintedBox).filter((b): b is Box => Boolean(b)));
-  if (!box || box.w < 1 || box.h < 1) return 'Nothing is drawn to trim to.';
-  const x = Math.floor(box.x), y = Math.floor(box.y);
-  const w = Math.ceil(box.x + box.w) - x, h = Math.ceil(box.y + box.h) - y;
-  if (w > MAX_SIDE || h > MAX_SIDE) return `The content needs ${w} × ${h} px; the page goes up to ${MAX_SIDE} px a side. Nothing changed.`;
-  if (x === 0 && y === 0 && w === doc.width && h === doc.height) return null;
-  resizeBy(sessionId, docId, w, h, -x, -y);
+  const m = measureTrimBox(doc);
+  if (!m.ok) return m.error;
+  if (!m.changed) return null;
+  resizeBy(sessionId, docId, m.width, m.height, -m.x, -m.y);
   return null;
 }
 
