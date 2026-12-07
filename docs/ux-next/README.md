@@ -8,7 +8,7 @@
 
 ---
 
-## Documentos principales (`01`–`07`)
+## Documentos principales (`01`–`09`)
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -20,6 +20,7 @@
 | 06 | [06-propuesta-modos-foto-video-audio.md](06-propuesta-modos-foto-video-audio.md) | Especificación de las Personas `Photo` (Float32, `Crop`, `1-Tap Auto-Develop`, Curva 2D + Histograma, IA en lienzo y lote), `Video` (*Shot Director* DoP + *Mix*, `First ↔ Last`, `Escenas ↔ Pistas`, `Compound Clips`) y `Audio` (`Voice · Music · SFX`, Onda WebAudio, `Beat Sync`, `-14 LUFS`, 3 carriles) + comandos `ADR 0030` y nodos `ADR 0031`. |
 | 07 | [07-auditoria-critica-y-verificacion.md](07-auditoria-critica-y-verificacion.md) | Auditoría crítica adversarial cruzada, contradicciones resueltas, verificación frente a las 6 prioridades y reglas de identidad, mapa de archivos cercanos a `30 KB`, matriz de impacto vs. esfuerzo y plan maestro en Olas `0`–`5`. |
 | 08 | [08-matriz-cierre-37.md](08-matriz-cierre-37.md) | Estado y evidencia de las 37 entradas de la auditoría UX-F1. |
+| 09 | [09-estado-decisiones-y-proxima-sesion.md](09-estado-decisiones-y-proxima-sesion.md) | Registro vivo de decisiones aprobadas, descartes, errores reales confirmados (Bloque A), ambigüedades abiertas (Bloque B), propuestas por probar y hoja de ruta de la próxima sesión (2026-12-06). |
 
 ---
 

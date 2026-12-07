@@ -10,6 +10,7 @@ Lista única de lo que sigue abierto, ordenada por prioridad y con la **fecha de
 
 - **Ola 0 prioritaria en `main` (`HTTP 400 /x/store/v2/commit` + carrera `unlink`):** fallo preexistente de persistencia protegida en sandbox fresco (`Disk copy pending`, `disk.ts`/`store-b.js` exige `delta.full` y `disk.ts` silencia HTTP 400) y carrera intermitente de `unlink` en `tests/external-cli-uploads.test.ts:93`.
 - **Diferido a Olas 2–5 (`task/ux-f1` cerró Fase 1 y podó `DesignerPersonaBar`):** personas dedicadas `Photo`/`Video`/`Audio`, perfiles de espacio/`QuickAccess`, Curva 2D/Histograma, Timeline multipista/`-14 LUFS`, nodos `develop`/`sequence`/`audiomix`, y ampliación de `Ctrl+K`. Ver [081](history/081-2026-12-W49-ux-f1.md) y [ux-next](ux-next/README.md).
+- **Revisión UX en vivo de Designer y TopBar (2026-12-06, abierto, cotejado con Neon y pendiente de Opus):** Bloque A confirmado (`Fit page`/`Fit width` + `ZoomPill`, `Trim to content` silencioso, icono `<Crop>` en `Page & background`, `Export…` duplicado/mal anclado) y Bloque B abierto sin cerrar (`Document ▾`, `[☰•]`, Settings generales y `Save`/`Export`/`Import`), más hoja de ruta y aprobados/descartados en [09-estado-decisiones-y-proxima-sesion](ux-next/09-estado-decisiones-y-proxima-sesion.md) y [pendientes-gui](pendientes-gui.md).
 
 ## Núcleo de nodos, tras la fusión (2026-11-19)
 
