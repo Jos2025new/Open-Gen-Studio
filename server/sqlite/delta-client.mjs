@@ -64,6 +64,7 @@ export function createDeltaClient() {
   let small = null;
   let unconfirmedSmall = false;
   let knownSpend = [];
+  let unconfirmedSpend = false;
   let first = true;
 
   /** Delta between what was last acknowledged and `g` (the globals object). Call ack() when the server accepted it. */
@@ -110,14 +111,12 @@ export function createDeltaClient() {
       for (const id of prev.keys()) if (!present.has(id)) del[coll].push(id);
       for (const id of uncUp.keys()) if (!present.has(id) && !prev.has(id)) del[coll].push(id);
       const curOrder = [...staged[coll].keys()];
-      if ([...uncDel].some((id) => present.has(id))) {
-        // The disk may or may not have dropped what came back: its place is said outright, with the whole order.
-        (order ??= {})[coll] = computeOrderDiff([], curOrder);
+      if (uncDel.size > 0 || uncUp.size > 0 || unconfirmedOrder[coll]) {
+        // An earlier commit is unconfirmed: state the whole order outright so disk and client cannot diverge.
+        const moves = computeOrderDiff([], curOrder);
+        if (moves) (order ??= {})[coll] = moves;
       } else if (!sameMapOrder(prev, staged[coll])) {
         const moves = computeOrderDiff([...prev.keys()], curOrder, Object.keys(up[coll]));
-        if (moves) (order ??= {})[coll] = moves;
-      } else if (unconfirmedOrder[coll] && !sameSequence(unconfirmedOrder[coll], curOrder)) {
-        const moves = computeOrderDiff(unconfirmedOrder[coll], curOrder, Object.keys(up[coll]));
         if (moves) (order ??= {})[coll] = moves;
       }
     }
@@ -130,10 +129,10 @@ export function createDeltaClient() {
       for (const id of unconfirmedSessions) if (!presentSess.has(id) && !prevSess.includes(id)) delSess.push(id);
       if (delSess.length) del.sessions = delSess;
       let sessMoves = null;
-      if (!sameSequence(prevSess, sessionOrder)) {
+      if (unconfirmedSessions.size > 0 || unconfirmedSessionOrder) {
+        sessMoves = computeOrderDiff([], sessionOrder);
+      } else if (!sameSequence(prevSess, sessionOrder)) {
         sessMoves = computeOrderDiff(prevSess, sessionOrder, sessionUpKeys);
-      } else if (unconfirmedSessionOrder && !sameSequence(unconfirmedSessionOrder, sessionOrder)) {
-        sessMoves = computeOrderDiff(unconfirmedSessionOrder, sessionOrder, sessionUpKeys);
       }
       if (sessMoves) {
         (order ??= {}).sessions = sessMoves;
@@ -145,13 +144,15 @@ export function createDeltaClient() {
     const log = g.spendLog ?? [];
     const texts = log.map(spendJson);
     let start = 0;
-    for (let k = Math.min(knownSpend.length, texts.length); k > 0; k--) {
-      let ok = true;
-      const offset = knownSpend.length - k;
-      for (let i = 0; i < k; i++) {
-        if (knownSpend[offset + i] !== texts[i]) { ok = false; break; }
+    if (!unconfirmedSpend) {
+      for (let k = Math.min(knownSpend.length, texts.length); k > 0; k--) {
+        let ok = true;
+        const offset = knownSpend.length - k;
+        for (let i = 0; i < k; i++) {
+          if (knownSpend[offset + i] !== texts[i]) { ok = false; break; }
+        }
+        if (ok) { start = k; break; }
       }
-      if (ok) { start = k; break; }
     }
     const delta = {
       ...(first ? { full: true } : {}),
@@ -172,6 +173,7 @@ export function createDeltaClient() {
   function markUnconfirmed() {
     if (!pending) return;
     if (pending.smallText !== small) unconfirmedSmall = true;
+    if (!sameSequence(knownSpend, pending.spend)) unconfirmedSpend = true;
     for (const coll of COLLS) {
       for (const [id, text] of Object.entries(pending.up[coll])) unconfirmedUp[coll].set(id, text);
       for (const id of pending.del[coll]) unconfirmedDel[coll].add(id);
@@ -198,6 +200,7 @@ export function createDeltaClient() {
     small = pending.smallText;
     unconfirmedSmall = false;
     knownSpend = pending.spend;
+    unconfirmedSpend = false;
     first = false;
   }
   return { diff, ack, markUnconfirmed };

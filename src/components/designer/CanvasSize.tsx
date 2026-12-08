@@ -45,9 +45,9 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
   const rv = useSyncExternalStore(subscribeRaster, rasterVersion);
   const [trimPreview, setTrimPreview] = useState<{ doc: DesignDoc; rasterKey: string; box: Extract<TrimMeasurement, { ok: true }> } | null>(null);
   const step = unit === 'px' ? 1 : unit === 'in' ? 0.01 : 0.1;
-  const open = () => { setW(doc.width); setH(doc.height); setBgEdit(null); setTrimPreview(null); pop.toggle(); };
+  const open = () => { setW(doc.width); setH(doc.height); setRatio(doc.height ? doc.width / doc.height : 1); setBgEdit(null); setTrimPreview(null); pop.toggle(); };
   const done = (err: string | null) => { if (err) toast(err, 'error'); else pop.close(); };
-  useEffect(() => { if (inline) { setW(doc.width); setH(doc.height); } }, [inline, doc.width, doc.height]);
+  useEffect(() => { if (inline) { setW(doc.width); setH(doc.height); setRatio(doc.height ? doc.width / doc.height : 1); } }, [inline, doc.width, doc.height]);
   useEffect(() => { setTrimPreview(null); }, [doc.id, doc.width, doc.height, doc.updatedAt, doc.layers, rv]);
   useEffect(() => { setBgEdit(null); }, [doc.id, doc.background, doc.backgroundToken]);
   const requestTrim = () => {

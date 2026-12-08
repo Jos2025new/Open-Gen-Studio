@@ -437,6 +437,7 @@ async function initRasterDevelopOnce(
   if (!layer || layer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
   if (layer.develop) return inspectDevelopLayer(doc, layerId);
 
+  const initialRev = layer.rev;
   let width = layer.pxWidth;
   let height = layer.pxHeight;
   let rgba8: Uint8ClampedArray;
@@ -461,6 +462,9 @@ async function initRasterDevelopOnce(
   const liveLayer = liveDoc.layers.find((l) => l.id === layerId);
   if (!liveLayer || liveLayer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
   if (liveLayer.develop) return inspectDevelopLayer(liveDoc, layerId);
+  if (!opts.overrideRgba && liveLayer.rev !== initialRev) {
+    throw new Error(`Layer "${layerId}" changed while initializing develop.`);
+  }
 
   const settings: DevelopSettings = {
     ...DEFAULT_DEVELOP_SETTINGS,
@@ -571,7 +575,14 @@ export async function autoDevelopLayer(
   const src = await loadDecodedRawSource(curLayer.develop.sourceHash, curLayer.develop.sourceFormat);
   const liveDoc = getDoc(sessionId, docId);
   const liveLayer = liveDoc?.layers.find((l) => l.id === layerId);
-  if (!liveDoc || !liveLayer || liveLayer.type !== 'raster' || !liveLayer.develop) {
+  if (
+    !liveDoc ||
+    !liveLayer ||
+    liveLayer.type !== 'raster' ||
+    !liveLayer.develop ||
+    liveLayer.develop.sourceHash !== curLayer.develop.sourceHash ||
+    liveLayer.develop.sourceFormat !== curLayer.develop.sourceFormat
+  ) {
     throw new Error(`Layer "${layerId}" is no longer available for auto develop.`);
   }
   const autoPatch = computeAutoDevelop(src.rgba);

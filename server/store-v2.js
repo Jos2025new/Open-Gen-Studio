@@ -144,11 +144,11 @@ function resolveDeltaBody(body, prevGlobalsObj, prevOrder, retriedHead = false) 
     if (delta.spend) {
       const appTexts = delta.spend.append ?? [];
       const app = appTexts.map((t) => JSON.parse(t));
-      if (retriedHead && Number.isInteger(delta.spend.from) && prevSpend.length > delta.spend.from) {
+      if (retriedHead && Number.isInteger(delta.spend.from) && delta.spend.from > 0 && prevSpend.length > delta.spend.from) {
         const extra = prevSpend.length - delta.spend.from;
         const tail = prevSpend.slice(-extra).map((e) => json(e));
         const skip = extra <= appTexts.length && tail.every((m, i) => m === appTexts[i]) ? extra : 0;
-        next.spendLog = skip ? [...prevSpend, ...app.slice(skip)] : [...(delta.spend.from === 0 ? [] : prevSpend.slice(-delta.spend.from)), ...app];
+        next.spendLog = skip ? [...prevSpend, ...app.slice(skip)] : [...prevSpend.slice(-delta.spend.from), ...app];
       } else if (retriedHead && prevSpend.length === delta.spend.len && appTexts.length > 0 && prevSpend.slice(-appTexts.length).every((e, i) => json(e) === appTexts[i])) {
         next.spendLog = prevSpend;
       } else {
@@ -306,7 +306,7 @@ export function createStoreV2(dir) {
     }
     // An id in the order that the commit does not send must already be on disk (it is unchanged), or the state is broken.
     for (const id of order) {
-      if (!(id in sessions) && !(await stat(join(sessionsDir, `${id}.json`)).catch(() => null))) return { status: 400, reason: `missing session ${id}: send every session (no format-2 copy of it on disk yet)` };
+      if (!Object.hasOwn(sessions, id) && !(await stat(join(sessionsDir, `${id}.json`)).catch(() => null))) return { status: 400, reason: `missing session ${id}: send every session (no format-2 copy of it on disk yet)` };
     }
     if (current && current !== baseAt && !retriedHead) return { status: 409, reason: 'conflict', savedAt: current };
     // Every loss of this commit is found first and refused together: a total loss (fewer sessions than half of the
@@ -323,12 +323,15 @@ export function createStoreV2(dir) {
     const recLosses = prev ? recordLosses(prev.index, nextIndex, new Set(prev.sessions.filter((id) => !order.includes(id)))) : [];
     const records = unapprovedRecords(recLosses, keep);
     const approved = new Map((Array.isArray(keep?.sessions) ? keep.sessions : []).map((k) => [k.sessionId, k]));
+    const legacySessions = !head && legacy ? (() => { try { return JSON.parse(legacy)?.state?.sessions ?? null; } catch { return null; } })() : null;
     const losses = [], kept = [];
     for (const [id, text] of Object.entries(sessions)) {
-      const prev = await readFile(join(sessionsDir, `${id}.json`), 'utf8').catch(() => null);
-      if (prev == null || !looksLost(prev, text)) continue;
-      const diskHash = sha256(prev), k = approved.get(id);
-      if (k && k.diskHash === diskHash && k.candidateHash === sha256(text)) kept.push([id, prev]);
+      const prevText = head
+        ? await readFile(join(sessionsDir, `${id}.json`), 'utf8').catch(() => null)
+        : (legacySessions && Object.hasOwn(legacySessions, id) ? json(legacySessions[id]) : null);
+      if (prevText == null || !looksLost(prevText, text)) continue;
+      const diskHash = sha256(prevText), k = approved.get(id);
+      if (k && k.diskHash === diskHash && k.candidateHash === sha256(text)) kept.push([id, prevText]);
       else losses.push({ sessionId: id, diskHash, text });
     }
     if ((total && !totalOk) || losses.length || records.length) {

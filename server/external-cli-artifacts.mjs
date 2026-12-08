@@ -42,6 +42,7 @@ export function createArtifactStore({
   let reaper;
   let totalBytes = 0;
   const entries = new Map();
+  const activeUploads = new Set();
 
   function setRoot(root) {
     dir = resolve(root, '.sandbox', namespace);
@@ -90,7 +91,19 @@ export function createArtifactStore({
     let bytes = 0;
     let failed = false;
     let writeErr = null;
-    out.on('error', (err) => { writeErr ??= err; });
+    let rejectAbort;
+    const abortPromise = new Promise((_, reject) => { rejectAbort = reject; });
+    abortPromise.catch(() => {});
+    const triggerAbort = (err) => {
+      writeErr ??= err;
+      rejectAbort(err);
+    };
+    const cancelOnClose = () => {
+      if (!out.destroyed) out.destroy();
+      triggerAbort(new ArtifactError(503, 'disconnected', 'Artifact store closed.'));
+    };
+    activeUploads.add(cancelOnClose);
+    out.on('error', (err) => { triggerAbort(err); });
 
     const cleanupTemp = async () => {
       if (!out.destroyed) out.destroy();
@@ -102,8 +115,13 @@ export function createArtifactStore({
       rmSync(tempPath, { force: true });
     };
 
+    const iter = req.iterator({ destroyOnReturn: false });
     try {
-      for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      while (true) {
+        if (writeErr) throw writeErr;
+        const step = await Promise.race([iter.next(), abortPromise]);
+        if (step.done) break;
+        const chunk = step.value;
         if (writeErr) throw writeErr;
         bytes += chunk.length;
         if (bytes > maxArtifactBytes) {
@@ -170,8 +188,11 @@ export function createArtifactStore({
         expires_at: new Date(entry.expiresAt).toISOString(),
       };
     } catch (error) {
+      iter.return?.().catch(() => {});
       if (!failed) await cleanupTemp();
       throw error;
+    } finally {
+      activeUploads.delete(cancelOnClose);
     }
   }
 
@@ -192,6 +213,7 @@ export function createArtifactStore({
 
   function close() {
     generation++;
+    for (const cancel of [...activeUploads]) cancel();
     clearInterval(reaper);
     reaper = undefined;
     for (const id of [...entries.keys()]) removeEntry(id);

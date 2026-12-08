@@ -306,4 +306,76 @@ describe('store-v2 delta commits (Ola 0)', () => {
     expect(stored.state.library.map((x: { name: string }) => x.name)).toEqual(['Dup2', 'NoId0', 'Dup1']);
     expect(stored.state.spendLog.map((x: { id: string }) => x.id)).toEqual(['sp1', 'sp2', 'sp3']);
   });
+
+  it('guards Sol audit edge cases: rotated spendLog retry (P1), unconfirmed order (P2), legacy migration looksLost (P4), and inherited session ids (P5)', async () => {
+    vi.resetModules();
+    const { call } = await mountStore();
+    let dropNextAfterWrite = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      const r = await call(init?.method ?? 'GET', String(url), typeof init?.body === 'string' ? init.body : '');
+      if (url === '/x/store/v2/commit' && dropNextAfterWrite) {
+        dropNextAfterWrite = false;
+        throw new TypeError('connection dropped after server write');
+      }
+      return new Response(r.status === 204 ? null : r.text, { status: r.status });
+    }));
+    const { disk } = await import('../src/lib/disk');
+    disk.reset();
+
+    // P5: inherited Object.prototype key 'constructor' with empty sessions must return 400.
+    const protoOrder = await call('PUT', '/x/store/v2/commit', json({
+      savedAt: 500, baseAt: 0, version: 1, globals: '{}', order: ['constructor'], sessions: {},
+    }));
+    expect(protoOrder.status).toBe(400);
+
+    // P4: first migration from state.json must run looksLost against legacy session text.
+    const bigFeed = Array.from({ length: 5 }, (_, i) => ({ id: `m${i}`, role: 'user', text: 'x'.repeat(1024) }));
+    const sBig = { id: 'ses_a', feed: bigFeed };
+    const g1 = {
+      ui: { zoom: 1 },
+      generations: {},
+      assets: {},
+      library: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+      spendLog: [{ id: 'A', usd: 1 }, { id: 'B', usd: 2 }, { id: 'C', usd: 3 }],
+    };
+    expect(await disk.setState(json({ savedAt: 1000, state: { ...g1, sessions: { ses_a: sBig } }, version: 1 }))).toBe('ok');
+    const shrinkOnMigrate = await call('PUT', '/x/store/v2/commit', json({
+      savedAt: 1500, baseAt: 1000, version: 1, globals: json(g1), order: ['ses_a'],
+      sessions: { ses_a: json({ id: 'ses_a', feed: [] }) },
+    }));
+    expect(shrinkOnMigrate.status).toBe(409);
+    expect(JSON.parse(shrinkOnMigrate.text).reason).toBe('possible-loss');
+
+    // Migrate cleanly to store-v2.
+    expect(await disk.setCommit({
+      savedAt: 2000, version: 1, globals: json(g1), globalsObj: g1,
+      order: ['ses_a'], changed: [], all: [['ses_a', json(sBig)]],
+    })).toBe('ok');
+
+    // P1 + P2: drop ack after writing [B,C,D] and library [a,b,c], then send [C,D,E] and library [a,b,d,c].
+    dropNextAfterWrite = true;
+    const g2 = {
+      ...g1,
+      library: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }],
+      spendLog: [{ id: 'B', usd: 2 }, { id: 'C', usd: 3 }, { id: 'D', usd: 4 }],
+    };
+    expect(await disk.setCommit({
+      savedAt: 3000, version: 1, globals: json(g2), globalsObj: g2,
+      order: ['ses_a'], changed: [], all: [['ses_a', json(sBig)]],
+    })).toBe('fail');
+
+    const g3 = {
+      ...g1,
+      library: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'd', name: 'D' }, { id: 'c', name: 'C' }],
+      spendLog: [{ id: 'C', usd: 3 }, { id: 'D', usd: 4 }, { id: 'E', usd: 5 }],
+    };
+    expect(await disk.setCommit({
+      savedAt: 4000, version: 1, globals: json(g3), globalsObj: g3,
+      order: ['ses_a'], changed: [], all: [['ses_a', json(sBig)]],
+    })).toBe('ok');
+
+    const stored = JSON.parse((await call('GET', '/x/store/state')).text);
+    expect(stored.state.spendLog.map((x: { id: string }) => x.id)).toEqual(['C', 'D', 'E']);
+    expect(stored.state.library.map((x: { id: string }) => x.id)).toEqual(['a', 'b', 'd', 'c']);
+  });
 });
