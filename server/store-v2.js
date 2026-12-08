@@ -8,12 +8,148 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 
 import { join } from 'node:path';
 import { looksLost, recordLosses, recordsBody, sha256, unapprovedRecords } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
+import { validateOrderMoves } from './sqlite/store-b-helpers.js';
 
 export const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+const SMALL_SKIP = new Set(['generations', 'assets', 'library', 'spendLog']);
 const SNAPSHOT_EVERY_MS = 10 * 60_000;
 const KEPT = 20;
 
 const json = (v) => JSON.stringify(v);
+
+function libraryIds(list) {
+  const ids = [], seen = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const baseId = String(list[i]?.id ?? `#${i}`);
+    let id = baseId;
+    for (let dup = 2; seen.has(id); dup++) id = `${baseId}#${dup}`;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function applyOrderStrict(current, moves, label) {
+  if (!Array.isArray(moves)) return { ids: current };
+  const cur = [...current];
+  const present = new Set(cur);
+  for (const m of moves) {
+    const seen = new Set();
+    const ordered = [];
+    for (const id of m.ids) {
+      if (present.has(id) && !seen.has(id)) { seen.add(id); ordered.push(id); }
+    }
+    if (!ordered.length) continue;
+    for (let i = cur.length - 1; i >= 0; i--) if (seen.has(cur[i])) cur.splice(i, 1);
+    let bi = -1, ai = -1;
+    if (m.before != null) {
+      bi = cur.indexOf(m.before);
+      if (bi === -1) return { error: { status: 400, reason: `missing order anchor ${label}/${m.before}` } };
+    }
+    if (m.after != null) {
+      ai = cur.indexOf(m.after);
+      if (ai === -1) return { error: { status: 400, reason: `missing order anchor ${label}/${m.after}` } };
+    }
+    const idx = bi !== -1 ? bi : ai !== -1 ? ai + 1 : cur.length;
+    cur.splice(idx, 0, ...ordered);
+  }
+  return { ids: cur };
+}
+
+function resolveDeltaBody(body, prevGlobalsObj, prevOrder) {
+  const { delta, sessions = {}, order: bodyOrder } = body;
+  if (delta.small != null && (typeof delta.small !== 'string' || !delta.small.startsWith('{') || !delta.small.endsWith('}'))) {
+    return { error: { status: 400, reason: 'delta.small must be a JSON text' } };
+  }
+  if (!delta.full && !prevGlobalsObj) {
+    return { error: { status: 400, reason: 'the first commit must carry the whole state (delta.full)' } };
+  }
+  for (const coll of ['generations', 'assets', 'library', 'sessions']) {
+    const ordErr = validateOrderMoves(delta.order?.[coll], coll);
+    if (ordErr) return { error: { status: 400, reason: ordErr } };
+  }
+  if (delta.del?.sessions != null && (!Array.isArray(delta.del.sessions) || !delta.del.sessions.every((id) => typeof id === 'string' && SAFE_ID.test(id)))) {
+    return { error: { status: 400, reason: 'invalid del.sessions' } };
+  }
+  for (const coll of ['generations', 'assets', 'library']) {
+    const del = delta.del?.[coll];
+    if (del != null && (!Array.isArray(del) || !del.every((id) => typeof id === 'string'))) {
+      return { error: { status: 400, reason: `invalid del.${coll}` } };
+    }
+    for (const text of Object.values(delta.up?.[coll] ?? {})) {
+      if (typeof text !== 'string' || !(text.startsWith('{') || text.startsWith('['))) {
+        return { error: { status: 400, reason: 'invalid record' } };
+      }
+    }
+  }
+  if (delta.spend != null) {
+    if (typeof delta.spend !== 'object' || Array.isArray(delta.spend)) {
+      return { error: { status: 400, reason: 'invalid delta.spend' } };
+    }
+    if (delta.spend.from != null && (!Number.isInteger(delta.spend.from) || delta.spend.from < 0)) {
+      return { error: { status: 400, reason: 'invalid delta.spend' } };
+    }
+    if (delta.spend.append != null && (!Array.isArray(delta.spend.append) || !delta.spend.append.every((t) => typeof t === 'string'))) {
+      return { error: { status: 400, reason: 'invalid delta.spend' } };
+    }
+  }
+  let order = bodyOrder;
+  if (!Array.isArray(order)) {
+    const delSet = new Set(delta.del?.sessions ?? []);
+    const base = delta.full ? [] : prevOrder.filter((id) => !delSet.has(id));
+    const baseSet = new Set(base);
+    for (const id of Object.keys(sessions)) if (!delSet.has(id) && !baseSet.has(id)) { base.push(id); baseSet.add(id); }
+    const moved = applyOrderStrict(base, delta.order?.sessions, 'sessions');
+    if (moved.error) return moved;
+    order = moved.ids;
+  }
+  const next = Object.create(null);
+  if (prevGlobalsObj) {
+    for (const [k, v] of Object.entries(prevGlobalsObj)) {
+      if (!delta.full || !SMALL_SKIP.has(k)) next[k] = v;
+    }
+  }
+  try {
+    if (delta.small != null) {
+      const smallObj = JSON.parse(delta.small);
+      if (!smallObj || typeof smallObj !== 'object' || Array.isArray(smallObj)) {
+        return { error: { status: 400, reason: 'delta.small must be a JSON text' } };
+      }
+      for (const k of Object.keys(next)) if (!SMALL_SKIP.has(k)) delete next[k];
+      for (const [k, v] of Object.entries(smallObj)) if (!SMALL_SKIP.has(k)) next[k] = v;
+    }
+    for (const coll of ['generations', 'assets']) {
+      const entries = new Map(delta.full ? [] : Object.entries(next[coll] ?? {}));
+      for (const id of delta.del?.[coll] ?? []) entries.delete(id);
+      for (const [id, text] of Object.entries(delta.up?.[coll] ?? {})) entries.set(id, JSON.parse(text));
+      const moved = applyOrderStrict([...entries.keys()], delta.order?.[coll], coll);
+      if (moved.error) return moved;
+      const out = Object.create(null);
+      for (const id of moved.ids) out[id] = entries.get(id);
+      next[coll] = out;
+    }
+    const prevLib = delta.full ? [] : (Array.isArray(next.library) ? next.library : []);
+    const libIds = libraryIds(prevLib);
+    const libMap = new Map(libIds.map((id, i) => [id, prevLib[i]]));
+    for (const id of delta.del?.library ?? []) libMap.delete(id);
+    for (const [id, text] of Object.entries(delta.up?.library ?? {})) libMap.set(id, JSON.parse(text));
+    const movedLib = applyOrderStrict([...libMap.keys()], delta.order?.library, 'library');
+    if (movedLib.error) return movedLib;
+    next.library = movedLib.ids.map((id) => libMap.get(id));
+    const prevSpend = delta.full ? [] : (Array.isArray(next.spendLog) ? next.spendLog : []);
+    if (delta.spend) {
+      const keepLen = delta.spend.from ?? prevSpend.length;
+      const kept = keepLen === 0 ? [] : prevSpend.slice(-keepLen);
+      const app = (delta.spend.append ?? []).map((t) => JSON.parse(t));
+      next.spendLog = [...kept, ...app];
+    } else if (delta.full) {
+      next.spendLog = [];
+    }
+  } catch {
+    return { error: { status: 400, reason: 'invalid record' } };
+  }
+  return { globals: json(next), order };
+}
 
 async function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
@@ -110,7 +246,34 @@ export function createStoreV2(dir) {
    * { id: JSON text } for the changed sessions only }. Returns { status, savedAt } (409 carries the current savedAt).
    */
   async function commit(body) {
-    const { savedAt, baseAt, version, globals, order, sessions = {}, keep } = body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return { status: 400, reason: 'not a commit' };
+    const { savedAt, baseAt, version, sessions = {}, keep, delta } = body;
+    let { globals, order } = body;
+    const head = await readHead();
+    const legacy = head ? null : await readFile(stateFile, 'utf8').catch(() => null);
+    const current = head ? head.savedAt : Number(/^\{"savedAt":(\d+)/.exec(legacy ?? '')?.[1] ?? 0);
+    if (delta != null && typeof delta === 'object' && !Array.isArray(delta)) {
+      if (!Number.isFinite(savedAt)) return { status: 400, reason: 'savedAt and order are required' };
+      if (!Number.isInteger(version) || version < 1) return { status: 400, reason: 'version is required (a positive integer)' };
+      if (!sessions || typeof sessions !== 'object' || Array.isArray(sessions)) return { status: 400, reason: 'invalid sessions' };
+      if (current && current !== baseAt) return { status: 409, reason: 'conflict', savedAt: current };
+      let prevGlobalsObj = null;
+      let prevOrderList = head ? head.order : [];
+      if (head) {
+        try { prevGlobalsObj = JSON.parse(await readFile(globalsFile, 'utf8')); } catch { prevGlobalsObj = null; }
+      } else if (legacy) {
+        try {
+          const parsedLegacy = JSON.parse(legacy);
+          const { sessions: legSessions = {}, ...legGlobals } = parsedLegacy?.state ?? {};
+          prevGlobalsObj = legGlobals;
+          prevOrderList = Object.keys(legSessions);
+        } catch { prevGlobalsObj = null; }
+      }
+      const resolved = resolveDeltaBody(body, prevGlobalsObj, prevOrderList);
+      if (resolved.error) return resolved.error;
+      globals = resolved.globals;
+      order = resolved.order;
+    }
     // Every 400 says why (the body), so a refused save is never a silent 400.
     if (!Number.isFinite(savedAt) || !Array.isArray(order)) return { status: 400, reason: 'savedAt and order are required' };
     if (!Number.isInteger(version) || version < 1) return { status: 400, reason: 'version is required (a positive integer)' };
@@ -124,9 +287,6 @@ export function createStoreV2(dir) {
     for (const id of order) {
       if (!(id in sessions) && !(await stat(join(sessionsDir, `${id}.json`)).catch(() => null))) return { status: 400, reason: `missing session ${id}: send every session (no format-2 copy of it on disk yet)` };
     }
-    const head = await readHead();
-    const legacy = head ? null : await readFile(stateFile, 'utf8').catch(() => null);
-    const current = head ? head.savedAt : Number(/^\{"savedAt":(\d+)/.exec(legacy ?? '')?.[1] ?? 0);
     if (current && current !== baseAt) return { status: 409, reason: 'conflict', savedAt: current };
     // Every loss of this commit is found first and refused together: a total loss (fewer sessions than half of the
     // previous ones, two or more before) and each session that loses most of its user content (not its agent cache).

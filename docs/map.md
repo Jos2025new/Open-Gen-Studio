@@ -73,7 +73,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 100 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 40 | 547 |
+| `src/lib` | 40 | 548 |
 | `src/store` | 19 | 466 |
 
 292 de 921 módulos no tienen ningún test que los importe directamente.

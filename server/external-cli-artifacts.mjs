@@ -89,42 +89,54 @@ export function createArtifactStore({
     const out = createWriteStream(tempPath, { mode: 0o600, flags: 'wx' });
     let bytes = 0;
     let failed = false;
+    let writeErr = null;
+    out.on('error', (err) => { writeErr ??= err; });
 
-    const cleanupTemp = () => {
-      out.destroy();
+    const cleanupTemp = async () => {
+      if (!out.destroyed) out.destroy();
+      if (!out.closed) {
+        await new Promise((done) => {
+          out.once('close', done);
+        });
+      }
       rmSync(tempPath, { force: true });
     };
 
     try {
       for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+        if (writeErr) throw writeErr;
         bytes += chunk.length;
         if (bytes > maxArtifactBytes) {
           failed = true;
-          cleanupTemp();
+          await cleanupTemp();
           req.resume();
           throw new ArtifactError(413, 'too_large', `Export artifact exceeds ${maxArtifactBytes} bytes.`);
         }
         hash.update(chunk);
         if (!out.write(chunk)) {
           await new Promise((done, reject) => {
-            out.once('drain', done);
-            out.once('error', reject);
+            const onDrain = () => { out.off('error', onErr); done(); };
+            const onErr = (err) => { out.off('drain', onDrain); reject(err); };
+            out.once('drain', onDrain);
+            out.once('error', onErr);
           });
         }
       }
+      if (writeErr) throw writeErr;
       await new Promise((done, reject) => {
         out.end((err) => (err ? reject(err) : done()));
       });
+      if (writeErr) throw writeErr;
       if (bytes === 0) {
         failed = true;
-        rmSync(tempPath, { force: true });
+        await cleanupTemp();
         throw new ArtifactError(400, 'invalid', 'Export artifact cannot be empty.');
       }
       const sha256 = hash.digest('hex');
       if (generation !== activeGeneration || !dir) throw new ArtifactError(503, 'disconnected', 'Artifact store closed.');
       if (expectedSha256 && sha256 !== expectedSha256.toLowerCase()) {
         failed = true;
-        rmSync(tempPath, { force: true });
+        await cleanupTemp();
         throw new ArtifactError(400, 'checksum_mismatch', 'Export artifact SHA-256 did not match.');
       }
       evictFor(bytes);
@@ -150,7 +162,7 @@ export function createArtifactStore({
         expires_at: new Date(entry.expiresAt).toISOString(),
       };
     } catch (error) {
-      if (!failed) cleanupTemp();
+      if (!failed) await cleanupTemp();
       throw error;
     }
   }
