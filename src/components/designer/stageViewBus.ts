@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import type { View, ViewCamera } from '../../engine/design/viewCoordinates';
 
 export type StageFitMode = 'page' | 'width';
@@ -36,15 +36,29 @@ export function getStageViewSnapshot(): StageViewSnapshot {
   return snapshot;
 }
 
+const subscribeStageView = (cb: () => void) => {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+};
+
 export function useStageView(): StageViewSnapshot {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => { listeners.delete(cb); };
-    },
-    getStageViewSnapshot,
-    getStageViewSnapshot,
-  );
+  return useSyncExternalStore(subscribeStageView, getStageViewSnapshot, getStageViewSnapshot);
+}
+
+export function useStageViewSelector<T>(
+  selector: (snap: StageViewSnapshot) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is,
+): T {
+  const cacheRef = useRef<{ has: boolean; value: T }>({ has: false, value: undefined as T });
+  const getSelection = () => {
+    const next = selector(getStageViewSnapshot());
+    const cache = cacheRef.current;
+    if (cache.has && isEqual(cache.value, next)) return cache.value;
+    cache.has = true;
+    cache.value = next;
+    return next;
+  };
+  return useSyncExternalStore(subscribeStageView, getSelection, getSelection);
 }
 
 export function subscribeStageCommands(fn: (cmd: StageViewCommand) => void): () => void {

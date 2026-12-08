@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, type RefObject } from 'react';
 import {
   ArrowUpFromLine, ChevronDown, ChevronRight, Eye, Frame, ImagePlus, Library, Palette, Plus, Save,
 } from '../ui/icons';
@@ -35,6 +35,9 @@ interface DocumentMenuProps {
   doc: DesignDoc | undefined;
   busy: boolean;
   setBusy: (v: boolean) => void;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+  exportOpen?: boolean;
+  onCloseExport?: () => void;
 }
 
 /**
@@ -42,8 +45,9 @@ interface DocumentMenuProps {
  * groups file/I-O actions (New document, Import image / SVG, Save now, Save to Library, Export)
  * and Document setup (Page & background, Color & Soft-Proof).
  */
-export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProps) {
+export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, exportOpen, onCloseExport }: DocumentMenuProps) {
   const menuPop = usePopover();
+  const triggerBtnRef = triggerRef ?? menuPop.ref;
   const [sub, setSub] = useState<DocSubPanel>(null);
   const [newProfile, setNewProfile] = useState<ProfileId>('builtin:srgb');
   const [newWidth, setNewWidth] = useState('1080');
@@ -62,16 +66,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
     ? `${shortProfileLabel(working?.name ?? color.workingProfile)}·${SHORT_PREC[color.precision]}${proofActive ? ' · Proof' : ''}`
     : '';
   const saveMeta = conflict ? 'Conflict' : phase === 'error' ? 'Retry' : phase === 'saving' ? 'Saving…' : phase === 'unsaved' ? 'Unsaved' : 'Ctrl+S';
-
-  useEffect(() => {
-    if (!doc || busy) return;
-    const open = () => {
-      menuPop.close();
-      setSub('library');
-    };
-    window.addEventListener('ogs:designer-save-library', open);
-    return () => window.removeEventListener('ogs:designer-save-library', open);
-  }, [doc, busy, menuPop]);
 
   const createDocument = (preset: { label: string; width: number; height: number }) => {
     const created = newBlankDoc(sessionId, preset);
@@ -99,7 +93,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
   return (
     <>
       <button
-        ref={menuPop.ref}
+        ref={triggerBtnRef}
         type="button"
         className={`topbar-menu topbar-doc-btn ${menuPop.open || sub ? 'is-open' : ''} ${proofActive ? 'has-proof' : ''}`}
         aria-label={proofActive ? 'Document menu · Soft-Proof active' : 'Document menu'}
@@ -107,9 +101,16 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
         aria-expanded={menuPop.open || Boolean(sub)}
         title={proofActive ? `Document · ${colorMeta}` : 'Document properties & actions'}
         onClick={() => {
-          const ev = new CustomEvent('ogs:designer-export-close', { cancelable: true });
-          window.dispatchEvent(ev);
-          if (ev.defaultPrevented) return;
+          if (onCloseExport) {
+            if (exportOpen) {
+              onCloseExport();
+              return;
+            }
+          } else {
+            const ev = new CustomEvent('ogs:designer-export-close', { cancelable: true });
+            window.dispatchEvent(ev);
+            if (ev.defaultPrevented) return;
+          }
           if (menuPop.open || sub) closeAll();
           else menuPop.setOpen(true);
         }}
@@ -122,7 +123,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
 
       <Popover
         open={menuPop.open}
-        anchor={menuPop.ref}
+        anchor={triggerBtnRef}
         onClose={closeAll}
         width={268}
         align="start"
@@ -215,7 +216,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
         </div>
       </Popover>
 
-      <Popover open={sub === 'new'} anchor={menuPop.ref} onClose={closeAll} width={284} align="start" placement="bottom-start" label="Document presets">
+      <Popover open={sub === 'new'} anchor={triggerBtnRef} onClose={closeAll} width={284} align="start" placement="bottom-start" label="Document presets">
         <PopoverHeader title="New document" onBack={backToMenu} backLabel="Back to Document menu" />
         <DocBackgroundChoice />
         <div className="doc-create-color" aria-label="New document color setup">
@@ -259,14 +260,14 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
       </Popover>
 
       {doc && (
-        <Popover open={sub === 'library'} anchor={menuPop.ref} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save to Library">
+        <Popover open={sub === 'library'} anchor={triggerBtnRef} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save to Library">
           <PopoverHeader title="Save to Library" onBack={backToMenu} backLabel="Back to Document menu" />
           <SaveDesignToLibrary key={doc.id} space="designer" sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} onDone={closeAll} onCancel={backToMenu} />
         </Popover>
       )}
 
       {doc && (
-        <Popover open={sub === 'page'} anchor={menuPop.ref} onClose={closeAll} width={320} align="start" placement="bottom-start" label="Page & background">
+        <Popover open={sub === 'page'} anchor={triggerBtnRef} onClose={closeAll} width={320} align="start" placement="bottom-start" label="Page & background">
           <PopoverHeader title="Page & background" sub={`${doc.width} × ${doc.height} px`} onBack={backToMenu} backLabel="Back to Document menu" />
           <div className="doc-subpanel-body">
             <CanvasSize key={doc.id} sessionId={sessionId} doc={doc} inline />
@@ -275,7 +276,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy }: DocumentMenuProp
       )}
 
       {doc && (
-        <Popover open={sub === 'color'} anchor={menuPop.ref} onClose={closeAll} width={340} align="start" placement="bottom-start" label="Document color setup">
+        <Popover open={sub === 'color'} anchor={triggerBtnRef} onClose={closeAll} width={340} align="start" placement="bottom-start" label="Document color setup">
           <PopoverHeader title="Color & Soft-Proof" sub={colorMeta} onBack={backToMenu} backLabel="Back to Document menu" />
           <ColorSetupPanel key={doc.id} sessionId={sessionId} doc={doc} />
         </Popover>

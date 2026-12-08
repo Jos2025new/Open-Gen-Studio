@@ -1,8 +1,13 @@
+import type { DesignDoc } from '../types';
 import { getDoc, mutateDoc } from './actions';
 
 /* Ruler guides of a design: vertical lines (x) and horizontal lines (y) in page units, saved with the document. */
 
 export type GuideAxis = 'x' | 'y';
+
+export function guideCount(doc: Pick<DesignDoc, 'guides'> | null | undefined): number {
+  return (doc?.guides?.x.length ?? 0) + (doc?.guides?.y.length ?? 0);
+}
 
 /** Add a guide, or move guide `index` to `at`. One undo step. */
 export function placeGuide(sessionId: string, docId: string, axis: GuideAxis, at: number, index?: number): void {

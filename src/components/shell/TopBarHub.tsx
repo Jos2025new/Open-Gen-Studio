@@ -1,4 +1,5 @@
 import { useMemo, useState, type RefObject } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   Archive, ArchiveRestore, ChartNoAxesColumn, ChevronRight, Eye, EyeOff,
   History, Loader, Pencil, Pin, PinOff, Trash,
@@ -68,7 +69,12 @@ export function TopBarRightMenu({
   open, subPanel, onToggle, onClose, onOpenSub, anchorRef, home, hasSession, onRename,
   link, connectedCount, shownProviders, onAddProvider,
 }: TopBarRightMenuProps) {
-  const session = useStore((s) => s.sessions[s.activeSessionId]);
+  const session = useStore(useShallow((s) => {
+    const cur = s.sessions[s.activeSessionId];
+    return cur
+      ? { id: cur.id, title: cur.title, pinned: cur.pinned, archived: cur.archived, userHidden: cur.userHidden }
+      : null;
+  }));
   const sessionId = useStore((s) => s.activeSessionId);
   const spendLog = useStore((s) => s.spendLog);
   const generations = useStore((s) => s.generations);

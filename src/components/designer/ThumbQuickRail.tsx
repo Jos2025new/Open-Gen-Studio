@@ -58,7 +58,7 @@ export interface ThumbQuickRailProps {
  */
 export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = false }: ThumbQuickRailProps) {
   const [panelSide, setPanelSide] = useState<PanelSide>(() => readStoredPanelLayout().panelSide);
-  const [enabledPref, setEnabledPref] = useState<boolean>(readThumbRailPref);
+  const [enabledPref] = useState<boolean>(readThumbRailPref);
   const [vpW, setVpW] = useState<number>(() => window.innerWidth);
   const prevToolRef = useRef<DesignTool>('brush');
 
@@ -77,22 +77,13 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
       const detail = (e as CustomEvent<PanelLayout | undefined>).detail;
       setPanelSide(detail ? normalizePanelLayout(detail).panelSide : readStoredPanelLayout().panelSide);
     };
-    const onToggleRail = () => {
-      setEnabledPref((cur) => {
-        const next = !cur;
-        try { localStorage.setItem(THUMB_RAIL_PREF_KEY, next ? '1' : '0'); } catch { /* ignore */ }
-        return next;
-      });
-    };
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
     window.addEventListener(PANEL_LAYOUT_SYNC_EVENT, onLayoutSync);
-    window.addEventListener('ogs:thumb-rail-toggle', onToggleRail);
     return () => {
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
       window.removeEventListener(PANEL_LAYOUT_SYNC_EVENT, onLayoutSync);
-      window.removeEventListener('ogs:thumb-rail-toggle', onToggleRail);
     };
   }, []);
 

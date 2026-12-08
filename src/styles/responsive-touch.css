@@ -177,6 +177,8 @@
   border-color: var(--border-strong);
 }
 
+.node-from-chat-actions { display: inline-flex; align-items: center; gap: 0.5rem; }
+
 @media (max-width: 768px) {
   .designer {
     flex-wrap: nowrap;
@@ -201,6 +203,49 @@
     width: calc(100% - 1rem) !important;
     max-width: calc(100% - 1rem) !important;
   }
+  .designer .tool-help,
+  .tool-help {
+    display: none;
+  }
+  .designer .stage .stage-hint.subtle,
+  .stage-hint.subtle {
+    display: none;
+  }
+  .designer:has(.node-from-chat) .stage .stage-hint {
+    top: 6.25rem;
+  }
+  .node-from-chat {
+    top: 0.5rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    transform: none;
+    max-width: calc(100% - 1rem);
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+    padding: 0.4375rem 0.5rem 0.5rem 0.625rem;
+  }
+  .node-from-chat-msg {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .node-from-chat-close { order: 2; flex-shrink: 0; }
+  .node-from-chat-actions {
+    order: 3;
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .mbs-body .layer-details { scroll-margin-top: 0.5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

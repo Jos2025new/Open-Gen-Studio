@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Frame } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { ANCHORS, MAX_SIDE, measureTrimBox, resizeCanvas, trimToContent, type Anchor } from '../../engine/design/canvasSize';
+import { ANCHORS, MAX_SIDE, measureTrimBox, resizeCanvas, trimRasterKey, trimToContent, type Anchor, type TrimMeasurement } from '../../engine/design/canvasSize';
 import { FORMAT_PRESETS, PAGE_UNITS, DEFAULT_DPI, orientationOf, presetPx, pxToUnit, unitToPx, type Orientation, type PageUnit } from '../../engine/design/pageUnits';
 import { getDoc, mutateDoc } from '../../engine/design/actions';
+import { rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { setUi, toast, useStore } from '../../store/store';
 import { Button, IconButton, Segmented } from '../ui/primitives';
 import { TokenModeField } from './TokenFields';
@@ -41,27 +42,28 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
     }
     setUi({ pageDpi: v });
   };
-  const [trimPreview, setTrimPreview] = useState<{ width: number; height: number } | null>(null);
+  const rv = useSyncExternalStore(subscribeRaster, rasterVersion);
+  const [trimPreview, setTrimPreview] = useState<{ doc: DesignDoc; rasterKey: string; box: Extract<TrimMeasurement, { ok: true }> } | null>(null);
   const step = unit === 'px' ? 1 : unit === 'in' ? 0.01 : 0.1;
   const open = () => { setW(doc.width); setH(doc.height); setTrimPreview(null); pop.toggle(); };
   const done = (err: string | null) => { if (err) toast(err, 'error'); else pop.close(); };
   useEffect(() => { if (inline) { setW(doc.width); setH(doc.height); } }, [inline, doc.width, doc.height]);
-  useEffect(() => { setTrimPreview(null); }, [doc.id, doc.width, doc.height, doc.updatedAt, doc.layers]);
+  useEffect(() => { setTrimPreview(null); }, [doc.id, doc.width, doc.height, doc.updatedAt, doc.layers, rv]);
   useEffect(() => { setBgEdit(null); }, [doc.background]);
   const requestTrim = () => {
     const m = measureTrimBox(doc);
     if (!m.ok) { toast(m.error, 'error'); return; }
     if (!m.changed) { toast('Page already fits the visible content.', 'info'); return; }
-    setTrimPreview({ width: m.width, height: m.height });
+    setTrimPreview({ doc, rasterKey: trimRasterKey(doc), box: m });
   };
   const confirmTrim = () => {
     const target = trimPreview;
     setTrimPreview(null);
-    const err = trimToContent(sessionId, doc.id);
+    const err = trimToContent(sessionId, doc.id, target ?? undefined);
     if (err) { toast(err, 'error'); return; }
     const updated = getDoc(sessionId, doc.id);
-    const tw = updated?.width ?? target?.width ?? doc.width;
-    const th = updated?.height ?? target?.height ?? doc.height;
+    const tw = updated?.width ?? target?.box.width ?? doc.width;
+    const th = updated?.height ?? target?.box.height ?? doc.height;
     toast(`Trimmed to ${tw}×${th} px · Ctrl+Z to undo`, 'info');
     pop.close();
   };
@@ -110,7 +112,7 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
       <div className="confirm-pop-actions">
         {trimPreview ? (
           <div className="canvas-size-trim-confirm" role="group" aria-label="Confirm trim to content">
-            <span className="canvas-size-trim-msg num">Trim to {trimPreview.width}×{trimPreview.height} px?</span>
+            <span className="canvas-size-trim-msg num">Trim to {trimPreview.box.width}×{trimPreview.box.height} px?</span>
             <div className="canvas-size-trim-btns">
               <Button size="sm" variant="ghost" onClick={() => setTrimPreview(null)}>Cancel</Button>
               <Button size="sm" variant="primary" onClick={confirmTrim}>Trim</Button>

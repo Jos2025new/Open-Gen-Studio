@@ -4,6 +4,11 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `task/ux-f1` (2026-12-07, sin commit sobre `cee1decf`; detalle en [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md))
+
+- **Bloque A (`A1–A4`) y Bloque B (`B1–B3`) + Packs 1–4 de KISS/escalabilidad:** `Fit width`/cámara en `fitView.ts` + `ZoomPill.tsx` (`stageViewBus.ts`), previsualización/confirmación inline en `Trim to content` (`measureTrimBox` + `trimRasterKey` en `canvasSize.ts`/`CanvasSize.tsx`), `<Frame />` en `Page & background`, anclaje `Export…` según origen, `Document ▾` con `Import`, `[☰•]` `Status`/`This session`, `Guides & rulers` en 3 puntos (`--active-bg` ADR 0024), throttle real de `100 ms` en `NavigatorModule.tsx`, bus unificado `inspectorBus.ts` (sin `setTimeout(0)` ni eventos `ogs:*` huérfanos), fallback móvil en `LayersPanel.tsx`. Evidencia: `check-all.mjs` **22/22 PASS**, `tests/designer-guides-zoom.test.ts`, `tests/adversarial-packs-1-4.test.ts` (`14/14`), `tests/topbar-minimal.test.ts`.
+- **Correcciones de regresiones GPT/D23 y maquetación móvil `375 px`:** aislamiento `DesignerChatImport` en `DesignerWorkspace.tsx` (sin quedar obsoleto ante cambios de `feed`), `designerClipboard.ts` `Ctrl+X` seguro con capa/selección/rev y compatibilidad con documentos desacoplados (`D23`), `trimRasterKey`, más ajuste responsive móvil de `ImportFromChat.tsx`/`responsive-touch.css` (ocultación de `.tool-help`/`.stage-hint.subtle` y scroll `block: 'start'` en `PanelExtraModules.tsx`). Evidencia: `tests/adversarial-gpt-regressions.test.ts` (`6/6`), `tests/designer-audit-d23-d28.test.ts` (`14/14`), `8/8` suites / `77/77` tests PASS y captura visual en `dev:sandbox` (`1440×900` y `375×812`, `0 pageerror`).
+
 ## Cerrado en `task/ux-f1` (2026-12-06, pendiente de fusión en `main`; detalle en [081](history/081-2026-12-W49-ux-f1.md))
 
 - **Studio estrecho (≤768 px) y ergonomía móvil/tablet:** `StudioMobileTabs` (`Chat | Board`), `MobileBottomSheet` en 1 fila (`50px`), `Sidebar` oculto en móvil, `ThumbQuickRail` Zurdo/Diestro, gestos táctiles con rechazo de palma y `fitView` exacto en tablet (`tests/f1-mobile-tablet.test.ts`, `tests/fit-view.test.ts`).

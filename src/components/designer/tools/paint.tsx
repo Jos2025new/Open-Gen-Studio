@@ -70,7 +70,6 @@ const gestures = {
       }
       // Pointer events can come faster than the screen: show the stroke once per frame.
       paintRaf.current ??= requestAnimationFrame(flushPaintFrame);
-      window.dispatchEvent(new Event('ogs:paint'));
     },
     up({ state: { sessionId, doc, brush, flushPaintFrame }, d }) {
       commitStagePaintGesture({ sessionId, docId: doc.id, gesture: d, brush, clipped: !!d.live.clip, flushFrame: flushPaintFrame });

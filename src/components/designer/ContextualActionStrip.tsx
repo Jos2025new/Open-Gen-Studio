@@ -17,6 +17,7 @@ import { patchShape, usePickedShape } from './ShapeLookFields';
 import { BooleanOps } from './BooleanOps';
 import { EditOps } from './ToolSettings';
 import { useEditCount } from './EditCard';
+import { requestInspectorFocus } from './inspectorBus';
 
 export interface StripBox { x: number; y: number; w: number; h: number }
 export interface StripPos { left: number; top: number; placement: 'above' | 'below' | 'pinned' }
@@ -80,10 +81,7 @@ const ALIGN_OPTIONS: Array<{ value: TextLayer['align']; label: string }> = [
 ];
 
 function openPanel(module: 'ai' | 'transform' | 'props', aiOp?: OpId) {
-  window.dispatchEvent(new CustomEvent('ogs:designer-panel', { detail: module }));
-  if (aiOp) {
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent('ogs:designer-ai-op', { detail: aiOp })), 0);
-  }
+  requestInspectorFocus(module, { mode: 'panel', ...(aiOp ? { aiOp } : {}) });
 }
 
 export function ContextualActionStrip({

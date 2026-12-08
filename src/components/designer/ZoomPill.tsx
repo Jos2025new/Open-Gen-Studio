@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { ChevronDown, Minus, Plus, RotateCcw } from '../ui/icons';
 import { hasCameraTransform, normalizeAngle } from '../../engine/design/viewCoordinates';
 import { Popover, usePopover } from '../ui/Popover';
-import { dispatchStageCommand, useStageView } from './stageViewBus';
+import { dispatchStageCommand, useStageViewSelector, type StageFitMode } from './stageViewBus';
 
 export type ZoomControlPlace = 'corner' | 'topbar' | 'hidden';
 
@@ -50,108 +50,48 @@ export function zoomPlaceLabel(place: ZoomControlPlace): string {
 
 const ZOOM_PRESETS = [50, 70, 85, 100, 125, 150, 175, 200, 300, 400] as const;
 
-type FitMode = 'page' | 'width' | null;
-type FitRef = { zoom: number; x: number; y: number; rotate: number; flipX: boolean; flipY: boolean };
-type FitEntry = { fitMode: FitMode; fitRef: FitRef | null };
-const docFitState = new Map<string, FitEntry>();
-
-function fitRefOf(v: { zoom: number; x: number; y: number; rotate?: number; flipX?: boolean; flipY?: boolean }): FitRef {
-  return {
-    zoom: v.zoom,
-    x: v.x,
-    y: v.y,
-    rotate: normalizeAngle(v.rotate ?? 0),
-    flipX: Boolean(v.flipX),
-    flipY: Boolean(v.flipY),
-  };
+interface ZoomPillState {
+  zoom: number;
+  pct: number;
+  angle: number;
+  flipX: boolean;
+  flipY: boolean;
+  cameraActive: boolean;
+  fitMode: StageFitMode | null;
 }
 
-function matchesFitRef(
-  view: { zoom: number; x: number; y: number; rotate?: number; flipX?: boolean; flipY?: boolean },
-  ref: FitRef,
-): boolean {
-  return Math.abs(view.zoom - ref.zoom) <= 0.005
-    && Math.abs(view.x - ref.x) <= 1
-    && Math.abs(view.y - ref.y) <= 1
-    && normalizeAngle(view.rotate ?? 0) === ref.rotate
-    && Boolean(view.flipX) === ref.flipX
-    && Boolean(view.flipY) === ref.flipY;
-}
+const sameZoomPillState = (a: ZoomPillState, b: ZoomPillState): boolean =>
+  a.zoom === b.zoom
+  && a.pct === b.pct
+  && a.angle === b.angle
+  && a.flipX === b.flipX
+  && a.flipY === b.flipY
+  && a.cameraActive === b.cameraActive
+  && a.fitMode === b.fitMode;
 
 export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' | 'topbar' }) {
   const pop = usePopover();
-  const snap = useStageView();
-  const view = snap.docId === docId ? snap.view : { zoom: 1, x: 0, y: 0 };
-  const pct = Math.round(view.zoom * 100);
-  const angle = normalizeAngle(view.rotate ?? 0);
-  const cameraActive = hasCameraTransform(view);
-  const saved = docFitState.get(docId);
-  const snapFit = snap.docId === docId ? snap.fitMode : undefined;
-  const validSaved = saved && (snap.docId !== docId || !saved.fitRef || matchesFitRef(view, saved.fitRef)) ? saved : undefined;
-  const [fitMode, setFitMode] = useState<FitMode>(() => (snapFit ?? (validSaved ? validSaved.fitMode : null)));
-  const fitRefRef = useRef<FitRef | null>(snapFit ? fitRefOf(view) : (validSaved ? validSaved.fitRef : null));
-  const lastDocRef = useRef<string | null>(null);
-  const lastSnapRef = useRef<typeof snap | null>(null);
-  const pendingFitRef = useRef<'page' | 'width' | null>(null);
+  const { zoom, pct, angle, flipX, flipY, cameraActive, fitMode } = useStageViewSelector((snap): ZoomPillState => {
+    const view = snap.docId === docId ? snap.view : null;
+    const z = view ? view.zoom : 1;
+    return {
+      zoom: z,
+      pct: Math.round(z * 100),
+      angle: view ? normalizeAngle(view.rotate ?? 0) : 0,
+      flipX: Boolean(view?.flipX),
+      flipY: Boolean(view?.flipY),
+      cameraActive: view ? hasCameraTransform(view) : false,
+      fitMode: snap.docId === docId ? (snap.fitMode ?? null) : null,
+    };
+  }, sameZoomPillState);
 
-  const commitFit = (mode: FitMode, ref: FitRef | null) => {
-    fitRefRef.current = ref;
-    docFitState.set(docId, { fitMode: mode, fitRef: ref });
-    setFitMode(mode);
-  };
-
-  useEffect(() => {
-    if (snap.docId !== docId) return;
-    const v = snap.view;
-    if (lastDocRef.current !== docId) {
-      lastDocRef.current = docId;
-      lastSnapRef.current = snap;
-      pendingFitRef.current = null;
-      if (snap.fitMode) {
-        commitFit(snap.fitMode, fitRefOf(v));
-        return;
-      }
-      const existing = docFitState.get(docId);
-      if (existing) {
-        if (existing.fitRef && !matchesFitRef(v, existing.fitRef)) {
-          commitFit(null, null);
-        } else {
-          fitRefRef.current = existing.fitRef;
-          setFitMode(existing.fitMode);
-        }
-      } else {
-        commitFit(null, null);
-      }
-      return;
-    }
-    if (snap === lastSnapRef.current) return;
-    lastSnapRef.current = snap;
-    if (snap.fitMode) {
-      pendingFitRef.current = null;
-      commitFit(snap.fitMode, fitRefOf(v));
-      return;
-    }
-    if (pendingFitRef.current) {
-      const mode = pendingFitRef.current;
-      pendingFitRef.current = null;
-      commitFit(mode, fitRefOf(v));
-      return;
-    }
-    if (fitRefRef.current && !matchesFitRef(v, fitRefRef.current)) {
-      commitFit(null, null);
-    }
-  }, [docId, snap]);
-
-  const applyFit = (mode: 'page' | 'width') => {
-    pendingFitRef.current = mode;
+  const applyFit = (mode: StageFitMode) => {
     dispatchStageCommand({ kind: mode === 'page' ? 'fit' : 'fitWidth' });
     pop.close();
   };
 
-  const applyZoom = (zoom: number, closeMenu = false) => {
-    pendingFitRef.current = null;
-    commitFit(null, null);
-    dispatchStageCommand({ kind: 'setZoom', zoom });
+  const applyZoom = (nextZoom: number, closeMenu = false) => {
+    dispatchStageCommand({ kind: 'setZoom', zoom: nextZoom });
     if (closeMenu) pop.close();
   };
 
@@ -163,7 +103,7 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
           className="zoom-pill-step"
           aria-label="Zoom out"
           title="Zoom out"
-          onClick={() => applyZoom(view.zoom * 0.8)}
+          onClick={() => applyZoom(zoom * 0.8)}
         >
           <Minus size={13} aria-hidden="true" />
         </button>
@@ -172,7 +112,7 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
           className="zoom-pill-step"
           aria-label="Zoom in"
           title="Zoom in"
-          onClick={() => applyZoom(view.zoom * 1.25)}
+          onClick={() => applyZoom(zoom * 1.25)}
         >
           <Plus size={13} aria-hidden="true" />
         </button>
@@ -187,7 +127,7 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
           onClick={pop.toggle}
         >
           <span>{pct}%</span>
-          {cameraActive && <span className="zoom-pill-cam">{angle ? `${angle}°` : ''}{view.flipX ? '↔' : ''}{view.flipY ? '↕' : ''}</span>}
+          {cameraActive && <span className="zoom-pill-cam">{angle ? `${angle}°` : ''}{flipX ? '↔' : ''}{flipY ? '↕' : ''}</span>}
           <ChevronDown size={12} aria-hidden="true" />
         </button>
       </div>

@@ -4,12 +4,14 @@ import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
 import { activeLayer } from '../../engine/design/doc';
 import { setActiveLayer } from '../../engine/design/actions';
+import { guideCount } from '../../engine/design/guides';
 import { OPS } from '../../engine/ops';
 import { setUi, useStore } from '../../store/store';
 import { Button, MenuItem } from '../ui/primitives';
 import { OpForm } from '../assets/OpForm';
 import { CanvasSize } from './CanvasSize';
-import { GuidesCard, consumePendingGuidesFocus } from './GuidesCard';
+import { GuidesCard } from './GuidesCard';
+import { consumeInspectorIntent, subscribeInspectorIntent } from './inspectorBus';
 import { LayerGeometry } from './LayerGeometry';
 import { FxCatalogList, FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
@@ -63,20 +65,17 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
   const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({ relativeTo: null, alignAsGroup: false });
   const guidesRef = useRef<HTMLDetailsElement>(null);
   const [guidesOpen, setGuidesOpen] = useState(true);
-  const guideCount = (doc.guides?.x.length ?? 0) + (doc.guides?.y.length ?? 0);
+  const count = guideCount(doc);
 
   useEffect(() => {
     const focusGuides = () => {
       setGuidesOpen(true);
-      requestAnimationFrame(() => guidesRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+      requestAnimationFrame(() => guidesRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
     };
-    if (consumePendingGuidesFocus()) focusGuides();
-    const onFocus = () => {
-      consumePendingGuidesFocus();
-      focusGuides();
-    };
-    window.addEventListener('ogs:designer-focus-guides', onFocus);
-    return () => window.removeEventListener('ogs:designer-focus-guides', onFocus);
+    if (consumeInspectorIntent('transform')?.section === 'guides') focusGuides();
+    return subscribeInspectorIntent('transform', (intent) => {
+      if (intent.section === 'guides') focusGuides();
+    });
   }, []);
 
   return (
@@ -120,7 +119,7 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
         open={guidesOpen}
         onToggle={(e) => setGuidesOpen(e.currentTarget.open)}
       >
-        <summary>Guides &amp; rulers{guideCount > 0 ? ` · ${guideCount}` : ''}</summary>
+        <summary>Guides &amp; rulers{count > 0 ? ` · ${count}` : ''}</summary>
         <div className="panel-extra-pad">
           <GuidesCard sessionId={sessionId} doc={doc} />
         </div>
@@ -132,14 +131,19 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
 export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
   const [op, setOp] = useState<OpId | null>(null);
-  useEffect(() => { setOp(null); }, [layer?.id]);
+  const prevLayerId = useRef(layer?.id);
   useEffect(() => {
-    const onOp = (e: Event) => {
-      const next = (e as CustomEvent<OpId>).detail;
+    if (prevLayerId.current !== layer?.id) {
+      prevLayerId.current = layer?.id;
+      setOp(null);
+    }
+  }, [layer?.id]);
+  useEffect(() => {
+    const apply = (next?: OpId) => {
       if (next && OPS[next]) setOp(next);
     };
-    window.addEventListener('ogs:designer-ai-op', onOp);
-    return () => window.removeEventListener('ogs:designer-ai-op', onOp);
+    apply(consumeInspectorIntent('ai')?.aiOp);
+    return subscribeInspectorIntent('ai', (intent) => apply(intent.aiOp));
   }, []);
   const imageOps = Object.values(OPS).filter((o) => o.input === 'image' && o.output === 'image' && o.id !== 'fx');
 

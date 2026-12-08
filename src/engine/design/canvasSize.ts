@@ -2,6 +2,7 @@ import type { DesignDoc, Layer } from '../types';
 import { getDoc, mutateDoc, rebasePaintLayer } from './actions';
 import { shapeBox, translateLayer, unionBox, type Box } from './doc';
 import { rasterPaintedBox } from './rasterBounds';
+import { bufferVersion, rasterBufferIds, rasterVersion } from './raster';
 import { blurRegion, strokeReach } from './shapeLook';
 import { layerBox } from './render';
 import { shownLayer } from './objectGroupTree';
@@ -76,11 +77,23 @@ export function measureTrimBox(doc: DesignDoc): TrimMeasurement {
   return { ok: true, x, y, width, height, changed };
 }
 
+/** Snapshot token of every raster backing buffer in `doc` so cached trim bounds cannot outlive raster edits. */
+export function trimRasterKey(doc: DesignDoc): string {
+  const ids = rasterBufferIds(doc.layers);
+  return `${rasterVersion()}:${ids.map((id) => `${id}@${bufferVersion(id)}`).join(',')}`;
+}
+
 /** The page shrinks (or grows) to the box of every visible layer; never cut: past MAX_SIDE it refuses. */
-export function trimToContent(sessionId: string, docId: string): string | null {
+export function trimToContent(
+  sessionId: string,
+  docId: string,
+  precomputed?: { doc: DesignDoc; rasterKey?: string; box: Extract<TrimMeasurement, { ok: true }> },
+): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
-  const m = measureTrimBox(doc);
+  const m = precomputed && precomputed.doc === doc && precomputed.rasterKey === trimRasterKey(doc)
+    ? precomputed.box
+    : measureTrimBox(doc);
   if (!m.ok) return m.error;
   if (!m.changed) return null;
   resizeBy(sessionId, docId, m.width, m.height, -m.x, -m.y);

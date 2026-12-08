@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft } from './icons';
 
@@ -177,7 +177,7 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>() {
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((o) => !o), []);
   const close = useCallback(() => setOpen(false), []);
-  return { ref, open, setOpen, toggle, close };
+  return useMemo(() => ({ ref, open, setOpen, toggle, close }), [open, toggle, close]);
 }
 
 export function PopoverHeader({ title, sub, right, onBack, backSide = 'left', backLabel = 'Back' }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; onBack?: () => void; backSide?: 'left' | 'right'; backLabel?: string }) {

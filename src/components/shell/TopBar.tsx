@@ -71,14 +71,16 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
   }, [title, editing]);
 
   // Allow ImportFromChat / Export inside [☰] to close or return to the menu cleanly without overlapping popovers.
+  const closeMenu = menuPop.close;
+  const setMenuOpen = menuPop.setOpen;
   useEffect(() => {
     const onCloseMenu = () => {
-      menuPop.close();
+      closeMenu();
       setSubPanel(null);
     };
     const onOpenMenu = () => {
       setSubPanel(null);
-      menuPop.setOpen(true);
+      setMenuOpen(true);
     };
     window.addEventListener('ogs:close-topbar-menu', onCloseMenu);
     window.addEventListener('ogs:open-topbar-menu', onOpenMenu);
@@ -86,7 +88,7 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
       window.removeEventListener('ogs:close-topbar-menu', onCloseMenu);
       window.removeEventListener('ogs:open-topbar-menu', onOpenMenu);
     };
-  }, [menuPop]);
+  }, [closeMenu, setMenuOpen]);
 
   // Escape on Home goes back to where the user was, unless a field has focus or a popover, panel or lightbox is open.
   useEffect(() => {

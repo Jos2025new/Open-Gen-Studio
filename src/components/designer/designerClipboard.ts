@@ -12,14 +12,19 @@ import { offBoard } from './boardKey';
  * Paste, copy and cut of images for a design, on the document. The full Designer registers it always; Studio's embedded
  * one passes `allowed` (focus inside the board), so the chat composer's clipboard is never taken. Returns the cleanup.
  */
-export function designerClipboard(sessionId: string, doc: DesignDoc | undefined, allowed: () => boolean = () => true): () => void {
+export function designerClipboard(
+  sessionId: string,
+  doc: DesignDoc | undefined | (() => DesignDoc | undefined),
+  allowed: () => boolean = () => true,
+): () => void {
+  const resolveDoc = () => (typeof doc === 'function' ? doc() : doc);
   const inField = (e: Event) => offBoard(e) || (e.target instanceof Element && !!e.target.closest('[contenteditable]:not([contenteditable="false"])'));
   const paste = (e: ClipboardEvent) => {
     if (e.defaultPrevented || !allowed() || inField(e)) return;
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     e.preventDefault();
-    const targetDocId = doc?.id;
+    const targetDocId = resolveDoc()?.id;
     void (async () => {
       const ids = await uploadFiles(files);
       if (useStore.getState().activeSessionId !== sessionId) return;
@@ -34,28 +39,47 @@ export function designerClipboard(sessionId: string, doc: DesignDoc | undefined,
     })().catch((err) => toast(err instanceof Error ? err.message : 'Could not paste image.', 'error'));
   };
   /** Writes the image; `then` runs only once the clipboard has confirmed it (a cut erases then, never before). */
-  const toClipboard = (canvas: HTMLCanvasElement, done: string, then?: () => void) => {
+  const toClipboard = (canvas: HTMLCanvasElement, done: string, then?: () => boolean | void) => {
     if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') { toast('This browser cannot copy images to the clipboard.', 'error'); return false; }
     void navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasToBlob(canvas, 'image/png') })])
-      .then(() => { toast(done, 'success'); then?.(); })
+      .then(() => { if (then?.() !== false) toast(done, 'success'); })
       .catch(() => toast('Could not copy image to the clipboard.', 'error'));
     return true;
   };
   const copy = (e: ClipboardEvent) => {
-    if (e.defaultPrevented || !allowed() || inField(e) || window.getSelection()?.toString() || !doc) return;
+    const curDoc = resolveDoc();
+    if (e.defaultPrevented || !allowed() || inField(e) || window.getSelection()?.toString() || !curDoc) return;
     // With a pixel selection: only the selected pixels of the active layer (Ctrl+X also erases them).
-    if (getSelection(doc.id)) {
+    const selAtCopy = getSelection(curDoc.id);
+    if (selAtCopy) {
       e.preventDefault();
-      const crop = selectedCrop(doc);
+      const crop = selectedCrop(curDoc);
       if (typeof crop === 'string') { toast(crop, 'error'); return; }
+      const targetDocId = curDoc.id;
+      const inStoreAtCopy = !!getDoc(sessionId, targetDocId);
+      const targetLayer = activeLayer(curDoc);
+      const targetLayerId = targetLayer?.id;
+      const targetRev = targetLayer && 'rev' in targetLayer ? targetLayer.rev : undefined;
       toClipboard(crop, e.type === 'cut' ? 'Selection cut' : 'Selection copied', e.type === 'cut' ? () => {
-        const err = clearSelected(sessionId, doc);
-        if (err) toast(err, 'error');
+        if (!inStoreAtCopy) {
+          const err = clearSelected(sessionId, curDoc);
+          if (err) { toast(err, 'error'); return false; }
+          return;
+        }
+        const liveDoc = getDoc(sessionId, targetDocId);
+        const layer = liveDoc && targetLayerId ? liveDoc.layers.find((l) => l.id === targetLayerId) : undefined;
+        const liveRev = layer && 'rev' in layer ? layer.rev : undefined;
+        if (!liveDoc || !layer || !layer.visible || layer.locked || liveRev !== targetRev || getSelection(targetDocId) !== selAtCopy) {
+          toast('Selection changed — copied to clipboard, cut aborted.', 'info');
+          return false;
+        }
+        const err = clearSelected(sessionId, liveDoc.activeLayerId === layer.id ? liveDoc : { ...liveDoc, activeLayerId: layer.id });
+        if (err) { toast(err, 'error'); return false; }
       } : undefined);
       return;
     }
     if (e.type === 'cut') return;
-    const layer = activeLayer(doc);
+    const layer = activeLayer(curDoc);
     if (layer?.type !== 'raster') return;
     const buffer = getBuffer(layer.id);
     if (!buffer) { toast('Image pixels are still loading.', 'error'); return; }

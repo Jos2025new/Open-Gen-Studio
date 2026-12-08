@@ -156,12 +156,11 @@ export function LayersPanel({
   }, picked, doc.id);
 
   useEffect(() => {
-    const toggle = () => setCollapsed(!collapsedRef.current);
     const focusModule = (ev: Event) => {
       const id = (ev as CustomEvent).detail;
       if (!isPanelModuleId(id)) return;
-      if (window.innerWidth <= 768 && MOBILE_SHEET_MODULES.includes(id)) {
-        setMobileSheetModule(id);
+      if (window.innerWidth <= 768) {
+        setMobileSheetModule(MOBILE_SHEET_MODULES.includes(id) ? id : 'props');
         setMobileSheetOpen(true);
         return;
       }
@@ -169,10 +168,8 @@ export function LayersPanel({
       updateLayout((cur) => ensureModuleOpen(cur, id));
       scrollModuleIntoView(id);
     };
-    window.addEventListener('ogs:layers-toggle', toggle);
     window.addEventListener('ogs:panel-focus-module', focusModule);
     return () => {
-      window.removeEventListener('ogs:layers-toggle', toggle);
       window.removeEventListener('ogs:panel-focus-module', focusModule);
     };
   }, [setCollapsed, updateLayout, scrollModuleIntoView]);
@@ -181,8 +178,8 @@ export function LayersPanel({
     const open = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (isPanelModuleId(detail)) {
-        if (window.innerWidth <= 768 && MOBILE_SHEET_MODULES.includes(detail)) {
-          setMobileSheetModule(detail);
+        if (window.innerWidth <= 768) {
+          setMobileSheetModule(MOBILE_SHEET_MODULES.includes(detail) ? detail : 'props');
           setMobileSheetOpen(true);
           return;
         }

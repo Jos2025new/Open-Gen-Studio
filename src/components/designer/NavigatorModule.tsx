@@ -11,8 +11,9 @@ import {
   TrianglesCenterlineDashedVertical,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
+import { guideCount } from '../../engine/design/guides';
 import { drawDoc } from '../../engine/design/render';
-import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
+import { ensureBuffers, paintingLive, rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { MAX_ZOOM, hasCameraTransform, normalizeAngle, screenToDocument, unprojectViewportDelta, type ViewCamera } from '../../engine/design/viewCoordinates';
 import { setUi, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
@@ -52,6 +53,10 @@ export function navigatorPointToDoc(cx: number, cy: number, docW: number, docH: 
 export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const docCacheRef = useRef<HTMLCanvasElement | null>(null);
+  const compositeRef = useRef<() => void>(() => undefined);
+  const renderCacheRef = useRef<() => void>(() => undefined);
+  const cacheTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCacheAtRef = useRef(0);
   const dragging = useRef(false);
   const snap = useStageView();
   const version = useSyncExternalStore(subscribeRaster, rasterVersion);
@@ -62,82 +67,119 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   const stageSize = snap.docId === doc.id ? snap.size : { w: 800, h: 600 };
   const angle = normalizeAngle(view.rotate ?? 0);
   const cameraActive = hasCameraTransform(view);
-  const guideCount = (doc.guides?.x.length ?? 0) + (doc.guides?.y.length ?? 0);
+  const nGuides = guideCount(doc);
 
   useEffect(() => {
     void ensureBuffers(doc.layers);
   }, [doc.layers]);
 
+  useEffect(() => () => {
+    if (cacheTimerRef.current) {
+      clearTimeout(cacheTimerRef.current);
+      cacheTimerRef.current = null;
+    }
+    if (docCacheRef.current) {
+      docCacheRef.current.width = 0;
+      docCacheRef.current.height = 0;
+      docCacheRef.current = null;
+    }
+  }, []);
+
   // Render document layers into an offscreen cache only when doc/raster changes (never on pan/zoom frames).
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const cache = docCacheRef.current ?? document.createElement('canvas');
-    docCacheRef.current = cache;
-    const maxSide = 220;
-    const ratio = Math.min(maxSide / Math.max(1, doc.width), maxSide / Math.max(1, doc.height), 1);
-    const cw = Math.max(1, Math.round(doc.width * ratio));
-    const ch = Math.max(1, Math.round(doc.height * ratio));
-    if (cache.width !== cw || cache.height !== ch) {
-      cache.width = cw;
-      cache.height = ch;
+    const renderCache = () => {
+      const cache = docCacheRef.current ?? document.createElement('canvas');
+      docCacheRef.current = cache;
+      const maxSide = 220;
+      const ratio = Math.min(maxSide / Math.max(1, doc.width), maxSide / Math.max(1, doc.height), 1);
+      const cw = Math.max(1, Math.round(doc.width * ratio));
+      const ch = Math.max(1, Math.round(doc.height * ratio));
+      if (cache.width !== cw || cache.height !== ch) {
+        cache.width = cw;
+        cache.height = ch;
+      }
+      const ctx = cache.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.save();
+      ctx.scale(cw / doc.width, ch / doc.height);
+      drawDoc(ctx, doc, {});
+      ctx.restore();
+      lastCacheAtRef.current = Date.now();
+    };
+    renderCacheRef.current = renderCache;
+    if (paintingLive()) {
+      if (!cacheTimerRef.current) {
+        const wait = lastCacheAtRef.current ? Math.max(0, 100 - (Date.now() - lastCacheAtRef.current)) : 100;
+        cacheTimerRef.current = setTimeout(() => {
+          cacheTimerRef.current = null;
+          renderCacheRef.current();
+          compositeRef.current();
+        }, wait);
+      }
+      return;
     }
-    const ctx = cache.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, cw, ch);
-    ctx.save();
-    ctx.scale(cw / doc.width, ch / doc.height);
-    drawDoc(ctx, doc, {});
-    ctx.restore();
-  }, [doc, version]);
+    if (cacheTimerRef.current) {
+      clearTimeout(cacheTimerRef.current);
+      cacheTimerRef.current = null;
+    }
+    renderCache();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.id, doc.width, doc.height, doc.background, doc.layers, version]);
 
   // Fast composite: draw cached document bitmap + viewport frame on view/camera changes.
   useEffect(() => {
-    const el = canvasRef.current;
-    const ctx = el?.getContext('2d');
-    if (!el || !ctx) return;
-    const { scale, dw, dh, ox, oy, W, H } = navigatorMetrics(doc.width, doc.height, view, el.width, el.height);
-    ctx.clearRect(0, 0, W, H);
+    const composite = () => {
+      const el = canvasRef.current;
+      const ctx = el?.getContext('2d');
+      if (!el || !ctx) return;
+      const { scale, dw, dh, ox, oy, W, H } = navigatorMetrics(doc.width, doc.height, view, el.width, el.height);
+      ctx.clearRect(0, 0, W, H);
 
-    ctx.save();
-    ctx.translate(W / 2, H / 2);
-    if (angle) ctx.rotate((angle * Math.PI) / 180);
-    if (view.flipX || view.flipY) ctx.scale(view.flipX ? -1 : 1, view.flipY ? -1 : 1);
-    ctx.translate(-W / 2, -H / 2);
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      if (angle) ctx.rotate((angle * Math.PI) / 180);
+      if (view.flipX || view.flipY) ctx.scale(view.flipX ? -1 : 1, view.flipY ? -1 : 1);
+      ctx.translate(-W / 2, -H / 2);
 
-    const cache = docCacheRef.current;
-    if (cache && cache.width > 0 && cache.height > 0) {
-      ctx.drawImage(cache, ox, oy, dw, dh);
-    } else {
-      ctx.fillStyle = doc.background && doc.background !== 'transparent' ? doc.background : '#1f2329';
-      ctx.fillRect(ox, oy, dw, dh);
-    }
+      const cache = docCacheRef.current;
+      if (cache && cache.width > 0 && cache.height > 0) {
+        ctx.drawImage(cache, ox, oy, dw, dh);
+      } else {
+        ctx.fillStyle = doc.background && doc.background !== 'transparent' ? doc.background : '#1f2329';
+        ctx.fillRect(ox, oy, dw, dh);
+      }
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
 
-    // Visible screen viewport polygon mapped into document coordinates so the frame stays screen-aligned at any angle/flip.
-    const origin = { left: 0, top: 0, width: stageSize.w, height: stageSize.h };
-    const corners = [
-      screenToDocument({ x: 0, y: 0 }, view, origin),
-      screenToDocument({ x: stageSize.w, y: 0 }, view, origin),
-      screenToDocument({ x: stageSize.w, y: stageSize.h }, view, origin),
-      screenToDocument({ x: 0, y: stageSize.h }, view, origin),
-    ];
-    ctx.beginPath();
-    corners.forEach((pt, i) => {
-      const px = ox + pt.x * scale;
-      const py = oy + pt.y * scale;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(96, 165, 250, 0.12)';
-    ctx.fill();
-    ctx.strokeStyle = '#60a5fa';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
+      // Visible screen viewport polygon mapped into document coordinates so the frame stays screen-aligned at any angle/flip.
+      const origin = { left: 0, top: 0, width: stageSize.w, height: stageSize.h };
+      const corners = [
+        screenToDocument({ x: 0, y: 0 }, view, origin),
+        screenToDocument({ x: stageSize.w, y: 0 }, view, origin),
+        screenToDocument({ x: stageSize.w, y: stageSize.h }, view, origin),
+        screenToDocument({ x: 0, y: stageSize.h }, view, origin),
+      ];
+      ctx.beginPath();
+      corners.forEach((pt, i) => {
+        const px = ox + pt.x * scale;
+        const py = oy + pt.y * scale;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(96, 165, 250, 0.12)';
+      ctx.fill();
+      ctx.strokeStyle = '#60a5fa';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    };
+    compositeRef.current = composite;
+    composite();
   }, [doc, version, view, stageSize, angle]);
 
   const panToClient = (clientX: number, clientY: number) => {
@@ -282,36 +324,14 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
       </div>
 
       <div className="nav-guides-row" role="group" aria-label="Guides & rulers">
-        <div className="nav-guides-toggles">
-          <button
-            type="button"
-            className={`nav-guide-chip${rulers && !cameraActive ? ' is-on' : ''}`}
-            aria-label="Toggle rulers (Shift+R)"
-            aria-pressed={rulers && !cameraActive}
-            title={cameraActive ? 'Rulers unavailable while view is rotated or flipped' : 'Toggle page rulers (Shift+R)'}
-            onClick={() => setUi({ rulers: !rulers })}
-          >
-            Rulers
-          </button>
-          <button
-            type="button"
-            className={`nav-guide-chip num${guidesShown ? ' is-on' : ''}`}
-            aria-label="Toggle guides"
-            aria-pressed={guidesShown}
-            title="Toggle guides visibility"
-            onClick={() => setUi({ showGuides: !guidesShown })}
-          >
-            Guides{guideCount > 0 ? ` · ${guideCount}` : ''}
-          </button>
-        </div>
         <button
           type="button"
-          className="nav-guides-more"
+          className={`nav-guides-more${nGuides > 0 ? ' num' : ''}`}
           aria-label="Open Guides & rulers panel"
           title="Lock, snap & exact guide positions in Transform & Page"
           onClick={() => focusGuidesInPanel()}
         >
-          <span>Guides…</span>
+          <span>{nGuides > 0 ? `Guides · ${nGuides}…` : 'Guides…'}</span>
           <ChevronRight size={11} aria-hidden="true" />
         </button>
       </div>

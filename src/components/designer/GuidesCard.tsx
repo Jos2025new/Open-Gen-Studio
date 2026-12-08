@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { clearGuides, guidesAroundPage, placeGuide, type GuideAxis } from '../../engine/design/guides';
+import { clearGuides, guideCount, guidesAroundPage, placeGuide, type GuideAxis } from '../../engine/design/guides';
 import { snapOptsFor } from '../../engine/design/snap';
 import { paintModeOf } from '../../engine/design/paintMode';
 import { hasCameraTransform } from '../../engine/design/viewCoordinates';
@@ -9,21 +9,12 @@ import { setUi, useStore } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button } from '../ui/primitives';
 import { InlineChoice, InlineToggle } from './InlineControls';
-import { useStageView } from './stageViewBus';
-
-let pendingGuidesFocus = false;
+import { requestInspectorFocus } from './inspectorBus';
+import { useStageViewSelector } from './stageViewBus';
 
 /** Focuses Transform & Page in the inspector and scrolls to/expands Guides & rulers (handles cold mounts too). */
 export function focusGuidesInPanel() {
-  pendingGuidesFocus = true;
-  window.dispatchEvent(new CustomEvent('ogs:panel-focus-module', { detail: 'transform' }));
-  window.dispatchEvent(new Event('ogs:designer-focus-guides'));
-}
-
-export function consumePendingGuidesFocus(): boolean {
-  if (!pendingGuidesFocus) return false;
-  pendingGuidesFocus = false;
-  return true;
+  requestInspectorFocus('transform', { mode: 'focus', section: 'guides' });
 }
 
 function GuidesToggleList({ doc }: { doc: DesignDoc }) {
@@ -47,11 +38,9 @@ function GuidesToggleList({ doc }: { doc: DesignDoc }) {
 /** Dedicated TopBar trigger & popover for Guides & rulers view preferences and quick page-guide actions. */
 export function GuidesMenuButton({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const pop = usePopover();
-  const snap = useStageView();
   const rulers = useStore((s) => s.ui.rulers ?? false);
-  const view = snap.docId === doc.id ? snap.view : { zoom: 1, x: 0, y: 0 };
-  const cameraActive = hasCameraTransform(view);
-  const count = (doc.guides?.x.length ?? 0) + (doc.guides?.y.length ?? 0);
+  const cameraActive = useStageViewSelector((snap) => snap.docId === doc.id && hasCameraTransform(snap.view));
+  const count = guideCount(doc);
 
   return (
     <>
@@ -118,7 +107,7 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
   const [axis, setAxis] = useState<GuideAxis>('x');
   const [unit, setUnit] = useState<'px' | '%'>('px');
   const [pos, setPos] = useState(0);
-  const count = (doc.guides?.x.length ?? 0) + (doc.guides?.y.length ?? 0);
+  const count = guideCount(doc);
   const add = () => {
     const span = axis === 'x' ? doc.width : doc.height;
     placeGuide(sessionId, doc.id, axis, unit === '%' ? (pos / 100) * span : pos);

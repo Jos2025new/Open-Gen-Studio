@@ -119,16 +119,18 @@ function ImportResults({ sessionId, canvas, source, items, noun, modes, onImport
       </Popover>
       {notice && items.length > closedAt ? (
         <div className="node-from-chat" role="status">
-          <span>{plural(items.length)} from {source}</span>
-          {modes ? (
-            modes.map((m) => (
-              <Button key={m.id} size="sm" onClick={() => onImport(items.map((i) => i.id), m.id)}>{m.label}</Button>
-            ))
-          ) : (
-            <Button size="sm" onClick={() => onImport(items.map((i) => i.id))}>{canvas === 'chat' ? 'Add to Chat' : 'Add as nodes'}</Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={openImport}>Choose…</Button>
-          <IconButton icon={X} label="Close" size="sm" onClick={close} />
+          <span className="node-from-chat-msg">{plural(items.length)} from {source}</span>
+          <div className="node-from-chat-actions">
+            {modes ? (
+              modes.map((m) => (
+                <Button key={m.id} size="sm" onClick={() => onImport(items.map((i) => i.id), m.id)}>{m.label}</Button>
+              ))
+            ) : (
+              <Button size="sm" onClick={() => onImport(items.map((i) => i.id))}>{canvas === 'chat' ? 'Add to Chat' : 'Add as nodes'}</Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={openImport}>Choose…</Button>
+          </div>
+          <IconButton className="node-from-chat-close" icon={X} label="Close" size="sm" onClick={close} />
         </div>
       ) : null}
     </>

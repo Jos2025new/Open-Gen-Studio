@@ -8,7 +8,7 @@
 
 ---
 
-## Documentos principales (`01`–`09`)
+## Documentos principales (`01`–`10`)
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -21,6 +21,7 @@
 | 07 | [07-auditoria-critica-y-verificacion.md](07-auditoria-critica-y-verificacion.md) | Auditoría crítica adversarial cruzada, contradicciones resueltas, verificación frente a las 6 prioridades y reglas de identidad, mapa de archivos cercanos a `30 KB`, matriz de impacto vs. esfuerzo y plan maestro en Olas `0`–`5`. |
 | 08 | [08-matriz-cierre-37.md](08-matriz-cierre-37.md) | Estado y evidencia de las 37 entradas de la auditoría UX-F1. |
 | 09 | [09-estado-decisiones-y-proxima-sesion.md](09-estado-decisiones-y-proxima-sesion.md) | Registro vivo de decisiones aprobadas, descartes, errores reales confirmados (Bloque A), ambigüedades abiertas (Bloque B), propuestas por probar y hoja de ruta de la próxima sesión (2026-12-06). |
+| 10 | [10-cierre-sesion-2026-12-07.md](10-cierre-sesion-2026-12-07.md) | Cierre de sesión UX-F1: Bloques A y B1–B3 cerrados (`cee1decf`), Packs 1–4 de KISS/escalabilidad, auditorías GPT/Neon, ajuste móvil `375 px`, estado de `B4` y pendientes de Ola 0 (2026-12-07). |
 
 ---
 
