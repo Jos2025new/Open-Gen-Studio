@@ -158,10 +158,13 @@ export function buildCandidateOrder(prevOrder, sessions, delList, full, moves) {
 
 export function validateOrderMoves(moves, coll) {
   if (moves == null) return null;
+  const validId = coll === 'sessions'
+    ? (id) => typeof id === 'string' && SAFE_ID.test(id)
+    : (id) => typeof id === 'string' && id.length > 0;
   if (!Array.isArray(moves) || !moves.every((m) => m && typeof m === 'object' && Array.isArray(m.ids)
-    && m.ids.every((id) => typeof id === 'string' && SAFE_ID.test(id))
-    && (m.after == null || (typeof m.after === 'string' && SAFE_ID.test(m.after)))
-    && (m.before == null || (typeof m.before === 'string' && SAFE_ID.test(m.before))))) {
+    && m.ids.every(validId)
+    && (m.after == null || validId(m.after))
+    && (m.before == null || validId(m.before)))) {
     return `order for ${coll} must be an array of { after, before, ids }`;
   }
   return null;

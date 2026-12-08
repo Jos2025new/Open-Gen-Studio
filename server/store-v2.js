@@ -56,7 +56,7 @@ function applyOrderStrict(current, moves, label) {
   return { ids: cur };
 }
 
-function resolveDeltaBody(body, prevGlobalsObj, prevOrder) {
+function resolveDeltaBody(body, prevGlobalsObj, prevOrder, retriedHead = false) {
   const { delta, sessions = {}, order: bodyOrder } = body;
   if (delta.small != null && (typeof delta.small !== 'string' || !delta.small.startsWith('{') || !delta.small.endsWith('}'))) {
     return { error: { status: 400, reason: 'delta.small must be a JSON text' } };
@@ -76,7 +76,11 @@ function resolveDeltaBody(body, prevGlobalsObj, prevOrder) {
     if (del != null && (!Array.isArray(del) || !del.every((id) => typeof id === 'string'))) {
       return { error: { status: 400, reason: `invalid del.${coll}` } };
     }
-    for (const text of Object.values(delta.up?.[coll] ?? {})) {
+    const upColl = delta.up?.[coll];
+    if (upColl != null && (typeof upColl !== 'object' || Array.isArray(upColl))) {
+      return { error: { status: 400, reason: 'invalid record' } };
+    }
+    for (const text of Object.values(upColl ?? {})) {
       if (typeof text !== 'string' || !(text.startsWith('{') || text.startsWith('['))) {
         return { error: { status: 400, reason: 'invalid record' } };
       }
@@ -138,10 +142,20 @@ function resolveDeltaBody(body, prevGlobalsObj, prevOrder) {
     next.library = movedLib.ids.map((id) => libMap.get(id));
     const prevSpend = delta.full ? [] : (Array.isArray(next.spendLog) ? next.spendLog : []);
     if (delta.spend) {
-      const keepLen = delta.spend.from ?? prevSpend.length;
-      const kept = keepLen === 0 ? [] : prevSpend.slice(-keepLen);
-      const app = (delta.spend.append ?? []).map((t) => JSON.parse(t));
-      next.spendLog = [...kept, ...app];
+      const appTexts = delta.spend.append ?? [];
+      const app = appTexts.map((t) => JSON.parse(t));
+      if (retriedHead && Number.isInteger(delta.spend.from) && prevSpend.length > delta.spend.from) {
+        const extra = prevSpend.length - delta.spend.from;
+        const tail = prevSpend.slice(-extra).map((e) => json(e));
+        const skip = extra <= appTexts.length && tail.every((m, i) => m === appTexts[i]) ? extra : 0;
+        next.spendLog = skip ? [...prevSpend, ...app.slice(skip)] : [...(delta.spend.from === 0 ? [] : prevSpend.slice(-delta.spend.from)), ...app];
+      } else if (retriedHead && prevSpend.length === delta.spend.len && appTexts.length > 0 && prevSpend.slice(-appTexts.length).every((e, i) => json(e) === appTexts[i])) {
+        next.spendLog = prevSpend;
+      } else {
+        const keepLen = delta.spend.from ?? prevSpend.length;
+        const kept = keepLen === 0 ? [] : prevSpend.slice(-keepLen);
+        next.spendLog = [...kept, ...app];
+      }
     } else if (delta.full) {
       next.spendLog = [];
     }
@@ -247,16 +261,23 @@ export function createStoreV2(dir) {
    */
   async function commit(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return { status: 400, reason: 'not a commit' };
-    const { savedAt, baseAt, version, sessions = {}, keep, delta } = body;
+    const { savedAt, baseAt, version, sessions = {}, keep, delta, commitId, retryOf } = body;
+    if (commitId != null && (typeof commitId !== 'string' || commitId.length > 128)) return { status: 400, reason: 'invalid commitId' };
+    if (retryOf != null && (!Array.isArray(retryOf) || retryOf.some((x) => typeof x !== 'string' || x.length > 128))) return { status: 400, reason: 'invalid retryOf' };
     let { globals, order } = body;
     const head = await readHead();
     const legacy = head ? null : await readFile(stateFile, 'utf8').catch(() => null);
     const current = head ? head.savedAt : Number(/^\{"savedAt":(\d+)/.exec(legacy ?? '')?.[1] ?? 0);
+    if (commitId && head?.commitId && head.commitId === commitId) {
+      if (head.savedAt === savedAt) return { status: 204, savedAt: current };
+      return { status: 409, reason: 'conflict', savedAt: current };
+    }
+    const retriedHead = Boolean(current && current !== baseAt && head?.commitId && Array.isArray(retryOf) && retryOf.includes(head.commitId));
     if (delta != null && typeof delta === 'object' && !Array.isArray(delta)) {
       if (!Number.isFinite(savedAt)) return { status: 400, reason: 'savedAt and order are required' };
       if (!Number.isInteger(version) || version < 1) return { status: 400, reason: 'version is required (a positive integer)' };
       if (!sessions || typeof sessions !== 'object' || Array.isArray(sessions)) return { status: 400, reason: 'invalid sessions' };
-      if (current && current !== baseAt) return { status: 409, reason: 'conflict', savedAt: current };
+      if (current && current !== baseAt && !retriedHead) return { status: 409, reason: 'conflict', savedAt: current };
       let prevGlobalsObj = null;
       let prevOrderList = head ? head.order : [];
       if (head) {
@@ -269,7 +290,7 @@ export function createStoreV2(dir) {
           prevOrderList = Object.keys(legSessions);
         } catch { prevGlobalsObj = null; }
       }
-      const resolved = resolveDeltaBody(body, prevGlobalsObj, prevOrderList);
+      const resolved = resolveDeltaBody(body, prevGlobalsObj, prevOrderList, retriedHead);
       if (resolved.error) return resolved.error;
       globals = resolved.globals;
       order = resolved.order;
@@ -287,7 +308,7 @@ export function createStoreV2(dir) {
     for (const id of order) {
       if (!(id in sessions) && !(await stat(join(sessionsDir, `${id}.json`)).catch(() => null))) return { status: 400, reason: `missing session ${id}: send every session (no format-2 copy of it on disk yet)` };
     }
-    if (current && current !== baseAt) return { status: 409, reason: 'conflict', savedAt: current };
+    if (current && current !== baseAt && !retriedHead) return { status: 409, reason: 'conflict', savedAt: current };
     // Every loss of this commit is found first and refused together: a total loss (fewer sessions than half of the
     // previous ones, two or more before) and each session that loses most of its user content (not its agent cache).
     // "Keep this version" lifts them only when it approves ALL of them for these exact texts (hashes), so approving one
@@ -324,7 +345,7 @@ export function createStoreV2(dir) {
     await mkdir(sessionsDir, { recursive: true });
     for (const [id, text] of Object.entries(sessions)) await writeAtomic(join(sessionsDir, `${id}.json`), text);
     await writeAtomic(globalsFile, globals);
-    const next = { format: 2, savedAt, version, order };
+    const next = { format: 2, savedAt, version, order, ...(commitId ? { commitId } : {}) };
     await writeAtomic(headFile, json(next));
     lastIndex = { savedAt, index: nextIndex, sessions: order };
     // Sessions no longer referenced move to backups: nothing is deleted.

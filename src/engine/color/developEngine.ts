@@ -558,7 +558,9 @@ export async function autoDevelopLayer(
   if (!doc) throw new Error(`No document "${docId}".`);
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer || layer.type !== 'raster') throw new Error(`Layer "${layerId}" is not a raster layer.`);
-  if (!layer.develop) {
+  const hadDevelop = Boolean(layer.develop);
+  const initialRev = layer.rev;
+  if (!hadDevelop) {
     await initRasterDevelop(sessionId, docId, layerId, { recordHistory: false, overrideRgba: opts.overrideRgba });
   }
   const curDoc = getDoc(sessionId, docId);
@@ -567,9 +569,28 @@ export async function autoDevelopLayer(
     throw new Error(`Layer "${layerId}" could not initialize develop.`);
   }
   const src = await loadDecodedRawSource(curLayer.develop.sourceHash, curLayer.develop.sourceFormat);
+  const liveDoc = getDoc(sessionId, docId);
+  const liveLayer = liveDoc?.layers.find((l) => l.id === layerId);
+  if (!liveDoc || !liveLayer || liveLayer.type !== 'raster' || !liveLayer.develop) {
+    throw new Error(`Layer "${layerId}" is no longer available for auto develop.`);
+  }
   const autoPatch = computeAutoDevelop(src.rgba);
-  record(doc);
-  return updateDevelopSettings(sessionId, docId, layerId, autoPatch, { recordHistory: false });
+  const nextSettings: DevelopSettings = { ...liveLayer.develop, ...autoPatch, version: 1 };
+  const undoDoc = hadDevelop
+    ? liveDoc
+    : D.updateLayer(liveDoc, layerId, { develop: undefined, rev: initialRev });
+  record(undoDoc);
+  hydrateBeforeCanvas(layerId, src);
+  const developed = developSceneLinear(src.rgba, nextSettings);
+  updatePreviewAndHighPrecision(layerId, src.width, src.height, developed, nextSettings);
+  layerRecords.set(layerId, { layerId, width: src.width, height: src.height, settings: nextSettings });
+  setDoc(sessionId, docId, (d) => {
+    const cur = d.layers.find((l) => l.id === layerId);
+    if (!cur || cur.type !== 'raster') return d;
+    return D.updateLayer(d, layerId, { develop: nextSettings, rev: cur.rev + 1 });
+  });
+  emit();
+  return inspectDevelopLayer(getDoc(sessionId, docId)!, layerId);
 }
 
 /** Untouched original canvas for instant zero-mutation Before / After comparison in Stage (sync cache hit). */

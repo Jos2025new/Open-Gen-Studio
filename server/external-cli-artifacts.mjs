@@ -114,11 +114,19 @@ export function createArtifactStore({
         }
         hash.update(chunk);
         if (!out.write(chunk)) {
+          if (writeErr) throw writeErr;
           await new Promise((done, reject) => {
-            const onDrain = () => { out.off('error', onErr); done(); };
-            const onErr = (err) => { out.off('drain', onDrain); reject(err); };
+            const cleanup = () => {
+              out.off('drain', onDrain);
+              out.off('error', onErr);
+              out.off('close', onClose);
+            };
+            const onDrain = () => { cleanup(); done(); };
+            const onErr = (err) => { cleanup(); reject(err); };
+            const onClose = () => { cleanup(); reject(writeErr ?? new ArtifactError(503, 'disconnected', 'Artifact stream closed.')); };
             out.once('drain', onDrain);
             out.once('error', onErr);
+            out.once('close', onClose);
           });
         }
       }

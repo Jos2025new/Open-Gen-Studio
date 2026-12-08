@@ -239,5 +239,71 @@ describe('store-v2 delta commits (Ola 0)', () => {
     const body409 = JSON.parse(staleBaseRes.text);
     expect(body409.reason).toBe('possible-loss');
     expect(body409.records?.some((r: { coll: string }) => r.coll === 'library')).toBe(true);
+
+    // 6) Array delta.up.generations must be rejected with 400.
+    const arrayUp = await call('PUT', '/x/store/v2/commit', json({
+      savedAt: 3001, baseAt: 2600, version: 1,
+      delta: { up: { generations: ['{"id":"x"}'] } },
+      sessions: {},
+    }));
+    expect(arrayUp.status).toBe(400);
+  });
+
+  it('recovers idempotently via commitId/retryOf after network drop and allows synthetic libraryIds in delta.order.library', async () => {
+    vi.resetModules();
+    const { call } = await mountStore();
+    let dropNextAfterWrite = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      const r = await call(init?.method ?? 'GET', String(url), typeof init?.body === 'string' ? init.body : '');
+      if (url === '/x/store/v2/commit' && dropNextAfterWrite) {
+        dropNextAfterWrite = false;
+        throw new TypeError('connection dropped after server write');
+      }
+      return new Response(r.status === 204 ? null : r.text, { status: r.status });
+    }));
+    const { disk } = await import('../src/lib/disk');
+    disk.reset();
+
+    const s1 = { id: 'ses_a', feed: [{ id: 'm1', text: 'hi' }] };
+    const g1 = {
+      ui: { zoom: 1 },
+      generations: {},
+      assets: {},
+      library: [{ name: 'NoId0' }, { id: 'dup', name: 'Dup1' }, { id: 'dup', name: 'Dup2' }],
+      spendLog: [{ id: 'sp1', usd: 0.01 }],
+    };
+    expect(await disk.setState(json({ savedAt: 1000, state: { ...g1, sessions: { ses_a: s1 } }, version: 1 }))).toBe('ok');
+    expect(await disk.setCommit({
+      savedAt: 2000, version: 1, globals: json(g1), globalsObj: g1,
+      order: ['ses_a'], changed: [], all: [['ses_a', json(s1)]],
+    })).toBe('ok');
+
+    // Simulate network drop after store-v2 already wrote HEAD.json with commitId.
+    dropNextAfterWrite = true;
+    const g2 = { ...g1, ui: { zoom: 2 }, spendLog: [{ id: 'sp1', usd: 0.01 }, { id: 'sp2', usd: 0.02 }] };
+    expect(await disk.setCommit({
+      savedAt: 3000, version: 1, globals: json(g2), globalsObj: g2,
+      order: ['ses_a'], changed: [], all: [['ses_a', json(s1)]],
+    })).toBe('fail');
+    expect(disk.isStale()).toBe(false);
+
+    // Follow-up commit carries retryOf=[commitId1], reorders synthetic libraryIds (#0, dup, dup#2), and appends sp3 without duplicating sp2.
+    const g3 = {
+      ...g2,
+      ui: { zoom: 3 },
+      library: [{ id: 'dup', name: 'Dup2' }, { name: 'NoId0' }, { id: 'dup', name: 'Dup1' }],
+      spendLog: [{ id: 'sp1', usd: 0.01 }, { id: 'sp2', usd: 0.02 }, { id: 'sp3', usd: 0.03 }],
+    };
+    expect(await disk.setCommit({
+      savedAt: 4000, version: 1, globals: json(g3), globalsObj: g3,
+      order: ['ses_a'], changed: [], all: [['ses_a', json(s1)]],
+    })).toBe('ok');
+    expect(disk.isStale()).toBe(false);
+
+    const stored = JSON.parse((await call('GET', '/x/store/state')).text);
+    expect(stored.savedAt).toBe(4000);
+    expect(stored.state.ui).toEqual({ zoom: 3 });
+    expect(stored.state.library.map((x: { name: string }) => x.name)).toEqual(['Dup2', 'NoId0', 'Dup1']);
+    expect(stored.state.spendLog.map((x: { id: string }) => x.id)).toEqual(['sp1', 'sp2', 'sp3']);
   });
 });
