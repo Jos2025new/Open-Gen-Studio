@@ -69,10 +69,3 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 .sidebar.is-wide .wide-only { display: inline; font-size: var(--fs-m); }
 .sidebar.is-wide .side-btn svg { flex-shrink: 0; }
 .sidebar.is-wide .side-badge { position: static; margin-left: auto; }
-@media (max-width: 767px) {
-  .sidebar-wide .sidebar.is-wide { width: 13.375rem; align-items: stretch; padding: 0 0.625rem 0.75rem; }
-  .sidebar-wide .sidebar.is-wide .side-btn { height: 2.25rem; flex-direction: row; justify-content: flex-start; padding: 0 var(--sp-2); gap: var(--sp-2); }
-  .sidebar-wide .sidebar.is-wide .wide-only,
-  .sidebar-wide .sidebar.is-wide .brand-name { display: inline; }
-  .sidebar-wide .sidebar.is-wide .side-width-toggle { display: none; }
-}

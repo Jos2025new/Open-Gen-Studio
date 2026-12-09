@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import type { ColorValue } from '../../engine/color/paintTypes';
 import { tokenPatch } from '../../engine/design/tokenBind';
@@ -42,6 +42,7 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
     }
   };
 
+  const skipBlurRef = useRef(false);
   const setColor = (hex: string, value?: ColorValue) => {
     if (target === 'brush') {
       setUi({ brush: { ...useStore.getState().ui.brush, color: hex } });
@@ -73,10 +74,17 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
             maxLength={7}
             spellCheck={false}
             onChange={(e) => setHexDraft(e.target.value)}
-            onBlur={() => commitHex(hexDraft)}
+            onBlur={() => {
+              if (skipBlurRef.current) { skipBlurRef.current = false; return; }
+              commitHex(hexDraft);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') { e.currentTarget.blur(); }
-              if (e.key === 'Escape') { setHexDraft(color.toUpperCase()); e.currentTarget.blur(); }
+              if (e.key === 'Escape') {
+                skipBlurRef.current = true;
+                setHexDraft(color.toUpperCase());
+                e.currentTarget.blur();
+              }
             }}
           />
         </div>

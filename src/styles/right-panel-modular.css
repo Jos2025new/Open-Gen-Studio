@@ -30,10 +30,10 @@
   opacity: 0.92;
 }
 
-/* Vertical icon rail (mirrors left sidebar: 3rem wide, 0.375rem from edge) */
+/* Vertical labeled icon rail (3.5rem wide, 0.375rem from edge) */
 .panel-rail {
-  flex: 0 0 3rem;
-  width: 3rem;
+  flex: 0 0 3.5rem;
+  width: 3.5rem;
   min-height: 0;
   box-sizing: border-box;
   display: flex;
@@ -76,7 +76,7 @@
   bottom: auto;
   height: auto;
   max-height: calc(100% - 0.375rem);
-  right: calc(0.375rem + 3rem + var(--canvas-pop-gap, 0.5rem));
+  right: calc(0.375rem + 3.5rem + var(--canvas-pop-gap, 0.5rem));
   border-radius: var(--r-m, var(--toolbar-radius));
 }
 
@@ -656,14 +656,6 @@
   font-size: var(--fs-xs);
 }
 
-.panel-fx-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--border);
-}
-
 .panel-fx-chips {
   display: flex;
   flex-wrap: wrap;
@@ -734,7 +726,7 @@
 
 .layers-panel.modular-panel.panel-side-left.is-peek {
   right: auto;
-  left: calc(0.375rem + 3rem + var(--canvas-pop-gap, 0.5rem));
+  left: calc(0.375rem + 3.5rem + var(--canvas-pop-gap, 0.5rem));
 }
 
 .layers-panel.modular-panel.panel-side-left .layers-resize {
@@ -1164,19 +1156,8 @@
   padding: 0.25rem 0;
 }
 .fx-quick-main:hover:not(:disabled) { color: var(--accent); }
-.fx-quick-btn {
-  width: 100%;
-  text-align: left;
-  color: var(--text);
-  padding: 0.4375rem 0.625rem;
-}
-.fx-quick-btn:hover { background: var(--surface-3); }
-.fx-quick-icon { flex-shrink: 0; color: var(--text-3); }
-.fx-quick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.0625rem; }
 .fx-quick-name { font-size: var(--fs-s); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fx-quick-desc { font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fx-quick-open,
-.fx-quick-chev {
+.fx-quick-open {
   flex-shrink: 0;
   color: var(--text-3);
   display: grid;
@@ -1227,4 +1208,8 @@
   border-radius: var(--r-m);
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+}
+.stage-ctx-submenu.is-left {
+  left: auto;
+  right: calc(100% + 0.25rem);
 }

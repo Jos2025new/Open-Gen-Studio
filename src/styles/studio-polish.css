@@ -87,15 +87,17 @@ html[data-contrast="high"] :is(
   color: var(--text-3);
 }
 
-/* 4. Calmer rhythm in Fx, AI Tools & Uploads: unified radius, softer hairlines, quieter chevrons & tinted active rows. */
+/* 4. Calmer rhythm in Fx, AI Tools & Uploads: flat Figma-style Fx rows, quieter chevrons & soft Uploads dropzone. */
 .fx-quick-group {
-  border-color: color-mix(in srgb, var(--border) 65%, transparent);
-  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
-  border-radius: var(--r-m);
+  border: 0;
+  background: transparent;
+  border-radius: 0;
 }
 .fx-quick-row {
   min-height: 2.375rem;
-  border-bottom-color: color-mix(in srgb, var(--border) 50%, transparent);
+  padding: 0.25rem 0.25rem 0.25rem 0.375rem;
+  border-radius: var(--r-s);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
   transition: background .12s ease;
 }
 .fx-quick-row:hover {
@@ -104,14 +106,12 @@ html[data-contrast="high"] :is(
 .fx-quick-row.is-on {
   background: transparent;
 }
-.fx-quick-open,
-.fx-quick-chev,
-.fx-quick-icon {
+.fx-quick-open {
   opacity: 0.45;
   transition: opacity .12s ease;
 }
-.fx-quick-row:hover :is(.fx-quick-open, .fx-quick-chev, .fx-quick-icon),
-.fx-quick-row:focus-within :is(.fx-quick-open, .fx-quick-chev, .fx-quick-icon) {
+.fx-quick-row:hover .fx-quick-open,
+.fx-quick-row:focus-within .fx-quick-open {
   opacity: 1;
 }
 .panel-ai-caption {
@@ -126,25 +126,18 @@ html[data-contrast="high"] :is(
 /* Accessibility & touch safeguards: never dim secondary controls on touch devices or in high-contrast mode. */
 @media (hover: none) {
   .dock-module-actions,
-  .fx-quick-open,
-  .fx-quick-chev,
-  .fx-quick-icon {
+  .fx-quick-open {
     opacity: 1;
   }
 }
 html[data-contrast="high"] :is(
   .dock-module-actions,
-  .fx-quick-open,
-  .fx-quick-chev,
-  .fx-quick-icon
+  .fx-quick-open
 ) {
   opacity: 1;
 }
 
-/* 5. Fotor + Figma leveling: labeled right rail, edge-to-edge panels on desktop, flat Fx list & 2-col AI Tools grid. */
-.panel-rail {
-  width: 3.5rem;
-}
+/* 5. Fotor + Figma leveling: labeled right rail, edge-to-edge sidebar on desktop & 2-col AI Tools grid. */
 .panel-rail-btn {
   flex-direction: column;
   width: 2.875rem;
@@ -183,18 +176,6 @@ html[data-contrast="high"] :is(
   .side-panel {
     left: var(--sidebar-w);
   }
-}
-
-/* Flat Figma-style Fx rows (no nested boxed card inside the panel). */
-.fx-quick-group {
-  border: 0;
-  background: transparent;
-  border-radius: 0;
-}
-.fx-quick-row {
-  padding: 0.25rem 0.25rem 0.25rem 0.375rem;
-  border-radius: var(--r-s);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
 }
 
 /* Fotor-style 2-column visual card grid for AI Tools. */

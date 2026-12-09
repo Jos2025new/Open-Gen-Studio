@@ -203,14 +203,13 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
   // Match an existing FX layer by kind so the quick toggle controls it in-place.
   const findFxByKind = (kind: string) => fxLayers.find((fx) => fx.ops.some((op) => op.kind === kind));
 
-  const toggleKind = (group: 'effect' | 'filter', kind: Parameters<typeof fxKindsOf>[0] extends never ? never : (typeof FX_DEFS)[keyof typeof FX_DEFS] extends never ? never : keyof typeof FX_DEFS, on: boolean) => {
-    if (locked) return;
+  const toggleKind = (group: 'effect' | 'filter', kind: keyof typeof FX_DEFS, on: boolean) => {
     const existing = findFxByKind(kind);
     if (existing) {
       patchLayer(sessionId, doc.id, existing.id, { visible: on });
       return;
     }
-    if (!on) return;
+    if (locked || !on) return;
     const placement = !layer
       ? { scope: 'below' as const }
       : { scope: layer.type === 'fx' ? layer.scope : ('layer' as const), above: layer.id };

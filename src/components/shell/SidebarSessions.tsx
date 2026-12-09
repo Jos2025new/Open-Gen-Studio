@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, Check, FolderClock, MoreHorizontal, Pin, Search, X } from '../ui/icons';
 import { selectSession, setUi, useStore } from '../../store/store';
 import { visibleSessions } from '../../store/spaceSession';
-import { setSessionsArchived } from '../../store/sessionArchive';
 import { usePref } from '../ui/hooks';
 import { MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
@@ -123,7 +122,7 @@ export function SidebarSessions({ onNavigate }: { onNavigate?: () => void }) {
               <MenuItem
                 icon={FolderClock}
                 label="All sessions"
-                onClick={() => { menuPop.close(); setUi({ panel: 'sessions' }); }}
+                onClick={() => { menuPop.close(); openAll(); }}
               />
             </div>
           </Popover>
@@ -167,7 +166,6 @@ export function SidebarSessions({ onNavigate }: { onNavigate?: () => void }) {
               aria-current={isCurrent ? 'page' : undefined}
               title={s.title}
               onClick={() => {
-                if (s.archived) setSessionsArchived([s.id], false);
                 selectSession(s.id);
                 setUi({ panel: null, home: false, space: undefined });
                 onNavigate?.();

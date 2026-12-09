@@ -271,8 +271,16 @@ export function LayersPanel({
           sessionId={sessionId}
           doc={doc}
           onOpenFx={() => {
-            if (collapsedRef.current) setDrawerModule('fx');
-            else { updateLayout((cur) => ensureModuleOpen(cur, 'fx')); scrollModuleIntoView('fx'); }
+            if (isMobile) {
+              setMobileSheetModule('fx');
+              setMobileSheetOpen(true);
+            } else if (collapsedRef.current) {
+              setDrawerModule('fx');
+              setDrawerLocked(true);
+            } else {
+              updateLayout((cur) => ensureModuleOpen(cur, 'fx'));
+              scrollModuleIntoView('fx');
+            }
           }}
           onRestoreLayout={restoreLayout}
         />
@@ -458,6 +466,11 @@ export function LayersPanel({
       }}
       onToggleCollapse={() => {
         clearHoverTimer();
+        if (isTablet) {
+          if (drawerModule) { setDrawerModule(null); setDrawerLocked(false); }
+          else { setDrawerModule('layers'); setDrawerLocked(true); }
+          return;
+        }
         if (drawerModule) {
           updateLayout((cur) => ensureModuleOpen(cur, drawerModule));
           setDrawerModule(null);

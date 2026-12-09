@@ -39,6 +39,7 @@ export function StageContextMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(at);
+  const [subLeft, setSubLeft] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
 
   const idx = doc.layers.findIndex((l) => l.id === layer.id);
@@ -52,6 +53,7 @@ export function StageContextMenu({
     const x = Math.min(Math.max(8, at.x), Math.max(8, window.innerWidth - r.width - 8));
     const y = Math.min(Math.max(8, at.y), Math.max(8, window.innerHeight - r.height - 8));
     setPos({ x, y });
+    setSubLeft(x + r.width + 190 > window.innerWidth);
   }, [at]);
 
   useEffect(() => {
@@ -118,7 +120,7 @@ export function StageContextMenu({
             onClick={() => setOrderOpen((v) => !v)}
           />
           {orderOpen && doc.layers.length >= 2 && (
-            <div className="stage-ctx-submenu" role="menu" aria-label="Layers order">
+            <div className={`stage-ctx-submenu${subLeft ? ' is-left' : ''}`} role="menu" aria-label="Layers order">
               <div className="menu">
                 <MenuItem
                   icon={ArrowUp}

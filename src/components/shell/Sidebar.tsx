@@ -218,7 +218,7 @@ export function Sidebar() {
           <span className="side-label">Spending</span>
           {remaining != null && remaining < 0 ? <span className="side-badge is-warn" aria-label="Over the limit">!</span> : null}
         </button>
-        <ProviderPool wide={wide} />
+        <ProviderPool wide={showWide} />
         <button
           ref={settingsRef}
           type="button"

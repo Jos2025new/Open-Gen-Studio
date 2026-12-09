@@ -29,6 +29,10 @@ html[data-contrast="soft"] body {
   --bar-line: color-mix(in srgb, var(--border-strong) 55%, transparent);
   --accent-ui: color-mix(in srgb, var(--accent) 62%, var(--surface-3));
 }
+html[data-contrast="soft"][data-base="claro"] body,
+html[data-contrast="soft"][data-base="blanco"] body {
+  --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
+}
 html[data-contrast="soft"]:not([data-base="original"]) body {
   --active-bg: var(--surface-3); --active-solid: var(--surface-3);
   --panel-line: var(--border); --panel-line-focus: var(--border-strong);

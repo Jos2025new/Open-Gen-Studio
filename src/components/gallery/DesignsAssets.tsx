@@ -3,7 +3,6 @@ import { Frame, LayoutGrid, Plus } from '../ui/icons';
 import { selectSession, setUi, useStore } from '../../store/store';
 import { selectDoc } from '../../engine/design/actions';
 import { visibleSessions } from '../../store/spaceSession';
-import { setSessionsArchived } from '../../store/sessionArchive';
 import { newDesign } from '../shell/navModel';
 import { usePanelExpanded } from '../shell/panelEmbed';
 import { formatRelative } from '../../lib/format';
@@ -41,7 +40,6 @@ function docCoverAsset(doc: DesignDoc, assets: Record<string, Asset>): string | 
 }
 
 function openDesignEntry(entry: DesignEntry): void {
-  if (entry.session.archived) setSessionsArchived([entry.session.id], false);
   selectSession(entry.session.id);
   selectDoc(entry.session.id, entry.doc.id);
   setUi({ workspace: 'designer', home: false, space: undefined, omni: false, panel: null });
