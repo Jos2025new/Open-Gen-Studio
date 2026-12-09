@@ -214,7 +214,8 @@ export function PanelRail({
                   onToggleModule(m.id);
                 }}
               >
-                <ModuleIcon id={m.id} size={18} />
+                <ModuleIcon id={m.id} size={17} />
+                <span className="panel-rail-label">{m.shortLabel}</span>
                 {isFloating && <span className="panel-rail-float-dot" aria-hidden="true" />}
               </button>
             </Fragment>

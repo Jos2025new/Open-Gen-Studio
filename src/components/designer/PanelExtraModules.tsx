@@ -178,16 +178,12 @@ export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: Design
   }
   return (
     <div className="panel-ai-list">
-      <p className="muted panel-ai-caption">Target: <strong>{layer.name}</strong> · result lands on a new layer</p>
-      <div className="fx-quick-group" role="menu">
+      <p className="muted panel-ai-caption">Target: <strong>{layer.name}</strong> · new layer</p>
+      <div className="ai-ops-grid" role="menu">
         {imageOps.map((o) => (
-          <button key={o.id} type="button" role="menuitem" className="fx-quick-row fx-quick-btn" onClick={() => setOp(o.id)}>
-            <Sparkles size={14} className="fx-quick-icon" aria-hidden="true" />
-            <span className="fx-quick-text">
-              <span className="fx-quick-name">{o.label}</span>
-              {o.description ? <span className="fx-quick-desc">{o.description}</span> : null}
-            </span>
-            <ChevronRight size={14} className="fx-quick-chev" aria-hidden="true" />
+          <button key={o.id} type="button" role="menuitem" className="ai-op-card" title={o.description} onClick={() => setOp(o.id)}>
+            <span className="ai-op-icon" aria-hidden="true"><Sparkles size={16} /></span>
+            <span className="ai-op-name">{o.label}</span>
           </button>
         ))}
       </div>

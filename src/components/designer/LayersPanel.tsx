@@ -43,9 +43,9 @@ import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtra
 import { MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
 import { PANEL_LAYOUT_SYNC_EVENT } from './ThumbQuickRail';
 
-const MIN_W = 260;
+const MIN_W = 248;
 const MAX_W = 540;
-const DEFAULT_W = 320;
+const DEFAULT_W = 280;
 
 export function LayersPanel({
   sessionId,
