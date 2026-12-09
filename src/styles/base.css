@@ -65,7 +65,7 @@ a {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2a2a2f transparent;
+  scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -74,10 +74,13 @@ a {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #2a2a2f;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
 }
 
 .num {

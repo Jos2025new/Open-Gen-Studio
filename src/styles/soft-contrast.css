@@ -25,6 +25,8 @@ html[data-contrast="soft"] body {
   --border-strong: color-mix(in oklab, var(--raw-border-strong) 65%, var(--soft-anchor));
   /* Tokens tokens.css derives from the ones above resolve on html; they are restated here so they read the softened set. */
   --pop-bg: var(--surface-3); --field-bg: var(--surface-2); --field-bg-hover: var(--surface-3);
+  --bar-bg: color-mix(in srgb, var(--surface) 90%, transparent);
+  --bar-line: color-mix(in srgb, var(--border-strong) 55%, transparent);
 }
 html[data-contrast="soft"]:not([data-base="original"]) body {
   --active-bg: var(--surface-3); --active-solid: var(--surface-3);

@@ -22,6 +22,7 @@ html[data-contrast="high"] body {
   --border-focus: color-mix(in oklab, var(--hc-ink) 80%, var(--raw-border-focus));
   /* Tokens tokens.css derives from the ones above resolve on html; they are restated here so they read the strengthened set. */
   --panel-line: var(--border-strong); --panel-line-focus: var(--border-focus);
+  --bar-bg: var(--surface); --bar-line: var(--border-strong);
   --new-line: var(--border-strong); --new-text: var(--text); --active-text: var(--text); --money: var(--text);
   --frame-border: var(--border);
   --field-fill: color-mix(in srgb, var(--text) 10%, transparent);

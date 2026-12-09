@@ -49,6 +49,7 @@ import './styles/responsive-touch.css';
 import './styles/shell-responsive.css';
 import './styles/designer-mobile-dock.css';
 import './styles/tablet-layout.css';
+import './styles/studio-polish.css';
 import { App } from './App';
 import { installDoneNotice } from './lib/doneNotice';
 import { installOwnFonts } from './engine/fontFiles';
