@@ -44,6 +44,12 @@ export const TOOLS_MORE: ToolItem[] = [...restOf('image', MAIN_IMAGE), ...restOf
 export function openHome(): void { setUi({ home: true, space: undefined, panel: null, homeTab: 'home' }); }
 /** The Library as a full page: Home with its Library tab active. */
 export function openLibrary(): void { setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery' }); }
+/** Quick access to the Library filtered to a specific category (e.g. Designs or Brand Library). */
+export function openLibraryCategory(category: string): void {
+  setUi({ panel: 'gallery', libraryCategory: category });
+}
+export function openDesigns(): void { openLibraryCategory('designs'); }
+export function openBrandLibrary(): void { openLibraryCategory('brand-kit'); }
 export function openSpace(item: SpaceItem): void {
   if (item.id === 'studio') setComposer({ mode: 'agent' });
   setUi({ workspace: item.workspace, home: false, space: undefined, omni: false });

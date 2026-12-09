@@ -93,7 +93,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
     writeStoredPanelLayout(nextLayout);
   }, []);
 
-  const isTabletWidth = vpW >= 768 && vpW <= 1180;
+  const isTabletWidth = vpW >= 960 && vpW <= 1180;
   if (!forceVisible && !enabledPref && !isTabletWidth) return null;
 
   // Auxiliary hand sits opposite to the inspector panel side.
@@ -124,13 +124,13 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
       <button
         type="button"
         className={`tqr-btn tqr-hand-btn${isLeftHanded ? ' is-active' : ''}`}
-        aria-label={isLeftHanded ? 'Zurdo (Left-handed) · switch to right-handed' : 'Diestro (Right-handed) · switch to left-handed'}
+        aria-label={isLeftHanded ? 'Left-handed · switch to right-handed' : 'Right-handed · switch to left-handed'}
         aria-pressed={isLeftHanded}
         data-tqr-action="handedness"
         onClick={onToggleHandedness}
       >
         <ArrowLeftRight size={15} />
-        <span className="tqr-label">{isLeftHanded ? 'Zurdo' : 'Diestro'}</span>
+        <span className="tqr-label">{isLeftHanded ? 'Left-handed' : 'Right-handed'}</span>
       </button>
 
       <div className="tqr-sliders">

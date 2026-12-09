@@ -4,7 +4,6 @@ import { patchLayer } from '../../engine/design/actions';
 import { paintOpacity, paintOpacityPatch } from '../../engine/design/shapeLook';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { pickedIn, useObjectSelection } from '../../engine/design/objectSelection';
-import { DevelopLayerFields } from './DevelopPanel';
 import { FxEditor } from './FxPanel';
 import { InlineColor, InlineSlider, InlineToggle } from './InlineControls';
 import { LayerGeometry } from './LayerGeometry';
@@ -12,9 +11,12 @@ import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
 import { StrokeStyleFields } from './StrokeStyleFields';
 import { TextLayerFields, TokenModeField } from './TokenFields';
 
-function focusModule(id: 'fx' | 'transform') {
+function focusModule(id: 'fx' | 'transform' | 'adjust') {
   const el = document.querySelector<HTMLElement>(`.dock-module[data-module="${id}"], .floating-module[data-floating-module="${id}"]`);
-  if (!el) return;
+  if (!el) {
+    window.dispatchEvent(new CustomEvent('ogs:panel-focus-module', { detail: id }));
+    return;
+  }
   el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   el.querySelector<HTMLElement>('button, input, select, [tabindex="0"]')?.focus();
 }
@@ -57,7 +59,12 @@ export function PropertiesModule({
         </div>
       )}
       <div className="layer-properties form-stack" aria-label="Layer properties">
-          {layer.type === 'raster' && <DevelopLayerFields sessionId={sessionId} doc={doc} layer={layer} allowInit locked={layer.locked} />}
+          {layer.type === 'raster' && (
+            <div className="panel-props-delegated">
+              <span>Tone &amp; color live in Adjust</span>
+              <button type="button" className="link" onClick={() => focusModule('adjust')}>Open Adjust</button>
+            </div>
+          )}
           <fieldset className="layer-properties-lock form-stack" disabled={layer.locked}>
           {layer.type === 'fx' ? (
             !delegatedFx && <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />

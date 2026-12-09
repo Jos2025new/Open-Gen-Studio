@@ -19,11 +19,28 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
   const colorValue = target === 'fill' ? shape?.fillColor : target === 'stroke' ? shape?.strokeColor : undefined;
   const opacity = target === 'fill' ? shape?.fillOpacity : target === 'stroke' ? shape?.strokeOpacity : brush.opacity;
   const [hue, setHue] = useState(() => colorHsl(color)[0] ?? 0);
+  const [hexDraft, setHexDraft] = useState(() => color.toUpperCase());
 
   useEffect(() => {
+    setHexDraft(color.toUpperCase());
     const [h, s] = colorHsl(color);
     if (s > 0) setHue(h);
   }, [color]);
+
+  const commitHex = (raw: string) => {
+    const clean = raw.trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+      const full = `#${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`.toLowerCase();
+      setColor(full);
+      setHexDraft(full.toUpperCase());
+    } else if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+      const full = `#${clean}`.toLowerCase();
+      setColor(full);
+      setHexDraft(full.toUpperCase());
+    } else {
+      setHexDraft(color.toUpperCase());
+    }
+  };
 
   const setColor = (hex: string, value?: ColorValue) => {
     if (target === 'brush') {
@@ -48,7 +65,20 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
       {target !== 'brush' && !picked ? <p className="field-hint">Select one editable shape to change its {target}.</p> : <>
         <div className="panel-color-pair-row">
           {target === 'brush' && <ColorPair compact />}
-          <span className="muted num" style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)' }}>{color.toUpperCase()}</span>
+          <input
+            type="text"
+            className="color-hex-input num"
+            aria-label="Hex color"
+            value={hexDraft}
+            maxLength={7}
+            spellCheck={false}
+            onChange={(e) => setHexDraft(e.target.value)}
+            onBlur={() => commitHex(hexDraft)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.currentTarget.blur(); }
+              if (e.key === 'Escape') { setHexDraft(color.toUpperCase()); e.currentTarget.blur(); }
+            }}
+          />
         </div>
         <ColorPlane value={color} hue={hue} onChange={(hex) => setColor(hex)} />
         <ColorChannels value={color} colorValue={colorValue} hue={hue} onHueChange={setHue} onChange={(hex) => setColor(hex)}

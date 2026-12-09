@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  Check,
   Crop,
   Eye,
   Layers as LayersIcon,
@@ -11,9 +12,12 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Pin,
+  Plus,
   RotateCcw,
+  Settings2,
   SlidersHorizontal,
   Sparkles,
+  Upload,
   Wrench,
 } from '../ui/icons';
 import type { Layer } from '../../engine/types';
@@ -22,7 +26,7 @@ import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, usePopover } from '../ui/Popover';
 import { ViewToggles } from './ToolHelp';
 import { RasterLimitApproval } from './RasterLimitControls';
-import { MODULE_BY_ID, type PanelLayout, type PanelModuleId } from './panelModules';
+import { MODULE_BY_ID, OPTIONAL_MODULE_IDS, type PanelLayout, type PanelModuleId } from './panelModules';
 import { cycleDesignerToolbarPlace, toolbarPlaceLabel, useDesignerToolbarPlace } from './ToolPalette';
 import { cycleZoomControlPlace, useZoomControlPlace, zoomPlaceLabel } from './ZoomPill';
 
@@ -41,11 +45,13 @@ export function ModuleIcon({ id, size = 15 }: { id: PanelModuleId; size?: number
   if (id === 'navigator') return <CompassIcon size={size} />;
   const Icon =
     id === 'layers' ? LayersIcon
+    : id === 'adjust' ? SlidersHorizontal
+    : id === 'uploads' ? Upload
     : id === 'tool' ? Wrench
     : id === 'color' ? Palette
     : id === 'transform' ? Crop
     : id === 'ai' ? Sparkles
-    : SlidersHorizontal;
+    : Settings2;
   return <Icon size={size} />;
 }
 
@@ -57,6 +63,7 @@ export function PanelRail({
   drawerModule = null,
   pendingPaintLayer,
   onToggleModule,
+  onToggleEnabledModule,
   onHoverModule,
   onLeaveRail,
   onReorderRail,
@@ -74,6 +81,7 @@ export function PanelRail({
   drawerModule?: PanelModuleId | null;
   pendingPaintLayer: Extract<Layer, { type: 'raster' }> | undefined;
   onToggleModule: (id: PanelModuleId) => void;
+  onToggleEnabledModule?: (id: PanelModuleId) => void;
   onHoverModule?: (id: PanelModuleId) => void;
   onLeaveRail?: () => void;
   onReorderRail?: (id: PanelModuleId, targetId: PanelModuleId, edge: 'before' | 'after') => void;
@@ -85,6 +93,7 @@ export function PanelRail({
   onRestoreLayout: () => void;
 }) {
   const morePop = usePopover();
+  const addPop = usePopover();
   const [confirmRestore, setConfirmRestore] = useState(false);
   const toolbarPlace = useDesignerToolbarPlace();
   const zoomPlace = useZoomControlPlace();
@@ -99,7 +108,8 @@ export function PanelRail({
 
   const floatingCount = Object.keys(layout.floating).length;
   const tipSide = layout.panelSide === 'left' ? 'right' : 'left';
-  const orderedModules = layout.railOrder.map((id) => MODULE_BY_ID[id]);
+  const enabledSet = new Set(layout.enabledModules);
+  const orderedModules = layout.railOrder.filter((id) => enabledSet.has(id)).map((id) => MODULE_BY_ID[id]);
 
   const startRailDrag = (e: React.PointerEvent, id: PanelModuleId) => {
     if (e.button !== 0 || !onReorderRail) return;
@@ -210,6 +220,47 @@ export function PanelRail({
             </Fragment>
           );
         })}
+        {onToggleEnabledModule && (
+          <>
+            <button
+              ref={addPop.ref}
+              type="button"
+              className={`panel-rail-btn panel-rail-add${addPop.open ? ' is-open' : ''}`}
+              aria-label="Add or remove panels"
+              aria-haspopup="menu"
+              aria-expanded={addPop.open}
+              data-tip="More panels"
+              data-tip-side={tipSide}
+              onClick={addPop.toggle}
+            >
+              <Plus size={14} strokeWidth={1.7} />
+            </button>
+            <Popover
+              open={addPop.open}
+              anchor={addPop.ref}
+              onClose={addPop.close}
+              placement={layout.panelSide === 'left' ? 'right-start' : 'left-start'}
+              width={220}
+              label="More panels"
+            >
+              <div className="menu" role="menu">
+                <div className="pc-menu-label" role="presentation">Extra panels</div>
+                {OPTIONAL_MODULE_IDS.map((id) => {
+                  const meta = MODULE_BY_ID[id];
+                  const added = enabledSet.has(id);
+                  return (
+                    <MenuItem
+                      key={id}
+                      label={meta.label}
+                      right={added ? <Check size={13} /> : undefined}
+                      onClick={() => { onToggleEnabledModule(id); }}
+                    />
+                  );
+                })}
+              </div>
+            </Popover>
+          </>
+        )}
       </div>
 
       <div className="panel-rail-foot">

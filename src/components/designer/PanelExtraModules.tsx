@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crop, Sparkles } from '../ui/icons';
+import { ChevronLeft, ChevronRight, Crop, Sparkles } from '../ui/icons';
 import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
 import { activeLayer } from '../../engine/design/doc';
-import { setActiveLayer } from '../../engine/design/actions';
+import { patchLayer, setActiveLayer } from '../../engine/design/actions';
 import { guideCount } from '../../engine/design/guides';
+import { FX_DEFS, fxKindsOf } from '../../engine/fx/defs';
+import { runFx } from '../../engine/design/fx';
 import { OPS } from '../../engine/ops';
-import { setUi, useStore } from '../../store/store';
-import { Button, MenuItem } from '../ui/primitives';
+import { setUi, toast, useStore } from '../../store/store';
+import { Button, Toggle } from '../ui/primitives';
 import { OpForm } from '../assets/OpForm';
 import { CanvasSize } from './CanvasSize';
 import { GuidesCard } from './GuidesCard';
 import { consumeInspectorIntent, subscribeInspectorIntent } from './inspectorBus';
 import { LayerGeometry } from './LayerGeometry';
-import { FxCatalogList, FxEditor, fxIcon } from './FxPanel';
+import { FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
 
 export function ToolModule({
@@ -177,9 +179,16 @@ export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: Design
   return (
     <div className="panel-ai-list">
       <p className="muted panel-ai-caption">Target: <strong>{layer.name}</strong> · result lands on a new layer</p>
-      <div className="menu" role="menu">
+      <div className="fx-quick-group" role="menu">
         {imageOps.map((o) => (
-          <MenuItem key={o.id} icon={Sparkles} label={o.label} detail={o.description} onClick={() => setOp(o.id)} />
+          <button key={o.id} type="button" role="menuitem" className="fx-quick-row fx-quick-btn" onClick={() => setOp(o.id)}>
+            <Sparkles size={14} className="fx-quick-icon" aria-hidden="true" />
+            <span className="fx-quick-text">
+              <span className="fx-quick-name">{o.label}</span>
+              {o.description ? <span className="fx-quick-desc">{o.description}</span> : null}
+            </span>
+            <ChevronRight size={14} className="fx-quick-chev" aria-hidden="true" />
+          </button>
         ))}
       </div>
     </div>
@@ -190,49 +199,122 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
   const layer = activeLayer(doc);
   const fxLayers = doc.layers.filter((l): l is Extract<Layer, { type: 'fx' }> => l.type === 'fx');
   const activeFx = layer?.type === 'fx' ? layer : null;
-  const [adding, setAdding] = useState(false);
-  useEffect(() => { setAdding(false); }, [doc.id, activeFx?.id]);
-  const showCatalog = adding || !activeFx;
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { setEditing(false); }, [doc.id]);
+  useEffect(() => { if (!activeFx) setEditing(false); }, [activeFx]);
+  const locked = Boolean(layer?.locked);
+
+  // Match an existing FX layer by kind so the quick toggle controls it in-place.
+  const findFxByKind = (kind: string) => fxLayers.find((fx) => fx.ops.some((op) => op.kind === kind));
+
+  const toggleKind = (group: 'effect' | 'filter', kind: Parameters<typeof fxKindsOf>[0] extends never ? never : (typeof FX_DEFS)[keyof typeof FX_DEFS] extends never ? never : keyof typeof FX_DEFS, on: boolean) => {
+    if (locked) return;
+    const existing = findFxByKind(kind);
+    if (existing) {
+      patchLayer(sessionId, doc.id, existing.id, { visible: on });
+      return;
+    }
+    if (!on) return;
+    const placement = !layer
+      ? { scope: 'below' as const }
+      : { scope: layer.type === 'fx' ? layer.scope : ('layer' as const), above: layer.id };
+    const r = runFx(sessionId, doc.id, [{ do: 'add', group, ...placement, ops: [{ kind }], simple: true }]);
+    if (r?.error) toast(r.error, 'error');
+  };
+
+  const openKind = (group: 'effect' | 'filter', kind: keyof typeof FX_DEFS) => {
+    const existing = findFxByKind(kind);
+    if (existing) {
+      if (!existing.visible) patchLayer(sessionId, doc.id, existing.id, { visible: true });
+      setActiveLayer(sessionId, doc.id, existing.id);
+      setEditing(true);
+      return;
+    }
+    if (locked) return;
+    const placement = !layer
+      ? { scope: 'below' as const }
+      : { scope: layer.type === 'fx' ? layer.scope : ('layer' as const), above: layer.id };
+    const r = runFx(sessionId, doc.id, [{ do: 'add', group, ...placement, ops: [{ kind }], simple: true }]);
+    if (r?.error) toast(r.error, 'error');
+    else setEditing(true);
+  };
+
+  if (editing && activeFx) {
+    return (
+      <div className="panel-extra-stack">
+        <div className="fx-drill-head">
+          <button type="button" className="fx-drill-back" onClick={() => setEditing(false)}>
+            <ChevronLeft size={14} />
+            <span>All Fx</span>
+          </button>
+          <span className="fx-drill-title">{activeFx.name}</span>
+        </div>
+        <div className="panel-extra-pad">
+          <FxEditor key={activeFx.id} sessionId={sessionId} doc={doc} layer={activeFx} />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="panel-extra-stack">
+    <div className="panel-extra-stack panel-fx-quick">
       {fxLayers.length > 0 && (
         <div className="panel-fx-chips" role="list" aria-label="FX layers in document">
           {fxLayers.map((fx) => {
             const Icon = fxIcon(fx.group);
-            const selected = !adding && activeFx?.id === fx.id;
             return (
               <button
                 key={fx.id}
                 type="button"
-                className={`panel-fx-chip${selected ? ' is-active' : ''}`}
-                onClick={() => { setAdding(false); setActiveLayer(sessionId, doc.id, fx.id); }}
+                className={`panel-fx-chip${activeFx?.id === fx.id ? ' is-active' : ''}`}
+                onClick={() => { setActiveLayer(sessionId, doc.id, fx.id); setEditing(true); }}
               >
                 <Icon size={12} />
                 <span>{fx.name}</span>
               </button>
             );
           })}
-          {activeFx && (
-            <button
-              type="button"
-              className={`panel-fx-chip${adding ? ' is-active' : ''}`}
-              onClick={() => setAdding((v) => !v)}
-            >
-              <span>{adding ? 'Back to editor' : '+ Add FX'}</span>
-            </button>
-          )}
         </div>
       )}
-      {showCatalog ? (
-        <div className="panel-ai-list">
-          <FxCatalogList sessionId={sessionId} doc={doc} layer={layer} onAdded={() => setAdding(false)} />
+      {locked && <p className="field-hint" style={{ padding: '0 var(--sp-2)' }}>Unlock &ldquo;{layer!.name}&rdquo; to add FX.</p>}
+      {(['effect', 'filter'] as const).map((group) => (
+        <div key={group} className="fx-quick-section">
+          <div className="fx-quick-label">{group === 'effect' ? 'Effects' : 'Filters'}</div>
+          <div className="fx-quick-group">
+            {fxKindsOf(group).map((kind) => {
+              const existing = findFxByKind(kind);
+              const isOn = Boolean(existing?.visible);
+              return (
+                <div key={kind} className={`fx-quick-row${isOn ? ' is-on' : ''}`}>
+                  <button
+                    type="button"
+                    className="fx-quick-main"
+                    disabled={locked && !existing}
+                    title={FX_DEFS[kind].description}
+                    onClick={() => openKind(group, kind)}
+                  >
+                    <span className="fx-quick-name">{FX_DEFS[kind].label}</span>
+                  </button>
+                  <Toggle
+                    checked={isOn}
+                    label={`${isOn ? 'Turn off' : 'Turn on'} ${FX_DEFS[kind].label}`}
+                    onChange={(on) => toggleKind(group, kind, on)}
+                  />
+                  <button
+                    type="button"
+                    className="fx-quick-open"
+                    aria-label={`Configure ${FX_DEFS[kind].label}`}
+                    disabled={locked && !existing}
+                    onClick={() => openKind(group, kind)}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      ) : (
-        <div className="panel-extra-pad">
-          <FxEditor key={activeFx.id} sessionId={sessionId} doc={doc} layer={activeFx} />
-        </div>
-      )}
+      ))}
     </div>
   );
 }

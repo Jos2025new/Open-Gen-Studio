@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Box, ChevronLeft, Eye, EyeOff, Funnel, Grid2X2, History, Layers, LayoutGrid, Maximize2, MessageSquare,
+  Box, ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, Maximize2, MessageSquare,
   Minimize2, Palette, Pencil, PenTool, Plus, Shapes, Sparkles, Tag, Trash, Type, UserRound, Workflow, X, type LucideIcon,
 } from '../ui/icons';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
@@ -30,10 +30,12 @@ import { JustifiedGrid } from '../ui/JustifiedGrid';
 import { rowHeightFor } from '../../lib/justifiedRows';
 import { FontTile, UploadFonts, useFontUses } from './FontTile';
 import { GeneratedAssets } from './GeneratedAssets';
+import { DesignsAssets } from './DesignsAssets';
+import { visibleSessions } from '../../store/spaceSession';
 import './GalleryLayout.css';
 
 type LibraryKind = SubjectKind | KitKind | 'font';
-type Category = 'all' | LibraryKind;
+type Category = 'all' | 'designs' | LibraryKind;
 type OpenSpace = 'studio' | 'designer' | 'nodes';
 const SUBJECT_ICONS: Record<SubjectKind, LucideIcon> = { character: UserRound, object: Shapes, product: Tag, location: Box, style: Palette };
 /** All shows everything; each category shows the saved library items of that kind. */
@@ -43,6 +45,7 @@ const itemKind = (x: Subject): LibraryKind => (isKit(x) ? (x.kind as KitKind) : 
 const spaceOf = (w: Workspace): OpenSpace => (w === 'chat' ? 'studio' : w === 'node' ? 'nodes' : 'designer');
 const SOURCES: RailItem<Category>[] = [
   { id: 'all', label: 'All', icon: Grid2X2 },
+  { id: 'designs', label: 'Designs', icon: Frame },
   ...ORDER.map((k) => ({ id: k, label: SUBJECT_KINDS.find((x) => x.value === k)!.label, icon: SUBJECT_ICONS[k] })),
   ...KIT_KIND_LIST.map((k) => ({ id: k, label: KIT_META[k].label, icon: KIT_META[k].icon })),
   { id: 'font', label: 'Fonts', icon: Type },
@@ -82,10 +85,11 @@ export function GalleryPanel() {
     <IconButton icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} size="sm" onClick={() => setUi({ panelExpanded: !expanded })} />
     <IconButton icon={X} label="Close" size="sm" onClick={() => setUi({ panel: null })} />
   </div>;
-  const library = useStore((st) => st.library), assets = useStore((st) => st.assets), sessionId = useStore((st) => st.activeSessionId), workspace = useStore((st) => st.ui.workspace);
+  const library = useStore((st) => st.library), assets = useStore((st) => st.assets), sessions = useStore((st) => st.sessions), sessionId = useStore((st) => st.activeSessionId), workspace = useStore((st) => st.ui.workspace);
   const uses = useFontUses(), others = otherFonts(library, uses);
+  const designsCount = visibleSessions(sessions).reduce((acc, s) => acc + (s.archived || s.userHidden ? 0 : s.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio').length), 0);
   const counts = (k: LibraryKind) => [...library, ...others].filter((x) => itemKind(x) === k && !x.userHidden).length;
-  const items = SOURCES.map((x) => (x.id === 'all' ? x : { ...x, count: counts(x.id as LibraryKind) }));
+  const items = SOURCES.map((x) => (x.id === 'all' ? x : x.id === 'designs' ? { ...x, count: designsCount } : { ...x, count: counts(x.id as LibraryKind) }));
   const source = <SourceSelect items={items} value={category} onChange={setCategory} label="Library source" separatorAfter="all" allLabel="Library" />;
   const page = openKit ? library.find((x) => x.id === openKit && hasSections(x)) : undefined;
   if (page) {
@@ -99,7 +103,9 @@ export function GalleryPanel() {
     <div className="gallery" role="region" aria-label="Library">
       {category === 'all'
         ? <GeneratedAssets showEntry={(x, v, cells) => ({ ratio: entryRatio(x, assets), node: x.kind === 'font' ? <FontTile item={x} uses={uses.get(x.name) ?? []} view={v} cells={cells} /> : <LibraryTile item={x} view={v} cells={cells} onOpenKit={setOpenKit} /> })} source={source} chrome={chrome} view={view} setView={setStored} cols={cols} setCols={setCols} />
-        : <LibraryAssets onOpenKit={setOpenKit} source={source} chrome={chrome} kind={category} uses={uses} view={view} setView={setStored} cols={cols} setCols={setCols} />}
+        : category === 'designs'
+          ? <DesignsAssets source={source} chrome={chrome} view={view} setView={setStored} cols={cols} setCols={setCols} />
+          : <LibraryAssets onOpenKit={setOpenKit} source={source} chrome={chrome} kind={category} uses={uses} view={view} setView={setStored} cols={cols} setCols={setCols} />}
     </div>
   );
 }

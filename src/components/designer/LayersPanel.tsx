@@ -20,6 +20,7 @@ import {
   reorderDockedModule,
   reorderRailModule,
   setModuleHeight,
+  toggleEnabledModule,
   toggleHoverPeek,
   toggleModule,
   toggleModuleCollapse,
@@ -33,10 +34,12 @@ import { PanelRail } from './PanelRail';
 import { DockedModuleCard, FloatingModuleDialog } from './PanelModuleCard';
 import { NavigatorModule } from './NavigatorModule';
 import { LayersModule } from './LayersModule';
+import { AdjustModule } from './AdjustModule';
+import { UploadsModule } from './UploadsModule';
 import { PropertiesModule } from './PropertiesModule';
 import { ColorModule } from './ColorModule';
 import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtraModules';
-import { MOBILE_SHEET_MODULES, MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
+import { MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
 import { PANEL_LAYOUT_SYNC_EVENT } from './ThumbQuickRail';
 
 const MIN_W = 260;
@@ -160,7 +163,7 @@ export function LayersPanel({
       const id = (ev as CustomEvent).detail;
       if (!isPanelModuleId(id)) return;
       if (window.innerWidth <= 768) {
-        setMobileSheetModule(MOBILE_SHEET_MODULES.includes(id) ? id : 'props');
+        setMobileSheetModule(id);
         setMobileSheetOpen(true);
         return;
       }
@@ -179,7 +182,7 @@ export function LayersPanel({
       const detail = (e as CustomEvent<string>).detail;
       if (isPanelModuleId(detail)) {
         if (window.innerWidth <= 768) {
-          setMobileSheetModule(MOBILE_SHEET_MODULES.includes(detail) ? detail : 'props');
+          setMobileSheetModule(detail);
           setMobileSheetOpen(true);
           return;
         }
@@ -255,6 +258,8 @@ export function LayersPanel({
           onRestoreLayout={restoreLayout}
         />
       );
+      case 'adjust': return <AdjustModule sessionId={sessionId} doc={doc} />;
+      case 'uploads': return <UploadsModule sessionId={sessionId} doc={doc} />;
       case 'tool': return <ToolModule sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />;
       case 'color': return <ColorModule doc={doc} />;
       case 'transform': return <TransformModule sessionId={sessionId} doc={doc} />;
@@ -415,6 +420,7 @@ export function LayersPanel({
         if (!drawerLocked) scheduleHoverClose();
       }}
       onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
+      onToggleEnabledModule={(id) => updateLayout((cur) => toggleEnabledModule(cur, id))}
       onToggleModule={(id) => {
         clearHoverTimer();
         // If this module is floating OR was closed while floating, toggle it right in its saved floating spot (never yank it back to the dock).
@@ -516,6 +522,7 @@ export function LayersPanel({
             }}
             onToggleCollapse={() => setCollapsed(true)}
             onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
+      onToggleEnabledModule={(id) => updateLayout((cur) => toggleEnabledModule(cur, id))}
             onTogglePanelSide={() => updateLayout(togglePanelSide)}
             onToggleRailSide={() => updateLayout(toggleRailSide)}
             onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}

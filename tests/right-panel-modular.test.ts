@@ -94,9 +94,9 @@ describe('panelModules layout state (docked stack, reorder, float & dock)', () =
     expect(clean.dockedOrder).toContain('fx');
   });
 
-  it('defaults to sketch stack (navigator, layers, props) with outer right rail', () => {
+  it('defaults to essential stack (navigator, layers, adjust) with outer right rail', () => {
     expect(DEFAULT_PANEL_LAYOUT.railSide).toBe('outer');
-    expect(dockedOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual(['navigator', 'layers', 'props']);
+    expect(dockedOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual(['navigator', 'layers', 'adjust']);
     expect(floatingOpenModules(DEFAULT_PANEL_LAYOUT)).toEqual([]);
   });
 
@@ -219,16 +219,16 @@ describe('NavigatorModule, PanelRail, DockedModuleCard & FloatingModuleDialog DO
       }),
     )));
 
-    act(() => host.querySelector<HTMLButtonElement>('.panel-rail-btn[aria-label="Color"]')!.click());
-    expect(onToggleModule).toHaveBeenCalledWith('color');
+    act(() => host.querySelector<HTMLButtonElement>('.panel-rail-btn[aria-label="Adjust"]')!.click());
+    expect(onToggleModule).toHaveBeenCalledWith('adjust');
 
     expect(host.querySelector('.dock-module-grip')).not.toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('[aria-label="Float Color as dialog"]')!.click());
     expect(onFloat).toHaveBeenCalledTimes(1);
 
     expect(host.querySelector('.floating-module[data-floating-module="fx"]')).not.toBeNull();
-    expect(host.querySelector('[aria-label="Pin Effects (FX) in place"]')).not.toBeNull();
-    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Return Effects (FX) to dock"]')!.click());
+    expect(host.querySelector('[aria-label="Pin Fx in place"]')).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Return Fx to dock"]')!.click());
     expect(onDock).toHaveBeenCalledTimes(1);
 
     act(() => root.unmount());

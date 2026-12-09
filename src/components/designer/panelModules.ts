@@ -1,12 +1,14 @@
 export type PanelModuleId =
   | 'navigator'
   | 'layers'
+  | 'adjust'
+  | 'fx'
+  | 'ai'
+  | 'uploads'
+  | 'props'
   | 'tool'
   | 'color'
-  | 'transform'
-  | 'ai'
-  | 'fx'
-  | 'props';
+  | 'transform';
 
 export type RailSide = 'inner' | 'outer';
 export type PanelSide = 'right' | 'left';
@@ -24,6 +26,7 @@ export interface PanelLayout {
   panelSide: PanelSide;
   railSide: RailSide;
   hoverPeek: boolean;
+  enabledModules: PanelModuleId[];
   railOrder: PanelModuleId[];
   dockedOrder: PanelModuleId[];
   openModules: PanelModuleId[];
@@ -39,19 +42,22 @@ export interface PanelModuleMeta {
   shortLabel: string;
   tip: string;
   group: 1 | 2 | 3;
+  essential: boolean;
   defaultHeight: number;
   defaultFloating: { w: number; h: number };
 }
 
 export const PANEL_MODULES: readonly PanelModuleMeta[] = [
-  { id: 'navigator', label: 'Navigator', shortLabel: 'Nav', tip: 'Navigator · preview, zoom, flip & rotate view', group: 1, defaultHeight: 228, defaultFloating: { w: 260, h: 276 } },
-  { id: 'layers', label: 'Layers', shortLabel: 'Layers', tip: 'Layers · stack, blend, opacity & groups', group: 1, defaultHeight: 240, defaultFloating: { w: 280, h: 340 } },
-  { id: 'tool', label: 'Tool', shortLabel: 'Tool', tip: 'Tool settings · active tool options & align', group: 1, defaultHeight: 220, defaultFloating: { w: 280, h: 320 } },
-  { id: 'color', label: 'Color', shortLabel: 'Color', tip: 'Color · wheel, channels, Lab & CMYK', group: 2, defaultHeight: 280, defaultFloating: { w: 280, h: 340 } },
-  { id: 'transform', label: 'Transform & Page', shortLabel: 'Crop', tip: 'Transform & Page · layer geometry, page size, trim & guides', group: 2, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
-  { id: 'ai', label: 'AI Operations', shortLabel: 'AI', tip: 'AI Operations · relight, upscale, remove background…', group: 3, defaultHeight: 260, defaultFloating: { w: 300, h: 360 } },
-  { id: 'fx', label: 'Effects (FX)', shortLabel: 'FX', tip: 'Effects & filters · non-destructive FX layers', group: 3, defaultHeight: 260, defaultFloating: { w: 290, h: 340 } },
-  { id: 'props', label: 'Properties', shortLabel: 'Props', tip: 'Layer properties · adjustments, RAW/EXR, text & vector', group: 3, defaultHeight: 240, defaultFloating: { w: 290, h: 360 } },
+  { id: 'navigator', label: 'Navigator', shortLabel: 'Nav', tip: 'Navigator · preview, zoom, flip & rotate view', group: 1, essential: true, defaultHeight: 228, defaultFloating: { w: 260, h: 276 } },
+  { id: 'layers', label: 'Layers', shortLabel: 'Layers', tip: 'Layers · stack, blend, opacity & groups', group: 1, essential: true, defaultHeight: 240, defaultFloating: { w: 280, h: 340 } },
+  { id: 'adjust', label: 'Adjust', shortLabel: 'Adjust', tip: 'Adjust · exposure, white balance, tone & view transform', group: 2, essential: true, defaultHeight: 280, defaultFloating: { w: 296, h: 380 } },
+  { id: 'fx', label: 'Fx', shortLabel: 'Fx', tip: 'Effects & filters · non-destructive FX layers', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 290, h: 340 } },
+  { id: 'ai', label: 'AI Tools', shortLabel: 'AI', tip: 'AI Tools · relight, upscale, remove background…', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 300, h: 360 } },
+  { id: 'uploads', label: 'Uploads', shortLabel: 'Uploads', tip: 'Uploads · add files and insert images onto the canvas', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
+  { id: 'props', label: 'Properties', shortLabel: 'Props', tip: 'Layer properties · geometry, text, vector & tokens', group: 3, essential: false, defaultHeight: 240, defaultFloating: { w: 290, h: 360 } },
+  { id: 'tool', label: 'Tool', shortLabel: 'Tool', tip: 'Tool settings · active tool options & align', group: 3, essential: false, defaultHeight: 220, defaultFloating: { w: 280, h: 320 } },
+  { id: 'color', label: 'Color', shortLabel: 'Color', tip: 'Color · wheel, channels, Lab & CMYK', group: 3, essential: false, defaultHeight: 280, defaultFloating: { w: 280, h: 340 } },
+  { id: 'transform', label: 'Transform & Page', shortLabel: 'Crop', tip: 'Transform & Page · layer geometry, page size, trim & guides', group: 3, essential: false, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
 ] as const;
 
 export const MODULE_BY_ID: Record<PanelModuleId, PanelModuleMeta> = Object.fromEntries(
@@ -59,14 +65,17 @@ export const MODULE_BY_ID: Record<PanelModuleId, PanelModuleMeta> = Object.fromE
 ) as Record<PanelModuleId, PanelModuleMeta>;
 
 export const ALL_MODULE_IDS: PanelModuleId[] = PANEL_MODULES.map((m) => m.id);
+export const ESSENTIAL_MODULE_IDS: PanelModuleId[] = PANEL_MODULES.filter((m) => m.essential).map((m) => m.id);
+export const OPTIONAL_MODULE_IDS: PanelModuleId[] = PANEL_MODULES.filter((m) => !m.essential).map((m) => m.id);
 
 export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   panelSide: 'right',
   railSide: 'outer',
   hoverPeek: true,
+  enabledModules: [...ESSENTIAL_MODULE_IDS],
   railOrder: [...ALL_MODULE_IDS],
-  dockedOrder: ['navigator', 'layers', 'props', 'tool', 'color', 'transform', 'ai', 'fx'],
-  openModules: ['navigator', 'layers', 'props'],
+  dockedOrder: ['navigator', 'layers', 'adjust', 'fx', 'ai', 'uploads', 'props', 'tool', 'color', 'transform'],
+  openModules: ['navigator', 'layers', 'adjust'],
   collapsedModules: [],
   floating: {},
   lastFloating: {},
@@ -139,6 +148,10 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
   };
   const floating = normalizeFloatingZ(parseRects(raw.floating));
   const lastFloating = parseRects(raw.lastFloating);
+  const rawEnabled = Array.isArray(raw.enabledModules) ? raw.enabledModules.filter(isPanelModuleId) : [];
+  const enabledModules = rawEnabled.length
+    ? [...new Set([...ESSENTIAL_MODULE_IDS, ...rawEnabled])]
+    : [...new Set([...ESSENTIAL_MODULE_IDS, ...openModules, ...(Object.keys(floating) as PanelModuleId[])])];
   const heights: Partial<Record<PanelModuleId, number>> = {};
   if (raw.heights && typeof raw.heights === 'object') {
     for (const id of ALL_MODULE_IDS) {
@@ -146,7 +159,7 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
       if (typeof h === 'number' && Number.isFinite(h) && h >= 100 && h <= 640) heights[id] = Math.round(h);
     }
   }
-  return { panelSide, railSide, hoverPeek, railOrder, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
+  return { panelSide, railSide, hoverPeek, enabledModules, railOrder, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
 }
 
 export function dockedOpenModules(layout: PanelLayout): PanelModuleId[] {
@@ -201,14 +214,32 @@ export function toggleModule(layout: PanelLayout, id: PanelModuleId, viewport?: 
 }
 
 export function ensureModuleOpen(layout: PanelLayout, id: PanelModuleId): PanelLayout {
+  const enabledModules = layout.enabledModules.includes(id) ? layout.enabledModules : [...layout.enabledModules, id];
   const openModules = layout.openModules.includes(id) ? layout.openModules : [...layout.openModules, id];
   const collapsedModules = layout.collapsedModules.filter((m) => m !== id);
   if (layout.floating[id]) {
-    return bringFloatingToFront({ ...layout, openModules, collapsedModules }, id);
+    return bringFloatingToFront({ ...layout, enabledModules, openModules, collapsedModules }, id);
   }
   const lastFloating = layout.lastFloating?.[id] ? { ...layout.lastFloating } : layout.lastFloating;
   if (lastFloating && lastFloating[id]) delete lastFloating[id];
-  return { ...layout, openModules, collapsedModules, lastFloating };
+  return { ...layout, enabledModules, openModules, collapsedModules, lastFloating };
+}
+
+export function toggleEnabledModule(layout: PanelLayout, id: PanelModuleId): PanelLayout {
+  if (MODULE_BY_ID[id].essential) return ensureModuleOpen(layout, id);
+  const isEnabled = layout.enabledModules.includes(id);
+  if (isEnabled) {
+    const floating = { ...layout.floating };
+    delete floating[id];
+    return {
+      ...layout,
+      enabledModules: layout.enabledModules.filter((m) => m !== id),
+      openModules: layout.openModules.filter((m) => m !== id),
+      collapsedModules: layout.collapsedModules.filter((m) => m !== id),
+      floating: normalizeFloatingZ(floating),
+    };
+  }
+  return ensureModuleOpen({ ...layout, enabledModules: [...layout.enabledModules, id] }, id);
 }
 
 export function toggleModuleCollapse(layout: PanelLayout, id: PanelModuleId): PanelLayout {

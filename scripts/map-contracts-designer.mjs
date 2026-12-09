@@ -164,12 +164,12 @@ export default [
   tests: ['tests/f1-before-after-mount.test.ts', 'tests/ux-f1-audit-regressions.test.ts', 'tests/designer-commands.test.ts'],
 }, {
   id: 'designer-photo-develop',
-  what: 'Photo Develop universal con OGSR en blobDb: cabecera en PropertiesModule, Before / After (\\) habilitado incluso en capas bloqueadas con salida segura e ignorado en Studio embebido.',
+  what: 'Photo Develop universal con OGSR en blobDb: cabecera en AdjustModule, Before / After (\\) habilitado incluso en capas bloqueadas con salida segura e ignorado en Studio embebido.',
   sides: [
     ['src/engine/color/developEngine.ts', 'initRasterDevelop'],
     ['src/engine/design/develop.commands.ts', 'designer.develop.enable'],
     ['src/components/designer/DevelopPanel.tsx', 'data-testid="develop-before-after-btn"'],
-    ['src/components/designer/PropertiesModule.tsx', '<DevelopLayerFields'],
+    ['src/components/designer/AdjustModule.tsx', '<DevelopLayerFields'],
     ['src/components/designer/stageCanvas.ts', '!state.board'],
     ['src/components/designer/Stage.tsx', 'stage-before-badge'],
   ],

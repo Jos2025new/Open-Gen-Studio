@@ -241,12 +241,12 @@ describe('Library source selector', () => {
     click(q('.pc-source'));
     const items = [...document.querySelectorAll('[role="menuitem"]')];
     expect(items.map((b) => b.textContent)).toEqual([
-      'All', 'Character2', 'Location1', 'Product0', 'Object0', 'Style0',
+      'All', 'Designs0', 'Character2', 'Location1', 'Product0', 'Object0', 'Style0',
       'Moodboards0', 'Design systems0', 'Brand kits0', 'Fonts0',
     ]);
     expect(document.querySelector('.pc-menu-sep')).not.toBeNull();
     expect(items[0].getAttribute('aria-current')).toBe('true');
-    click(items[1]);
+    click(items[2]);
     expect(q('.pc-source').textContent).toBe('Character');
     expect([...host.querySelectorAll('.lib-tile .pc-info-title')].map((e) => e.textContent)).toEqual(['@Alf', '@Zed']);
     click(bar('View'));

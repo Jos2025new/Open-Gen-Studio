@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { X } from '../ui/icons';
-import { IconButton } from '../ui/primitives';
-import { MODULE_BY_ID, type PanelModuleId } from './panelModules';
+import { Plus, X } from '../ui/icons';
+import { IconButton, MenuItem } from '../ui/primitives';
+import { Popover, usePopover } from '../ui/Popover';
+import { ALL_MODULE_IDS, MODULE_BY_ID, type PanelModuleId } from './panelModules';
 import { ModuleIcon } from './PanelRail';
 
 export type SheetDetent = 'peek' | 'half' | 'full';
 
-export const MOBILE_SHEET_MODULES: readonly PanelModuleId[] = ['layers', 'props', 'fx', 'navigator', 'ai', 'transform'] as const;
+export const MOBILE_SHEET_MODULES: readonly PanelModuleId[] = ['layers', 'adjust', 'fx', 'ai', 'uploads'] as const;
+const MOBILE_EXTRA_MODULES: readonly PanelModuleId[] = ['navigator', 'props', 'tool', 'color', 'transform'] as const;
 
 const DETENT_ORDER: readonly SheetDetent[] = ['peek', 'half', 'full'] as const;
 
@@ -32,7 +34,7 @@ export interface MobileBottomSheetProps {
 /**
  * Mobile Designer inspector bottom sheet (<= 768px).
  * Keeps the Stage at 100% height (>= 75% free when closed or at peek) and exposes
- * Layers, Properties, FX, and Navigator via a 1-tap bottom quick bar and 3-stop sheet.
+ * the essential modules in a 1-tap bottom quick bar plus a subtle '+' for extra panels.
  */
 export function MobileBottomSheet({
   renderModule,
@@ -49,11 +51,13 @@ export function MobileBottomSheet({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(initialOpen);
   const [uncontrolledDetent, setUncontrolledDetent] = useState<SheetDetent>(initialDetent);
   const [uncontrolledModule, setUncontrolledModule] = useState<PanelModuleId>(initialModule);
+  const morePop = usePopover();
 
   const isOpen = controlledOpen ?? uncontrolledOpen;
   const detent = controlledDetent ?? uncontrolledDetent;
   const rawModule = controlledModule ?? uncontrolledModule;
-  const activeModule: PanelModuleId = MOBILE_SHEET_MODULES.includes(rawModule) ? rawModule : 'layers';
+  const activeModule: PanelModuleId = ALL_MODULE_IDS.includes(rawModule) ? rawModule : 'layers';
+  const extraActive = isOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
 
   const setOpen = (next: boolean) => {
     if (controlledOpen === undefined) setUncontrolledOpen(next);
@@ -156,6 +160,42 @@ export function MobileBottomSheet({
             </button>
           );
         })}
+        <button
+          ref={morePop.ref}
+          type="button"
+          className={`mbs-quick-btn mbs-quick-add${extraActive || morePop.open ? ' is-active' : ''}`}
+          aria-label="More panels"
+          aria-haspopup="menu"
+          aria-expanded={morePop.open}
+          data-mbs-tab="more"
+          onClick={morePop.toggle}
+        >
+          <Plus size={16} />
+          <span>More</span>
+        </button>
+        <Popover
+          open={morePop.open}
+          anchor={morePop.ref}
+          onClose={morePop.close}
+          placement="top-start"
+          align="end"
+          width={210}
+          label="More panels"
+        >
+          <div className="menu" role="menu">
+            <div className="pc-menu-label" role="presentation">More panels</div>
+            {MOBILE_EXTRA_MODULES.map((id) => {
+              const meta = MODULE_BY_ID[id];
+              return (
+                <MenuItem
+                  key={id}
+                  label={meta.label}
+                  onClick={() => { morePop.close(); handleTabClick(id); }}
+                />
+              );
+            })}
+          </div>
+        </Popover>
       </nav>
     </div>
   );

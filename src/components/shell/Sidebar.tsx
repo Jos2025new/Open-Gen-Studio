@@ -20,8 +20,8 @@ export function HomeIcon({ size = 18 }: { size?: number }) {
 }
 
 /** Home: opens the Home view (the three workspaces live under Spaces). */
-function HomeButton({ home }: { home: boolean }) {
-  return <button type="button" className={`side-btn ${home ? 'is-active' : ''}`} aria-label="Home" aria-current={home ? 'page' : undefined} data-tip="Home" data-tip-side="right" onClick={openHome}>
+function HomeButton({ home, onNavigate }: { home: boolean; onNavigate?: () => void }) {
+  return <button type="button" className={`side-btn ${home ? 'is-active' : ''}`} aria-label="Home" aria-current={home ? 'page' : undefined} data-tip="Home" data-tip-side="right" onClick={() => { openHome(); onNavigate?.(); }}>
     <HomeIcon />
     <span className="side-label">Home</span>
   </button>;
@@ -75,14 +75,16 @@ export function Sidebar() {
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
   const peeking = folded && peek;
 
+  const showWide = narrow ? (!folded || peeking) : (wide && (!folded || peeking));
+
   // --sidebar-w drives the layout (side panels are anchored to it), so both modes live on the root.
   useEffect(() => {
-    document.documentElement.classList.toggle('sidebar-wide', wide);
+    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : wide);
     document.documentElement.classList.toggle('sidebar-folded', folded);
     return () => {
       document.documentElement.classList.remove('sidebar-wide', 'sidebar-folded');
     };
-  }, [wide, folded]);
+  }, [wide, folded, narrow, peeking]);
 
   useEffect(() => {
     const sidebar = sidebarRef.current;
@@ -108,11 +110,15 @@ export function Sidebar() {
     return () => { observer.disconnect(); window.removeEventListener('resize', alignBudget); };
   }, [workspace, wide, folded, home]);
 
-  const togglePanel = (p: 'gallery' | 'sessions' | 'spending') => setUi((u) => ({ panel: u.panel === p ? null : p }));
+  const closeMobile = narrow ? () => setFolded(true) : undefined;
+  const togglePanel = (p: 'gallery' | 'sessions' | 'spending') => {
+    setUi((u) => ({ panel: u.panel === p ? null : p }));
+    closeMobile?.();
+  };
 
   return (
     <>
-    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${wide && !narrow && (!folded || peeking) ? 'is-wide' : ''}`} aria-label="Main"
+    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''}`} aria-label="Main"
       onMouseEnter={peeking ? showPeek : undefined} onMouseLeave={peeking ? hidePeek : undefined}
       onBlur={peeking ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hidePeek(); } : undefined}>
       <div className="brand">
@@ -150,26 +156,28 @@ export function Sidebar() {
           <span className="side-label wide-only">Collapse panel</span>
         </button>
         {/* New session first among the actions, and accented: the quickest thing to find. */}
-        <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => newSession()}>
+        <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => { newSession(); closeMobile?.(); }}>
           <Plus size={18} strokeWidth={2} />
           <span className="side-label wide-only">New session</span>
         </button>
-        <HomeButton home={home} />
+        <HomeButton home={home} onNavigate={closeMobile} />
       </div>
-      <div className="side-scroll"><SidebarNav wide={wide && !narrow && (!folded || peeking)} /></div>
+      <div className="side-scroll"><SidebarNav wide={showWide} onNavigate={closeMobile} /></div>
       <div className="side-group side-footer">
-        <button
-          type="button"
-          className={`side-btn ${panel === 'sessions' ? 'is-open' : ''}`}
-          data-tip="Sessions"
-          data-tip-side="right"
-          aria-label="Sessions"
-          aria-expanded={panel === 'sessions'}
-          onClick={() => togglePanel('sessions')}
-        >
-          <FolderClock size={18} strokeWidth={1.7} />
-          <span className="side-label">Sessions</span>
-        </button>
+        {!showWide && (
+          <button
+            type="button"
+            className={`side-btn ${panel === 'sessions' ? 'is-open' : ''}`}
+            data-tip="Sessions"
+            data-tip-side="right"
+            aria-label="Sessions"
+            aria-expanded={panel === 'sessions'}
+            onClick={() => togglePanel('sessions')}
+          >
+            <FolderClock size={18} strokeWidth={1.7} />
+            <span className="side-label">Sessions</span>
+          </button>
+        )}
         <button
           type="button"
           className={`side-btn ${panel === 'gallery' ? 'is-open' : ''}`}

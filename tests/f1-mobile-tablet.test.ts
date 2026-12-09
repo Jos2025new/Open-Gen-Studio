@@ -68,7 +68,7 @@ describe('MobileBottomSheet (Designer mobile <= 768px)', () => {
     // Closed initially so Stage stays 100% free.
     expect(host.querySelector('.mbs-sheet')).toBeNull();
     const quickButtons = [...host.querySelectorAll<HTMLButtonElement>('.mbs-quick-btn')];
-    expect(quickButtons.map((b) => b.dataset.mbsTab)).toEqual([...MOBILE_SHEET_MODULES]);
+    expect(quickButtons.map((b) => b.dataset.mbsTab)).toEqual([...MOBILE_SHEET_MODULES, 'more']);
 
     // Tap Layers to open at peek.
     act(() => {
@@ -139,13 +139,13 @@ describe('ThumbQuickRail (Tablet stylus auxiliary hand)', () => {
       expect(rail.dataset.railEdge).toBe('left');
 
       const handBtn = host.querySelector<HTMLButtonElement>('[data-tqr-action="handedness"]')!;
-      expect(handBtn.textContent).toContain('Diestro');
+      expect(handBtn.textContent).toContain('Right-handed');
 
-      // 1-tap switch to Zurdo (panelSide='left', railEdge='right').
+      // 1-tap switch to Left-handed (panelSide='left', railEdge='right').
       act(() => { handBtn.click(); });
       expect(rail.dataset.panelSide).toBe('left');
       expect(rail.dataset.railEdge).toBe('right');
-      expect(handBtn.textContent).toContain('Zurdo');
+      expect(handBtn.textContent).toContain('Left-handed');
       expect(synced.at(-1)?.panelSide).toBe('left');
       const stored = JSON.parse(localStorage.getItem(PANEL_LAYOUT_KEY) ?? '{}') as Partial<PanelLayout>;
       expect(stored.panelSide).toBe('left');

@@ -3,6 +3,7 @@ import { canDragGuides } from './drawGuides';
 import { useEffect, useRef, useState } from 'react';
 import type { Layer, TextLayer } from '../../engine/types';
 import { ContextualActionStrip } from './ContextualActionStrip';
+import { StageContextMenu } from './StageContextMenu';
 import { endDragPreview } from '../../engine/design/render';
 import { activeLayer } from '../../engine/design/doc';
 import { snapIdleStop } from './snapIdle';
@@ -182,12 +183,20 @@ export function Stage(props: StageProps) {
     ? { transform: `rotate(${normalizeAngle(view.rotate)}deg) scale(${view.flipX ? -1 : 1}, ${view.flipY ? -1 : 1})` }
     : undefined;
 
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => { setCtxMenu(null); }, [doc.id, active?.id]);
+
   return (
     <div
       ref={wrapRef}
       className="stage"
       style={{ cursor: cursorStyle }}
       onWheel={onWheel}
+      onContextMenu={(e) => {
+        if (props.board || editingText || cropActive || !active) return;
+        e.preventDefault();
+        setCtxMenu({ x: e.clientX, y: e.clientY });
+      }}
       onPointerDown={(e) => { if (e.target === wrapRef.current) onPointerDown(e); }}
       onPointerMove={(e) => { if (e.target === wrapRef.current) onPointerMove(e); }}
       onPointerUp={(e) => { if (e.target === wrapRef.current) onPointerUp(e); }}
@@ -270,7 +279,7 @@ export function Stage(props: StageProps) {
             setGuidePreview({ axis, at: drag.current.at });
           }}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-          onContextMenu={(e) => { e.preventDefault(); if (doc.guides && (doc.guides.x.length || doc.guides.y.length)) { clearGuides(sessionId, doc.id); toast('Guides cleared', 'info'); } }}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (doc.guides && (doc.guides.x.length || doc.guides.y.length)) { clearGuides(sessionId, doc.id); toast('Guides cleared', 'info'); } }}
         />
       ))}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
@@ -278,6 +287,15 @@ export function Stage(props: StageProps) {
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}
         handleMode={handleMode} canShowObjects={!getSelection(doc.id) && drag.current?.kind !== 'xform' && !editLayers} active={active} /> : null}
       {blocked && descriptor.showBlockReason ? <div className="stage-hint">{blocked}</div> : null}
+      {ctxMenu && active && !props.board && (
+        <StageContextMenu
+          sessionId={sessionId}
+          doc={doc}
+          layer={active}
+          at={ctxMenu}
+          onClose={() => setCtxMenu(null)}
+        />
+      )}
     </div>
   );
 }
