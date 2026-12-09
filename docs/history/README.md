@@ -83,6 +83,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [080: panel modular derecho/izquierdo, cámara, Conversation y auditoría UI/UX de Designer (2026-12-01)](080-2026-12-W49-panel-modular-designer.md).
 - [081: UX-F1 contextualización, Photo Develop universal, Bézier, móvil/tablet y audio/vídeo (2026-12-06)](081-2026-12-W49-ux-f1.md).
 - [082: UX-F1 Bloques A/B, Packs 1–4, regresiones GPT/D23 y maquetación móvil (2026-12-07)](082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md).
+- [083: Ola 0 — persistencia `store-v2` delta, limpieza `.tmp.*` CLI y auditoría GPT 6.2 Sol + Neon (2026-12-07/08)](083-2026-12-W50-ola0-persistencia-cli.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

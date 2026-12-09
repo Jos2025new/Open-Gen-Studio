@@ -1,10 +1,19 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: `task/ux-f1` · [081](docs/history/081-2026-12-W49-ux-f1.md) (2026-12-06; `main` en `932db11a`).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [083](docs/history/083-2026-12-W50-ola0-persistencia-cli.md) (2026-12-08).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## Diciembre 2026
+
+### Ola 0: guardado `store-v2` delta, limpieza de archivos temporales CLI y endurecimiento (2026-12-08) · [083](docs/history/083-2026-12-W50-ola0-persistencia-cli.md)
+- **Guardado sin falsos `Save error`:** carpetas en formato 1 (`state.json`) o formato 2 (`store-v2/HEAD.json`) aceptan los guardados incrementales (`delta`) con recuperación idempotente tras cortes de red (`commitId`/`retryOf`), ventana deslizante de gasto y protección contra pérdidas durante la migración.
+- **CLI externo limpio:** los envíos y artefactos rechazados o interrumpidos cierran sus descriptores y borran siempre sus archivos `.tmp.*` sin dejar residuos ni promesas colgadas.
+- **Designer:** `Auto-Develop` protege ediciones concurrentes y Undo; `Canvas size` limpia el borrador de fondo y recalcula la proporción al cambiar de documento.
+
+### UX-F1 cierre: Bloques A/B, pulido de superficies y móvil `375 px` (2026-12-07) · [082](docs/history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md)
+- **Controles de documento y guías:** `Fit width`/`ZoomPill` con cámara estable, confirmación inline en `Trim to content`, `Document ▾` con `Import`, `[☰•]` agrupado y `Guides & rulers` en 3 puntos.
+- **Rendimiento y móvil:** `Navigator` con throttle de `100 ms`, bus de inspector unificado y diseño móvil `375 px` ajustado sin desbordamiento horizontal.
 
 ### UX-F1: contextualización, Photo Develop universal, Bézier, móvil/tablet y audio/vídeo (2026-12-06, `task/ux-f1`) · [081](docs/history/081-2026-12-W49-ux-f1.md)
 - **Tira contextual e inteligencia directa:** barra flotante sobre el objeto seleccionado (`Develop`, `Crop`, `Remove BG`, `Remove object` en raster; propiedades vectoriales/texto y alineación multi-selección) y TopBar conservada limpia bajo ADR 0024 sin modos cosméticos.
