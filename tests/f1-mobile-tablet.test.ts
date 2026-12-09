@@ -11,11 +11,8 @@ import {
   MobileBottomSheet,
   nextSheetDetent,
 } from '../src/components/designer/MobileBottomSheet';
-import {
-  PANEL_LAYOUT_KEY,
-  PANEL_LAYOUT_SYNC_EVENT,
-  ThumbQuickRail,
-} from '../src/components/designer/ThumbQuickRail';
+import { PANEL_LAYOUT_KEY, PANEL_LAYOUT_SYNC_EVENT } from '../src/components/designer/panelModules';
+import { ThumbQuickRail } from '../src/components/designer/ThumbQuickRail';
 import {
   PEN_PALM_WINDOW_MS,
   createTouchGestureTracker,

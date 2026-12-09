@@ -6,12 +6,7 @@ export const TABLET_MAX = 1099;
 
 export type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 
-export function getViewportTier(width?: number): ViewportTier {
-  if (width !== undefined) {
-    if (width <= MOBILE_MAX) return 'mobile';
-    if (width <= TABLET_MAX) return 'tablet';
-    return 'desktop';
-  }
+export function getViewportTier(): ViewportTier {
   if (typeof window !== 'undefined') {
     if (window.matchMedia?.(`(max-width: ${MOBILE_MAX}px)`).matches) return 'mobile';
     if (window.matchMedia?.(`(min-width: ${MOBILE_MAX + 1}px) and (max-width: ${TABLET_MAX}px)`).matches) return 'tablet';

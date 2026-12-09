@@ -9,7 +9,6 @@ import { InlineSlider } from './InlineControls';
 import { pickTool } from './pickTool';
 import {
   normalizePanelLayout,
-  PANEL_LAYOUT_KEY,
   PANEL_LAYOUT_SYNC_EVENT,
   readStoredPanelLayout,
   togglePanelSide,
@@ -18,7 +17,6 @@ import {
   type PanelSide,
 } from './panelModules';
 
-export { PANEL_LAYOUT_KEY, PANEL_LAYOUT_SYNC_EVENT, readStoredPanelLayout, writeStoredPanelLayout };
 const THUMB_RAIL_PREF_KEY = 'ogs:thumb-rail-enabled';
 
 function readThumbRailPref(): boolean {

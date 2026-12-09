@@ -45,7 +45,7 @@ export function openHome(): void { setUi({ home: true, space: undefined, panel: 
 /** The Library as a full page: Home with its Library tab active. */
 export function openLibrary(): void { setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery' }); }
 /** Quick access to the Library filtered to a specific category (e.g. Designs or Brand Library). */
-export function openLibraryCategory(category: string): void {
+function openLibraryCategory(category: string): void {
   setUi({ panel: 'gallery', libraryCategory: category });
 }
 export function openDesigns(): void { openLibraryCategory('designs'); }
@@ -81,5 +81,3 @@ export const ALL_TOOLS: ToolItem[] = [...TOOLS_MAIN, ...TOOLS_MORE];
 export function openTool(item: ToolItem): void {
   setUi({ workspace: 'chat', home: false, space: 'tools', toolOp: item.id, toolAsset: undefined, panel: null });
 }
-
-export { isListed } from '../../lib/assetFilter';

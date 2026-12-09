@@ -11,7 +11,8 @@ import { Popover, usePopover } from '../ui/Popover';
 import { costLabel } from '../ui/primitives';
 import { SpendConfirm } from '../ui/SpendConfirm';
 import { useBudgetVerdict } from '../ui/useBudgetVerdict';
-import { ALL_TOOLS, isListed } from '../shell/navModel';
+import { ALL_TOOLS } from '../shell/navModel';
+import { isListed } from '../../lib/assetFilter';
 import { SpaceHead } from './SpaceFrame';
 
 const KINDS: Array<{ id: AssetKind; label: string }> = [{ id: 'image', label: 'Image' }, { id: 'video', label: 'Video' }, { id: 'audio', label: 'Audio' }];

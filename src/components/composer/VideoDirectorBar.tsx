@@ -6,7 +6,7 @@ import { PICTURE_ACCEPT } from '../../lib/imports';
 import { setComposer, toast, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, usePopover } from '../ui/Popover';
-import { isListed } from '../shell/navModel';
+import { isListed } from '../../lib/assetFilter';
 import { CAMERA_MOVES, primaryVideoImageRole } from './videoDirector';
 
 function FrameSlot({

@@ -18,7 +18,7 @@ import { FxModule } from '../src/components/designer/PanelExtraModules';
 import { DockedModuleCard, FloatingModuleDialog } from '../src/components/designer/PanelModuleCard';
 import { Stage } from '../src/components/designer/Stage';
 import { DEFAULT_PANEL_LAYOUT, type PanelLayout } from '../src/components/designer/panelModules';
-import { PANEL_LAYOUT_SYNC_EVENT } from '../src/components/designer/ThumbQuickRail';
+import { PANEL_LAYOUT_SYNC_EVENT } from '../src/components/designer/panelModules';
 import { ZoomPill, setZoomControlPlace } from '../src/components/designer/ZoomPill';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
 import { DesignerCorner, setDesignerChatDraft, useCorner } from '../src/components/node/NodeSide';

@@ -76,7 +76,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 42 | 548 |
 | `src/store` | 19 | 466 |
 
-299 de 928 módulos no tienen ningún test que los importe directamente.
+298 de 928 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

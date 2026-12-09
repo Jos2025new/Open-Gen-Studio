@@ -5,7 +5,8 @@ vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: a
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CREATE, SPACES, TOOLS_MAIN, TOOLS_MORE, openCreate, openHome, openSpace, openTool, isListed } from '../src/components/shell/navModel';
+import { CREATE, SPACES, TOOLS_MAIN, TOOLS_MORE, openCreate, openHome, openSpace, openTool } from '../src/components/shell/navModel';
+import { isListed } from '../src/lib/assetFilter';
 import { HomeView, ToolsRow } from '../src/components/shell/HomeView';
 import { SidebarNav } from '../src/components/shell/SidebarNav';
 import { OPS, opsFor } from '../src/engine/ops';
