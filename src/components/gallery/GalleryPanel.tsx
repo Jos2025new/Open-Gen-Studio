@@ -78,6 +78,10 @@ export function GalleryPanel() {
   const [category, setCategory] = useState<Category>('all'), asked = useStore((st) => st.ui.libraryCategory as Category | undefined), askedKit = useStore((st) => st.ui.libraryKitId);
   // Opened on a category from outside (Brand with no entries): taken once.
   useEffect(() => { if (asked) { setCategory(asked); setUi({ libraryCategory: undefined }); } }, [asked]);
+  useEffect(() => {
+    setUi({ activeLibraryCategory: category });
+    return () => setUi({ activeLibraryCategory: undefined });
+  }, [category]);
   const [stored, setStored] = usePref<ItemView>('ogs.libraryView', 'card');
   const view = asItemView(stored);
   const [cols, setCols] = useState(3), [openKit, setOpenKit] = usePref<string | null>('ogs.libraryKit', null);

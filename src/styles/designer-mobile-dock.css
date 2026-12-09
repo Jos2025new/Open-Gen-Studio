@@ -38,6 +38,7 @@
   .ws-designer .composer-tools-bar {
     width: 100%;
     max-width: 100%;
+    gap: 0.125rem;
     overflow-x: auto;
     scrollbar-width: none;
     justify-content: flex-start;
@@ -45,9 +46,19 @@
   .ws-designer .composer-tools-bar::-webkit-scrollbar {
     display: none;
   }
+  .ws-designer .composer-tools-bar .icon-btn,
+  .ws-designer .composer-tools-bar .tool-dock-family .icon-btn {
+    width: 2.125rem;
+    height: 2.125rem;
+  }
   .ws-designer .tool-dock {
-    width: 100%;
+    min-width: 0;
     max-width: 100%;
+    flex: 1 1 auto;
+  }
+  .ws-designer .composer-tools-bar .tool-dock-family {
+    flex-wrap: nowrap;
+    min-width: 0;
   }
   .ws-designer .tool-dock-stack.is-fixed {
     width: calc(100vw - 1rem);

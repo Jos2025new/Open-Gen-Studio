@@ -66,6 +66,8 @@ export interface UiState extends PageUiPrefs {
   panelExpanded: boolean;
   /** A category (a kind) Library opens on once; set from outside (Brand with no entries). */
   libraryCategory?: string;
+  /** Currently active category inside the open Library panel (for sidebar active state). */
+  activeLibraryCategory?: string;
   /** One-shot Brand Kit / Design System page to open directly in Library (KitPage). */
   libraryKitId?: string;
   /** `back`: the view to return to on close (a reference opened from inside the viewer). */

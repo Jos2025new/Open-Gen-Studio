@@ -81,6 +81,8 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter') { e.currentTarget.blur(); }
               if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
                 skipBlurRef.current = true;
                 setHexDraft(color.toUpperCase());
                 e.currentTarget.blur();

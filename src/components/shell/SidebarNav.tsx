@@ -39,7 +39,7 @@ function useEntries(): { spaces: Entry[]; libraryLinks: Entry[]; create: Entry[]
   const toolOp = useStore((s) => s.ui.toolOp);
   const omni = useStore((s) => !!s.ui.omni);
   const panel = useStore((s) => s.ui.panel);
-  const libraryCategory = useStore((s) => s.ui.libraryCategory);
+  const activeLibraryCategory = useStore((s) => s.ui.activeLibraryCategory ?? s.ui.libraryCategory);
   const toTool = (t: (typeof TOOLS_MAIN)[number]): Entry => ({
     key: t.id,
     label: t.label,
@@ -64,8 +64,8 @@ function useEntries(): { spaces: Entry[]; libraryLinks: Entry[]; create: Entry[]
       run: openOmni,
     }]),
     libraryLinks: [
-      { key: 'designs', label: 'Designs', icon: Frame, active: panel === 'gallery' && libraryCategory === 'designs', run: openDesigns },
-      { key: 'brand-library', label: 'Brand Library', icon: SwatchBook, active: panel === 'gallery' && libraryCategory === 'brand-kit', run: openBrandLibrary },
+      { key: 'designs', label: 'Designs', icon: Frame, active: panel === 'gallery' && activeLibraryCategory === 'designs', run: openDesigns },
+      { key: 'brand-library', label: 'Brand Library', icon: SwatchBook, active: panel === 'gallery' && activeLibraryCategory === 'brand-kit', run: openBrandLibrary },
     ],
     create: CREATE.map((c) => ({
       key: c.id,
