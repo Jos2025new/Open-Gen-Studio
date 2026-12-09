@@ -48,7 +48,7 @@ button[data-popover-open] { background-color: var(--surface-3); }
 .seg-sm { font-size: var(--fs-xs); }
 .toggle { width: 1.875rem; height: 1.125rem; padding: 0.1875rem; background: var(--border-strong); border-radius: 20px; flex-shrink: 0; }
 .toggle span { display: block; width: 0.75rem; height: 0.75rem; background: var(--text-2); border-radius: 50%; transition: transform .15s; }
-.toggle.is-on { background: var(--accent); }
+.toggle.is-on { background: var(--accent-ui); }
 .toggle.is-on span { background: var(--accent-ink); transform: translateX(0.75rem); }
 .field, .op-field { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
 .field-label, .set-label { font-size: var(--fs-xs); color: var(--text-2); }
@@ -88,11 +88,11 @@ body:has(.ws-designer) .toasts { left: 50%; right: auto; translate: -50% 0; bott
 /* Every slider in the app: a thin track (like the app's lines) filled with the accent up to a small thumb.
    The fill comes from --fill (the Range component sets it). */
 input[type=range] {
-  -webkit-appearance: none; appearance: none; height: 0.875rem; cursor: pointer; background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--border-strong) var(--fill, 0%)) center / 100% var(--slider-track-h) no-repeat; border-radius: var(--radius-xs); outline-offset: 2px;
+  -webkit-appearance: none; appearance: none; height: 0.875rem; cursor: pointer; background: linear-gradient(to right, var(--accent-ui) var(--fill, 0%), var(--border-strong) var(--fill, 0%)) center / 100% var(--slider-track-h) no-repeat; border-radius: var(--radius-xs); outline-offset: 2px;
 }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--slider-thumb); height: var(--slider-thumb); border-radius: 50%; background: var(--accent); border: none; box-shadow: 0 0 0 2px var(--surface); transition: transform .1s; }
-input[type=range]::-moz-range-thumb { width: var(--slider-thumb); height: var(--slider-thumb); border-radius: 50%; background: var(--accent); border: none; box-shadow: 0 0 0 2px var(--surface); }
-input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--slider-thumb); height: var(--slider-thumb); border-radius: 50%; background: var(--accent-ui); border: none; box-shadow: 0 0 0 2px var(--surface); transition: transform .1s, background .12s; }
+input[type=range]::-moz-range-thumb { width: var(--slider-thumb); height: var(--slider-thumb); border-radius: 50%; background: var(--accent-ui); border: none; box-shadow: 0 0 0 2px var(--surface); }
+input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); background: var(--accent); }
 input[type=range]:disabled { opacity: .45; cursor: default; }
 
 /* Add an existing image to the agent's context: a small checkbox over the picture, shown on hover. Ticking keeps it

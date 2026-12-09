@@ -27,6 +27,7 @@ html[data-contrast="soft"] body {
   --pop-bg: var(--surface-3); --field-bg: var(--surface-2); --field-bg-hover: var(--surface-3);
   --bar-bg: color-mix(in srgb, var(--surface) 90%, transparent);
   --bar-line: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  --accent-ui: color-mix(in srgb, var(--accent) 62%, var(--surface-3));
 }
 html[data-contrast="soft"]:not([data-base="original"]) body {
   --active-bg: var(--surface-3); --active-solid: var(--surface-3);

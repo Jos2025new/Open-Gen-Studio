@@ -203,7 +203,7 @@
 }
 .opt-slider::before {
   content: ''; position: absolute; inset: auto auto 0 0; height: 0.1875rem; width: var(--fill, 0%);
-  background: var(--accent); pointer-events: none;
+  background: var(--accent-ui); pointer-events: none;
 }
 .opt-slider:hover::before, .opt-slider:focus-within::before { background: var(--text); }
 .opt-slider:focus-within { border-color: var(--border-focus); }

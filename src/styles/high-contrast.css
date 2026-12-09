@@ -26,4 +26,5 @@ html[data-contrast="high"] body {
   --new-line: var(--border-strong); --new-text: var(--text); --active-text: var(--text); --money: var(--text);
   --frame-border: var(--border);
   --field-fill: color-mix(in srgb, var(--text) 10%, transparent);
+  --accent-ui: var(--accent);
 }

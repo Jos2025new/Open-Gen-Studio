@@ -20,7 +20,10 @@
   --text-3: #8d908e;
   --text-4: #747775;
 
-  /* Accent and selection tokens live in accents.css (lima by default). */
+  /* Accent and selection tokens live in accents.css (lima by default).
+     --accent-ui subordinates secondary controls (sliders, toggles, rail ticks, bars) to --accent
+     so every Settings accent preset stays in sync while keeping full vibrance for brand & primary CTAs. */
+  --accent-ui: color-mix(in srgb, var(--accent) 62%, var(--surface-3));
 
   --danger: #f28b82;
   --danger-soft: rgba(242, 139, 130, 0.14);
@@ -152,6 +155,7 @@
   --shadow-card: 0 1px 2px rgba(60, 64, 67, 0.06);
   --shadow-float: 0 4px 14px rgba(60, 64, 67, 0.12);
   --field-on: #ffffff;
+  --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
 }
 /* Blanco: white page, cool blue-grey panels (from Google Vids); the light highlight sets, as in Claro. */
 [data-base="blanco"] {
@@ -167,6 +171,7 @@
   --shadow-card: 0 1px 2px rgba(60, 64, 67, 0.06);
   --shadow-float: 0 4px 14px rgba(60, 64, 67, 0.12);
   --field-on: #ffffff;
+  --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
 }
 /* Original (legacy, to be retired): exactly the values this file had before the bases; today's corners, no pill. */
 [data-base="original"] {

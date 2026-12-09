@@ -237,3 +237,13 @@ html[data-contrast="high"] :is(
   color: var(--text);
   line-height: 1.25;
 }
+
+/* 6. Subordinate secondary bars & native ranges to --accent-ui (single source of truth derived from --accent). */
+.spending .bar > span,
+.progress > *,
+.cc-bar i {
+  background: var(--accent-ui);
+}
+.v3d-row input[type=range] {
+  accent-color: var(--accent-ui);
+}

@@ -176,7 +176,7 @@
   bottom: 0.35rem;
   width: 0.125rem;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--accent-ui);
 }
 
 .layers-panel.modular-panel.rail-outer .panel-rail-btn.is-open::before {
