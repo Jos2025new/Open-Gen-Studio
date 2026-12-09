@@ -7,6 +7,7 @@ import { toolBlockReason } from '../../engine/design/rules';
 import { activeLayer } from '../../engine/design/doc';
 import { createPortal } from 'react-dom';
 import { setUi, useStore } from '../../store/store';
+import { useViewportTier } from '../../lib/breakpoints';
 import { MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { QUICK, QuickControls } from './QuickSettings';
@@ -186,8 +187,10 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => { if (!active) chooseVariant(variant); else if (!noCard) dispatch({ type: 'settings', familyId: selectedFamily.id }); }, !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
     })}
   </div>;
+  const tier = useViewportTier();
   const sameFamily = !selectedFamily || selectedFamily.id === currentFamily?.id;
-  const quickRow = bottom && selectedFamily && sameFamily && !stripShown && (hasQuick || (!designer && showGear)) && <div className="tool-dock-variants is-fixed is-quick" role="toolbar" aria-label="Quick settings" onKeyDown={moveToolbarFocus}>
+  // On mobile (<=767px), keep one clean bottom tool bar (Settings opens tool controls) instead of stacking a 549px Quick settings bar over MobileBottomSheet.
+  const quickRow = bottom && tier !== 'mobile' && selectedFamily && sameFamily && !stripShown && (hasQuick || (!designer && showGear)) && <div className="tool-dock-variants is-fixed is-quick" role="toolbar" aria-label="Quick settings" onKeyDown={moveToolbarFocus}>
     {inGrid && subtools && <>{iconButton(selectedVariant?.icon ?? 'brush', `${selectedVariant?.label ?? 'Brush'} tool`, true, () => undefined)}{hasQuick && <span className="tool-dock-separator" aria-hidden="true" />}</>}
     {hasQuick && <QuickControls tool={currentTool} sessionId={sessionId} doc={doc} />}
     {hasQuick && (currentTool === 'brush' || currentTool === 'eraser') && iconButton('eraser', 'Eraser', currentTool === 'eraser', () => { pickTool(currentTool === 'eraser' ? 'brush' : 'eraser', activeLayerValue); }, false, undefined, toolKey('eraser'))}

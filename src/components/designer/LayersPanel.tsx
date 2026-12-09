@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/layers-peek.css';
 import type { DesignDoc, Layer } from '../../engine/types';
+import { getViewportTier, useViewportTier } from '../../lib/breakpoints';
 import { usePref } from '../ui/hooks';
 import { pendingRasterPaintLayer, subscribeRasterPaintGate } from '../../engine/design/rasterLimit';
 import { layerSelection, useLayerSelection } from '../../engine/design/selection';
@@ -66,7 +67,12 @@ export function LayersPanel({
   const draftWidthRef = useRef<number | null>(null);
   const width = draftWidth ?? clampedSavedWidth;
 
-  const [collapsed, setCollapsed] = usePref('ogs:layers-collapsed', false);
+  const [savedCollapsed, setCollapsed] = usePref('ogs:layers-collapsed', false);
+  const tier = useViewportTier();
+  const isMobile = tier === 'mobile';
+  const isTablet = tier === 'tablet';
+  // Tablet uses ephemeral overlay drawer mode without overwriting the saved desktop preference.
+  const collapsed = isTablet ? true : savedCollapsed;
   const [savedLayout, setSavedLayout] = usePref<PanelLayout>('ogs:panel-layout-v2', DEFAULT_PANEL_LAYOUT);
   const layout = useMemo(() => normalizePanelLayout(savedLayout), [savedLayout]);
   const layoutRef = useRef(layout);
@@ -116,6 +122,15 @@ export function LayersPanel({
   useEffect(() => () => window.clearTimeout(hoverCloseTimer.current), []);
   useEffect(() => { if (!drawerModule) setDrawerLocked(false); }, [drawerModule]);
   useEffect(() => { if (!collapsed) { clearHoverTimer(); setDrawerModule(null); setDrawerLocked(false); } }, [collapsed, clearHoverTimer]);
+  useEffect(() => {
+    if (isTablet && drawerModule) window.dispatchEvent(new Event('ogs:inspector-overlay-open'));
+  }, [isTablet, drawerModule]);
+  useEffect(() => {
+    if (!isTablet) return;
+    const onSidebarOpen = () => { setDrawerModule(null); setDrawerLocked(false); };
+    window.addEventListener('ogs:sidebar-overlay-open', onSidebarOpen);
+    return () => window.removeEventListener('ogs:sidebar-overlay-open', onSidebarOpen);
+  }, [isTablet]);
 
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
@@ -162,9 +177,14 @@ export function LayersPanel({
     const focusModule = (ev: Event) => {
       const id = (ev as CustomEvent).detail;
       if (!isPanelModuleId(id)) return;
-      if (window.innerWidth <= 768) {
+      if (getViewportTier() === 'mobile') {
         setMobileSheetModule(id);
         setMobileSheetOpen(true);
+        return;
+      }
+      if (getViewportTier() === 'tablet') {
+        setDrawerModule(id);
+        setDrawerLocked(true);
         return;
       }
       if (collapsedRef.current) setCollapsed(false);
@@ -181,13 +201,14 @@ export function LayersPanel({
     const open = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (isPanelModuleId(detail)) {
-        if (window.innerWidth <= 768) {
+        if (getViewportTier() === 'mobile') {
           setMobileSheetModule(detail);
           setMobileSheetOpen(true);
           return;
         }
-        if (collapsedRef.current) {
+        if (collapsedRef.current || getViewportTier() === 'tablet') {
           setDrawerModule(detail);
+          setDrawerLocked(true);
         } else {
           updateLayout((cur) => ensureModuleOpen(cur, detail));
           scrollModuleIntoView(detail);
@@ -213,8 +234,6 @@ export function LayersPanel({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-
-  const isMobile = vp.w <= 768;
 
   // Keep --layers-w and --layers-peek-w accurate for fitView, bottom dock, and notices.
   useLayoutEffect(() => {

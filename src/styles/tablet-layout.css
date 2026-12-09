@@ -1,0 +1,47 @@
+/* Tablet tier (768px - 1099px): canvas stays >= 65% free via mutually exclusive overlays and coordinated ThumbQuickRail. */
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  /* Expanded sidebar floats in overlay without shrinking the stage or shifting --sidebar-w. */
+  .sidebar.is-tablet-overlay {
+    position: fixed;
+    top: 0.375rem;
+    left: 0.375rem;
+    bottom: 0.375rem;
+    width: 13.375rem;
+    height: calc(100dvh - 0.75rem);
+    margin: 0;
+    z-index: 60;
+    box-shadow: var(--shadow-pop);
+  }
+  .sidebar.is-tablet-overlay::before {
+    inset: 0;
+    box-shadow: var(--shadow-pop);
+  }
+  .sidebar.is-tablet-overlay .brand-name,
+  .sidebar.is-tablet-overlay .wide-only {
+    display: inline;
+  }
+
+  /* Inspector drawer on tablet floats cleanly without crushing the canvas. */
+  .ws-designer .layers-panel.is-peek {
+    width: min(19.5rem, 44vw);
+    z-index: 42;
+  }
+
+  /* Coordinate ThumbQuickRail with the left 3rem sidebar rail so they never collide. */
+  .ws-designer .thumb-quick-rail.tqr-edge-left {
+    left: calc(var(--sidebar-w, 3rem) + 0.75rem);
+    z-index: 24;
+  }
+  .ws-designer .thumb-quick-rail.tqr-edge-right {
+    right: 3.75rem;
+    z-index: 24;
+  }
+
+  /* Keep the bottom Designer dock centered in the free corridor between left and right rails. */
+  .ws-designer .dock-designer,
+  .ws-designer .composer-dock:has(.composer-tools-bar) {
+    width: min(36rem, calc(100% - 7rem));
+    max-width: min(36rem, calc(100% - 7rem));
+  }
+}

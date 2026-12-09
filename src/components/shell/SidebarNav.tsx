@@ -105,11 +105,41 @@ function Section({ id, title, defaultClosed = false, children }: { id: string; t
   );
 }
 
-/** Explore flyout: houses Create modes and AI Tools in one clean popover. */
-function ExploreTrigger({ wide, create, tools, onNavigate }: { wide: boolean; create: Entry[]; tools: Entry[]; onNavigate?: () => void }) {
+/** Explore trigger: flyout popover on tablet/desktop; inline collapsible section on mobile so it never overflows 375px. */
+function ExploreTrigger({ wide, mobile, create, tools, onNavigate }: { wide: boolean; mobile?: boolean; create: Entry[]; tools: Entry[]; onNavigate?: () => void }) {
   const pop = usePopover();
+  const [inlineOpen, setInlineOpen] = usePref('ogs:nav-explore-mobile', false);
   const active = create.some((c) => c.active) || tools.some((t) => t.active);
   const afterPick = () => { pop.close(); onNavigate?.(); };
+  if (wide && mobile) {
+    return (
+      <div className="nav-explore-inline">
+        <button
+          type="button"
+          className={`nav-item is-row ${active ? 'is-active' : ''}`}
+          aria-label="Explore"
+          aria-expanded={inlineOpen}
+          onClick={() => setInlineOpen(!inlineOpen)}
+        >
+          <Sparkles size={16} strokeWidth={1.7} />
+          <span className="nav-item-label">Explore</span>
+          <ChevronDown size={12} className={`nav-inline-chev${inlineOpen ? '' : ' is-closed'}`} />
+        </button>
+        {inlineOpen && (
+          <div className="nav-explore-body">
+            <div className="nav-explore-sub">Create</div>
+            <div className="nav-grid">
+              {create.map((e) => <Item key={e.key} e={e} variant="tile" after={onNavigate} />)}
+            </div>
+            <div className="nav-explore-sub">Tools</div>
+            <div className="nav-list">
+              {tools.slice(0, 8).map((e) => <Item key={e.key} e={e} variant="row" after={onNavigate} />)}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <>
       {wide ? (
@@ -154,12 +184,12 @@ function ExploreTrigger({ wide, create, tools, onNavigate }: { wide: boolean; cr
   );
 }
 
-function WideNav({ onNavigate }: { onNavigate?: () => void }) {
+function WideNav({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
   const { spaces, create, tools } = useEntries();
   return (
     <>
       <div className="nav-list nav-primary">
-        <ExploreTrigger wide create={create} tools={tools} onNavigate={onNavigate} />
+        <ExploreTrigger wide mobile={mobile} create={create} tools={tools} onNavigate={onNavigate} />
       </div>
       <hr className="nav-sep" />
       <div className="nav-list">
@@ -217,6 +247,6 @@ function NarrowNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function SidebarNav({ wide, onNavigate }: { wide: boolean; onNavigate?: () => void }) {
-  return wide ? <WideNav onNavigate={onNavigate} /> : <NarrowNav onNavigate={onNavigate} />;
+export function SidebarNav({ wide, mobile, onNavigate }: { wide: boolean; mobile?: boolean; onNavigate?: () => void }) {
+  return wide ? <WideNav mobile={mobile} onNavigate={onNavigate} /> : <NarrowNav onNavigate={onNavigate} />;
 }

@@ -92,7 +92,7 @@
 .home-hero-dot:hover { background: var(--text-4); }
 .home-hero-dot.is-on { width: 1.625rem; background: var(--text-2); }
 .home-hero-dot:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.home-hero-slides { display: grid; }
+.home-hero-slides { display: grid; overflow: hidden; }
 .home-hero-slide { grid-area: 1 / 1; position: relative; opacity: 0; visibility: hidden; transform: translateX(1.5rem); transition: opacity .6s ease, transform .6s ease, visibility 0s .6s; }
 .home-hero-slide.is-on { opacity: 1; visibility: visible; transform: none; transition: opacity .6s ease, transform .6s ease, visibility 0s; }
 .home-hero-word { margin: 0 0 var(--sp-5); position: relative; font-family: var(--font-head); font-size: 4.25rem; font-weight: 700; line-height: 1; letter-spacing: -.03em; color: var(--text); }

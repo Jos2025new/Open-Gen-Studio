@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Eraser, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
+import { useViewportTier } from '../../lib/breakpoints';
 import { BRUSH_MAX_SIZE } from '../../engine/design/brushEngine';
 import { activeLayer } from '../../engine/design/doc';
 import type { DesignTool } from '../../engine/design/rules';
@@ -59,7 +60,7 @@ export interface ThumbQuickRailProps {
 export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = false }: ThumbQuickRailProps) {
   const [panelSide, setPanelSide] = useState<PanelSide>(() => readStoredPanelLayout().panelSide);
   const [enabledPref] = useState<boolean>(readThumbRailPref);
-  const [vpW, setVpW] = useState<number>(() => window.innerWidth);
+  const tier = useViewportTier();
   const prevToolRef = useRef<DesignTool>('brush');
 
   const tool = useStore((s) => s.ui.tool);
@@ -72,17 +73,12 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   }, [tool]);
 
   useEffect(() => {
-    const onResize = () => setVpW(window.innerWidth);
     const onLayoutSync = (e: Event) => {
       const detail = (e as CustomEvent<PanelLayout | undefined>).detail;
       setPanelSide(detail ? normalizePanelLayout(detail).panelSide : readStoredPanelLayout().panelSide);
     };
-    window.addEventListener('resize', onResize);
-    window.visualViewport?.addEventListener('resize', onResize);
     window.addEventListener(PANEL_LAYOUT_SYNC_EVENT, onLayoutSync);
     return () => {
-      window.removeEventListener('resize', onResize);
-      window.visualViewport?.removeEventListener('resize', onResize);
       window.removeEventListener(PANEL_LAYOUT_SYNC_EVENT, onLayoutSync);
     };
   }, []);
@@ -93,8 +89,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
     writeStoredPanelLayout(nextLayout);
   }, []);
 
-  const isTabletWidth = vpW >= 960 && vpW <= 1180;
-  if (!forceVisible && !enabledPref && !isTabletWidth) return null;
+  if (!forceVisible && !enabledPref && tier !== 'tablet') return null;
 
   // Auxiliary hand sits opposite to the inspector panel side.
   const railEdge = panelSide === 'right' ? 'left' : 'right';

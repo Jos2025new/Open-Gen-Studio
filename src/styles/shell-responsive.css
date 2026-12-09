@@ -1,0 +1,84 @@
+/* Mobile-First shell containment, backdrop overlay, inline Explore and clean TopBar (<= 767px -> Tablet -> Desktop). */
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: color-mix(in srgb, #000 45%, transparent);
+}
+
+/* Inline Explore section inside the mobile sidebar drawer (never a 368px right-side popover). */
+.nav-explore-inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.nav-inline-chev {
+  margin-left: auto;
+  transition: transform .12s;
+}
+.nav-inline-chev.is-closed {
+  transform: rotate(-90deg);
+}
+.nav-explore-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) var(--sp-1);
+}
+.nav-explore-sub {
+  padding: var(--sp-1) var(--sp-1) 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+@media (max-width: 767px) {
+  .sidebar-wide .sidebar.is-wide,
+  .sidebar.is-peek.is-wide {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: min(17.5rem, 84vw);
+    height: 100dvh;
+    margin: 0;
+    padding: 0.375rem 0.625rem 0.75rem;
+    align-items: stretch;
+  }
+  .sidebar.is-wide::before {
+    inset: 0;
+    border-radius: 0 var(--r-m) var(--r-m) 0;
+    box-shadow: var(--shadow-pop);
+  }
+  .sidebar.is-wide .brand {
+    justify-content: flex-start;
+    padding: 0 0.25rem;
+  }
+  .sidebar.is-wide .brand-name {
+    display: inline;
+  }
+  .sidebar.is-wide .side-btn {
+    height: 2.5rem;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0 var(--sp-2);
+    gap: var(--sp-2);
+  }
+  .sidebar.is-wide .wide-only {
+    display: inline;
+  }
+  .sidebar.is-wide .side-width-toggle {
+    display: none;
+  }
+  .sidebar.is-folded .brand {
+    width: 2.5rem;
+    height: var(--topbar-h);
+    justify-content: center;
+  }
+  .sidebar.is-folded .side-collapse {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

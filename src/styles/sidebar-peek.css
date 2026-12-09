@@ -10,6 +10,7 @@
 
 @media (max-width: 47.9375rem) {
   html:root.sidebar-folded.sidebar-folded { --sidebar-w: 0rem; }
-  :root.sidebar-folded .topbar { padding-left: 3.5rem; }
+  :root.sidebar-folded .sidebar.is-folded { width: 3rem; padding: 0 0.25rem; }
+  :root.sidebar-folded .topbar { padding-left: 3.25rem; }
   .sidebar.is-folded .side-collapse { opacity: 1; }
 }

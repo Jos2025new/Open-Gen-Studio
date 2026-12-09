@@ -89,10 +89,10 @@
 .composer-dock.dock-chat::before { content: ''; position: absolute; z-index: -1; left: -1.5rem; right: -1.5rem; top: 0; bottom: -2.5rem; background: var(--bg-canvas); pointer-events: none; }
 .ws-chat:has(.chat-empty) .composer-dock.dock-chat::before { content: none; }
 
-/* Protect both the prompt and its controls from canvas content. */
-.composer-dock.dock-node::before, .composer-dock.dock-designer::before { content: ''; position: absolute; z-index: -1; inset: -0.75rem -100vw -2.5rem; background: var(--bg-canvas); pointer-events: none; }
+/* Protect both the prompt and its controls from canvas content without inflating mobile scrollWidth. */
+.composer-dock.dock-node::before, .composer-dock.dock-designer::before { content: ''; position: absolute; z-index: -1; inset: -0.75rem 0 -2.5rem; background: var(--bg-canvas); pointer-events: none; }
 /* Designer: the backdrop starts just above the bar; the workspace clips both to its edges. */
-.composer-dock.dock-designer::before { inset: -0.25rem -100vw -2.5rem; }
+.composer-dock.dock-designer::before { inset: -0.25rem 0 -2.5rem; }
 /* One-line prompt: the round buttons sit the same distance from every edge, and the corner is concentric with them
    (button radius 18 + padding 8 + border 1). */
 .composer:has(.is-compact) { padding: 0.5rem; border-radius: 27px; }

@@ -264,7 +264,7 @@ describe('StudioMobileTabs & responsive-touch CSS contracts', () => {
   it('enforces coarse pointer 2.75rem touch targets, full-height mobile stage, and flex-wrap Home stats', () => {
     const css = readFileSync('src/styles/responsive-touch.css', 'utf8');
     expect(css).toMatch(/@media \(pointer: coarse\)[\s\S]*--control-h:\s*2\.75rem/);
-    expect(css).toMatch(/@media \(max-width: 768px\)[\s\S]*\.designer > \.stage[\s\S]*height:\s*100%/);
+    expect(css).toMatch(/@media \(max-width: 767px\)[\s\S]*\.designer > \.stage[\s\S]*height:\s*100%/);
     expect(css).toMatch(/@media \(max-width: 540px\)[\s\S]*\.pc-stats[\s\S]*flex-wrap:\s*wrap/);
   });
 });

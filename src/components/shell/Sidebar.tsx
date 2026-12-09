@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FolderClock, Images, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
+import { useViewportTier } from '../../lib/breakpoints';
 import { ProviderPool } from './ProviderPool';
 import { SettingsPanel } from './SettingsPanel';
 import { Popover } from '../ui/Popover';
@@ -27,20 +28,6 @@ function HomeButton({ home, onNavigate }: { home: boolean; onNavigate?: () => vo
   </button>;
 }
 
-/** The bar shows its icon-only form below this width whatever the saved preference. */
-function useNarrowScreen(): boolean {
-  const query = '(max-width: 767px)';
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(query);
-    if (!m) return;
-    const on = () => setNarrow(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return narrow;
-}
-
 export function Sidebar() {
   const workspace = useStore((s) => s.ui.workspace);
   const panel = useStore((s) => s.ui.panel);
@@ -51,9 +38,14 @@ export function Sidebar() {
   const home = useStore((s) => !!s.ui.home);
   const settingsOpen = useStore((s) => s.ui.settingsOpen);
   const settingsRef = useRef<HTMLButtonElement>(null);
-  const narrow = useNarrowScreen();
+  const tier = useViewportTier();
+  const narrow = tier === 'mobile';
+  const isTablet = tier === 'tablet';
   const sidebarRef = useRef<HTMLElement>(null);
-  const [wide, setWide] = usePref('ogs:sidebar-wide', false);
+  const [savedWide, setSavedWide] = usePref('ogs:sidebar-wide', false);
+  const [tabletWide, setTabletWide] = useState(false);
+  const wide = isTablet ? tabletWide : savedWide;
+  const setWide = (v: boolean) => (isTablet ? setTabletWide(v) : setSavedWide(v));
   const [savedFolded, setSavedFolded] = usePref('ogs:sidebar-folded', false);
   const [mobileFolded, setMobileFolded] = useState(true);
   const folded = narrow ? mobileFolded : savedFolded;
@@ -76,15 +68,30 @@ export function Sidebar() {
   const peeking = folded && peek;
 
   const showWide = narrow ? (!folded || peeking) : (wide && (!folded || peeking));
+  const isOverlayOpen = (narrow && !folded) || (isTablet && tabletWide && !folded);
+
+  // Notify tablet inspector when sidebar opens in overlay so they stay mutually exclusive.
+  useEffect(() => {
+    if (isOverlayOpen) window.dispatchEvent(new Event('ogs:sidebar-overlay-open'));
+  }, [isOverlayOpen]);
+
+  // Close tablet overlay sidebar if inspector opens.
+  useEffect(() => {
+    if (!isTablet) return;
+    const onInspectorOpen = () => setTabletWide(false);
+    window.addEventListener('ogs:inspector-overlay-open', onInspectorOpen);
+    return () => window.removeEventListener('ogs:inspector-overlay-open', onInspectorOpen);
+  }, [isTablet]);
 
   // --sidebar-w drives the layout (side panels are anchored to it), so both modes live on the root.
   useEffect(() => {
-    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : wide);
+    // In tablet mode, expanded sidebar floats in overlay without shifting --sidebar-w.
+    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : (!isTablet && wide));
     document.documentElement.classList.toggle('sidebar-folded', folded);
     return () => {
       document.documentElement.classList.remove('sidebar-wide', 'sidebar-folded');
     };
-  }, [wide, folded, narrow, peeking]);
+  }, [wide, folded, narrow, peeking, isTablet]);
 
   useEffect(() => {
     const sidebar = sidebarRef.current;
@@ -110,15 +117,22 @@ export function Sidebar() {
     return () => { observer.disconnect(); window.removeEventListener('resize', alignBudget); };
   }, [workspace, wide, folded, home]);
 
-  const closeMobile = narrow ? () => setFolded(true) : undefined;
+  const closeOverlay = narrow ? () => setFolded(true) : isTablet ? () => setTabletWide(false) : undefined;
   const togglePanel = (p: 'gallery' | 'sessions' | 'spending') => {
     setUi((u) => ({ panel: u.panel === p ? null : p }));
-    closeMobile?.();
+    closeOverlay?.();
   };
 
   return (
     <>
-    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''}`} aria-label="Main"
+    {isOverlayOpen && (
+      <div
+        className="sidebar-backdrop"
+        aria-hidden="true"
+        onClick={() => { if (narrow) setFolded(true); else setTabletWide(false); }}
+      />
+    )}
+    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''} ${isTablet && tabletWide && !folded ? 'is-tablet-overlay' : ''}`} aria-label="Main"
       onMouseEnter={peeking ? showPeek : undefined} onMouseLeave={peeking ? hidePeek : undefined}
       onBlur={peeking ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hidePeek(); } : undefined}>
       <div className="brand">
@@ -156,13 +170,13 @@ export function Sidebar() {
           <span className="side-label wide-only">Collapse panel</span>
         </button>
         {/* New session first among the actions, and accented: the quickest thing to find. */}
-        <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => { newSession(); closeMobile?.(); }}>
+        <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => { newSession(); closeOverlay?.(); }}>
           <Plus size={18} strokeWidth={2} />
           <span className="side-label wide-only">New session</span>
         </button>
-        <HomeButton home={home} onNavigate={closeMobile} />
+        <HomeButton home={home} onNavigate={closeOverlay} />
       </div>
-      <div className="side-scroll"><SidebarNav wide={showWide} onNavigate={closeMobile} /></div>
+      <div className="side-scroll"><SidebarNav wide={showWide} mobile={narrow} onNavigate={closeOverlay} /></div>
       <div className="side-group side-footer">
         {!showWide && (
           <button
