@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Frame, LayoutGrid, Plus } from '../ui/icons';
 import { selectSession, setUi, useStore } from '../../store/store';
 import { selectDoc } from '../../engine/design/actions';
+import { isDesignDoc } from '../../engine/design/doc';
 import { visibleSessions } from '../../store/spaceSession';
 import { newDesign } from '../shell/navModel';
 import { usePanelExpanded } from '../shell/panelEmbed';
@@ -117,7 +118,7 @@ export function DesignsAssets({
     for (const session of visibleSessions(sessions)) {
       if (session.archived || session.userHidden) continue;
       for (const doc of session.docs) {
-        if (doc.view === 'studio' || doc.library?.view === 'studio') continue;
+        if (!isDesignDoc(doc)) continue;
         const name = doc.name?.trim() || 'Untitled design';
         if (needle && !name.toLowerCase().includes(needle) && !session.title.toLowerCase().includes(needle)) continue;
         const ratio = doc.width > 0 && doc.height > 0 ? Math.max(0.4, Math.min(2.5, doc.width / doc.height)) : 1;

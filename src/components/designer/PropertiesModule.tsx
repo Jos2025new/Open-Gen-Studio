@@ -10,16 +10,7 @@ import { LayerGeometry } from './LayerGeometry';
 import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
 import { StrokeStyleFields } from './StrokeStyleFields';
 import { TextLayerFields, TokenModeField } from './TokenFields';
-
-function focusModule(id: 'fx' | 'transform' | 'adjust') {
-  const el = document.querySelector<HTMLElement>(`.dock-module[data-module="${id}"], .floating-module[data-floating-module="${id}"]`);
-  if (!el) {
-    window.dispatchEvent(new CustomEvent('ogs:panel-focus-module', { detail: id }));
-    return;
-  }
-  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  el.querySelector<HTMLElement>('button, input, select, [tabindex="0"]')?.focus();
-}
+import { requestInspectorFocus } from './inspectorBus';
 
 export function PropertiesModule({
   sessionId,
@@ -49,20 +40,20 @@ export function PropertiesModule({
       {delegatedFx && (
         <div className="panel-props-delegated">
           <span>Editing in Effects (FX)</span>
-          <button type="button" className="link" onClick={() => focusModule('fx')}>Focus FX</button>
+          <button type="button" className="link" onClick={() => requestInspectorFocus('fx')}>Focus FX</button>
         </div>
       )}
       {delegatedTransform && (
         <div className="panel-props-delegated">
           <span>Geometry in Transform &amp; Page</span>
-          <button type="button" className="link" onClick={() => focusModule('transform')}>Focus Transform</button>
+          <button type="button" className="link" onClick={() => requestInspectorFocus('transform')}>Focus Transform</button>
         </div>
       )}
       <div className="layer-properties form-stack" aria-label="Layer properties">
           {layer.type === 'raster' && (
             <div className="panel-props-delegated">
               <span>Tone &amp; color live in Adjust</span>
-              <button type="button" className="link" onClick={() => focusModule('adjust')}>Open Adjust</button>
+              <button type="button" className="link" onClick={() => requestInspectorFocus('adjust')}>Open Adjust</button>
             </div>
           )}
           <fieldset className="layer-properties-lock form-stack" disabled={layer.locked}>

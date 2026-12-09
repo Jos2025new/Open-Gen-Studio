@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import '../../styles/layers-peek.css';
 import type { DesignDoc, Layer } from '../../engine/types';
-import { getViewportTier, useViewportTier } from '../../lib/breakpoints';
+import { getViewportTier, notifyOverlayOpen, onOtherOverlayOpen, useViewportTier } from '../../lib/breakpoints';
 import { usePref } from '../ui/hooks';
 import { pendingRasterPaintLayer, subscribeRasterPaintGate } from '../../engine/design/rasterLimit';
 import { layerSelection, useLayerSelection } from '../../engine/design/selection';
 import { usePropsOnPick } from './usePropsOnPick';
 import {
   DEFAULT_PANEL_LAYOUT,
+  PANEL_LAYOUT_KEY,
+  PANEL_LAYOUT_SYNC_EVENT,
   bringFloatingToFront,
   clampFloatingRect,
   dockAllModules,
@@ -41,7 +43,6 @@ import { PropertiesModule } from './PropertiesModule';
 import { ColorModule } from './ColorModule';
 import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtraModules';
 import { MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
-import { PANEL_LAYOUT_SYNC_EVENT } from './ThumbQuickRail';
 
 const MIN_W = 248;
 const MAX_W = 540;
@@ -73,7 +74,7 @@ export function LayersPanel({
   const isTablet = tier === 'tablet';
   // Tablet uses ephemeral overlay drawer mode without overwriting the saved desktop preference.
   const collapsed = isTablet ? true : savedCollapsed;
-  const [savedLayout, setSavedLayout] = usePref<PanelLayout>('ogs:panel-layout-v2', DEFAULT_PANEL_LAYOUT);
+  const [savedLayout, setSavedLayout] = usePref<PanelLayout>(PANEL_LAYOUT_KEY, DEFAULT_PANEL_LAYOUT);
   const layout = useMemo(() => normalizePanelLayout(savedLayout), [savedLayout]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -123,13 +124,11 @@ export function LayersPanel({
   useEffect(() => { if (!drawerModule) setDrawerLocked(false); }, [drawerModule]);
   useEffect(() => { if (!collapsed) { clearHoverTimer(); setDrawerModule(null); setDrawerLocked(false); } }, [collapsed, clearHoverTimer]);
   useEffect(() => {
-    if (isTablet && drawerModule) window.dispatchEvent(new Event('ogs:inspector-overlay-open'));
+    if (isTablet && drawerModule) notifyOverlayOpen('inspector');
   }, [isTablet, drawerModule]);
   useEffect(() => {
     if (!isTablet) return;
-    const onSidebarOpen = () => { setDrawerModule(null); setDrawerLocked(false); };
-    window.addEventListener('ogs:sidebar-overlay-open', onSidebarOpen);
-    return () => window.removeEventListener('ogs:sidebar-overlay-open', onSidebarOpen);
+    return onOtherOverlayOpen('inspector', () => { setDrawerModule(null); setDrawerLocked(false); });
   }, [isTablet]);
 
   const collapsedRef = useRef(collapsed);
@@ -263,7 +262,7 @@ export function LayersPanel({
     setCollapsed(false);
   };
 
-  const renderModuleBody = (id: PanelModuleId) => {
+  const renderModuleBody = (id: PanelModuleId): ReactNode => {
     switch (id) {
       case 'navigator': return <NavigatorModule doc={doc} />;
       case 'layers': return (
@@ -314,25 +313,16 @@ export function LayersPanel({
       const panelRect = panelRef.current?.getBoundingClientRect();
       const onLeft = layoutRef.current.panelSide === 'left';
       const willFloat = Boolean(panelRect && (onLeft ? ev.clientX > panelRect.right + 44 : ev.clientX < panelRect.left - 44));
-      let targetId: PanelModuleId | null = null;
-      let edge: 'before' | 'after' = 'before';
-      if (!willFloat && panelRef.current) {
-        const otherCards = [...panelRef.current.querySelectorAll<HTMLElement>('.dock-module[data-module]')]
-          .filter((card) => card.dataset.module !== id);
-        for (const card of otherCards) {
-          const mid = card.dataset.module as PanelModuleId;
-          const r = card.getBoundingClientRect();
-          // Use a compact header-level threshold (<= 28px) so dragging down onto a tall expanded module drops after it cleanly.
-          if (ev.clientY <= r.top + Math.min(r.height / 2, 28)) {
-            targetId = mid;
-            edge = 'before';
-            break;
-          }
-          targetId = mid;
-          edge = 'after';
-        }
-      }
-      const nextDrag = { id, startX, startY, active: true, willFloat, targetId, edge };
+      const slot = willFloat ? null : findDockSlot(ev.clientY, id);
+      const nextDrag = {
+        id,
+        startX,
+        startY,
+        active: true,
+        willFloat,
+        targetId: slot?.targetId ?? null,
+        edge: slot?.edge ?? ('before' as const),
+      };
       moduleDragRef.current = nextDrag;
       setModuleDrag(nextDrag);
     };
@@ -428,15 +418,27 @@ export function LayersPanel({
     );
   });
 
+  const sharedRailProps = {
+    layout,
+    collapsed,
+    pendingPaintLayer,
+    onReorderRail: (id: PanelModuleId, targetId: PanelModuleId, edge: 'before' | 'after') =>
+      updateLayout((cur) => reorderRailModule(cur, id, targetId, edge)),
+    onToggleEnabledModule: (id: PanelModuleId) => updateLayout((cur) => toggleEnabledModule(cur, id)),
+    onTogglePanelSide: () => updateLayout(togglePanelSide),
+    onToggleRailSide: () => updateLayout(toggleRailSide),
+    onToggleHoverPeek: () => updateLayout(toggleHoverPeek),
+    onDockAll: () => updateLayout(dockAllModules),
+    onRestoreLayout: restoreLayout,
+  };
+
   // Single unified rail when unpinned/collapsed: clicking an icon toggles a temporary drawer WITHOUT pinning or mutating saved openModules.
   const collapsedRail = collapsed && (
     <PanelRail
-      layout={layout}
-      collapsed={collapsed}
+      {...sharedRailProps}
       standalone
       dockTarget={dockDropHighlight}
       drawerModule={drawerModule}
-      pendingPaintLayer={pendingPaintLayer}
       onHoverModule={(id) => {
         const isSavedFloat = Boolean(layoutRef.current.floating[id] || (!layoutRef.current.openModules.includes(id) && layoutRef.current.lastFloating?.[id]));
         if (isSavedFloat || drawerLocked) return;
@@ -446,8 +448,6 @@ export function LayersPanel({
       onLeaveRail={() => {
         if (!drawerLocked) scheduleHoverClose();
       }}
-      onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
-      onToggleEnabledModule={(id) => updateLayout((cur) => toggleEnabledModule(cur, id))}
       onToggleModule={(id) => {
         clearHoverTimer();
         // If this module is floating OR was closed while floating, toggle it right in its saved floating spot (never yank it back to the dock).
@@ -478,11 +478,6 @@ export function LayersPanel({
         }
         setCollapsed(false);
       }}
-      onTogglePanelSide={() => updateLayout(togglePanelSide)}
-      onToggleRailSide={() => updateLayout(toggleRailSide)}
-      onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}
-      onDockAll={() => updateLayout(dockAllModules)}
-      onRestoreLayout={restoreLayout}
     />
   );
 
@@ -543,9 +538,7 @@ export function LayersPanel({
 
         {!collapsed && (
           <PanelRail
-            layout={layout}
-            collapsed={collapsed}
-            pendingPaintLayer={pendingPaintLayer}
+            {...sharedRailProps}
             onToggleModule={(id) => {
               const wasOpen = layoutRef.current.openModules.includes(id);
               const wasFolded = layoutRef.current.collapsedModules.includes(id);
@@ -553,13 +546,6 @@ export function LayersPanel({
               if (!wasOpen || wasFolded) scrollModuleIntoView(id);
             }}
             onToggleCollapse={() => setCollapsed(true)}
-            onReorderRail={(id, targetId, edge) => updateLayout((cur) => reorderRailModule(cur, id, targetId, edge))}
-      onToggleEnabledModule={(id) => updateLayout((cur) => toggleEnabledModule(cur, id))}
-            onTogglePanelSide={() => updateLayout(togglePanelSide)}
-            onToggleRailSide={() => updateLayout(toggleRailSide)}
-            onToggleHoverPeek={() => updateLayout(toggleHoverPeek)}
-            onDockAll={() => updateLayout(dockAllModules)}
-            onRestoreLayout={restoreLayout}
           />
         )}
 

@@ -3,6 +3,7 @@ import {
   Box, ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, Maximize2, MessageSquare,
   Minimize2, Palette, Pencil, PenTool, Plus, Shapes, Sparkles, Tag, Trash, Type, UserRound, Workflow, X, type LucideIcon,
 } from '../ui/icons';
+import { isDesignDoc } from '../../engine/design/doc';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
 import { setUserHidden } from '../../store/userHidden';
 import { deleteSubject, SUBJECT_KINDS } from '../../engine/actions';
@@ -87,7 +88,7 @@ export function GalleryPanel() {
   </div>;
   const library = useStore((st) => st.library), assets = useStore((st) => st.assets), sessions = useStore((st) => st.sessions), sessionId = useStore((st) => st.activeSessionId), workspace = useStore((st) => st.ui.workspace);
   const uses = useFontUses(), others = otherFonts(library, uses);
-  const designsCount = visibleSessions(sessions).reduce((acc, s) => acc + (s.archived || s.userHidden ? 0 : s.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio').length), 0);
+  const designsCount = visibleSessions(sessions).reduce((acc, s) => acc + (s.archived || s.userHidden ? 0 : s.docs.filter(isDesignDoc).length), 0);
   const counts = (k: LibraryKind) => [...library, ...others].filter((x) => itemKind(x) === k && !x.userHidden).length;
   const items = SOURCES.map((x) => (x.id === 'all' ? x : x.id === 'designs' ? { ...x, count: designsCount } : { ...x, count: counts(x.id as LibraryKind) }));
   const source = <SourceSelect items={items} value={category} onChange={setCategory} label="Library source" separatorAfter="all" allLabel="Library" />;
@@ -177,7 +178,7 @@ function KitMenuBody({ item, close }: { item: Subject; close: () => void }) {
     busyRef.current = true; setBusy(true);
     try { await fn(); if (ok) toast(ok, 'success'); if (!stay) close(); } catch (e) { toast((e as Error).message, 'error'); } finally { busyRef.current = false; setBusy(false); }
   };
-  const visible = session?.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio') ?? [];
+  const visible = session?.docs.filter(isDesignDoc) ?? [];
   const designerDoc = ui.workspace === 'designer' && !ui.home ? (visible.find((d) => d.id === session?.activeDocId) ?? visible[0]) : undefined;
   const compCount = (item.kind === 'design-system' || item.kind === 'brand-kit') && item.versionId ? (item.groupIds?.length ?? 0) : 0;
   const openComps = () => void run(async () => {

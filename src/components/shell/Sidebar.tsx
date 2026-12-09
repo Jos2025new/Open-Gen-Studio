@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FolderClock, Images, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
-import { useViewportTier } from '../../lib/breakpoints';
+import { notifyOverlayOpen, onOtherOverlayOpen, useViewportTier } from '../../lib/breakpoints';
 import { ProviderPool } from './ProviderPool';
 import { SettingsPanel } from './SettingsPanel';
 import { Popover } from '../ui/Popover';
@@ -72,15 +72,13 @@ export function Sidebar() {
 
   // Notify tablet inspector when sidebar opens in overlay so they stay mutually exclusive.
   useEffect(() => {
-    if (isOverlayOpen) window.dispatchEvent(new Event('ogs:sidebar-overlay-open'));
+    if (isOverlayOpen) notifyOverlayOpen('sidebar');
   }, [isOverlayOpen]);
 
   // Close tablet overlay sidebar if inspector opens.
   useEffect(() => {
     if (!isTablet) return;
-    const onInspectorOpen = () => setTabletWide(false);
-    window.addEventListener('ogs:inspector-overlay-open', onInspectorOpen);
-    return () => window.removeEventListener('ogs:inspector-overlay-open', onInspectorOpen);
+    return onOtherOverlayOpen('sidebar', () => setTabletWide(false));
   }, [isTablet]);
 
   // --sidebar-w drives the layout (side panels are anchored to it), so both modes live on the root.

@@ -8,7 +8,9 @@ import { ModuleIcon } from './PanelRail';
 export type SheetDetent = 'peek' | 'half' | 'full';
 
 export const MOBILE_SHEET_MODULES: readonly PanelModuleId[] = ['layers', 'adjust', 'fx', 'ai', 'uploads'] as const;
-const MOBILE_EXTRA_MODULES: readonly PanelModuleId[] = ['navigator', 'props', 'tool', 'color', 'transform'] as const;
+const MOBILE_EXTRA_MODULES: readonly PanelModuleId[] = ALL_MODULE_IDS.filter(
+  (id) => !MOBILE_SHEET_MODULES.includes(id),
+);
 
 const DETENT_ORDER: readonly SheetDetent[] = ['peek', 'half', 'full'] as const;
 

@@ -3,7 +3,7 @@ import { Search, Upload, X } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { placeAsset } from '../../engine/design/actions';
 import { toast, useStore } from '../../store/store';
-import { isListed } from '../shell/navModel';
+import { isListed } from '../../lib/assetFilter';
 import { Button } from '../ui/primitives';
 import { AssetMedia } from '../ui/AssetMedia';
 import { IMPORT_ACCEPT, importDesignFiles } from './designerFile';

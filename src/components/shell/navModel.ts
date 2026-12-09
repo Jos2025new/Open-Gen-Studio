@@ -82,5 +82,4 @@ export function openTool(item: ToolItem): void {
   setUi({ workspace: 'chat', home: false, space: 'tools', toolOp: item.id, toolAsset: undefined, panel: null });
 }
 
-/** What the Library lists: sketches, masks and 3D view captures are working copies. */
-export const isListed = (a: { origin: string }): boolean => a.origin !== 'sketch' && a.origin !== 'mask' && a.origin !== 'view3d';
+export { isListed } from '../../lib/assetFilter';

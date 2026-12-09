@@ -3,39 +3,23 @@ import { ArrowLeftRight, Eraser, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { useViewportTier } from '../../lib/breakpoints';
 import { BRUSH_MAX_SIZE } from '../../engine/design/brushEngine';
-import { activeLayer } from '../../engine/design/doc';
+import { activeLayer, isDesignDoc } from '../../engine/design/doc';
 import type { DesignTool } from '../../engine/design/rules';
 import { InlineSlider } from './InlineControls';
 import { pickTool } from './pickTool';
 import {
-  DEFAULT_PANEL_LAYOUT,
   normalizePanelLayout,
+  PANEL_LAYOUT_KEY,
+  PANEL_LAYOUT_SYNC_EVENT,
+  readStoredPanelLayout,
   togglePanelSide,
+  writeStoredPanelLayout,
   type PanelLayout,
   type PanelSide,
 } from './panelModules';
 
-export const PANEL_LAYOUT_KEY = 'ogs:panel-layout-v2';
-export const PANEL_LAYOUT_SYNC_EVENT = 'ogs:panel-layout-sync';
+export { PANEL_LAYOUT_KEY, PANEL_LAYOUT_SYNC_EVENT, readStoredPanelLayout, writeStoredPanelLayout };
 const THUMB_RAIL_PREF_KEY = 'ogs:thumb-rail-enabled';
-
-export function readStoredPanelLayout(): PanelLayout {
-  try {
-    const raw = localStorage.getItem(PANEL_LAYOUT_KEY);
-    return raw ? normalizePanelLayout(JSON.parse(raw) as Partial<PanelLayout>) : DEFAULT_PANEL_LAYOUT;
-  } catch {
-    return DEFAULT_PANEL_LAYOUT;
-  }
-}
-
-export function writeStoredPanelLayout(next: PanelLayout): void {
-  try {
-    localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(next));
-  } catch {
-    /* storage unavailable */
-  }
-  window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: next }));
-}
 
 function readThumbRailPref(): boolean {
   try {
@@ -104,7 +88,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   const toggleEraser = () => {
     const st = useStore.getState();
     const sess = st.sessions[st.activeSessionId];
-    const visibleDocs = sess?.docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio') ?? [];
+    const visibleDocs = sess?.docs.filter(isDesignDoc) ?? [];
     const doc = visibleDocs.find((d) => d.id === sess?.activeDocId) ?? visibleDocs[0];
     pickTool(isEraser ? prevToolRef.current : 'eraser', doc ? activeLayer(doc) : null);
   };

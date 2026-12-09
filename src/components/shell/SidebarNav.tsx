@@ -31,13 +31,15 @@ import { SidebarSessions } from './SidebarSessions';
 
 interface Entry { key: string; label: string; hint?: string; icon: LucideIcon; active?: boolean; soon?: boolean; run: () => void }
 
-function useEntries(): { spaces: Entry[]; create: Entry[]; tools: Entry[] } {
+function useEntries(): { spaces: Entry[]; libraryLinks: Entry[]; create: Entry[]; tools: Entry[] } {
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => !!s.ui.home);
   const space = useStore((s) => s.ui.space);
   const mode = useStore((s) => s.composer.mode);
   const toolOp = useStore((s) => s.ui.toolOp);
   const omni = useStore((s) => !!s.ui.omni);
+  const panel = useStore((s) => s.ui.panel);
+  const libraryCategory = useStore((s) => s.ui.libraryCategory);
   const toTool = (t: (typeof TOOLS_MAIN)[number]): Entry => ({
     key: t.id,
     label: t.label,
@@ -61,6 +63,10 @@ function useEntries(): { spaces: Entry[]; create: Entry[]; tools: Entry[] } {
       active: !home && !space && omni,
       run: openOmni,
     }]),
+    libraryLinks: [
+      { key: 'designs', label: 'Designs', icon: Frame, active: panel === 'gallery' && libraryCategory === 'designs', run: openDesigns },
+      { key: 'brand-library', label: 'Brand Library', icon: SwatchBook, active: panel === 'gallery' && libraryCategory === 'brand-kit', run: openBrandLibrary },
+    ],
     create: CREATE.map((c) => ({
       key: c.id,
       label: c.label,
@@ -185,7 +191,7 @@ function ExploreTrigger({ wide, mobile, create, tools, onNavigate }: { wide: boo
 }
 
 function WideNav({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
-  const { spaces, create, tools } = useEntries();
+  const { spaces, libraryLinks, create, tools } = useEntries();
   return (
     <>
       <div className="nav-list nav-primary">
@@ -193,14 +199,7 @@ function WideNav({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => 
       </div>
       <hr className="nav-sep" />
       <div className="nav-list">
-        <button type="button" className="nav-item is-row" onClick={() => { openDesigns(); onNavigate?.(); }}>
-          <Frame size={16} strokeWidth={1.7} />
-          <span className="nav-item-label">Designs</span>
-        </button>
-        <button type="button" className="nav-item is-row" onClick={() => { openBrandLibrary(); onNavigate?.(); }}>
-          <SwatchBook size={16} strokeWidth={1.7} />
-          <span className="nav-item-label">Brand Library</span>
-        </button>
+        {libraryLinks.map((e) => <Item key={e.key} e={e} variant="row" after={onNavigate} />)}
       </div>
       <hr className="nav-sep" />
       <Section id="spaces" title="Spaces">
@@ -230,17 +229,12 @@ function Direct({ e, onNavigate }: { e: Entry; onNavigate?: () => void }) {
 }
 
 function NarrowNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { spaces, create, tools } = useEntries();
+  const { spaces, libraryLinks, create, tools } = useEntries();
   return (
     <>
       <ExploreTrigger wide={false} create={create} tools={tools} onNavigate={onNavigate} />
       <span className="side-sep" aria-hidden="true" />
-      <button type="button" className="side-btn nav-icon" aria-label="Designs" data-tip="Designs" data-tip-side="right" onClick={() => { openDesigns(); onNavigate?.(); }}>
-        <Frame size={18} strokeWidth={1.7} />
-      </button>
-      <button type="button" className="side-btn nav-icon" aria-label="Brand Library" data-tip="Brand Library" data-tip-side="right" onClick={() => { openBrandLibrary(); onNavigate?.(); }}>
-        <SwatchBook size={18} strokeWidth={1.7} />
-      </button>
+      {libraryLinks.map((e) => <Direct key={e.key} e={e} onNavigate={onNavigate} />)}
       <span className="side-sep" aria-hidden="true" />
       {spaces.map((e) => <Direct key={e.key} e={e} onNavigate={onNavigate} />)}
     </>

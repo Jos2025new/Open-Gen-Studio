@@ -27,7 +27,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [actions.ts](../src/engine/design/actions.ts) | 103 | 97 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 82 | 7 |
 | [id.ts](../src/lib/id.ts) | 70 | 0 |
-| [doc.ts](../src/engine/design/doc.ts) | 67 | 115 |
+| [doc.ts](../src/engine/design/doc.ts) | 69 | 115 |
 | [media.ts](../src/lib/media.ts) | 62 | 90 |
 | [ops.ts](../src/engine/ops.ts) | 58 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 57 | 34 |
@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 100 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 41 | 548 |
+| `src/lib` | 42 | 548 |
 | `src/store` | 19 | 466 |
 
-298 de 927 módulos no tienen ningún test que los importe directamente.
+299 de 928 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

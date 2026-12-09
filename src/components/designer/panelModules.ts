@@ -74,7 +74,7 @@ export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   hoverPeek: true,
   enabledModules: [...ESSENTIAL_MODULE_IDS],
   railOrder: [...ALL_MODULE_IDS],
-  dockedOrder: ['navigator', 'layers', 'adjust', 'fx', 'ai', 'uploads', 'props', 'tool', 'color', 'transform'],
+  dockedOrder: [...ALL_MODULE_IDS],
   openModules: ['navigator', 'layers', 'adjust'],
   collapsedModules: [],
   floating: {},
@@ -84,6 +84,27 @@ export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
 
 export function isPanelModuleId(value: string): value is PanelModuleId {
   return ALL_MODULE_IDS.includes(value as PanelModuleId);
+}
+
+export const PANEL_LAYOUT_KEY = 'ogs:panel-layout-v2';
+export const PANEL_LAYOUT_SYNC_EVENT = 'ogs:panel-layout-sync';
+
+export function readStoredPanelLayout(): PanelLayout {
+  try {
+    const raw = localStorage.getItem(PANEL_LAYOUT_KEY);
+    return raw ? normalizePanelLayout(JSON.parse(raw) as Partial<PanelLayout>) : DEFAULT_PANEL_LAYOUT;
+  } catch {
+    return DEFAULT_PANEL_LAYOUT;
+  }
+}
+
+export function writeStoredPanelLayout(next: PanelLayout): void {
+  try {
+    localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable */
+  }
+  window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: next }));
 }
 
 /** Renormalize floating z-order into compact 1..n range so dialogs stay strictly below popovers (100) and tooltips (200). */

@@ -42,3 +42,22 @@ export function useViewportTier(): ViewportTier {
 
   return tier;
 }
+
+/** Shared coordination bus so tablet overlays (sidebar vs Designer inspector) stay mutually exclusive. */
+export type TabletOverlayKind = 'sidebar' | 'inspector';
+const OVERLAY_OPEN_EVENT = 'ogs:tablet-overlay-open';
+
+export function notifyOverlayOpen(kind: TabletOverlayKind): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<TabletOverlayKind>(OVERLAY_OPEN_EVENT, { detail: kind }));
+}
+
+export function onOtherOverlayOpen(self: TabletOverlayKind, handler: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onEvent = (e: Event) => {
+    const kind = (e as CustomEvent<TabletOverlayKind | undefined>).detail;
+    if (kind && kind !== self) handler();
+  };
+  window.addEventListener(OVERLAY_OPEN_EVENT, onEvent);
+  return () => window.removeEventListener(OVERLAY_OPEN_EVENT, onEvent);
+}

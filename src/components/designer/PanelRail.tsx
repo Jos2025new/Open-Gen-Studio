@@ -19,6 +19,7 @@ import {
   Sparkles,
   Upload,
   Wrench,
+  type LucideIcon,
 } from '../ui/icons';
 import type { Layer } from '../../engine/types';
 import { IconButton, MenuItem } from '../ui/primitives';
@@ -40,18 +41,21 @@ function CompassIcon({ size = 15 }: { size?: number }) {
   );
 }
 
+const MODULE_ICONS: Record<Exclude<PanelModuleId, 'fx' | 'navigator'>, LucideIcon> = {
+  layers: LayersIcon,
+  adjust: SlidersHorizontal,
+  uploads: Upload,
+  props: Settings2,
+  tool: Wrench,
+  color: Palette,
+  transform: Crop,
+  ai: Sparkles,
+};
+
 export function ModuleIcon({ id, size = 15 }: { id: PanelModuleId; size?: number }) {
   if (id === 'fx') return <span className="panel-fx-glyph" aria-hidden="true">fx</span>;
   if (id === 'navigator') return <CompassIcon size={size} />;
-  const Icon =
-    id === 'layers' ? LayersIcon
-    : id === 'adjust' ? SlidersHorizontal
-    : id === 'uploads' ? Upload
-    : id === 'tool' ? Wrench
-    : id === 'color' ? Palette
-    : id === 'transform' ? Crop
-    : id === 'ai' ? Sparkles
-    : Settings2;
+  const Icon = MODULE_ICONS[id];
   return <Icon size={size} />;
 }
 
@@ -345,7 +349,7 @@ export function PanelRail({
                 <MenuItem
                   icon={RotateCcw}
                   label="Restore default layout"
-                  detail="Navigator, Layers & Properties stacked"
+                  detail="Navigator, Layers & Adjust stacked"
                   onClick={() => setConfirmRestore(true)}
                 />
               </>

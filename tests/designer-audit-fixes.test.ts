@@ -128,7 +128,8 @@ describe('Designer audit fixes (#1-#11 + walkthrough)', () => {
       const chip = host.querySelector('.panel-fx-chip');
       expect(chip?.textContent).toContain('Drop shadow');
       expect(chip?.classList.contains('is-active')).toBe(false);
-      expect(host.textContent).toContain('New effect layer');
+      expect(host.textContent).toContain('Effects');
+      expect(host.textContent).not.toContain('All Fx');
     } finally {
       await act(async () => root.unmount());
       host.remove();
@@ -396,13 +397,13 @@ describe('Designer audit fixes (#1-#11 + walkthrough)', () => {
       expect(findItem('Fit width')?.getAttribute('aria-checked')).toBe('true');
       await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
 
-      // Moving panel to left side refits active Fit width so the canvas shifts past the 320px left panel.
+      // Moving panel to left side refits active Fit width so the canvas shifts past the 280px left panel.
       await act(async () => {
         window.dispatchEvent(new CustomEvent<PanelLayout>(PANEL_LAYOUT_SYNC_EVENT, { detail: { ...DEFAULT_PANEL_LAYOUT, panelSide: 'left' } }));
       });
       expect(document.documentElement.dataset.panelSide).toBe('left');
       expect(getStageViewSnapshot().fitMode).toBe('width');
-      expect(getStageViewSnapshot().view.x).toBeCloseTo(356);
+      expect(getStageViewSnapshot().view.x).toBeCloseTo(316);
       await act(async () => { host.querySelector<HTMLButtonElement>('.zoom-pill-btn')?.click(); });
       expect(findItem('Fit width')?.getAttribute('aria-checked')).toBe('true');
 

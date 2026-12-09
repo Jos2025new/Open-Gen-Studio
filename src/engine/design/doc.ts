@@ -9,6 +9,10 @@ export { DEFAULT_TEXT_STYLE } from '../storeBindings';
 
 /* Pure document/layer operations for the Designer. Layers are ordered bottom → top. */
 
+/** True when a document belongs to the Designer workspace (excludes Studio internal docs). */
+export const isDesignDoc = (doc: Pick<DesignDoc, 'view' | 'library'>): boolean =>
+  doc.view !== 'studio' && doc.library?.view !== 'studio';
+
 export const FONT_STACKS: Record<string, string> = {
   Inter: "'Inter Variable', Inter, system-ui, sans-serif",
   Grotesk: "'Helvetica Neue', Helvetica, Arial, sans-serif",
