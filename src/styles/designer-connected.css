@@ -202,10 +202,10 @@
   background: var(--field-bg); border: 1px solid var(--field-border); border-radius: var(--field-radius); font-size: var(--fs-s); color: var(--text-2);
 }
 .opt-slider::before {
-  content: ''; position: absolute; inset: 0 auto 0 0; width: var(--fill, 0%);
-  background: var(--field-fill); border-right: 2px solid var(--text-2); pointer-events: none;
+  content: ''; position: absolute; inset: auto auto 0 0; height: 0.1875rem; width: var(--fill, 0%);
+  background: var(--accent); pointer-events: none;
 }
-.opt-slider:hover::before, .opt-slider:focus-within::before { border-right-color: var(--text); }
+.opt-slider:hover::before, .opt-slider:focus-within::before { background: var(--text); }
 .opt-slider:focus-within { border-color: var(--border-focus); }
 .opt.opt-slider .opt-range, .opt.opt-slider .opt-range:disabled { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; opacity: 0; cursor: ew-resize; }
 .opt-slider .opt-label, .opt-slider .opt-readout { position: relative; pointer-events: none; }

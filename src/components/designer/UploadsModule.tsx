@@ -79,7 +79,7 @@ export function UploadsModule({ sessionId, doc }: { sessionId: string; doc: Desi
           void handleFiles(files);
         }}
       >
-        <Button size="sm" variant="primary" icon={Upload} disabled={busy} onClick={() => inputRef.current?.click()}>
+        <Button size="sm" variant="secondary" icon={Upload} disabled={busy} onClick={() => inputRef.current?.click()}>
           {busy ? 'Importing…' : 'Upload files'}
         </Button>
         <span className="uploads-drop-hint">Drop images, SVG, RAW, or PSD here</span>

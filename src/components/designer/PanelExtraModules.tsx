@@ -256,11 +256,13 @@ export function FxModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc
     );
   }
 
+  const customFxLayers = fxLayers.filter((fx) => !fx.simple || fx.ops.length !== 1);
+
   return (
     <div className="panel-extra-stack panel-fx-quick">
-      {fxLayers.length > 0 && (
-        <div className="panel-fx-chips" role="list" aria-label="FX layers in document">
-          {fxLayers.map((fx) => {
+      {customFxLayers.length > 0 && (
+        <div className="panel-fx-chips" role="list" aria-label="Custom FX layers in document">
+          {customFxLayers.map((fx) => {
             const Icon = fxIcon(fx.group);
             return (
               <button

@@ -102,7 +102,7 @@ html[data-contrast="high"] :is(
   background: var(--surface-hover);
 }
 .fx-quick-row.is-on {
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  background: transparent;
 }
 .fx-quick-open,
 .fx-quick-chev,

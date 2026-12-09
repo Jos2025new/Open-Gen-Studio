@@ -1,14 +1,14 @@
 /* Mobile-First Designer dock ergonomics + global InlineSlider readability fix (propagates Mobile -> Tablet -> Desktop). */
 
-/* Global InlineSlider fix: replace the full-height vertical border line (which cuts through "Size", "Opacity", "Blur")
-   with a crisp 3px bottom progress indicator + subtle tint so labels stay 100% legible at every value. */
+/* Global InlineSlider fix: crisp 3px bottom progress indicator without full-height fill cutting through labels. */
 :root .opt.opt-slider::before,
 :root .opt.opt-slider:hover::before,
 :root .opt.opt-slider:focus-within::before,
 :root .tool-dock-quick-sliders > .opt-slider::before {
+  top: auto;
+  height: 0.1875rem;
   border-right: 0;
-  border-right-width: 0;
-  box-shadow: inset 0 -0.1875rem 0 0 var(--accent);
+  box-shadow: none;
 }
 
 /* MobileBottomSheet: keep the '+' More button compact and understated compared to the 5 essential tabs. */
