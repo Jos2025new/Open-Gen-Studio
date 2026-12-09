@@ -19,7 +19,8 @@ describe('one shared style for the bars', () => {
   });
   it('the tokens follow the main bar', () => {
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
-    expect(tokens).toMatch(/--bar-bg: var\(--surface\); --bar-line: var\(--frame-border\); --bar-shadow: none;/);
+    expect(tokens).toMatch(/--bar-bg: color-mix\(in srgb, var\(--surface\)/);
+    expect(tokens).toMatch(/--bar-line: color-mix\(in srgb, var\(--border-strong\)/);
     expect(tokens).toMatch(/--toolbar-radius: var\(--r-m\);/);
   });
 });

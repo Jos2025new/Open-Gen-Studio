@@ -258,7 +258,7 @@ describe('Vector 3: inspectorBus TTL, overwrite, cold/warm AiOps & StrictMode', 
 });
 
 describe('Vector 4: LayersPanel mobile fallback (<= 768px)', () => {
-  it('4a: at innerWidth=375, ogs:designer-panel tool/color opens MobileBottomSheet mapped to props', () => {
+  it('4a: at innerWidth=375, ogs:designer-panel tool/color opens MobileBottomSheet directly to tool/color', () => {
     const origW = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx() as unknown as CanvasRenderingContext2D);
@@ -270,13 +270,13 @@ describe('Vector 4: LayersPanel mobile fallback (<= 768px)', () => {
 
       act(() => window.dispatchEvent(new CustomEvent('ogs:designer-panel', { detail: 'tool' })));
       const s1 = document.querySelector<HTMLElement>('.mbs-sheet');
-      expect(s1?.dataset.module).toBe('props');
+      expect(s1?.dataset.module).toBe('tool');
 
       act(() => (s1!.querySelector('.mbs-close') as HTMLButtonElement).click());
       expect(document.querySelector('.mbs-sheet')).toBeNull();
 
       act(() => window.dispatchEvent(new CustomEvent('ogs:designer-panel', { detail: 'color' })));
-      expect(document.querySelector<HTMLElement>('.mbs-sheet')?.dataset.module).toBe('props');
+      expect(document.querySelector<HTMLElement>('.mbs-sheet')?.dataset.module).toBe('color');
     } finally { Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: origW }); }
   });
 });

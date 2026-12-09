@@ -37,7 +37,7 @@ describe('the entry to the omnicanvas', () => {
     const at = (t: string) => html.indexOf(`>${t}<`);
     expect(at('Designer')).toBeGreaterThan(-1);
     expect(at(OMNI_ITEM.label)).toBeGreaterThan(at('Designer'));
-    expect(at(OMNI_ITEM.label)).toBeLessThan(at('Create'));
+    expect(at(OMNI_ITEM.label)).toBeLessThan(at('Sessions'));
   });
   it('opens over the workspace and any other destination closes it', () => {
     openOmni();

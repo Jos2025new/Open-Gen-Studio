@@ -14,7 +14,7 @@ describe("the user's message bubble", () => {
   it('keeps the message surface and uses the shared bar background for the composer', () => {
     expect(chat).toMatch(/\.bubble \{ background: var\(--surface\);/);
     expect(composer).toMatch(/\.composer \{ background: var\(--bar-bg\);/);
-    expect(readFileSync('src/styles/tokens.css', 'utf8')).toMatch(/--bar-bg:\s*var\(--surface\)/);
+    expect(readFileSync('src/styles/tokens.css', 'utf8')).toMatch(/--bar-bg:\s*(?:var\(--surface\)|color-mix\(in srgb, var\(--surface\))/);
   });
 });
 

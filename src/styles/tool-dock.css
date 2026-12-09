@@ -250,7 +250,7 @@ body:has(:is(.designs-pop, .tools-grid-pop)) :is(.designer-side, .designer-dock-
 /* Done closes the row on the right and stays reachable while the row scrolls. */
 .context-strip .node-done { margin-left: auto; position: sticky; right: 0; }
 /* Subtoolbox fixed: centered over the toolbox, expanding to fit Quick settings without clipping Eraser. */
-.tool-dock-stack.is-fixed { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: min(44rem, calc(100vw - var(--sidebar-w, 0px) - var(--layers-w, 0px) - 2rem)); align-items: center; transition: bottom .22s ease, right .22s ease; }
+.tool-dock-stack.is-fixed { align-items: center; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: min(44rem, calc(100vw - var(--sidebar-w, 0px) - var(--layers-w, 0px) - 2rem)); transition: bottom .22s ease, right .22s ease; }
 .tool-dock .tool-dock-stack > .tool-dock-variants.is-fixed { padding: 0.375rem; background: var(--bar-bg); box-shadow: var(--bar-shadow); }
 .tool-dock .tool-dock-variants.is-fixed .icon-btn { width: 2.25rem; height: 2.25rem; }
 .tool-dock .tool-dock-variants.is-fixed .icon-btn:not(.is-active):not([aria-expanded="true"]) { opacity: .85; }

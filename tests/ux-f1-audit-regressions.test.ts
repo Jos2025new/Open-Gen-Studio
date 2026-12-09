@@ -14,7 +14,7 @@ import { CropOverlay } from '../src/components/designer/CropOverlay';
 import { designerKey } from '../src/components/designer/designerKeys';
 import { LayersPanel } from '../src/components/designer/LayersPanel';
 import { pickTool } from '../src/components/designer/pickTool';
-import { PropertiesModule } from '../src/components/designer/PropertiesModule';
+import { AdjustModule } from '../src/components/designer/AdjustModule';
 import { Stage } from '../src/components/designer/Stage';
 import { ThumbQuickRail } from '../src/components/designer/ThumbQuickRail';
 import { newSession, setUi, useStore } from '../src/store/store';
@@ -166,7 +166,7 @@ describe('UX-F1 audit regressions (GPT + Terra + Neon)', () => {
     A.patchLayer(sid, doc.id, layerId, { locked: true });
 
     await act(async () => {
-      root.render(createElement(PropertiesModule, { sessionId: sid, doc: A.getDoc(sid, doc.id)! }));
+      root.render(createElement(AdjustModule, { sessionId: sid, doc: A.getDoc(sid, doc.id)! }));
     });
 
     const baBtn = host.querySelector<HTMLButtonElement>('[data-testid="develop-before-after-btn"]')!;
