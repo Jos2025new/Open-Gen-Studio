@@ -39,7 +39,7 @@
 .studio-gen-actions { display: flex; align-items: center; gap: var(--sp-1); }
 .studio-gen-head .spin { animation: studio-spin 1s linear infinite; }
 @keyframes studio-spin { to { transform: rotate(360deg); } }
-@media (max-width: 760px) { .studio-board, .studio-reopen-btn { display: none; } .workspace.ws-chat.has-studio-board { padding-right: 0; } .workspace.ws-chat.has-studio-board .composer-dock { left: 50%; width: calc(100% - 1.25rem); } }
+@media (max-width: 767px) { .studio-board, .studio-reopen-btn { display: none; } .workspace.ws-chat.has-studio-board { padding-right: 0; } .workspace.ws-chat.has-studio-board .composer-dock { left: 50%; width: calc(100% - 1.25rem); } }
 .studio-thumb .shimmer { position: absolute; inset: 0; }
 
 /* The tinted kind icon behind a picture (shared by board tiles and chat thumbnails). */

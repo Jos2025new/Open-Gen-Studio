@@ -7,7 +7,6 @@
     --control-h: 2.75rem;
   }
   .icon-btn,
-  .tool-btn,
   .panel-rail-btn,
   .mbs-quick-btn,
   .tqr-btn,
@@ -18,7 +17,7 @@
 }
 
 /* ============================================================================
-   1. Designer Mobile Bottom Sheet (<= 768px)
+   1. Designer Mobile Bottom Sheet (<= 767px)
    ============================================================================ */
 .mbs-root {
   position: absolute;
@@ -194,15 +193,6 @@
     min-height: 0;
     min-width: 0;
   }
-  .ws-designer .dock-designer,
-  .ws-designer .composer-dock:has(.composer-tools-bar) {
-    bottom: 3.75rem;
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: calc(100% - 1rem);
-    max-width: calc(100% - 1rem);
-  }
   .designer .tool-help,
   .tool-help {
     display: none;
@@ -255,13 +245,13 @@
 }
 
 /* ============================================================================
-   2. Studio Mobile Switcher (Chat | Board) on <= 768px
+   2. Studio Mobile Switcher (Chat | Board) on <= 767px (MOBILE_MAX)
    ============================================================================ */
 .studio-mobile-tabs {
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .studio-mobile-tabs {
     position: absolute;
     top: 0;

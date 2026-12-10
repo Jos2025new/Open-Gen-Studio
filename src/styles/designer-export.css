@@ -36,7 +36,7 @@
 .design-export-trim { position: absolute; border: 1px dashed var(--accent); pointer-events: none; }
 .design-export-facts { display: grid; gap: 0.25rem; min-inline-size: 0; font-size: var(--fs-xs); color: var(--text-2); overflow-wrap: anywhere; }
 .design-export-facts strong { color: var(--text); font-weight: 500; }
-.design-export-warn { flex: 1 1 100%; margin: 0; color: var(--warning, var(--text)); }
+.design-export-warn { flex: 1 1 100%; margin: 0; color: var(--warn); }
 
 .design-export-buttons { display: flex; flex: 1 1 100%; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 .design-export-footer { flex: none; display: grid; gap: 0.375rem; padding: 0.625rem; border-block-start: 1px solid var(--border); }

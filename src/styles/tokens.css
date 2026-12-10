@@ -43,9 +43,9 @@
   --radius-xl: 18px;
 
   /* Cohesion system: radii (control, container, hero prompt box), five type sizes, one spacing scale. */
-  --r-s: 0.375rem;
-  --r-m: 0.75rem;
-  --r-l: 1.125rem;
+  --r-s: 6px;
+  --r-m: 12px;
+  --r-l: 18px;
   --r-full: 999px;
   /* Buttons and chips: pill in every base but Original, which keeps today's corners. */
   --btn-radius: 999px;
@@ -154,6 +154,7 @@
   --shadow-pop: 0 8px 24px rgba(60, 64, 67, 0.12), 0 2px 6px rgba(60, 64, 67, 0.08);
   --shadow-card: 0 1px 2px rgba(60, 64, 67, 0.06);
   --shadow-float: 0 4px 14px rgba(60, 64, 67, 0.12);
+  --bar-shadow: var(--shadow-float);
   --field-on: #ffffff;
   --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
 }
@@ -170,6 +171,7 @@
   --shadow-pop: 0 8px 24px rgba(60, 64, 67, 0.12), 0 2px 6px rgba(60, 64, 67, 0.08);
   --shadow-card: 0 1px 2px rgba(60, 64, 67, 0.06);
   --shadow-float: 0 4px 14px rgba(60, 64, 67, 0.12);
+  --bar-shadow: var(--shadow-float);
   --field-on: #ffffff;
   --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
 }
@@ -181,6 +183,8 @@
   --border: #2a2a30; --border-strong: #3a3a42; --border-focus: #575761;
   --text: #ececf0; --text-2: #c3c3cb; --text-3: #8e8e98; --text-4: #61616a;
   --danger: #f06a6a; --danger-soft: rgba(240, 106, 106, 0.12); --warn: #ffc25e; --ok: #86e3a5;
+  --r-s: 6px; --r-m: 16px; --r-l: 24px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
   --btn-radius: var(--radius-s); --chip-radius: 10px;
   /* Original keeps its lime active states and outlined frames. */
   --active-bg: var(--accent-soft); --active-text: var(--accent); --active-line: var(--accent-line); --active-solid: #26291a; --frame-border: var(--border); --panel-line: var(--border-strong); --panel-line-focus: var(--border-focus);

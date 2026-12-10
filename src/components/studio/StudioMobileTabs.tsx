@@ -3,7 +3,7 @@ import { LayoutGrid, MessageSquare } from '../ui/icons';
 export type StudioMobileTab = 'chat' | 'board';
 
 /**
- * Top switcher shown on narrow viewports (<= 768px) when Studio's board is open,
+ * Top switcher shown on narrow viewports (<= 767px) when Studio's board is open,
  * letting the user view either Chat or Board at 100% width instead of crushing the Composer.
  */
 export function StudioMobileTabs({

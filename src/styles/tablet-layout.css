@@ -28,14 +28,17 @@
     z-index: 42;
   }
 
-  /* Coordinate ThumbQuickRail with the left 3rem sidebar rail so they never collide. */
+  /* ThumbQuickRail lives inside .ws-designer (already right of .sidebar), so keep symmetric canvas insets. */
   .ws-designer .thumb-quick-rail.tqr-edge-left {
-    left: calc(var(--sidebar-w, 3rem) + 0.75rem);
+    left: 0.625rem;
     z-index: 24;
   }
   .ws-designer .thumb-quick-rail.tqr-edge-right {
-    right: 4.25rem;
+    right: 0.625rem;
     z-index: 24;
+  }
+  .ws-designer:has(.layers-panel:not(.panel-side-left)) .thumb-quick-rail.tqr-edge-right {
+    right: 4.25rem;
   }
 
   /* Keep the bottom Designer dock centered in the free corridor between left and right rails. */

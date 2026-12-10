@@ -28,12 +28,6 @@ html[data-contrast="high"] :is(
   -webkit-backdrop-filter: none;
 }
 
-/* Light bases use soft light elevation instead of dark drop shadows. */
-[data-base="claro"],
-[data-base="blanco"] {
-  --bar-shadow: var(--shadow-float);
-}
-
 /* 2. Calmer inspector chrome: softer dividers, more breathing room in module headers, quieter resting actions. */
 .dock-module {
   border-bottom-color: color-mix(in srgb, var(--border) 55%, transparent);
@@ -118,6 +112,9 @@ html[data-contrast="high"] :is(
   }
   .side-panel {
     left: var(--sidebar-w);
+  }
+  .side-panel.is-expanded {
+    width: calc(100vw - var(--sidebar-w));
   }
 }
 

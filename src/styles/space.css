@@ -75,7 +75,7 @@
 @keyframes space-run { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .space-run-bar > .is-indeterminate { animation: none; } }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .workspace .space { flex-direction: column; overflow-y: auto; }
   .space-panel { width: auto; border-right: 0; border-bottom: 1px solid var(--border); max-height: 70%; }
   .space-divider { display: none; }

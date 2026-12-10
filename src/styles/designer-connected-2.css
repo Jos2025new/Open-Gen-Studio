@@ -196,7 +196,7 @@
   right: 0.5rem;
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 767px) {
   .crop-bar {
     left: 0.5rem;
     right: 0.5rem;

@@ -139,7 +139,7 @@ input[type=range]:disabled { opacity: .45; cursor: default; }
 .trace-chip input { min-width: 0; width: 12.5rem; font-size: var(--fs-s); padding: 0.1875rem 0.5rem; border-radius: 999px; }
 .trace-chip button { font-size: var(--fs-s); padding: 0.1875rem 0.5rem; border-radius: 999px; display: grid; place-items: center; }
 .trace-chip .trace-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12.5rem; }
-.trace-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #ff4d4d; flex-shrink: 0; animation: trace-blink 1.2s ease-in-out infinite; }
+.trace-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--danger); flex-shrink: 0; animation: trace-blink 1.2s ease-in-out infinite; }
 @keyframes trace-blink { 50% { opacity: .3; } }
 @media (max-width: 520px) { .trace-chip input { width: 6.875rem; } .trace-chip .trace-label { max-width: 5.625rem; } }
 /* Settings → Appearance: round highlight swatches. Each button carries its own data-accent, so it paints that preset's colour. */

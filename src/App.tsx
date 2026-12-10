@@ -25,6 +25,7 @@ import { HomeView } from './components/shell/HomeView';
 import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
+import { MOBILE_MAX } from './lib/breakpoints';
 import { useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
 import { TraceControl } from './components/shell/TraceControl';
@@ -43,7 +44,7 @@ export function App() {
   const prevBoardOpen = useRef(board.open);
   useEffect(() => {
     if (!board.open) setMobileStudioTab('chat');
-    else if (!prevBoardOpen.current && window.innerWidth <= 768) setMobileStudioTab('board');
+    else if (!prevBoardOpen.current && window.innerWidth <= MOBILE_MAX) setMobileStudioTab('board');
     prevBoardOpen.current = board.open;
   }, [board.open]);
 
