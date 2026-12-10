@@ -448,8 +448,9 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
     // Everything as a ZIP (media folders + state.json without the API keys). Built in data/tmp and removed after.
     if (path === '/export' && req.method === 'GET') {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const work = join(dir, 'tmp', `export-${stamp}`);
-      const out = join(dir, 'tmp', `export-${stamp}.zip`);
+      const id = `${stamp}-${randomUUID().slice(0, 8)}`;
+      const work = join(dir, 'tmp', `export-${id}`);
+      const out = join(dir, 'tmp', `export-${id}.zip`);
       await mkdir(work, { recursive: true });
       try {
         const sqlite = sqliteHead(dir);
@@ -465,12 +466,18 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
             stripSqliteKeys(exportedSqlite);
             return state;
           });
-        } else raw = await readFile(join(dir, 'state.json'), 'utf8').catch(() => '');
+        } else {
+          raw = await serialState(async () => {
+            if (await v2.readHead()) return (await v2.read()) ?? '';
+            return readFile(join(dir, 'state.json'), 'utf8').catch(() => '');
+          });
+        }
         if (raw) {
-          const saved = JSON.parse(raw);
+          const clean = sanitizeKeysInText(raw, true);
+          const saved = JSON.parse(clean);
           const keys = saved?.state?.settings?.keys;
           if (keys) for (const k of Object.keys(keys)) keys[k] = '';
-          await writeFile(join(work, 'state.json'), JSON.stringify(saved, null, 1));
+          await writeFile(join(work, 'state.json'), JSON.stringify(saved, null, 1), { mode: 0o600 });
         }
         const folders = [];
         for (const ns of await readdir(dir).catch(() => [])) {
