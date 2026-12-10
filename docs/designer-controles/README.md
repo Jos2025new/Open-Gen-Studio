@@ -8,6 +8,8 @@ related: [estado-compartido, hallazgos, huecos]
 ---
 # Controles del Designer: estado actual y propuesta
 
+> **Nota de vigencia (2026-12-09):** Inventario fechado en `2026-10-28` (previo a `ux-f1` `081` y GUI Reorg `084`). La barra superior actual usa `Document ▾` (`DocumentMenu.tsx`) y `[☰•]` (`TopBarHub.tsx`), y el inspector lateral usa rail modular (`LayersPanel.tsx`, `panelModules.ts`) + `MobileBottomSheet.tsx` en `≤ 767 px`.
+
 Una nota por superficie. Cada fila es un control (botón, slider, select, interruptor, entrada de menú, atajo, gesto, clic derecho o ayuda que solo aparece al pasar el puntero). Los nombres son los de la interfaz (en inglés) y cada ubicación lleva `archivo:línea` calculado del código, nunca de memoria ni de las maquetas. Lo que no se pudo confirmar va marcado «sin confirmar». Estas notas sustituyen a los inventarios antiguos ([Inventario 1](../inventario-herramientas-designer.md), [Inventario 2](../inventario-herramientas-designer-2.md)), que son anteriores (2026-10-23) y hoy solo redirigen aquí.
 
 Columnas del estado actual: **Control**, **Dónde está hoy** (superficie y contenedor, con archivo:línea), **Qué estado modifica**, **Cuándo aparece** (herramienta, tipo de selección o de capa, modo, bloqueo, vacío) y **Notas** (duplicados, solo al pasar el puntero, iconos compartidos). Columnas de la propuesta: **Dónde quedaría en la propuesta**, **Estado** (`se conserva`, `se mueve`, `nuevo`, `se elimina`) y **Mockup** (la maqueta de [docs/mockups/designer-ajustes](../mockups/designer-ajustes/index.html) que lo cubre, o «no dibujado»). Los enlaces `[[nombre]]` son de Obsidian (`check-docs` no los valida); los enlaces `enlace markdown relativo a `archivo.md`` sí.

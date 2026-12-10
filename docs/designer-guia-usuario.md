@@ -41,25 +41,19 @@ Un documento nuevo se pinta en modo Drawing (ver [[#Drawing y Design]]). Detalle
 
 De izquierda a derecha:
 
-- `New document`: crea un diseño (ver arriba).
-- `Undo` y `Redo`: deshacer y rehacer. Si aparece "History trimmed", los pasos más viejos se descartaron para no gastar memoria.
-- `Import image`: trae archivos.
-- `Transform`: gira o refleja lo elegido (ver [[#Edit (mover y editar)]]).
-- `Show or hide right panel`.
+- **Menú `Document ▾`**: agrupa `New document…`, `Import image / SVG…`, `Canvas size`, `Save to Library` y `Export…` (y muestra el estado de prueba de color si está activo).
+- **`Undo` y `Redo`**: deshacer y rehacer. Si aparece "History trimmed", los pasos más viejos se descartaron para no gastar memoria.
+- **Guías y reglas (`Guides & rulers`)**, zoom y centro de estado (`[☰•]` `Status` / `This session`).
 - Un chip `Selection` aparece cuando hay una selección de píxeles y usas otra herramienta; trae `Deselect`.
-- `Canvas size`: cambia el tamaño de la página (ver [[#Tamaño del lienzo]]).
-- `Save to Library` y `Export` (ver [[#Exportar y guardar en Library]]).
 
-Detalle técnico: [[designer-tecnico-2#Barra superior]], dentro de [[designer-tecnico-2#Superficies de la interfaz]].
-
-## Ajustes de una herramienta
+## Ajustes de una herramienta y panel inspector
 
 Cada herramienta tiene sus ajustes en dos sitios:
 
 1. **La barra rápida** encima de las herramientas, con lo más usado. A la izquierda dice qué herramienta está activa y sobre qué capa actuará el próximo gesto ("Brush → Layer 2", por ejemplo).
-2. **La pestaña `Tool`** del panel derecho, con todos los ajustes. El botón `Settings…` de la barra rápida la abre.
+2. **El inspector modular lateral** (rail etiquetado de 6 módulos esenciales: `Navigator`, `Layers`, `Adjust`, `Fx`, `AI Tools`, `Uploads`, más el botón `+` para añadir módulos opcionales como `Properties`, `Tool`, `Color` y `Transform & Page`). En móvil (`≤ 767 px`) se presenta como hoja inferior (`MobileBottomSheet`).
 
-Cuando eliges un texto o una forma, la barra rápida cambia para editar ese objeto en lugar de los ajustes de la herramienta. Los ajustes de la capa elegida (posición, tamaño, texto, bordes) están en la pestaña `Properties`.
+Cuando eliges un texto o una forma, la barra rápida y la tira contextual cambian para editar ese objeto en lugar de los ajustes de la herramienta. Los ajustes completos de la capa elegida están en `Properties`.
 
 Todos los campos numéricos son deslizadores: arrastra, escribe un valor o usa la rueda del ratón para mover un paso. Los colores abren un selector con plano, canales (`HSLA` o `RGBA`), campo `Hex`, una lista `Recent` y otra `Saved` (el botón `Save` guarda el color actual; clic derecho en uno guardado lo borra). Algunos colores aceptan también transparencia con el canal `A`.
 

@@ -52,7 +52,7 @@ Orden acordado con el usuario por lo que más nota en diseño, usabilidad y rend
 
 ## Lo más crítico ahora
 
-1. **C0 · «Connected» verde con el servidor local caído; «Disk copy pending» sin causa** (2026-10-21). Esconde que no se está guardando. [detalle](pendientes-sistema.md)
+1. ~~**C0 · «Connected» verde con el servidor local caído; «Disk copy pending» sin causa**~~ **Resuelto en código** (`connectedState.ts` + `TopBarHub.tsx` muestran `Offline` y `SaveIndicator.tsx` muestra el error real; pendiente solo prueba visual de caída en vivo). [detalle](pendientes-sistema.md)
 2. **A2 · Etiqueta de proveedor falsa** (2026-10-21): el faro pasó de Atlas a NanoGPT, se guardó como Atlas y el agente no avisó. Alerta que dice algo falso. [detalle](pendientes-agente.md)
 3. **Probar en el sandbox lo hecho el 2026-10-23** (sin prueba visual ni LLM real): ajuste «Price margin», Nodes frenado por límite, puertos por resultado en Nodes, Designer D19–D28, «como antes · Cambiar» en la tarjeta del plan y A1 con un LLM real. Lista en [050](history/050-2026-10-W43.md#pendiente).
    Del mismo día, auditoría del Designer ([051](history/051-2026-10-W43.md#pendiente)):
@@ -130,7 +130,7 @@ Después, por riesgo: B3 (el presupuesto no es un máximo), B4 (gasto que cambi�
 
 | ID | Asunto | Prio | Origen |
 | --- | --- | --- | --- |
-| C0 | «Connected» verde con servidor caído; «Disk copy pending» sin causa | crítico | 2026-10-21 |
+| C0 | ~~«Connected» verde con servidor caído~~ (arreglado en código; validar visual) | medio | 2026-10-21 |
 | C1 | Guardado protegido, fase 2 y 3 (commit atómico, borrados, historial) | alto | 2026-10-16 |
 | C2 | Probar «Delete all» y el webm real de H5 en el sandbox | medio | 2026-10-16 |
 | C3 | Rescate de la pestaña abierta (probablemente obsoleto) | bajo | 2026-10-18 |
@@ -142,7 +142,7 @@ Después, por riesgo: B3 (el presupuesto no es un máximo), B4 (gasto que cambi�
 | C16 | ESLint gradual (propuesta del auditor externo) | bajo | 2026-10-27 |
 | C17 | Probar en pantalla el cierre de gasto y la reconexión del cable sin salida | medio | 2026-10-29 |
 | C18 | Investigar posible solapamiento de acciones con «Continue once» | medio | 2026-10-29 |
-| C9 | Partir los 11 archivos de más de 30 KB | medio | 2026-10-07 |
+| C9 | Partir los 3 archivos de más de 30 KB (`context.ts`, `nanogpt.ts`, `shell.css`) | medio | 2026-10-07 |
 | C10 | Cobertura por riesgo: recorridos completos en sandbox | medio | 2026-10-08 |
 | C11 | Contraste de `--text-4` (2,8 a 3,7:1) | medio | 2026-10-07 |
 | C12 | Carga de la app: paquete de 1,64 MB | bajo | 2026-10-08 |

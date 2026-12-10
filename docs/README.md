@@ -26,9 +26,8 @@
 - [Diagnóstico del modelo de objetos](diagnostico-modelo-objetos.md) (2026-11-10): rendimiento con grupos e ida y vuelta de SVG, medido.
 - [Base para PSD, AI, EPS y CorelDRAW](propuesta-formatos-externos.md) (2026-11-10, solo diseño): comparación de modelos y dos ajustes mínimos.
 - [Propuesta: todo es un nodo, todo es un comando](propuesta-todo-es-un-nodo.md) (2026-11-12, sin implementar): contrato de comando, nodo, enlace y paquete; referencias contrastadas y orden de trabajo en siete pasadas.
-- [Plan único de «todo es un nodo»](propuesta-todo-es-un-nodo-plan.md) (2026-11-14): la única referencia del frente; estado por paso y lo que la revisión del 12-11 había quitado, recuperado.
-- [Persistencia en SQLite con envío de cambios](propuesta-persistencia-sqlite.md) (2026-11-15, sin autorizar): por qué, diseño B+A medido en cuatro rondas, coste, archivos protegidos y fases.
-- [Plan revisado de «todo es un comando»](propuesta-todo-es-un-nodo-plan.md) (2026-11-12): cuatro olas, docs como ventanas, reparto por agentes; manda sobre el orden de la propuesta.
+- [Plan único de «todo es un nodo»](propuesta-todo-es-un-nodo-plan.md) (2026-11-14): la única referencia del frente; cuatro olas, estado por paso y lo que la revisión del 12-11 había quitado, recuperado.
+- [Persistencia en SQLite con envío de cambios](propuesta-persistencia-sqlite.md) (2026-11-15, fases 1–4 implementadas en carpetas nuevas; pendiente migrar `data/` existente): por qué, diseño B+A medido en cuatro rondas, coste, archivos protegidos y fases.
 - [Propuesta: el agente, el chat y los espacios como nodos](propuesta-nodo-agente.md) (2026-11-14, lista para aprobar): reconciliación de «todo es un nodo», acople de modelos/proveedores, metadatos de chat, Spaces en el omnilienzo, ejecución acotada con traza y comparación medida de dos arquitecturas.
 - [Contratos de puertos de Nodes](propuesta-contratos-puertos.md) (2026-11-17): efecto y prueba de cada puerto data/ref/control, integridad de referencias y errores ajenos que evitamos.
 - [Diagnóstico: cada pieza de cada espacio como nodo](diagnostico-piezas-nodos.md) (2026-11-17, lectura de código sin ejecutar): qué es nodo, qué es espejo y qué falta.

@@ -252,7 +252,7 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 
 La app se ejecuta en tu navegador. Mientras corre `npm run dev`, el servidor local guarda además una copia en la carpeta **`data/`**:
 
-- `data/state.json` y `data/store-v2/`: sesiones, ajustes y generaciones, con SQLite para el historial de versiones y la biblioteca. **No incluyen tus claves**: viven en el llavero del sistema (`secret-tool`). Si tu sistema no lo tiene o falla, se guardan en `data/keys.json` (permisos 600) y Settings → Providers te lo avisa.
+- `data/ogs.sqlite` (en carpetas nuevas) o `data/store-v2/` (JSON por sesiones en carpetas existentes, con `data/state.json` heredado): sesiones, ajustes, historial y biblioteca. **No incluyen tus claves**: viven en el llavero del sistema (`secret-tool`). Si tu sistema no lo tiene o falla, se guardan en `data/keys.json` (permisos 600) y Settings → Providers te lo avisa.
 - `data/asset/`: tus imágenes y vídeos como archivos normales.
 - `data/raster/`: las capas del Designer.
 

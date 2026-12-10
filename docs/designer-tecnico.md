@@ -1,5 +1,7 @@
 # Designer: documento técnico
 
+> **Nota de vigencia (2026-12-09):** Instantánea histórica de 2026-10-23. Tras `ux-f1` (`081`) y GUI Reorg (`084`), `ToolRail.tsx` y el panel de 3 pestañas (`ogs:layers-tab`/`ogs:layers-toggle`) fueron sustituidos por `ToolDock`, `Document ▾`, `TopBarHub`, `LayersPanel` modular (`ogs:panel-layout-v2`, `248–540 px`) y `MobileBottomSheet`; el catálogo actual tiene 24 `DesignTool`, `.dng/.exr` en `IMPORT_ACCEPT` y 12 formatos de exportación (`exportSettings.ts`).
+
 Maestro técnico del Designer (2026-10-23, rama `task/workflow-ask-first`). Todo sale de la lectura del código, con `archivo:línea`; no se ejecutó la app. Los ajustes exactos de cada herramienta no se repiten aquí: la fuente de verdad es [[designer-controles/README]] (las notas de `designer-controles/`). La explicación para usuarios está en [[designer-guia-usuario]]. Detalle de comportamiento y pruebas por rasgo: [features/designer.md](features/designer.md) y [features/designer-selection.md](features/designer-selection.md).
 
 Este documento tiene dos partes: esta (arquitectura, motor, persistencia, importar y exportar, herramientas) y [[designer-tecnico-2]] (superficies de la interfaz, hallazgos, trabajo pendiente y pruebas).

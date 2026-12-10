@@ -7,7 +7,7 @@ Guía pensada para **usuarios nuevos** (estilo Canva), **operadores que migran d
 ## 1. Para empezar en 3 pasos (estilo Canva)
 
 ### Paso 1 · Suelta toda tu marca de una sola vez
-1. Pulsa **Brand → + New** (o abre **Library → Brand kits**) para crear o abrir un kit.
+1. Abre **Brand Library** en la barra lateral (o **Library → Brand kits → + New**) para crear o abrir un kit.
 2. Haz clic en la barra superior de arrastre (*«Drop `tokens.json`, fonts, logos, or photos — or click to import»*) o en el icono de importar —o **arrastra y suelta** todos tus archivos juntos sobre la portada del kit.
 3. Open Gen Studio clasifica cada archivo automáticamente:
    - `*.json` (W3C Design Tokens / Penpot) → se importan, mezclan y guardan al instante en **Tokens** (también puedes importar `tokens.json` directamente dentro de **Colors** con **Import tokens.json**).

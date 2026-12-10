@@ -1,5 +1,7 @@
 # Designer: documento técnico, parte 2
 
+> **Nota de vigencia (2026-12-09):** Instantánea histórica previa a `ux-f1` (`081`) y GUI Reorg (`084`). Ver `DesignerWorkspace.tsx`, `DocumentMenu.tsx`, `TopBarHub.tsx`, `LayersPanel.tsx` (rail modular `3.5rem`) y `MobileBottomSheet.tsx` para la superficie actual.
+
 Continuación de [[designer-tecnico]], que tiene el índice, la arquitectura, el motor, la persistencia y el mapa de herramientas. Esta parte cubre las superficies de la interfaz, los hallazgos, el trabajo pendiente y las pruebas. Mismas abreviaturas: `UI/` es `src/components/designer/` y `ENG/` es `src/engine/design/`. Fuente de los ajustes: [[designer-controles/README]]. Para usuarios: [[designer-guia-usuario]].
 
 ## Superficies de la interfaz
