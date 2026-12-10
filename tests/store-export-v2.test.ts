@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -58,6 +58,7 @@ function readZipEntry(zipPath: string, entry: string): string {
 describe('GET /x/store/export on format 2 (store-v2/)', () => {
   it('exports the assembled store-v2 state instead of frozen state.json, strips API keys, and excludes internal folders', async () => {
     const root = mkdtempSync(join(tmpdir(), 'ogs-exp-v2-'));
+    try {
     const data = join(root, 'data');
     mkdirSync(join(data, 'images'), { recursive: true });
     mkdirSync(join(data, 'backups'), { recursive: true });
@@ -124,10 +125,14 @@ describe('GET /x/store/export on format 2 (store-v2/)', () => {
     expect(exported.state.sessions.ses_v2.title).toBe('LIVE_V2_STATE');
     expect(exported.state.settings.keys.openai).toBe('');
     expect(exported.state.settings.keys.nanogpt).toBe('');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('handles 3 concurrent exports and a concurrent v2 commit without ENOENT or ZIP collision', async () => {
     const root = mkdtempSync(join(tmpdir(), 'ogs-exp-v2-conc-'));
+    try {
     const data = join(root, 'data');
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, 'state.json'), JSON.stringify({ savedAt: 10, version: 1, state: { sessions: [] } }));
@@ -167,6 +172,9 @@ describe('GET /x/store/export on format 2 (store-v2/)', () => {
         expect(parsed.state.ui.zoom).toBe(2);
         expect(Object.keys(parsed.state.sessions)).toEqual(['ses_1', 'ses_3']);
       }
+    }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
