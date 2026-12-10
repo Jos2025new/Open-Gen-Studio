@@ -11,7 +11,7 @@ export default [
       ['src/engine/actions.ts', 'sourceVideo: false'],
       ['src/engine/planSteps/media.ts', 'sourceVideo: false'],
       ['src/engine/planFix.ts', 'export function videoFix'],
-      ['src/engine/flow/actions.ts', 'nodePreviewInputProblem(step'],
+      ['src/engine/flow/run.ts', 'nodePreviewInputProblem(step'],
       ['src/engine/planSteps/graph.ts', 'sourceVideo: false'],
       ['src/engine/agent/providerFit.ts', 'sourceVideo: false'],
       ['src/engine/providers/nanogpt.ts', 'const frameRules ='],

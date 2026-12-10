@@ -22,7 +22,6 @@ export function connectedState(providers: number, saveReason: 'conflict' | 'poss
   if (saveReason === 'disk') return { on: false, title: 'The local server is not reachable: your work is not being saved to disk.' };
   return { on: providers > 0, title: providers > 0 ? `${providers} provider(s) connected` : 'No provider connected' };
 }
-import '../../styles/topbar-home.css';
 import '../../styles/compact-popovers.css';
 import '../../styles/topbar-groups.css';
 

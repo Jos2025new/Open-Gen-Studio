@@ -149,7 +149,7 @@ export default [
       ['src/engine/jobState.ts', 'libraryAssetSet(st.library)'],
       ['src/engine/assetActions.ts', 'libraryAssetOwners(get().library)'],
       ['src/engine/sendInputs.ts', 'mentionableSubjects('],
-      ['src/engine/flow/actions.ts', 'mentionableSubjects('],
+      ['src/engine/flow/run.ts', 'mentionableSubjects('],
       ['src/engine/planSteps/sendSpec.ts', 'mentionableSubjects('],
       ['src/components/ui/ReferenceMentions.tsx', 'mentionableSubjects('],
       ['src/components/composer/MediaControls.tsx', 'mentionableSubjects('],

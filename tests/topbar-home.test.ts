@@ -130,7 +130,7 @@ describe('top bar on Home', () => {
     expect(useStore.getState().ui.home).toBe(false);
   });
   it('the Home background rules exist', () => {
-    const topbar = readFileSync('src/styles/topbar-home.css', 'utf8');
+    const topbar = readFileSync('src/styles/topbar-groups.css', 'utf8');
     const home = readFileSync('src/styles/home.css', 'utf8');
     expect(topbar).toMatch(/\.topbar\.is-home\s*\{\s*background:\s*var\(--bg-canvas\)/);
     // The workspace under Home keeps its tools in the slot; Home hides them (Nodes showed Add node and Run all).

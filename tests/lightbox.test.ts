@@ -269,7 +269,7 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
   });
 
   it('fills the viewer frame with contain scaling up to available stage space', () => {
-    const css = readFileSync('src/styles/shell.css', 'utf8');
+    const css = readFileSync('src/styles/shell-panels.css', 'utf8');
     expect(css).toMatch(/\.lb-frame\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;/);
     expect(css).toMatch(/\.lb-frame\s*>\s*\.lb-media\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*object-fit:\s*contain;/);
 

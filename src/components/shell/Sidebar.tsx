@@ -9,7 +9,6 @@ import { Popover } from '../ui/Popover';
 import { usePref } from '../ui/hooks';
 import { SidebarNav } from './SidebarNav';
 import { openHome } from './navModel';
-import '../../styles/sidebar-peek.css';
 import { remainingBudget } from '../../engine/budget';
 import { formatSpendAmount } from '../../engine/spending';
 

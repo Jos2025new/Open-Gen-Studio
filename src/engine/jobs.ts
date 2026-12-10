@@ -3,40 +3,38 @@ import { isRestart } from './checkStatus';
 import { mayStartWork } from '../lib/writerLock';
 import { checkStepAuthorization, costAuthorization, PriceReviewRequired, stepApproved } from './priceAuthorization';
 import { uid } from '../lib/id';
-import { AbortedError, isAbort, NetworkError, sleep } from '../lib/http';
+import { NetworkError, sleep } from '../lib/http';
 import { estimateMedia } from './costs';
 import { randomSeed } from '../lib/rng';
 import { describeRequest, type MediaInfoLite } from '../lib/debug';
 import { logEvent } from '../lib/log';
 import { approvalEstimateForPlan, journeyActive, journeyIdFor, recordJourneyEvent } from '../lib/journeyTrace';
-import { apiKeyFor, modelSummary, isConnected, sentModelRef, RECRAFT_STYLE_REF } from './catalog';
-import { variantRoute } from './variants';
+import { apiKeyFor, isConnected } from './catalog';
 import { withVariation } from './sentPrompt';
 import { isCreditError, onGenerationCredit } from './credit';
-import { OPS, operationFactor } from './ops';
+import { operationFactor } from './ops';
 import { maxCountPerRequest } from './params';
 import { ADAPTERS } from './providers/registry';
 import { resolveSendable, SchemaUnavailableError } from './schemaGuard';
 import { retrySpec } from './retryPartial';
 import { PROVIDER_LABELS, parseModelRef, type MediaInput } from './providers/types';
 import type { Asset, Generation, MediaKind, ModelSchema } from './types';
-import { addAssets, patchGeneration, toast, upsertGeneration, useStore } from '../store/store';
+import { addAssets, patchGeneration, upsertGeneration, useStore } from '../store/store';
 import { holdRetry, relinkAttempt } from './relinkAttempt';
 import { shareOfEstimate } from './sendLedger';
-import { flushSendSave, interruptedByReload, SendNotCommittedError, wasFreeSend } from './sendMark';
-import { consumeGenerationTicketStep, ensureGenerationTicket, flushFreeSendSave, grantGenerationTicketPass, hasOpenInFlightSend, hasUncertainTicketSend, sendStepKeyFor, slotPriceForGeneration, storeTickets, ticketPassFromEstimate } from './money/storeBridge';
+import { flushSendSave, interruptedByReload, SendNotCommittedError } from './sendMark';
+import { consumeGenerationTicketStep, ensureGenerationTicket, grantGenerationTicketPass, hasOpenInFlightSend, hasUncertainTicketSend, sendStepKeyFor, slotPriceForGeneration, storeTickets, ticketPassFromEstimate } from './money/storeBridge';
 import { assertWithinLimit, bindGenerationPass, clearGenerationPass, consumeOnce, passActiveFor, remainingBudget, startGenerationPass, type BudgetPass } from './budget';
 import { expectedDims, storeModelOutputs, storeOutput } from './assetIO';
 import { lockAssets } from './flow/locks';
 import { activeRemoteJob, followRemote } from './jobRecovery';
 import { requestQuote } from './quotes';
-import { chargePartial, checkDelivery, controllers, estimateSpec, finish, finishText, keptJob, purgeDiscarded, requestEstimate, running, type GenerationSpec } from './jobState';
-import { runLocalOp } from './localOps';
-import { runCreateStyle, runCreateVoice, runTranscribe } from './specialSends';
+import { checkDelivery, controllers, estimateSpec, finish, finishText, purgeDiscarded, requestEstimate, running, type GenerationSpec } from './jobState';
 import { bindDynamicFingerprint, materializeSendInputs, resolveSendPlan } from './sendInputs';
+import { handleExecuteError, resolveVariantForInputs, runSpecialOp } from './jobHelpers';
 
 // Moved out of this file (Opus #4); kept here so every caller and mock keeps its path.
-export { adoptRemoteAssets, storeModelOutputs } from './assetIO';
+export { storeModelOutputs } from './assetIO';
 export { canRecheck, checkStatusNow, recheckGeneration } from './jobRecovery';
 export { opSpec, opSpecForModel, videoOpSeconds, videoOpSettings, type OpSpecInput } from './opSpec';
 
@@ -183,38 +181,9 @@ async function execute(id: string): Promise<string[]> {
   let freeSend = false;
   let localPostSend = false;
   try {
-    if (g.op && OPS[g.op.id].engine === 'local') {
-      await flushFreeSendSave();
-      const assetIds = await runLocalOp(g, signal);
-      finish(id, assetIds, 0);
-      return assetIds;
-    }
-    if (g.planId && ((g.op && ['transcribe', 'voice'].includes(OPS[g.op.id].engine)) || (g.kind === 'text' && g.modelRef === RECRAFT_STYLE_REF))) {
-      checkStepAuthorization(g, costAuthorization(g.modelRef, g.settings, requestEstimate(g)));
-    }
-    if (g.op && OPS[g.op.id].engine === 'transcribe') {
-      await runTranscribe(g, signal);
-      return [];
-    }
-    if (g.op && OPS[g.op.id].engine === 'voice') {
-      await runCreateVoice(g, signal);
-      return [];
-    }
-    if (g.kind === 'text' && g.modelRef === RECRAFT_STYLE_REF) {
-      await runCreateStyle(g, signal);
-      return [];
-    }
-    // Text-only model + inputs: image-input twin (edit / image-to-video).
-    if ((g.kind === 'image' || g.kind === 'video') && !g.op && (g.inputs.refs.length || g.inputs.firstFrame)) {
-      const cur = modelSummary(g.modelRef);
-      const twin = sentModelRef(g.modelRef, g.kind, true);
-      if (twin !== g.modelRef) {
-        const before = { modelRef: g.modelRef, variant: cur ? variantRoute(cur) : 'unknown', inputRoles: { references: g.inputs.refs.length, firstFrame: !!g.inputs.firstFrame, lastFrame: !!g.inputs.lastFrame } };
-        patchGeneration(g.id, { modelRef: twin, modelName: modelSummary(twin)?.name ?? g.modelName, provider: modelSummary(twin)?.provider ?? g.provider });
-        g = get().generations[g.id];
-        recordJourneyEvent({ journeyId: journeyIdFor(g.sessionId) ?? g.sessionId, journey: 'variant-inputs', event: 'generation.variant_resolved', reason: 'late variant resolution', sessionId: g.sessionId, planId: g.planId, stepId: g.stepId, generationId: g.id, before, after: { modelRef: g.modelRef, variant: modelSummary(g.modelRef) ? variantRoute(modelSummary(g.modelRef)!) : 'unknown', inputRoles: before.inputRoles } });
-      }
-    }
+    const special = await runSpecialOp(g, signal);
+    if (special) return special;
+    g = resolveVariantForInputs(g);
     const resolved = await resolveSendable(g.modelRef);
     if (!resolved) {
       const parsed = parseModelRef(g.modelRef);
@@ -383,35 +352,8 @@ async function execute(id: string): Promise<string[]> {
     await flushSendSave();
     return assetIds;
   } catch (err) {
-    if (err instanceof PriceReviewRequired) {
-      patchGeneration(id, { sending: undefined });
-      throw err;
-    }
-    const cur = get().generations[id];
-    if (err instanceof SendNotCommittedError) {
-      const keepLost = Boolean(cur && !wasFreeSend(cur) && hasUncertainTicketSend(cur));
-      patchGeneration(id, { status: 'error', error: err.message, statusText: undefined, finishedAt: Date.now(), lostJob: keepLost, sending: undefined });
-      toast(err.message, 'error', 9000, cur?.planId || keepLost ? undefined : { label: 'Retry', run: () => { void retryGeneration(id).catch((e) => { if (!isAbort(e)) toast((e as Error).message, 'error'); }); } });
-      throw err;
-    }
     if (isRestart(signal.reason)) return [];
-    const remoteJob = keptJob(err, cur?.remoteJob);
-    if (isAbort(err) || signal.aborted) {
-      const uncertain = Boolean((localPostSend && !remoteJob) || (cur && !wasFreeSend(cur, freeSend) && !remoteJob && hasUncertainTicketSend(cur)));
-      patchGeneration(id, { status: 'canceled', statusText: undefined, finishedAt: Date.now(), remoteJob, ...(uncertain ? { lostJob: true } : {}), sending: undefined });
-      if (cur?.assetIds.length) chargePartial(cur);
-      if (localPostSend) await flushSendSave();
-      throw new AbortedError();
-    }
-    // The connection failed before any job id came back: the request may still have reached the provider.
-    const free = cur ? wasFreeSend(cur, freeSend) : freeSend;
-    const lostJob = (!free && !remoteJob && (Boolean(cur && hasUncertainTicketSend(cur)) || err instanceof NetworkError || (submitted && isCreditError(err)))) || (localPostSend && !remoteJob);
-    patchGeneration(id, { status: 'error', error: (err as Error).message, statusText: undefined, finishedAt: Date.now(), remoteJob, lostJob, sending: undefined });
-    if (localPostSend) await flushSendSave();
-    // A refusal says nothing about what it received: leave the trail for the log (T5). A problem the app
-    // caught before sending (a missing key, a bad input) never left the browser and the card already says so.
-    if (cur?.sent) logEvent('provider-error', { generation: id, model: cur?.modelName, provider: cur?.provider, jobId: remoteJob?.id, message: (err as Error).message, sent: cur.sent });
-    throw err;
+    return handleExecuteError(id, err, signal, { localPostSend, freeSend, submitted, onRetry: retryGeneration });
   }
 }
 

@@ -36,7 +36,8 @@ describe('the node actions as commands', () => {
   it('every exported action is a command or says why it is not', () => {
     const source = readFileSync('src/engine/flow/actions.ts', 'utf8');
     const declared = [...source.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]);
-    const reexported = [...source.matchAll(/^export \{ (\w+) \} from '\.\/addConnected'/gm)].map((m) => m[1]);
+    const reexported = [...source.matchAll(/^export \{ ([^}]+) \} from '\.\/(?:addConnected|run)'/gm)]
+      .flatMap((m) => m[1].split(',').map((s) => s.trim()).filter((s) => s && !s.startsWith('type ')));
     expect(Object.keys(NODES_ACTIONS).sort()).toEqual([...declared, ...reexported].sort());
     const ids = new Set(Object.values(NODES_ACTIONS).filter((to) => !to.startsWith('- ')));
     for (const id of ids) expect(command(id), id).toBeDefined();

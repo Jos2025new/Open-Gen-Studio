@@ -14,9 +14,7 @@ import {
 import { setUi, toast, useStore } from '../../store/store';
 import { ensureOmniNodes } from '../../engine/nodes/omni';
 import { addAssetAsNode, addConnected, addNode, deleteNodes, disconnectEdges, duplicateNode, layoutAll, newNodeData, runnableIds, tryConnect } from '../../engine/flow/actions';
-import { connectionError, estimatedHeight, findFreePosition, findFreePositionFor, nodeRect, nodeWidth, outputPort, NODE_WIDTH } from '../../engine/flow/graph';
-import { uploadFiles } from '../../engine/actions';
-import { prepareImportFile } from '../../lib/imports';
+import { connectionError, estimatedHeight, findFreePositionFor, nodeRect, nodeWidth, outputPort, NODE_WIDTH } from '../../engine/flow/graph';
 import { focusNodes, setNodeSelection, useNodeFocus } from '../../engine/flow/selection';
 import type { GraphNodeData } from '../../engine/types';
 import { TopbarActions } from '../shell/TopBar';
@@ -37,21 +35,22 @@ import { CanvasNavigation, NODE_MAX_ZOOM, NODE_MIN_ZOOM, type NodeTool } from '.
 import { useCutTool } from './CutTool';
 import { GroupNode, Operations } from './Operations';
 import { DeleteRequestContext, LinkBar, useDeleteRequest } from './LinkBar';
-import { copyNodes, createEmptyGroup, groupNodes, hasNodeClipboard, pasteNodes, ungroup, wholeGroup } from '../../engine/flow/arrange';
+import { createEmptyGroup, ungroup } from '../../engine/flow/arrange';
 import { groupChain, groupSubtree } from '../../engine/flow/groupTree';
 import { liveGroupsMap, useNodeDrag } from './useNodeDrag';
 import { EmbeddedControls } from '../studio/EmbeddedControls';
-import { loadNodeTool } from './nodeToolStorage';
+import { loadNodeTool, importImageNodes } from './nodeToolStorage';
 import { BoxSelectRect, GroupContextMenu, NodeContextMenu } from './NodeCanvasMenus';
 import { NodeEmptyState } from './NodeEmptyState';
 import { useBoardFocus } from '../studio/useBoardFocus';
-import { closedGroupNotices, isNodeSelectable, useCanvasElements, useCanvasGroups } from './CanvasElements';
+import { closedGroupNotices, useCanvasElements, useCanvasGroups } from './CanvasElements';
 import { CanvasProblems, noticeEdgeTypes } from './CanvasNotices';
 import { useCanvasGraphs, useCanvasNotices } from './useCanvasNotices';
 import { useLoadedIds } from './useLoadedIds';
+import { useBoxSelect } from './useBoxSelect';
+import { useCanvasShortcuts } from './useCanvasShortcuts';
 
 const nodeTypes = { studio: StudioNode, group: GroupNode };
-const inField = (t: EventTarget | null) => t instanceof Element && Boolean(t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
 
 /** `embedded`: Studio's board. A smaller canvas: no Add node, Operations, import from chat or top bar; shortcuts only while focus is inside it. */
 function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?: boolean }) {
@@ -85,53 +84,6 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
   const requestDeleteRef = useRef(del.request);
   requestDeleteRef.current = del.request;
   const cut = useCutTool({ active: tool === 'cut', canvasRef, onCut: (ids) => void disconnectEdges(sessionId, ids) });
-  // Double-press on the empty canvas and hold: a selection box (screen coordinates inside .node-canvas).
-  const lastPress = useRef<{ t: number; x: number; y: number } | null>(null);
-  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
-  // d3-zoom pans on mousedown, which follows pointerdown: block it too while a box is being drawn.
-  const boxing = useRef(false);
-  const onBoxDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (tool !== 'pan' || e.button !== 0) return;
-    const target = e.target as HTMLElement;
-    if (!target.closest('.react-flow__pane') || target.closest('.react-flow__node, .react-flow__panel, .react-flow__edge')) { lastPress.current = null; return; }
-    const prev = lastPress.current;
-    const now = performance.now();
-    lastPress.current = { t: now, x: e.clientX, y: e.clientY };
-    if (!prev || now - prev.t > 350 || Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 12) return;
-    // Second press: take the pointer away from React Flow's pan for this gesture.
-    e.stopPropagation();
-    e.preventDefault();
-    lastPress.current = null;
-    boxing.current = true;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setBox({ x0: x, y0: y, x1: x, y1: y });
-  };
-  const onBoxMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!box) return;
-    e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
-    setBox({ ...box, x1: e.clientX - r.left, y1: e.clientY - r.top });
-  };
-  const onBoxUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!box) return;
-    e.stopPropagation();
-    boxing.current = false;
-    const r = e.currentTarget.getBoundingClientRect();
-    const a = rf.screenToFlowPosition({ x: r.left + Math.min(box.x0, box.x1), y: r.top + Math.min(box.y0, box.y1) });
-    const b = rf.screenToFlowPosition({ x: r.left + Math.max(box.x0, box.x1), y: r.top + Math.max(box.y0, box.y1) });
-    setBox(null);
-    if (b.x - a.x < 2 && b.y - a.y < 2) return;
-    // Partial overlap counts, as with the Select tool, sharing the same selectability rule.
-    const hit = graph.nodes.filter((n) => {
-      if (!isNodeSelectable(n.id, hidden)) return false;
-      const m = measuredRef.current.get(n.id) ?? { width: NODE_WIDTH, height: 120 };
-      return n.position.x < b.x && n.position.x + m.width > a.x && n.position.y < b.y && n.position.y + m.height > a.y;
-    }).map((n) => n.id);
-    if (e.shiftKey || e.ctrlKey || e.metaKey) setSelected(new Set([...selected, ...hit]));
-    else selectNodes(hit);
-  };
   // Shared with the agent (not persisted): what "this" means in a request.
   useEffect(() => setNodeSelection(sessionId, selected), [sessionId, selected]);
   const rf = useReactFlow();
@@ -177,6 +129,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
   }, []);
   const groupNotices = useMemo(() => closedGroupNotices(revision.groups, closed, notices), [revision.groups, closed, notices]);
   const { frames, hidden } = useCanvasGroups(graph, measured, sessionId, closed, groupNotices, toggleGroup, dragPos, selected);
+  const { box, boxing, onBoxDown, onBoxMove, onBoxUp } = useBoxSelect({ tool, graph, hidden, measuredRef, selected, selectNodes, setSelected, rf });
   const jumpToNode = useCallback((id: string) => {
     const owner = revision.groups?.find((g) => g.nodeIds.includes(id));
     const chain = owner ? groupChain(revision.groups, owner.id) : [];
@@ -279,28 +232,11 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
   const fileInput = useRef<HTMLInputElement>(null);
   const importPosition = useRef<{ x: number; y: number } | undefined>(undefined);
   const importAtCenter = () => { importPosition.current = canvasRef.current ? centerPos() : undefined; fileInput.current?.click(); };
-  const importImages = useCallback(async (files: File[], position?: { x: number; y: number }) => {
-    // EPS and HEIC/HEIF become PNG first (the same conversion as the Designer); unreadable files say why.
-    const ready: File[] = [];
-    for (const f of files) {
-      const r = await prepareImportFile(f);
-      if (typeof r === 'string') toast(r, 'error'); else ready.push(r);
-    }
-    const images = ready.filter(f => f.type.startsWith('image/'));
-    if (!images.length) return;
-    const r = canvasRef.current?.getBoundingClientRect();
-    const pos = position ?? (r ? rfRef.current.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2.6 }) : { x: 0, y: 0 });
-    const ids = await uploadFiles(images);
-    const occ = liveOccupied();
-    const added = ids.map((assetId, i) => {
-      const data: GraphNodeData = { kind: 'asset', title: 'Image', assetId };
-      const h = estimatedHeight(data);
-      const p = findFreePosition({ x: pos.x - NODE_WIDTH / 2 + i * (NODE_WIDTH + 30), y: pos.y }, { width: NODE_WIDTH, height: h }, occ, { gapX: 48, gapY: 56 });
-      occ.push({ x: p.x, y: p.y, width: NODE_WIDTH, height: h });
-      return addNode(sessionId, data, p);
-    });
-    if (added.length) selectNodes(added);
-  }, [sessionId, liveOccupied, selectNodes]);
+  const importImages = useCallback(
+    (files: File[], position?: { x: number; y: number }) =>
+      importImageNodes(sessionId, files, canvasRef.current, rfRef.current, liveOccupied, selectNodes, position),
+    [sessionId, liveOccupied, selectNodes],
+  );
 
   useEffect(() => {
     if (embedded) return;
@@ -309,54 +245,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
     return () => window.removeEventListener('ogs:upload', open);
   }, [embedded]);
 
-  useEffect(() => {
-    const paste = (e: ClipboardEvent) => {
-      if (!insideRef.current || e.defaultPrevented || inField(e.target)) return;
-      const files = [...(e.clipboardData?.files ?? [])].filter(f => f.type.startsWith('image/'));
-      if (!files.length) {
-        if (!hasNodeClipboard()) return;
-        e.preventDefault();
-        const ids = pasteNodes(sessionId);
-        if (ids.length) selectNodes(ids);
-        return;
-      }
-      e.preventDefault();
-      void importImages(files);
-    };
-    document.addEventListener('paste', paste);
-    return () => document.removeEventListener('paste', paste);
-  }, [importImages, sessionId, insideRef, selectNodes]);
-
-  useEffect(() => {
-    if (embedded) return;
-    const key = (e: KeyboardEvent) => {
-      if (!insideRef.current || e.ctrlKey || e.metaKey || e.altKey || inField(e.target)) return;
-      const k = e.key.toLowerCase();
-      if (k === 'x') { e.preventDefault(); pickToolRef.current(toolRef.current === 'cut' ? lastTool.current : 'cut'); }
-      else if (k === 'escape' && toolRef.current === 'cut') pickToolRef.current(lastTool.current);
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [embedded, insideRef]);
-
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (!insideRef.current || !(e.ctrlKey || e.metaKey) || inField(e.target)) return;
-      const g = useStore.getState().sessions[sessionId]?.graph;
-      const ids = g?.nodes.filter((n) => selectedRef.current.has(n.id)).map((n) => n.id) ?? [];
-      const gids = g?.groups?.filter((x) => selectedRef.current.has(x.id)).map((x) => x.id) ?? [];
-      const k = e.key.toLowerCase();
-      if ((!ids.length && !gids.length) || window.getSelection()?.toString()) return;
-      if (k === 'c') { const n = copyNodes(sessionId, ids, gids); toast(`Copied ${n}`, 'success'); }
-      else if (k === 'x') { requestDeleteRef.current([...gids, ...ids], [], () => { copyNodes(sessionId, ids, gids); }); }
-      else if (k === 'g' && e.shiftKey) { const grp = gids.length === 1 ? g?.groups?.find((x) => x.id === gids[0]) : wholeGroup(g!, ids); if (grp) ungroup(sessionId, grp.id); }
-      else if (k === 'g' && gids.length + ids.length > 1) groupNodes(sessionId, [...gids, ...ids]);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [sessionId, insideRef]);
+  useCanvasShortcuts({ sessionId, embedded, insideRef, toolRef, lastTool, pickToolRef, selectedRef, requestDeleteRef, importImages, selectNodes });
 
   const runIds = useMemo(() => runnableIds(revision.nodes), [revision]);
 

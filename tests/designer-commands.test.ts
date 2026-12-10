@@ -56,7 +56,8 @@ const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.c
 
 describe('the Designer actions as commands', () => {
   it('every exported action is a command or says why it is not', () => {
-    const exported = new Set(Array.from(readFileSync('src/engine/design/actions.ts', 'utf8').matchAll(/^export (?:async )?function (\w+)/gm), (m) => m[1]));
+    const src = ['src/engine/design/actions.ts', 'src/engine/design/docActions.ts'].map((f) => readFileSync(f, 'utf8')).join('\n');
+    const exported = new Set(Array.from(src.matchAll(/^export (?:async )?function (\w+)/gm), (m) => m[1]));
     expect(Object.keys(DESIGNER_ACTIONS).sort()).toEqual([...exported].sort());
     const ids = new Set(Object.values(DESIGNER_ACTIONS).filter((to) => !to.startsWith('- ')));
     for (const id of ids) expect(command(id), id).toBeDefined();

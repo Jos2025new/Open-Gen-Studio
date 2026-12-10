@@ -127,7 +127,7 @@ export default [
   sides: [
     ['src/engine/design/exportRaster.ts', "resolution: 'document'"],
     ['src/engine/design/exportLimits.ts', 'export function checkExportSize'],
-    ['src/engine/design/actions.ts', 'const blob = await exportDoc(doc)'],
+    ['src/engine/design/docActions.ts', 'const blob = await exportDoc(doc)'],
     ['src/components/designer/ExportPanel.tsx', 'validateExport(doc, settings, target)'],
     ['docs/features/designer.md', '33.554.432'],
   ],
@@ -145,7 +145,7 @@ export default [
     ['src/engine/shortcuts.ts', 'DESIGN_EXPORT_KEY'],
     ['README.md', '| Mod + Shift + E |'],
     ['src/engine/design/exportDesign.ts', 'await exportPlan('],
-    ['src/engine/design/actions.ts', 'await prepareDesignExport('],
+    ['src/engine/design/docActions.ts', 'await prepareDesignExport('],
     ['src/engine/agent/canvasCalls.ts', 'until(prepareDesignExport('],
     ['docs/designer-controles/documentos.md', '## Exportación de fase 1'],
   ],

@@ -1,6 +1,8 @@
 import type { Layer } from '../types';
 import { unionBox, type Box } from './doc';
-import { bufferVersion, getRasterSurface, paintingLive } from './raster';
+import { bufferVersion, getRasterSurface } from './raster';
+import { erasingLive, markErasing, paintingLive } from './rasterLive';
+export { erasingLive };
 import type { RasterSurface } from './rasterSurface';
 import { rasterStrokeBox } from './rasterStrokes';
 
@@ -31,15 +33,6 @@ const byLayer = new Map<string, Entry>();
 /** `version` of a box carried to a stroke's working canvas: no content version matches it, so reads never trust it alone. */
 const CARRIED = -2;
 const ZERO: Origin = { x0: 0, y0: 0 };
-/** Layers whose current stroke erases: it only takes pixels away, so it never grows the layer's box. */
-const erasing = new Set<string>();
-export const erasingLive = (layerId: string): boolean => erasing.has(layerId);
-/** Sets whether the layer's stroke erases; returns whether it did. */
-export function markErasing(layerId: string, on: boolean): boolean {
-  const was = erasing.has(layerId);
-  if (on) erasing.add(layerId); else erasing.delete(layerId);
-  return was;
-}
 function rememberLayerBox(id: string, version: number, box: ReturnType<typeof alphaBounds>, exact: boolean, ref: HTMLCanvasElement | undefined, o: Origin): void {
   byLayer.delete(id);
   byLayer.set(id, { version, box, exact, ref, o: { x0: o.x0, y0: o.y0 } });
