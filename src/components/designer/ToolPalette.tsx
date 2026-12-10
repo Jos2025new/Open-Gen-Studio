@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { GalleryVerticalEnd } from '../ui/icons';
@@ -84,15 +84,11 @@ export function toolbarPlaceLabel(place: ToolbarPlace): string {
   return place === 'bottom' ? 'Bottom' : place === 'left' ? 'Left' : 'Right';
 }
 
-export function ToolPalette({ history, view, ...settings }: ComponentProps<typeof ToolSettings> & { history?: ReactNode; view: ReactNode }) {
+export function ToolPalette(settings: ComponentProps<typeof ToolSettings>) {
   const toolbarPlace = useDesignerToolbarPlace();
   const dockMode = useStore((s) => s.ui.designerDock) ?? 'tools';
   const docked = toolbarPlace === 'bottom' && dockMode === 'tools';
   const slot = useDockSlot();
-  const viewBar = <div className="designer-view" role="toolbar" aria-label="Canvas view" aria-orientation={docked ? 'horizontal' : 'vertical'}>
-    {history ? <div className="view-history">{history}</div> : null}
-    {view}
-  </div>;
   if (docked) return slot.bar && slot.options ? createPortal(<>
     <div className="designer-dock-start">
       <DesignsButton sessionId={settings.sessionId} active={settings.doc} up />
@@ -103,7 +99,6 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
     <div className="designer-palette is-docked">
       <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} designer optionsSlot={slot.options} />
     </div>
-    <div className="designer-dock-end"><span className="tool-dock-separator" aria-hidden="true" />{viewBar}</div>
   </>, slot.bar) : null;
   const side = toolbarPlace === 'right' ? 'right' : 'left';
   const sideClass = `designer-side${side === 'right' ? ' is-side-right' : ''}${toolbarPlace !== 'bottom' ? ' is-pinned-side' : ''}`;
@@ -130,7 +125,6 @@ export function ToolPalette({ history, view, ...settings }: ComponentProps<typeo
     <div className="designer-palette is-side">
       <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} vertical side={side} />
     </div>
-    {viewBar}
     <DesignerCorner sessionId={settings.sessionId} toolbarPlace={toolbarPlace} />
     <ComposerOptions
       label="Attach images"

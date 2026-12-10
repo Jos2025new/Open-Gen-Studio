@@ -184,9 +184,7 @@ export function DesignerWorkspace() {
     <DesignerChatImport sessionId={sessionId} placedAssetsSig={placedAssetsSig} />
     {doc ? <>
       <DocumentPicker sessionId={sessionId} docs={visibleDocs} active={doc} />
-      <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve}
-        history={null}
-        view={null} />
+      <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       <ToolHelpLine />
       <Stage key={doc.id} sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
       <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(sessionId, doc.id)} />

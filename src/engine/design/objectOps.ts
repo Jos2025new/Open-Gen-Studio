@@ -9,7 +9,8 @@ import { looksUnchanged, noChangeNote } from './symmetry';
 import { shiftStroke, strokeBox } from './strokes';
 import { moveRasterStroke, rasterStrokeBox } from './rasterStrokes';
 import {composeRaster} from './rasterCompose';
-import { alignBoxDelta, turnVector, unionBoxes, type AlignTo, type Box, type RelativeTo, type Turn } from './transform';
+import { alignBoxDelta, distributeBoxes, turnVector, unionBoxes, type AlignTo, type Box, type RelativeTo, type Turn } from './transform';
+export { distributeBoxes };
 import { pixelsNotReady } from './rasterMissing';
 import { hitTestPixel, layerBox } from './render';
 import { apply, IDENTITY, invert, multiply, rotateAbout, scaleAbout, type Mat } from './matrix';
@@ -193,25 +194,6 @@ export function alignBoxes(doc: Pick<DesignDoc, 'width' | 'height'>, objs: Array
 /** Even gaps between 3+ picked objects, within their original span. */
 export function distributeObjectDeltas(layer: Layer, ids: string[], axis: 'h' | 'v'): Map<string, { dx: number; dy: number }> {
   return distributeBoxes(layerObjects(layer).filter((o) => ids.includes(o.id)), axis);
-}
-
-/** The same for boxes that may come from several layers (the ids must be unique among them). */
-export function distributeBoxes(items: Array<{ id: string; box: Box }>, axis: 'h' | 'v'): Map<string, { dx: number; dy: number }> {
-  const out = new Map<string, { dx: number; dy: number }>();
-  if (items.length < 3) return out;
-  const h = axis === 'h';
-  items.sort((a, z) => (h ? a.box.x - z.box.x : a.box.y - z.box.y));
-  const first = items[0].box;
-  const span = Math.max(...items.map(({ box }) => h ? box.x + box.w : box.y + box.h)) - (h ? first.x : first.y);
-  const used = items.reduce((n, i) => n + (h ? i.box.w : i.box.h), 0);
-  const gap = (span - used) / (items.length - 1);
-  let at = h ? first.x : first.y;
-  for (const i of items) {
-    const d = at - (h ? i.box.x : i.box.y);
-    if (d) out.set(i.id, h ? { dx: d, dy: 0 } : { dx: 0, dy: d });
-    at += (h ? i.box.w : i.box.h) + gap;
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -24,7 +24,7 @@ export default [
       ['src/components/chat/SettingsCard.tsx', 'unlockDraft(sessionId'],
       ['src/engine/agent/draftActions.ts', 'export function unlockDraft'],
       ['src/engine/agent/conversation.ts', 'confirmedSections(item'],
-      ['src/engine/agent/context.ts', '${DRAFT_RULE}'],
+      ['src/engine/agent/systemPrompt.ts', '${DRAFT_RULE}'],
       ['src/engine/improveShot.ts', 'export function improvePlan'],
       ['src/components/chat/ImproveShotButton.tsx', 'export function ImproveShotButton'],
       ['src/components/chat/GenerationCard.tsx', '<ImproveShotButton'],
@@ -51,7 +51,7 @@ export default [
     what: 'Niveles de contraste de la ideación: la regla siempre activa, la guía skill:contrast, el índice y la línea de contexto cuando el usuario pide un nivel dicen lo mismo.',
     sides: [
       ['src/engine/contrast.ts', 'export const CONTRAST_RULE'],
-      ['src/engine/agent/context.ts', '${CONTRAST_RULE}'],
+      ['src/engine/agent/systemPrompt.ts', '${CONTRAST_RULE}'],
       ['src/engine/agent/contrastContext.ts', 'export function contrastLines'],
       ['src/engine/skills/guides.ts', "rest === 'contrast'"],
       ['src/engine/guides/contrast.md', 'Contrast levels'],
@@ -63,7 +63,7 @@ export default [
     what: 'Aspecto de las personas no descritas (2026-10-18): la regla del agente, la línea de contexto con el ajuste (occidental por defecto, asiático solo si se pide), el campo de Ajustes y el aviso en las guías de los modelos chinos dicen lo mismo; una referencia de la persona manda.',
     sides: [
       ['src/engine/peopleLook.ts', 'export const LOOK_RULE'],
-      ['src/engine/agent/context.ts', '${LOOK_RULE}'],
+      ['src/engine/agent/systemPrompt.ts', '${LOOK_RULE}'],
       ['src/engine/agent/context.ts', 'peopleLookLine(st.settings)'],
       ['src/store/storeTypes.ts', 'peopleLook?: string'],
       ['src/components/shell/PeopleLookRow.tsx', 'export function PeopleLookRow'],

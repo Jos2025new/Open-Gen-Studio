@@ -24,7 +24,6 @@
 .settings-text .tool-settings > :nth-child(4) { grid-column: span 2; }
 .settings-text .tool-settings > :nth-child(7) { grid-column: span 5; }
 .dock-designer { left: 50%; }
-.layers-panel .panel-tab { width: 2.25rem; height: 2rem; flex: 0 0 2.25rem; justify-content: center; padding: 0; border-radius: var(--radius-s); }
 .layer-appearance { border: 0; margin: 0; padding: 0.625rem 0.5rem; min-width: 0; }
 .layer-appearance .prop-row { grid-template-columns: minmax(6.25rem,1fr) minmax(0,1fr); gap: 0.5rem; align-items: center; }
 .layer-appearance .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -167,7 +166,6 @@
 .context-scroll { flex: 0 0 1.125rem; height: var(--control-h); color: var(--text-2); border-radius: var(--radius-s); padding: 0; }
 .context-scroll:hover:not(:disabled) { background: var(--surface-hover); }
 .designer-palette { --palette-left: var(--designer-dock-left); }
-.layers-panel .panel-tab { width: auto; flex: 0 1 auto; gap: 0.375rem; padding: 0 0.5rem; font-size: var(--fs-xs); }
 @media (max-width: 540px) {
   .ws-designer { --designer-dock-left: 0.625rem; }
   .ws-designer .dock-designer { width: calc(100% - var(--designer-dock-left) - 0.625rem); }
@@ -286,18 +284,6 @@
 .context-target strong { color: var(--text); font-weight: 600; }
 .context-target span { color: var(--text); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
 .context-more { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; }
-/* Right panel (LayersPanel.tsx, plan step 2): the inspector on top, the layers below with a draggable split. */
-.layers-panel > .panel-tabs { order: 0; }
-.layers-panel > .layers-body { order: 1; flex: 1 1 auto; min-height: 7.5rem; }
-.layers-panel > .layers-split { order: 2; }
-.layers-panel > .layer-appearance { order: 3; }
-.layers-panel > .layer-shelf { order: 4; border-bottom: 0; border-top: 1px solid var(--border); }
-.layers-panel .layer-shelf .layer-list { max-height: none; height: var(--layers-list-h, 15rem); overflow: auto; }
-.layers-panel.is-layers-only > .layers-body, .layers-panel.is-layers-only > .layers-split { display: none; }
-.layers-panel.is-layers-only .layer-shelf { flex: 1 1 auto; display: flex; flex-direction: column; }
-.layers-panel.is-layers-only .layer-shelf .layer-list { height: auto; flex: 1 1 auto; }
-.layers-split { height: 0.4375rem; flex: 0 0 0.4375rem; cursor: row-resize; background: transparent; border-top: 1px solid var(--border); touch-action: none; }
-.layers-split:hover, .layers-split:active { background: var(--accent-line); }
 .layers-panel .layer-shelf .layer-row { position: relative; }
 /* Under the FX layer's name: what it acts on ("→ Photo"), small, after the thumbnail. */
 .layer-fx-target { position: absolute; left: 3.25rem; right: 3.5rem; bottom: 0.25rem; font-size: var(--fs-xs); line-height: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }

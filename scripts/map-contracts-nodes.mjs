@@ -97,7 +97,7 @@ export default [{
     ['src/engine/flow/actions.ts', "applyEdit({ session: sessionId, op: { op: 'connect'"],
     ['src/engine/nodes/system.ts', 'applyEdit({ session: sessionId, op })'],
     ['src/engine/flow/actions.ts', '...runProblems(graph, run.runIds'],
-    ['src/engine/graphTypes.ts', 'export interface BrokenLink'],
+    ['src/engine/graphTypes.ts', 'interface BrokenLink'],
     ['src/engine/nodecore/action.ts', 'export function runAction'],
     ['src/engine/nodecore/commands.ts', 'snapshotById(args.approval)?.preview.estimate ?? UNKNOWN'],
   ],

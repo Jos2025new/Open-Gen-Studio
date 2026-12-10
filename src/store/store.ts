@@ -1,8 +1,7 @@
 import { normalizeAgentTitles } from '../engine/nodes/agentNames';
 import { finishSpaceUi } from './spaceUi';
 import { MAIN_THREAD, freshAgent, migrateAgents } from '../engine/agent/threads';
-import { markStateDirty, beginStateSave, failSave, hasPendingSave, saveStatus } from './saveStatus';
-import { reportSave } from './saveReport';
+import { markStateDirty, beginStateSave, failSave, hasPendingSave, reportSave, saveStatus } from './saveStatus';
 import { persistState } from './persistJson';
 import { pickUi, type PageUiPrefs } from './persistUi';
 import { DEFAULT_STROKE_STYLE, DEFAULT_TEXT_STYLE, storeHooks } from '../engine/storeBindings';

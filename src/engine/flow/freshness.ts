@@ -10,7 +10,7 @@ import { lyricsBody, lyricsParam, mentionSubjects, wireParams } from '../params'
 
 export { stable };
 
-export function comparableSettings(modelRef: string, settings: GenSettings, schemas: Record<string, ModelSchema> = {}, automaticSeed = false) {
+function comparableSettings(modelRef: string, settings: GenSettings, schemas: Record<string, ModelSchema> = {}, automaticSeed = false) {
   const schema = schemas[modelRef];
   const source = { ...settings, ...(automaticSeed ? { seed: undefined } : {}) };
   if (!schema) return source;

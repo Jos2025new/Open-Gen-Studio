@@ -234,24 +234,29 @@ export function alignDeltas(doc: Pick<DesignDoc, 'width' | 'height'>, layers: La
   return out;
 }
 
-/** Even gaps between 3+ layers, the outer two staying put. */
-export function distributeDeltas(layers: Layer[], axis: 'h' | 'v'): Map<string, { dx: number; dy: number }> {
-  const items = layers.map((l) => ({ l, b: layerBox(l) })).filter((x): x is { l: Layer; b: Box } => Boolean(x.b));
+/** Even gaps between 3+ boxes, within their original span. */
+export function distributeBoxes(items: Array<{ id: string; box: Box }>, axis: 'h' | 'v'): Map<string, { dx: number; dy: number }> {
   const out = new Map<string, { dx: number; dy: number }>();
   if (items.length < 3) return out;
   const h = axis === 'h';
-  items.sort((a, z) => (h ? a.b.x - z.b.x : a.b.y - z.b.y));
-  const first = items[0].b, last = items[items.length - 1].b;
-  const span = h ? last.x + last.w - first.x : last.y + last.h - first.y;
-  const used = items.reduce((n, i) => n + (h ? i.b.w : i.b.h), 0);
+  items.sort((a, z) => (h ? a.box.x - z.box.x : a.box.y - z.box.y));
+  const first = items[0].box;
+  const span = Math.max(...items.map(({ box }) => h ? box.x + box.w : box.y + box.h)) - (h ? first.x : first.y);
+  const used = items.reduce((n, i) => n + (h ? i.box.w : i.box.h), 0);
   const gap = (span - used) / (items.length - 1);
   let at = h ? first.x : first.y;
   for (const i of items) {
-    const d = at - (h ? i.b.x : i.b.y);
-    if (d) out.set(i.l.id, h ? { dx: d, dy: 0 } : { dx: 0, dy: d });
-    at += (h ? i.b.w : i.b.h) + gap;
+    const d = at - (h ? i.box.x : i.box.y);
+    if (d) out.set(i.id, h ? { dx: d, dy: 0 } : { dx: 0, dy: d });
+    at += (h ? i.box.w : i.box.h) + gap;
   }
   return out;
+}
+
+/** Even gaps between 3+ layers, the outer two staying put. */
+export function distributeDeltas(layers: Layer[], axis: 'h' | 'v'): Map<string, { dx: number; dy: number }> {
+  const items = layers.map((l) => { const box = layerBox(l); return box ? { id: l.id, box } : null; }).filter((x): x is { id: string; box: Box } => Boolean(x));
+  return distributeBoxes(items, axis);
 }
 
 function moveLayers(sessionId: string, docId: string, deltas: Map<string, { dx: number; dy: number }>): void {

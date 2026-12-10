@@ -37,7 +37,7 @@ export default [
     what: 'Todos los modos reciben dirección de video común; la guía amplía cámara, física, multirreferencia y transiciones respetando el estilo y las entradas disponibles.',
     sides: [
       ['src/engine/procedure.ts', 'export const VIDEO_DIRECTION_POLICY'],
-      ['src/engine/agent/context.ts', '${VIDEO_DIRECTION_POLICY}'],
+      ['src/engine/agent/systemPrompt.ts', '${VIDEO_DIRECTION_POLICY}'],
       ['src/engine/guides/directing.md', 'Transitions: a beat is an action interval'],
       ['src/engine/skills/catalog.ts', 'Follow the requested aspect, medium and style'],
     ],

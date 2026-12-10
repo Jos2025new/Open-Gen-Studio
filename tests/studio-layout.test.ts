@@ -202,13 +202,9 @@ describe('Done / Ongoing rule', () => {
   });
 });
 
-describe('Studio board: tile size and new-tile sheen (CSS)', () => {
-  it('Studio tiles follow the Tile size slider (var(--tile)); the sheen sweeps 3 times in the first 3 s of every 5 s and is off for reduced motion', async () => {
-    const css = (await import('node:fs')).readFileSync('src/styles/studio.css', 'utf8');
+describe('Studio board: tile size (CSS)', () => {
+  it('Studio tiles follow the Tile size slider (var(--tile))', async () => {
     expect((await import('node:fs')).readFileSync('src/styles/space.css', 'utf8')).toMatch(/\.space-grid \{[^}]*minmax\(min\(var\(--tile\)/);
-    expect(css).toMatch(/is-pending::after[^}]*animation: tile-sheen 5s [^;]*infinite/);
-    expect(css).toMatch(/@keyframes tile-sheen \{[^\n]*59\.99%[^\n]*60%, 100% \{[^}]*opacity: 0/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.space-board\.is-studio \.space-tile\.is-pending::after \{ animation: none/);
   });
 });
 

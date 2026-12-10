@@ -2,8 +2,7 @@ import { downloadBlob } from '../lib/media';
 import { stateDb } from '../lib/idb';
 import { holdsWriterLock } from '../lib/writerLock';
 import { persistState } from './persistJson';
-import { beginStateSave, failSave, markStateDirty, resetSaveStatus, saveStatus } from './saveStatus';
-import { reportSave } from './saveReport';
+import { beginStateSave, failSave, markStateDirty, reportSave, resetSaveStatus, saveStatus } from './saveStatus';
 import { useStore } from './store';
 
 /** What the app would save right now (the store's `partialize`), without the API keys. */

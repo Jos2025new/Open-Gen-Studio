@@ -9,6 +9,6 @@ describe('WORK_RULES', () => {
     expect(WORK_RULES).toContain('no apologies');
   });
   it('is wired into the agent context', () => {
-    expect(readFileSync('src/engine/agent/context.ts', 'utf8')).toContain('${WORK_RULES}');
+    expect(readFileSync('src/engine/agent/systemPrompt.ts', 'utf8')).toContain('${WORK_RULES}');
   });
 });

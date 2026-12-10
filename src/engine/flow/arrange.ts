@@ -350,7 +350,7 @@ interface OutputSnapshot {
   hadGroups: boolean;
   copiedInputIds: string[];
 }
-export type DetachedOutputGroup = GraphGroup & { detachedOutputs: OutputSnapshot };
+type DetachedOutputGroup = GraphGroup & { detachedOutputs: OutputSnapshot };
 
 export function detachedOutputGroup(graph: Graph | undefined, nodeId: string): DetachedOutputGroup | undefined {
   return graph?.groups?.find(g => g.nodeIds.includes(nodeId) && 'detachedOutputs' in g) as DetachedOutputGroup | undefined;

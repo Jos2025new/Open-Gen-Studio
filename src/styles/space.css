@@ -52,7 +52,6 @@
 .space-grid { --tile: 17.5rem; display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr)); }
 .space-tile { position: relative; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-m); background: var(--bg); }
 .space-tile:hover { border-color: var(--border-strong); }
-.space-tile.is-selected { border-color: var(--accent-line); box-shadow: inset 0 0 0 2px var(--accent); }
 .space-tile > .media { width: 100%; height: 100%; object-fit: contain; }
 .space-tile.is-pending { cursor: default; }
 .space-tile .shimmer { position: absolute; inset: 0; }
@@ -122,7 +121,7 @@
 .space-card-value { font-size: var(--fs-m); color: var(--text); }
 .space-go { color: var(--accent); border: 1px solid var(--accent-line); }
 .space-hint-note { color: var(--warn); }
-.space-tile.is-selected { box-shadow: none; }
+.space-tile.is-selected { border-color: var(--accent-line); box-shadow: none; }
 .space-tile.is-selected::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none; }
 
 .space-fold { display: inline-flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-2); text-align: left; }

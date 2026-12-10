@@ -84,9 +84,6 @@ export function createStoreB(dir, opts = {}) {
     journalPut: db.prepare('INSERT INTO event_journal (ts, kind, id, meta) VALUES (?, ?, ?, ?)'),
     journalAll: db.prepare('SELECT seq, ts, kind, id, meta FROM event_journal ORDER BY seq ASC'),
     journalByKind: db.prepare('SELECT seq, ts, kind, id, meta FROM event_journal WHERE kind = ? ORDER BY seq ASC'),
-    // C: most recent records of a collection, and pages of history older than a position.
-    recRecent: db.prepare('SELECT id, pos, meta FROM records WHERE coll = ? ORDER BY pos DESC LIMIT ?'),
-    recPage: db.prepare('SELECT id, pos, meta FROM records WHERE coll = ? AND pos < ? ORDER BY pos DESC LIMIT ?'),
     recCount: db.prepare('SELECT COUNT(*) AS n FROM records WHERE coll = ?'),
     recAll: db.prepare('SELECT coll, id, pos, meta FROM records ORDER BY coll, pos'),
   };
@@ -110,40 +107,6 @@ export function createStoreB(dir, opts = {}) {
     const sessions = {};
     for (const r of sessRows) { order.push(r.id); sessions[r.id] = r.json; }
     return assembleText({ savedAt: h.saved_at, version: h.version, globals, order, sessions });
-  }
-
-  /**
-   * C startup: sessions, scalars, library, the last `spend` spend entries and the most recent `gens` / `assets`
-   * records. `partial` tells the client how many records each collection holds and the position to page from.
-   * Same text shape as read(), with a `partial` member and shorter collections.
-   */
-  function readPartial({ gens = 2000, assets = 1000, spend = 500 } = {}) {
-    const h = q.headGet.get();
-    if (!h) return null;
-    const smallText = q.smallGet.get()?.json;
-    if (smallText == null) throw new Error('store corrupt: head without the small row');
-    const part = {};
-    for (const [coll, n] of [['generations', gens], ['assets', assets], ['library', 1e9]]) {
-      const rows = q.recRecent.all(coll, n).reverse();
-      part[coll] = { total: q.recCount.get(coll).n, from: rows.length ? rows[0].pos : '', text: rows.map((r) => (coll === 'library' ? r.meta : `${json(r.id)}:${r.meta}`)).join(',') };
-    }
-    const spendTail = h.spend_len ? q.spendTail.all(h.spend_last, Math.min(spend, h.spend_len)).reverse().map((r) => r.meta).join(',') : '';
-    const inner = smallText.slice(1, -1);
-    const globals = `{${inner}${inner ? ',' : ''}"generations":{${part.generations.text}},"assets":{${part.assets.text}},"library":[${part.library.text}],"spendLog":[${spendTail}]}`;
-    const sessRows = q.sessAll.all();
-    const order = [];
-    const sessions = {};
-    for (const r of sessRows) { order.push(r.id); sessions[r.id] = r.json; }
-    const text = assembleText({ savedAt: h.saved_at, version: h.version, globals, order, sessions });
-    const meta = json({ spendLen: h.spend_len, spendLoaded: Math.min(spend, h.spend_len), generations: { total: part.generations.total, from: part.generations.from }, assets: { total: part.assets.total, from: part.assets.from } });
-    return `${text.slice(0, -1)},"partial":${meta}}`;
-  }
-
-  /** History by pages: records of `coll` older than position `before`, newest first. */
-  function readPage(coll, before, limit = 500) {
-    if (!COLLS.includes(coll)) throw new Error(`unknown collection ${coll}`);
-    const rows = q.recPage.all(coll, before, limit);
-    return { items: rows.map((r) => [r.id, r.meta]), next: rows.length === limit ? rows[rows.length - 1].pos : null };
   }
 
   // Same name the format-2 store puts in the 409 body: one file per kind, reused for a minute
@@ -461,5 +424,5 @@ export function createStoreB(dir, opts = {}) {
     const size = (f) => { try { return statSync(f).size; } catch { return 0; } };
     return { db: size(file), wal: size(`${file}-wal`), shm: size(`${file}-shm`) };
   }
-  return { read, readPartial, readPage, readAssetRevisions, readJournal, recordEvent, commit, checkpoint, idle: () => { checkpoint(); return 0; }, sizes, lastStats: () => lastStats, close: () => db.close(), file };
+  return { read, readAssetRevisions, readJournal, recordEvent, commit, checkpoint, idle: () => { checkpoint(); return 0; }, sizes, lastStats: () => lastStats, close: () => db.close(), file };
 }

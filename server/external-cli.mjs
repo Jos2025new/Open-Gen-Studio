@@ -1,8 +1,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmodSync, createReadStream, lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createArtifactStore, EXPORT_ID_RE } from './external-cli-artifacts.mjs';
-import { createUploadStore, UPLOAD_ID_RE } from './external-cli-uploads.mjs';
+import { createArtifactStore, createUploadStore, EXPORT_ID_RE, UPLOAD_ID_RE } from './external-cli-artifacts.mjs';
 
 const PREFIX = '/x/ext/';
 const DISCONNECTED = 'Link an Open Gen Studio sandbox tab first.';

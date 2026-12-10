@@ -139,7 +139,7 @@ export default [
     id: 'guided-asks',
     what: 'Guided pregunta antes de cada plan: el prompt lo dice y el runtime rechaza un plan sin preguntas.',
     sides: [
-      ['src/engine/agent/context.ts', 'Guided, one questions card before every plan'],
+      ['src/engine/agent/systemPrompt.ts', 'Guided, one questions card before every plan'],
       ['src/engine/agent/proposePlanCall.ts', 'Guided mode: ask your questions first'],
       ['src/engine/agent/context.ts', "mode: guided (ask before each plan"],
     ],
@@ -149,7 +149,7 @@ export default [
     id: 'direct-guides',
     what: 'Direct no tiene tarjeta de ajustes: las guías de los modelos del compositor llegan con la petición.',
     sides: [
-      ['src/engine/agent/context.ts', "in Direct, the composer's model guides come with the request"],
+      ['src/engine/agent/systemPrompt.ts', "in Direct, the composer's model guides come with the request"],
       ['src/engine/agent/requestGuides.ts', 'In Direct there is no card'],
       ['src/engine/agent/requestGuides.ts', 'export function earlyModelGuide'],
     ],
@@ -269,7 +269,7 @@ export default [
     sides: [
       ['src/engine/ops.ts', 'export const OPS'],
       ['src/engine/procedure.ts', 'export const OP_LINES'],
-      ['src/engine/agent/context.ts', '${OP_LINES}'],
+      ['src/engine/agent/systemPrompt.ts', '${OP_LINES}'],
     ],
     tests: ['tests/agent-procedure.test.ts'],
   },
@@ -279,7 +279,7 @@ export default [
     sides: [
       ['src/engine/providers/nanogptAudio.ts', "export const SPEECH_MODELS = ['google/gemini-3.8-flash-tts'"],
       ['src/engine/procedure.ts', 'export const AUDIO_STEP'],
-      ['src/engine/agent/context.ts', '${AUDIO_STEP}'],
+      ['src/engine/agent/systemPrompt.ts', '${AUDIO_STEP}'],
       ['docs/catalogo-voz-y-efectos.md', 'Gemini 3.8 Flash TTS'],
     ],
     tests: ['tests/nanogpt-speech.test.ts'],

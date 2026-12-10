@@ -70,7 +70,6 @@ export const IMPERFECTIONS: ReadonlyArray<{ id: string; label: string; image: st
 ];
 
 export const presetById = (id?: string) => CAPTURE_PRESETS.find((p) => p.id === id);
-export const legacyById = (id?: string) => LEGACY_PRESETS.find((p) => p.id === id);
 export const presetsFor = (kind: 'image' | 'video') => CAPTURE_PRESETS.filter((p) => !p.only || p.only === kind);
 
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);

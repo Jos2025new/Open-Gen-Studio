@@ -36,7 +36,7 @@ describe('people in prompts: age and body', () => {
     expect(PEOPLE_RULE).toMatch(/Students of 18-19/);
   });
   it('is wired into the agent context', () => {
-    expect(readFileSync('src/engine/agent/context.ts', 'utf8')).toContain('${PEOPLE_RULE}');
+    expect(readFileSync('src/engine/agent/systemPrompt.ts', 'utf8')).toContain('${PEOPLE_RULE}');
   });
   it('the UGC brief uses target ranges', () => {
     const w = workflowById('ugc');

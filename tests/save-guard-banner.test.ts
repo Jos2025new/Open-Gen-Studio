@@ -11,8 +11,7 @@ vi.mock('../src/lib/idb', () => ({
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SaveGuardBanner } from '../src/components/shell/SaveGuardBanner';
-import { failSave, hasPendingSave, markStateDirty, beginStateSave, resetSaveStatus, saveStatus } from '../src/store/saveStatus';
-import { reportSave } from '../src/store/saveReport';
+import { failSave, hasPendingSave, markStateDirty, beginStateSave, reportSave, resetSaveStatus, saveStatus } from '../src/store/saveStatus';
 import { guard, setProblem } from '../src/lib/saveGuard';
 import { page } from '../src/store/saveRecovery';
 import { useStore } from '../src/store/store';

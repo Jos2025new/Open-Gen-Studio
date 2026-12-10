@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectedState } from '../src/components/shell/connectedState';
+import { connectedState } from '../src/components/shell/TopBar';
 
 describe('top bar Connected dot', () => {
   it('is not green while the disk server is down, even with providers connected', () => {

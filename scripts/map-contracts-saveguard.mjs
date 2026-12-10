@@ -17,7 +17,7 @@ export default [
       ['src/lib/disk.ts', 'export interface KeepVersion'],
       ['src/lib/idb.ts', 'async function approvalFor(parts: V2Parts)'],
       ['src/lib/saveGuard.ts', 'export async function sha256Hex'],
-      ['src/store/saveReport.ts', "result === 'rejected'"],
+      ['src/store/saveStatus.ts', "result === 'rejected'"],
       ['src/store/saveRecovery.ts', 'export async function keepThisVersion'],
       ['src/components/shell/SaveGuardBanner.tsx', 'Keep this version'],
     ],

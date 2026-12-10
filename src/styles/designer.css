@@ -26,10 +26,6 @@
 .document-choice small { color: var(--text-3); }
 .document-thumb { width: 100%; height: 6rem; background: var(--bg-canvas); object-fit: contain; }
 @media (max-width: 767px) { .document-picker { top: 3.375rem; left: 0.625rem; } }
-.popover.document-picker-popover { background: transparent; border: 0; box-shadow: none; padding: 0; }
-.document-picker-popover .document-thumbnails { padding: 0; }
-.document-picker-popover .document-choice { background: var(--surface); }
-.document-picker-popover .document-choice.is-active { background: var(--surface-2); }
 
 /* Layer operations first, at the left edge; order, duplicate and delete stay on the right. */
 .layer-actions-gap { flex: 1; }
@@ -212,16 +208,6 @@
 .geometry-empty { font-size: var(--fs-xs); margin: 0; }
 .edit-mode { gap: 0.375rem; }.edit-mode-field .edit-mode { padding: 0; border: 0; background: none; }.edit-mode-field .opt-label { display: none; }
 .menu-target { font-size: var(--fs-xs); color: var(--text-3, var(--text-2)); padding: 0.25rem 0.625rem 0.375rem; border-bottom: 1px solid var(--border); margin-bottom: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Layers panel as docked tabs (Inkscape-like): the open tab shows icon and name, the others only the icon. */
-.panel-tabs { display: flex; align-items: center; gap: 0.125rem; padding: 0.25rem 0.375rem 0; border-bottom: 1px solid var(--border); min-width: 0; }
-.panel-tab { display: inline-flex; align-items: center; gap: 0.375rem; height: 1.875rem; padding: 0 0.625rem; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; color: var(--text-2); font-size: var(--fs-s); white-space: nowrap; min-width: 0; margin-bottom: -1px; }
-.panel-tab span { overflow: hidden; text-overflow: ellipsis; }
-.panel-tab:hover { color: var(--text); background: var(--surface-2); }
-.panel-tab.is-active { color: var(--text); background: var(--surface); border-color: var(--border); font-weight: 550; }
-.panel-tabs-gap { flex: 1; min-width: 0.25rem; }
-.panel-tabs .panel-head-actions { flex-shrink: 1; }
-.panel-tab-body { display: flex; flex-direction: column; flex: 1; min-height: 0; border-bottom: 0; }
-.panel-tab-body .layer-list { max-height: none; flex: 1; min-height: 0; }
 
 /* Tips with a close button take clicks (the plain warning tips stay click-through). */
 .stage-hint.has-close { display: flex; align-items: center; gap: 8px; pointer-events: none; padding-right: 4px; }

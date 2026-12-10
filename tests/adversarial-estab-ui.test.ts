@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectedState } from '../src/components/shell/connectedState';
+import { connectedState } from '../src/components/shell/TopBar';
 import { ordinaryGraph } from '../src/engine/nodes/omni';
 import type { Graph } from '../src/engine/types';
 

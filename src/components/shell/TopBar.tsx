@@ -1,17 +1,27 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft } from '../ui/icons';
+import { ArrowLeft, MessageSquare, PenTool, Workflow, type LucideIcon } from '../ui/icons';
 import { renameSession, setUi, useStore } from '../../store/store';
 import { usePopover } from '../ui/Popover';
 import { SessionSwitcher } from './SessionSwitcher';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
-import type { RemoteProviderId } from '../../engine/types';
-import { WORKSPACES } from './WorkspaceMenu';
+import type { RemoteProviderId, Workspace } from '../../engine/types';
 import { StudioReopen } from '../studio/StudioReopen';
 import { getLeftSlot, subscribeLeftSlot, setHomeTabsSlot } from './topbarSlot';
 import { saveStatus } from '../../store/saveStatus';
-import { connectedState } from './connectedState';
 import { TopBarRightMenu, type RightSubPanel } from './TopBarHub';
+
+const WORKSPACES: Array<{ id: Workspace; label: string; icon: LucideIcon; hint: string }> = [
+  { id: 'chat', label: 'Chat', icon: MessageSquare, hint: 'Conversation, questions and results' },
+  { id: 'node', label: 'Node', icon: Workflow, hint: 'Connected flows of cards' },
+  { id: 'designer', label: 'Designer', icon: PenTool, hint: 'Layers: raster, vector and text' },
+];
+
+/** The top bar's «Connected» dot: green only when a provider is connected AND the local disk server is taking saves. */
+export function connectedState(providers: number, saveReason: 'conflict' | 'possible-loss' | 'disk' | null): { on: boolean; title: string } {
+  if (saveReason === 'disk') return { on: false, title: 'The local server is not reachable: your work is not being saved to disk.' };
+  return { on: providers > 0, title: providers > 0 ? `${providers} provider(s) connected` : 'No provider connected' };
+}
 import '../../styles/topbar-home.css';
 import '../../styles/compact-popovers.css';
 import '../../styles/topbar-groups.css';

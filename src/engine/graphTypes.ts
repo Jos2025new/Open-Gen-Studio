@@ -11,7 +11,7 @@ import type { KitGroupLink } from './libraryTypes';
 export interface ExtraNodeKinds {}
 /** Same for a system part: its file merges `interface ExtraSystemTypes { <type>: true }`. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface ExtraSystemTypes {}
+interface ExtraSystemTypes {}
 export const BASE_NODE_KINDS = ['text', 'image', 'video', 'audio', 'model3d', 'tool', 'asset', 'ref'] as const;
 export type BaseNodeKind = typeof BASE_NODE_KINDS[number];
 export type NodeKind = BaseNodeKind | keyof ExtraNodeKinds;
@@ -134,7 +134,7 @@ export interface GraphEdge {
 }
 
 /** A link whose node was deleted (ADR 0031 point 2): kept visible to the core as invalid, never silently dropped. */
-export interface BrokenLink {
+interface BrokenLink {
   edge: GraphEdge;
   /** Which end of the link is gone. */
   missing: 'source' | 'target';

@@ -23,7 +23,7 @@ export default [
       ['src/engine/agent/tools.ts', "ready: { type: 'boolean' }"],
       ['src/engine/agent/canvasCalls.ts', 'cardInsteadOfGuide('],
       ['src/engine/skills/workflowCard.ts', 'export function cardInsteadOfGuide'],
-      ['src/engine/agent/context.ts', 'read_guide of a workflow returns its card'],
+      ['src/engine/agent/systemPrompt.ts', 'read_guide of a workflow returns its card'],
     ],
     tests: ['tests/workflow-ask-first.test.ts'],
   },

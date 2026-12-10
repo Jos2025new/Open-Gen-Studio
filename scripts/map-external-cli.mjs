@@ -4,7 +4,7 @@ export default {
   sides: [
     ['scripts/dev-sandbox.mjs', 'bridge.publish(root)'],
     ['vite.config.ts', "'**/external-cli.json*'"],
-    ['server/external-cli-uploads.mjs', 'export function createUploadStore'],
+    ['server/external-cli-artifacts.mjs', 'export function createUploadStore'],
     ['scripts/ogs-cli-upload.mjs', 'export async function uploadFile'],
     ['server/external-cli.mjs', "const PREFIX = '/x/ext/';"],
     ['scripts/ogs-cli.mjs', '/.sandbox/external-cli.json'],
