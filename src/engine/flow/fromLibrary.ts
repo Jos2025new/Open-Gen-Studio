@@ -8,7 +8,7 @@ import type { Asset, Graph, GraphEdge, GraphGroup, GraphNode, Subject } from '..
 import { groupSubtree } from './groupTree';
 import { NODE_WIDTH, nodeOutputAsset } from './graph';
 import { assetRatio } from '../libraryBoard';
-import { placedAt, placeNodes } from '../libraryLayout';
+import { placedAt, placeNodes } from '../libraryBoard';
 
 /* Sister of chatToNodes: import Library graphs into Nodes as a named group (1 undo step, no run) and save back. */
 const refEdge = (e: GraphEdge, id: string, source: string, target: string): GraphEdge => ({

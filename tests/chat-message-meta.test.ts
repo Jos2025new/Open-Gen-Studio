@@ -28,7 +28,8 @@ vi.mock('../src/lib/writerLock', async (importOriginal) => {
 
 import { FeedList } from '../src/components/chat/FeedList';
 import { ThreadPeek } from '../src/components/composer/ThreadPeek';
-import { DesignerCorner, useCorner } from '../src/components/node/NodeSide';
+import { useCorner } from '../src/components/node/NodeSide';
+import { DesignerCorner } from '../src/components/designer/DesignerSideFrame';
 import { sendAgentMessage } from '../src/engine/agent/runtime';
 import { notice } from '../src/engine/agent/runtimeShared';
 import { buildMessageMetaSummary, formatMessageDateTime } from '../src/engine/feedMeta';

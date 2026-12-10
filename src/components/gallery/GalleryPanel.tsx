@@ -11,7 +11,7 @@ import { isKit, KIT_KINDS, KIT_KIND_LIST, type KitKind, type KitVersionRef } fro
 import { kitColors } from '../../engine/activeKit';
 import { kitUsedBy, subjectAssetIds } from '../../engine/libraryGraph';
 import { createItem, deleteItem, libraryToDesigner, libraryToStudio, readKitVersion, restoreItemVersion, saveItem } from '../../engine/libraryVersions';
-import { insertComponent } from '../../engine/libraryInsert';
+import { insertComponent } from '../../engine/libraryHelpers';
 import { kitImageAssetIds, libraryToNodes } from '../../engine/flow/fromLibrary';
 import { focusNodes } from '../../engine/flow/selection';
 import { KIT_META, newKitName, useNewKit } from './newKit';

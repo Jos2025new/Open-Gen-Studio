@@ -3,7 +3,7 @@ import { setComposer, setDoc, setUi, useStore } from '../../store/store';
 import { activeKit, activeKitItems } from '../activeKit';
 import { isKit } from '../libraryTypes';
 import { parseTokenAlias, resolveToken } from '../libraryTokens';
-import { colorHex } from '../libraryTokensColor';
+import { colorHex } from '../libraryTokens';
 import type { KitTokenType, TokenRef } from '../libraryTypes';
 import type { Layer, Subject, TextStyle } from '../types';
 import type { DesignDoc } from './docType';

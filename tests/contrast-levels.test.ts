@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTRAST_LEVELS, CONTRAST_RULE, clampContrast, contrastLine, parseContrastAsk } from '../src/engine/contrast';
-import { contrastLines } from '../src/engine/agent/contrastContext';
+import { contrastLines } from '../src/engine/agent/agentUtils';
 import { guideIndex, readGuide } from '../src/engine/skills/guides';
 import { SKILLS } from '../src/engine/skills';
 import type { Session } from '../src/engine/types';

@@ -2,7 +2,7 @@ import { useStore } from '../store/store';
 import { kitImageAssetIds } from './flow/fromLibrary';
 import { formatLibraryItemIndex, kitDependencies, libraryContextLines } from './libraryGraph';
 import { resolveToken } from './libraryTokens';
-import { colorHex } from './libraryTokensColor';
+import { colorHex } from './libraryTokens';
 import { isKit } from './libraryTypes';
 import { readKitVersion } from './libraryVersions';
 import type { DesignDoc, Subject } from './types';

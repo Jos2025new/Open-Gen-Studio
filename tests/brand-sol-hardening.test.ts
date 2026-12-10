@@ -13,7 +13,7 @@ import { importBrandFiles } from '../src/engine/brandBulkImport';
 import { brandAssetExt, kitExportSlug, linkedBrandHref } from '../src/engine/brandExportFolder';
 import { dismissBrandSyncNotice, installBrandSync, placeLinkedAsset, revertBrandSyncNotice, setBrandSyncMode, syncBrandInSession } from '../src/engine/brandSync';
 import { run } from '../src/engine/commands';
-import { insertComponent } from '../src/engine/libraryInsert';
+import { insertComponent } from '../src/engine/libraryHelpers';
 import { addToSection, replaceSectionAsset, sectionNodes } from '../src/engine/librarySections';
 import { createItem, saveItem } from '../src/engine/libraryVersions';
 import type { KitTokens } from '../src/engine/libraryTypes';

@@ -1,6 +1,6 @@
 import type { Graph } from '../types';
 import { storeHooks } from '../storeBindings';
-import { GONE_HANDLE, NO_RESULT, resultHandle } from './results';
+import { GONE_HANDLE, NO_RESULT, resultHandle } from './flowUtils';
 
 interface Entry { before: Graph; after: Graph; label: string; key: string; time: number; nudge?: boolean }
 interface Stack { past: Entry[]; future: Entry[]; latest: Map<string, Graph['nodes'][number]> }

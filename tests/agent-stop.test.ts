@@ -24,7 +24,7 @@ vi.mock('../src/engine/catalog', async (importOriginal) => {
 });
 
 import { sendAgentMessage, stopAgent } from '../src/engine/agent/runtime';
-import { agentAccepts } from '../src/engine/agent/sendGate';
+import { agentAccepts } from '../src/engine/agent/agentUtils';
 import { useStore } from '../src/store/store';
 
 import { viewed, mainThread } from './helpers/threads';

@@ -69,7 +69,6 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     setPaintFrame((f) => f + 1);
   };
   const [preview, setPreview] = useState<Drag | null>(null);
-  const [spaceDown, setSpaceDown] = useState(false);
   // Picked strokes of one raster layer (Ctrl-click adds more of the same layer in Objects mode).
   // Objects picked inside a layer (Edit, Objects mode), shared with the bar's Align and Transform.
   const objPick = useObjectSelection((st) => st.byDoc[doc.id]);
@@ -84,7 +83,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   const [hoverHandle, setHoverHandle] = useState<Handle | null>(null);
   const xformRaf = useRef<number | null>(null);
   const xformAt = useRef<{ d: Extract<Drag, { kind: 'xform' }>; m: Mat } | null>(null);
-  const { shift: shiftDown, alt: altDown, held: modsHeld } = useModifierKeys(insideRef);
+  const { shift: shiftDown, alt: altDown, space: spaceDown, held: modsHeld } = useModifierKeys(insideRef);
   const [scrubbingZoom, setScrubbingZoom] = useState(false);
   const drag = useRef<Drag | null>(null);
   const brush = useStore((s) => s.ui.brush);
@@ -289,7 +288,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   return {
     sessionId, doc, board, selectedCurve, setSelectedCurve, insideRef, wrapRef, canvasRef, size, view, setView,
     wheel, ctrlAtDown, picked, guideLines, showGuides, editingText, setEditingText, paintFrame, paintRaf,
-    liveRaf, flushPaintFrame, preview, setPreview, spaceDown, setSpaceDown, objPick, shapeEditing,
+    liveRaf, flushPaintFrame, preview, setPreview, spaceDown, objPick, shapeEditing,
     selectMode, editLayers, handleMode, setHandleMode, setPivot, hoverHandle, setHoverHandle, xformRaf,
     xformAt, shiftDown, altDown, modsHeld, scrubbingZoom, setScrubbingZoom, drag, tool, brush, lineart, lineartMode, influence, live, setLive, bezier,
     shapeStyle, textStyle, rv, selVersion, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,

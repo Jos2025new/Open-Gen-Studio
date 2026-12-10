@@ -50,7 +50,7 @@ export default [
       ['src/lib/disk.ts', 'Every function here that writes'],
       ['src/store/saveRecovery.ts', 'export async function keepThisVersion'],
       ['src/engine/jobs.ts', 'if (!mayStartWork()) return Promise.reject'],
-      ['src/engine/agent/sendGate.ts', 'mayStartWork()'],
+      ['src/engine/agent/agentUtils.ts', 'mayStartWork()'],
       ['src/engine/agent/llmTurn.ts', "|| !mayStartWork()) return;"],
       ['src/components/shell/WriterLockPanel.tsx', 'export function WriterLockPanel'],
       ['src/App.tsx', '<WriterLockPanel />'],

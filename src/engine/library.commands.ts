@@ -10,7 +10,7 @@ import { isKit, KIT_KIND_LIST, TOKEN_TYPES } from './libraryTypes';
 import { addToSection, replaceSectionAsset } from './librarySections';
 import { autoLinkDocToBrand } from './brandAutoLink';
 import { placeLinkedAsset, syncBrandExportFolder, syncBrandInSession } from './brandSync';
-import { insertComponent } from './libraryInsert';
+import { insertComponent } from './libraryHelpers';
 import { fontList } from './fontUse';
 import { fontsOf, putFonts } from './ownFonts';
 import { getDoc } from './design/actions';

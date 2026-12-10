@@ -2,7 +2,7 @@ import { claimLaneOfItem, laneState, patchLane, resolveOwner } from './lanes';
 import { modelSummary } from '../catalog';
 import type { FeedItem, LlmMessage, QuestionsFeedItem, SettingsFeedItem, EditLogEntry } from '../types';
 import { MAIN_THREAD, feedOfAgentIn } from './threads';
-import { agentAccepts } from './sendGate';
+import { agentAccepts } from './agentUtils';
 import { patchSession, removeFeedItem, setUi, updateFeedItem } from '../../store/store';
 import { describeChoice, sectionsOf } from './settingsCard';
 import { agentOf, get, patchAgent, session } from './runtimeShared';

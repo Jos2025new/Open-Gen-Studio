@@ -5,6 +5,7 @@ import { unprojectViewportDelta, type View } from '../../engine/design/viewCoord
 import { setUi, toast } from '../../store/store';
 import { Check, X } from '../ui/icons';
 import { Button } from '../ui/primitives';
+import { isEditableTarget } from './useModifierKeys';
 
 export interface CropRect {
   x: number;
@@ -186,8 +187,7 @@ export function CropOverlay({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (isEditableTarget(e.target, true)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();

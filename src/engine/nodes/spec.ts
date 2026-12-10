@@ -1,5 +1,5 @@
 import { resolveInputs, storeEnv } from '../nodecore/resolver';
-import { GONE_HANDLE } from '../flow/results';
+import { GONE_HANDLE } from '../flow/flowUtils';
 import { OPS, OP_IDS } from '../ops';
 import { PROVIDER_LABELS } from '../providers/types';
 import { useStore } from '../../store/store';

@@ -4,7 +4,7 @@ import type { Workspace } from '../types';
 import { uid } from '../../lib/id';
 import { appendFeed } from '../../store/store';
 import { offlinePlan } from './offline';
-import { startTurnLog, type TurnOutcome, type TurnRoute } from './turnLog';
+import { startTurnLog, type TurnOutcome, type TurnRoute } from './agentUtils';
 import { agentOf, designerDims, feedBase, get, messageMeta, notice, presentPlan, showQuestions } from './runtimeShared';
 
 export async function offlineTurn(sessionId: string, owner: string, workspace: Workspace, route: TurnRoute, runId = uid('turn')): Promise<void> {

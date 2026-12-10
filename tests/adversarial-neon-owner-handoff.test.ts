@@ -14,7 +14,7 @@ async function openTab() {
   const store = await import('../src/store/store');
   await import('../src/store/writerHandoff');
   const lanes = await import('../src/engine/agent/lanes');
-  const gate = await import('../src/engine/agent/sendGate');
+  const gate = await import('../src/engine/agent/agentUtils');
   return { lock, store, lanes, gate, state: () => store.useStore.getState() };
 }
 type Tab = Awaited<ReturnType<typeof openTab>>;

@@ -7,7 +7,8 @@ vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: a
 import { ToolDock } from '../src/components/designer/ToolDock';
 import { setDesignerToolbarPlace } from '../src/components/designer/ToolPalette';
 import { Composer } from '../src/components/composer/Composer';
-import { DesignerCorner, useCorner } from '../src/components/node/NodeSide';
+import { useCorner } from '../src/components/node/NodeSide';
+import { DesignerCorner } from '../src/components/designer/DesignerSideFrame';
 import { bringFloatingSurface, floatingSurfaceZ } from '../src/components/designer/panelModules';
 import { createDoc } from '../src/engine/design/doc';
 import { setComposer, setUi, useStore } from '../src/store/store';
@@ -84,8 +85,8 @@ describe('right-panel audit fixes', () => {
   });
 
   it('static contracts: IME guard, side-right popup direction, docked-side clearance, and render-only clamp', () => {
-    const nodeSide = readFileSync('src/components/node/NodeSide.tsx', 'utf8');
-    const nodeSideCss = readFileSync('src/styles/node-side.css', 'utf8');
+    const nodeSide = readFileSync('src/components/designer/DesignerSideFrame.tsx', 'utf8');
+    const nodeSideCss = readFileSync('src/styles/designer-side.css', 'utf8');
     const toolDockCss = readFileSync('src/styles/tool-dock.css', 'utf8');
     const layersPanel = readFileSync('src/components/designer/LayersPanel.tsx', 'utf8');
     const workspace = readFileSync('src/components/designer/DesignerWorkspace.tsx', 'utf8');

@@ -36,6 +36,18 @@ export function PortDot({ port, top, labels = true }: { port: PortSpec; top: str
   );
 }
 
+/** Input and output PortDots evenly spaced along left/right edges. */
+export function PortDots({ ports, labels = true }: { ports: PortSpec[]; labels?: boolean }) {
+  const ins = ports.filter((p) => p.direction === 'in');
+  const outs = ports.filter((p) => p.direction === 'out');
+  return (
+    <>
+      {ins.map((p, i) => <PortDot key={p.id} port={p} labels={labels} top={`${((i + 1) / (ins.length + 1)) * 100}%`} />)}
+      {outs.map((p, i) => <PortDot key={p.id} port={p} labels={labels} top={`${((i + 1) / (outs.length + 1)) * 100}%`} />)}
+    </>
+  );
+}
+
 /** Reference and control ports on creative nodes: they appear only while a connection is dragged, like their other secondary inputs. */
 export function LinkHandles() {
   const ins = CREATIVE_LINK_PORTS.filter((p) => p.direction === 'in');

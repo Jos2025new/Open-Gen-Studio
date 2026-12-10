@@ -3,7 +3,7 @@ import { getAssetBlob } from '../../lib/idb';
 import { blobToDataUrl, canvasToBlob, createCanvas, ctx2d, fetchBlob, blobToCanvas, videoFrameSheet } from '../../lib/media';
 import { fontById, fontLine } from '../fontFiles';
 import type { Asset, LlmContentPart, LlmMessage, Session } from '../types';
-import { assetShape } from './assetShape';
+import { assetShape } from './agentUtils';
 import { useStore } from '../../store/store';
 import { agentChoice } from './runtimeShared';
 

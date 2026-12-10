@@ -1,29 +1,27 @@
 import { Settings2 } from '../ui/icons';
-import { useStore } from '../../store/store';
 import type { DesignDoc, VectorShape } from '../../engine/types';
 import { activeLayer } from '../../engine/design/doc';
 import { TOOL_NAMES } from '../../engine/shortcuts';
 import { EditOps, ToolSettings } from './ToolSettings';
-import { useEditCount } from './EditCard';
 import { NodeDoneButton, NodeModeButtons, NodeMoreMenu } from './NodeEditBar';
 import { SelectModeButtons } from './SelectModeButtons';
-import { patchShape, ShapeLookFields, usePickedShape } from './ShapeLookFields';
+import { patchShape, ShapeLookFields } from './ShapeLookFields';
 import { PaintSwatch, ShapeParams } from './ShapePaint';
 import { ShapeMoreMenu } from './ShapeMoreMenu';
-import { editShape, setShapeEdit, useObjectSelection, useShapeEdit } from '../../engine/design/objectSelection';
-import { useLayerSelection, layerSelection } from '../../engine/design/selection';
+import { editShape, setShapeEdit } from '../../engine/design/objectSelection';
+import { layerSelection } from '../../engine/design/selection';
 import { multiLayerRectangles } from '../../engine/design/multiRectEdit';
 import { multiPathTargets } from '../../engine/design/multiPathEdit';
 import { BooleanOps } from './BooleanOps';
 import { StackOrder } from './StackOrder';
 import { MultiShapeLook } from './MultiShapeLook';
 import { SelectSameLook } from './SelectSameLook';
-import { pickGroups } from '../../engine/design/multiObjectOps';
 import { MultiRectangleRadii } from './MultiRectangleRadii';
 import { useEffect } from 'react';
 import { usePickedStrokes } from '../../engine/design/strokeEdit';
 import { STROKE_MODES, StrokeStripFields } from './StrokeEditBar';
 import { getDesignerTool } from './tools/registry';
+import { useDesignerSelectionSummary } from './useDesignerSelectionSummary';
 
 /*
  * The contextual strip above the tool box (docs/plan-designer-ux.md, step 1): the active tool's essential controls,
@@ -42,14 +40,19 @@ export function editTarget(doc: DesignDoc, tool: string): string | null {
  * bar. In node editing both show the same single row: name, the five modes, More, Done.
  */
 export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: string; doc: DesignDoc; variant?: 'strip' | 'card' }) {
-  const tool = useStore((s) => s.ui.tool);
+  const {
+    tool,
+    selectMode: mode,
+    objectSelection,
+    layerPicks,
+    shapeEdit: edit,
+    pickedShape: picked,
+    editCount,
+    active,
+    pickedShapes: summaryShapes,
+  } = useDesignerSelectionSummary(doc);
   const descriptor = getDesignerTool(tool);
   const { textContext: TextContext, contextTail: ContextTail } = descriptor;
-  const mode = useStore((s) => s.ui.selectMode ?? 'objects');
-  const picked = usePickedShape(doc), edit = useShapeEdit((st) => st.byDoc[doc.id]);
-  const editCount = useEditCount(doc);
-  const objectSelection = useObjectSelection((st) => st.byDoc[doc.id] ?? null);
-  const layerPicks = useLayerSelection((st) => st.byDoc[doc.id]);
   const layerGroup = mode === 'layers' || (!objectSelection && (layerPicks?.filter((id) => doc.layers.some((l) => l.id === id)).length ?? 0) > 1);
   const targetMode = layerGroup ? 'layers' : 'objects';
   const roundTargets = multiLayerRectangles(doc, targetMode, objectSelection, layerPicks ?? []);
@@ -62,14 +65,13 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   const strokePick = usePickedStrokes(doc);
   if (descriptor.hideContext) return null;
   const target = editTarget(doc, tool);
-  const active = activeLayer(doc);
   const selectedText = TextContext && active?.type === 'text' ? active : null;
   const selectedShape = descriptor.selectionContext && mode === 'objects' && !selectedText ? picked : null;
   const editing = !!selectedShape && edit?.shapeId === selectedShape.shape.id;
   const strokes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape && strokePick && (variant === 'strip' || edit?.strokes) ? strokePick : null, strokeEditing = !!strokes && !!edit?.strokes;
   const isPath = selectedShape?.shape.type === 'path';
   // Several picked shapes, in one layer or many: their look is edited together (MultiShapeLook).
-  const pickedShapes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape ? pickGroups(doc, objectSelection ?? []).flatMap((g) => g.layer.type === 'vector' ? g.layer.shapes.filter((s) => g.ids.includes(s.id)) : []) : [];
+  const pickedShapes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape ? summaryShapes : [];
   const multiShapes = pickedShapes.length > 1 ? pickedShapes : null;
   const editShapeButton = selectedShape && (selectedShape.shape.type === 'rect' || selectedShape.shape.type === 'ellipse' || isPath) ? <button type="button" className="opt" data-tip={isPath ? 'Its nodes and curve handles (or double-click the path)' : 'Corner radius and blur handles (or double-click the shape)'} onClick={() => editShape(doc.id, selectedShape.layerId, selectedShape.shape.id)}>{isPath ? 'Edit nodes' : 'Edit shape'}</button> : null;
   const row = variant === 'strip' || strokeEditing || (editing && !multiNodeEdit);

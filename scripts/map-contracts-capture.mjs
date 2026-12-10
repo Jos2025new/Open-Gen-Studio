@@ -52,7 +52,7 @@ export default [
     sides: [
       ['src/engine/contrast.ts', 'export const CONTRAST_RULE'],
       ['src/engine/agent/systemPrompt.ts', '${CONTRAST_RULE}'],
-      ['src/engine/agent/contrastContext.ts', 'export function contrastLines'],
+      ['src/engine/agent/agentUtils.ts', 'export function contrastLines'],
       ['src/engine/skills/guides.ts', "rest === 'contrast'"],
       ['src/engine/guides/contrast.md', 'Contrast levels'],
     ],

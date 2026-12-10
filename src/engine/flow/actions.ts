@@ -6,6 +6,7 @@ import { defaultOpParams, OPS } from '../ops';
 import type { GenNodeData, GraphNode, GraphNodeData, LinkKind, OpId, SystemNodeType } from '../types';
 import { appendFeed, updateFeedItem, toast, useStore } from '../../store/store';
 import { autoLayout, connectionError, inferReplaces, inputPorts, NODE_WIDTH, runsGeneration, nodeOutputAsset } from './graph';
+import { settleFresh } from './graph-layout';
 import { deleteAssets } from '../actions';
 import { findCycle } from '../nodecore/deps';
 import { applyEdit, editCompound, editError, editPresentation } from '../nodecore/edit';
@@ -253,4 +254,15 @@ export function restoreNodeGeneration(sessionId: string, nodeId: string, generat
   }
   const error = setNodeModel(sessionId, nodeId, { modelRef: g.modelRef, settings: structuredClone(g.settings) });
   return error ?? patchNodeData(sessionId, nodeId, { prompt });
+}
+
+/** Moves the first-measured nodes that stack on their neighbours (see `settleFresh`). Writes the store without an undo step. */
+export function settleNewNodes(sessionId: string, fresh: ReadonlySet<string>, measured: Map<string, { width: number; height: number }>): void {
+  const graph = useStore.getState().sessions[sessionId]?.graph;
+  if (!graph) return;
+  // Elements brought from Library keep the places the entry gives them, overlaps included.
+  const placed = new Set((graph.groups ?? []).flatMap((g) => Object.keys(g.library?.ids ?? {})));
+  const moved = settleFresh(graph.nodes, new Set([...fresh].filter((id) => !placed.has(id))), measured);
+  if (!moved.size) return;
+  editPresentation(sessionId, (g) => ({ ...g, nodes: g.nodes.map((n) => (moved.has(n.id) ? { ...n, position: moved.get(n.id)! } : n)) }), { silent: true });
 }

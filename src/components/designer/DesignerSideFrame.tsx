@@ -1,0 +1,285 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { create } from 'zustand';
+import { ArrowUp, GripVertical, Pin, Square } from '../ui/icons';
+import { useAnyThread } from '../../engine/agent/useThread';
+import { sendAgentMessage, stopAgent } from '../../engine/agent/runtime';
+import { recipientOf } from '../../engine/agent/recipient';
+import { fontById } from '../../engine/fontFiles';
+import { useStore } from '../../store/store';
+import { AttachStrip } from '../composer/Composer';
+import { announceSidePopup, useSidePopup } from './ToolDock';
+import { bringFloatingSurface, clampFloatingRect, floatingSurfaceZ, subscribeFloatingOrder } from './panelModules';
+import { openCorner, SideContent, useCorner, type ToolbarPlace, type View } from '../node/NodeSide';
+
+/** Preserves Designer Conversation UI state (pinned, custom floating rect, per-session draft) across Toolbar position remounts. */
+interface DesignerChatUi {
+  pinned: boolean;
+  rect: { x: number; y: number; w: number; h: number } | null;
+  drafts: Record<string, string>;
+}
+const useDesignerChatUi = create<DesignerChatUi>(() => ({ pinned: false, rect: null, drafts: {} }));
+
+export function setDesignerChatDraft(sessionId: string, text: string): void {
+  useDesignerChatUi.setState((s) => ({ drafts: { ...s.drafts, [sessionId]: text } }));
+}
+
+function DesignerChatInput({ sessionId }: { sessionId: string }) {
+  const text = useDesignerChatUi((s) => s.drafts[sessionId] ?? '');
+  const setText = (next: string) => setDesignerChatDraft(sessionId, next);
+  const attachments = useStore((s) => s.composer.attachments);
+  const assets = useStore((s) => s.assets);
+  const liveAttachments = attachments.filter((id) => Boolean(assets[id] || fontById(id)));
+  const busy = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
+  const canSend = Boolean(text.trim() || liveAttachments.length) && !busy;
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+  }, [text]);
+  const submit = () => {
+    const trimmed = text.trim();
+    if ((!trimmed && !liveAttachments.length) || busy) return;
+    const sentText = text;
+    let cleared = false;
+    const clearDraft = () => {
+      if (cleared) return;
+      cleared = true;
+      useDesignerChatUi.setState((s) => ((s.drafts[sessionId] ?? '') === sentText ? { drafts: { ...s.drafts, [sessionId]: '' } } : s));
+    };
+    void sendAgentMessage(trimmed, { keepComposerText: true, onAccepted: clearDraft });
+  };
+  return (
+    <div className="side-chat-composer">
+      {liveAttachments.length > 0 && <AttachStrip ids={liveAttachments} />}
+      <div className="side-chat-pill">
+        <textarea
+          ref={inputRef}
+          className="side-chat-input"
+          rows={1}
+          value={text}
+          placeholder="Describe a design…"
+          aria-label="Ask Designer agent"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+            e.stopPropagation();
+          }}
+        />
+        {busy ? (
+          <button
+            type="button"
+            className="side-chat-send is-stop"
+            aria-label="Stop agent"
+            onClick={() => stopAgent(sessionId, recipientOf(sessionId, undefined, undefined).id)}
+          >
+            <Square size={12} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="side-chat-send"
+            aria-label="Send message"
+            disabled={!canSend}
+            onClick={submit}
+          >
+            <ArrowUp size={14} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Designer: Create opens as a compact popup beside the toolbox; Conversation opens as a floating draggable left dialog without moving the toolbar. */
+export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { sessionId: string; toolbarPlace?: ToolbarPlace }) {
+  useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
+  useEffect(() => {
+    let raf = 0;
+    const onOpen = (e: Event) => {
+      const target = (e as CustomEvent<View>).detail;
+      if (target !== 'chat' && target !== 'create') return;
+      if (target === 'create') announceSidePopup('corner');
+      openCorner(target);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const selector = target === 'chat' ? '.designer-corner .side-chat-input' : '.designer-corner .side-prompt';
+        document.querySelector<HTMLTextAreaElement>(selector)?.focus();
+      });
+    };
+    window.addEventListener('ogs:designer-corner', onOpen);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('ogs:designer-corner', onOpen);
+    };
+  }, []);
+  const chatPinned = useDesignerChatUi((s) => s.pinned);
+  const toggleChatPinned = () => useDesignerChatUi.setState((s) => ({ pinned: !s.pinned }));
+  return (
+    <SideContent
+      sessionId={sessionId}
+      space="designer"
+      toolbarPlace={toolbarPlace}
+      frame={DesignerFrame}
+      pinned={chatPinned}
+      onTogglePin={toggleChatPinned}
+      headStart={<span className="side-drag-grip" aria-hidden="true" title="Drag to move or undock"><GripVertical size={14} /></span>}
+      headActions={
+        <button
+          type="button"
+          className={`side-icon side-pin-btn${chatPinned ? ' is-pinned' : ''}`}
+          aria-label={chatPinned ? 'Unpin Conversation panel' : 'Dock Conversation to side'}
+          aria-pressed={chatPinned}
+          data-tip={chatPinned ? 'Unpin to floating dialog' : 'Dock & expand to side'}
+          onClick={toggleChatPinned}
+        >
+          <Pin size={14} />
+        </button>
+      }
+      footer={<DesignerChatInput sessionId={sessionId} />}
+    />
+  );
+}
+
+function defaultChatFloatStyle(): { left?: number; right?: number; bottom: number } {
+  const panelOnLeft = Boolean(document.querySelector('.panel-side-left'));
+  const bar = document.querySelector<HTMLElement>('.composer') ?? document.querySelector<HTMLElement>('.composer-tools-bar');
+  const root = document.documentElement.classList;
+  const sideInset = root.contains('sidebar-folded') ? 10 : root.contains('sidebar-wide') ? 220 : 60;
+  const sideEl = document.querySelector<HTMLElement>('.designer-side');
+  const sideRect = sideEl?.getBoundingClientRect();
+  const sideVisible = Boolean(sideEl && sideRect && sideRect.width > 0);
+  const hasLeftSide = sideVisible && !sideEl!.classList.contains('is-side-right');
+  const hasRightSide = sideVisible && sideEl!.classList.contains('is-side-right');
+  const leftInset = Math.max(sideInset, hasLeftSide && sideRect ? Math.round(sideRect.right + 12) : 0);
+  const rightInset = Math.max(12, hasRightSide && sideRect ? Math.round(window.innerWidth - sideRect.left + 12) : 12);
+  const w = Math.min(340, Math.max(220, window.innerWidth - leftInset - rightInset));
+  if (bar) {
+    const r = bar.getBoundingClientRect();
+    if (r.width > 0) {
+      if (panelOnLeft) {
+        const maxX = window.innerWidth - rightInset - w;
+        const desiredX = r.right + 20;
+        if (desiredX <= maxX && desiredX >= leftInset) return { left: Math.round(desiredX), bottom: 12 };
+        return { right: rightInset, bottom: Math.round(window.innerHeight - r.top + 14) };
+      }
+      const x = r.left - w - 20;
+      if (x >= leftInset) return { left: Math.round(x), bottom: 12 };
+      // Not enough room to the left of the bar: sit right above the left edge of the bar.
+      return { left: Math.max(leftInset, Math.round(r.left)), bottom: Math.round(window.innerHeight - r.top + 14) };
+    }
+  }
+  return panelOnLeft ? { right: rightInset, bottom: 12 } : { left: leftInset, bottom: 12 };
+}
+
+function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) {
+  const rect = useDesignerChatUi((s) => s.rect);
+  const setRect = (next: { x: number; y: number; w: number; h: number } | null) => useDesignerChatUi.setState({ rect: next });
+  const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number; wasPinned: boolean } | null>(null);
+  const sizeDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
+  const secRef = useRef<HTMLElement>(null);
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight, tick: 0 }));
+  const zIndex = useSyncExternalStore(subscribeFloatingOrder, () => floatingSurfaceZ('chat', 5));
+
+  useEffect(() => {
+    if (view === 'chat') bringFloatingSurface('chat');
+  }, [view]);
+
+  useEffect(() => {
+    if (pinned) setRect(null);
+  }, [pinned]);
+
+  useEffect(() => {
+    if (view !== 'chat') return;
+    const refresh = () => setVp((cur) => ({ w: window.innerWidth, h: window.innerHeight, tick: cur.tick + 1 }));
+    window.addEventListener('resize', refresh);
+    window.addEventListener('ogs:designer-layout', refresh);
+    const mo = new MutationObserver(refresh);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      window.removeEventListener('resize', refresh);
+      window.removeEventListener('ogs:designer-layout', refresh);
+      mo.disconnect();
+    };
+  }, [view, toolbarPlace]);
+
+  if (view !== 'chat') {
+    return <section className="node-side designer-corner" aria-label={label}>{children}</section>;
+  }
+
+  const clampedRect = rect ? clampFloatingRect({ ...rect, z: 1 }, vp.w, vp.h) : null;
+  const baseStyle = !pinned
+    ? (clampedRect ? { left: clampedRect.x, top: clampedRect.y, bottom: 'auto' as const, width: clampedRect.w, height: clampedRect.h } : defaultChatFloatStyle())
+    : undefined;
+  const style = { ...baseStyle, zIndex };
+  const dialog = (
+    <section
+      ref={secRef}
+      className={`node-side designer-corner is-chat-float${pinned ? ' is-docked-side' : ''}`}
+      aria-label={label}
+      style={style}
+      onPointerDown={(e) => {
+        bringFloatingSurface('chat');
+        const head = (e.target as HTMLElement).closest('.side-head');
+        if (!head || e.button !== 0 || (e.target as HTMLElement).closest('button') || !secRef.current) return;
+        const r = secRef.current.getBoundingClientRect();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        moveDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: pinned ? Math.min(448, Math.max(280, window.innerHeight - 128)) : r.height, wasPinned: Boolean(pinned) };
+      }}
+      onPointerMove={(e) => {
+        const m = moveDrag.current;
+        if (m) {
+          if (m.wasPinned && Math.hypot(e.clientX - m.sx, e.clientY - m.sy) < 6) return;
+          if (m.wasPinned) {
+            m.wasPinned = false;
+            onTogglePin?.();
+          }
+          const next = clampFloatingRect(
+            { x: m.x + (e.clientX - m.sx), y: m.y + (e.clientY - m.sy), w: m.w, h: m.h, z: 1 },
+            window.innerWidth,
+            window.innerHeight,
+            false,
+          );
+          setRect({ x: next.x, y: next.y, w: next.w, h: next.h });
+          return;
+        }
+        const s = sizeDrag.current;
+        if (s) {
+          const next = clampFloatingRect(
+            { x: s.x, y: s.y, w: s.w + (e.clientX - s.sx), h: s.h + (e.clientY - s.sy), z: 1 },
+            window.innerWidth,
+            window.innerHeight,
+            true,
+          );
+          setRect({ x: next.x, y: next.y, w: next.w, h: next.h });
+        }
+      }}
+      onPointerUp={() => { moveDrag.current = null; sizeDrag.current = null; }}
+      onPointerCancel={() => { moveDrag.current = null; sizeDrag.current = null; }}
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest('.side-head') && !(e.target as HTMLElement).closest('button')) setRect(null);
+      }}
+    >
+      {children}
+      {!pinned && (
+        <div
+          className="floating-module-resize"
+          aria-label="Resize Conversation dialog"
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !secRef.current) return;
+            e.stopPropagation();
+            const r = secRef.current.getBoundingClientRect();
+            secRef.current.setPointerCapture(e.pointerId);
+            sizeDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+          }}
+        />
+      )}
+    </section>
+  );
+  return createPortal(dialog, document.body);
+}

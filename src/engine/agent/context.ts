@@ -3,7 +3,7 @@ import { threadOf } from './lanes';
 import { firstAgentId } from './threads';
 import { OPS } from '../ops';
 import { captureLines } from './captureContext';
-import { contrastLines } from './contrastContext';
+import { contrastLines } from './agentUtils';
 import { peopleLookLine } from '../peopleLook';
 import { WORKFLOW_CONTRACT } from '../procedure';
 import { canvasIndex } from '../canvas';
@@ -26,7 +26,7 @@ import { nodeSelection } from '../flow/selection';
 import { attachmentLines } from './attachments';
 import { studioLine } from './agentCanvas';
 import { viewReferenceLabel } from './assetSearch';
-import { assetShape } from './assetShape';
+import { assetShape } from './agentUtils';
 import { mentionableSubjects } from '../libraryTypes';
 import { libraryLines } from '../activeKit';
 

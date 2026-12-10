@@ -4,7 +4,7 @@ export default [
     id: 'session-model-choice',
     what: 'Elección explícita de sesión separada del composer; comparaciones temporales y guardado predeterminado optativo.',
     sides: [
-      ['src/engine/agent/modelPriority.ts', 'export function modelPriority'],
+      ['src/engine/agent/agentUtils.ts', 'export function modelPriority'],
       ['src/engine/agent/settingsParts.ts', 'userRequested: d.user_requested'],
       ['src/engine/agent/tools.ts', 'user_requested: z.boolean()'],
       ['src/engine/planSteps/media.ts', 'Choose one confirmed model explicitly'],

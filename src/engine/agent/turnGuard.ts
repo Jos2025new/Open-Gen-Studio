@@ -1,5 +1,5 @@
 import { logEvent } from '../../lib/log';
-import type { TurnOutcome } from './turnLog';
+import type { TurnOutcome } from './agentUtils';
 
 export const SILENCE_MS = 60_000;
 export const TURN_CAP_MS = 5 * 60_000;

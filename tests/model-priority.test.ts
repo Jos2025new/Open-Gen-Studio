@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modelPriority } from '../src/engine/agent/modelPriority';
+import { modelPriority } from '../src/engine/agent/agentUtils';
 import { buildSettings } from '../src/engine/agent/settingsCard';
 import type { ModelSummary, ModelSchema } from '../src/engine/types';
 import { confirmSettingsSchema, proposePlanSchema } from '../src/engine/agent/tools';

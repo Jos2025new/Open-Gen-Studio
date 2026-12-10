@@ -6,6 +6,7 @@ import { combineFrom, eventMods, type Mods } from '../../engine/design/modifierG
 import type { SelectShape } from '../../engine/design/selectShape';
 import { toast, useStore } from '../../store/store';
 import { dragDown, dragMove, dragUp, type DragGesture } from './selectDrag';
+import { isEditableTarget } from './useModifierKeys';
 import { polygonCancel, polygonDown, polygonDraft, polygonHover, polygonKey } from './selectPolygon';
 import { isMove, moveMove, moveOutlineDown, moveUp, type MoveGesture } from './selectMove';
 
@@ -70,8 +71,7 @@ export function useSelectSession(docId: string, tool: string, shape: SelectShape
   useEffect(() => {
     if (tool !== 'select' || shape !== 'polygon') return;
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (isEditableTarget(e.target)) return;
       if (polygonKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); setDraft(polygonDraft()); }
     };
     window.addEventListener('keydown', onKey, true);

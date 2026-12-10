@@ -93,7 +93,7 @@ it('the toolbox is one row in the bar and its options sit directly above; the pr
   const dock = readFileSync('src/components/designer/ToolDock.tsx', 'utf8');
   expect(dock).toMatch(/const placeStack = [^\n]*optionsSlot \? createPortal\(stack, optionsSlot\) : null;/);
   expect(dock).toMatch(/if \(designer\) \{ announceSidePopup\('tools'\); setUi\(\{ designerDock: 'tools' \}\); \}/);
-  expect(readFileSync('src/components/node/NodeSide.tsx', 'utf8')).toMatch(/is-chat-float/);
+  expect(readFileSync('src/components/designer/DesignerSideFrame.tsx', 'utf8')).toMatch(/is-chat-float/);
   const css = readFileSync('src/styles/tool-dock.css', 'utf8');
   expect(css).toMatch(/\.designer-side \.designer-palette\.is-side \.tool-dock-stack \{ left: calc\(100% \+ var\(--toolbar-padding\) \+ 1px \+ var\(--canvas-pop-gap\)\);[^}]*flex-direction: row;/);
   expect(css).toMatch(/\.designer-dock-options\.tool-dock \{ display: contents; \}/);
@@ -120,7 +120,7 @@ it('side toolbox, one popup at a time: another popup closes the tool\'s; a famil
   expect(flat.host.querySelector('[aria-label="Brush variants"]')).not.toBeNull();
   await flat.done();
   window.removeEventListener('ogs:side-popup', spy);
-  const sources = ['src/components/designer/ToolPalette.tsx', 'src/components/node/NodeSide.tsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
+  const sources = ['src/components/designer/ToolPalette.tsx', 'src/components/node/NodeSide.tsx', 'src/components/designer/DesignerSideFrame.tsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
   expect(sources).toMatch(/useSidePopup\('designs', pop\.close\)/);
   expect(readFileSync('src/components/designer/ToolDock.tsx', 'utf8')).toMatch(/const designer = vertical \|\| inDesigner;\s*useSidePopup\('tools', [^\n]*, designer\);/);
   expect(sources).toMatch(/useSidePopup\('corner', \(\) => useCorner\.setState\(\(s\) => \(s\.view === 'create' \? \{ open: false \} : s\)\)\)/);

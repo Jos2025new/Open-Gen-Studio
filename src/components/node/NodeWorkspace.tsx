@@ -27,7 +27,7 @@ import { useOmniFraming } from '../omni/useOmniFraming';
 import { useViewMemory } from './useViewMemory';
 import { revealRect } from '../omni/revealNode';
 import { useOmniEntries } from '../omni/useOmniEntries';
-import { settleNewNodes } from '../../engine/flow/settle';
+import { settleNewNodes } from '../../engine/flow/actions';
 import { ConnectionPreview } from './ConnectedNodeMenu';
 import { connectionDrop, reportRefusedDrop, usePortZoom } from './connectionDrop';
 import { CanvasPanels } from './SelectionPanel';

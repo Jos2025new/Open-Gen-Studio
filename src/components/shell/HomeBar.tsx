@@ -3,7 +3,7 @@ import { recipientOf } from '../../engine/agent/recipient';
 import { useRecipientThread } from '../../engine/agent/useThread';
 import { ArrowRight, Paperclip, X } from '../ui/icons';
 import { setComposer, setUi, useStore } from '../../store/store';
-import { agentAccepts } from '../../engine/agent/sendGate';
+import { agentAccepts } from '../../engine/agent/agentUtils';
 import { attachFiles } from '../../engine/actions';
 import { FONT_ACCEPT, fontById } from '../../engine/fontFiles';
 import { sendAgentMessage } from '../../engine/agent/runtime';

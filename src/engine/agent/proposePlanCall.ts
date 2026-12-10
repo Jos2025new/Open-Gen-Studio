@@ -7,7 +7,7 @@ import type { AgentState, FeedItem, LlmMessage, NoticeFeedItem, Workspace } from
 import { removeFeedItem, type useStore } from '../../store/store';
 import type { partsOfSteps } from './settingsParts';
 import type { activityLog } from './activityLog';
-import { canonicalJson } from './canonicalJson';
+import { canonicalJson } from './agentUtils';
 import { draftGate } from './draftActions';
 import { recordMetric } from './metrics';
 import { waitHooks } from './schemaWait';

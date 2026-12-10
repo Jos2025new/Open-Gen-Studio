@@ -1,4 +1,4 @@
-import { modelPriority } from '../agent/modelPriority';
+import { modelPriority } from '../agent/agentUtils';
 import { withCaptureSetting } from '../captureStyles';
 import { exposeShotSubjects, transportsNamedSubjects } from '../continuity';
 import { followUpProblem, modelChange, modelMove, namedOverConfirmed, partNamed } from '../modelNamed';

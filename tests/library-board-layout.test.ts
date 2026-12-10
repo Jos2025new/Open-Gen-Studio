@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardLayout, fromOrigin, placedAt, placeNodes } from '../src/engine/libraryLayout';
+import { boardLayout, fromOrigin, placedAt, placeNodes } from '../src/engine/libraryBoard';
 import type { GraphNode } from '../src/engine/types';
 
 const img = (id: string, x = 0, y = 0): GraphNode => ({ id, position: { x, y }, data: { kind: 'asset', title: id, assetId: `as_${id}` } });

@@ -1,5 +1,5 @@
 import { parseTokenAlias, tokenModes, tokensIn, validateTokens } from './libraryTokens';
-import { colorHex, colorObject, colorText } from './libraryTokensColor';
+import { colorHex, colorObject, colorText } from './libraryTokens';
 import type { KitToken, KitTokens, KitTokenType } from './libraryTypes';
 
 /* Design tokens as a file: the W3C Design Tokens format (2025.10, the one Figma reads) and the token sets of Penpot and Tokens Studio. */

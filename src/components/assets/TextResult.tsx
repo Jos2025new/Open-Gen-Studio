@@ -2,7 +2,7 @@ import { Copy, Music } from '../ui/icons';
 import type { Generation } from '../../engine/types';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
 import { applyLyrics, copyText } from '../../engine/actions';
-import { setDesignerChatDraft } from '../node/NodeSide';
+import { setDesignerChatDraft } from '../designer/DesignerSideFrame';
 import { Button } from '../ui/primitives';
 
 /** Shared text result: chat keeps its original composer actions. */

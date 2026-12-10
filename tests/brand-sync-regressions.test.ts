@@ -22,7 +22,7 @@ import {
   syncBrandExportFolder,
   syncBrandInSession,
 } from '../src/engine/brandSync';
-import { insertComponent } from '../src/engine/libraryInsert';
+import { insertComponent } from '../src/engine/libraryHelpers';
 import { addToSection, replaceSectionAsset } from '../src/engine/librarySections';
 import { createItem, saveItem } from '../src/engine/libraryVersions';
 import { normalizeShapes } from '../src/engine/planSteps/layer';

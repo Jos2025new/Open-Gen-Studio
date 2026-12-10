@@ -7,7 +7,7 @@ import { useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Segmented } from '../ui/primitives';
 import { SPACES, openSpace } from '../shell/navModel';
-import { PortDot, useLive } from '../node/SystemNode';
+import { PortDots, useLive } from '../node/SystemNode';
 import { ProblemBadge } from '../node/CanvasNotices';
 import type { FlowNode } from '../node/nodes';
 
@@ -61,14 +61,10 @@ export function SpaceNode({ data, selected }: NodeProps<FlowNode>) {
   const space = d.ref as OmniSpace;
   const view = d.view ?? 'thumb';
   const Icon = ICON[space] ?? Layers;
-  const ports = systemNodePorts(d);
-  const ins = ports.filter((p) => p.direction === 'in');
-  const outs = ports.filter((p) => p.direction === 'out');
   const open = SPACE_ITEM[space];
   return (
     <>
-      {ins.map((p, i) => <PortDot key={p.id} port={p} labels={view === 'node'} top={`${((i + 1) / (ins.length + 1)) * 100}%`} />)}
-      {outs.map((p, i) => <PortDot key={p.id} port={p} labels={view === 'node'} top={`${((i + 1) / (outs.length + 1)) * 100}%`} />)}
+      <PortDots ports={systemNodePorts(d)} labels={view === 'node'} />
       <div className={`nc k-ref k-sys-space omni-space is-${view} ${selected ? 'is-selected' : ''}`} data-system-type="space" data-space={space} data-view={view}>
         <div className="nc-label">
           <Icon size={12} />

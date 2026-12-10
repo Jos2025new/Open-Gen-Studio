@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tokensIn, validateTokens } from '../src/engine/libraryTokens';
-import { colorHex, colorObject, colorText } from '../src/engine/libraryTokensColor';
+import { colorHex, colorObject, colorText } from '../src/engine/libraryTokens';
 import { tokensFromFile, tokensToFile, withMode } from '../src/engine/libraryTokensFile';
 import type { KitTokens } from '../src/engine/libraryTypes';
 

@@ -44,7 +44,7 @@ export function Stage(props: StageProps) {
   const state = useStageState(props, tool, !!objectEditing);
   const touchGestures = useRef(createTouchGestureTracker());
   const {
-    sessionId, doc, insideRef, wrapRef, canvasRef, view, size, wheel, cursor, drag, spaceDown, setSpaceDown,
+    sessionId, doc, wrapRef, canvasRef, view, size, wheel, cursor, drag, spaceDown,
     editingText, setEditingText, ctrlAtDown, rulers, guidesShown, guidesLocked, guideHover, setGuideHover,
     guidePreview, setGuidePreview, hoverHandle, setHoverHandle, loupe, guideLines, active, blocked, tBox,
     selectedCurve, shapeEditing, editLayers, editMarquee, handleMode, toDoc, lineartMode, altDown, scrubbingZoom, bezier,
@@ -57,27 +57,6 @@ export function Stage(props: StageProps) {
   }, [props.board, beforeAfter, doc.layers]);
   const [dragging, setDragging] = useState(false);
   // ---------------------------------------------------------------------------
-  // Keyboard
-
-  useEffect(() => {
-    const onDown = (e: KeyboardEvent) => {
-      if (!insideRef.current) return;
-      if (e.code === 'Space' && !isTyping(e)) {
-        setSpaceDown(true);
-        e.preventDefault();
-      }
-    };
-    const onUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space') setSpaceDown(false);
-    };
-    window.addEventListener('keydown', onDown);
-    window.addEventListener('keyup', onUp);
-    return () => {
-      window.removeEventListener('keydown', onDown);
-      window.removeEventListener('keyup', onUp);
-    };
-  }, []);
-
   // ---------------------------------------------------------------------------
   const onPointerDown = (e: React.PointerEvent) => {
     touchGestures.current.onDown(e, Boolean(drag.current));
@@ -300,8 +279,4 @@ export function Stage(props: StageProps) {
   );
 }
 
-function isTyping(e: KeyboardEvent): boolean {
-  const t = e.target as HTMLElement | null;
-  return Boolean(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
-}
 export type { DesignTool };

@@ -28,7 +28,7 @@ vi.mock('../src/lib/idb', () => ({
   deleteAssetBlobs: async () => undefined,
 }));
 
-import { insertComponent } from '../src/engine/libraryInsert';
+import { insertComponent } from '../src/engine/libraryHelpers';
 import { createItem, deleteItem, readKitVersion, saveItem } from '../src/engine/libraryVersions';
 import { addDoc, getDoc, undoDoc } from '../src/engine/design/actions';
 import { createDoc, newRasterLayer, newTextLayer, newVectorLayer } from '../src/engine/design/doc';

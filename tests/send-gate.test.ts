@@ -10,7 +10,7 @@ vi.mock('../src/lib/idb', () => ({
 // Nothing reaches a provider: the turn that follows an accepted send never resolves.
 vi.mock('../src/engine/providers/llm', async (orig) => ({ ...(await orig<typeof import('../src/engine/providers/llm')>()), chat: vi.fn(() => new Promise(() => {})) }));
 
-import { agentAccepts } from '../src/engine/agent/sendGate';
+import { agentAccepts } from '../src/engine/agent/agentUtils';
 import { sendAgentMessage } from '../src/engine/agent/runtime';
 import { newSession, setUi, useStore } from '../src/store/store';
 

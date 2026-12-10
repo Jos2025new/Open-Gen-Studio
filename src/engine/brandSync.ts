@@ -7,7 +7,7 @@ import { liveGroups } from './design/groups';
 import { record } from './design/history';
 import { cloneCanvas, deleteBuffers, ensureBuffers, rasterBufferIds, releaseBuffers, restoreBuffers, setBuffer, snapshotBuffers } from './design/raster';
 import { markTokenSyncDone, onAutoTokenSync, syncTokens } from './design/tokenBind';
-import { cloneComponentLayer } from './libraryInsert';
+import { cloneComponentLayer } from './libraryHelpers';
 import { isKit, type LibraryAssetRef } from './libraryTypes';
 import { cleanupKeys, copyDocPixels, expectedRasterIds, readKitVersion } from './libraryVersions';
 import type { DesignDoc, GraphNode, Layer, LayerGroup, RasterLayer, Subject } from './types';

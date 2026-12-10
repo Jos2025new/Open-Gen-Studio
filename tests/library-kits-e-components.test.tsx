@@ -26,7 +26,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { GalleryPanel } from '../src/components/gallery/GalleryPanel';
 import { addDoc, getDoc } from '../src/engine/design/actions';
 import { createDoc, newTextLayer, newVectorLayer } from '../src/engine/design/doc';
-import { insertComponent } from '../src/engine/libraryInsert';
+import { insertComponent } from '../src/engine/libraryHelpers';
 import { createItem, saveItem } from '../src/engine/libraryVersions';
 import { createSession, setDoc, setUi, useStore } from '../src/store/store';
 

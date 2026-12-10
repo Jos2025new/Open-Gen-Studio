@@ -65,7 +65,7 @@ vi.mock('../src/engine/design/render', async (orig) => ({
 
 import { resizeCanvas } from '../src/engine/design/canvasSize';
 import { createItem, libraryToDesigner, restoreItemVersion, saveItem } from '../src/engine/libraryVersions';
-import { settleNewNodes } from '../src/engine/flow/settle';
+import { settleNewNodes } from '../src/engine/flow/actions';
 import { libraryToNodes, nodesToLibrary } from '../src/engine/flow/fromLibrary';
 import { addTextLayer, deleteLayer, getDoc, patchLayer, placeAsset, undoDoc } from '../src/engine/design/actions';
 import { addDoc } from '../src/engine/design/actions';

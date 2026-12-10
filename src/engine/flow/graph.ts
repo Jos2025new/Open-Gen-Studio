@@ -3,7 +3,6 @@ import { nodeIsCurrent, type RequestContext } from './freshness';
 import { hasActiveTicketSend, storeTickets } from '../money/storeBridge';
 import { isHeldStatus, sendStateOf, type ApprovalTicket } from '../money/ticket';
 import { uid } from '../../lib/id';
-import { refNodeText } from './refText';
 import { ignoredRunCable, resolveInputs, sessionChatText } from '../nodecore/resolver';
 import { descriptorOf } from '../nodecore/registry';
 import { OPS } from '../ops';
@@ -153,8 +152,8 @@ export function connectionError(
   return wiring.port.kind === 'data' && reaches(compatibleDataEdges(graph, assets), c.target, c.source) ? 'That connection would create a loop.' : null;
 }
 
-export { resultHandle, NO_RESULT, GONE_HANDLE } from './results';
-import { resultHandle, NO_RESULT, GONE_HANDLE } from './results';
+export { resultHandle, NO_RESULT, GONE_HANDLE } from './flowUtils';
+import { resultHandle, NO_RESULT, GONE_HANDLE } from './flowUtils';
 /** The result a source port names, or undefined for `out` (the node's chosen result). */
 export function handleIndex(handle: string | null | undefined): number | undefined {
   const m = handle ? /^out-(\d+)$/.exec(handle) : null;
@@ -502,7 +501,7 @@ export function graphToSteps(graph: Graph, targets: string[], generations: Recor
         return src.id;
       }
       if (src.data.kind === 'ref') {
-        const said = refNodeText(src);
+        const said = src ? sessionChatText(src) : undefined;
         if (said == null) { errors.push(`"${src.data.title}" has no text yet.`); return undefined; }
         if (handle === 'prompt' && !said.trim()) return undefined;
         if (!textSteps.has(src.id)) textSteps.set(src.id, { id: src.id, kind: 'text', title: src.data.title, text: said });

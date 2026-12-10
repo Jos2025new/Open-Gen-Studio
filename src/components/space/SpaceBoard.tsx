@@ -131,14 +131,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
         <ChevronDown size={12} className={doneOpen ? '' : 'is-closed'} />Done <span className="num">{rows.done.length}</span>
       </button>}
       {!doneOpen ? null : shown.length ? <div className={layout === 'list' ? 'space-list' : 'space-grid'} style={layout === 'list' ? undefined : { '--tile': `${tile}px` } as CSSProperties}>
-        {shown.map((c) => c.type === 'text' ? <TextTile key={c.generationId} g={generations[c.generationId]} /> : <div key={c.assetId} className={layout === 'list' ? 'space-list-row attach-host' : 'attach-host'}><button type="button" className={`space-tile t-${assets[c.assetId]?.kind ?? 'image'} ${selected.includes(c.assetId) ? 'is-selected' : ''}`} aria-label={assets[c.assetId]?.name || 'Open asset'} aria-pressed={selecting ? selected.includes(c.assetId) : undefined}
-            onClick={() => selecting
-              ? setSelected((s) => (s.includes(c.assetId) ? s.filter((x) => x !== c.assetId) : [...s, c.assetId]))
-              : setUi({ lightbox: { assetIds: doneAssets, index: doneAssets.indexOf(c.assetId) } })}>
-            <KindBackdrop kind={assets[c.assetId]?.kind} />
-            <AssetMedia assetId={c.assetId} hoverPlay={false} autoPlay={false} draggable={false} />
-            {assets[c.assetId]?.favorite ? <Star size={12} className="space-tile-star" aria-label="Favorite" /> : null}
-          </button><AgentAttachToggle assetId={c.assetId} />{!studio ? <ReuseButton g={generations[c.generationId]} /> : null}
+        {shown.map((c) => c.type === 'text' ? <TextTile key={c.generationId} g={generations[c.generationId]} /> : <div key={c.assetId} className={layout === 'list' ? 'space-list-row attach-host' : 'attach-host'}><AssetTile assetId={c.assetId} asset={assets[c.assetId]} lightboxIds={doneAssets} selecting={selecting} selected={selected} setSelected={setSelected} showFavorite /><AgentAttachToggle assetId={c.assetId} />{!studio ? <ReuseButton g={generations[c.generationId]} /> : null}
           {layout === 'list' ? <ListInfo g={generations[c.generationId]} /> : null}</div>)}
       </div> : <p className="space-empty">{starred ? 'No favorites yet.' : empty}</p>}
       {mode === 'batch' && shown.length > 0 && shown.length < rows.done.length ? <button type="button" className="space-show-all" onClick={() => setUserDone(true)}>Show all {rows.done.length}</button> : null}
@@ -212,18 +205,31 @@ export function PendingStatus({ g }: { g: Generation }) {
   </>;
 }
 
+function AssetTile({ assetId, asset, lightboxIds, selecting, selected, setSelected, showFavorite }: {
+  assetId: string;
+  asset: { kind?: import('../../engine/types').MediaKind; name?: string; favorite?: boolean } | undefined;
+  lightboxIds: string[];
+  selecting: boolean;
+  selected: string[];
+  setSelected: (fn: (s: string[]) => string[]) => void;
+  showFavorite?: boolean;
+}) {
+  const isSelected = selected.includes(assetId);
+  return <button type="button" className={`space-tile t-${asset?.kind ?? 'image'} ${isSelected ? 'is-selected' : ''}`} aria-label={asset?.name || 'Open asset'} aria-pressed={selecting ? isSelected : undefined}
+    onClick={() => selecting
+      ? setSelected((s) => (s.includes(assetId) ? s.filter((x) => x !== assetId) : [...s, assetId]))
+      : setUi({ lightbox: { assetIds: lightboxIds, index: lightboxIds.indexOf(assetId) } })}>
+    <KindBackdrop kind={asset?.kind} />
+    <AssetMedia assetId={assetId} hoverPlay={false} autoPlay={false} draggable={false} />
+    {showFavorite && asset?.favorite ? <Star size={12} className="space-tile-star" aria-label="Favorite" /> : null}
+  </button>;
+}
+
 function OngoingTiles({ g, layout, selecting, selected, setSelected }: { g: Generation; layout: Layout; selecting: boolean; selected: string[]; setSelected: (fn: (s: string[]) => string[]) => void }) {
   const assets = useStore((s) => s.assets);
   const tile = useStore((s) => s.ui.tileSize) ?? TILE_DEFAULT;
   const slots = Math.max(0, (g.op ? 1 : g.settings.count) - g.assetIds.length);
-  /** An arrived output: a button like Done's tile (select in select mode, else open the lightbox over this generation's outputs). */
-  const arrived = (id: string) => <button type="button" className={`space-tile t-${assets[id]?.kind ?? 'image'} ${selected.includes(id) ? 'is-selected' : ''}`} aria-label={assets[id]?.name || 'Open asset'} aria-pressed={selecting ? selected.includes(id) : undefined}
-    onClick={() => selecting
-      ? setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
-      : setUi({ lightbox: { assetIds: g.assetIds, index: g.assetIds.indexOf(id) } })}>
-    <KindBackdrop kind={assets[id]?.kind} />
-    <AssetMedia assetId={id} hoverPlay={false} autoPlay={false} draggable={false} />
-  </button>;
+  const arrived = (id: string) => <AssetTile assetId={id} asset={assets[id]} lightboxIds={g.assetIds} selecting={selecting} selected={selected} setSelected={setSelected} />;
   if (layout === 'list') return <div className="space-list" aria-label="Running generation">
     {g.assetIds.map((id) => <div key={id} className="space-list-row attach-host">{arrived(id)}<AgentAttachToggle assetId={id} /><ListInfo g={g} /></div>)}
     {Array.from({ length: slots }, (_, i) => <div key={`p${i}`} className="space-list-row"><div className="space-tile is-pending"><div className="shimmer" /><PendingStatus g={g} /></div><ListInfo g={g} /></div>)}

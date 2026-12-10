@@ -1,7 +1,7 @@
 import { hasLlmPossibleCharge } from '../money/storeBridge';
 import { dismissAlert, pushAlert } from '../alerts';
 import { carried, confirmedSections } from './draftActions';
-import { agentAccepts } from './sendGate';
+import { agentAccepts } from './agentUtils';
 import { beginJourney, journeyIdFor, recordJourneyEvent } from '../../lib/journeyTrace';
 import { adjustedNote } from '../planRevision';
 import { workflowById, refreshLoadedGuides } from '../skills';

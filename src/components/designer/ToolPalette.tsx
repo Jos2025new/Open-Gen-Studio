@@ -9,7 +9,8 @@ import { setComposer, toast, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ComposerOptions } from '../composer/ComposerOptions';
-import { CornerButtons, DesignerCorner } from '../node/NodeSide';
+import { CornerButtons } from '../node/NodeSide';
+import { DesignerCorner } from './DesignerSideFrame';
 
 /**
  * The prompt dock leaves two slots: the bar takes the toolbox (Designs, Create and Conversation, the tools, the canvas view)

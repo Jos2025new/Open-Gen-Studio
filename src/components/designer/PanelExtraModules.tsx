@@ -18,6 +18,25 @@ import { LayerGeometry } from './LayerGeometry';
 import { FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
 
+function AlignPanelSection({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({
+    relativeTo: null,
+    alignAsGroup: false,
+  });
+  return (
+    <EditOps
+      sessionId={sessionId}
+      doc={doc}
+      panelOnly
+      alignPanel={{
+        ...alignPrefs,
+        setRelativeTo: (relativeTo) => setAlignPrefs((v) => ({ ...v, relativeTo })),
+        setAlignAsGroup: (alignAsGroup) => setAlignPrefs((v) => ({ ...v, alignAsGroup })),
+      }}
+    />
+  );
+}
+
 export function ToolModule({
   sessionId,
   doc,
@@ -28,26 +47,13 @@ export function ToolModule({
   selectedCurve: { layerId: string; strokeId: string } | null;
 }) {
   const tool = useStore((s) => s.ui.tool);
-  const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({
-    relativeTo: null,
-    alignAsGroup: false,
-  });
 
   return (
     <section className={`sidebar-tool-settings settings-${tool}`} aria-label="Active tool settings">
       {tool === 'move' && (
         <section id="designer-align-panel" className="sidebar-align-settings" aria-label="Align settings">
           <h3>Align</h3>
-          <EditOps
-            sessionId={sessionId}
-            doc={doc}
-            panelOnly
-            alignPanel={{
-              ...alignPrefs,
-              setRelativeTo: (relativeTo) => setAlignPrefs((v) => ({ ...v, relativeTo })),
-              setAlignAsGroup: (alignAsGroup) => setAlignPrefs((v) => ({ ...v, alignAsGroup })),
-            }}
-          />
+          <AlignPanelSection sessionId={sessionId} doc={doc} />
         </section>
       )}
       {tool === 'hand' ? (
@@ -64,7 +70,6 @@ export function ToolModule({
 export function TransformModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const layer = activeLayer(doc);
   const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
-  const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({ relativeTo: null, alignAsGroup: false });
   const guidesRef = useRef<HTMLDetailsElement>(null);
   const [guidesOpen, setGuidesOpen] = useState(true);
   const count = guideCount(doc);
@@ -84,7 +89,7 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
     <div className="panel-extra-stack">
       <details className="layer-details" open>
         <summary>Align</summary>
-        <div className="panel-extra-pad"><EditOps sessionId={sessionId} doc={doc} panelOnly alignPanel={{ ...alignPrefs, setRelativeTo: (relativeTo) => setAlignPrefs((v) => ({ ...v, relativeTo })), setAlignAsGroup: (alignAsGroup) => setAlignPrefs((v) => ({ ...v, alignAsGroup })) }} /></div>
+        <div className="panel-extra-pad"><AlignPanelSection sessionId={sessionId} doc={doc} /></div>
       </details>
       {layer && layer.type !== 'fx' && (
         <details className="layer-details" open>

@@ -9,7 +9,7 @@ import { uid } from '../../lib/id';
 import type { ChatMessageMeta } from '../feedMeta';
 import type { AgentState, AgentStyle, Workspace } from '../types';
 import { SYSTEM_PROMPT } from './context';
-import { startTurnLog, type TurnRoute } from './turnLog';
+import { startTurnLog, type TurnRoute } from './agentUtils';
 import { recordMetric, turnClock } from './metrics';
 import { autoAnswer, imagesFirst, modelsNeedSettings, sectionsOfParts, settingsForPlan } from './settingsParts';
 import { stoppedText } from './stopNotice';
@@ -25,7 +25,7 @@ import { createTurnUsageTracker } from './turnUsage';
 import { runTurnModelCall } from './turnModelCall';
 import type { ProposePlanState } from './proposePlanCall';
 import { runTurnToolLoop } from './turnToolLoop';
-import { autoVersionDraftKits, captureDraftBaseline } from '../libraryAutoSave';
+import { autoVersionDraftKits, captureDraftBaseline } from '../libraryHelpers';
 
 /** Direct mode asks nothing and shows no settings card, so those two tools are not offered to the model. */
 const DIRECT_HIDDEN_TOOLS = new Set(['ask_questions', 'confirm_settings']);

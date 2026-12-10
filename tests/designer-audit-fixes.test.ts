@@ -21,7 +21,8 @@ import { DEFAULT_PANEL_LAYOUT, type PanelLayout } from '../src/components/design
 import { PANEL_LAYOUT_SYNC_EVENT } from '../src/components/designer/panelModules';
 import { ZoomPill, setZoomControlPlace } from '../src/components/designer/ZoomPill';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
-import { DesignerCorner, setDesignerChatDraft, useCorner } from '../src/components/node/NodeSide';
+import { useCorner } from '../src/components/node/NodeSide';
+import { DesignerCorner, setDesignerChatDraft } from '../src/components/designer/DesignerSideFrame';
 import { createDoc, NEW_DOC_BACKGROUND_PREF } from '../src/engine/design/doc';
 import { dispatchStageCommand, getStageViewSnapshot, publishStageView, subscribeStageCommands } from '../src/components/designer/stageViewBus';
 import { sendAgentMessage } from '../src/engine/agent/conversation';

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ComposerOptions } from '../src/components/composer/ComposerOptions';
-import { ComposerStrip } from '../src/components/composer/ComposerStrip';
+import { ComposerStrip } from '../src/components/composer/ComposerChrome';
 import { setComposer, setUi, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

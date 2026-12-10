@@ -9,7 +9,7 @@ import { durationProblem, limitsLine, OWED_QUESTION, resolutionNote } from './mo
 import { suggestModel } from './modelIndex';
 import { fittingModels, missing } from './providerFit';
 import { buildSettings } from './settingsCard';
-import { modelPriority } from './modelPriority';
+import { modelPriority } from './agentUtils';
 import { partNamed } from '../modelNamed';
 
 /** What a confirm_settings part asks (the tool's input, one kind). */

@@ -6,7 +6,7 @@ import { useStore } from '../../store/store';
 import { Segmented } from '../ui/primitives';
 import { FeedList } from '../chat/FeedList';
 import { Composer } from '../composer/Composer';
-import { PortDot, useLive } from '../node/SystemNode';
+import { PortDots, useLive } from '../node/SystemNode';
 import type { FlowNode } from '../node/nodes';
 import { ChatRecipientSelect } from '../node/AgentNodeControls';
 
@@ -21,13 +21,9 @@ export function ChatNode({ data, selected }: NodeProps<FlowNode>) {
   const empty = useStore((s) => !s.sessions[s.activeSessionId]?.feed.length);
   if (d.kind !== 'ref') return null;
   const undocked = d.undocked === true;
-  const ports = systemNodePorts(d);
-  const ins = ports.filter((p) => p.direction === 'in');
-  const outs = ports.filter((p) => p.direction === 'out');
   return (
     <>
-      {ins.map((p, i) => <PortDot key={p.id} port={p} labels={undocked} top={`${((i + 1) / (ins.length + 1)) * 100}%`} />)}
-      {outs.map((p, i) => <PortDot key={p.id} port={p} labels={undocked} top={`${((i + 1) / (outs.length + 1)) * 100}%`} />)}
+      <PortDots ports={systemNodePorts(d)} labels={undocked} />
       <div className={`nc k-ref k-sys-chat omni-chat is-${undocked ? 'undocked' : 'docked'} ${selected ? 'is-selected' : ''}`} data-system-type="chat" data-docked={!undocked}>
         <div className="nc-label">
           <MessageSquare size={12} />

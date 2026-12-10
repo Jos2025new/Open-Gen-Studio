@@ -10,7 +10,8 @@ vi.mock('../src/components/node/ResultSummary', () => ({ ResultSummary: () => cr
 vi.mock('../src/components/composer/Composer', () => ({ AttachStrip: () => null, DesignerTargetChip: () => createElement('span', { className: 'target-mock' }, 'New layer'), SendDirect: ({ kind }: { kind: string }) => createElement('button', { className: 'send-mock' }, `Generate ${kind}`) }));
 vi.mock('../src/components/composer/MediaControls', () => ({ ModelChip: ({ kind }: { kind: string }) => createElement('span', { className: 'model-mock' }, kind), MediaControls: () => null }));
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined }, cacheDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined } }));
-import { CornerButtons, DesignerCorner, NodeSide, useCorner } from '../src/components/node/NodeSide';
+import { CornerButtons, NodeSide, useCorner } from '../src/components/node/NodeSide';
+import { DesignerCorner } from '../src/components/designer/DesignerSideFrame';
 import { setNodeSelection } from '../src/engine/flow/selection';
 import { useStore } from '../src/store/store';
 
@@ -146,7 +147,7 @@ it('in the Designer the panel lives in the toolbox (bar or side), gives way to i
   const palette = readFileSync('src/components/designer/ToolPalette.tsx', 'utf8');
   expect(palette).toMatch(/<DesignsButton [^>]*\/>\s*<CornerButtons sessionId=\{settings\.sessionId\} space="designer" \/>/);
   expect(palette).toMatch(/<\/div>\s*<DesignerCorner sessionId=\{settings\.sessionId\}[^>]*\/>/);
-  const css = readFileSync('src/styles/node-side.css', 'utf8');
+  const css = readFileSync('src/styles/designer-side.css', 'utf8');
   // In the bar the panel opens above it, at its left, and the tool options give way; at the side it gives way to the tool cards.
   expect(css).toMatch(/\.composer-tools-bar \.node-side\.designer-corner \{ left: 0; top: auto; bottom: calc\(100% \+ var\(--canvas-pop-gap\)\); \}/);
   expect(css).toMatch(/\.composer:has\(\.designer-corner\) \.designer-dock-options \.tool-dock-stack \{ display: none; \}/);

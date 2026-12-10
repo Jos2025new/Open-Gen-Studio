@@ -1,4 +1,4 @@
-import { ComposerAlerts } from './ComposerAlerts';
+import { AgentSend, ComposerAlerts, ComposerStrip } from './ComposerChrome';
 import { useRecipientThread } from '../../engine/agent/useThread';
 import { referenceChoices, spaceImages, useReferenceMentions } from '../ui/ReferenceMentions';
 import { isSpaceSession } from '../../store/spaceSession';
@@ -19,12 +19,10 @@ import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Chip } from '../ui/primitives';
 import { SendDirect } from './SendDirect';
 import { VideoDirectorBar } from './VideoDirectorBar';
-import { ComposerStrip } from './ComposerStrip';
 import { ThreadPeek } from './ThreadPeek';
 import { ComposerOptions } from './ComposerOptions';
 import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
 import { ScrollRail } from './ScrollRail';
-import { AgentSend } from './AgentSend';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
 import { FontThumb } from '../ui/FontThumb';
 

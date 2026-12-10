@@ -9,7 +9,7 @@ import { flushRaster, rasterBufferIds } from './design/raster';
 import { wouldCreateKitCycle } from './libraryGraph';
 import { assetRatio, boardNodes, bringGraph, graphFromDoc, loadBoardImages, withoutGone } from './libraryBoard';
 import { NODE_WIDTH } from './flow/graph-layout';
-import { boardLayout, fromOrigin } from './libraryLayout';
+import { boardLayout, fromOrigin } from './libraryBoard';
 import { copyDocPixels, expectedRasterIds, readKitVersion, remapDoc, rKey, vKey, withCleanup, writeVerified, type KitVersionSnapshot } from './librarySnapshot';
 import { validateTokens } from './libraryTokens';
 import { isKit, KIT_KINDS, type KitActor, type KitFont, type KitKind, type KitTokens, type KitVersionRef, type LibrarySpace } from './libraryTypes';
