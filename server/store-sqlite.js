@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { SAFE_ID, splitText } from './store-v2.js';
 import { createStoreBA } from './sqlite/store-ba.js';
-import { validateOrderMoves } from './sqlite/store-b-helpers.js';
+import { validateDelta } from './commit-validate.js';
 import { createDeltaClient } from './sqlite/delta-client.mjs';
 import { canonicalStateText, migrateFromV2, migrateToSqlite, stateSha } from './sqlite/migrate.js';
 
@@ -77,9 +77,6 @@ export function validateSqliteCommit(body, fresh = false) {
   if (!hasDelta && (typeof globals !== 'string' || !globals.startsWith('{') || !globals.endsWith('}'))) {
     return { status: 400, reason: 'globals must be a JSON text (a string), not an object' };
   }
-  if (hasDelta && delta.small != null && (typeof delta.small !== 'string' || !delta.small.startsWith('{') || !delta.small.endsWith('}'))) {
-    return { status: 400, reason: 'delta.small must be a JSON text' };
-  }
   if (order != null && (new Set(order).size !== order.length || !order.every((id) => typeof id === 'string' && SAFE_ID.test(id)))) return { status: 400, reason: 'order has a duplicate or unsafe id' };
   if (!sessions || typeof sessions !== 'object' || Array.isArray(sessions)) return { status: 400, reason: 'invalid sessions' };
   if (body.keep?.sessions != null && (!Array.isArray(body.keep.sessions) || body.keep.sessions.some((k) => !k || typeof k !== 'object'))) return { status: 400, reason: 'invalid keep sessions' };
@@ -89,20 +86,8 @@ export function validateSqliteCommit(body, fresh = false) {
     if (order != null && !order.includes(id)) return { status: 400, reason: `session ${id} is not in the order` };
   }
   if (hasDelta) {
-    for (const coll of ['generations', 'assets', 'library']) {
-      const del = delta.del?.[coll];
-      if (del != null && (!Array.isArray(del) || !del.every((id) => typeof id === 'string'))) return { status: 400, reason: `invalid del.${coll}` };
-      for (const text of Object.values(delta.up?.[coll] ?? {})) {
-        if (typeof text !== 'string' || !(text.startsWith('{') || text.startsWith('['))) return { status: 400, reason: 'invalid record' };
-      }
-    }
-    if (delta.del?.sessions != null && (!Array.isArray(delta.del.sessions) || !delta.del.sessions.every((id) => typeof id === 'string' && SAFE_ID.test(id)))) {
-      return { status: 400, reason: 'invalid del.sessions' };
-    }
-    for (const coll of ['generations', 'assets', 'library', 'sessions']) {
-      const ordErr = validateOrderMoves(delta.order?.[coll], coll);
-      if (ordErr) return { status: 400, reason: ordErr };
-    }
+    const deltaErr = validateDelta(delta);
+    if (deltaErr) return deltaErr;
   }
   if (fresh) {
     if (order != null) {

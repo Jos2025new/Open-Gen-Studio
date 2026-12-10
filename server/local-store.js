@@ -1,84 +1,26 @@
 // Local disk copy of the app's saved state and media, served by the Vite dev/preview server at /x/store.
 // The app has no backend: this only exists while `npm run dev` / `npm run preview` runs. Files live in
 // <project>/data (git-ignored): state.json (mode 600; API keys live in the system keyring, see keys.js) and <ns>/<id>.<ext> media files.
-import { execFile } from 'node:child_process';
-import { copyFile, chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile, appendFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile, appendFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { createStoreV2 } from './store-v2.js';
-import { createSqliteStore, sqliteHead, stripSqliteKeys, validateSqliteCommit } from './store-sqlite.js';
+import { createSqliteStore, sqliteHead, validateSqliteCommit } from './store-sqlite.js';
 import { BROTLI_MAX_BYTES, handleUnbrotli } from './brotli.js';
 import { EPS_MAX_BYTES, handleEps } from './eps.js';
 import { PROVIDERS, createKeyStore, maskOf, sanitizeKeysInText } from './keys.js';
+import { handleJoin, joinArgs } from './media-join.js';
 import { handleProxy } from './provider-proxy.js';
 import { recordLosses, recordsBody } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
+import { handleExport, handleInfo, handleWipe } from './store-admin.js';
 
-const run = promisify(execFile);
+export { joinArgs };
+
 /** data/logs/app.log rotates here: the previous file is kept as app.log.1 and then overwritten. */
 const LOG_MAX_BYTES = 5 * 1024 * 1024;
 /** A performance trace (ADR 0012) stops growing here: a session left on cannot fill the disk. */
 const TRACE_MAX_BYTES = 50 * 1024 * 1024;
-
-/**
- * ffmpeg arguments that join clips in order into one MP4 (join_clips). Every clip is scaled and padded to the
- * first clip's size at 30 fps; a clip without sound gets silence of its length, so the audio stays in sync.
- * Music (O4, OpenMontage sound guide: music 18–20 dB under the voice): looped and cut to the video, faded out;
- * when the clips have sound, it ducks under it (sidechain compression keyed by the clips' audio). All in one pass.
- * @param {Array<{ path: string, audio: boolean, duration: number }>} clips
- * @param {{ width: number, height: number }} size
- * @param {string} out
- * @param {string} [music]
- * @param {{ loudnorm?: boolean }} [opts] loudnorm: the final mix at −14 LUFS (social platforms).
- */
-export function joinArgs(clips, size, out, music, opts = {}) {
-  const w = size.width + (size.width % 2);
-  const h = size.height + (size.height % 2);
-  const inputs = [];
-  const filters = [];
-  clips.forEach((c, i) => {
-    inputs.push('-i', c.path);
-    filters.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v${i}]`);
-    filters.push(
-      c.audio
-        ? `[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`
-        : `anullsrc=r=48000:cl=stereo,atrim=0:${Math.max(0.1, c.duration).toFixed(3)}[a${i}]`,
-    );
-  });
-  const pairs = clips.map((_, i) => `[v${i}][a${i}]`).join('');
-  const n = clips.length;
-  const last = opts.loudnorm ? 'mix' : 'a';
-  if (music) {
-    const total = clips.reduce((t, c) => t + Math.max(0.1, c.duration), 0);
-    const speech = clips.some((c) => c.audio);
-    inputs.push('-stream_loop', '-1', '-i', music);
-    filters.push(`${pairs}concat=n=${n}:v=1:a=1[v][ca]`);
-    // Alone, the music is the soundtrack (≈ −2 dB); under the clips' sound it starts at ≈ −9 dB and ducks further.
-    filters.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(3)},volume=${speech ? 0.35 : 0.8},afade=t=out:st=${Math.max(0, total - 2).toFixed(3)}:d=2[m]`);
-    if (speech) {
-      filters.push('[ca]asplit=2[cm][key]');
-      filters.push('[m][key]sidechaincompress=threshold=0.02:ratio=10:attack=20:release=400[md]');
-      filters.push(`[cm][md]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[${last}]`);
-    } else filters.push(`[ca][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[${last}]`);
-  } else filters.push(`${pairs}concat=n=${n}:v=1:a=1[v][${last}]`);
-  if (opts.loudnorm) filters.push('[mix]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]');
-  return [
-    '-y', '-loglevel', 'error', ...inputs,
-    '-filter_complex', filters.join(';'),
-    '-map', '[v]', '-map', '[a]',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart',
-    out,
-  ];
-}
-
-/** Size, length and whether the clip has sound, from ffprobe. */
-async function probe(path) {
-  const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height:format=duration', '-of', 'json', path]);
-  const j = JSON.parse(stdout);
-  const v = j.streams?.find((s) => s.codec_type === 'video');
-  return { width: v?.width ?? 0, height: v?.height ?? 0, audio: Boolean(j.streams?.some((s) => s.codec_type === 'audio')), duration: Number(j.format?.duration) || 0 };
-}
 
 const MIME_EXT = {
   'model/gltf-binary': 'glb',
@@ -369,36 +311,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
       }
     }
 
-    // join_clips: the clips are already in data/ (the app writes them first); the joined MP4 is returned, not kept.
-    if (path === '/join' && req.method === 'POST') {
-      const { keys, music, loudnorm } = JSON.parse(String(await body(req)) || '{}');
-      if (!Array.isArray(keys) || keys.length < 2 || keys.length > 20) return send(400, 'join needs 2 to 20 clips');
-      const clips = [];
-      for (const k of keys) {
-        const key = parseKey(String(k));
-        const file = key && (await findBlob(key.ns, key.id));
-        if (!file) return send(404, `clip ${k} is not on disk`);
-        clips.push({ path: file, ...(await probe(file).catch(() => null)) });
-      }
-      if (clips.some((c) => !c.width)) return send(422, 'a clip has no video stream');
-      let musicFile = null;
-      if (music) {
-        const key = parseKey(String(music));
-        musicFile = key && (await findBlob(key.ns, key.id));
-        if (!musicFile) return send(404, `music ${music} is not on disk`);
-      }
-      const out = join(dir, 'tmp', `join-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`);
-      await mkdir(dirname(out), { recursive: true });
-      try {
-        await run('ffmpeg', joinArgs(clips, clips[0], out, musicFile, { loudnorm: loudnorm === true }), { maxBuffer: 1 << 24 });
-        return send(200, await readFile(out), 'video/mp4');
-      } catch (err) {
-        if (err?.code === 'ENOENT') return send(501, 'ffmpeg is not installed on this computer');
-        return send(500, `ffmpeg failed: ${String(err?.stderr || err?.message || err).slice(0, 400)}`);
-      } finally {
-        await rm(out, { force: true });
-      }
-    }
+    if (path === '/join' && req.method === 'POST') return handleJoin({ req, body, dir, parseKey, findBlob, send });
 
     // One JSON line per event that matters (T5). Rotated at 5 MB: app.log becomes app.log.1 and a fresh one starts.
     if (path === '/log' && req.method === 'POST') {
@@ -426,83 +339,11 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
       return send(204);
     }
 
-    // What is on disk: the folder and the size of each part (Settings → Data).
-    if (path === '/info' && req.method === 'GET') {
-      const parts = {};
-      for (const ns of await readdir(dir).catch(() => [])) {
-        if (ns === 'tmp') continue;
-        const full = join(dir, ns);
-        const st = await stat(full).catch(() => null);
-        if (!st) continue;
-        if (st.isFile()) { parts[ns] = { files: 1, bytes: st.size }; continue; }
-        let files = 0, bytes = 0;
-        for (const f of await readdir(full).catch(() => [])) {
-          const fs = await stat(join(full, f)).catch(() => null);
-          if (fs?.isFile()) { files++; bytes += fs.size; }
-        }
-        parts[ns] = { files, bytes };
-      }
-      return send(200, JSON.stringify({ path: dir, parts }), 'application/json');
-    }
+    if (path === '/info' && req.method === 'GET') return handleInfo({ dir, send });
 
-    // Everything as a ZIP (media folders + state.json without the API keys). Built in data/tmp and removed after.
-    if (path === '/export' && req.method === 'GET') {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const id = `${stamp}-${randomUUID().slice(0, 8)}`;
-      const work = join(dir, 'tmp', `export-${id}`);
-      const out = join(dir, 'tmp', `export-${id}.zip`);
-      await mkdir(work, { recursive: true });
-      try {
-        const sqlite = sqliteHead(dir);
-        let raw = '';
-        if (sqlite) {
-          raw = await serialState(async () => {
-            const store = sqliteStore();
-            store.recordEvent('export', stamp, { at: stamp });
-            store.idle();
-            const state = store.read() ?? '';
-            const exportedSqlite = join(work, 'ogs.sqlite');
-            await copyFile(join(dir, 'ogs.sqlite'), exportedSqlite);
-            stripSqliteKeys(exportedSqlite);
-            return state;
-          });
-        } else {
-          raw = await serialState(async () => {
-            if (await v2.readHead()) return (await v2.read()) ?? '';
-            return readFile(join(dir, 'state.json'), 'utf8').catch(() => '');
-          });
-        }
-        if (raw) {
-          const clean = sanitizeKeysInText(raw, true);
-          const saved = JSON.parse(clean);
-          const keys = saved?.state?.settings?.keys;
-          if (keys) for (const k of Object.keys(keys)) keys[k] = '';
-          await writeFile(join(work, 'state.json'), JSON.stringify(saved, null, 1), { mode: 0o600 });
-        }
-        const folders = [];
-        for (const ns of await readdir(dir).catch(() => [])) {
-          if (ns !== 'tmp' && ns !== 'backups' && ns !== 'store-v2' && SAFE.test(ns) && (await stat(join(dir, ns))).isDirectory()) folders.push(ns);
-        }
-        if (folders.length) await run('zip', ['-rq', out, ...folders, '-x', '*.tmp'], { cwd: dir, maxBuffer: 1 << 24 });
-        if (raw) await run('zip', ['-0', '-jq', out, join(work, 'state.json')]);
-        if (sqlite) await run('zip', ['-0', '-jq', out, join(work, 'ogs.sqlite')]);
-        res.setHeader('Content-Disposition', `attachment; filename="open-gen-studio-${stamp.slice(0, 10)}.zip"`);
-        return send(200, await readFile(out), 'application/zip');
-      } catch (err) {
-        if (err?.code === 'ENOENT') return send(501, 'zip is not installed on this computer');
-        throw err;
-      } finally {
-        await rm(work, { recursive: true, force: true });
-        await rm(out, { force: true });
-      }
-    }
+    if (path === '/export' && req.method === 'GET') return handleExport({ dir, res, send, serialState, sqliteStore, v2, SAFE });
 
-    // "Wipe all data": keep a dated backup instead of deleting, so nothing is lost for good.
-    if (path === '/wipe' && req.method === 'POST') {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      await rename(dir, join(dirname(dir), `data.bak-${stamp}`)).catch(() => undefined);
-      return send(204);
-    }
+    if (path === '/wipe' && req.method === 'POST') return handleWipe({ dir, send });
 
     return send(404, 'not found');
   }

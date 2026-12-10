@@ -1,8 +1,8 @@
 import { normalizeAgentTitles } from '../engine/nodes/agentNames';
 import { finishSpaceUi } from './spaceUi';
 import { MAIN_THREAD, freshAgent, migrateAgents } from '../engine/agent/threads';
-import { markStateDirty, beginStateSave, failSave, hasPendingSave, reportSave, saveStatus } from './saveStatus';
-import { persistState } from './persistJson';
+import { beginWipe, hasPendingWrite, idbStorage, MAX_GESTURE_WAIT_MS, saveNow } from './persistDriver';
+export { MAX_GESTURE_WAIT_MS, saveNow };
 import { pickUi, type PageUiPrefs } from './persistUi';
 import { DEFAULT_STROKE_STYLE, DEFAULT_TEXT_STYLE, storeHooks } from '../engine/storeBindings';
 import type { BrushPreset, BrushUi } from '../engine/design/brushPresets';
@@ -14,7 +14,7 @@ import type { RulerKind, StrokeRuler } from '../engine/design/strokeRuler';
 import { sessionLoadHooks } from '../lib/sessionLoadHooks';
 import { mergePersistedState, type Persisted } from './mergePersistedState';
 import { create } from 'zustand';
-import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { uid } from '../lib/id';
 import { stateDb, wipeLocalDatabases } from '../lib/idb';
 import { holdsWriterLock, onWriterLockGranted } from '../lib/writerLock';
@@ -244,133 +244,6 @@ const initial: AppState = {
   },
 };
 
-// ------------------
-// Persistence (IndexedDB, debounced)
-
-let writeTimer: ReturnType<typeof setTimeout> | undefined;
-// The debounce restarts with every change; this one does not: a long stream of changes (an agent turn, a job's
-// progress) still starts a save every MAX_WRITE_WAIT_MS.
-let maxWaitTimer: ReturnType<typeof setTimeout> | undefined;
-const MAX_WRITE_WAIT_MS = 2000;
-// The latest state to save, held as the (immutable) object and turned into JSON only when the debounced write runs:
-// serializing the whole state on every change cost a full pass per update and piled up at the end of an agent turn.
-type PendingWrite = { name: string; value: StorageValue<Persisted>; version: number };
-let pendingWrite: PendingWrite | null = null;
-let lastWrite: PendingWrite | null = null;
-let writesRunning: Promise<void> = Promise.resolve();
-let wiping = false;
-
-// The write runs when the browser is idle (not mid-stroke), within IDLE_TIMEOUT_MS at the latest. Closing or hiding
-// the page still writes at once (flushWrite).
-const IDLE_TIMEOUT_MS = 1000;
-let idleHandle: number | undefined;
-function flushWhenIdle(): void {
-  const ric = typeof window !== 'undefined' ? window.requestIdleCallback : undefined;
-  if (!ric) { void flushWrite(); return; }
-  if (idleHandle === undefined) idleHandle = ric(() => { idleHandle = undefined; writeUnlessPressed(); }, { timeout: IDLE_TIMEOUT_MS });
-}
-
-// Idle time also comes between stroke frames and a save cannot be interrupted: while a pointer is pressed the write
-// waits for its release, MAX_GESTURE_WAIT_MS at most (a lost pointerup must not stop saving).
-export const MAX_GESTURE_WAIT_MS = 10_000;
-const pressed = new Set<number>();
-let pressedSince = 0;
-let gestureTimer: ReturnType<typeof setTimeout> | undefined;
-function writeUnlessPressed(): void {
-  const waited = Date.now() - pressedSince;
-  if (!pressed.size || waited >= MAX_GESTURE_WAIT_MS) { void flushWrite(); return; }
-  gestureTimer ??= setTimeout(flushWrite, MAX_GESTURE_WAIT_MS - waited);
-}
-function released(e: { pointerId?: number; type: string }): void {
-  if (e.type === 'blur') pressed.clear();
-  else pressed.delete(e.pointerId ?? 0);
-  if (pressed.size || gestureTimer === undefined) return;
-  clearTimeout(gestureTimer);
-  gestureTimer = undefined;
-  flushWhenIdle();
-}
-
-/**
- * The newest state version whose browser write failed (IndexedDB full or broken): that memory state is not safe
- * anywhere. Only a later version written successfully clears it.
- */
-let localFailed: number | null = null;
-
-function flushWrite(): Promise<void> {
-  clearTimeout(writeTimer);
-  clearTimeout(maxWaitTimer);
-  clearTimeout(gestureTimer);
-  if (idleHandle !== undefined && typeof window !== 'undefined') window.cancelIdleCallback?.(idleHandle);
-  writeTimer = maxWaitTimer = idleHandle = gestureTimer = undefined;
-  if (!holdsWriterLock()) pendingWrite = null;
-  if (!pendingWrite || wiping) return writesRunning;
-  const next = pendingWrite;
-  pendingWrite = null;
-  lastWrite = next;
-  beginStateSave(next.version);
-  // Serialize the latest snapshots in the same order as their acknowledgements.
-  const operation = (async () => {
-    try {
-      const result = await stateDb.set(next.name, persistState(next.value));
-      // An older revision confirmed late never clears the failure of a newer one.
-      if (localFailed != null && next.version >= localFailed) localFailed = null;
-      reportSave(next.version, result);
-    } catch (err) {
-      localFailed = Math.max(localFailed ?? 0, next.version);
-      console.error('Could not save state', err);
-      failSave('Could not save to browser storage', false, next.version);
-    }
-  })();
-  writesRunning = Promise.all([writesRunning, operation]).then(() => undefined);
-  return writesRunning;
-}
-
-/**
- * Explicit save: the latest state and every pending raster write must both finish. Throws when the BROWSER copy could
- * not be written (the handover of the writer lock stops on it); a disk that is down does not throw.
- */
-export async function saveNow(): Promise<void> {
-  if (!pendingWrite && lastWrite && saveStatus.getState().phase === 'error') pendingWrite = lastWrite;
-  const state = flushWrite();
-  const { flushRaster } = await storeHooks.loadRaster();
-  await Promise.all([state, flushRaster()]);
-  if (localFailed != null) throw new Error('Could not save to browser storage');
-}
-
-const idbStorage: PersistStorage<Persisted> = {
-  getItem: async (name) => {
-    const raw = await stateDb.get(name);
-    return raw ? (JSON.parse(raw) as StorageValue<Persisted>) : null;
-  },
-  setItem: (name, value) => {
-    if (wiping || !holdsWriterLock()) return; // no lock: no state of its own to save
-    pendingWrite = { name, value, version: markStateDirty() };
-    // The global timers, not window's: tests (Node) write state too.
-    clearTimeout(writeTimer);
-    writeTimer = setTimeout(flushWhenIdle, 350);
-    maxWaitTimer ??= setTimeout(flushWhenIdle, MAX_WRITE_WAIT_MS);
-  },
-  removeItem: (name) => stateDb.del(name),
-};
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => {
-    if (!pressed.size) pressedSince = Date.now();
-    pressed.add(e.pointerId);
-  }, true);
-  for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, released as EventListener, true);
-  window.addEventListener('pagehide', () => void flushWrite());
-  window.addEventListener('beforeunload', (e) => {
-    if (!hasPendingSave()) return;
-    void saveNow();
-    e.preventDefault();
-    e.returnValue = '';
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushWrite();
-  });
-}
-
 export const useStore = create<AppState>()(
   persist(() => initial, {
     name: 'ogs-app',
@@ -597,10 +470,7 @@ export function autoTitleSession(id: string, text: string): void {
 /** Delete every local database (state, media, caches) and reload. */
 export async function wipeAllData(): Promise<void> {
   if (!holdsWriterLock()) return;
-  wiping = true;
-  pendingWrite = null;
-  clearTimeout(writeTimer);
-  clearTimeout(maxWaitTimer);
+  beginWipe();
   await stateDb.del('ogs-app').catch(() => undefined);
   // The disk copy moves to data.bak-<date>: otherwise the next load would restore it, and nothing is lost for good.
   await disk.wipe();
@@ -629,7 +499,7 @@ if (typeof window !== 'undefined' && window.location?.port === '5183') {
         layers: doc.layers, groups: doc.groups ?? [], activeLayerId: doc.activeLayerId } : null,
       selection: info.selection,
       history: info.history,
-      saving: { state: Boolean(pendingWrite), raster: info.raster },
+      saving: { state: hasPendingWrite(), raster: info.raster },
     }));
   } });
 }

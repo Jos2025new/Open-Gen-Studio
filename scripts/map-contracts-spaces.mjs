@@ -5,7 +5,7 @@ export default [
     what: 'Etapa 1 (ADR 0023): place y mode se fijan al lanzar, los derivados los copian, y Library, Generations, los tableros y el visor leen el mismo dato.',
     sides: [
       ['src/engine/place.ts', 'export function placeFor'],
-      ['src/engine/actions.ts', 'place: placeFor(st.ui, workspace)'],
+      ['src/engine/directActions.ts', 'place: placeFor(st.ui, workspace)'],
       ['src/engine/retryPartial.ts', 'place: g.place, mode: g.mode'],
       ['src/components/space/boardModel.ts', "place?: Place | 'workspace'"],
       ['src/components/gallery/GeneratedAssets.tsx', 'matchesPlace(a.place, place)'],
@@ -19,7 +19,7 @@ export default [
     what: 'Etapa 1 (ADR 0023): Create y Tools escriben en la sesión marcada hidden, que no cambia la activa ni aparece en listas, Home ni contadores. La confirmación de Create concede el pase a esa sesión.',
     sides: [
       ['src/store/spaceSession.ts', 'export function ensureSpaceSession'],
-      ['src/engine/actions.ts', 'const sessionId = ensureSendSession()'],
+      ['src/engine/directActions.ts', 'const sessionId = ensureSendSession()'],
       ['src/components/composer/SendDirect.tsx', 'resolveSessionId={ensureSendSession}'],
       ['src/store/spaceSession.ts', 'export function visibleSessions'],
       ['src/components/shell/SessionSwitcher.tsx', 'visibleSessions(sessions)'],

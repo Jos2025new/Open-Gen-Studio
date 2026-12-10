@@ -113,7 +113,7 @@ export default [{
     ['src/engine/jobState.ts', 'linkCompletedNode(id)'],
     ['src/engine/jobRecovery.ts', 'finish(id, uniqueIds'],
     ['src/engine/jobs.ts', 'finish(g.id, g.assetIds'],
-    ['src/engine/actions.ts', 'nodeAttemptProblem(target, get().generations)'],
+    ['src/engine/directActions.ts', 'nodeAttemptProblem(target, get().generations)'],
   ],
   tests: ['tests/adversarial-sonnet-urgente.test.ts', 'tests/jobs-durable-reload.test.ts', 'tests/regenerate-node-lock.test.ts'],
 }, {

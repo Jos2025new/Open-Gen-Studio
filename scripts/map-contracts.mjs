@@ -453,7 +453,7 @@ export default [
     id: 'persist-json-exact',
     what: '2026-10-09: el guardado del estado reutiliza el texto de las sesiones que no cambiaron (las sesiones se reemplazan, nunca se mutan) y produce el mismo JSON byte a byte; cada 30 s una pasada completa detecta y corrige una sesión mutada en el sitio. 2026-10-12: el disco recibe esos mismos bytes como un Blob de partes por sesión (un texto de 12 MB en fetch bloqueaba ~0,9 s), con su baseAt; IndexedDB guarda Blob bajo una clave nueva sin modificar el texto legado; el indicador confirma la versión y los píxeles solo tras los acuses.',
     sides: [
-      ['src/store/store.ts', 'stateDb.set(next.name, persistState(next.value))'],
+      ['src/store/persistDriver.ts', 'stateDb.set(next.name, persistState(next.value))'],
       ['src/store/persistJson.ts', 'export function persistState('],
       ['src/lib/idb.ts', 'async function readLegacy(key: string)'],
       ['src/store/saveStatus.ts', 'export function confirmStateSave('],

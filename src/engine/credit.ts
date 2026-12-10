@@ -196,6 +196,28 @@ export function guardLlmBudget(sessionId: string, provider: LlmProviderId, model
   return false;
 }
 
+function askAutoSwitchAlert(text: string, onAccept: (remember: boolean) => void): void {
+  const id = pushAlert({
+    level: 'warn',
+    text,
+    actions: [
+      { label: 'Yes, this time', run: () => { dismissAlert(id); onAccept(false); } },
+      { label: 'Don\u2019t ask again', run: () => { dismissAlert(id); onAccept(true); } },
+    ],
+  });
+}
+
+function offerCreditChoicesAlert<T>(text: string, choices: readonly T[], labelOf: (item: T) => string, onPick: (item: T) => void): void {
+  const id = pushAlert({
+    level: 'warn',
+    text,
+    actions: choices.slice(0, 3).map((item) => ({
+      label: labelOf(item),
+      run: () => { dismissAlert(id); onPick(item); },
+    })),
+  });
+}
+
 /**
  * A generation failed for lack of credit: switch it to the same model elsewhere (same or lower price, with credit)
  * and run it again, or show the choices above the prompt box. `rerun` runs it again inside the attempt that just failed;
@@ -299,14 +321,10 @@ export async function onGenerationCredit(genId: string, rerun: (id: string) => P
   if (auto && mode === 'ask') {
     // First time (and until "Don't ask again"): the user decides, seeing the new provider and price. Same model, same price or less (ADR 0025 C).
     if (!g.planId) deferGenerationPass(genId);
-    const id = pushAlert({
-      level: 'warn',
-      text: `${empty} has no credit for ${cur.name}. Run it on ${PROVIDER_LABELS[auto.model.provider]} instead (${label(auto.model, undefined, auto.usd)}, same model, same price or less)?`,
-      actions: [
-        { label: 'Yes, this time', run: () => { dismissAlert(id); answer(auto, 'switch provider after no credit', false, true); } },
-        { label: 'Don\u2019t ask again', run: () => { dismissAlert(id); answer(auto, 'switch provider after no credit', true, true); } },
-      ],
-    });
+    askAutoSwitchAlert(
+      `${empty} has no credit for ${cur.name}. Run it on ${PROVIDER_LABELS[auto.model.provider]} instead (${label(auto.model, undefined, auto.usd)}, same model, same price or less)?`,
+      (remember) => answer(auto, 'switch provider after no credit', remember, true),
+    );
     return false;
   }
   if (auto && mode === 'always') {
@@ -356,11 +374,12 @@ export async function onGenerationCredit(genId: string, rerun: (id: string) => P
     return await run;
   }
   if (options.length) {
-    const id = pushAlert({
-      level: 'warn',
-      text: `${empty} has no credit for ${cur.name}. Run it with another model that has credit (prices per run, dearer ones marked), or recharge ${empty}:`,
-      actions: options.slice(0, 3).map((o) => ({ label: label(o.model, o.ratio, o.usd), run: () => { dismissAlert(id); answer(o, 'switch model after no credit'); } })),
-    });
+    offerCreditChoicesAlert(
+      `${empty} has no credit for ${cur.name}. Run it with another model that has credit (prices per run, dearer ones marked), or recharge ${empty}:`,
+      options,
+      (o) => label(o.model, o.ratio, o.usd),
+      (o) => answer(o, 'switch model after no credit'),
+    );
     return false;
   }
   // Equivalents exist but cost too much to switch to on their own: say so instead of claiming there are none.
@@ -427,14 +446,10 @@ export async function onAgentCredit(sessionId: string = get().activeSessionId): 
   const auto = choices.find((c) => c.same);
   const mode = autoSwitchMode();
   if (auto && mode === 'ask') {
-    const id = pushAlert({
-      level: 'warn',
-      text: `${empty} has no credit for the agent${cur ? ` (${cur.name})` : ''}. Use the same model at ${PROVIDER_LABELS[auto.p]} instead (${auto.m.name}, same price or less) and press Retry?`,
-      actions: [
-        { label: 'Yes, this time', run: () => { dismissAlert(id); pick(auto); } },
-        { label: 'Don\u2019t ask again', run: () => { dismissAlert(id); pick(auto, true); } },
-      ],
-    });
+    askAutoSwitchAlert(
+      `${empty} has no credit for the agent${cur ? ` (${cur.name})` : ''}. Use the same model at ${PROVIDER_LABELS[auto.p]} instead (${auto.m.name}, same price or less) and press Retry?`,
+      (remember) => pick(auto, remember),
+    );
     return false;
   }
   if (auto && mode === 'always') {
@@ -451,11 +466,12 @@ export async function onAgentCredit(sessionId: string = get().activeSessionId): 
     .sort((a, b) => cost(a.m) - cost(b.m))
     .slice(0, 3);
   if (near.length) {
-    const id = pushAlert({
-      level: 'warn',
-      text: `${empty} has no credit for the agent${cur ? ` (${cur.name})` : ''}. Switch to a model with credit and press Retry, or recharge ${empty}:`,
-      actions: near.map((c) => ({ label: `${c.m.name} · ${PROVIDER_LABELS[c.p]}`, run: () => { dismissAlert(id); pick(c); } })),
-    });
+    offerCreditChoicesAlert(
+      `${empty} has no credit for the agent${cur ? ` (${cur.name})` : ''}. Switch to a model with credit and press Retry, or recharge ${empty}:`,
+      near,
+      (c) => `${c.m.name} · ${PROVIDER_LABELS[c.p]}`,
+      (c) => pick(c),
+    );
     return false;
   }
   pushAlert({ level: 'error', text: `${empty} has no credit for the agent and no other connected provider has a model with credit. Recharge ${empty} (Settings → Agent shows the provider).` });

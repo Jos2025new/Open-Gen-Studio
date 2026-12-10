@@ -8,7 +8,7 @@ export default [
       ['src/engine/params/inputs.ts', 'export function videoInputProblem'],
       ['src/engine/params/inputs.ts', 'export function routeVideoInputs'],
       ['src/engine/sendInputs.ts', "kind === 'video' && schema.slots.frameRules"],
-      ['src/engine/actions.ts', 'sourceVideo: false'],
+      ['src/engine/directActions.ts', 'sourceVideo: false'],
       ['src/engine/planSteps/media.ts', 'sourceVideo: false'],
       ['src/engine/planFix.ts', 'export function videoFix'],
       ['src/engine/flow/run.ts', 'nodePreviewInputProblem(step'],

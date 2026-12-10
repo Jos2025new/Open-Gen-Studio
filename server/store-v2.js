@@ -8,7 +8,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 
 import { join } from 'node:path';
 import { looksLost, recordLosses, recordsBody, sha256, unapprovedRecords } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
-import { validateOrderMoves } from './sqlite/store-b-helpers.js';
+import { validateDelta } from './commit-validate.js';
 
 export const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 const SMALL_SKIP = new Set(['generations', 'assets', 'library', 'spendLog']);
@@ -58,34 +58,11 @@ function applyOrderStrict(current, moves, label) {
 
 function resolveDeltaBody(body, prevGlobalsObj, prevOrder, retriedHead = false) {
   const { delta, sessions = {}, order: bodyOrder } = body;
-  if (delta.small != null && (typeof delta.small !== 'string' || !delta.small.startsWith('{') || !delta.small.endsWith('}'))) {
-    return { error: { status: 400, reason: 'delta.small must be a JSON text' } };
-  }
   if (!delta.full && !prevGlobalsObj) {
     return { error: { status: 400, reason: 'the first commit must carry the whole state (delta.full)' } };
   }
-  for (const coll of ['generations', 'assets', 'library', 'sessions']) {
-    const ordErr = validateOrderMoves(delta.order?.[coll], coll);
-    if (ordErr) return { error: { status: 400, reason: ordErr } };
-  }
-  if (delta.del?.sessions != null && (!Array.isArray(delta.del.sessions) || !delta.del.sessions.every((id) => typeof id === 'string' && SAFE_ID.test(id)))) {
-    return { error: { status: 400, reason: 'invalid del.sessions' } };
-  }
-  for (const coll of ['generations', 'assets', 'library']) {
-    const del = delta.del?.[coll];
-    if (del != null && (!Array.isArray(del) || !del.every((id) => typeof id === 'string'))) {
-      return { error: { status: 400, reason: `invalid del.${coll}` } };
-    }
-    const upColl = delta.up?.[coll];
-    if (upColl != null && (typeof upColl !== 'object' || Array.isArray(upColl))) {
-      return { error: { status: 400, reason: 'invalid record' } };
-    }
-    for (const text of Object.values(upColl ?? {})) {
-      if (typeof text !== 'string' || !(text.startsWith('{') || text.startsWith('['))) {
-        return { error: { status: 400, reason: 'invalid record' } };
-      }
-    }
-  }
+  const deltaErr = validateDelta(delta);
+  if (deltaErr) return { error: deltaErr };
   if (delta.spend != null) {
     if (typeof delta.spend !== 'object' || Array.isArray(delta.spend)) {
       return { error: { status: 400, reason: 'invalid delta.spend' } };
