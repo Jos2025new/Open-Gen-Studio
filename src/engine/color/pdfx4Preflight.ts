@@ -28,11 +28,11 @@ function bytesToLatin1(bytes: Uint8Array): string {
 /** Validates structural ISO 15930-7 (PDF/X-4) invariants on serialized PDF bytes. */
 export function preflightPdfX4(
   pdfBytes: Uint8Array,
-  opts: { colorMode: 'cmyk' | 'managed'; destinationProfile: string },
+  opts: { colorMode: 'cmyk' | 'managed'; destinationProfile: string; extraWarnings?: string[] },
 ): PdfX4PreflightReport {
   const text = bytesToLatin1(pdfBytes);
   const checks: PdfX4Check[] = [];
-  const warnings: string[] = [];
+  const warnings: string[] = [...(opts.extraWarnings ?? [])];
 
   const hasHeader = text.startsWith('%PDF-1.6');
   checks.push({ id: 'pdf_version', pass: hasHeader, detail: hasHeader ? '%PDF-1.6 header present' : 'Missing %PDF-1.6 header' });

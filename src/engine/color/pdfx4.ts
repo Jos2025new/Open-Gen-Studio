@@ -1,16 +1,24 @@
 import { parse as parseFont } from 'opentype.js';
-import type { BlendMode, DesignDoc, Layer, RasterLayer, TextLayer, VectorLayer, VectorShape } from '../types';
+import type { BlendMode, DesignDoc, Layer, RasterLayer, TextLayer, VectorLayer } from '../types';
 import type { GradientPaint } from '../shapeSpec';
 import { getBuffer } from '../design/raster';
+import { layerBox } from '../design/render';
 import { isSlanted, woffToSfnt } from '../design/exportText';
 import { loadBundledFont } from '../design/exportFontFiles';
+import { fxPlan } from '../fx/plan';
 import { rgbFloatToCmykFloat } from './lcmsEngine';
 import { DEFAULT_CMYK_PROFILE, colorValueToDisplayHex } from './paint';
 import type { ColorValue } from './paintTypes';
 import { loadProfileBytes, profileSummaryOf, resolveDocColor } from './profiles';
 import type { ProfileId } from './types';
+import {
+  browserRasterizeFx, clampFxScale, fxRasterMargin, layerHasDirectCmyk, shapePathOps, strokeStyleOps,
+  type FxRasterRequest, type FxRasterResult,
+} from './pdfx4Geometry';
 import { PdfWriter, pdfEscape, pdfNum } from './pdfx4Objects';
 import { preflightPdfX4, type PdfX4PreflightReport } from './pdfx4Preflight';
+
+export type { FxRasterRequest, FxRasterResult };
 
 /* ISO 15930-7 PDF/X-4 press exporter: DeviceCMYK, ICCBased, OutputIntents, live transparency & outlined text (T7). */
 
@@ -21,8 +29,12 @@ export interface PdfX4Options {
   destinationProfile?: ProfileId;
   bleedMm?: number;
   cropMarks?: boolean;
+  /** Target DPI for FX rasterization (defaults to 300, clamped to MAX_EXPORT_PIXELS). */
+  dpi?: number;
   /** Optional raw RGBA8 provider for raster layers (used in headless/Node tests). */
   rasterRgba?: (layer: RasterLayer) => { width: number; height: number; data: Uint8Array } | null;
+  /** Optional FX rasterizer override (used in headless/Node tests; defaults to live canvas renderer in browser). */
+  rasterizeFx?: (req: FxRasterRequest) => Promise<FxRasterResult> | FxRasterResult;
   /** Optional font override for callers that provide a specific face. */
   fontBytes?: Uint8Array | null;
 }
@@ -116,30 +128,6 @@ function paintOp(c: ResolvedPdfColor, stroke: boolean): string {
   return stroke
     ? `/CSrgb CS ${c.values.map(pdfNum).join(' ')} SCN`
     : `/CSrgb cs ${c.values.map(pdfNum).join(' ')} scn`;
-}
-
-function shapePathOps(shape: VectorShape, pageH: number): string {
-  const yPdf = (y: number) => pageH - y;
-  if (shape.type === 'rect') {
-    const x = shape.x, y = yPdf(shape.y + shape.h), w = shape.w, h = shape.h;
-    return `${pdfNum(x)} ${pdfNum(y)} ${pdfNum(w)} ${pdfNum(h)} re`;
-  }
-  if (shape.type === 'ellipse') {
-    const cx = shape.x + shape.w / 2, cy = yPdf(shape.y + shape.h / 2);
-    const rx = Math.abs(shape.w) / 2, ry = Math.abs(shape.h) / 2, k = 0.5522847498;
-    return [
-      `${pdfNum(cx + rx)} ${pdfNum(cy)} m`,
-      `${pdfNum(cx + rx)} ${pdfNum(cy + ry * k)} ${pdfNum(cx + rx * k)} ${pdfNum(cy + ry)} ${pdfNum(cx)} ${pdfNum(cy + ry)} c`,
-      `${pdfNum(cx - rx * k)} ${pdfNum(cy + ry)} ${pdfNum(cx - rx)} ${pdfNum(cy + ry * k)} ${pdfNum(cx - rx)} ${pdfNum(cy)} c`,
-      `${pdfNum(cx - rx)} ${pdfNum(cy - ry * k)} ${pdfNum(cx - rx * k)} ${pdfNum(cy - ry)} ${pdfNum(cx)} ${pdfNum(cy - ry)} c`,
-      `${pdfNum(cx + rx * k)} ${pdfNum(cy - ry)} ${pdfNum(cx + rx)} ${pdfNum(cy - ry * k)} ${pdfNum(cx + rx)} ${pdfNum(cy)} c h`,
-    ].join('\n');
-  }
-  if (shape.type === 'line') {
-    return `${pdfNum(shape.x)} ${pdfNum(yPdf(shape.y))} m ${pdfNum(shape.x + shape.w)} ${pdfNum(yPdf(shape.y + shape.h))} l`;
-  }
-  // Simple fallback bounding rect for arbitrary path without parsed commands.
-  return `${pdfNum(shape.x)} ${pdfNum(yPdf(shape.y + shape.h))} ${pdfNum(shape.w)} ${pdfNum(shape.h)} re`;
 }
 
 function textOutlineOps(layer: TextLayer, pageH: number, fontBytes?: Uint8Array | null): string {
@@ -275,8 +263,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     return name;
   };
 
-  const addRasterImage = async (layer: RasterLayer): Promise<string | null> => {
-    const raw = readRasterRgba(layer, opts.rasterRgba);
+  const addRgbaImage = async (raw: { width: number; height: number; data: Uint8Array } | null): Promise<string | null> => {
     if (!raw || raw.width <= 0 || raw.height <= 0) return null;
     const pxCount = raw.width * raw.height;
     const rgbF = new Float32Array(pxCount * 3);
@@ -324,19 +311,24 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     return name;
   };
 
+  const addRasterImage = (layer: RasterLayer): Promise<string | null> => addRgbaImage(readRasterRgba(layer, opts.rasterRgba));
+
   const renderLayerOps = async (layer: Layer): Promise<string> => {
     if (!layer.visible || layer.opacity <= 0 || layer.type === 'fx') return '';
     const inner: string[] = [];
     if (layer.type === 'vector') {
       for (const s of (layer as VectorLayer).shapes) {
         inner.push('q');
+        const fillOp = s.fillRule === 'evenodd' ? 'f*' : 'f';
+        const clipOp = s.fillRule === 'evenodd' ? 'W* n' : 'W n';
+        const pathOps = shapePathOps(s, doc.height);
         if (s.fillGradient?.stops?.length) {
           const avgAlpha = s.fillGradient.stops.reduce((a, st) => a + st.alpha * parseCssColor01(st.color)[3], 0) / s.fillGradient.stops.length;
           if (avgAlpha > 0) {
             inner.push('q');
             if (avgAlpha < 1) inner.push(`/${ensureGs(avgAlpha, 1, 'normal')} gs`);
             const shName = await addGradientShading(s.fillGradient, doc.height);
-            inner.push(`${shapePathOps(s, doc.height)} W n /${shName} sh`);
+            inner.push(`${pathOps} ${clipOp} /${shName} sh`);
             inner.push('Q');
           }
         } else if (s.fill && s.fill !== 'none') {
@@ -344,7 +336,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
           const fillAlpha = (s.fillOpacity ?? 1) * c.alpha;
           if (fillAlpha > 0) {
             if (fillAlpha < 1) inner.push(`/${ensureGs(fillAlpha, 1, 'normal')} gs`);
-            inner.push(`${paintOp(c, false)}\n${shapePathOps(s, doc.height)} f`);
+            inner.push(`${paintOp(c, false)}\n${pathOps} ${fillOp}`);
           }
         }
         if (s.stroke && s.stroke !== 'none' && s.strokeWidth > 0) {
@@ -352,7 +344,8 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
           const strokeAlpha = (s.strokeOpacity ?? 1) * c.alpha;
           if (strokeAlpha > 0) {
             if (strokeAlpha < 1) inner.push(`/${ensureGs(1, strokeAlpha, 'normal')} gs`);
-            inner.push(`${pdfNum(s.strokeWidth)} w\n${paintOp(c, true)}\n${shapePathOps(s, doc.height)} S`);
+            const style = strokeStyleOps(s);
+            inner.push(`${pdfNum(s.strokeWidth)} w${style ? ` ${style}` : ''}\n${paintOp(c, true)}\n${pathOps} S`);
           }
         }
         inner.push('Q');
@@ -402,13 +395,18 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     return content;
   };
 
+  const targetDpi = opts.dpi ?? 300;
+  const bleedPx = bleedPt / PX_TO_PT;
+  const fxRasterizer = opts.rasterizeFx ?? browserRasterizeFx;
+  const extraWarnings: string[] = [];
+
   const pageOps: string[] = [];
   // Translate to TrimBox origin and scale px -> pt.
-  pageOps.push(`q 1 0 0 1 ${pdfNum(marginPt)} ${pdfNum(marginPt)} cm ${pdfNum(PX_TO_PT)} 0 0 ${pdfNum(PX_TO_PT)} 0 0 cm`);
+  const pageOriginOp = `q 1 0 0 1 ${pdfNum(marginPt)} ${pdfNum(marginPt)} cm ${pdfNum(PX_TO_PT)} 0 0 ${pdfNum(PX_TO_PT)} 0 0 cm`;
+  pageOps.push(pageOriginOp);
   if (doc.background) {
     const bgColor = await resolvePdfColor(doc.background, undefined, colorCtx);
     if (bgColor.alpha > 0) {
-      const bleedPx = bleedPt / PX_TO_PT;
       const bgRect = `${paintOp(bgColor, false)} ${pdfNum(-bleedPx)} ${pdfNum(-bleedPx)} ${pdfNum(doc.width + bleedPx * 2)} ${pdfNum(doc.height + bleedPx * 2)} re f`;
       if (bgColor.alpha < 1) {
         pageOps.push(`q /${ensureGs(bgColor.alpha, 1, 'normal')} gs ${bgRect} Q`);
@@ -417,9 +415,46 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
       }
     }
   }
-  for (const layer of doc.layers) {
-    const ops = await renderLayerOps(layer);
-    if (ops) pageOps.push(ops);
+  const steps = fxPlan(doc.layers);
+  for (const step of steps) {
+    if (step.t === 'draw') {
+      const ops = await renderLayerOps(step.layer);
+      if (ops) pageOps.push(ops);
+    } else if (step.t === 'clip') {
+      const base = layerBox(step.layer) ?? { x: 0, y: 0, w: doc.width, h: doc.height };
+      const pad = Math.max(fxRasterMargin(step.fx), bleedPx);
+      const box = { x: base.x - pad, y: base.y - pad, w: Math.max(1, base.w + pad * 2), h: Math.max(1, base.h + pad * 2) };
+      const { scale, effectiveDpi } = clampFxScale(box.w, box.h, targetDpi);
+      const raw = await fxRasterizer({ kind: 'layer', doc, layers: [step.layer, ...step.fx], fx: step.fx, box, scale });
+      const imgName = await addRgbaImage(raw);
+      if (imgName) {
+        const y = doc.height - box.y - box.h;
+        pageOps.push(`q ${pdfNum(box.w)} 0 0 ${pdfNum(box.h)} ${pdfNum(box.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
+        const cmykNote = layerHasDirectCmyk(step.layer) ? ' (direct CMYK color converted through sRGB)' : '';
+        extraWarnings.push(`FX layer(s) [${step.fx.map((f) => f.name).join(', ')}] on "${step.layer.name}" rasterized at ${effectiveDpi} DPI${cmykNote}.`);
+      } else {
+        const ops = await renderLayerOps(step.layer);
+        if (ops) pageOps.push(ops);
+        extraWarnings.push(`FX layer(s) [${step.fx.map((f) => f.name).join(', ')}] on "${step.layer.name}" could not be rasterized in this environment.`);
+      }
+    } else if (step.t === 'below') {
+      const fxIdx = doc.layers.findIndex((l) => l.id === step.fx.id);
+      const stack = doc.layers.slice(0, fxIdx + 1);
+      const box = { x: -bleedPx, y: -bleedPx, w: doc.width + bleedPx * 2, h: doc.height + bleedPx * 2 };
+      const { scale, effectiveDpi } = clampFxScale(box.w, box.h, targetDpi);
+      const raw = await fxRasterizer({ kind: 'below', doc, layers: stack, fx: [step.fx], box, scale });
+      const imgName = await addRgbaImage(raw);
+      if (imgName) {
+        const y = doc.height - box.y - box.h;
+        pageOps.length = 0;
+        pageOps.push(pageOriginOp, `q ${pdfNum(box.w)} 0 0 ${pdfNum(box.h)} ${pdfNum(box.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
+        const hadCmyk = stack.some(layerHasDirectCmyk);
+        const cmykNote = hadCmyk ? ' (lower layers with direct CMYK color converted through sRGB)' : '';
+        extraWarnings.push(`FX below layer "${step.fx.name}" flattened lower stack at ${effectiveDpi} DPI${cmykNote}.`);
+      } else {
+        extraWarnings.push(`FX below layer "${step.fx.name}" could not be rasterized in this environment.`);
+      }
+    }
   }
   pageOps.push('Q');
 
@@ -473,7 +508,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
   const idHex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 
   const pdf = writer.finish(catalogId, infoId, idHex);
-  const preflight = preflightPdfX4(pdf, { colorMode: opts.colorMode, destinationProfile: destCmykProfile });
+  const preflight = preflightPdfX4(pdf, { colorMode: opts.colorMode, destinationProfile: destCmykProfile, extraWarnings });
   const slug = (doc.name || 'design').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'design';
   return {
     pdf,
