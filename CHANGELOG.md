@@ -1,10 +1,19 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [083](docs/history/083-2026-12-W50-ola0-persistencia-cli.md) (2026-12-08).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [085](docs/history/085-2026-12-W50-audit-fixes-pdfx4-zip-tokens.md) (`v0.5.0`, 2026-12-10).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
-## Diciembre 2026
+## v0.5.0 — Diciembre 2026
+
+### Auditoría Core + Visual: PDF/X-4 real, ZIP en `store-v2`, tokens y breakpoints (2026-12-10) · [085](docs/history/085-2026-12-W50-audit-fixes-pdfx4-zip-tokens.md)
+- **PDF/X-4 completo:** las formas `path` (curvas, `evenodd`, escala `box0` y rotación) salen como vectores PDF reales y las capas `fx` (`layer` y `below`) se rasterizan al DPI objetivo respetando sangrado y preservando capas vectoriales/K-only superiores, con reporte en `preflight`.
+- **Exportación ZIP en formato 2:** *Settings → Download all as ZIP* lee ahora el estado vivo de `store-v2/` bajo bloqueo y sin claves API, en lugar del `state.json` congelado.
+- **Temas, responsive y límites:** `Original` restaurado al 100% (`theme-tokens` en verde), tokens CSS rotos corregidos, sombras de barras ajustadas en temas claros/contrastes, breakpoints unificados a `767 px`, `MAX_SIDE = 8192` alineado entre motor/comandos/`ExportOptions` y documentación sincronizada.
+
+### Reorganización GUI, Mobile-First → Tablet → Desktop y nivelado visual (2026-12-09) · [084](docs/history/084-2026-12-W50-gui-reorg-responsive-nivelado.md)
+- **Navegación e inspector modular:** barra lateral reorganizada (`Home`, `Explore`, `Designs`, `Brand Library`, `Spaces`, `Sessions`), inspector de Designer con 6 módulos esenciales (`Navigator`, `Layers`, `Adjust`, `Fx`, `AI Tools`, `Uploads`) + `+` para módulos opcionales, rail etiquetado (`3.5rem`) y menú contextual en el lienzo.
+- **Responsive y nivelado *theme-agnostic*:** transición limpia Móvil (`375 px`) → Tablet (`768–1099 px`, `> 85 %` lienzo libre) → Escritorio (*edge-to-edge*) y token derivado `--accent-ui` para controles menos estridentes en las 5 bases y 6 acentos.
 
 ### Ola 0: guardado `store-v2` delta, limpieza de archivos temporales CLI y endurecimiento (2026-12-08) · [083](docs/history/083-2026-12-W50-ola0-persistencia-cli.md)
 - **Guardado sin falsos `Save error`:** carpetas en formato 1 (`state.json`) o formato 2 (`store-v2/HEAD.json`) aceptan los guardados incrementales (`delta`) con recuperación idempotente tras cortes de red (`commitId`/`retryOf`), ventana deslizante de gasto y protección contra pérdidas durante la migración.
