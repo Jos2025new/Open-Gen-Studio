@@ -9,13 +9,13 @@ import { EXPORT_FORMATS } from './exportSettings';
 import { parseTokenAlias } from '../libraryTokens';
 import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
-import { cropCanvas } from './canvasSize';
+import { cropCanvas, MAX_SIDE } from './canvasSize';
 import { inspectDocColor } from '../color/docColor';
 
 /* The Designer's documents as commands (ADR 0030). Each wraps the action the interface already calls. */
 
 const none = z.object({}).strict();
-const side = z.number().int().min(1).max(16384);
+const side = z.number().int().min(1).max(MAX_SIDE);
 const groupName = z.string().trim().min(1).max(80);
 const hexColor = z.string().refine((v) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v), 'Expected a hex color (#RGB, #RRGGBB, or #RRGGBBAA).');
 const layerColor = (l: Layer) =>

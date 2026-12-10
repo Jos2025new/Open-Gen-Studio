@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { MAX_EXPORT_SIDE } from '../../engine/design/exportLimits';
 import { exportRows, row, type ExportArea, type ExportSettings } from '../../engine/design/exportSettings';
 import { Button, Segmented } from '../ui/primitives';
 import { ExportMenu, ExportRows, formatOptions, OptText, withRows } from './ExportFields';
@@ -23,11 +24,11 @@ export function AreaTabs({ settings, patch, picked, pixels }: { settings: Export
 /** Width, height and DPI, linked: DPI is the pixels per inch of the design at its 96-dpi size. */
 export function ExportSize({ patch, geometry }: { patch: Patch; geometry: { width: number; height: number; box: { w: number; h: number } } }) {
   const { box } = geometry;
-  const toWidth = (w: number) => patch({ size: 'width', pixels: Math.max(1, Math.round(w)) });
+  const toWidth = (w: number) => patch({ size: 'width', pixels: Math.min(MAX_EXPORT_SIDE, Math.max(1, Math.round(w))) });
   return <>
     <div className="brush-row design-export-size">
-      <InlineSlider label="W" tip="Width" log min={16} max={16384} unit="px" typedRange={[1, 32768]} value={geometry.width} onChange={toWidth} />
-      <InlineSlider label="H" tip="Height" log min={16} max={16384} unit="px" typedRange={[1, 32768]} value={geometry.height} onChange={(h) => toWidth(h * box.w / box.h)} />
+      <InlineSlider label="W" tip="Width" log min={16} max={MAX_EXPORT_SIDE} unit="px" typedRange={[1, MAX_EXPORT_SIDE]} value={geometry.width} onChange={toWidth} />
+      <InlineSlider label="H" tip="Height" log min={16} max={MAX_EXPORT_SIDE} unit="px" typedRange={[1, MAX_EXPORT_SIDE]} value={geometry.height} onChange={(h) => toWidth(h * box.w / box.h)} />
     </div>
     <div className="brush-row design-export-size">
       <InlineSlider label="DPI" min={24} max={1200} step={1} allowManualOverflow value={Math.round(96 * geometry.width / box.w)} onChange={(dpi) => toWidth(dpi * box.w / 96)} />

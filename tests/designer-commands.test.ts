@@ -240,7 +240,7 @@ describe('the agent: find_commands and run_commands', () => {
     );
     // Call 1 (find_commands) and Calls 2-3 (failed target + split doc.new) disappear: 1 run_commands + 1 reply = 2 calls.
     expect(calls).toHaveLength(2);
-    expect(calls[0]).toContain('designer.doc.new {width: int 1..16384, height: int 1..16384, name?: string, background?: string,null}');
+    expect(calls[0]).toContain('designer.doc.new {width: int 1..8192, height: int 1..8192, name?: string, background?: string,null}');
     expect(calls[0]).toContain('designer.fx.add');
     expect(calls[0]).toContain('blur) or effect (glow, shadow, flare)');
     expect(calls[1]).toContain('Done, 6 steps.');
@@ -293,5 +293,19 @@ describe('the agent: find_commands and run_commands', () => {
     expect(through - direct).toBeLessThan(0.05);
     expect(throughUndo - directUndo).toBeLessThan(0.05);
     expect(twoTools * 4).toBeLessThan(oneEach);
+  });
+
+  it('enforces MAX_SIDE (8192) on designer.doc.new while still allowing legacy >8192 docs to be read and cropped down', async () => {
+    const rejected = await run({ cmd: 'designer.doc.new', args: { width: 8193, height: 100 }, on: { session: sid } }, { caller: 'agent' });
+    expect(rejected.ok).toBe(false);
+    const ok = await run({ cmd: 'designer.doc.new', args: { width: 8192, height: 100, name: 'Max' }, on: { session: sid } }, { caller: 'agent' });
+    expect(ok.ok).toBe(true);
+
+    actions.addDoc(sid, { ...doc, id: 'doc_legacy_big', name: 'Legacy Big', width: 10000, height: 10000, layers: [] });
+    const readRes = await run({ cmd: 'designer.doc.read', args: {}, on: { session: sid, doc: 'doc_legacy_big' } }, { caller: 'agent' });
+    expect(readRes.ok).toBe(true);
+    const cropRes = await run({ cmd: 'designer.doc.crop', args: { x: 0, y: 0, width: 4000, height: 4000 }, on: { session: sid, doc: 'doc_legacy_big' } }, { caller: 'agent' });
+    expect(cropRes.ok).toBe(true);
+    expect(actions.getDoc(sid, 'doc_legacy_big')?.width).toBe(4000);
   });
 });
