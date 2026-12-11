@@ -72,8 +72,7 @@ export function LayersPanel({
   const tier = useViewportTier();
   const isMobile = tier === 'mobile';
   const isTablet = tier === 'tablet';
-  // Tablet uses ephemeral overlay drawer mode without overwriting the saved desktop preference.
-  const collapsed = isTablet ? true : savedCollapsed;
+  const collapsed = savedCollapsed;
   const [savedLayout, setSavedLayout] = usePref<PanelLayout>(PANEL_LAYOUT_KEY, DEFAULT_PANEL_LAYOUT);
   const layout = useMemo(() => normalizePanelLayout(savedLayout), [savedLayout]);
   const layoutRef = useRef(layout);
@@ -124,12 +123,12 @@ export function LayersPanel({
   useEffect(() => { if (!drawerModule) setDrawerLocked(false); }, [drawerModule]);
   useEffect(() => { if (!collapsed) { clearHoverTimer(); setDrawerModule(null); setDrawerLocked(false); } }, [collapsed, clearHoverTimer]);
   useEffect(() => {
-    if (isTablet && drawerModule) notifyOverlayOpen('inspector');
-  }, [isTablet, drawerModule]);
+    if (isTablet && (!collapsed || drawerModule)) notifyOverlayOpen('inspector');
+  }, [isTablet, collapsed, drawerModule]);
   useEffect(() => {
     if (!isTablet) return;
-    return onOtherOverlayOpen('inspector', () => { setDrawerModule(null); setDrawerLocked(false); });
-  }, [isTablet]);
+    return onOtherOverlayOpen('inspector', () => { setDrawerModule(null); setDrawerLocked(false); setCollapsed(true); });
+  }, [isTablet, setCollapsed]);
 
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
@@ -181,11 +180,8 @@ export function LayersPanel({
         setMobileSheetOpen(true);
         return;
       }
-      if (getViewportTier() === 'tablet') {
-        setDrawerModule(id);
-        setDrawerLocked(true);
-        return;
-      }
+      setDrawerModule(null);
+      setDrawerLocked(false);
       if (collapsedRef.current) setCollapsed(false);
       updateLayout((cur) => ensureModuleOpen(cur, id));
       scrollModuleIntoView(id);
@@ -205,18 +201,16 @@ export function LayersPanel({
           setMobileSheetOpen(true);
           return;
         }
-        if (collapsedRef.current || getViewportTier() === 'tablet') {
-          setDrawerModule(detail);
-          setDrawerLocked(true);
-        } else {
-          updateLayout((cur) => ensureModuleOpen(cur, detail));
-          scrollModuleIntoView(detail);
-        }
+        setDrawerModule(null);
+        setDrawerLocked(false);
+        if (collapsedRef.current) setCollapsed(false);
+        updateLayout((cur) => ensureModuleOpen(cur, detail));
+        scrollModuleIntoView(detail);
       }
     };
     window.addEventListener('ogs:designer-panel', open);
     return () => window.removeEventListener('ogs:designer-panel', open);
-  }, [updateLayout, scrollModuleIntoView]);
+  }, [setCollapsed, updateLayout, scrollModuleIntoView]);
 
   // Escape closes temporary collapsed drawer (only if no inner Popover/input already handled it).
   useEffect(() => {
@@ -432,7 +426,7 @@ export function LayersPanel({
     onRestoreLayout: restoreLayout,
   };
 
-  // Single unified rail when unpinned/collapsed: clicking an icon toggles a temporary drawer WITHOUT pinning or mutating saved openModules.
+  // Single unified rail when collapsed: hover previews without mutating openModules; click pins/stacks the module in the dock.
   const collapsedRail = collapsed && (
     <PanelRail
       {...sharedRailProps}
@@ -456,23 +450,17 @@ export function LayersPanel({
           updateLayout((cur) => toggleModule(cur, id, viewport()));
           return;
         }
-        if (drawerModule === id && drawerLocked) {
-          setDrawerModule(null);
-          setDrawerLocked(false);
-        } else {
-          setDrawerModule(id);
-          setDrawerLocked(true);
-        }
+        setDrawerModule(null);
+        setDrawerLocked(false);
+        updateLayout((cur) => ensureModuleOpen(cur, id));
+        setCollapsed(false);
+        scrollModuleIntoView(id);
       }}
       onToggleCollapse={() => {
         clearHoverTimer();
-        if (isTablet) {
-          if (drawerModule) { setDrawerModule(null); setDrawerLocked(false); }
-          else { setDrawerModule('layers'); setDrawerLocked(true); }
-          return;
-        }
-        if (drawerModule) {
-          updateLayout((cur) => ensureModuleOpen(cur, drawerModule));
+        const fallback = drawerModule ?? (dockedOpenModules(layoutRef.current).length === 0 ? 'layers' : null);
+        if (fallback) {
+          updateLayout((cur) => ensureModuleOpen(cur, fallback));
           setDrawerModule(null);
           setDrawerLocked(false);
         }
@@ -542,8 +530,14 @@ export function LayersPanel({
             onToggleModule={(id) => {
               const wasOpen = layoutRef.current.openModules.includes(id);
               const wasFolded = layoutRef.current.collapsedModules.includes(id);
-              updateLayout((cur) => toggleModule(cur, id, viewport()));
-              if (!wasOpen || wasFolded) scrollModuleIntoView(id);
+              let emptyDocked = false;
+              updateLayout((cur) => {
+                const next = toggleModule(cur, id, viewport());
+                emptyDocked = dockedOpenModules(next).length === 0;
+                return next;
+              });
+              if (emptyDocked) setCollapsed(true);
+              else if (!wasOpen || wasFolded) scrollModuleIntoView(id);
             }}
             onToggleCollapse={() => setCollapsed(true)}
           />
@@ -579,7 +573,15 @@ export function LayersPanel({
                 }}
                 onClose={() => {
                   if (isPeekDrawer) setDrawerModule(null);
-                  else updateLayout((cur) => toggleModule(cur, id, viewport()));
+                  else {
+                    let emptyDocked = false;
+                    updateLayout((cur) => {
+                      const next = toggleModule(cur, id, viewport());
+                      emptyDocked = dockedOpenModules(next).length === 0;
+                      return next;
+                    });
+                    if (emptyDocked) setCollapsed(true);
+                  }
                 }}
                 onResizeHeight={(h) => updateLayout((cur) => setModuleHeight(cur, id, h))}
                 onGripPointerDown={onGripPointerDown}

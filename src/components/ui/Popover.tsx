@@ -58,6 +58,7 @@ interface PopoverProps {
 
 export function Popover({ open, anchor, onClose, placement = 'top-start', width = 300, align = 'end', edge = 'narrow', boundarySelector, clearOf, className, label, children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const hadRectRef = useRef(false);
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -66,9 +67,27 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
     const a = anchor.current;
     const el = ref.current;
     if (!a || !el) return;
+    if (!a.isConnected || a.closest('.is-hidden')) {
+      onCloseRef.current();
+      return;
+    }
     const r = a.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const hasBox = r.width > 0 || r.height > 0;
+    if (hasBox) hadRectRef.current = true;
+    if ((!hasBox && hadRectRef.current) || (hasBox && (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw))) {
+      onCloseRef.current();
+      return;
+    }
+    const scrollHost = a.closest('.modular-stack, .layers-panel, .side-panel');
+    if (hasBox && scrollHost) {
+      const sr = scrollHost.getBoundingClientRect();
+      if (sr.width > 0 && sr.height > 0 && (r.bottom < sr.top || r.top > sr.bottom)) {
+        onCloseRef.current();
+        return;
+      }
+    }
     const fit = width === 'content';
     const box = a.closest(boundarySelector ?? '[data-pop-bound], .side-panel, .results-popover, .model-list, .agent-model-pop')?.getBoundingClientRect();
     const lo = Math.max(MARGIN, box?.left ?? 0);
@@ -112,19 +131,28 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
   }, [anchor, placement, width, align, edge, boundarySelector, clearOf]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) {
+      hadRectRef.current = false;
+      return;
+    }
     place();
     const el = ref.current;
+    const a = anchor.current;
     const ro = new ResizeObserver(() => place());
     if (el) ro.observe(el);
+    if (a) ro.observe(a);
+    const strip = a?.closest('.contextual-action-strip') as HTMLElement | null;
+    const mo = strip ? new MutationObserver(() => place()) : null;
+    if (strip && mo) mo.observe(strip, { attributes: true, attributeFilter: ['style', 'class'] });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
       ro.disconnect();
+      mo?.disconnect();
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [open, place]);
+  }, [open, place, anchor]);
 
   useEffect(() => {
     if (!open) return;
@@ -152,12 +180,25 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
       onCloseRef.current();
       anchor.current?.focus();
     };
+    const onWheel = (e: WheelEvent) => {
+      const t = e.target as Node | null;
+      const idx = stack.findIndex((s) => s.id === id);
+      if (idx < 0) return;
+      if (t) {
+        for (const s of stack.slice(idx)) {
+          if (s.el()?.contains(t)) return;
+        }
+      }
+      onCloseRef.current();
+    };
     document.addEventListener('pointerdown', onPointer, true);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('wheel', onWheel, { capture: true, passive: true });
     return () => {
       anchorEl?.removeAttribute('data-popover-open');
       document.removeEventListener('pointerdown', onPointer, true);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('wheel', onWheel, true);
       const i = stack.findIndex((s) => s.id === id);
       if (i >= 0) stack.splice(i, 1);
     };
