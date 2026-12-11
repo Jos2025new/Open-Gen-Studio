@@ -9,7 +9,6 @@
 // baseAt makes the delta sound: the server applies it to exactly the state the client last saw (a stale baseAt is a 409).
 // The server keeps NO mirror: each record row carries a small fingerprint (fp, 11 chars of md5) used to skip a record
 // resent unchanged (no write, no history row). Nothing but the open database lives in memory.
-// Variant C adds readPartial() (sessions + scalars + the most recent records) and readPage() (history by pages).
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';

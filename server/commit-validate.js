@@ -2,8 +2,11 @@ import { SAFE_ID, validateOrderMoves } from './sqlite/store-b-helpers.js';
 
 /** Validates the shared `delta` payload shape for both store-v2 and SQLite commits. Returns `{ status: 400, reason }` or `null`. */
 export function validateDelta(delta) {
-  if (delta.small != null && (typeof delta.small !== 'string' || !delta.small.startsWith('{') || !delta.small.endsWith('}'))) {
-    return { status: 400, reason: 'delta.small must be a JSON text' };
+  if (delta.small != null) {
+    if (typeof delta.small !== 'string' || !delta.small.startsWith('{') || !delta.small.endsWith('}')) {
+      return { status: 400, reason: 'delta.small must be a JSON text' };
+    }
+    try { JSON.parse(delta.small); } catch { return { status: 400, reason: 'delta.small must be a JSON text' }; }
   }
   for (const coll of ['generations', 'assets', 'library', 'sessions']) {
     const ordErr = validateOrderMoves(delta.order?.[coll], coll);
@@ -38,8 +41,12 @@ export function validateDelta(delta) {
     if (delta.spend.len != null && (!Number.isInteger(delta.spend.len) || delta.spend.len < 0)) {
       return { status: 400, reason: 'invalid delta.spend' };
     }
-    if (delta.spend.append != null && (!Array.isArray(delta.spend.append) || !delta.spend.append.every((t) => typeof t === 'string'))) {
-      return { status: 400, reason: 'invalid delta.spend' };
+    if (delta.spend.append != null) {
+      if (!Array.isArray(delta.spend.append)) return { status: 400, reason: 'invalid delta.spend' };
+      for (const t of delta.spend.append) {
+        if (typeof t !== 'string') return { status: 400, reason: 'invalid delta.spend' };
+        try { JSON.parse(t); } catch { return { status: 400, reason: 'invalid delta.spend' }; }
+      }
     }
   }
   return null;

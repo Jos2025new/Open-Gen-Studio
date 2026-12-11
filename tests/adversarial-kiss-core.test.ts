@@ -83,6 +83,8 @@ describe('1. commit-validate + store-v2 + store-sqlite parity', () => {
       { name: 'small is number', patch: { small: 123 } },
       { name: 'small is array string', patch: { small: '[]' } },
       { name: 'small is unclosed brace', patch: { small: '{broken' } },
+      { name: 'small is invalid json inside braces', patch: { small: '{bad}' } },
+      { name: 'spend.append has invalid json', patch: { spend: { from: 0, len: 1, append: ['{bad'] } } },
       { name: 'up.generations is array', patch: { up: { generations: [] } } },
       { name: 'up.assets is string', patch: { up: { assets: 'bad' } } },
       { name: 'up.library has non-json string', patch: { up: { library: { k1: 'plain' } } } },

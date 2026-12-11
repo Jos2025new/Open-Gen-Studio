@@ -239,13 +239,13 @@ export function distributeBoxes(items: Array<{ id: string; box: Box }>, axis: 'h
   const out = new Map<string, { dx: number; dy: number }>();
   if (items.length < 3) return out;
   const h = axis === 'h';
-  items.sort((a, z) => (h ? a.box.x - z.box.x : a.box.y - z.box.y));
-  const first = items[0].box;
-  const span = Math.max(...items.map(({ box }) => h ? box.x + box.w : box.y + box.h)) - (h ? first.x : first.y);
-  const used = items.reduce((n, i) => n + (h ? i.box.w : i.box.h), 0);
-  const gap = (span - used) / (items.length - 1);
+  const sorted = [...items].sort((a, z) => (h ? a.box.x - z.box.x : a.box.y - z.box.y));
+  const first = sorted[0].box;
+  const span = Math.max(...sorted.map(({ box }) => h ? box.x + box.w : box.y + box.h)) - (h ? first.x : first.y);
+  const used = sorted.reduce((n, i) => n + (h ? i.box.w : i.box.h), 0);
+  const gap = (span - used) / (sorted.length - 1);
   let at = h ? first.x : first.y;
-  for (const i of items) {
+  for (const i of sorted) {
     const d = at - (h ? i.box.x : i.box.y);
     if (d) out.set(i.id, h ? { dx: d, dy: 0 } : { dx: 0, dy: d });
     at += (h ? i.box.w : i.box.h) + gap;

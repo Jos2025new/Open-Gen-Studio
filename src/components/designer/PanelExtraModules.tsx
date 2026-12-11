@@ -18,11 +18,22 @@ import { LayerGeometry } from './LayerGeometry';
 import { FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
 
-function AlignPanelSection({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
-  const [alignPrefs, setAlignPrefs] = useState<{ relativeTo: RelativeTo | null; alignAsGroup: boolean }>({
-    relativeTo: null,
-    alignAsGroup: false,
-  });
+type AlignPrefs = { relativeTo: RelativeTo | null; alignAsGroup: boolean };
+
+function AlignPanelSection({
+  sessionId,
+  doc,
+  prefs,
+  setPrefs,
+}: {
+  sessionId: string;
+  doc: DesignDoc;
+  prefs?: AlignPrefs;
+  setPrefs?: React.Dispatch<React.SetStateAction<AlignPrefs>>;
+}) {
+  const [localPrefs, setLocalPrefs] = useState<AlignPrefs>({ relativeTo: null, alignAsGroup: false });
+  const alignPrefs = prefs ?? localPrefs;
+  const setAlignPrefs = setPrefs ?? setLocalPrefs;
   return (
     <EditOps
       sessionId={sessionId}
@@ -47,13 +58,14 @@ export function ToolModule({
   selectedCurve: { layerId: string; strokeId: string } | null;
 }) {
   const tool = useStore((s) => s.ui.tool);
+  const [alignPrefs, setAlignPrefs] = useState<AlignPrefs>({ relativeTo: null, alignAsGroup: false });
 
   return (
     <section className={`sidebar-tool-settings settings-${tool}`} aria-label="Active tool settings">
       {tool === 'move' && (
         <section id="designer-align-panel" className="sidebar-align-settings" aria-label="Align settings">
           <h3>Align</h3>
-          <AlignPanelSection sessionId={sessionId} doc={doc} />
+          <AlignPanelSection sessionId={sessionId} doc={doc} prefs={alignPrefs} setPrefs={setAlignPrefs} />
         </section>
       )}
       {tool === 'hand' ? (

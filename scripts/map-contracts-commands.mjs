@@ -125,7 +125,7 @@ export default [
   },
   {
     id: 'library-kits-engine',
-    what: 'Entradas de Library (`KIT_KINDS`, `isKit`, `library.item.*`): grafo existente (`Graph`, `GraphEdge.label`, `kits?: string[]`), índice puro acotado (`formatLibraryItemIndex`), tokens validados (`libraryTokens.ts`), versiones inmutables con `commitVersion` e índices estables para restaurar imágenes del grafo, precarga de las imágenes fuera del historial y sincronización de Designer en un paso para documentos ya abiertos, Nodes ida y vuelta (`flow/fromLibrary.ts`), inserción por copia con caja compartida (`libraryInsert.ts`, `approxLayerBox`), auto-versionado por base de turno (`libraryAutoSave.ts`), protección de assets, exclusión de envíos y ocultación de `view === studio` en Designer completo.',
+    what: 'Entradas de Library (`KIT_KINDS`, `isKit`, `library.item.*`): grafo existente (`Graph`, `GraphEdge.label`, `kits?: string[]`), índice puro acotado (`formatLibraryItemIndex`), tokens validados (`libraryTokens.ts`), versiones inmutables con `commitVersion` e índices estables para restaurar imágenes del grafo, precarga de las imágenes fuera del historial y sincronización de Designer en un paso para documentos ya abiertos, Nodes ida y vuelta (`flow/fromLibrary.ts`), inserción por copia con caja compartida (`libraryHelpers.ts`, `approxLayerBox`), auto-versionado por base de turno (`libraryHelpers.ts`), protección de assets, exclusión de envíos y ocultación de `view === studio` en Designer completo.',
     sides: [
       ['src/engine/libraryTypes.ts', 'export const KIT_KINDS'],
       ['src/engine/libraryTokens.ts', 'export function validateTokens'],
