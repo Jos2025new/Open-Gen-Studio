@@ -19,7 +19,7 @@ import { shownLayer } from './objectGroupTree';
 import { hasGroupLook, paintShapeTree } from './groupPaint';
 import { rasterPaintedBox } from './rasterBounds';
 import { fxPlan } from '../fx/plan';
-import { paintArea, RetainedPage, type FrameMemo, type Rect } from './retainedPage';
+import { layerPaintMargin, padBox, paintArea, RetainedPage, type FrameMemo, type Rect } from './retainedPage';
 import { rasterDirtyRect } from './rasterDirty';
 import { retainedPlannerSteps } from './retainedPlanner';
 import { mixFx } from '../fx/canvas';
@@ -341,13 +341,13 @@ const retained = new RetainedPage<HTMLCanvasElement>();
 const fullRect = (W: number, H: number): Rect => ({ x0: 0, y0: 0, x1: W, y1: H });
 const versionsOf = (l: Layer): unknown[] => rasterBufferIds([l]).map(bufferVersion);
 function retainedLayerBox(l: Layer, dirty: Rect | null | undefined): Box | null {
-  if (l.type !== 'raster' || l.sourceAssetId) return layerBox(l);
+  if (l.type !== 'raster' || l.sourceAssetId) return padBox(layerBox(l), layerPaintMargin(l));
   const box = rasterPaintedBox(l, !dirty, true);
   if (box === undefined) return dirty ? (l.transform ? mapBox(l.transform, { x: l.x, y: l.y, w: l.width, h: l.height }) : { x: l.x, y: l.y, w: l.width, h: l.height }) : layerBox(l);
   return box && l.transform ? mapBox(l.transform, box) : box;
 }
 function retainedLayerPlacement(l: Layer): Box | null {
-  if (l.type !== 'raster' || l.sourceAssetId) return layerBox(l);
+  if (l.type !== 'raster' || l.sourceAssetId) return padBox(layerBox(l), layerPaintMargin(l));
   const box = { x: l.x, y: l.y, w: l.width, h: l.height };
   return l.transform ? mapBox(l.transform, box) : box;
 }

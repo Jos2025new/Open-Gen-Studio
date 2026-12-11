@@ -44,6 +44,29 @@ export function fxMargin(op: Pick<FxOp, 'kind' | 'enabled' | 'params'>, scale: n
   }
 }
 
+/** Extra document-space bleed beyond `layerBox` for vector strokes/blur/markers and text overhang. */
+export function layerPaintMargin(l: Layer): number {
+  let pad = 0;
+  if (l.type === 'vector') {
+    for (const s of l.shapes ?? []) {
+      const sw = s.stroke || s.strokeGradient ? (s.strokeWidth ?? 0) : 0;
+      const strokePad = sw > 0 ? sw * ((s.markerStart && s.markerStart !== 'none') || (s.markerEnd && s.markerEnd !== 'none') ? 4 : 2.5) : 0;
+      pad = Math.max(pad, strokePad + (s.blur ? 3 * s.blur : 0) + 4);
+    }
+    for (const st of l.strokes ?? []) pad = Math.max(pad, (st.size ?? 0) * 2 + 4);
+  } else if (l.type === 'text') {
+    pad = Math.max(12, Math.ceil((l.fontSize ?? 16) * 0.4));
+  }
+  if (pad > 0 && l.transform) {
+    const [a, b, c, d] = l.transform;
+    pad *= Math.max(1, Math.hypot(a, b), Math.hypot(c, d));
+  }
+  return Math.ceil(pad);
+}
+
+export const padBox = (box: Box | null, pad: number): Box | null =>
+  box && pad > 0 ? { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 } : box;
+
 /** One step of the FX plan as the planner sees it: what it is made of (identities and pixel versions), its area and its reach. */
 export interface StepSig {
   /** Stable planner identity, kept even while the corresponding composition step is inactive. */
