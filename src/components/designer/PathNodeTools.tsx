@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { VectorShape } from '../../engine/types';
 import { pageSegs, serializeSegs, type Pt, type Seg } from '../../engine/design/pathNodes';
 import { contoursOf, cutPathAcross, cutPathAt, edgePoint, nearestOnPath, type PathHit } from '../../engine/design/pathCut';
@@ -60,10 +60,12 @@ export function PathNodeTools({ mode, view, sessionId, docId, layerId, shape, se
   const [band, setBand] = useState('');
   const [trail, setTrail] = useState<Array<{ x: number; y: number }>>([]);
   const gesture = useRef<{ start: { x: number; y: number }; moved: boolean; erase?: EraseSession; area?: Pt[]; shift: boolean; pts: Array<{ x: number; y: number }> } | null>(null);
+  const segs = useMemo(() => pageSegs(shape), [shape]);
+  const edges = useMemo(() => (mode === 'cut' ? contoursOf(segs).flatMap((c) => c.edges) : []), [mode, segs]);
   const local = (p: { x: number; y: number }): Pt => toLocal(shape, (p.x - view.x) / view.zoom, (p.y - view.y) / view.zoom);
   const scr = (p: Pt) => { const [x, y] = toPage(shape, p[0], p[1]); return documentToScreen({ x, y }, view, { left: 0, top: 0 }); };
   const at = (e: React.PointerEvent) => stageLocalPoint(e, ref.current, view);
-  const near = (p: { x: number; y: number }): PathHit | null => { const h = nearestOnPath(pageSegs(shape), local(p)); return h && h.distance * view.zoom <= CUT_REACH ? h : null; };
+  const near = (p: { x: number; y: number }): PathHit | null => { const h = nearestOnPath(segs, local(p)); return h && h.distance * view.zoom <= CUT_REACH ? h : null; };
 
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -104,7 +106,7 @@ export function PathNodeTools({ mode, view, sessionId, docId, layerId, shape, se
       if (g.moved) cutShape(sessionId, docId, layerId, shape, { across: [local(g.start), local(p)] });
       else { const h = near(p); if (h) cutShape(sessionId, docId, layerId, shape, { at: h }); }
     } else if (mode === 'lasso' && edit) {
-      const hits = g.moved ? nodesInLasso(pageSegs(shape), g.pts.map(local)) : [];
+      const hits = g.moved ? nodesInLasso(segs, g.pts.map(local)) : [];
       const nodes = g.shift ? [...new Set([...selected, ...hits])] : hits;
       setShapeEdit(docId, { ...edit, node: nodes[0], nodes });
     }
@@ -113,7 +115,7 @@ export function PathNodeTools({ mode, view, sessionId, docId, layerId, shape, se
   // Cut preview: a short mark across the path at the nearest point, perpendicular to the path there.
   let mark: { a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number } } | null = null;
   if (mode === 'cut' && hover && !trail.length) {
-    const h = near(hover), e = h && contoursOf(pageSegs(shape)).flatMap((c) => c.edges).find((x) => x.idx === h.segmentIndex);
+    const h = near(hover), e = h && edges.find((x) => x.idx === h.segmentIndex);
     if (h && e) {
       const a = scr(edgePoint(e, Math.max(0, h.t - 0.02))), b = scr(edgePoint(e, Math.min(1, h.t + 0.02))), c = scr(h.point);
       const len = Math.hypot(b.x - a.x, b.y - a.y), tx = len > 1e-6 ? (b.x - a.x) / len : 1, ty = len > 1e-6 ? (b.y - a.y) / len : 0;

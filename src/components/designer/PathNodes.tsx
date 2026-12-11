@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { VectorShape } from '../../engine/types';
 import { marqueeNodeSelection, moveNodePoint, moveSelectedNodes, nodePoints, nodeSegs, pageSegs, readTypes, serializeSegs, toggleNodeSelection, withSegs, writeTypes, type NodePoint, type NodeType, type Seg } from '../../engine/design/pathNodes';
 import { alignNode, focusNodes, nodePosition, pullHandle } from '../../engine/design/nodeTypes';
@@ -36,9 +36,12 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
   const [hoverSeg, setHoverSeg] = useState<number | null>(null); // Bend mode: the segment under the pointer (or being bent)
   const segDrag = useRef<{ i: number; t: number; base: Seg[]; shape: VectorShape; moved: boolean } | null>(null);
   // Segments in the path's own coordinates; a converted shape's turn (rot) maps them to the page, both ways.
-  const mode = useNodeEditMode((st) => st.mode), bend = mode === 'bend', pickMode = useNodeEditMode((st) => st.select), selMode = mode === 'move' || mode === 'lasso' ? pickMode : 'node', picking = mode === 'move' && selMode !== 'node';
-  const segs = pageSegs(shape), types = readTypes(segs, shape.nodeTypes);
+  const mode = useNodeEditMode((st) => st.mode), bend = mode === 'bend', hideNodes = mode === 'erase' || mode === 'cut', pickMode = useNodeEditMode((st) => st.select), selMode = mode === 'move' || mode === 'lasso' ? pickMode : 'node', picking = mode === 'move' && selMode !== 'node';
+  const segs = useMemo(() => pageSegs(shape), [shape]), types = useMemo(() => readTypes(segs, shape.nodeTypes), [segs, shape.nodeTypes]);
+  const nodeIndexBySeg = useMemo(() => new Map(nodeSegs(segs).seg.map((seg, i) => [seg, i])), [segs]);
+  const rawPoints = useMemo(() => nodePoints(segs), [segs]);
   const edit = useShapeEdit((st) => st.byDoc[docId]), selected = edit?.shapeId === shape.id ? (edit.nodes ?? (edit.node == null ? [] : [edit.node])) : [], picked = selected[0];
+  const selectedKey = selected.join(','), selectedSet = useMemo(() => new Set(selected), [selectedKey]);
   useSelectKeys(docId, shape, !!edit && edit.shapeId === shape.id && (mode === 'move' || mode === 'lasso'));
   // Inkscape's Shift+C / Shift+S / Shift+Y on the picked node; not while typing in a field.
   useEffect(() => {
@@ -93,10 +96,26 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
   // what a click on it picks.
   // The handles of the selected nodes and their neighbours always show, even when retracted (Inkscape); the others
   // show when they stick out (≥ 6 px).
-  const focus = focusNodes(segs, selected).map((n) => nodePosition(segs, n));
-  const focused = (q: NodePoint) => focus.some((f) => Math.hypot(f[0] - q.from![0], f[1] - q.from![1]) < 1e-6);
-  const all = nodePoints(segs).filter((p) => p.kind === 'node' || focused(p) || (() => { const a = scr(p.at), b = scr(p.from!); return Math.hypot(a.x - b.x, a.y - b.y) >= 6; })());
-  const pts = [...all.filter((p) => p.kind === 'handle'), ...all.filter((p) => p.kind === 'node')];
+  const focusKeys = useMemo(() => {
+    if (hideNodes || !selected.length) return null;
+    const set = new Set<string>();
+    for (const n of focusNodes(segs, selected)) {
+      const f = nodePosition(segs, n);
+      set.add(`${Math.round(f[0] * 1e4)},${Math.round(f[1] * 1e4)}`);
+    }
+    return set;
+  }, [hideNodes, segs, selectedKey]);
+  const pts = useMemo(() => {
+    if (hideNodes) return [] as NodePoint[];
+    const handles: NodePoint[] = [], nodes: NodePoint[] = [];
+    for (const p of rawPoints) {
+      if (p.kind === 'node') { nodes.push(p); continue; }
+      if (focusKeys?.has(`${Math.round(p.from![0] * 1e4)},${Math.round(p.from![1] * 1e4)}`)) { handles.push(p); continue; }
+      const a = scr(p.at), b = scr(p.from!);
+      if (Math.hypot(a.x - b.x, a.y - b.y) >= 6) handles.push(p);
+    }
+    return [...handles, ...nodes];
+  }, [hideNodes, rawPoints, focusKeys, shape, view]);
   const move = (e: React.PointerEvent) => {
     const sd = segDrag.current;
     if (sd) {
@@ -185,7 +204,7 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
     <path className="path-outline" d={outline} data-tip="Double-click to add a node" onDoubleClick={addAt} />
     {/* A wide invisible band over the outline: grab any point of a segment to bend it (the cursor says so). */}
     {bend && hoverSeg != null && segs[hoverSeg - 1] && segs[hoverSeg] && ['L', 'C'].includes(segs[hoverSeg].c) && <path className="bend-hl" d={serializeSegs([{ c: 'M', p: [scrT(segs[hoverSeg - 1].p[segs[hoverSeg - 1].p.length - 1])] }, { c: segs[hoverSeg].c, p: segs[hoverSeg].p.map(scrT) }])} />}
-    <path className="segment-hit" d={outline} fill="none" stroke="transparent" strokeWidth={bend ? 14 : 10} style={bend ? undefined : picking ? { pointerEvents: 'none' } : { cursor: 'move' }} data-tip={bend ? 'Drag so the curve passes through the pointer' : 'Drag to bend this segment · double-click to add a node'}
+    {!hideNodes && <path className="segment-hit" d={outline} fill="none" stroke="transparent" strokeWidth={bend ? 14 : 10} style={bend ? undefined : picking ? { pointerEvents: 'none' } : { cursor: 'move' }} data-tip={bend ? 'Drag so the curve passes through the pointer' : 'Drag to bend this segment · double-click to add a node'}
       onPointerMove={(e) => { if (!bend) return; if (segDrag.current) return setHoverSeg(segDrag.current.i); const q = page(e), r = nearestSegment(segs, [q.x, q.y]); setHoverSeg(r ? r.i : null); }}
       onPointerLeave={() => { if (!segDrag.current) setHoverSeg(null); }}
       onPointerDown={(e) => {
@@ -196,9 +215,9 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
         e.currentTarget.setPointerCapture(e.pointerId);
         segDrag.current = { i: r.i, t: r.t, base: segs, shape, moved: false };
       }}
-      onPointerUp={() => { segDrag.current = null; }} onPointerCancel={() => { segDrag.current = null; setHoverSeg(null); }} />
-    <g className="shape-knot-lines">{pts.filter((p) => p.kind === 'handle').map((p) => { const a = scr(p.from!), b = scr(p.at); return <line key={`l${p.seg}-${p.k}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />; })}</g>
-    {pts.map((p) => {
+      onPointerUp={() => { segDrag.current = null; }} onPointerCancel={() => { segDrag.current = null; setHoverSeg(null); }} />}
+    {!hideNodes && <g className="shape-knot-lines">{pts.filter((p) => p.kind === 'handle').map((p) => { const a = scr(p.from!), b = scr(p.at); return <line key={`l${p.seg}-${p.k}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />; })}</g>}
+    {!hideNodes && pts.map((p) => {
       const c = scr(p.at), handlers = {
         onPointerDown: (e: React.PointerEvent<SVGElement>) => {
           if (e.button !== 0) return;
@@ -214,19 +233,19 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
           const key = same.map((q) => q.seg).join(',');
           turn.current = { at: key, i: turn.current.at === key ? (turn.current.i + 1) % Math.max(1, same.length) : 0 };
           const pt = same[turn.current.i] ?? p;
-          const n = pt.kind === 'node' ? nodeSegs(segs).seg.indexOf(pt.seg) : -1;
-          const group = pt.kind === 'node' && selected.includes(n) ? selected : pt.kind === 'node' ? (e.shiftKey ? toggleNodeSelection(selected, n) : [n]) : [];
+          const n = pt.kind === 'node' ? (nodeIndexBySeg.get(pt.seg) ?? -1) : -1;
+          const group = pt.kind === 'node' && selectedSet.has(n) ? selected : pt.kind === 'node' ? (e.shiftKey ? toggleNodeSelection(selected, n) : [n]) : [];
           const doc = getDoc(sessionId, docId), snap = doc && snapOptsFor(doc, useStore.getState().ui.snapByMode);
           const snapNode = doc && pt.kind === 'node' && snap?.on && snap.nodes !== false && !e.altKey && !e.shiftKey
             ? new PathNodeSnapSession(pathNodeTargets(doc, shape.id, pt.at), view.zoom, { x: e.clientX, y: e.clientY, t: e.timeStamp }) : undefined;
           drag.current = { kind: snapNode ? 'pathNode' : undefined, pt, base: segs, shape, from: page(e), moved: false, selected: group, initialSelected: [...selected], types: [...types], mods: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }, screenStart: { x: e.clientX, y: e.clientY }, snapNode };
           if (snapNode) snapIdleStart(drag.current, e);
-          if (pt.kind === 'node' && edit && !selected.includes(n)) setShapeEdit(docId, { ...edit, node: group[0], nodes: group });
+          if (pt.kind === 'node' && edit && !selectedSet.has(n)) setShapeEdit(docId, { ...edit, node: group[0], nodes: group });
         },
         onPointerCancel: () => { drag.current = null; snapIdleStop(); setBox(null); },
       };
       return p.kind === 'node'
-        ? <rect key={`n${p.seg}`} className={`stroke-ruler-handle shape-knot path-node${selected.includes(nodeSegs(segs).seg.indexOf(p.seg)) ? ' is-picked' : ''}${selMode !== 'node' ? ' is-dim' : ''}`} data-node={p.seg} style={picking ? { pointerEvents: 'none' } : undefined} data-tip="Node · Shift-click to add or remove · drag selected nodes together" x={c.x - (selMode === 'node' ? 4.5 : 3)} y={c.y - (selMode === 'node' ? 4.5 : 3)} width={selMode === 'node' ? 9 : 6} height={selMode === 'node' ? 9 : 6} {...handlers} />
+        ? <rect key={`n${p.seg}`} className={`stroke-ruler-handle shape-knot path-node${selectedSet.has(nodeIndexBySeg.get(p.seg) ?? -1) ? ' is-picked' : ''}${selMode !== 'node' ? ' is-dim' : ''}`} data-node={p.seg} style={picking ? { pointerEvents: 'none' } : undefined} data-tip="Node · Shift-click to add or remove · drag selected nodes together" x={c.x - (selMode === 'node' ? 4.5 : 3)} y={c.y - (selMode === 'node' ? 4.5 : 3)} width={selMode === 'node' ? 9 : 6} height={selMode === 'node' ? 9 : 6} {...handlers} />
         : <circle key={`h${p.seg}-${p.k}`} className="stroke-ruler-handle shape-knot path-handle" data-handle={`${p.seg}-${p.k}`} data-tip="Curve handle · drag to shape the curve" cx={c.x} cy={c.y} r={4} {...handlers} />;
     })}
   </svg>{(mode === 'cut' || mode === 'erase' || mode === 'lasso') && <PathNodeTools mode={mode} view={view} sessionId={sessionId} docId={docId} layerId={layerId} shape={shape} selected={selected} />}</>;

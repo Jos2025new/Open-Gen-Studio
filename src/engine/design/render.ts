@@ -99,6 +99,17 @@ function drawShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
   ctx.restore();
 }
 
+const PATH2D_CACHE_MAX = 256;
+const path2dCache = new Map<string, Path2D>();
+function cachedPath2D(d: string): Path2D {
+  let p = path2dCache.get(d);
+  if (p) { path2dCache.delete(d); path2dCache.set(d, p); return p; }
+  p = new Path2D(d);
+  if (path2dCache.size >= PATH2D_CACHE_MAX) path2dCache.delete(path2dCache.keys().next().value!);
+  path2dCache.set(d, p);
+  return p;
+}
+
 /** Fill and stroke of one shape (stroke style: shapeLook.ts, Inkscape's formulas). */
 function paintShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
   let p: Path2D | undefined, sw = s.strokeWidth;
@@ -108,7 +119,7 @@ function paintShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
     // A converted shape keeps its turn (shapeTransform.ts), outside the path's own placement.
     if (s.rot) { const m = shapeMatrix(s); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); }
     ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([t.sx, 0, 0, t.sy, t.tx, t.ty])));
-    p = new Path2D(s.d);
+    p = cachedPath2D(s.d);
     sw = s.scaleStroke ? s.strokeWidth : s.strokeWidth / Math.max(1e-6, Math.sqrt(Math.abs(t.sx * t.sy)));
   } else {
     // A turned or skewed rectangle or ellipse: drawn in its own coordinates (shapeTransform.ts).

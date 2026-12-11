@@ -184,7 +184,7 @@ function partsOf(area: Area, tol: number): Part[] {
   const groups: Array<{ segs: Seg[]; path: Path64; box: Box; size: number; up: Group[]; parent?: Group }> = [];
   type Group = (typeof groups)[number];
   let cur: Seg[] = [];
-  const push = () => { if (cur.length) { const f = flatten(cur, tol).find((x) => x.points.length >= 3); if (f) { const path = toP64(f.points); groups.push({ segs: cur, path, box: boundsOf([path]), size: pathArea(path), up: [] }); } } cur = []; };
+  const push = () => { if (cur.length) { const f = flatten(cur, tol).find((x) => x.points.length >= 3); if (f) { const path = toP64(f.points), size = pathArea(path); if (size !== 0) groups.push({ segs: cur, path, box: boundsOf([path]), size, up: [] }); } } cur = []; };
   for (const g of area?.segs ?? []) { if (g.c === 'M') push(); cur.push(g); }
   push();
   if (!groups.length) return [];
@@ -198,7 +198,8 @@ function partsOf(area: Area, tol: number): Part[] {
   for (const g of groups) {
     g.up.sort((a, b) => Math.abs(a.size) - Math.abs(b.size));
     g.parent = g.up[0];
-    // under nonzero each nesting level winds against the one around it
+    // under nonzero each nesting level winds against the one around it (and a negative top-level loop is a detached hole, not a solid outer)
+    if (clean && !evenOdd && g.up.length === 0 && g.size < 0) clean = false;
     if (clean && g.parent && !evenOdd && Math.sign(g.size) === Math.sign(g.parent.size)) clean = false;
     if (clean && g.up.length > 1 && g.parent && g.up.length !== g.parent.up.length + 1) clean = false;
   }
@@ -211,19 +212,22 @@ function partsOf(area: Area, tol: number): Part[] {
     return { comp, box: o.box, segs: [o, ...holes].flatMap((g) => g.segs) };
   });
 }
-/** The union fallback: components of the united area; each subpath goes to the smallest component whose box holds it (no original segs if one is lost). */
+/** The union fallback: components of the united area; each subpath goes to the smallest component whose box holds it (per-part original segs kept when exact). */
 function partsByUnion(groups: Array<{ segs: Seg[]; path: Path64 }>, area: Area, tol: number): Part[] {
-  void tol;
-  const parts: Part[] = pieces('union', union(groups.map((g) => g.path), rule(area)), [], 0).map((comp) => ({ comp, box: boundsOf([comp[0]]) }));
-  const own: Seg[][][] = parts.map(() => []);
-  let lost = false;
+  const parts: Part[] = pieces('union', union(groups.map((g) => g.path), rule(area)), [], minArea(tol)).map((comp) => ({ comp, box: boundsOf([comp[0]]) }));
+  const own: Array<Array<{ segs: Seg[]; path: Path64 }>> = parts.map(() => []);
   for (const g of groups) {
     const gb = boundsOf([g.path]);
     let best = -1, bestSize = Infinity;
-    parts.forEach((p, i) => { const size = (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]); if (inside(gb, p.box) && size < bestSize) { best = i; bestSize = size; } });
-    if (best < 0) lost = true; else own[best].push(g.segs);
+    parts.forEach((p, i) => { const size = (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]); if (inside(gb, p.box, SCALE) && size < bestSize) { best = i; bestSize = size; } });
+    if (best >= 0) own[best].push(g);
   }
-  if (!lost) parts.forEach((p, i) => { if (own[i].length) p.segs = own[i].flat(); });
+  parts.forEach((p, i) => {
+    if (!own[i].length) return;
+    const partA = Math.abs(areaPaths(p.comp));
+    const ownA = Math.abs(areaPaths(union(own[i].map((g) => g.path), rule(area))));
+    if (Math.abs(partA - ownA) <= 2 * SCALE * SCALE) p.segs = own[i].flatMap((g) => g.segs);
+  });
   return parts;
 }
 const partSegs = (p: Part, fitTol: number): Seg[] => p.segs ?? fitComp(p.comp, fitTol);
@@ -291,17 +295,46 @@ export function fixOverlaps(area: Area, o?: BooleanOptions, mode: 'fill' | 'cut'
 
 // ---------------------------------------------------------------- eraser and knife
 
+/** Ramer-Douglas-Peucker simplification for noisy pointer trails before inflating an eraser band. */
+function rdp(pts: Pt[], eps: number): Pt[] {
+  if (pts.length <= 2 || !(eps > 0)) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack: Array<[number, number]> = [[0, pts.length - 1]];
+  const eps2 = eps * eps;
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    if (b - a <= 1) continue;
+    const ax = pts[a][0], ay = pts[a][1], dx = pts[b][0] - ax, dy = pts[b][1] - ay, l2 = dx * dx + dy * dy;
+    let best = -1, bestD2 = eps2;
+    for (let i = a + 1; i < b; i++) {
+      const px = pts[i][0] - ax, py = pts[i][1] - ay;
+      let d2: number;
+      if (l2 > 1e-12) {
+        const t = Math.max(0, Math.min(1, (px * dx + py * dy) / l2));
+        const rx = px - t * dx, ry = py - t * dy;
+        d2 = rx * rx + ry * ry;
+      } else d2 = px * px + py * py;
+      if (d2 > bestD2) { bestD2 = d2; best = i; }
+    }
+    if (best >= 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
 /** Polygons of the swept band (round caps and joins). A single point (or a stationary trail) is a circle. */
 function bandPaths(trail: Pt[], radius: number): Paths64 {
   const pts = (trail ?? []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if (!pts.length || !(radius > 0) || !Number.isFinite(radius)) return [];
   const dedup = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+  const arcTol = Math.min(radius / 2, Math.max(0.05, Math.min(radius * 0.02, 0.8)));
   if (dedup.length === 1) {
-    const [cx, cy] = dedup[0], e = Math.min(0.05, radius / 2);
-    const n = Math.max(12, Math.min(256, Math.ceil(Math.PI / Math.acos(1 - e / radius))));
+    const [cx, cy] = dedup[0];
+    const n = Math.max(12, Math.min(128, Math.ceil(Math.PI / Math.acos(1 - arcTol / radius))));
     return [toP64(Array.from({ length: n }, (_, i): Pt => [cx + radius * Math.cos((2 * Math.PI * i) / n), cy + radius * Math.sin((2 * Math.PI * i) / n)]))];
   }
-  return inflatePaths([toP64(dedup)], radius * SCALE, JoinType.Round, EndType.Round, 2, Math.min(0.05, radius / 2) * SCALE);
+  const simp = rdp(dedup, Math.min(2, radius * 0.05));
+  return inflatePaths([toP64(simp)], radius * SCALE, JoinType.Round, EndType.Round, 2, arcTol * SCALE);
 }
 
 /** The area swept by a round brush of `radius` along `trail`, as closed curves. One point -> a circle; bad input -> []. */
@@ -332,13 +365,18 @@ export function eraseArea(area: Area, trail: Pt[], radius: number, o?: BooleanOp
     const band = bandPaths(trail, radius), parts = partsOf(area, tol);
     if (!parts.length || !band.length) return [area?.segs ?? []];
     const bb = boundsOf(band), min = minArea(tol);
+    const eraseFitTol = Math.max(fitTol, Math.min(radius * 0.04, 0.8));
+    const eraseMin = minArea(eraseFitTol);
     let changed = false;
     const out = parts.flatMap((p) => {
       if (!hits(p.box, bb)) return [partSegs(p, fitTol)];
-      const comps = pieces('difference', p.comp, band, min);
+      const tg = p.segs ? new Tagger(SCALE) : undefined;
+      const subj = tg ? runPaths(tg, ClipType.Union, tg.tag(p.segs!, tol), [], rule(area)) : p.comp;
+      const partMin = Math.max(min, Math.min(eraseMin, Math.abs(areaPaths(p.comp)) * 0.5));
+      const comps = pieces('difference', subj, band, partMin, tg);
       if (comps.length === 1 && Math.abs(Math.abs(areaPaths(p.comp)) - Math.abs(areaPaths(comps[0]))) < 1) return [partSegs(p, fitTol)];
       changed = true;
-      return comps.map((c) => fitComp(c, fitTol));
+      return comps.map((c) => fitComp(c, eraseFitTol, undefined, tg));
     });
     return changed ? out : [area.segs];
   } catch { return [area?.segs ?? []]; }

@@ -40,6 +40,31 @@ function sub(c: Pt[], t0: number, t1: number): Pt[] {
   return t1 < 1 ? split(right, t0 < 1 ? (t1 - t0) / (1 - t0) : 0)[0] : right;
 }
 
+/** Collapse micro-steps (< d) in an open unmapped stretch while pinning both crossing endpoints. */
+function weldOpen(pts: Pt[], d: number): Pt[] {
+  if (pts.length <= 2 || !(d > 0)) return pts;
+  const out: Pt[] = [pts[0]], end = pts[pts.length - 1];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const q = out[out.length - 1], p = pts[i];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) > d) out.push(p);
+  }
+  while (out.length > 1 && Math.hypot(end[0] - out[out.length - 1][0], end[1] - out[out.length - 1][1]) <= d) out.pop();
+  out.push(end);
+  return out;
+}
+
+/** Collapse micro-steps (< d) in a closed unmapped loop (e.g. an inner erased hole). */
+function weldLoop(pts: Pt[], d: number): Pt[] {
+  if (pts.length <= 3 || !(d > 0)) return pts;
+  const out: Pt[] = [];
+  for (const p of pts) {
+    const q = out[out.length - 1];
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > d) out.push(p);
+  }
+  while (out.length > 3 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= d) out.pop();
+  return out.length >= 3 ? out : pts;
+}
+
 export class Tagger {
   private geoms: Geom[] = [];
   private recs: Entry[][] = [];
@@ -263,7 +288,8 @@ export class Tagger {
   /** One output loop as M ... Z with exact sub-curves; unmapped stretches are refitted (tolerance `fitTol`). */
   rebuild(loop: Path64, fitTol: number): Seg[] {
     const n = loop.length, memo = new Map<number, Pt>();
-    const refit = (pts: Pt[], closed: boolean) => fitSubpaths([{ points: pts, closed }], { tolerance: fitTol });
+    const wd = Math.min(0.4, fitTol * 1.2);
+    const refit = (pts: Pt[], closed: boolean) => fitSubpaths([{ points: closed ? weldLoop(pts, wd) : weldOpen(pts, wd), closed }], { tolerance: fitTol });
     try {
       if (n < 3) return [];
       // each edge: its original segment (or -1) and the direction of t along it

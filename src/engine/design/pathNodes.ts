@@ -1,5 +1,5 @@
 import type { ShapeSpec } from '../types';
-import { mapPathShape, parsePath } from './path';
+import { mapPathShape, parsePath, pathTransform } from './path';
 
 /*
  * Node editing of a path shape (Inkscape's Node tool, N): every segment end is a node; a cubic's two control points
@@ -75,6 +75,9 @@ export function serializeSegs(segs: Seg[]): string {
 
 /** The path's segments in page coordinates. */
 export function pageSegs(s: ShapeSpec): Seg[] {
+  if (s.type !== 'path' || !s.d) return [];
+  const t = pathTransform(s);
+  if (t.sx === 1 && t.sy === 1 && t.tx === 0 && t.ty === 0) return parseSegs(s.d);
   return parseSegs(mapPathShape(s, (x, y) => [x, y]).d ?? '');
 }
 
