@@ -3,7 +3,15 @@ import type { Mods } from '../../engine/design/modifierGate';
 
 export function isEditableTarget(target: EventTarget | null, includeSelect = false): boolean {
   const t = target as HTMLElement | null;
-  return Boolean(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || (includeSelect && t.tagName === 'SELECT') || t.isContentEditable));
+  if (!t) return false;
+  if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || (includeSelect && t.tagName === 'SELECT')) return true;
+  if (t.isContentEditable) return true;
+  for (let cur: Element | null = t instanceof Element ? t : null; cur; cur = cur.parentElement) {
+    const ce = (cur as HTMLElement).contentEditable ?? cur.getAttribute('contenteditable');
+    if (ce === 'false') return false;
+    if (ce === 'true' || ce === '' || ce === 'plaintext-only') return true;
+  }
+  return false;
 }
 
 /**

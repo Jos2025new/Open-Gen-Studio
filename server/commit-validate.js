@@ -25,6 +25,21 @@ export function validateDelta(delta) {
       if (typeof text !== 'string' || !(text.startsWith('{') || text.startsWith('['))) {
         return { status: 400, reason: 'invalid record' };
       }
+      try { JSON.parse(text); } catch { return { status: 400, reason: 'invalid record' }; }
+    }
+  }
+  if (delta.spend != null) {
+    if (typeof delta.spend !== 'object' || Array.isArray(delta.spend)) {
+      return { status: 400, reason: 'invalid delta.spend' };
+    }
+    if (delta.spend.from != null && (!Number.isInteger(delta.spend.from) || delta.spend.from < 0)) {
+      return { status: 400, reason: 'invalid delta.spend' };
+    }
+    if (delta.spend.len != null && (!Number.isInteger(delta.spend.len) || delta.spend.len < 0)) {
+      return { status: 400, reason: 'invalid delta.spend' };
+    }
+    if (delta.spend.append != null && (!Array.isArray(delta.spend.append) || !delta.spend.append.every((t) => typeof t === 'string'))) {
+      return { status: 400, reason: 'invalid delta.spend' };
     }
   }
   return null;

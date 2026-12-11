@@ -63,17 +63,6 @@ function resolveDeltaBody(body, prevGlobalsObj, prevOrder, retriedHead = false) 
   }
   const deltaErr = validateDelta(delta);
   if (deltaErr) return { error: deltaErr };
-  if (delta.spend != null) {
-    if (typeof delta.spend !== 'object' || Array.isArray(delta.spend)) {
-      return { error: { status: 400, reason: 'invalid delta.spend' } };
-    }
-    if (delta.spend.from != null && (!Number.isInteger(delta.spend.from) || delta.spend.from < 0)) {
-      return { error: { status: 400, reason: 'invalid delta.spend' } };
-    }
-    if (delta.spend.append != null && (!Array.isArray(delta.spend.append) || !delta.spend.append.every((t) => typeof t === 'string'))) {
-      return { error: { status: 400, reason: 'invalid delta.spend' } };
-    }
-  }
   let order = bodyOrder;
   if (!Array.isArray(order)) {
     const delSet = new Set(delta.del?.sessions ?? []);

@@ -13,7 +13,6 @@ import { ResultSummary } from './ResultSummary';
 import { AttachStrip, DesignerTargetChip, SendDirect } from '../composer/Composer';
 import { MediaControls, ModelChip } from '../composer/MediaControls';
 import { MODES } from '../composer/ModeMenu';
-import { announceSidePopup } from '../designer/ToolDock';
 
 export type View = 'chat' | 'create';
 type Space = 'node' | 'designer';
@@ -51,7 +50,7 @@ export function CornerButtons({ sessionId, space = 'node' }: { sessionId: string
   const { items } = useSpaceFeed(sessionId, space);
   const pending = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
   const toggle = (v: View) => {
-    if (space === 'designer' && v === 'create') announceSidePopup('corner');
+    if (space === 'designer' && v === 'create') window.dispatchEvent(new CustomEvent('ogs:side-popup', { detail: 'corner' }));
     toggleCorner(v);
   };
   return (
