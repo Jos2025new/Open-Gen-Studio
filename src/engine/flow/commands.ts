@@ -454,4 +454,5 @@ export const NODES_ACTIONS: Record<string, string> = {
   restoreNodeDeletion: 'nodes.node.restore_deletion',
   restoreNodeGeneration: 'nodes.node.restore_generation',
   addConnected: 'nodes.node.add_connected',
+  settleNewNodes: '- silent layout settling after first DOM measurement (UI-only)',
 };

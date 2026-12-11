@@ -7,7 +7,7 @@ import { segmentCuts, segmentsCross, trailCuts, useCutTool, type Pt } from '../s
 import { shortcutGroups } from '../src/engine/shortcuts';
 
 const nav = readFileSync('src/components/node/CanvasNavigation.tsx', 'utf8');
-const ws = readFileSync('src/components/node/NodeWorkspace.tsx', 'utf8');
+const ws = ['src/components/node/NodeWorkspace.tsx', 'src/components/node/useCanvasShortcuts.ts'].map((f) => readFileSync(f, 'utf8')).join('\n');
 
 describe('Nodes Cut tool (scissors)', () => {
   it('a trail cuts only the connections it crosses', () => {
@@ -28,7 +28,7 @@ describe('Nodes Cut tool (scissors)', () => {
     expect(panel.indexOf('icon={Scissors}')).toBeGreaterThan(panel.indexOf('icon={Hand}'));
     expect(panel.indexOf('icon={Scissors}')).toBeLessThan(panel.indexOf('icon={LayoutDashboard}'));
     expect(panel).toMatch(/label="Cut connections \(X\)/);
-    expect(ws).toMatch(/if \(k === 'x'\) \{ e\.preventDefault\(\); pickToolRef\.current\(toolRef\.current === 'cut' \? lastTool\.current : 'cut'\); \}/);
+    expect(ws).toMatch(/if \(k === 'x'\) \{\s*e\.preventDefault\(\);\s*pickToolRef\.current\(toolRef\.current === 'cut' \? lastTool\.current : 'cut'\);\s*\}/);
     expect(ws).toMatch(/if \(t === 'cut'\) return; lastTool\.current = t; try \{ localStorage/);
     expect(ws).toMatch(/useCutTool\(\{ active: tool === 'cut', canvasRef, onCut: \(ids\) => void disconnectEdges\(sessionId, ids\) \}\)/);
     expect(ws).toMatch(/panOnDrag=\{tool === 'pan' \? true : \[1, 2\]\}/);
