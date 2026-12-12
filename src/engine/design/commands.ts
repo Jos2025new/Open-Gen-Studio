@@ -11,6 +11,8 @@ import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
 import { cropCanvas, MAX_SIDE } from './canvasSize';
 import { inspectDocColor } from '../color/docColor';
+import { applyClipMask, clipRefusal } from './clipMask';
+import { objectPicks } from './objectSelection';
 
 /* The Designer's documents as commands (ADR 0030). Each wraps the action the interface already calls. */
 
@@ -226,9 +228,24 @@ export const commands = [
     available: hasGroup,
     run: (on, args) => ungroup(on.session, on.doc, args.group),
   }),
+  ...([
+    ['below', 'designer.clip.below', 'Clip with object below', 'Shows the picked shapes only inside the outline of the shape directly below them (Inkscape Object > Clip).'],
+    ['top', 'designer.clip.top', 'Clip with top object', 'The top-most picked shape becomes the clip path of the other picked shapes (Illustrator Make Clipping Mask).'],
+    ['release', 'designer.clip.release', 'Release clipping', 'Releases the clipping of the picked shapes: they show whole again and the clip shape is a normal shape.'],
+  ] as const).map(([mode, id, title, description]) => docCommand({
+    id, title, description,
+    args: none,
+    effect: 'write',
+    available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : (clipRefusal(docOf(ctx.on), objectPicks(ctx.on.doc ?? '')) ?? true); },
+    run: (on) => {
+      const why = applyClipMask(on.session, on.doc, mode);
+      if (why) throw new Error(why);
+      return { mode };
+    },
+  })),
 ];
 
-export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup'] as const;
+export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;
 
 /**
  * Every exported action of `actions.ts`: the command that runs it, or (after "-") why it is not one. A test keeps

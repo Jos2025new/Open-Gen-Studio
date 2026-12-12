@@ -4,6 +4,7 @@ import { getDoc, patchLayer } from '../../engine/design/actions';
 import { canOutlineStroke, outlineStrokeShapes } from '../../engine/design/outlineStroke';
 import { FixOverlapsRow } from './FixOverlapsRow';
 import { Popover, usePopover } from '../ui/Popover';
+import { applyClipMask } from '../../engine/design/clipMask';
 import { convertToPath } from './ShapeLookFields';
 
 /** «More» in the selection strip: Outline stroke and Flatten, each one undo step (Figma's Outline stroke and Flatten). */
@@ -17,11 +18,14 @@ export function ShapeMoreMenu({ sessionId, docId, layerId, shape }: { sessionId:
     pop.close();
   };
   return <>
-    <button type="button" ref={pop.ref} className="opt context-more" aria-haspopup="menu" aria-expanded={pop.open} aria-label="More shape operations" data-tip="More: outline stroke, flatten, fix overlaps" onClick={pop.toggle}><MoreHorizontal size={14} /></button>
+    <button type="button" ref={pop.ref} className="opt context-more" aria-haspopup="menu" aria-expanded={pop.open} aria-label="More shape operations" data-tip="More: outline stroke, flatten, clip, fix overlaps" onClick={pop.toggle}><MoreHorizontal size={14} /></button>
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="top-start" width={220} label="Shape operations">
       <div className="node-more">
         <button type="button" className="opt" disabled={!canOutline} data-tip={outlineTip} onClick={outline}>Outline stroke</button>
         <button type="button" className="opt" disabled={!canFlatten} data-tip={canFlatten ? 'Turn the shape into an editable path' : 'Already a plain path'} onClick={() => { convertToPath(sessionId, docId, layerId, shape); pop.close(); }}>Flatten</button>
+        <button type="button" className="opt" data-tip="Show the picked shapes only inside the shape directly below them" onClick={() => { applyClipMask(sessionId, docId, 'below'); pop.close(); }}>Clip with object below</button>
+        <button type="button" className="opt" data-tip="The top picked shape clips the other picked shapes (pick two or more)" onClick={() => { applyClipMask(sessionId, docId, 'top'); pop.close(); }}>Clip with top object</button>
+        <button type="button" className="opt" data-tip="Show clipped shapes whole again" onClick={() => { applyClipMask(sessionId, docId, 'release'); pop.close(); }}>Release clipping</button>
         <FixOverlapsRow sessionId={sessionId} docId={docId} layerId={layerId} shape={shape} done={() => pop.close()} />
       </div>
     </Popover>
