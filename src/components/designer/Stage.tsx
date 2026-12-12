@@ -23,6 +23,7 @@ import { setUi, toast, useStore } from '../../store/store';
 import { SampleLoupe } from './SampleLoupe';
 import { guideAt, type GuideAxis } from '../../engine/design/guides';
 import { GuideContextMenu } from './GuideContextMenu';
+import { DocPageActions } from './DocPageActions';
 import { getSelection } from '../../engine/design/pixelSelection';
 import { SelectCursor } from './SelectCursor';
 import { markDown } from '../../engine/design/modifierGate';
@@ -266,6 +267,7 @@ export function Stage(props: StageProps) {
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: null }); }}
         />
       ))}
+      {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}
