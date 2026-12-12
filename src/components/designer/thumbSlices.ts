@@ -23,9 +23,10 @@ function paintSliced(canvas: HTMLCanvasElement, layers: Layer[], docW: number, d
   const W = canvas.width, H = canvas.height, k = Math.min(W / docW, H / docH);
   const scratch = document.createElement('canvas');
   scratch.width = W; scratch.height = H;
+  const sctx = scratch.getContext('2d', { willReadFrequently: true });
+  if (!sctx) return { cancel: () => {} };
   // A CPU canvas rasterizes each slice as it is drawn; a GPU one defers all of it to the final copy (measured:
   // 156 ms in one task for 10k shapes), which would undo the slicing.
-  const sctx = scratch.getContext('2d', { willReadFrequently: true })!;
   // A thumbnail fits the page inside its box; the Navigator's cache is the page stretched to its own size.
   if (stretch) sctx.setTransform(W / docW, 0, 0, H / docH, 0, 0);
   else sctx.setTransform(k, 0, 0, k, (W - docW * k) / 2, (H - docH * k) / 2);
@@ -49,26 +50,34 @@ function paintSliced(canvas: HTMLCanvasElement, layers: Layer[], docW: number, d
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(scratch, 0, 0);
     done?.();
   };
-  // A small scene paints at once, as before (no flash of the old preview).
-  if (!layers.some(sliceable)) step();
-  else timer = setTimeout(step, 0);
+  timer = setTimeout(step, 0);
   return { cancel: () => { if (timer) clearTimeout(timer); timer = null; } };
 }
 
 /** A layer thumbnail: the layer shown, at full opacity and Normal. */
 export function paintThumb(canvas: HTMLCanvasElement, layer: Layer, docW: number, docH: number): SlicedPaint {
+  const shown = { ...layer, visible: true, opacity: 1, blend: 'normal' } as Layer;
+  // A small layer draws at once, as it always did.
+  if (!sliceable(shown)) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { cancel: () => {} };
+    const W = canvas.width, H = canvas.height, k = Math.min(W / docW, H / docH);
+    ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.translate((W - docW * k) / 2, (H - docH * k) / 2); ctx.scale(k, k); drawLayer(ctx, shown); ctx.restore();
+    return { cancel: () => {} };
+  }
   return paintSliced(canvas, [{ ...layer, visible: true, opacity: 1, blend: 'normal' } as Layer], docW, docH, null, false);
 }
 
 /** The whole document, as drawDoc draws it; FX documents draw at once. */
 export function paintDocPreview(canvas: HTMLCanvasElement, doc: DesignDoc, done: () => void): SlicedPaint {
   const steps = fxPlan(doc.layers);
-  if (!steps.every((s) => s.t === 'draw')) {
+  // FX documents and small scenes draw at once with drawDoc, as they always did.
+  if (!steps.every((s) => s.t === 'draw') || !steps.some((s) => sliceable(s.layer as Layer))) {
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.scale(canvas.width / doc.width, canvas.height / doc.height); drawDoc(ctx, doc, {}); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    }
+    if (!ctx) return { cancel: () => {} };
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.scale(canvas.width / doc.width, canvas.height / doc.height); drawDoc(ctx, doc, {}); ctx.restore();
     done();
     return { cancel: () => {} };
   }
