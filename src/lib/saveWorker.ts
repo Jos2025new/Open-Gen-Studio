@@ -3,7 +3,7 @@
  * `null` means the worker is not there (no Worker in tests, construction failed) or is gone (crashed, did not answer
  * in time), and the caller then does the work on this thread, as before 088.
  */
-import type { SaveReply, SaveRequest, SessionText } from './saveWorkerCore';
+import { applyHold, commitBodyText, type SaveReply, type SaveRequest, type SessionText } from './saveWorkerCore';
 
 /** Session text (characters) up to which saves stay on this thread: copying them to a worker costs more than it saves. */
 export const SYNC_LIMIT = 200_000;
@@ -66,16 +66,20 @@ export function askSaveWorker(msg: Ask): Promise<SaveReply | null> {
       finish(id, null);
       return;
     }
-    if (msg.kind === 'v2') {
-      const byKey = new Map(msg.puts);
-      for (const [sid, key] of msg.hold) {
-        const text = byKey.get(key);
-        if (typeof text === 'string') heldTexts.set(sid, text);
-      }
-      for (const sid of msg.drop) heldTexts.delete(sid);
-    }
+    if (msg.kind === 'v2') applyHold(heldTexts, msg);
   });
 }
+
+/**
+ * True from `pagehide` until `pageshow`, the one flag for it: the browser may end the page and its worker at any
+ * moment, so idb.ts writes on this thread, and disk.ts keeps quiet about requests the unload aborts.
+ */
+let unloading = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { unloading = true; });
+  window.addEventListener('pageshow', () => { unloading = false; });
+}
+export const pageUnloading = (): boolean => unloading;
 
 /** The worker is working on something (a write or a body). */
 export const saveWorkerBusy = (): boolean => waiting.size > 0;
@@ -87,4 +91,22 @@ export function forgetHeld(ids: string[]): void {
   try { worker.postMessage({ id: 0, kind: 'forget', drop: gone }); } catch { /* the worker's copy only costs memory */ }
 }
 
-export type { SessionText };
+/*
+ * The body of a format-2 disk commit (`/x/store/v2/commit`, see disk.ts): `head` + the changed sessions as JSON
+ * strings + `tail`. A large scene's session is tens of MB of JSON: escaping it into the body and handing a string to
+ * fetch() blocked the page ~300 ms on every save with 10k objects. Past SYNC_LIMIT the worker builds the same bytes
+ * as a Blob, and a session it already holds from the IndexedDB write is named, not sent again. Small commits, tests
+ * (no Worker) and any worker failure build the same text here.
+ */
+export async function buildCommitBody(head: string, sessions: SessionText[], tail: string): Promise<string | Blob> {
+  let size = 0;
+  for (const [, text] of sessions) size += text.length;
+  if (size > SYNC_LIMIT) {
+    const named = sessions.map(([sid, text]): [string, string | null] => [sid, heldTexts.get(sid) === text ? null : text]);
+    const reply = await askSaveWorker({ kind: 'body', head, sessions: named, tail });
+    if (reply?.blob) return reply.blob;
+  }
+  return commitBodyText(head, sessions, tail);
+}
+
+export { commitBodyText, type SessionText };

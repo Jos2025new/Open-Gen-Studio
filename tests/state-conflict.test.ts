@@ -92,8 +92,8 @@ describe('two tabs saving the same state', () => {
     expect(onDisk()).toContain('more test sessions');
   });
 
-  it('a save sent as a Blob reaches the disk with its baseAt, and a stale tab is refused the same way', async () => {
-    const body = (at: number, what: string) => ({ savedAt: at, blob: (open: string) => new Blob([open, `"what":"${what}"}`]) });
+  it('consecutive whole-state saves carry the base they moved on to, and a stale tab is refused', async () => {
+    const body = (at: number, what: string) => `{"savedAt":${at},"what":"${what}"}`;
     const a = await tab();
     await a.getState();
     const b = await tab();

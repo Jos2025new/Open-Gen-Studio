@@ -4,7 +4,7 @@
  */
 
 import { holdsWriterLock } from './writerLock';
-import { buildCommitBody, bytesBelow, type SessionText } from './commitBody';
+import { buildCommitBody, pageUnloading, type SessionText } from './saveWorker';
 import { createDeltaClient, type RecordColl } from '../../server/sqlite/delta-client.mjs';
 
 // Every function here that writes (PUT, DELETE, POST) first asks holdsWriterLock(): only the active tab changes the disk.
@@ -50,14 +50,16 @@ export function diskAvailable(): Promise<boolean> {
  * "Failed to fetch"). Nothing is lost then: the browser copy is written first, and an aborted commit stays unconfirmed
  * and is sent again, with its `retryOf`, by the next load. Only that abort goes unreported; a real failure still warns.
  */
-let unloading = false;
-if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => { unloading = true; });
-  window.addEventListener('pageshow', () => { unloading = false; });
+
+/** Bytes on the wire below `limit` (the keepalive limit counts bytes, not characters); encodes only short texts. */
+export function bytesBelow(body: string | Blob, limit: number): boolean {
+  if (typeof body !== 'string') return body.size < limit;
+  if (body.length >= limit) return false; // every character is at least one byte
+  return new TextEncoder().encode(body).length < limit;
 }
 /** Only a request the network aborted (fetch's TypeError) is quiet while the page unloads; anything else always warns. */
 const report = (what: string) => (err: unknown) => {
-  if (unloading && err instanceof TypeError) return;
+  if (pageUnloading() && err instanceof TypeError) return;
   console.warn(`Disk copy: could not ${what}`, err);
 };
 /** A response from the server that says no is a real failure, whether or not the page is unloading. */
@@ -187,7 +189,7 @@ export const disk = {
       const commitId = sameRetry ? lastAttempt!.commitId : newCommitId();
       const retryOf = sameRetry ? unconfirmedCommits.filter((id) => id !== commitId) : unconfirmedCommits;
       const tail = `}${keep},"commitId":${JSON.stringify(commitId)}${retryOf.length ? `,"retryOf":${JSON.stringify(retryOf)}` : ''}}`;
-      // Large sessions are escaped and encoded off the main thread (commitBody.ts); the bytes are the same.
+      // Large sessions are escaped and encoded off the main thread (saveWorker.ts); the bytes are the same.
       const body = await buildCommitBody(head, list, tail);
       // Building may have waited for the worker: the lock and a conflict are asked again right before sending (null).
       if (!holdsWriterLock() || stale) return null;

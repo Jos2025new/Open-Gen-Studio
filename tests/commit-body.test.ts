@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { bytesBelow, commitBodyText, SYNC_LIMIT, type SessionText } from '../src/lib/commitBody';
+import { bytesBelow } from '../src/lib/disk';
+import { commitBodyText, SYNC_LIMIT, type SessionText } from '../src/lib/saveWorker';
 import { createSaveHandler, type SaveRequest } from '../src/lib/saveWorkerCore';
 
 /*

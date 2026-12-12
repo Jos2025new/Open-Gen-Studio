@@ -14,7 +14,7 @@ export default [
       ['src/store/saveStatus.ts', 'export function confirmStateSave('],
       ['src/components/shell/SaveIndicator.tsx', 'export function SaveIndicator('],
       ['src/lib/disk.ts', 'async setCommit(c: {'],
-      ['src/lib/commitBody.ts', 'export async function buildCommitBody('],
+      ['src/lib/saveWorker.ts', 'export async function buildCommitBody('],
       ['src/lib/saveWorker.ts', 'export function askSaveWorker('],
       ['src/lib/saveWorkerCore.ts', 'export function createSaveHandler('],
       ['src/lib/save.worker.ts', 'createSaveHandler()'],

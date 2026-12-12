@@ -457,7 +457,7 @@ export default [
       ['server/store-v2.d.ts', 'export function createStoreV2('],
       ['server/local-store.js', "import { createStoreV2 } from './store-v2.js';"],
       ['src/store/formatV2.ts', 'export function assembleText('],
-      ['src/lib/idb.ts', "const v2Store = createStore('ogs-store-v2', 'kv');"],
+      ['src/lib/idb.ts', 'const v2Store = createStore(V2_DB, V2_STORE);'],
       ['src/lib/disk.ts', 'setCommit(c: {'],
     ],
     tests: ['tests/store-v2.test.ts', 'tests/state-format-2.test.ts', 'tests/state-copies.test.ts', 'tests/store-server.test.ts'],

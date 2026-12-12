@@ -3,7 +3,8 @@ import { assembleText, splitText, type V2Parts } from '../store/formatV2';
 import { disk, diskAvailable, type DiskWriteResult, type KeepVersion } from './disk';
 import { guard, setProblem, sha256Hex, type Pending } from './saveGuard';
 import { holdsWriterLock } from './writerLock';
-import { askSaveWorker, forgetHeld, resetSaveWorker, saveWorkerBusy, SYNC_LIMIT } from './saveWorker';
+import { askSaveWorker, forgetHeld, pageUnloading, resetSaveWorker, saveWorkerBusy, SYNC_LIMIT } from './saveWorker';
+import { applyWrite, V2_DB, V2_STORE } from './saveWorkerCore';
 import { forgetAssetUrl, loadAssetUrl as loadObjectUrl, replaceAssetUrl } from './assetUrls';
 import { clearCatalogCache } from './cacheDb';
 import type { StateJson } from '../store/persistJson';
@@ -47,7 +48,7 @@ function sameContent(a: V2Parts, b: V2Parts): boolean {
 
 // Format 2 (ADR 0014): one record per session in its own database. The format-1 keys (`ogs-app` and `ogs-app:b`) are
 // never written or deleted; the first load that finds only format 1 copies it whole to `ogs-app:format1-backup-<savedAt>`.
-const v2Store = createStore('ogs-store-v2', 'kv');
+const v2Store = createStore(V2_DB, V2_STORE);
 // The session texts this tab last committed to v2Store: a commit writes only the ones that differ.
 const committed = new Map<string, string>();
 
@@ -64,46 +65,30 @@ async function readV2(): Promise<V2Parts | null> {
   return { savedAt: manifest.savedAt, version: manifest.version, globals, order: manifest.order, sessions };
 }
 
-/** One readwrite transaction on the format-2 database; resolves when it completes. */
-function txV2(apply: (store: IDBObjectStore) => void): Promise<void> {
-  return v2Store('readwrite', (store) => {
-    apply(store);
-    const tx = store.transaction;
-    return new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('IndexedDB commit aborted'));
-    });
-  });
-}
 // Writes to the format-2 database run one at a time, in call order, wherever they run (history 088).
 let v2Chain: Promise<unknown> = Promise.resolve();
 // Bumped by a commit written at once while the page is leaving: queued older writes are then skipped (it holds them).
 let v2Epoch = 0;
 // That commit: a skipped write waits for it and fails with it (its content is only safe once that one is written).
 let supersedingWrite: Promise<void> = Promise.resolve();
-let hiding = false;
 /**
  * The page is hiding or closing, and the browser may end it with its worker: a write still in the worker is taken
  * back (the worker is ended, which aborts it or it was done) and redone here at once, as its queue entry does on null.
- * Registered before persistDriver's own pagehide listener (this module loads first), so its final commit comes after.
+ * The order against persistDriver's own listener does not matter: its final commit ends the worker too (writeV2).
  */
 export function pageLeaving(): void {
   if (saveWorkerBusy()) resetSaveWorker(false);
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => { hiding = true; pageLeaving(); });
-  window.addEventListener('pageshow', () => { hiding = false; });
+  window.addEventListener('pagehide', pageLeaving);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pageLeaving(); });
 }
 /** Hidden or closing: the browser may end the page, and its worker, at any moment. Writes are done here then. */
-const leaving = () => hiding || (typeof document !== 'undefined' && document.visibilityState === 'hidden');
+const leaving = () => pageUnloading() || (typeof document !== 'undefined' && document.visibilityState === 'hidden');
 
 function writeHere(puts: Array<[string, unknown]>, dels: string[], hold: Array<[string, string]>, drop: string[]): Promise<void> {
   forgetHeld([...hold.map(([sid]) => sid), ...drop]);
-  return txV2((store) => {
-    for (const [key, value] of puts) store.put(value, key);
-    for (const key of dels) store.delete(key);
-  });
+  return v2Store('readwrite', (store) => applyWrite(store, puts, dels));
 }
 
 /**
@@ -195,7 +180,7 @@ async function backupLegacy(key: string, legacy: string | undefined): Promise<vo
 }
 
 /** Every IndexedDB database the app owns (format 1 state, media, caches, format 2 state). */
-export const ALL_DB_NAMES = ['ogs-state', 'ogs-blobs', 'ogs-cache', 'ogs-store-v2', 'ogs-prompts'] as const;
+export const ALL_DB_NAMES = ['ogs-state', 'ogs-blobs', 'ogs-cache', V2_DB, 'ogs-prompts'] as const;
 
 /**
  * Deletes databases and waits for each request. A blocked delete (another connection is still open, e.g. this page's own
