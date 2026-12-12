@@ -52,3 +52,13 @@ Banco en Chrome con los módulos reales empaquetados (rolldown), misma escena, 5
 Lo que queda (~40 ms) es aplanar el texto y compararlo con el anterior, más ~11 ms de copia al worker. Bajar de ahí exige trocear el formato guardado (cambio de formato y migración): no hecho. El banco no incluye el `diff` de Library ni la comparación con lo confirmado por el disco (`sendCommit`), que siguen en el hilo.
 
 Evidencia: `tests/save-worker.test.ts` (7, `idb.ts` real sobre `fake-indexeddb` con el núcleo real del worker), `tests/json-cache.test.ts` (5), `tests/commit-body.test.ts` adaptado; suites protegidas en verde. No medido en la app (banco e2e de 087) por RAM. No hecho: congelar el estado en los tests para que una mutación en sitio falle al momento.
+
+### Revisión de la parte 2 y arreglos
+
+Revisión adversarial independiente (Sonnet, solo lectura, fuzz propio de `cachedJson`): «fusionable no» hasta arreglar A y B; orden, atomicidad, borrado y equivalencia de `cachedJson` confirmados. Arreglos (`d7ac9380`), cada uno con test:
+
+- **A (alto):** al ocultarse o cerrarse la página, una escritura grande quedaba en el worker, que muere con ella. Ahora, con la página oculta o en `pagehide`, el commit con su `pending` se escribe aquí y en el acto; el worker se termina (su escritura anterior se aborta o ya terminó) y las escrituras anteriores en cola se saltan, porque ese commit las contiene (se compara con el último commit completado).
+- **B (medio-alto):** un error de IndexedDB en el worker hacía fallar siempre los guardados grandes. Ahora se rehace aquí y los siguientes se quedan aquí hasta recargar.
+- **C (medio-bajo):** textos de sesión viejos retenidos en el worker; se sueltan cuando esa sesión se escribe o se borra aquí, y al borrar los datos.
+- **D (bajo):** un `toJSON` que devuelve una fecha se aplicaba dos veces; ahora una, como `JSON.stringify`.
+- **E (bajo, aceptado):** si algo violara la inmutabilidad del store, una sesión nueva heredaría el texto viejo de un hijo mutado hasta la pasada de 30 s, que lo detecta y corrige.
