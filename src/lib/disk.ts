@@ -4,6 +4,7 @@
  */
 
 import { holdsWriterLock } from './writerLock';
+import { buildCommitBody, bytesBelow, type SessionText } from './commitBody';
 import { createDeltaClient, type RecordColl } from '../../server/sqlite/delta-client.mjs';
 
 // Every function here that writes (PUT, DELETE, POST) first asks holdsWriterLock(): only the active tab changes the disk.
@@ -75,7 +76,10 @@ let onStale: (() => void) | null = null;
 let lastRejection: Rejection | null = null;
 let deltaClient = createDeltaClient();
 let unconfirmedCommits: string[] = [];
-let lastAttempt: { savedAt: number; core: string; commitId: string } | null = null;
+// The last commit whose outcome is unknown, by its parts: the same head, keep and session texts is the same commit.
+type Attempt = { head: string; keep: string; list: SessionText[]; commitId: string };
+let lastAttempt: (Attempt & { savedAt: number }) | null = null;
+const sameList = (a: SessionText[], b: SessionText[]) => a.length === b.length && a.every(([id, text], i) => b[i][0] === id && b[i][1] === text);
 const newCommitId = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -104,8 +108,6 @@ async function refusal(res: Response): Promise<'conflict' | 'rejected'> {
   lastRejection = { sessionId: body.sessionId, rejectedFile: body.rejectedFile, diskHash: body.diskHash, savedAt: body.savedAt, losses: body.losses, total: body.total, records: body.records };
   return 'rejected';
 }
-/** Bytes on the wire: the browser's keepalive limit (64 KiB) counts bytes, not string length. */
-const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 const savedAtOf = (v: string | null) => Number(/^\{"savedAt":(\d+)/.exec(v ?? '')?.[1] ?? 0);
 /** `{"savedAt":N,…}` → `{"savedAt":N,"baseAt":B,…}` (any baseAt already there is replaced). */
 /** A stamped state sent as a Blob: `open` replaces its opening `{` (see persistJson.ts). */
@@ -171,39 +173,40 @@ export const disk = {
   setCommit(c: { savedAt: number; version: number; globals: string; globalsObj?: Record<string, unknown>; order: string[]; changed: Array<[string, string]>; all?: Array<[string, string]>; keep?: KeepVersion }): Promise<DiskWriteResult> {
     if (!holdsWriterLock()) return Promise.resolve('browser-only');
     if (stale) return Promise.resolve('conflict');
-    const build = (list: Array<[string, string]>, full = false) => {
+    const build = async (list: SessionText[], full = false): Promise<Attempt & { body: string | Blob }> => {
       if (full) deltaClient = createDeltaClient();
       const parsed = c.globalsObj ?? (JSON.parse(c.globals) as Record<string, unknown>);
       const upSessionKeys = Object.keys(Object.fromEntries(list.map(([id]) => [id, true])));
       const delta = deltaClient.diff(parsed, c.order, upSessionKeys);
-      const sessions = list.map(([id, text]) => `${JSON.stringify(id)}:${JSON.stringify(text)}`).join(',');
-      const core = `{"savedAt":${c.savedAt},"baseAt":${baseAt},"version":${c.version},"delta":${JSON.stringify(delta)}${full ? `,"order":${JSON.stringify(c.order)}` : ''},"sessions":{${sessions}}${c.keep ? `,"keep":${JSON.stringify(c.keep)}` : ''}`;
-      const sameRetry = !full && lastAttempt && lastAttempt.savedAt === c.savedAt && lastAttempt.core === core;
+      const head = `{"savedAt":${c.savedAt},"baseAt":${baseAt},"version":${c.version},"delta":${JSON.stringify(delta)}${full ? `,"order":${JSON.stringify(c.order)}` : ''},"sessions":{`;
+      const keep = c.keep ? `,"keep":${JSON.stringify(c.keep)}` : '';
+      const sameRetry = !full && lastAttempt && lastAttempt.savedAt === c.savedAt && lastAttempt.head === head && lastAttempt.keep === keep && sameList(lastAttempt.list, list);
       const commitId = sameRetry ? lastAttempt!.commitId : newCommitId();
       const retryOf = sameRetry ? unconfirmedCommits.filter((id) => id !== commitId) : unconfirmedCommits;
-      const body = `${core},"commitId":${JSON.stringify(commitId)}${retryOf.length ? `,"retryOf":${JSON.stringify(retryOf)}` : ''}}`;
-      return { body, core, commitId };
+      const tail = `}${keep},"commitId":${JSON.stringify(commitId)}${retryOf.length ? `,"retryOf":${JSON.stringify(retryOf)}` : ''}}`;
+      // Large sessions are escaped and encoded off the main thread (commitBody.ts); the bytes are the same.
+      return { head, keep, list, commitId, body: await buildCommitBody(head, list, tail) };
     };
-    const send = (built: { body: string }) => fetch('/x/store/v2/commit', {
-      method: 'PUT', body: built.body, keepalive: byteLength(built.body) < 60_000, headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
+    const send = (built: { body: string | Blob }) => fetch('/x/store/v2/commit', {
+      method: 'PUT', body: built.body, keepalive: bytesBelow(built.body, 60_000), headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
     });
     const receipt = new Promise<DiskWriteResult>((resolve) => { commitChain = commitChain.then(async () => {
       let result: DiskWriteResult = 'fail';
-      let attempt: { core: string; commitId: string } | null = null;
+      let attempt: Attempt | null = null;
       try {
         if (stale) result = 'conflict';
         else if (!(await diskAvailable())) result = unavailable ? 'fail' : 'browser-only';
         // Asked again at send time: the lock may have been handed over while this commit waited in the chain.
         else if (!holdsWriterLock()) result = 'browser-only';
         else {
-          let built = build(c.changed);
+          let built = await build(c.changed);
           attempt = built;
           let res = await send(built);
           // The disk has no copy of an unchanged session yet (the state is still format 1): one retry with every session and full delta.
           if (res.status === 400 && c.all) {
             const reason = await res.clone().text();
             if (reason.startsWith('missing session') || reason.includes('delta.full') || reason.includes('missing order anchor')) {
-              built = build(c.all, true);
+              built = await build(c.all, true);
               attempt = built;
               res = await send(built);
             }
@@ -222,7 +225,7 @@ export const disk = {
               unconfirmedCommits.push(attempt.commitId);
               if (unconfirmedCommits.length > 64) unconfirmedCommits.shift();
             }
-            lastAttempt = { savedAt: c.savedAt, core: attempt.core, commitId: attempt.commitId };
+            lastAttempt = { savedAt: c.savedAt, head: attempt.head, keep: attempt.keep, list: attempt.list, commitId: attempt.commitId };
             deltaClient.markUnconfirmed();
           }
         }
@@ -232,7 +235,7 @@ export const disk = {
             unconfirmedCommits.push(attempt.commitId);
             if (unconfirmedCommits.length > 64) unconfirmedCommits.shift();
           }
-          lastAttempt = { savedAt: c.savedAt, core: attempt.core, commitId: attempt.commitId };
+          lastAttempt = { savedAt: c.savedAt, head: attempt.head, keep: attempt.keep, list: attempt.list, commitId: attempt.commitId };
           deltaClient.markUnconfirmed();
         }
         report('save state')(err);
@@ -261,8 +264,7 @@ export const disk = {
           const [body, at] = typeof next === 'string'
             ? [savedAtOf(next) ? withBase(next, baseAt) : next, savedAtOf(next)]
             : [next.blob(`{"savedAt":${next.savedAt},"baseAt":${baseAt},`), next.savedAt];
-          const size = typeof body === 'string' ? byteLength(body) : body.size;
-          const res = await fetch('/x/store/state', { method: 'PUT', body, keepalive: size < 60_000, headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE } });
+          const res = await fetch('/x/store/state', { method: 'PUT', body, keepalive: bytesBelow(body, 60_000), headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE } });
           if (res.status === 409) {
             result = await refusal(res);
             if (result === 'conflict') { stale = true; onStale?.(); }
