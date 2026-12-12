@@ -74,3 +74,12 @@ export function applyGuideSet(sessionId: string, docId: string, name: string): b
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: { x: [...set.x], y: [...set.y] } }));
   return true;
 }
+
+/** The guide under a page point (within `px` screen pixels at `zoom`), vertical lines first; null when none. */
+export function guideAt(guides: DesignDoc['guides'], p: { x: number; y: number }, zoom: number, px = 4): { axis: GuideAxis; index: number } | null {
+  for (const axis of ['x', 'y'] as const) {
+    const i = (guides?.[axis] ?? []).findIndex((at) => Math.abs((axis === 'x' ? p.x : p.y) - at) * zoom <= px);
+    if (i >= 0) return { axis, index: i };
+  }
+  return null;
+}

@@ -21,7 +21,8 @@ import { canRedo, canUndo } from '../../engine/design/history';
 import { createTouchGestureTracker } from './touchGestures';
 import { setUi, toast, useStore } from '../../store/store';
 import { SampleLoupe } from './SampleLoupe';
-import { clearGuides, type GuideAxis } from '../../engine/design/guides';
+import { guideAt, type GuideAxis } from '../../engine/design/guides';
+import { GuideContextMenu } from './GuideContextMenu';
 import { getSelection } from '../../engine/design/pixelSelection';
 import { SelectCursor } from './SelectCursor';
 import { markDown } from '../../engine/design/modifierGate';
@@ -163,7 +164,8 @@ export function Stage(props: StageProps) {
     : undefined;
 
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
-  useEffect(() => { setCtxMenu(null); }, [doc.id, active?.id]);
+  const [guideMenu, setGuideMenu] = useState<{ x: number; y: number; guide: { axis: GuideAxis; index: number } | null } | null>(null);
+  useEffect(() => { setCtxMenu(null); setGuideMenu(null); }, [doc.id, active?.id]);
 
   return (
     <div
@@ -172,7 +174,10 @@ export function Stage(props: StageProps) {
       style={{ cursor: cursorStyle }}
       onWheel={onWheel}
       onContextMenu={(e) => {
-        if (props.board || editingText || cropActive || !active) return;
+        if (props.board || editingText || cropActive) return;
+        const g = guidesShown && !cameraActive ? guideAt(doc.guides, toDoc(e.clientX, e.clientY), view.zoom) : null;
+        if (g) { e.preventDefault(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: g }); return; }
+        if (!active) return;
         e.preventDefault();
         setCtxMenu({ x: e.clientX, y: e.clientY });
       }}
@@ -258,7 +263,7 @@ export function Stage(props: StageProps) {
             setGuidePreview({ axis, at: drag.current.at });
           }}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (doc.guides && (doc.guides.x.length || doc.guides.y.length)) { clearGuides(sessionId, doc.id); toast('Guides cleared', 'info'); } }}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: null }); }}
         />
       ))}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
@@ -266,6 +271,7 @@ export function Stage(props: StageProps) {
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}
         handleMode={handleMode} canShowObjects={!getSelection(doc.id) && drag.current?.kind !== 'xform' && !editLayers} active={active} /> : null}
       {blocked && descriptor.showBlockReason ? <div className="stage-hint">{blocked}</div> : null}
+      {guideMenu && !props.board && <GuideContextMenu sessionId={sessionId} doc={doc} at={guideMenu} guide={guideMenu.guide} onClose={() => setGuideMenu(null)} />}
       {ctxMenu && active && !props.board && (
         <StageContextMenu
           sessionId={sessionId}
