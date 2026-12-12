@@ -96,6 +96,18 @@ describe('commit body', () => {
     });
   }
 
+  it('rejects instead of hanging when the fallback build itself throws, and the next commit still goes out', async () => {
+    fake.mode = 'error';
+    const { disk } = await import('../src/lib/disk');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const stringify = JSON.stringify;
+    vi.spyOn(JSON, 'stringify').mockImplementation(((v: unknown, ...rest: never[]) => { if (v === big) throw new RangeError('Invalid string length'); return stringify(v, ...rest); }) as typeof JSON.stringify);
+    expect(await disk.setCommit(commit(1000, big))).toBe('fail');
+    vi.mocked(JSON.stringify).mockRestore();
+    expect(await disk.setCommit(commit(1001, '{"id":"ses_a"}'))).toBe('ok');
+  });
+
   it('falls back when the worker never answers', async () => {
     vi.useFakeTimers();
     try {

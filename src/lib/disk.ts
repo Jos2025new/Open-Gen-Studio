@@ -173,7 +173,7 @@ export const disk = {
   setCommit(c: { savedAt: number; version: number; globals: string; globalsObj?: Record<string, unknown>; order: string[]; changed: Array<[string, string]>; all?: Array<[string, string]>; keep?: KeepVersion }): Promise<DiskWriteResult> {
     if (!holdsWriterLock()) return Promise.resolve('browser-only');
     if (stale) return Promise.resolve('conflict');
-    const build = async (list: SessionText[], full = false): Promise<Attempt & { body: string | Blob }> => {
+    const build = async (list: SessionText[], full = false): Promise<(Attempt & { body: string | Blob }) | null> => {
       if (full) deltaClient = createDeltaClient();
       const parsed = c.globalsObj ?? (JSON.parse(c.globals) as Record<string, unknown>);
       const upSessionKeys = Object.keys(Object.fromEntries(list.map(([id]) => [id, true])));
@@ -185,7 +185,10 @@ export const disk = {
       const retryOf = sameRetry ? unconfirmedCommits.filter((id) => id !== commitId) : unconfirmedCommits;
       const tail = `}${keep},"commitId":${JSON.stringify(commitId)}${retryOf.length ? `,"retryOf":${JSON.stringify(retryOf)}` : ''}}`;
       // Large sessions are escaped and encoded off the main thread (commitBody.ts); the bytes are the same.
-      return { head, keep, list, commitId, body: await buildCommitBody(head, list, tail) };
+      const body = await buildCommitBody(head, list, tail);
+      // Building may have waited for the worker: the lock and a conflict are asked again right before sending (null).
+      if (!holdsWriterLock() || stale) return null;
+      return { head, keep, list, commitId, body };
     };
     const send = (built: { body: string | Blob }) => fetch('/x/store/v2/commit', {
       method: 'PUT', body: built.body, keepalive: bytesBelow(built.body, 60_000), headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
@@ -200,18 +203,17 @@ export const disk = {
         else if (!holdsWriterLock()) result = 'browser-only';
         else {
           let built = await build(c.changed);
-          attempt = built;
-          let res = await send(built);
+          let res = built && await send(attempt = built);
           // The disk has no copy of an unchanged session yet (the state is still format 1): one retry with every session and full delta.
-          if (res.status === 400 && c.all) {
+          if (res?.status === 400 && c.all) {
             const reason = await res.clone().text();
             if (reason.startsWith('missing session') || reason.includes('delta.full') || reason.includes('missing order anchor')) {
               built = await build(c.all, true);
-              attempt = built;
-              res = await send(built);
+              res = built && await send(attempt = built);
             }
           }
-          if (res.status === 409) {
+          if (!res || !attempt) result = stale ? 'conflict' : 'browser-only';
+          else if (res.status === 409) {
             result = await refusal(res);
             if (result === 'conflict') { stale = true; onStale?.(); }
           } else if (res.ok) {

@@ -28,7 +28,7 @@ export function bytesBelow(body: string | Blob, limit: number): boolean {
 }
 
 type Reply = { id: number; blob?: Blob; error?: string };
-type Waiting = { resolve: (body: string | Blob) => void; fallback: () => string; timer: ReturnType<typeof setTimeout> };
+type Waiting = { resolve: (body: string | Blob) => void; reject: (err: unknown) => void; fallback: () => string; timer: ReturnType<typeof setTimeout> };
 let worker: Worker | null = null;
 let broken = false;
 let nextId = 1;
@@ -39,7 +39,8 @@ function settle(id: number, body?: Blob): void {
   if (!w) return;
   waiting.delete(id);
   clearTimeout(w.timer);
-  w.resolve(body ?? w.fallback());
+  // A fallback that throws (a string too long to build) rejects: the commit chain goes on, as it did before 088.
+  try { w.resolve(body ?? w.fallback()); } catch (err) { w.reject(err); }
 }
 
 function dropWorker(): void {
@@ -69,9 +70,9 @@ export function buildCommitBody(head: string, sessions: SessionText[], tail: str
   for (const [, text] of sessions) size += text.length;
   const target = size > SYNC_LIMIT && typeof Worker !== 'undefined' ? getWorker() : null;
   if (!target) return Promise.resolve(fallback());
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const id = nextId++;
-    waiting.set(id, { resolve, fallback, timer: setTimeout(dropWorker, WORKER_TIMEOUT_MS) });
+    waiting.set(id, { resolve, reject, fallback, timer: setTimeout(dropWorker, WORKER_TIMEOUT_MS) });
     try {
       target.postMessage({ id, head, sessions, tail });
     } catch {

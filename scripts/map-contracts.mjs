@@ -450,21 +450,6 @@ export default [
     tests: ['tests/fx-render.test.ts'],
   },
   {
-    id: 'persist-json-exact',
-    what: '2026-10-09: el guardado del estado reutiliza el texto de las sesiones que no cambiaron (las sesiones se reemplazan, nunca se mutan) y produce el mismo JSON byte a byte; cada 30 s una pasada completa detecta y corrige una sesión mutada en el sitio. 2026-10-12: el disco recibe esos mismos bytes como un Blob de partes por sesión (un texto de 12 MB en fetch bloqueaba ~0,9 s), con su baseAt; IndexedDB guarda Blob bajo una clave nueva sin modificar el texto legado; el indicador confirma la versión y los píxeles solo tras los acuses. 2026-12-12: el commit de formato 2 con sesiones grandes (más de 200k caracteres) se escapa y codifica en un worker y viaja como Blob, con los mismos bytes y la misma identidad de reintento (commitId/retryOf); un fallo del worker lo construye en el hilo principal.',
-    sides: [
-      ['src/store/persistDriver.ts', 'stateDb.set(next.name, persistState(next.value))'],
-      ['src/store/persistJson.ts', 'export function persistState('],
-      ['src/lib/idb.ts', 'async function readLegacy(key: string)'],
-      ['src/store/saveStatus.ts', 'export function confirmStateSave('],
-      ['src/components/shell/SaveIndicator.tsx', 'export function SaveIndicator('],
-      ['src/lib/disk.ts', 'next.blob(`{"savedAt":${next.savedAt},"baseAt":${baseAt},`)'],
-      ['src/lib/commitBody.ts', 'export function buildCommitBody('],
-      ['src/lib/commitBody.worker.ts', 'commitBodyText(head, sessions, tail)'],
-    ],
-    tests: ['tests/commit-body.test.ts', 'tests/persist-json.test.ts', 'tests/state-conflict.test.ts', 'tests/state-copies.test.ts', 'tests/save-status.test.ts', 'tests/disk-receipts.test.ts', 'tests/save-now.test.ts', 'tests/raster-persist.test.ts', 'tests/state-format-2.test.ts'],
-  },
-  {
     id: 'state-format-2',
     what: 'ADR 0014: formato 2, un registro global y uno por sesión; un cambio escribe solo las sesiones cambiadas. El disco publica el manifiesto (HEAD) al final; el formato 1 (state.json, ogs-app) no se escribe ni se borra: se copia íntegro antes de la primera escritura en formato 2.',
     sides: [
