@@ -62,3 +62,9 @@ Revisión adversarial independiente (Sonnet, solo lectura, fuzz propio de `cache
 - **C (medio-bajo):** textos de sesión viejos retenidos en el worker; se sueltan cuando esa sesión se escribe o se borra aquí, y al borrar los datos.
 - **D (bajo):** un `toJSON` que devuelve una fecha se aplicaba dos veces; ahora una, como `JSON.stringify`.
 - **E (bajo, aceptado):** si algo violara la inmutabilidad del store, una sesión nueva heredaría el texto viejo de un hijo mutado hasta la pasada de 30 s, que lo detecta y corrige.
+
+Segunda vuelta de la misma revisión, sobre `d7ac9380`: «fusionable sí», A-D resueltos y bfcache correcto. Dos reservas, corregidas en `60ceb536` con tests que fallan sin el arreglo:
+
+- Una escritura grande que ya estaba en el worker al ocultarse o cerrarse la página, sin un commit nuevo detrás: ahora `pageLeaving` termina el worker y esa escritura se rehace aquí en el acto.
+- Un commit viejo saltado por el escrito al ocultarse ya no se marca como escrito ni se envía al disco después del nuevo; devuelve el último resultado del disco y, si el nuevo falla, falla con él.
+- Aceptado: una pestaña que nace oculta guarda en el hilo principal mientras siga oculta (solo rendimiento).
