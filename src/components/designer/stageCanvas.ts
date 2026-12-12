@@ -1,4 +1,4 @@
-import { drawGuides } from './drawGuides';
+import { DEFAULT_GRID, drawGrid, drawGuides } from './drawGuides';
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { stageCanvasPadding } from '../../engine/design/viewCoordinates';
 import type { Layer } from '../../engine/types';
@@ -45,6 +45,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   } = state;
   const { view: proofView, version: proofVersion } = useProofView(doc.id);
   const precision = usePrecisionStage(doc, rv, editingText);
+  const grid = useStore((s) => (s.ui.showGrid && !state.board ? s.ui.gridSize ?? DEFAULT_GRID : 0));
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter)) && !state.board;
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
 
@@ -189,6 +190,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(sx(0)) + 0.5, Math.round(sy(0)) + 0.5, Math.round(doc.width * view.zoom), Math.round(doc.height * view.zoom));
+    if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom);
     // Ruler guides across the whole view (the one being dragged replaces its saved position).
     if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
     // Snap guides: the line the moving layer sticks to, across the view.
@@ -291,5 +293,5 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion]);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion]);
 }

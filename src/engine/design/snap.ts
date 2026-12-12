@@ -34,7 +34,12 @@ export interface SnapOptions {
   guides?: boolean;
   equalSpacing?: boolean;
   nodes?: boolean;
+  /** Snap to a page grid of this spacing (page px); missing or 0 means off. */
+  grid?: number;
 }
+/** Grid spacing limits (page px); a typed value outside them or not a number is clamped. */
+export const GRID_MIN = 1, GRID_MAX = 2000;
+export const clampGrid = (v: number): number => (Number.isFinite(v) ? Math.min(GRID_MAX, Math.max(GRID_MIN, Math.round(v))) : 50);
 export const SNAP_DEFAULT: SnapOptions = { on: true, page: true, layers: true, guides: true, equalSpacing: true, nodes: true };
 
 type Box = { x: number; y: number; w: number; h: number };

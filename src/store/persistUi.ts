@@ -46,6 +46,8 @@ export type PersistedUi = Pick<
   | 'rulers'
   | 'showGuides'
   | 'lockGuides'
+  | 'showGrid'
+  | 'gridSize'
   | 'pageUnit'
   | 'pageDpi'
   | 'tileSize'
@@ -84,6 +86,8 @@ export function pickUi(ui: UiState): PersistedUi {
     rulers: ui.rulers,
     showGuides: ui.showGuides,
     lockGuides: ui.lockGuides,
+    showGrid: ui.showGrid,
+    gridSize: ui.gridSize,
     pageUnit: ui.pageUnit,
     pageDpi: ui.pageDpi,
     tileSize: ui.tileSize,

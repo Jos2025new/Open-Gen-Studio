@@ -35,6 +35,14 @@ export class SnapSession {
       for (const v of doc.guides?.x ?? []) this.xs.push({ v, ...always, source: 'guide' });
       for (const v of doc.guides?.y ?? []) this.ys.push({ v, ...always, source: 'guide' });
     }
+    if (opts.grid && opts.grid > 0) {
+      const g = opts.grid, ln = (a: number, b: number) => { const out: number[] = []; for (let v = Math.ceil(a / g) * g; v <= b && out.length < MAX_LINES; v += g) out.push(v); return out; };
+      // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
+      if (g * zoom >= 4) {
+        for (const v of ln(Math.max(0, view.x0), Math.min(doc.width, view.x1))) this.xs.push({ v, ...always, source: 'guide' });
+        for (const v of ln(Math.max(0, view.y0), Math.min(doc.height, view.y1))) this.ys.push({ v, ...always, source: 'guide' });
+      }
+    }
     if (opts.layers) {
       const seen: Array<{ b: Box; d: number }> = [];
       const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2;

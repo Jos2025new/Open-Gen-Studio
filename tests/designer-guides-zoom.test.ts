@@ -97,7 +97,7 @@ describe('ZoomPill, GuidesMenuButton, NavigatorModule guides footer & TransformM
 
       const popSel = '.popover[aria-label="Guides & rulers"]';
       const switches = [...document.body.querySelectorAll<HTMLButtonElement>(`${popSel} [role="switch"]`)];
-      expect(switches.map((s) => s.textContent)).toEqual(['Show rulers', 'Show guides', 'Lock guides', 'Snap to guides']);
+      expect(switches.map((s) => s.textContent)).toEqual(['Show rulers', 'Show guides', 'Lock guides', 'Snap to guides', 'Show grid', 'Snap to grid']);
 
       act(() => switches[0].click());
       expect(useStore.getState().ui.rulers).toBe(true);
