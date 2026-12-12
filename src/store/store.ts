@@ -95,6 +95,8 @@ export interface UiState extends PageUiPrefs {
   /** Magic wand, like the bucket: color tolerance, grow, soft edge; how it combines; what it samples. */
   wand?: { threshold: number; expand: number; smooth: number; mode: SelectCombine; sample: 'layer' | 'all' };
   rulers?: boolean; showGuides?: boolean; lockGuides?: boolean;
+  /** Page grid (Guides & rulers card): drawn when showGrid; spacing in page px. Snapping to it lives in snapByMode.grid. */
+  showGrid?: boolean; gridSize?: number;
   /** Stroke ruler (SAI 2): the guide the brush follows, and the kind the Ruler tool places next (strokeRuler.ts). */
   strokeRuler?: StrokeRuler | null;
   strokeRulerKind?: RulerKind;

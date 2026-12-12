@@ -71,7 +71,7 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
 // ------------------------------------------------------------------ cut the document
 
 /** A copy of a document: new ids for it and its layers, raster pixels copied, no Library link. */
-function copyOf(doc: DesignDoc, name: string): DesignDoc {
+export function copyOf(doc: DesignDoc, name: string): DesignDoc {
   const layers = doc.layers.map((l) => {
     const c = cloneLayer(l), keep = { ...c, name: l.name } as typeof c;
     if (l.type === 'raster') copyBuffer(l.id, c.id);

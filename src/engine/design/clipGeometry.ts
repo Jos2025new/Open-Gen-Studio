@@ -36,7 +36,7 @@ export function clipPathOf(clip: VectorShape): { d: string; rule: 'evenodd' | 'n
 
 const paths = new WeakMap<VectorShape, { p: Path2D; rule: 'evenodd' | 'nonzero' }>();
 /** Cut the canvas to the clip shape's outline (call between save() and restore()). */
-export function applyClip(ctx: CanvasRenderingContext2D, clip: VectorShape): void {
+function applyClip(ctx: CanvasRenderingContext2D, clip: VectorShape): void {
   let c = paths.get(clip);
   if (!c) { const { d, rule } = clipPathOf(clip); c = { p: new Path2D(d), rule }; paths.set(clip, c); }
   ctx.clip(c.p, c.rule);

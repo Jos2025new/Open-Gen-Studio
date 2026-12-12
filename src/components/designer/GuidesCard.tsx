@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { applyGuideSet, clearGuides, guideCount, guidesAroundPage, placeGuide, removeGuideSet, saveGuideSet, type GuideAxis } from '../../engine/design/guides';
+import { clampGrid, GRID_MAX, GRID_MIN } from '../../engine/design/snap';
 import { snapOptsFor } from '../../engine/design/snap';
 import { paintModeOf } from '../../engine/design/paintMode';
 import { hasCameraTransform } from '../../engine/design/viewCoordinates';
@@ -10,6 +11,7 @@ import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button } from '../ui/primitives';
 import { InlineChoice, InlineToggle } from './InlineControls';
 import { requestInspectorFocus } from './inspectorBus';
+import { DEFAULT_GRID } from './drawGuides';
 import { useStageViewSelector } from './stageViewBus';
 
 /** Focuses Transform & Page in the inspector and scrolls to/expands Guides & rulers (handles cold mounts too). */
@@ -25,12 +27,24 @@ function GuidesToggleList({ doc }: { doc: DesignDoc }) {
   const snap = snapOptsFor(doc, byMode);
   // Same per-mode snap setting as the Snap menu; turning guides on also turns general Snap on, since it does nothing otherwise.
   const setSnapGuides = (on: boolean) => setUi({ snapByMode: { ...byMode, [paintModeOf(doc)]: { ...snap, guides: on, ...(on ? { on: true } : {}) } } });
+  const showGrid = useStore((s) => s.ui.showGrid ?? false);
+  const gridSize = useStore((s) => s.ui.gridSize ?? DEFAULT_GRID);
+  const mode = paintModeOf(doc);
+  const patchSnap = (patch: Partial<typeof snap>) => setUi({ snapByMode: { ...byMode, [mode]: { ...snap, ...patch } } });
+  // Turning grid snapping on also turns general Snap on; the spacing in force is saved with the switch.
+  const setSnapGrid = (on: boolean) => patchSnap({ grid: on ? gridSize : 0, ...(on ? { on: true } : {}) });
+  const setGridSize = (v: number) => { const g = clampGrid(v); setUi({ gridSize: g }); if (snap.grid) patchSnap({ grid: g }); };
   return (
     <>
       <InlineToggle label="Show rulers" tip="Shift+R" checked={rulers} onChange={(v) => setUi({ rulers: v })} />
       <InlineToggle label="Show guides" checked={show} onChange={(v) => setUi({ showGuides: v })} />
       <InlineToggle label="Lock guides" tip="Edit cannot move or remove locked guides" checked={lock} onChange={(v) => setUi({ lockGuides: v })} />
       <InlineToggle label="Snap to guides" checked={snap.on && snap.guides !== false} onChange={setSnapGuides} />
+      <InlineToggle label="Show grid" checked={showGrid} onChange={(v) => setUi({ showGrid: v })} />
+      <div className="canvas-size-dims">
+        <label>Grid spacing (px)<input type="number" min={GRID_MIN} max={GRID_MAX} aria-label="Grid spacing" value={gridSize} onChange={(e) => setGridSize(+e.target.value)} /></label>
+      </div>
+      <InlineToggle label="Snap to grid" checked={snap.on && Boolean(snap.grid)} onChange={setSnapGrid} />
     </>
   );
 }

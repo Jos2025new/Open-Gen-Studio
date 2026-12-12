@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { clickExitsNodeEdit, segsBounds } from '../../engine/design/nodeEditExit';
 import type { VectorShape } from '../../engine/types';
 import { marqueeNodeSelection, moveNodePoint, moveSelectedNodes, nodePoints, nodeSegs, pageSegs, readTypes, serializeSegs, toggleNodeSelection, withSegs, writeTypes, type NodePoint, type NodeType, type Seg } from '../../engine/design/pathNodes';
 import { alignNode, focusNodes, nodePosition, pullHandle } from '../../engine/design/nodeTypes';
@@ -170,7 +171,8 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
         const top = Math.min(d.start.y, cur.y), bottom = Math.max(d.start.y, cur.y);
         const hits = marqueeNodeSelection(d.selected, nodeSegs(d.base).seg.map((seg) => { const p = scr(d.base[seg].p[d.base[seg].p.length - 1]); return [p.x, p.y] as [number, number]; }), { left, right, top, bottom }, d.mods);
         setShapeEdit(docId, { ...edit!, node: hits[0], nodes: hits });
-      } else setShapeEdit(docId, { ...edit!, node: undefined, nodes: [] });
+      } else if (clickExitsNodeEdit(false, page(e), [segsBounds(d.base)], 6 / view.zoom)) setShapeEdit(docId, null);
+      else setShapeEdit(docId, { ...edit!, node: undefined, nodes: [] });
     } else if (d?.pt?.kind === 'node' && !d.moved) {
       const n = nodeSegs(d.base).seg.indexOf(d.pt.seg);
       if (bend) { // a click on a node with handles makes it a sharp corner (one undo step; none when it is sharp already)
