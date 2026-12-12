@@ -1,4 +1,4 @@
-import { ChevronDown, Scissors, SquaresExclude, SquaresIntersect, SquaresSubtract, SquaresUnite, type LucideIcon } from '../ui/icons';
+import { BoolDivide, BoolExclude, BoolIntersect, BoolSubtract, BoolUnion, ChevronDown, type LucideIcon } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { setUi } from '../../store/store';
 import { onlyPick, useObjectSelection } from '../../engine/design/objectSelection';
@@ -8,7 +8,8 @@ import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import '../../styles/shape-builder.css';
 
-const ICONS: Partial<Record<BoolOp, LucideIcon>> = { union: SquaresUnite, subtract: SquaresSubtract, intersect: SquaresIntersect, exclude: SquaresExclude, divide: Scissors };
+const ICONS: Partial<Record<BoolOp, LucideIcon>> = { union: BoolUnion, subtract: BoolSubtract, intersect: BoolIntersect, exclude: BoolExclude, divide: BoolDivide };
+export const BOOL_ICONS = ICONS;
 
 /**
  * Combine the picked shapes: Union, Subtract, Intersect and Exclude are always in view (Figma's order), Divide and

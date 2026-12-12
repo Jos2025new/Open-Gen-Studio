@@ -241,3 +241,4 @@ export const X = makeIcon('lucide-x', LU.X, PH.X, OB.X);
 export const Zap = makeIcon('lucide-zap', LU.Zap, PH.Zap, OB.Zap);
 export const ZoomIn = makeIcon('lucide-zoom-in', LU.ZoomIn, PH.ZoomIn, OB.ZoomIn);
 export const ZoomOut = makeIcon('lucide-zoom-out', LU.ZoomOut, PH.ZoomOut, OB.ZoomOut);
+export { BoolUnion, BoolSubtract, BoolIntersect, BoolExclude, BoolDivide } from './boolean-icons';
