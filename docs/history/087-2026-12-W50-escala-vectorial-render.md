@@ -122,10 +122,17 @@ Antes = `main` (fases 1-2: 3 repeticiones; fase 3: **2 repeticiones**). Después
 - Segunda caída: durante `v3-before`, también en la fase 3 de `main`, el usuario avisó de que la instancia se congelaba y amenazaba con bloquear la máquina. Con 540 MB de RAM disponible (columna `available` de `free -m`; 260 MB `free`, de 7.661 MB) se detuvo `compare.sh`, se mataron Playwright y su Chromium y se apagó el sandbox propio. De ahí las 2 repeticiones de la fase 3 «antes».
 - Ambas veces el banco quedó interrumpido; el worktree se restauró a la rama.
 
+## Ajuste antes de fusionar: Navigator por tandas
+
+- El perfil de la ventana de soltar (fase 3, `nav3-phase3.cpuprofile`) mostró, además del guardado (`disk.ts` `send`/`fetch` ~360 ms), la vista previa del Navigator dibujada de una vez y un `drawImage` de 156 ms en la copia final de las miniaturas: un canvas de GPU aplaza todo el rasterizado a esa copia y deshacía las tandas.
+- Cambio: `thumbSlices.ts` pinta también el Navigator por tandas de ~6 ms (documento sin FX; con FX, `drawDoc` de una vez) sobre un canvas de CPU (`willReadFrequently`), que rasteriza cada tanda al dibujarla. Mismas escalas que antes (Navigator estirado a su caché, miniatura encajada).
+- Exactitud: la vista previa por tandas frente a `drawDoc` a 220 px, misma escala y mismo tipo de canvas: 0 canales con diferencia > 2, máximo 1/255 de 109.120 canales [navproof2.json]. Una primera comparación con escala distinta por eje daba diferencias grandes por desplazamiento sub-píxel en figuras de 2 px [navproof.json]; no era un error de las tandas.
+- Medido solo «después», fase 3, 3 repeticiones, sin traza [nav3b.json]: bloqueo al soltar 690 / 632 / 549 ms (mediana 632, frente a 1.636 en v3), pausa máxima al soltar 647-784 ms; los scripts del soltar ya son solo `idb.ts` (305-359 ms) y `persistDriver.ts` (54-64 ms). Bloqueo durante el arrastre 338-605 ms. Una sola ejecución: indicativo, no tabla definitiva.
+
 ## Qué queda
 
 - Al soltar en la fase 3 (10k objetos) quedan ~1,6 s de bloqueo (mediana 1.636 ms; 740-2.088 ms por repetición), repartidos entre el guardado (IndexedDB y `persistDriver.ts`, persistencia protegida: tocarlo exige autorización explícita, contratos conservados, pruebas y revisión independiente) y, en la repetición de la mediana, el despacho de React y `release` de `pointerGesture.ts` (las vistas previas que esperan al soltar), que no son persistencia.
-- El Navigator se redibuja entero al soltar; no se midió su parte.
+- Tras el ajuste del Navigator, el bloqueo que queda al soltar es el guardado (persistencia protegida).
 - La prueba de píxeles no recorre la ruta sub-píxel del stage (escala 0,5, fase 0); la diferencia de hasta 5/255 queda atribuida a antialiasing por la auditoría, no demostrada.
 - Todo medido en la compilación de desarrollo de Vite/React (infla el coste de React) y en una sola máquina.
 - El banco arrastra con el ajuste (snap) activo: `setUi({ snap: … })` no lo apaga; para apagarlo habría que fijar `snapByMode.design.on = false`. No cambia la comparación.

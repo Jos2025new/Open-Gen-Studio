@@ -12,7 +12,6 @@ import {
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { guideCount } from '../../engine/design/guides';
-import { drawDoc } from '../../engine/design/render';
 import { ensureBuffers, paintingLive, rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { MAX_ZOOM, hasCameraTransform, normalizeAngle, screenToDocument, unprojectViewportDelta, type ViewCamera } from '../../engine/design/viewCoordinates';
 import { setUi, useStore } from '../../store/store';
@@ -21,6 +20,7 @@ import { focusGuidesInPanel } from './GuidesCard';
 import { InlineSlider } from './InlineControls';
 import { dispatchStageCommand, useStageView } from './stageViewBus';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
+import { paintDocPreview, type SlicedPaint } from './thumbSlices';
 
 const NAV_W = 220;
 const NAV_H = 120;
@@ -53,6 +53,7 @@ export function navigatorPointToDoc(cx: number, cy: number, docW: number, docH: 
 
 export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewRef = useRef<SlicedPaint | null>(null);
   const docCacheRef = useRef<HTMLCanvasElement | null>(null);
   const compositeRef = useRef<() => void>(() => undefined);
   const renderCacheRef = useRef<() => void>(() => undefined);
@@ -76,6 +77,7 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
 
   useEffect(() => () => {
     cancelRedraw(docCacheRef);
+    previewRef.current?.cancel();
     if (cacheTimerRef.current) {
       clearTimeout(cacheTimerRef.current);
       cacheTimerRef.current = null;
@@ -101,14 +103,9 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
         cache.width = cw;
         cache.height = ch;
       }
-      const ctx = cache.getContext('2d');
-      if (!ctx) return;
-      ctx.clearRect(0, 0, cw, ch);
-      ctx.save();
-      ctx.scale(cw / doc.width, ch / doc.height);
-      drawDoc(ctx, doc, {});
-      ctx.restore();
-      lastCacheAtRef.current = Date.now();
+      // A large scene paints in slices and swaps in when complete (thumbSlices.ts).
+      previewRef.current?.cancel();
+      previewRef.current = paintDocPreview(cache, doc, () => { lastCacheAtRef.current = Date.now(); compositeRef.current(); });
     };
     renderCacheRef.current = renderCache;
     if (paintingLive()) {

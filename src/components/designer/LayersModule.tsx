@@ -53,7 +53,7 @@ import { LayerUnreadable } from './LayerUnreadable';
 import { FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
 import { RasterLimitControls } from './RasterLimitControls';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
-import { paintThumb, type ThumbPaint } from './thumbSlices';
+import { paintThumb, type SlicedPaint } from './thumbSlices';
 
 const BLENDS: Layer['blend'][] = BLEND_MODES;
 
@@ -61,7 +61,7 @@ function LayerThumb({ doc, layer }: { doc: DesignDoc; layer: Layer }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const version = useSyncExternalStore(subscribeRaster, rasterVersion);
   useEffect(() => { void ensureBuffers([layer]); }, [layer]);
-  const painting = useRef<ThumbPaint | null>(null);
+  const painting = useRef<SlicedPaint | null>(null);
   useEffect(() => () => { cancelRedraw(ref); painting.current?.cancel(); }, []);
   // During a drag the thumbnail waits for the release (pointerGesture.ts); a large layer then paints in slices.
   useEffect(() => redrawWhenReleased(ref, () => {

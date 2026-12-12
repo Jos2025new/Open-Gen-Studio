@@ -140,7 +140,15 @@ test('vector scale: first paint and one-object drag per phase, pixel-exact again
       let diff = 0, max = 0; const where: number[][] = [];
       for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i] - b[i]); if (v > 2) { diff++; if (where.length < 6) { const p = i >> 2; where.push([p % kept.width, Math.floor(p / kept.width), v]); } } max = Math.max(max, v); }
       const st = R.retainedStats(), plan = st.lastPlan as any;
-      return { channelsOver2: diff, max, lastPlan: plan?.kind, region: plan?.rect, where };
+      // The sliced Navigator preview (thumbSlices.ts) equals drawDoc at the same size.
+      const T = await import('/src/components/designer/thumbSlices.ts' as string);
+      const nav = document.createElement('canvas'); nav.width = 220; nav.height = Math.round(220 * d.height / d.width);
+      await new Promise<void>((res) => T.paintDocPreview(nav, d, res));
+      const ref = document.createElement('canvas'); ref.width = nav.width; ref.height = nav.height;
+      const rc = ref.getContext('2d', { willReadFrequently: true })!; rc.scale(ref.width / d.width, ref.height / d.height); R.drawDoc(rc, d, {});
+      const na = nav.getContext('2d')!.getImageData(0, 0, nav.width, nav.height).data, ra = rc.getImageData(0, 0, ref.width, ref.height).data;
+      let navOver2 = 0, navMax = 0; for (let i = 0; i < na.length; i++) { const v = Math.abs(na[i] - ra[i]); if (v > 2) navOver2++; navMax = Math.max(navMax, v); }
+      return { channelsOver2: diff, max, lastPlan: plan?.kind, region: plan?.rect, where, navOver2, navMax, navChannels: na.length };
     });
     await page.screenshot({ path: `${dir}/${label}-phase${phase}.png` });
     cases.push({ phase, objects, nodes: objects * nodes, ...fixture, zoom: +z.toFixed(3), reps, proof });
