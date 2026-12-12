@@ -124,7 +124,8 @@ it('side toolbox, one popup at a time: another popup closes the tool\'s; a famil
   expect(sources).toMatch(/useSidePopup\('designs', pop\.close\)/);
   expect(readFileSync('src/components/designer/ToolDock.tsx', 'utf8')).toMatch(/const designer = vertical \|\| inDesigner;\s*useSidePopup\('tools', [^\n]*, designer\);/);
   expect(sources).toMatch(/useSidePopup\('corner', \(\) => useCorner\.setState\(\(s\) => \(s\.view === 'create' \? \{ open: false \} : s\)\)\)/);
-  expect(sources).toMatch(/if \(space === 'designer' && v === 'create'\) announceSidePopup\('corner'\)/);
+  // NodeSide dispatches the same event inline (no import from designer/ToolDock): equivalent to announceSidePopup('corner').
+  expect(sources).toMatch(/if \(space === 'designer' && v === 'create'\) (announceSidePopup\('corner'\)|window\.dispatchEvent\(new CustomEvent\('ogs:side-popup', \{ detail: 'corner' \}\)\))/);
 });
 
 it('top bar: Document menu and undo/redo beside the title, Export in Document, panel toggle & workspace settings on the rail', () => {
