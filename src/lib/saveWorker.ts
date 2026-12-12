@@ -77,6 +77,9 @@ export function askSaveWorker(msg: Ask): Promise<SaveReply | null> {
   });
 }
 
+/** The worker is working on something (a write or a body). */
+export const saveWorkerBusy = (): boolean => waiting.size > 0;
+
 /** Session texts written here, or removed: the worker's copies are stale and are let go (they can be tens of MB). */
 export function forgetHeld(ids: string[]): void {
   const gone = ids.filter((id) => heldTexts.delete(id));

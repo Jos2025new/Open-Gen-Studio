@@ -127,6 +127,32 @@ describe('save worker', () => {
     expect(read.ses_b).toEqual({ id: 'ses_b' });
   });
 
+  it('a large write still in the worker when the page hides is redone here at once', async () => {
+    fake.delay = 50;
+    const db = await page();
+    const saving = db.set('ogs-app', value({ ses_a: bigSession('in-flight') }));
+    await new Promise((r) => setTimeout(r, 5));
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    const t0 = Date.now();
+    (await import('../src/lib/idb')).pageLeaving();
+    await saving;
+    // Done here, not by the worker 50 ms later (which a closing page would not live to see).
+    expect(Date.now() - t0).toBeLessThan(40);
+    expect(JSON.stringify((await reread()).ses_a)).toBe(bigSession('in-flight'));
+  });
+
+  it('an older save skipped by the commit written at hide is not sent to the disk after it', async () => {
+    diskUp = true;
+    fake.delay = 50;
+    const db = await page();
+    const older = db.set('ogs-app', value({ ses_a: bigSession('older') }));
+    await new Promise((r) => setTimeout(r, 5));
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    const newer = db.set('ogs-app', value({ ses_a: bigSession('newer') }));
+    await Promise.all([older, newer]);
+    expect(commits.map((c) => JSON.parse(c).sessions.ses_a?.includes('"tag":"newer"'))).toEqual([true]);
+  });
+
   it('a session text written here afterwards is let go by the worker', async () => {
     const db = await page();
     await db.set('ogs-app', value({ ses_a: bigSession('held') }));

@@ -3,7 +3,7 @@ import { assembleText, splitText, type V2Parts } from '../store/formatV2';
 import { disk, diskAvailable, type DiskWriteResult, type KeepVersion } from './disk';
 import { guard, setProblem, sha256Hex, type Pending } from './saveGuard';
 import { holdsWriterLock } from './writerLock';
-import { askSaveWorker, forgetHeld, resetSaveWorker, SYNC_LIMIT } from './saveWorker';
+import { askSaveWorker, forgetHeld, resetSaveWorker, saveWorkerBusy, SYNC_LIMIT } from './saveWorker';
 import { forgetAssetUrl, loadAssetUrl as loadObjectUrl, replaceAssetUrl } from './assetUrls';
 import { clearCatalogCache } from './cacheDb';
 import type { StateJson } from '../store/persistJson';
@@ -79,10 +79,21 @@ function txV2(apply: (store: IDBObjectStore) => void): Promise<void> {
 let v2Chain: Promise<unknown> = Promise.resolve();
 // Bumped by a commit written at once while the page is leaving: queued older writes are then skipped (it holds them).
 let v2Epoch = 0;
+// That commit: a skipped write waits for it and fails with it (its content is only safe once that one is written).
+let supersedingWrite: Promise<void> = Promise.resolve();
 let hiding = false;
+/**
+ * The page is hiding or closing, and the browser may end it with its worker: a write still in the worker is taken
+ * back (the worker is ended, which aborts it or it was done) and redone here at once, as its queue entry does on null.
+ * Registered before persistDriver's own pagehide listener (this module loads first), so its final commit comes after.
+ */
+export function pageLeaving(): void {
+  if (saveWorkerBusy()) resetSaveWorker(false);
+}
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => { hiding = true; });
+  window.addEventListener('pagehide', () => { hiding = true; pageLeaving(); });
   window.addEventListener('pageshow', () => { hiding = false; });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pageLeaving(); });
 }
 /** Hidden or closing: the browser may end the page, and its worker, at any moment. Writes are done here then. */
 const leaving = () => hiding || (typeof document !== 'undefined' && document.visibilityState === 'hidden');
@@ -103,28 +114,32 @@ function writeHere(puts: Array<[string, unknown]>, dels: string[], hold: Array<[
  * `full`: a commit with its pending record, which holds everything older writes would have written (commitV2 diffs
  * against the last COMPLETED commit). While the page is leaving it is written here at once, ahead of the queue; the
  * worker is ended (an older write there is aborted or already done) and the older queued writes are skipped.
+ * Resolves true when this write was done, false when a later commit holds it (and was written).
  */
-function writeV2(puts: Array<[string, unknown]>, dels: string[] = [], hold: Array<[string, string]> = [], drop: string[] = [], full = false): Promise<void> {
+function writeV2(puts: Array<[string, unknown]>, dels: string[] = [], hold: Array<[string, string]> = [], drop: string[] = [], full = false): Promise<boolean> {
   if (full && leaving()) {
     v2Epoch++;
     resetSaveWorker(false);
     const now = writeHere(puts, dels, hold, drop);
+    supersedingWrite = now;
     v2Chain = now.catch(() => undefined);
-    return now;
+    return now.then(() => true);
   }
   const epoch = v2Epoch;
+  const skipped = async () => { await supersedingWrite; return false; };
   const run = v2Chain.then(async () => {
-    if (epoch !== v2Epoch) return;
+    if (epoch !== v2Epoch) return skipped();
     let size = 0;
     for (const [, value] of puts) if (typeof value === 'string') size += value.length;
     if (size > SYNC_LIMIT && !leaving()) {
       const reply = await askSaveWorker({ kind: 'v2', puts, dels, hold, drop });
-      if (reply?.ok) return;
+      if (reply?.ok) return true;
       // It cannot write there (no IndexedDB in workers, an open or quota error): here, and from now on.
       if (reply?.error) resetSaveWorker(true);
-      if (epoch !== v2Epoch) return;
+      if (epoch !== v2Epoch) return skipped();
     }
     await writeHere(puts, dels, hold, drop);
+    return true;
   });
   v2Chain = run.catch(() => undefined);
   return run;
@@ -136,7 +151,7 @@ const writePending = (p: Pending | undefined) => (p ? writeV2([['pending', p]]) 
  * Publishes a format-2 state atomically: changed and removed sessions, globals and manifest in one transaction.
  * `pend` (the unsent-work record) goes in the SAME transaction: a copy on disk-less storage is never without its record.
  */
-async function commitV2(p: V2Parts, pend?: Pending | null): Promise<void> {
+async function commitV2(p: V2Parts, pend?: Pending | null): Promise<boolean> {
   const changed: Array<[string, string]> = [];
   for (const [id, text] of p.sessions) if (committed.get(id) !== text) changed.push([`session:${id}`, text]);
   const removed = [...committed.keys()].filter((id) => !p.sessions.has(id)).map((id) => `session:${id}`);
@@ -146,9 +161,11 @@ async function commitV2(p: V2Parts, pend?: Pending | null): Promise<void> {
   if (pend) puts.push(['pending', pend]);
   else if (pend === null) dels.push('pending');
   const hold = changed.map(([key]): [string, string] => [key.slice('session:'.length), key]);
-  await writeV2(puts, dels, hold, removed.map((key) => key.slice('session:'.length)), !!pend);
+  // Skipped (a later commit written at page hide holds it): `committed` already describes that later one.
+  if (!(await writeV2(puts, dels, hold, removed.map((key) => key.slice('session:'.length)), !!pend))) return false;
   committed.clear();
   for (const [id, text] of p.sessions) committed.set(id, text);
+  return true;
 }
 
 /** The disk confirmed (`ok`) or has no server (`browser-only`) revision `rev`, saved at `at`: pending and acked move on. */
@@ -231,6 +248,8 @@ async function hold(key: string, local: string): Promise<void> {
 
 // Disk sends of the state, one at a time: each computes its diff and settles its ack before the next one starts.
 let sendChain: Promise<void> = Promise.resolve();
+// The outcome of the latest disk send, reported for a save that a later commit held (see commitV2).
+let lastSend: DiskWriteResult = 'browser-only';
 // Sessions sent (or removed) in failed commits whose server outcome is uncertain until the next 204.
 const unconfirmedSessions = new Map<string, string>();
 
@@ -356,10 +375,11 @@ export const stateDb = {
     // The disk state the unsent work was built on: the oldest one still unsent, else what the disk holds now.
     const pend: Pending = { rev, baseAt: guard.pending?.baseAt ?? guard.diskAt };
     guard.pending = pend;
-    await commitV2(parts, pend);
+    // Held by a later commit written at page hide: that one goes to the disk, not this older state after it.
+    if (!(await commitV2(parts, pend))) return lastSend;
     // The disk send waits its turn; what to send is decided THEN, against what the disk confirmed by that time (an
     // earlier send may have been acked meanwhile: going back to an older text must still be sent).
-    const turn = sendChain.then(() => sendCommit(key, rev, at, parts, opts.keep === true));
+    const turn = sendChain.then(() => sendCommit(key, rev, at, parts, opts.keep === true)).then((r) => (lastSend = r));
     sendChain = turn.then(() => undefined, () => undefined);
     return turn;
   },
