@@ -63,11 +63,6 @@ const report = (what: string) => (err: unknown) => {
 /** A response from the server that says no is a real failure, whether or not the page is unloading. */
 const reportHttp = (what: string, res: Response) => console.warn(`Disk copy: could not ${what}`, `HTTP ${res.status}`);
 
-// State writes are serialized and coalesced: only the newest pending value is sent, never out of order.
-let stateChain: Promise<void> = Promise.resolve();
-let commitChain: Promise<void> = Promise.resolve();
-let latestState: string | StateBody | null = null;
-let receipts: Array<(result: DiskWriteResult) => void> = [];
 // The disk state this tab works from (its savedAt): each write says so, and the server refuses it when another tab
 // saved in between, instead of letting an older copy overwrite newer work.
 let baseAt = 0;
@@ -79,6 +74,15 @@ let unconfirmedCommits: string[] = [];
 // The last commit whose outcome is unknown, by its parts: the same head, keep and session texts is the same commit.
 type Attempt = { head: string; keep: string; list: SessionText[]; commitId: string };
 let lastAttempt: (Attempt & { savedAt: number }) | null = null;
+/** A commit sent without an answer (HTTP error or network abort): the next one names it as retried, and may reuse its id. */
+function markSentUnsure(attempt: Attempt, savedAt: number): void {
+  if (!unconfirmedCommits.includes(attempt.commitId)) {
+    unconfirmedCommits.push(attempt.commitId);
+    if (unconfirmedCommits.length > 64) unconfirmedCommits.shift();
+  }
+  lastAttempt = { savedAt, head: attempt.head, keep: attempt.keep, list: attempt.list, commitId: attempt.commitId };
+  deltaClient.markUnconfirmed();
+}
 const sameList = (a: SessionText[], b: SessionText[]) => a.length === b.length && a.every(([id, text], i) => b[i][0] === id && b[i][1] === text);
 const newCommitId = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID()
@@ -110,8 +114,6 @@ async function refusal(res: Response): Promise<'conflict' | 'rejected'> {
 }
 const savedAtOf = (v: string | null) => Number(/^\{"savedAt":(\d+)/.exec(v ?? '')?.[1] ?? 0);
 /** `{"savedAt":N,…}` → `{"savedAt":N,"baseAt":B,…}` (any baseAt already there is replaced). */
-/** A stamped state sent as a Blob: `open` replaces its opening `{` (see persistJson.ts). */
-export interface StateBody { savedAt: number; blob(open: string): Blob }
 const withBase = (v: string, base: number) => v.replace(/^\{"savedAt":(\d+),("baseAt":\d+,)?/, `{"savedAt":$1,"baseAt":${base},`);
 
 export const disk = {
@@ -170,9 +172,10 @@ export const disk = {
    * and changed sessions. A stale baseAt is refused (409) and stops further disk writes; a network abort leaves
    * `deltaClient` unacked so the next send resends idempotently.
    */
-  setCommit(c: { savedAt: number; version: number; globals: string; globalsObj?: Record<string, unknown>; order: string[]; changed: Array<[string, string]>; all?: Array<[string, string]>; keep?: KeepVersion }): Promise<DiskWriteResult> {
-    if (!holdsWriterLock()) return Promise.resolve('browser-only');
-    if (stale) return Promise.resolve('conflict');
+  async setCommit(c: { savedAt: number; version: number; globals: string; globalsObj?: Record<string, unknown>; order: string[]; changed: Array<[string, string]>; all?: Array<[string, string]>; keep?: KeepVersion }): Promise<DiskWriteResult> {
+    // One at a time: its only caller (idb.ts sendCommit) waits for each result before the next.
+    if (!holdsWriterLock()) return 'browser-only';
+    if (stale) return 'conflict';
     const build = async (list: SessionText[], full = false): Promise<(Attempt & { body: string | Blob }) | null> => {
       if (full) deltaClient = createDeltaClient();
       const parsed = c.globalsObj ?? (JSON.parse(c.globals) as Record<string, unknown>);
@@ -193,94 +196,68 @@ export const disk = {
     const send = (built: { body: string | Blob }) => fetch('/x/store/v2/commit', {
       method: 'PUT', body: built.body, keepalive: bytesBelow(built.body, 60_000), headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
     });
-    const receipt = new Promise<DiskWriteResult>((resolve) => { commitChain = commitChain.then(async () => {
-      let result: DiskWriteResult = 'fail';
-      let attempt: Attempt | null = null;
-      try {
-        if (stale) result = 'conflict';
-        else if (!(await diskAvailable())) result = unavailable ? 'fail' : 'browser-only';
-        // Asked again at send time: the lock may have been handed over while this commit waited in the chain.
-        else if (!holdsWriterLock()) result = 'browser-only';
-        else {
-          let built = await build(c.changed);
-          let res = built && await send(attempt = built);
-          // The disk has no copy of an unchanged session yet (the state is still format 1): one retry with every session and full delta.
-          if (res?.status === 400 && c.all) {
-            const reason = await res.clone().text();
-            if (reason.startsWith('missing session') || reason.includes('delta.full') || reason.includes('missing order anchor')) {
-              built = await build(c.all, true);
-              res = built && await send(attempt = built);
-            }
-          }
-          if (!res || !attempt) result = stale ? 'conflict' : 'browser-only';
-          else if (res.status === 409) {
-            result = await refusal(res);
-            if (result === 'conflict') { stale = true; onStale?.(); }
-          } else if (res.ok) {
-            baseAt = c.savedAt;
-            deltaClient.ack();
-            clearUnconfirmed();
-            result = 'ok';
-          } else if (res.status !== 400) {
-            reportHttp('save state', res);
-            if (!unconfirmedCommits.includes(attempt.commitId)) {
-              unconfirmedCommits.push(attempt.commitId);
-              if (unconfirmedCommits.length > 64) unconfirmedCommits.shift();
-            }
-            lastAttempt = { savedAt: c.savedAt, head: attempt.head, keep: attempt.keep, list: attempt.list, commitId: attempt.commitId };
-            deltaClient.markUnconfirmed();
-          }
+    let attempt: Attempt | null = null;
+    try {
+      if (!(await diskAvailable())) return unavailable ? 'fail' : 'browser-only';
+      // Asked again after waiting: the lock may have been handed over meanwhile.
+      if (!holdsWriterLock()) return 'browser-only';
+      let built = await build(c.changed);
+      let res = built && await send(attempt = built);
+      // The disk has no copy of an unchanged session yet (the state is still format 1): one retry with every session and full delta.
+      if (res?.status === 400 && c.all) {
+        const reason = await res.clone().text();
+        if (reason.startsWith('missing session') || reason.includes('delta.full') || reason.includes('missing order anchor')) {
+          built = await build(c.all, true);
+          res = built && await send(attempt = built);
         }
-      } catch (err) {
-        if (attempt) {
-          if (!unconfirmedCommits.includes(attempt.commitId)) {
-            unconfirmedCommits.push(attempt.commitId);
-            if (unconfirmedCommits.length > 64) unconfirmedCommits.shift();
-          }
-          lastAttempt = { savedAt: c.savedAt, head: attempt.head, keep: attempt.keep, list: attempt.list, commitId: attempt.commitId };
-          deltaClient.markUnconfirmed();
-        }
-        report('save state')(err);
       }
-      resolve(result);
-    }); });
-    return receipt;
+      if (!res || !attempt) return stale ? 'conflict' : 'browser-only';
+      if (res.status === 409) {
+        const result = await refusal(res);
+        if (result === 'conflict') { stale = true; onStale?.(); }
+        return result;
+      }
+      if (res.ok) {
+        baseAt = c.savedAt;
+        deltaClient.ack();
+        clearUnconfirmed();
+        return 'ok';
+      }
+      if (res.status !== 400) {
+        reportHttp('save state', res);
+        markSentUnsure(attempt, c.savedAt);
+      }
+    } catch (err) {
+      if (attempt) markSentUnsure(attempt, c.savedAt);
+      report('save state')(err);
+    }
+    return 'fail';
   },
 
-  setState(value: string | StateBody): Promise<DiskWriteResult> {
-    if (!holdsWriterLock()) return Promise.resolve('browser-only');
-    if (stale) return Promise.resolve('conflict');
-    latestState = value;
-    const receipt = new Promise<DiskWriteResult>((resolve) => receipts.push(resolve));
-    stateChain = stateChain.then(async () => {
-      if (latestState == null) return;
-      const next = latestState, waiters = receipts;
-      latestState = null;
-      receipts = [];
-      let result: DiskWriteResult = 'fail';
-      try {
-        if (stale) result = 'conflict';
-        else if (!(await diskAvailable())) result = unavailable ? 'fail' : 'browser-only';
-        else if (!holdsWriterLock()) result = 'browser-only';
-        else {
-          const [body, at] = typeof next === 'string'
-            ? [savedAtOf(next) ? withBase(next, baseAt) : next, savedAtOf(next)]
-            : [next.blob(`{"savedAt":${next.savedAt},"baseAt":${baseAt},`), next.savedAt];
-          const res = await fetch('/x/store/state', { method: 'PUT', body, keepalive: bytesBelow(body, 60_000), headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE } });
-          if (res.status === 409) {
-            result = await refusal(res);
-            if (result === 'conflict') { stale = true; onStale?.(); }
-          } else if (res.ok) {
-            baseAt = at;
-            clearUnconfirmed();
-            if (typeof next === 'string') seedDeltaFromText(next);
-            result = 'ok';
-          } else reportHttp('save state', res);
-        }
-      } catch (err) { report('save state')(err); }
-      waiters.forEach((resolve) => resolve(result));
-    });
-    return receipt;
+  /** A whole state for a disk that has none (load time, once): stamped with this tab's base. */
+  async setState(value: string): Promise<DiskWriteResult> {
+    if (!holdsWriterLock()) return 'browser-only';
+    if (stale) return 'conflict';
+    try {
+      if (!(await diskAvailable())) return unavailable ? 'fail' : 'browser-only';
+      if (!holdsWriterLock()) return 'browser-only';
+      const at = savedAtOf(value);
+      const body = at ? withBase(value, baseAt) : value;
+      const res = await fetch('/x/store/state', { method: 'PUT', body, keepalive: bytesBelow(body, 60_000), headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE } });
+      if (res.status === 409) {
+        const result = await refusal(res);
+        if (result === 'conflict') { stale = true; onStale?.(); }
+        return result;
+      }
+      if (res.ok) {
+        baseAt = at;
+        clearUnconfirmed();
+        seedDeltaFromText(value);
+        return 'ok';
+      }
+      reportHttp('save state', res);
+    } catch (err) { report('save state')(err); }
+    return 'fail';
   },
 
   async getBlob(key: string): Promise<Blob | undefined> {

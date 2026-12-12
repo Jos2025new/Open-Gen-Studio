@@ -5,14 +5,14 @@ export default [
   ...spaceContracts,
   {
     id: 'persist-json-exact',
-    what: '2026-10-09: el guardado del estado reutiliza el texto de las sesiones que no cambiaron (las sesiones se reemplazan, nunca se mutan) y produce el mismo JSON byte a byte; cada 30 s una pasada completa detecta y corrige una sesión mutada en el sitio. 2026-10-12: el disco recibe esos mismos bytes como un Blob de partes por sesión (un texto de 12 MB en fetch bloqueaba ~0,9 s), con su baseAt; IndexedDB guarda Blob bajo una clave nueva sin modificar el texto legado; el indicador confirma la versión y los píxeles solo tras los acuses. 2026-12-12: el commit de formato 2 con sesiones grandes (más de 200k caracteres) se escapa y codifica en un worker y viaja como Blob, con los mismos bytes y la misma identidad de reintento (commitId/retryOf); un fallo del worker lo construye en el hilo principal. Las escrituras de formato 2 van en una cola en orden de llamada; las grandes las hace ese worker en la misma base (un fallo o cuelgue se rehace aquí, un error de IndexedDB es error) y el texto de las partes sin cambios se reutiliza por identidad (jsonCache), igual byte a byte; la pasada de 30 s lo verifica.',
+    what: '2026-10-09: el guardado del estado reutiliza el texto de las sesiones que no cambiaron (las sesiones se reemplazan, nunca se mutan) y produce el mismo JSON byte a byte; cada 30 s una pasada completa detecta y corrige una sesión mutada en el sitio. 2026-10-12: el disco recibe esos mismos bytes como un Blob de partes por sesión (un texto de 12 MB en fetch bloqueaba ~0,9 s), con su baseAt; IndexedDB guarda Blob bajo una clave nueva sin modificar el texto legado; el indicador confirma la versión y los píxeles solo tras los acuses. 2026-12-12: el commit de formato 2 con sesiones grandes (más de 200k caracteres) se escapa y codifica en un worker y viaja como Blob, con los mismos bytes y la misma identidad de reintento (commitId/retryOf); un fallo del worker lo construye en el hilo principal. 2026-12-12 (KISS): sin la ruta Blob del estado entero ni la caché de sesiones de persistJson (jsonCache es la única); la parte global solo se serializa entera cuando se pide text(); al ocultarse la página se fuerza la pasada completa. Las escrituras de formato 2 van en una cola en orden de llamada; las grandes las hace ese worker en la misma base (un fallo o cuelgue se rehace aquí, un error de IndexedDB es error) y el texto de las partes sin cambios se reutiliza por identidad (jsonCache), igual byte a byte; la pasada de 30 s lo verifica.',
     sides: [
       ['src/store/persistDriver.ts', 'stateDb.set(next.name, persistState(next.value))'],
       ['src/store/persistJson.ts', 'export function persistState('],
       ['src/lib/idb.ts', 'async function readLegacy(key: string)'],
       ['src/store/saveStatus.ts', 'export function confirmStateSave('],
       ['src/components/shell/SaveIndicator.tsx', 'export function SaveIndicator('],
-      ['src/lib/disk.ts', 'next.blob(`{"savedAt":${next.savedAt},"baseAt":${baseAt},`)'],
+      ['src/lib/disk.ts', 'async setCommit(c: {'],
       ['src/lib/commitBody.ts', 'export async function buildCommitBody('],
       ['src/lib/saveWorker.ts', 'export function askSaveWorker('],
       ['src/lib/saveWorkerCore.ts', 'export function createSaveHandler('],

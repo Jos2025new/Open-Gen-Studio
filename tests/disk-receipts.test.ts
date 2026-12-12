@@ -86,7 +86,7 @@ describe('disk write receipts', () => {
     expect(await disk.setBlob('raster:layer-a', new Blob(['pixels']))).toBe('fail');
   });
 
-  it('coalesces pending writes, resolves every receipt, and advances baseAt in order', async () => {
+  it('advances baseAt with each write in order', async () => {
     const writes: string[] = [];
     const disk = await loadDisk(async (_url, init) => {
       if (String(_url).endsWith('/ping')) return ok();
@@ -96,12 +96,8 @@ describe('disk write receipts', () => {
     });
     await disk.getState();
 
-    const first = disk.setState(state(20, 'superseded'));
-    const second = disk.setState(state(30, 'latest queued'));
-    expect(await Promise.all([first, second])).toEqual(['ok', 'ok']);
-    expect(writes).toHaveLength(1);
+    expect(await disk.setState(state(30, 'first'))).toBe('ok');
     expect(writes[0]).toContain('"savedAt":30,"baseAt":10');
-
     expect(await disk.setState(state(40, 'next'))).toBe('ok');
     expect(writes).toHaveLength(2);
     expect(writes[1]).toContain('"savedAt":40,"baseAt":30');

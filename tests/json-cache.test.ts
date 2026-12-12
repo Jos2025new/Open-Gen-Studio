@@ -71,7 +71,7 @@ describe('cachedJson', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const fresh = { state: { sessions: { s: session() } }, version: 1 };
     expect(persistJson(fresh, 502 * FULL_EVERY_MS)).toBe(JSON.stringify(fresh));
-    expect(err.mock.calls.some(([m]) => String(m).includes('changed in place; kept texts dropped'))).toBe(true);
+    expect(err.mock.calls.some(([m]) => String(m).includes('changed in place'))).toBe(true);
     err.mockRestore();
     const after = { state: { sessions: { s: session() } }, version: 1 };
     expect(persistJson(after, 502 * FULL_EVERY_MS + 1)).toBe(JSON.stringify(after));
