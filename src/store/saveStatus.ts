@@ -34,7 +34,8 @@ export function confirmStateSave(version: number, browserOnly: boolean): void {
   const s = saveStatus.getState();
   // A successful older write cannot hide a failure of a newer one (nor a tab conflict).
   if (version >= s.version && !s.conflict) saveStatus.setState({ error: null, reason: null, rejected: null });
-  saveStatus.setState({ confirmed: Math.max(s.confirmed, version), browserOnly });
+  // An older version reporting late (a save skipped by the commit written at page hide) does not reword a newer one's.
+  saveStatus.setState({ confirmed: Math.max(s.confirmed, version), browserOnly: version >= s.confirmed ? browserOnly : s.browserOnly });
   refresh();
 }
 export function failSave(message: string, conflict = false, version?: number, detail?: Pick<SaveStatus, 'reason' | 'rejected'>): void {

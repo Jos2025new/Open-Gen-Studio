@@ -45,12 +45,6 @@ export function diskAvailable(): Promise<boolean> {
   return available;
 }
 
-/**
- * True from `pagehide` on: a reload or close aborts the requests still in flight (the browser rejects them with
- * "Failed to fetch"). Nothing is lost then: the browser copy is written first, and an aborted commit stays unconfirmed
- * and is sent again, with its `retryOf`, by the next load. Only that abort goes unreported; a real failure still warns.
- */
-
 /** Bytes on the wire below `limit` (the keepalive limit counts bytes, not characters); encodes only short texts. */
 export function bytesBelow(body: string | Blob, limit: number): boolean {
   if (typeof body !== 'string') return body.size < limit;
@@ -58,6 +52,11 @@ export function bytesBelow(body: string | Blob, limit: number): boolean {
   return new TextEncoder().encode(body).length < limit;
 }
 /** Only a request the network aborted (fetch's TypeError) is quiet while the page unloads; anything else always warns. */
+/**
+ * After `pagehide` a reload or close aborts the requests still in flight (the browser rejects them with "Failed to
+ * fetch"). Nothing is lost then: the browser copy is written first, and an aborted commit stays unconfirmed and is
+ * sent again, with its `retryOf`, by the next load. Only that abort goes unreported; a real failure still warns.
+ */
 const report = (what: string) => (err: unknown) => {
   if (pageUnloading() && err instanceof TypeError) return;
   console.warn(`Disk copy: could not ${what}`, err);

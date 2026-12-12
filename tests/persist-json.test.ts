@@ -45,6 +45,16 @@ describe('persistJson', () => {
     // The save made then is a full pass with the fresh text.
     expect(persistState(v, 200 * FULL_EVERY_MS + 4).v2!.sessions.get('h')).toBe(JSON.stringify(s));
   });
+  it('the page hiding with a save waiting makes that save the full pass', () => {
+    const s = session('w', 20), v = { state: { sessions: { w: s } }, version: 1 };
+    persistJson(v, 400 * FULL_EVERY_MS);
+    persistJson(v, 400 * FULL_EVERY_MS + 1);
+    (s.docs[0].layers as unknown[]).push({ added: true });
+    expect(fullPassOnHide()).toBe(false);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(persistState(v, 400 * FULL_EVERY_MS + 2).v2!.sessions.get('w')).toBe(JSON.stringify(s));
+    err.mockRestore();
+  });
   it('a save made for the browser copy does not serialize the whole state, only what text() is asked for', () => {
     const library = { items: Array.from({ length: 20 }, (_, i) => ({ i })) };
     const v = { state: { library, sessions: { a: session('a', 2) } }, version: 1 };

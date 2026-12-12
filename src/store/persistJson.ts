@@ -23,7 +23,7 @@ let keptSinceFull = false;
  * now, when no one sees the cost. True when a kept text was stale: that state must be saved again before the page goes.
  */
 export function fullPassOnHide(last?: { state?: unknown }): boolean {
-  lastFull = Number.NEGATIVE_INFINITY;
+  if (!last) { lastFull = Number.NEGATIVE_INFINITY; return false; } // a save is waiting: that one is the full pass
   const sessions = (last?.state as Record<string, unknown> | undefined)?.sessions;
   if (!keptSinceFull || !sessions || typeof sessions !== 'object') return false;
   keptSinceFull = false;
@@ -31,6 +31,7 @@ export function fullPassOnHide(last?: { state?: unknown }): boolean {
   if (!stale.length) return false;
   console.error(`Saved state: session ${stale[0][0]} changed in place; its fresh text is saved and kept texts are dropped`);
   resetJsonCache();
+  lastFull = Number.NEGATIVE_INFINITY; // the save made again is a full pass
   return true;
 }
 
