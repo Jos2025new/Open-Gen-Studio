@@ -20,19 +20,19 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 535 | 447 |
-| [store.ts](../src/store/store.ts) | 371 | 470 |
+| [types.ts](../src/engine/types.ts) | 537 | 448 |
+| [store.ts](../src/store/store.ts) | 372 | 471 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 183 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 134 | 0 |
-| [actions.ts](../src/engine/design/actions.ts) | 107 | 100 |
+| [actions.ts](../src/engine/design/actions.ts) | 108 | 101 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 82 | 8 |
 | [id.ts](../src/lib/id.ts) | 73 | 0 |
-| [doc.ts](../src/engine/design/doc.ts) | 71 | 117 |
+| [doc.ts](../src/engine/design/doc.ts) | 71 | 118 |
 | [media.ts](../src/lib/media.ts) | 65 | 90 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
+| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 58 | 33 |
 | [raster.ts](../src/engine/design/raster.ts) | 57 | 48 |
-| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 56 | 32 |
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 50 | 3 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 46 | 15 |
@@ -57,11 +57,11 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 9 |
 | `src/components/studio` | 9 | 8 |
 | `src/components/ui` | 26 | 33 |
-| `src/engine` | 112 | 532 |
+| `src/engine` | 112 | 533 |
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 68 |
-| `src/engine/design` | 185 | 298 |
+| `src/engine/design` | 187 | 299 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 12 |
 | `src/engine/gpu` | 6 | 1 |
@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 101 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 45 | 556 |
-| `src/store` | 20 | 473 |
+| `src/lib` | 45 | 557 |
+| `src/store` | 20 | 474 |
 
-293 de 936 módulos no tienen ningún test que los importe directamente.
+293 de 938 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

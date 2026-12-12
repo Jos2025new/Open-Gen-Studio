@@ -9,7 +9,8 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { addDoc, getDoc, undoDoc } from '../src/engine/design/actions';
-import { applyClip, applyClipMask, clipLookup, clipOf } from '../src/engine/design/clipMask';
+import { clipDrawer, clipLookup, clipOf } from '../src/engine/design/clipGeometry';
+import { applyClipMask } from '../src/engine/design/clipMask';
 import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { clippedSvg } from '../src/engine/design/export';
 import { setObjectPick, useObjectSelection } from '../src/engine/design/objectSelection';
@@ -60,9 +61,11 @@ describe('clipping masks of vector shapes', () => {
     const all = shapes(), by = clipLookup(all)!, a = all.find((s) => s.id === 'a')!;
     const clip = clipOf(by, a)!;
     expect(clip.id).toBe('mask');
-    const ctx = { clip: vi.fn() };
-    applyClip(ctx as unknown as CanvasRenderingContext2D, clip);
-    expect(ctx.clip).toHaveBeenCalledTimes(1);
+    const ctx = { clip: vi.fn(), save: vi.fn(), restore: vi.fn() } as unknown as CanvasRenderingContext2D, painted: string[] = [];
+    const draw = clipDrawer(all, (_c, s) => { painted.push(s.id); });
+    all.forEach((s) => draw(ctx, s));
+    expect(painted).toEqual(['a', 'b']); // the clip shape is not painted; a and b are
+    expect((ctx.clip as unknown as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1); // only a is clipped
     const svg = clippedSvg(all, (s) => `<rect id="${s.id}"/>`);
     expect(svg(clip)).toBe('');
     expect(svg(a)).toContain('<clipPath');

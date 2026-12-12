@@ -39,6 +39,13 @@ const hasGroup = (ctx: Parameters<typeof hasTarget>[0], args?: { group?: string 
   return liveGroups(docOf(ctx.on)).some((g) => g.id === args.group) ? true : `No group "${args.group}" in this document.`;
 };
 
+const clipAvailable = (ctx: Parameters<typeof hasTarget>[0]) => { const t = hasTarget(ctx); return t !== true ? t : (clipRefusal(docOf(ctx.on), objectPicks(ctx.on.doc ?? '')) ?? true); };
+const clipRun = (on: { session: string; doc: string }, mode: 'below' | 'top' | 'release') => {
+  const why = applyClipMask(on.session, on.doc, mode);
+  if (why) throw new Error(why);
+  return { mode };
+};
+
 export const commands = [
   defineCommand({
     id: 'designer.doc.list',
@@ -228,21 +235,33 @@ export const commands = [
     available: hasGroup,
     run: (on, args) => ungroup(on.session, on.doc, args.group),
   }),
-  ...([
-    ['below', 'designer.clip.below', 'Clip with object below', 'Shows the picked shapes only inside the outline of the shape directly below them (Inkscape Object > Clip).'],
-    ['top', 'designer.clip.top', 'Clip with top object', 'The top-most picked shape becomes the clip path of the other picked shapes (Illustrator Make Clipping Mask).'],
-    ['release', 'designer.clip.release', 'Release clipping', 'Releases the clipping of the picked shapes: they show whole again and the clip shape is a normal shape.'],
-  ] as const).map(([mode, id, title, description]) => docCommand({
-    id, title, description,
+  docCommand({
+    id: 'designer.clip.below',
+    title: 'Clip with object below',
+    description: 'Shows the picked shapes only inside the outline of the shape directly below them (Inkscape Object > Clip).',
     args: none,
     effect: 'write',
-    available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : (clipRefusal(docOf(ctx.on), objectPicks(ctx.on.doc ?? '')) ?? true); },
-    run: (on) => {
-      const why = applyClipMask(on.session, on.doc, mode);
-      if (why) throw new Error(why);
-      return { mode };
-    },
-  })),
+    available: clipAvailable,
+    run: (on) => clipRun(on, 'below'),
+  }),
+  docCommand({
+    id: 'designer.clip.top',
+    title: 'Clip with top object',
+    description: 'The top-most picked shape becomes the clip path of the other picked shapes (Illustrator Make Clipping Mask).',
+    args: none,
+    effect: 'write',
+    available: clipAvailable,
+    run: (on) => clipRun(on, 'top'),
+  }),
+  docCommand({
+    id: 'designer.clip.release',
+    title: 'Release clipping',
+    description: 'Releases the clipping of the picked shapes: they show whole again and the clip shape is a normal shape.',
+    args: none,
+    effect: 'write',
+    available: clipAvailable,
+    run: (on) => clipRun(on, 'release'),
+  }),
 ];
 
 export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;

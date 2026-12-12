@@ -55,7 +55,7 @@ export interface ShapeSpec extends ObjectMeta {
   /** Dash pattern and offset in stroke widths. */
   dash?: number[];
   dashOffset?: number;
-  /** Clipping mask (design/clipMask.ts): id of the shape whose outline this one is shown through. Absent = not clipped. */
+  /** Clipping mask (design/clipGeometry.ts): id of the shape whose outline this one is shown through. Absent = not clipped. */
   clipBy?: string;
   /** This shape is a clip path: its outline cuts others and it is not painted itself. */
   isClip?: true;

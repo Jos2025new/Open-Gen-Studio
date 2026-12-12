@@ -20,7 +20,7 @@ import { fxPlan } from '../fx/plan';
 import { fxFilter } from '../fx/svg';
 import { FX_DEFS } from '../fx/defs';
 import type { FxLayer } from '../fx/types';
-import { clipLookup, clipOf, clipPathOf } from './clipMask';
+import { clipLookup, clipOf, clipPathOf } from './clipGeometry';
 
 /*
  * Vector export. Each layer stays an editable object: shapes as SVG shapes, text as <text> (editable when the

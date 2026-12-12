@@ -16,7 +16,7 @@ import type { FxLayer } from '../fx/types';
 import { drawStroke } from './brushTextures';
 import { strokeBox } from './strokes';
 import { shownLayer } from './objectGroupTree';
-import { applyClip, clipLookup, clipOf } from './clipMask';
+import { clipDrawer } from './clipGeometry';
 import { cachedPath2D, shapesIn, vectorShapesChange, visibleArea } from './vectorScene';
 import { hasGroupLook, paintShapeTree } from './groupPaint';
 import { rasterPaintedBox } from './rasterBounds';
@@ -94,10 +94,7 @@ function untransformedBox(l: Layer): Box | null {
   }
 }
 
-function drawShape(ctx: CanvasRenderingContext2D, s: VectorShape, clips?: ReadonlyMap<string, VectorShape> | null): void {
-  if (s.isClip) return; // a clip path cuts other shapes and is not painted itself (clipMask.ts)
-  const clip = clips && clipOf(clips, s);
-  if (clip) { ctx.save(); applyClip(ctx, clip); drawShape(ctx, { ...s, clipBy: undefined }); ctx.restore(); return; }
+function drawShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
   if (s.blur && s.blur > 0) { drawBlurredShape(ctx, s); return; }
   ctx.save();
   paintShape(ctx, s);
@@ -195,7 +192,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false
       end();
     }
   } else if (l.type === 'vector') {
-    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l), clips = clipLookup(l.shapes); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, (c2, s) => drawShape(c2, s, clips), (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => drawShape(c, s, clips)); l.strokes?.forEach(s => drawStroke(c, s)); };
+    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l), draw = clipDrawer(l.shapes, drawShape); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, draw, (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => draw(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
     // Opacity and blend belong to the layer as a whole, as SVG groups them (W3C Compositing): with more than one
     // paint operation (two shapes, or one with fill and stroke) they are composed first and blended once. One
     // operation, full opacity and Normal stay direct. A pixel mask already composes the layer.
