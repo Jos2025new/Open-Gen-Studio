@@ -63,7 +63,7 @@ test('vector scale: first paint and one-object drag per phase, pixel-exact again
       const t0 = performance.now();
       await new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
       const firstPaintMs = performance.now() - t0;
-      (window as any).__vs = { sid, docId: d.id, layerId: layer.id, targetId: target.id, center: [target.x + target.w / 2, target.y + target.h / 2], x0: target.x, y0: target.y };
+      (window as any).__vs = { sid, docId: d.id, layerId: layer.id, targetId: target.id, shapes0: layer.shapes, center: [target.x + target.w / 2, target.y + target.h / 2], x0: target.x, y0: target.y };
       return { W, H: H0, cols, firstPaintMs: Math.round(firstPaintMs), center: [target.x + target.w / 2, target.y + target.h / 2], cores: navigator.hardwareConcurrency, dpr: devicePixelRatio, ua: navigator.userAgent };
     }, { objects, nodes });
     log(`phase ${phase} injected, first paint ${fixture.firstPaintMs} ms`);
@@ -77,15 +77,15 @@ test('vector scale: first paint and one-object drag per phase, pixel-exact again
       await page.evaluate(async () => {
         const R = await import('/src/engine/design/render.ts' as string);
         const before = R.retainedStats();
-        const w = window as any, rec = { gaps: [] as number[], loaf: [] as number[], before, last: performance.now(), on: true, obs: null as PerformanceObserver | null };
+        const w = window as any, rec = { gaps: [] as number[][], loaf: [] as any[], before, down: 0, up: 0, last: performance.now(), on: true, obs: null as PerformanceObserver | null };
         w.__rec = rec;
-        const tick = () => { const now = performance.now(); rec.gaps.push(now - rec.last); rec.last = now; if (rec.on) requestAnimationFrame(tick); };
+        const tick = () => { const now = performance.now(); rec.gaps.push([now, now - rec.last]); rec.last = now; if (rec.on) requestAnimationFrame(tick); };
         requestAnimationFrame(tick);
-        try { rec.obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) rec.loaf.push(e.duration); }); rec.obs.observe({ type: 'long-animation-frame' }); } catch { /* not supported */ }
+        try { rec.obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) rec.loaf.push(e); }); rec.obs.observe({ type: 'long-animation-frame' }); } catch { /* not supported */ }
         // Same start every repetition: the target back in place and picked, the move tool on.
         const S = await import('/src/store/store.ts' as string), P = await import('/src/engine/design/objectSelection.ts' as string);
         const vs = w.__vs;
-        S.setDoc(vs.sid, vs.docId, (d: any) => ({ ...d, layers: d.layers.map((l: any) => ({ ...l, shapes: l.shapes.map((x: any) => (x.id === vs.targetId ? { ...x, x: vs.x0, y: vs.y0 } : x)) })) }));
+        S.setDoc(vs.sid, vs.docId, (d: any) => ({ ...d, layers: d.layers.map((l: any) => ({ ...l, shapes: vs.shapes0 })) }));
         P.setObjectPick(vs.docId, { layerId: vs.layerId, ids: [vs.targetId] }); S.setUi({ tool: 'move', selectMode: 'objects' });
         await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
         rec.gaps.length = 0; rec.loaf.length = 0; rec.last = performance.now();
@@ -95,19 +95,36 @@ test('vector scale: first paint and one-object drag per phase, pixel-exact again
       const p = at(start[0], start[1]);
       const profile = process.env.VECTOR_PERF_PROFILE && rep === 0 ? await page.context().newCDPSession(page) : null;
       if (profile) { await profile.send('Profiler.enable'); await profile.send('Profiler.setSamplingInterval', { interval: 500 }); await profile.send('Profiler.start'); }
-      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      await page.mouse.move(p.x, p.y);
+      await page.evaluate(() => { (window as any).__rec.down = performance.now(); });
+      await page.mouse.down();
       for (let i = 1; i <= 30; i++) await page.mouse.move(p.x + i * 2, p.y + i * 1.2);
+      await page.evaluate(() => { (window as any).__rec.up = performance.now(); });
       await page.mouse.up();
-      await twoFrames(page);
+      // The release (commit, save, previews) is measured apart, over the next 1.5 s.
+      await page.waitForTimeout(1500); await twoFrames(page);
       if (profile) { const { profile: prof } = await profile.send('Profiler.stop'); writeFileSync(`${dir}/${label}-phase${phase}.cpuprofile`, JSON.stringify(prof)); await profile.detach(); }
       const m = await page.evaluate(async () => {
         const R = await import('/src/engine/design/render.ts' as string), S = await import('/src/store/store.ts' as string), A = await import('/src/engine/design/actions.ts' as string);
-        const w = window as any; w.__rec.on = false; w.__rec.obs?.disconnect();
+        const w = window as any, rec = w.__rec; rec.on = false;
+        for (const e of rec.obs?.takeRecords() ?? []) rec.loaf.push(e); rec.obs?.disconnect();
+        const end = performance.now(), inDrag = (t: number) => t >= rec.down && t < rec.up, inRelease = (t: number) => t >= rec.up && t <= end;
+        const loafIn = (f: (t: number) => boolean) => rec.loaf.filter((e: any) => f(e.startTime));
+        const sum = (es: any[], k: string) => Math.round(es.reduce((a: number, e: any) => a + (e[k] ?? 0), 0));
+        const dl = loafIn(inDrag), rl = loafIn(inRelease);
+        const rgaps = rec.gaps.filter((g: number[]) => inRelease(g[0])).map((g: number[]) => g[1]);
+        const scriptsOf = (es: any[]) => { const by: Record<string, number> = {}; for (const e of es) for (const sc of e.scripts ?? []) { const k = `${sc.sourceFunctionName || sc.invoker || '?'} ${String(sc.sourceURL || '').split('/').pop()}`; by[k] = (by[k] ?? 0) + sc.duration; } return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${Math.round(v)}`); };
+        // Which object moved, and how far (a drag that lands on another object still drags one object).
+        const cur = A.activeDoc(S.useStore.getState().activeSessionId).layers[0].shapes, by0 = new Map(w.__vs.shapes0.map((x: any) => [x.id, x]));
+        const movedObjs = cur.filter((x: any) => { const o: any = by0.get(x.id); return o && (o.x !== x.x || o.y !== x.y); });
+        const mo: any = movedObjs[0], o0: any = mo && by0.get(mo.id);
+        const extra = { dragLoafTotal: sum(dl, 'duration'), dragBlocking: sum(dl, 'blockingDuration'), releaseLoafTotal: sum(rl, 'duration'), releaseBlocking: sum(rl, 'blockingDuration'),
+          releaseGapMax: +Math.max(0, ...rgaps).toFixed(1), releaseScripts: scriptsOf(rl), movedObjects: movedObjs.length, movedDist: mo ? +Math.hypot(mo.x - o0.x, mo.y - o0.y).toFixed(1) : 0, wasTarget: mo?.id === w.__vs.targetId };
         const after = R.retainedStats(), b = w.__rec.before;
-        const gaps = w.__rec.gaps.slice().sort((x: number, y: number) => x - y), q = (k: number) => +(gaps[Math.min(gaps.length - 1, Math.floor(k * gaps.length))] ?? 0).toFixed(1);
+        const gaps = rec.gaps.filter((g: number[]) => inDrag(g[0])).map((g: number[]) => g[1]).sort((x: number, y: number) => x - y), q = (k: number) => +(gaps[Math.min(gaps.length - 1, Math.floor(k * gaps.length))] ?? 0).toFixed(1);
         const why: Record<string, number> = {}; for (const k of Object.keys(after.fullWhy)) { const n = after.fullWhy[k] - (b.fullWhy[k] ?? 0); if (n) why[k] = n; }
         const d = A.activeDoc(S.useStore.getState().activeSessionId), s = d.layers[0].shapes.find((x: any) => x.id === w.__vs.targetId);
-        return { frames: gaps.length, gapMedian: q(0.5), gapP95: q(0.95), gapMax: q(1), loafTotal: Math.round(w.__rec.loaf.reduce((a: number, x: number) => a + x, 0)), loafMax: Math.round(Math.max(0, ...w.__rec.loaf)),
+        return { ...extra, frames: gaps.length, gapMedian: q(0.5), gapP95: q(0.95), gapMax: q(1), loafMax: Math.round(Math.max(0, ...dl.map((e: any) => e.duration))),
           plans: { same: after.same - b.same, region: after.region - b.region, full: after.full - b.full, why }, movedBy: s ? +(s.x - w.__vs.x0).toFixed(1) : null };
       });
       reps.push(m); log(`phase ${phase} drag ${rep}: ${JSON.stringify(m)}`);

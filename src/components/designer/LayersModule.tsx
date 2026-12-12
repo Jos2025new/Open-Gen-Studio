@@ -36,7 +36,7 @@ import {
   setActiveLayer,
 } from '../../engine/design/actions';
 import { OPS } from '../../engine/ops';
-import { BLEND_MODES, drawLayer } from '../../engine/design/render';
+import { BLEND_MODES } from '../../engine/design/render';
 import { layerSelection, pickLayer, pickLayerRange, useLayerSelection } from '../../engine/design/selection';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { groupLayers, groupMembers, liveGroups, patchGroup, selectGroup, setGroupFlag, ungroup } from '../../engine/design/groups';
@@ -53,6 +53,7 @@ import { LayerUnreadable } from './LayerUnreadable';
 import { FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
 import { RasterLimitControls } from './RasterLimitControls';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
+import { paintThumb, type ThumbPaint } from './thumbSlices';
 
 const BLENDS: Layer['blend'][] = BLEND_MODES;
 
@@ -60,19 +61,13 @@ function LayerThumb({ doc, layer }: { doc: DesignDoc; layer: Layer }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const version = useSyncExternalStore(subscribeRaster, rasterVersion);
   useEffect(() => { void ensureBuffers([layer]); }, [layer]);
-  useEffect(() => () => cancelRedraw(ref), []);
-  // During a drag the thumbnail waits for the release (pointerGesture.ts): it repaints the whole layer.
+  const painting = useRef<ThumbPaint | null>(null);
+  useEffect(() => () => { cancelRedraw(ref); painting.current?.cancel(); }, []);
+  // During a drag the thumbnail waits for the release (pointerGesture.ts); a large layer then paints in slices.
   useEffect(() => redrawWhenReleased(ref, () => {
-    const ctx = ref.current?.getContext('2d');
-    if (!ctx) return;
-    const W = 64, H = 40;
-    ctx.clearRect(0, 0, W, H);
-    const k = Math.min(W / doc.width, H / doc.height);
-    ctx.save();
-    ctx.translate((W - doc.width * k) / 2, (H - doc.height * k) / 2);
-    ctx.scale(k, k);
-    drawLayer(ctx, { ...layer, visible: true, opacity: 1, blend: 'normal' } as Layer);
-    ctx.restore();
+    if (!ref.current) return;
+    painting.current?.cancel();
+    painting.current = paintThumb(ref.current, layer, doc.width, doc.height);
   }), [doc.width, doc.height, layer, version]);
   return <canvas ref={ref} width={64} height={40} className="layer-thumb" aria-hidden="true" />;
 }
