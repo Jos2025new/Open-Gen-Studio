@@ -32,6 +32,8 @@ export interface LibraryKitFields {
   fonts?: KitFont[];
   /** Immutable after creation. */
   origin?: KitOrigin; copiedFrom?: string; draft?: boolean;
+  /** A document saved as a template: Designer's New ▸ From template starts a copy of it (engine/libraryTemplate.ts). */
+  template?: boolean;
   versionId?: string; docRev?: string; groupIds?: string[]; versions?: KitVersionRef[];
 }
 

@@ -83,6 +83,9 @@ export interface UiState extends PageUiPrefs {
   brushPresets?: BrushPreset[];
   /** Designer colors: recent and saved. */
   swatches?: { recent: string[]; saved: string[] };
+  /** Guide sets saved as templates (engine/design/guides.ts) and the user's palettes plus the active one (engine/design/palettes.ts). */
+  guideSets?: Array<{ name: string; x: number[]; y: number[] }>;
+  palettes?: { saved: Array<{ id: string; name: string; colors: string[] }>; active?: string };
   /** Select shape. */
   selectShape?: SelectShape;
   /** Toolbox: last variant per family. */

@@ -1,6 +1,6 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Eye, Frame, ImagePlus, Library, Palette, Plus, Save,
+  ArrowUpFromLine, ChevronDown, ChevronRight, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Plus, Save,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { newBlankDoc } from '../../engine/design/actions';
@@ -21,8 +21,9 @@ import { MenuItem } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
+import { SaveTemplateForm, TemplateItems } from './DocTemplates';
 
-type DocSubPanel = 'new' | 'library' | 'page' | 'color' | null;
+type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | null;
 
 const SHORT_PREC: Record<ColorPrecision, string> = {
   '8-bit': '8b',
@@ -183,6 +184,18 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
               <button
                 type="button"
                 role="menuitem"
+                className="pc-menu-item topbar-menu-status designer-save-template"
+                disabled={busy}
+                onClick={() => openSub('template')}
+              >
+                <LayoutTemplate size={15} aria-hidden="true" />
+                <span>Save as Template…</span>
+                <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
                 className="pc-menu-item topbar-menu-status designer-doc-export"
                 disabled={busy}
                 onClick={() => {
@@ -256,8 +269,16 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
             onClick={() => createDocument(p)}
           />
         ))}
+        <TemplateItems sessionId={sessionId} onDone={closeAll} />
         <NewKitItems sessionId={sessionId} space="designer" onDone={closeAll} />
       </Popover>
+
+      {doc && (
+        <Popover open={sub === 'template'} anchor={triggerBtnRef} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save as Template">
+          <PopoverHeader title="Save as Template" onBack={backToMenu} backLabel="Back to Document menu" />
+          <div className="confirm-pop"><SaveTemplateForm key={doc.id} sessionId={sessionId} doc={doc} onDone={closeAll} /></div>
+        </Popover>
+      )}
 
       {doc && (
         <Popover open={sub === 'library'} anchor={triggerBtnRef} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save to Library">

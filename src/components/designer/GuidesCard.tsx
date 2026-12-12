@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { clearGuides, guideCount, guidesAroundPage, placeGuide, type GuideAxis } from '../../engine/design/guides';
+import { applyGuideSet, clearGuides, guideCount, guidesAroundPage, placeGuide, removeGuideSet, saveGuideSet, type GuideAxis } from '../../engine/design/guides';
 import { snapOptsFor } from '../../engine/design/snap';
 import { paintModeOf } from '../../engine/design/paintMode';
 import { hasCameraTransform } from '../../engine/design/viewCoordinates';
@@ -102,6 +102,23 @@ export function GuidesMenuButton({ sessionId, doc }: { sessionId: string; doc: D
   );
 }
 
+/** Guide templates: save this document's guides under a name, and apply a saved set to it. */
+function GuideTemplates({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  const [name, setName] = useState('');
+  const sets = useStore((s) => s.ui.guideSets) ?? [];
+  const count = guideCount(doc);
+  return <>
+    <div className="canvas-size-dims">
+      <label>Template<input aria-label="Guide template name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <Button size="sm" variant="ghost" disabled={!count || !name.trim()} onClick={() => { if (saveGuideSet(doc, name)) setName(''); }}>Save guides as template</Button>
+    </div>
+    {sets.map((s) => <div key={s.name} className="confirm-pop-actions">
+      <Button size="sm" variant="secondary" onClick={() => applyGuideSet(sessionId, doc.id, s.name)}>{`${s.name} (${s.x.length + s.y.length})`}</Button>
+      <Button size="sm" variant="ghost" aria-label={`Delete guide template ${s.name}`} onClick={() => removeGuideSet(s.name)}>Delete</Button>
+    </div>)}
+  </>;
+}
+
 /** Layout → Guides: what shows (rulers, guides), whether Edit can move them, snapping, and exact guides by position. */
 export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const [axis, setAxis] = useState<GuideAxis>('x');
@@ -127,6 +144,7 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
         <Button size="sm" variant="ghost" onClick={() => guidesAroundPage(sessionId, doc.id)}>Guides around page</Button>
         <Button size="sm" variant="ghost" disabled={!count} onClick={() => clearGuides(sessionId, doc.id)}>Clear all guides</Button>
       </div>
+      <GuideTemplates sessionId={sessionId} doc={doc} />
     </div>
   </div>;
 }

@@ -1,4 +1,5 @@
 import type { DesignDoc } from '../types';
+import { setUi, useStore } from '../../store/store';
 import { getDoc, mutateDoc } from './actions';
 
 /* Ruler guides of a design: vertical lines (x) and horizontal lines (y) in page units, saved with the document. */
@@ -47,4 +48,29 @@ export function guidesAroundPage(sessionId: string, docId: string): void {
   const g = doc.guides ?? { x: [], y: [] };
   const add = (list: number[], vals: number[]) => [...list, ...vals.filter((v) => !list.includes(v))];
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: { x: add(g.x, [0, d.width]), y: add(g.y, [0, d.height]) } }));
+}
+
+/* Guide templates: a named set of guide positions kept with the UI settings (like swatches), applied to any document. */
+const SETS_MAX = 20;
+export const guideSetsOf = () => useStore.getState().ui.guideSets ?? [];
+
+/** Save the document's guides under `name` (same name replaces). False when it has none or no name. */
+export function saveGuideSet(doc: Pick<DesignDoc, 'guides'>, name: string): boolean {
+  const n = name.trim();
+  if (!n || !guideCount(doc)) return false;
+  const set = { name: n, x: [...doc.guides!.x], y: [...doc.guides!.y] };
+  setUi({ guideSets: [...guideSetsOf().filter((s) => s.name !== n), set].slice(-SETS_MAX) });
+  return true;
+}
+
+export function removeGuideSet(name: string): void {
+  setUi({ guideSets: guideSetsOf().filter((s) => s.name !== name) });
+}
+
+/** Replace the document's guides with the saved set. One undo step. */
+export function applyGuideSet(sessionId: string, docId: string, name: string): boolean {
+  const set = guideSetsOf().find((s) => s.name === name);
+  if (!set || !getDoc(sessionId, docId)) return false;
+  mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: { x: [...set.x], y: [...set.y] } }));
+  return true;
 }
