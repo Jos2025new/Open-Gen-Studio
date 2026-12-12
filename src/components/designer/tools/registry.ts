@@ -9,6 +9,7 @@ import { lineart } from './lineart';
 import { text } from './text';
 import { ruler } from './ruler';
 import { shapeBuilder } from './shapeBuilder';
+import { knife } from './knife';
 import { BezierOverlay } from './bezierOverlay';
 import { brush, eraser } from './paint';
 import { arc, arrow, chord, curve, ellipse, line, polygon, rect, sector, ShapeSettings, shapeGestures, star } from './shape';
@@ -21,7 +22,7 @@ import { snapIdleFeed } from '../snapIdle';
 export const designerTools: Record<DesignTool, ToolDescriptor> = {
   move, hand, zoom, select, eyedropper, brush, eraser, fill, gradient, lineart,
   rect, ellipse, polygon, star, sector, arc, chord, line, curve, arrow,
-  text, ruler, shapeBuilder,
+  text, ruler, shapeBuilder, knife,
   bezier: {
     down: ({ state, p }) => {
       if (state.bezier.down(p, state.view.zoom)) state.drag.current = { kind: 'bezier' };

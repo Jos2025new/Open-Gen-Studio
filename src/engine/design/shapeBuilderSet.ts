@@ -1,0 +1,61 @@
+import type { DesignDoc, VectorShape } from '../types';
+import { objectAt } from './objectOps';
+import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
+import { marqueeFind } from './marqueePick';
+
+/*
+ * Which shapes the Shape Builder works on (extends the object pick of objectSelection.ts; the faces and the apply step live in shapeBuilder.ts).
+ * The set is the picked shapes of every visible, unlocked vector layer (picks may span layers); with nothing picked it is
+ * every shape of the active vector layer. Back to front: layer order, then shape order. Result layer = the top-most layer in it.
+ */
+export interface BuilderSet { layerId: string; ids: string[]; shapes: VectorShape[]; owner: Map<string, string>; explicit: boolean }
+
+const editable = (l: DesignDoc['layers'][number]) => l.type === 'vector' && l.visible && !l.locked;
+
+/** The shapes the builder acts on for these picks (null when no editable vector layer has any). */
+export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): BuilderSet | null {
+  const explicit = picks.some((p) => p.ids.length);
+  const active = doc.layers.find((l) => l.id === doc.activeLayerId);
+  const shapes: VectorShape[] = [], owner = new Map<string, string>();
+  let layerId = '';
+  for (const l of doc.layers) {
+    if (l.type !== 'vector' || !editable(l)) continue;
+    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : active?.id === l.id ? l.shapes.map((s) => s.id) : undefined;
+    const mine = ids ? (l.shapes as VectorShape[]).filter((s) => ids.includes(s.id)) : [];
+    if (!mine.length) continue;
+    layerId = l.id;
+    for (const s of mine) { shapes.push(s); owner.set(s.id, l.id); }
+  }
+  return shapes.length ? { layerId, ids: shapes.map((s) => s.id), shapes, owner, explicit } : null;
+}
+
+/** The set for given ids (the ones a gesture started with), wherever they live now. */
+export function builderSetOf(doc: DesignDoc, ids: readonly string[]): BuilderSet | null {
+  const picks: ObjectPick[] = doc.layers.filter((l) => l.type === 'vector').map((l) => ({ layerId: l.id, ids: (l.shapes as VectorShape[]).filter((s) => ids.includes(s.id)).map((s) => s.id) })).filter((p) => p.ids.length);
+  return picks.length ? builderSet(doc, picks) : null;
+}
+
+const seedPicks = (set: BuilderSet): ObjectPick[] => [...new Set(set.owner.values())].map((layerId) => ({ layerId, ids: set.ids.filter((id) => set.owner.get(id) === layerId) }));
+
+/** Shift-click inside the tool: add the shape under the point to the picks (or take it out when it already is picked). True when a shape was there. */
+export function toggleBuilderPick(doc: DesignDoc, x: number, y: number, seed?: BuilderSet | null): boolean {
+  for (let i = doc.layers.length - 1; i >= 0; i--) {
+    const l = doc.layers[i];
+    if (l.type !== 'vector' || !editable(l)) continue;
+    const id = objectAt(l, x, y);
+    if (!id || !l.shapes.some((s) => s.id === id)) continue;
+    // Nothing picked yet: the shapes the builder was using (the active layer's) become the picks first, so adding one extends them.
+    const cur = seed && !seed.explicit ? seedPicks(seed) : objectPicks(doc.id), mine = cur.find((p) => p.layerId === l.id);
+    if (mine?.ids.includes(id)) setObjectPicks(doc.id, cur.map((p) => (p.layerId === l.id ? { layerId: l.id, ids: p.ids.filter((k) => k !== id) } : p)));
+    else setObjectPicks(doc.id, mine ? cur.map((p) => (p.layerId === l.id ? { layerId: l.id, ids: [...p.ids, id] } : p)) : [...cur, { layerId: l.id, ids: [id] }]);
+    return true;
+  }
+  return false;
+}
+
+/** A marquee on empty space: the shapes it touches become the picks (added to them with Shift). */
+export function marqueeBuilderPick(doc: DesignDoc, a: [number, number], b: [number, number], add: boolean): void {
+  const found = marqueeFind(doc, a[0], a[1], b[0], b[1]);
+  const picks: ObjectPick[] = [...found.objects].filter(([lid]) => doc.layers.find((l) => l.id === lid && l.type === 'vector' && editable(l))).map(([layerId, ids]) => ({ layerId, ids }));
+  setObjectPicks(doc.id, add ? [...objectPicks(doc.id), ...picks] : picks);
+}
