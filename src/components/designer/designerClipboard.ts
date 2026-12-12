@@ -7,6 +7,7 @@ import { getDoc, openAssetInDesigner, placeAsset } from '../../engine/design/act
 import { cloneCanvas, getBuffer } from '../../engine/design/raster';
 import { canvasToBlob } from '../../lib/media';
 import { offBoard } from './boardKey';
+import { clearObjectClipboard, copyObjects, isHeldSvg, pasteObjects } from '../../engine/design/objectClipboard';
 
 /**
  * Paste, copy and cut of images for a design, on the document. The full Designer registers it always; Studio's embedded
@@ -22,7 +23,13 @@ export function designerClipboard(
   const paste = (e: ClipboardEvent) => {
     if (e.defaultPrevented || !allowed() || inField(e)) return;
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
-    if (!files.length) return;
+    if (!files.length) {
+      // Text only: shapes copied with Ctrl+C / «Copy object» (their SVG is the text) paste back into the document.
+      const docNow = resolveDoc();
+      if (docNow && isHeldSvg(e.clipboardData?.getData('text/plain') ?? '') && pasteObjects(sessionId, docNow.id)) e.preventDefault();
+      return;
+    }
+    clearObjectClipboard();
     e.preventDefault();
     const targetDocId = resolveDoc()?.id;
     void (async () => {
@@ -79,6 +86,9 @@ export function designerClipboard(
       return;
     }
     if (e.type === 'cut') return;
+    // Picked shapes: copy them as objects (internal clipboard) and as SVG text.
+    const svg = copyObjects(sessionId, curDoc.id);
+    if (svg !== null) { e.preventDefault(); e.clipboardData?.setData('text/plain', svg); toast('Object copied', 'success'); return; }
     const layer = activeLayer(curDoc);
     if (layer?.type !== 'raster') return;
     const buffer = getBuffer(layer.id);
