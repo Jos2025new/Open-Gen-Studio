@@ -12,6 +12,8 @@
  * fresh text is the one saved, so a stale session can never outlive that interval.
  */
 
+import { cachedJson, resetJsonCache } from './jsonCache';
+
 interface Kept { text: string; blob?: Blob }
 export type { Kept };
 const kept = new WeakMap<object, Kept>();
@@ -35,8 +37,13 @@ function sessionParts(sessions: Record<string, unknown>, fresh: boolean): Array<
     const old = cacheable ? kept.get(s as object) : undefined;
     let rec = fresh ? undefined : old;
     if (rec === undefined) {
-      const text = JSON.stringify(s);
+      // A new session reuses the text of its unchanged parts (jsonCache.ts); the full pass serializes afresh and checks it.
+      const text = cacheable && !fresh ? cachedJson(s as object) : JSON.stringify(s);
       if (old !== undefined && old.text !== text) console.error(`Saved state: session ${id} changed in place; its fresh text is saved`);
+      if (cacheable && fresh && cachedJson(s as object) !== text) {
+        console.error(`Saved state: part of session ${id} changed in place; kept texts dropped`);
+        resetJsonCache();
+      }
       rec = old?.text === text ? old : { text };
       if (cacheable) kept.set(s as object, rec);
     }
