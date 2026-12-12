@@ -7,7 +7,8 @@
 
 export type SessionText = [string, string];
 export type SaveRequest =
-  | { id: number; kind: 'v2'; puts: Array<[string, unknown]>; dels: string[]; hold: SessionText[]; drop: string[] }
+  // `hold`: [session id, key of the put that carries its text]; the text crosses threads once, inside `puts`.
+  | { id: number; kind: 'v2'; puts: Array<[string, unknown]>; dels: string[]; hold: Array<[string, string]>; drop: string[] }
   | { id: number; kind: 'body'; head: string; sessions: Array<[string, string | null]>; tail: string };
 export type SaveReply = { id: number; ok?: true; blob?: Blob; missing?: true; error?: string };
 
@@ -48,7 +49,11 @@ export function createSaveHandler(idb: IDBFactory = indexedDB): (msg: SaveReques
   return async (msg) => {
     if (msg.kind === 'v2') {
       // Taken at once, before any await: a body request that follows this write finds these texts.
-      for (const [sid, text] of msg.hold) held.set(sid, text);
+      const byKey = new Map(msg.puts);
+      for (const [sid, key] of msg.hold) {
+        const text = byKey.get(key);
+        if (typeof text === 'string') held.set(sid, text);
+      }
       for (const sid of msg.drop) held.delete(sid);
       try {
         await write(msg.puts, msg.dels);

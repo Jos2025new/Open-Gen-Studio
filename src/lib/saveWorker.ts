@@ -63,7 +63,11 @@ export function askSaveWorker(msg: Ask): Promise<SaveReply | null> {
       return;
     }
     if (msg.kind === 'v2') {
-      for (const [sid, text] of msg.hold) heldTexts.set(sid, text);
+      const byKey = new Map(msg.puts);
+      for (const [sid, key] of msg.hold) {
+        const text = byKey.get(key);
+        if (typeof text === 'string') heldTexts.set(sid, text);
+      }
       for (const sid of msg.drop) heldTexts.delete(sid);
     }
   });

@@ -115,7 +115,7 @@ async function commitV2(p: V2Parts, pend?: Pending | null): Promise<void> {
   const dels = [...removed];
   if (pend) puts.push(['pending', pend]);
   else if (pend === null) dels.push('pending');
-  const hold = changed.map(([key, text]): [string, string] => [key.slice('session:'.length), text]);
+  const hold = changed.map(([key]): [string, string] => [key.slice('session:'.length), key]);
   await writeV2(puts, dels, hold, removed.map((key) => key.slice('session:'.length)));
   committed.clear();
   for (const [id, text] of p.sessions) committed.set(id, text);
