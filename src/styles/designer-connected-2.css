@@ -249,5 +249,5 @@
 }
 
 /* Page icons above the top-right corner of the page (Figma's frame label area): follow pan and zoom. */
-.doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 4px; }
-.doc-page-actions .icon-btn { width: 24px; height: 24px; background: var(--surface); border: 1px solid var(--border); }
+.doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 0.25rem; }
+.doc-page-actions .icon-btn { width: 1.5rem; height: 1.5rem; background: var(--surface); border: 1px solid var(--border); }
