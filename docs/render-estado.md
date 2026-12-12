@@ -47,6 +47,17 @@ Detalle y atribución en [historial 025](history/025-2026-10-W42.md#cinco-ideas-
 | LUT de 256 entradas para niveles y curvas (SVG, editor y exportación) | Hecho (tests); brillo y contraste sin cambio | `d4c0abe` |
 | Corrección de la caché `below` en `arquitectura-render.md` §2 | Hecho | `9ebd8bf` |
 
+## Escala vectorial (2026-12-12, fusionado en `main`)
+
+Detalle, cifras con su fuente y auditorías en el [historial 087](history/087-2026-12-W50-escala-vectorial-render.md). Rama `task/scale-render`, fusionada en `main` (`16cbc0d9`); antes, el bloque 1A de borrador y trazados (`task/vector-perf`, `04ddf0cf`).
+
+- **Página retenida en cualquier vista sin giro:** antes solo con desplazamiento de píxel entero (y, por un fallo, solo con una traza grabando); ahora se compone en la fase sub-píxel y se copia 1:1 (`render.ts`).
+- **Zona sucia por objeto** en capas vectoriales (`vectorScene.ts` `vectorShapesChange`), con alcance real del trazo (`shapePaintMargin`: ingletes, trazo exterior, `scaleStroke`, giros, marcadores, desenfoque); **descarte** de lo no visible; **caché Path2D** de 65.536 entradas (antes 256).
+- **Vistas previas:** Navigator y miniaturas de capa esperan al soltar (`pointerGesture.ts`) y en escenas grandes se pintan por tandas de ~6 ms en un canvas de CPU (`thumbSlices.ts`).
+- **Banco por fases** con arrastre de ratón real (`tests-e2e/vector-scale-performance.spec.ts`): ventana del arrastre y del soltar por separado, objeto movido comprobado, prueba de píxeles.
+- **Resultado (portátil del usuario, peor caso; fase 3 = 10k objetos, 500k nodos):** bloqueo durante el arrastre de 59,9 s a 0,96 s; pausa p95 de 2.515 a 73 ms; bloqueo al soltar de 3.285 a 1.636 ms, y a ~632 ms tras el ajuste del Navigator (una sola ejecución).
+- Esto avanza la tarea 3 (página retenida) y la 8 (gestos reales) de [arquitectura-render.md](arquitectura-render.md) §6 para escenas vectoriales; no cubre FX, raster ni el A/B del punto 7.
+
 ## Pendiente (fuente única)
 
 1. **Digests reales de paridad (FNV-1a):** generar `bench/engines/parity-digests.json` en el navegador del sandbox (CPU, Canvas2D) y añadir `npm run parity:update`. No existe aún; no se ha usado navegador. Ligado a la contradicción de abajo.
@@ -67,6 +78,9 @@ Detalle y atribución en [historial 025](history/025-2026-10-W42.md#cinco-ideas-
 16. **Atribución de d y e** con una medida limpia (sandbox vacío, una sola sesión).
 17. **Motor (tarea 2 de arquitectura):** aplazado por decisión del usuario; [decision-motor.md](decision-motor.md) no tiene recomendación.
 18. **Riesgos abiertos:** memoria del documento de 2048² con CPU, 2 057 MB (supera el tope de 1 800 MB); la CPU puede ser más lenta al dibujar (no medido); GPU no determinista, hasta 63/255 entre editor y exportación.
+19. **Guardado al soltar en escenas grandes** (087): tras los ajustes, el bloqueo que queda al soltar con 10k objetos es el guardado (`idb.ts` 305-359 ms, `persistDriver.ts` ~60 ms, `disk.ts`). Persistencia protegida: requiere autorización explícita.
+20. **Fases 4 y 5 del banco vectorial** (20k y 40k objetos) sin medir; la fase 3 de `main` ya colgó el navegador dos veces por RAM.
+21. **Prueba de píxeles del stage real:** la del banco compara la composición a escala 0,5 y fase 0, no el canvas del stage con su fase sub-píxel; medido además en la compilación de desarrollo.
 
 **Para decidir por el usuario (no cambiado por esta nota):** el [ADR 0015](decisions/0015-mosaicos-de-pixeles.md) sigue en estado «Propuesto». Su parte de historial en mosaicos ya está implementada en memoria (`79bf595`), pero no el guardado por mosaicos ni la migración. Si se acepta parcialmente, el estado lo cambia el usuario.
 

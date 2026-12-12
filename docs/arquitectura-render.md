@@ -82,15 +82,15 @@ Cada tarea requiere aprobación antes de implementarse (AGENTS.md); la 5 además
 
 ## 6. Estado de las 8 tareas (2026-10-13)
 
-Estado a fecha del cierre del track; los pendientes completos están en [render-estado.md](render-estado.md). Commits de la rama `task/render-bench`; la atribución de cada commit está en esa misma nota.
+Estado a fecha del cierre del track; los pendientes completos están en [render-estado.md](render-estado.md). **Actualización 2026-12-12:** las tareas 3 y 8 avanzaron para escenas vectoriales grandes ([historial 087](history/087-2026-12-W50-escala-vectorial-render.md), fusionado en `main`). Commits de la rama `task/render-bench`; la atribución de cada commit está en esa misma nota.
 
 | # | Tarea | Estado | Commits clave |
 |---|---|---|---|
 | 1 | Documento profesional sintético y cifras de partida con Canvas2D | **Parcial.** Medido el 2026-10-12, con el guardado grande del sandbox sin separar; A/B a 1024² pendiente. | `42a09b8`, `e2fa658`, `e68e83f` |
 | 2 | Prueba de motor | **Aplazada por decisión del usuario** (Canvas2D con página retenida primero). Sin recomendación en [decision-motor.md](decision-motor.md). | `26c7dc6`, `4e238f8` |
-| 3 | Núcleo de composición en GPU y página retenida | **Parcial.** Hay página retenida con regiones sobre Canvas2D (no el núcleo GPU). Paridad en navegador pendiente. | `4e25877`, `6acc817`, `d4c0814`, `fc61510`, `c34b91a`, `08f1748`, `a423862`, `4503594` |
+| 3 | Núcleo de composición en GPU y página retenida | **Parcial.** Hay página retenida con regiones sobre Canvas2D (no el núcleo GPU). Paridad en navegador pendiente. *2026-12-12:* la página retenida funciona en cualquier vista sin giro (fase sub-píxel), con zona sucia por objeto vectorial y descarte de lo no visible; prueba de píxeles en Chrome real en el banco vectorial (087). | `4e25877`, `6acc817`, `d4c0814`, `fc61510`, `c34b91a`, `08f1748`, `a423862`, `4503594` |
 | 4 | Grafo de invalidación, márgenes de FX y caché de FX `below` | **Parcial.** Márgenes de FX y caché de `below` hechos; el grafo completo no. Paridad en navegador pendiente. | `4e25877`, `2427ddb`, `7a9e88c`, `7da0a51`, `ae0aa2e` |
 | 5 | Límite raster y pinceles en GPU | **Parcial.** Límite provisional (64 trazos / 8192 segmentos) y prueba de píxeles en Canvas real. Pinceles en GPU no hechos; comprobación visual pendiente. | `4bd93cd`, `2f44d74`, `2039485`, `ae0aa2e` |
 | 6 | Mosaicos con copia al escribir y presupuesto de memoria | **Parcial.** Presupuesto en bytes, historial en mosaicos 64² en memoria y mínimo de 3 estados de deshacer. Guardado por mosaicos y ADR 0015 pendientes. | `b76835c`, `29c9fc9`, `79bf595`, `be389ef` |
 | 7 | PNG, exportar e integrar en workers | **Parcial / descartado en parte.** Encoder en worker existe pero desactivado; las tres rutas no dieron paridad. | `5ae9851`, `95e6634`, `7ad9c17`, `89bb605` |
-| 8 | Verificación con gestos reales y prueba del usuario | **Pendiente.** | — |
+| 8 | Verificación con gestos reales y prueba del usuario | **Parcial (2026-12-12).** Banco con arrastre de ratón real en Chrome sobre el sandbox, por fases de 5k a 10k objetos, antes y después (087). Falta la prueba del usuario y los gestos raster/FX. | `33d47cfb`, `1f1d1a47` |
