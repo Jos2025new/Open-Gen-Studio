@@ -8,5 +8,5 @@ const scope = self as unknown as {
 };
 
 scope.addEventListener('message', ({ data }) => {
-  void handle(data).then((reply) => scope.postMessage(reply));
+  void handle(data).then((reply) => { if (data.kind !== 'forget') scope.postMessage(reply); });
 });

@@ -28,8 +28,12 @@ function finish(id: number, reply: SaveReply | null): void {
   w.resolve(reply);
 }
 
-function drop(): void {
-  broken = true;
+/**
+ * Ends the worker: what it was doing is aborted (or already done), callers waiting on it get null. `forGood`: it
+ * cannot do its job (an IndexedDB error, a timeout) and saves stay on this thread until the page reloads.
+ */
+export function resetSaveWorker(forGood: boolean): void {
+  if (forGood) broken = true;
   worker?.terminate();
   worker = null;
   heldTexts.clear();
@@ -45,7 +49,7 @@ function getWorker(): Worker | null {
     return null;
   }
   worker.onmessage = ({ data }: MessageEvent<SaveReply>) => finish(data.id, data);
-  worker.onerror = worker.onmessageerror = () => drop();
+  worker.onerror = worker.onmessageerror = () => resetSaveWorker(true);
   return worker;
 }
 
@@ -55,7 +59,7 @@ export function askSaveWorker(msg: Ask): Promise<SaveReply | null> {
   if (!target) return Promise.resolve(null);
   return new Promise((resolve) => {
     const id = nextId++;
-    waiting.set(id, { resolve, timer: setTimeout(drop, TIMEOUT_MS) });
+    waiting.set(id, { resolve, timer: setTimeout(() => resetSaveWorker(true), TIMEOUT_MS) });
     try {
       target.postMessage({ ...msg, id });
     } catch {
@@ -71,6 +75,13 @@ export function askSaveWorker(msg: Ask): Promise<SaveReply | null> {
       for (const sid of msg.drop) heldTexts.delete(sid);
     }
   });
+}
+
+/** Session texts written here, or removed: the worker's copies are stale and are let go (they can be tens of MB). */
+export function forgetHeld(ids: string[]): void {
+  const gone = ids.filter((id) => heldTexts.delete(id));
+  if (!gone.length || !worker) return;
+  try { worker.postMessage({ id: 0, kind: 'forget', drop: gone }); } catch { /* the worker's copy only costs memory */ }
 }
 
 export type { SessionText };

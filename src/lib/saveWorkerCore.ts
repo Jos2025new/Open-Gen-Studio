@@ -9,7 +9,8 @@ export type SessionText = [string, string];
 export type SaveRequest =
   // `hold`: [session id, key of the put that carries its text]; the text crosses threads once, inside `puts`.
   | { id: number; kind: 'v2'; puts: Array<[string, unknown]>; dels: string[]; hold: Array<[string, string]>; drop: string[] }
-  | { id: number; kind: 'body'; head: string; sessions: Array<[string, string | null]>; tail: string };
+  | { id: number; kind: 'body'; head: string; sessions: Array<[string, string | null]>; tail: string }
+  | { id: number; kind: 'forget'; drop: string[] };
 export type SaveReply = { id: number; ok?: true; blob?: Blob; missing?: true; error?: string };
 
 /** The commit body as text: `head` ends with `"sessions":{` and `tail` starts with its closing `}`. */
@@ -61,6 +62,10 @@ export function createSaveHandler(idb: IDBFactory = indexedDB): (msg: SaveReques
       } catch (err) {
         return { id: msg.id, error: String(err) };
       }
+    }
+    if (msg.kind === 'forget') {
+      for (const sid of msg.drop) held.delete(sid);
+      return { id: msg.id, ok: true };
     }
     const list: SessionText[] = [];
     for (const [sid, text] of msg.sessions) {

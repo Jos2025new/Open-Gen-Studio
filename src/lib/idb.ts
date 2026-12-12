@@ -3,7 +3,7 @@ import { assembleText, splitText, type V2Parts } from '../store/formatV2';
 import { disk, diskAvailable, type DiskWriteResult, type KeepVersion } from './disk';
 import { guard, setProblem, sha256Hex, type Pending } from './saveGuard';
 import { holdsWriterLock } from './writerLock';
-import { askSaveWorker, SYNC_LIMIT } from './saveWorker';
+import { askSaveWorker, forgetHeld, resetSaveWorker, SYNC_LIMIT } from './saveWorker';
 import { forgetAssetUrl, loadAssetUrl as loadObjectUrl, replaceAssetUrl } from './assetUrls';
 import { clearCatalogCache } from './cacheDb';
 import type { StateJson } from '../store/persistJson';
@@ -77,24 +77,54 @@ function txV2(apply: (store: IDBObjectStore) => void): Promise<void> {
 }
 // Writes to the format-2 database run one at a time, in call order, wherever they run (history 088).
 let v2Chain: Promise<unknown> = Promise.resolve();
+// Bumped by a commit written at once while the page is leaving: queued older writes are then skipped (it holds them).
+let v2Epoch = 0;
+let hiding = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { hiding = true; });
+  window.addEventListener('pageshow', () => { hiding = false; });
+}
+/** Hidden or closing: the browser may end the page, and its worker, at any moment. Writes are done here then. */
+const leaving = () => hiding || (typeof document !== 'undefined' && document.visibilityState === 'hidden');
+
+function writeHere(puts: Array<[string, unknown]>, dels: string[], hold: Array<[string, string]>, drop: string[]): Promise<void> {
+  forgetHeld([...hold.map(([sid]) => sid), ...drop]);
+  return txV2((store) => {
+    for (const [key, value] of puts) store.put(value, key);
+    for (const key of dels) store.delete(key);
+  });
+}
+
 /**
  * One atomic write to the format-2 database. A large one (session texts past SYNC_LIMIT) runs in the save worker, so
  * cloning tens of MB for IndexedDB does not block the page; `hold`/`drop` tell the worker which session texts it now
- * has for the disk commit body. No worker, or one that crashed or did not answer: the same write here.
+ * has for the disk commit body. No worker, one that crashed, did not answer or could not write: the same write here.
+ *
+ * `full`: a commit with its pending record, which holds everything older writes would have written (commitV2 diffs
+ * against the last COMPLETED commit). While the page is leaving it is written here at once, ahead of the queue; the
+ * worker is ended (an older write there is aborted or already done) and the older queued writes are skipped.
  */
-function writeV2(puts: Array<[string, unknown]>, dels: string[] = [], hold: Array<[string, string]> = [], drop: string[] = []): Promise<void> {
+function writeV2(puts: Array<[string, unknown]>, dels: string[] = [], hold: Array<[string, string]> = [], drop: string[] = [], full = false): Promise<void> {
+  if (full && leaving()) {
+    v2Epoch++;
+    resetSaveWorker(false);
+    const now = writeHere(puts, dels, hold, drop);
+    v2Chain = now.catch(() => undefined);
+    return now;
+  }
+  const epoch = v2Epoch;
   const run = v2Chain.then(async () => {
+    if (epoch !== v2Epoch) return;
     let size = 0;
     for (const [, value] of puts) if (typeof value === 'string') size += value.length;
-    if (size > SYNC_LIMIT) {
+    if (size > SYNC_LIMIT && !leaving()) {
       const reply = await askSaveWorker({ kind: 'v2', puts, dels, hold, drop });
       if (reply?.ok) return;
-      if (reply?.error) throw new Error(reply.error);
+      // It cannot write there (no IndexedDB in workers, an open or quota error): here, and from now on.
+      if (reply?.error) resetSaveWorker(true);
+      if (epoch !== v2Epoch) return;
     }
-    await txV2((store) => {
-      for (const [key, value] of puts) store.put(value, key);
-      for (const key of dels) store.delete(key);
-    });
+    await writeHere(puts, dels, hold, drop);
   });
   v2Chain = run.catch(() => undefined);
   return run;
@@ -116,7 +146,7 @@ async function commitV2(p: V2Parts, pend?: Pending | null): Promise<void> {
   if (pend) puts.push(['pending', pend]);
   else if (pend === null) dels.push('pending');
   const hold = changed.map(([key]): [string, string] => [key.slice('session:'.length), key]);
-  await writeV2(puts, dels, hold, removed.map((key) => key.slice('session:'.length)));
+  await writeV2(puts, dels, hold, removed.map((key) => key.slice('session:'.length)), !!pend);
   committed.clear();
   for (const [id, text] of p.sessions) committed.set(id, text);
 }
@@ -171,6 +201,7 @@ export function deleteDatabases(names: readonly string[]): Promise<void> {
 export async function wipeLocalDatabases(): Promise<void> {
   if (!holdsWriterLock()) return;
   await v2Chain; // a write still running (here or in the save worker) lands before the stores are emptied
+  resetSaveWorker(false);
   await Promise.all([
     clear(stateStore).catch(() => undefined),
     clear(blobStore).catch(() => undefined),

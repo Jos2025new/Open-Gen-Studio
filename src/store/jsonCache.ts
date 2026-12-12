@@ -4,8 +4,7 @@
  * one shape among 10k re-serializes that shape, its layer's list and the few objects above it, not the 25 MB scene.
  *
  * The result is byte for byte JSON.stringify's (tests/json-cache.test.ts). toJSON(key) is called as JSON.stringify
- * calls it; only plain objects and arrays are walked and kept, anything else (Map, class instances) goes to
- * JSON.stringify as is. persistJson's periodic full pass compares this text with a fresh JSON.stringify and drops the
+ * calls it, once; only the texts of plain objects and arrays are kept. persistJson's periodic full pass compares this text with a fresh JSON.stringify and drops the
  * cache if something was mutated in place.
  */
 
@@ -35,7 +34,9 @@ function ser(v: unknown): string {
   if (v === null || typeof v !== 'object') return JSON.stringify(v) as string;
   const hit = texts.get(v);
   if (hit !== undefined) return hit;
-  if (!plain(v)) return JSON.stringify(v) as string; // boxed primitives, Map, class instances: no key involved
+  // Boxed primitives come out as their value. Any other object is walked like JSON.stringify does (its own enumerable
+  // keys), never handed back to it: that would apply a toJSON again (a toJSON that returns a Date gives `{}`).
+  if (v instanceof Number || v instanceof String || v instanceof Boolean) return JSON.stringify(v) as string;
   let out: string;
   if (Array.isArray(v)) {
     out = '[';
@@ -56,7 +57,7 @@ function ser(v: unknown): string {
     }
     out += '}';
   }
-  if (out.length >= MIN_KEPT) texts.set(v, out);
+  if (out.length >= MIN_KEPT && plain(v)) texts.set(v, out);
   return out;
 }
 

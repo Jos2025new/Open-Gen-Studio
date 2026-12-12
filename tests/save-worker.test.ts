@@ -17,13 +17,18 @@ class FakeWorker {
   onerror: (() => void) | null = null;
   onmessageerror: (() => void) | null = null;
   handle = createSaveHandler(indexedDB);
+  dead = false;
   postMessage(msg: SaveRequest) {
     fake.reqs.push(msg);
     if (fake.mode === 'crash') { setTimeout(() => this.onerror?.(), 0); return; }
-    const reply = fake.mode === 'error' && msg.kind === 'v2' ? Promise.resolve({ id: msg.id, error: 'QuotaExceededError' }) : this.handle(msg);
-    void reply.then((r) => setTimeout(() => this.onmessage?.({ data: r }), fake.delay));
+    // Like a browser: the work starts after `delay`, and a terminated worker does nothing more.
+    setTimeout(async () => {
+      if (this.dead) return;
+      const r = fake.mode === 'error' && msg.kind === 'v2' ? { id: msg.id, error: 'QuotaExceededError' } : await this.handle(msg);
+      if (!this.dead && msg.kind !== 'forget') this.onmessage?.({ data: r });
+    }, fake.delay);
   }
-  terminate() {}
+  terminate() { this.dead = true; }
 }
 
 const commits: string[] = [];
@@ -97,10 +102,36 @@ describe('save worker', () => {
     expect(JSON.stringify((await reread()).ses_a)).toBe(text);
   });
 
-  it('an IndexedDB error in the worker is a failed save, as it is here', async () => {
+  it('a worker that cannot write: the save is done here, and later ones stay here', async () => {
     fake.mode = 'error';
     const db = await page();
-    await expect(db.set('ogs-app', value({ ses_a: bigSession('quota') }))).rejects.toThrow('QuotaExceededError');
+    const text = bigSession('quota');
+    await db.set('ogs-app', value({ ses_a: text }));
+    await db.set('ogs-app', value({ ses_a: bigSession('quota2') }));
+    expect(fake.reqs.filter((r) => r.kind === 'v2')).toHaveLength(1);
+    expect(JSON.stringify((await reread()).ses_a)).toBe(bigSession('quota2'));
+  });
+
+  it('a page that hides while a large write is still in the worker: the newest save is written here at once and wins', async () => {
+    fake.delay = 50;
+    const db = await page();
+    const older = db.set('ogs-app', value({ ses_a: bigSession('older') }));
+    await new Promise((r) => setTimeout(r, 5)); // the older write is in the worker now
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    const newer = db.set('ogs-app', value({ ses_a: bigSession('newer'), ses_b: '{"id":"ses_b"}' }));
+    await Promise.all([older, newer]);
+    await new Promise((r) => setTimeout(r, 80)); // a worker that was not ended would land its older write now
+    expect(fake.reqs.filter((r) => r.kind === 'v2')).toHaveLength(1);
+    const read = await reread();
+    expect(JSON.stringify(read.ses_a)).toBe(bigSession('newer'));
+    expect(read.ses_b).toEqual({ id: 'ses_b' });
+  });
+
+  it('a session text written here afterwards is let go by the worker', async () => {
+    const db = await page();
+    await db.set('ogs-app', value({ ses_a: bigSession('held') }));
+    await db.set('ogs-app', value({ ses_a: '{"id":"ses_a","small":true}' }));
+    expect(fake.reqs.at(-1)).toMatchObject({ kind: 'forget', drop: ['ses_a'] });
   });
 
   it('the disk commit names the session the worker holds and the server gets the full, same bytes', async () => {

@@ -40,6 +40,12 @@ describe('cachedJson', () => {
     expect(cachedJson(v)).toBe(JSON.stringify(v));
   });
 
+  it('a toJSON that returns a Date or a class instance is applied once, as JSON.stringify does', () => {
+    class Point { constructor(public x: number, public y = { deep: [1, 2] }) {} }
+    const v = { a: { toJSON: () => new Date(0) }, b: new Point(3), c: [{ toJSON: () => new Point(4) }], d: new Number(5), pad: 'z'.repeat(300) };
+    expect(cachedJson(v)).toBe(JSON.stringify(v));
+  });
+
   it('a new parent over unchanged children re-serializes only what changed', () => {
     const shapes = Array.from({ length: 200 }, (_, i) => ({ id: i, d: 'M0 0'.repeat(80) }));
     const doc = { layers: [{ shapes }] };
