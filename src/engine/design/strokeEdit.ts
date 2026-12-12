@@ -67,3 +67,9 @@ export function cutPickedStrokesAcross(sessionId: string, docId: string, layerId
 export function erasePickedStrokes(sessionId: string, docId: string, layerId: string, center: [number, number], radius: number, record: boolean): boolean {
   return replace(sessionId, docId, layerId, (s) => eraseStroke(s, center, radius), { record });
 }
+
+/** Rub a sequence of circles out of the picked strokes in memory and commit once per pointer event. */
+export function erasePickedStrokesAlong(sessionId: string, docId: string, layerId: string, centers: Array<[number, number]>, radius: number, record: boolean): boolean {
+  if (!centers.length) return false;
+  return replace(sessionId, docId, layerId, (s) => centers.reduce<Stroke[]>((acc, c) => acc.flatMap((st) => eraseStroke(st, c, radius)), [s]), { record });
+}

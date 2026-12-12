@@ -441,17 +441,19 @@ export function faces(areas: Area[], cutters: Pt[][] = [], o?: BooleanOptions): 
     const norm = (areas ?? []).map((a) => normalize(a, tol));
     if (norm.reduce((n, ps) => n + ps.reduce((m, p) => m + p.length, 0), 0) > MAX_FACE_VERTS) return null;
     const min = minArea(tol);
-    let list: Array<{ comp: Comp; src: number[] }> = [];
+    let list: Array<{ comp: Comp; box: Box; src: number[] }> = [];
     let covered: Paths64 = [];
     for (let i = 0; i < norm.length; i++) {
       const b = norm[i];
       if (!b.length) continue;
+      const bBox = boundsOf(b);
       const next: typeof list = [];
       for (const f of list) {
-        for (const comp of pieces('intersection', f.comp, b, min)) next.push({ comp, src: [...f.src, i] });
-        for (const comp of pieces('difference', f.comp, b, min)) next.push({ comp, src: f.src });
+        if (!hits(f.box, bBox, 0)) { next.push(f); continue; }
+        for (const comp of pieces('intersection', f.comp, b, min)) next.push({ comp, box: boundsOf([comp[0]]), src: [...f.src, i] });
+        for (const comp of pieces('difference', f.comp, b, min)) next.push({ comp, box: boundsOf([comp[0]]), src: f.src });
       }
-      for (const comp of covered.length ? pieces('difference', b, covered, min) : pieces('union', b, [], min)) next.push({ comp, src: [i] });
+      for (const comp of covered.length ? pieces('difference', b, covered, min) : pieces('union', b, [], min)) next.push({ comp, box: boundsOf([comp[0]]), src: [i] });
       covered = covered.length ? union([...covered, ...b], NZ) : b;
       list = next;
       if (list.length > MAX_FACES) return null;
@@ -459,7 +461,12 @@ export function faces(areas: Area[], cutters: Pt[][] = [], o?: BooleanOptions): 
     for (const c of cutters ?? []) {
       const strip = stripPaths(c);
       if (!strip.length) continue;
-      list = list.flatMap((f) => { const parts = pieces('difference', f.comp, strip, min); return parts.length > 1 ? parts.map((comp) => ({ comp, src: f.src })) : [f]; });
+      const sBox = boundsOf(strip);
+      list = list.flatMap((f) => {
+        if (!hits(f.box, sBox, 0)) return [f];
+        const parts = pieces('difference', f.comp, strip, min);
+        return parts.length > 1 ? parts.map((comp) => ({ comp, box: boundsOf([comp[0]]), src: f.src })) : [f];
+      });
       if (list.length > MAX_FACES) return null;
     }
     return list.map((f) => { const segs = fitComp(f.comp, fitTol); facePolys.set(segs, f.comp); return { segs, sources: f.src }; });

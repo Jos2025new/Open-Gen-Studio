@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import type { Stroke } from '../../engine/strokeTypes';
 import { bakeStroke, bendStroke, strokeHandles, worldPoints } from '../../engine/design/strokes';
-import { cutPickedStrokes, cutPickedStrokesAcross, erasePickedStrokes, usePickedStrokes } from '../../engine/design/strokeEdit';
+import { cutPickedStrokes, cutPickedStrokesAcross, erasePickedStrokesAlong, usePickedStrokes } from '../../engine/design/strokeEdit';
 import { nearestOnStroke } from '../../engine/design/strokeCut';
 import { getDoc, patchLayer } from '../../engine/design/actions';
 import { useNodeEditMode } from '../../engine/design/nodeEditMode';
@@ -69,7 +69,8 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
     if (g?.kind !== 'erase') return;
     const r = radiusPx / view.zoom, from = g.last ?? [p.x, p.y], n = Math.max(1, Math.ceil(Math.hypot(p.x - from[0], p.y - from[1]) / Math.max(0.5, r / 2)));
     g.last = [p.x, p.y];
-    for (let i = 1; i <= n; i++) if (erasePickedStrokes(sessionId, doc.id, layerId, [from[0] + ((p.x - from[0]) * i) / n, from[1] + ((p.y - from[1]) * i) / n], r, !g.moved)) g.moved = true;
+    const centers: Array<[number, number]> = Array.from({ length: n }, (_, k) => { const i = k + 1; return [from[0] + ((p.x - from[0]) * i) / n, from[1] + ((p.y - from[1]) * i) / n]; });
+    if (erasePickedStrokesAlong(sessionId, doc.id, layerId, centers, r, !g.moved)) g.moved = true;
   };
   const move = (e: React.PointerEvent) => {
     const g = drag.current, p = page(e), at = stageLocalPoint(e, ref.current, view);
@@ -122,8 +123,10 @@ export function StrokeTools({ view, sessionId, doc }: { view: View; sessionId: s
     {mode !== 'move' && <rect className="path-tools-hit" x={-4000} y={-4000} width={12000} height={12000} />}
     {mode === 'move' && strokes.map((picked) => {
       const si = live.findIndex((s) => s.id === picked.id), s = live[si];
-      return s ? strokeHandles(s).map((i) => { const q = worldPoints(s)[i]; if (!q) return null; const c = scr(q[0], q[1]);
-        return <circle key={`${s.id}:${i}`} className="stroke-ruler-handle" cx={c.x} cy={c.y} r={5} onPointerDown={(e) => { if (e.button === 0) begin(e, si, i); }} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />; }) : null;
+      if (!s) return null;
+      const pts = worldPoints(s);
+      return strokeHandles(s).map((i) => { const q = pts[i]; if (!q) return null; const c = scr(q[0], q[1]);
+        return <circle key={`${s.id}:${i}`} className="stroke-ruler-handle" cx={c.x} cy={c.y} r={5} onPointerDown={(e) => { if (e.button === 0) begin(e, si, i); }} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />; });
     })}
     {mark && <><line className="cut-mark" x1={mark.a.x} y1={mark.a.y} x2={mark.b.x} y2={mark.b.y} /><circle className="cut-dot" cx={mark.c.x} cy={mark.c.y} r={3.5} /></>}
     {mode === 'cut' && trail && <line className="cut-rubber" x1={trail[0].x} y1={trail[0].y} x2={trail[1].x} y2={trail[1].y} />}

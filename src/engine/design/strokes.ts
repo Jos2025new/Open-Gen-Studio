@@ -252,7 +252,6 @@ export function drawSolidStroke(ctx: CanvasRenderingContext2D, s: Stroke): void 
 }
 
 function solidPath(s: Stroke): Path2D | null {
-  if (!s.matrix) { const d = strokePath(s); return d ? new Path2D(d) : null; }
   const hit = localEntry(s);
   if (!hit.path) { const d = outlinePath(hit.local); if (!d) return null; hit.path = new Path2D(d); }
   return hit.path;

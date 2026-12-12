@@ -54,11 +54,14 @@ function beginLineart({ state, current, act, p, e }: PointerPress) {
 const gestures = {
   stroke: {
     move({ state, d, e }) {
-      const { drag, toDoc, liveRaf, lineart, setLive } = state;
+      const { drag, toDoc, view, liveRaf, lineart, setLive } = state;
+      const minDist = Math.min(1, 0.75 / Math.max(0.1, view.zoom));
       const events = e.nativeEvent.getCoalescedEvents?.() ?? [];
       for (const ev of events.length ? events : [e.nativeEvent]) {
-        const q = toDoc(ev.clientX, ev.clientY);
-        d.points.push([q.x, q.y, d.pen ? ev.pressure || 0.5 : 0.5]);
+        const q = toDoc(ev.clientX, ev.clientY), pr = d.pen ? ev.pressure || 0.5 : 0.5;
+        const last = d.points[d.points.length - 1];
+        if (last && Math.hypot(q.x - last[0], q.y - last[1]) < minDist && (!d.pen || Math.abs(pr - last[2]) <= 0.05)) continue;
+        d.points.push([q.x, q.y, pr]);
       }
       // Rebuilt and shown once per frame, however many pointer events come in between.
       liveRaf.current ??= requestAnimationFrame(() => {
@@ -67,13 +70,16 @@ const gestures = {
         if (cur?.kind === 'stroke') setLive(newStroke([...cur.points], lineart, !cur.pen));
       });
     },
-    up({ state, d }) {
-      const { sessionId, doc, liveRaf, lineart, setLive } = state;
+    up({ state, d, e }) {
+      const { sessionId, doc, toDoc, liveRaf, lineart, setLive } = state;
       if (liveRaf.current != null) cancelAnimationFrame(liveRaf.current);
       liveRaf.current = null;
       setLive(null);
       const current = getDoc(sessionId, doc.id);
       if (!current) return;
+      const last = d.points[d.points.length - 1];
+      const p = e ? toDoc(e.clientX, e.clientY) : null;
+      if (last && p && Math.hypot(p.x - last[0], p.y - last[1]) > 1e-4) d.points.push([p.x, p.y, last[2]]);
       const stroke = newStroke(d.points, lineart, !d.pen);
       record(current);
       const target = d.layerId ? current.layers.find((l) => l.id === d.layerId) : undefined;
