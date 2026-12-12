@@ -56,6 +56,11 @@ export function designerClipboard(
   const copy = (e: ClipboardEvent) => {
     const curDoc = resolveDoc();
     if (e.defaultPrevented || !allowed() || inField(e) || window.getSelection()?.toString() || !curDoc) return;
+    // Picked shapes on a vector layer win over a leftover pixel selection: copy them as objects.
+    if (e.type === 'copy' && activeLayer(curDoc)?.type === 'vector') {
+      const objSvg = copyObjects(sessionId, curDoc.id);
+      if (objSvg !== null) { e.preventDefault(); e.clipboardData?.setData('text/plain', objSvg); toast('Object copied', 'success'); return; }
+    }
     // With a pixel selection: only the selected pixels of the active layer (Ctrl+X also erases them).
     const selAtCopy = getSelection(curDoc.id);
     if (selAtCopy) {
