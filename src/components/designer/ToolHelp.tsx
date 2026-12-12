@@ -32,7 +32,8 @@ export const TOOL_HELP: Record<DesignTool, string> = {
   curve: 'Drag to draw a curve · Bend sets how far it bows',
   arrow: 'Drag to draw an arrow',
   text: 'Click on the page to add a text · font, size and colour are in the strip',
-  shapeBuilder: 'Shape Builder: drag across regions to merge · Delete mode (or Alt) removes · Esc cancels',
+  shapeBuilder: 'Shape Builder: drag across regions to merge · Shift-click adds a shape · box on empty space picks · Delete mode (or Alt) removes · Esc cancels',
+  knife: 'Knife: drag a line across objects to cut them · Shift = straight line · Cut the document is in the tool settings',
   ruler: 'Drag to place a straight, ellipse or perspective guide · drag its round handles to adjust it · the Brush follows it while on',
 };
 

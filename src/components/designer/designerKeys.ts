@@ -105,6 +105,9 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
   } else if (!mod && !e.altKey && e.shiftKey && k === 'm' && (!tools || tools.has('shapeBuilder'))) {
     e.preventDefault();
     setUi({ tool: 'shapeBuilder' });
+  } else if (!mod && !e.altKey && e.shiftKey && k === 'k' && (!tools || tools.has('knife'))) {
+    e.preventDefault();
+    setUi({ tool: 'knife' });
   } else if (!tools && !mod && !e.altKey && e.shiftKey && k === 'r') {
     e.preventDefault();
     setUi({ rulers: !useStore.getState().ui.rulers });
