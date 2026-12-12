@@ -20,6 +20,7 @@ import { fxPlan } from '../fx/plan';
 import { fxFilter } from '../fx/svg';
 import { FX_DEFS } from '../fx/defs';
 import type { FxLayer } from '../fx/types';
+import { clipLookup, clipOf, clipPathOf } from './clipMask';
 
 /*
  * Vector export. Each layer stays an editable object: shapes as SVG shapes, text as <text> (editable when the
@@ -103,6 +104,19 @@ function alignedBody(s: VectorShape): string {
   const def = inside ? `<clipPath id="${id}">${geo}</clipPath>` : `<mask id="${id}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/>${geo}</mask>`;
   const stroked = `<g ${inside ? 'clip-path' : 'mask'}="url(#${id})">${strokeEl}</g>`;
   return `<g data-ogs="stroke-${inside ? 'inside' : 'outside'}"><defs>${def}</defs>${s.paintOrder === 'stroke' ? stroked + fillEl : fillEl + stroked}</g>`;
+}
+
+/** A clip shape writes nothing itself; shapes it clips are wrapped in a <g clip-path> with its outline as <clipPath> (clipMask.ts). */
+export function clippedSvg(shapes: readonly VectorShape[], one: (s: VectorShape) => string): (s: VectorShape) => string {
+  const by = clipLookup(shapes);
+  if (!by) return one;
+  return (s) => {
+    if (s.isClip) return '';
+    const clip = clipOf(by, s);
+    if (!clip) return one(s);
+    const id = `clip-${xmlEscape(clip.id)}-${xmlEscape(s.id)}`, { d, rule } = clipPathOf(clip);
+    return `<g data-ogs="clip" clip-path="url(#${id})"><defs><clipPath id="${id}"><path d="${xmlEscape(d)}" clip-rule="${rule}"/></clipPath></defs>${one(s)}</g>`;
+  };
 }
 
 function shapeBody(s: VectorShape): string {
@@ -268,7 +282,7 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     } else if (l.type === 'vector') {
       // Pressure strokes become their filled outline: an editable path, not the original gesture.
       const strokes = await Promise.all((l.strokes ?? []).map((s) => strokeSvg(s)));
-      inner = shapesSvgTree(keepHidden ? l : shownLayer(l), shapeOrPicture, xmlEscape) + strokes.join('');
+      inner = shapesSvgTree(keepHidden ? l : shownLayer(l), clippedSvg(l.shapes, shapeOrPicture), xmlEscape) + strokes.join('');
       if (l.pixelMask) {
         const mask = l.pixelMask, href = await deps.rasterHref(mask);
         // Without its mask the layer would show what the mask hides: left out, and said.
