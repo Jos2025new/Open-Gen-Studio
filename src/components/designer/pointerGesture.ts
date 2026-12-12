@@ -20,7 +20,10 @@ function listen(): void {
   const release = (e: PointerEvent) => { held.delete(e.pointerId); flush(); };
   window.addEventListener('pointerup', release, true);
   window.addEventListener('pointercancel', release, true);
-  // A lost pointerup must not keep previews stale.
+  // A lost pointerup (native context menu, release outside the window, a pen or touch id gone) must not keep previews
+  // stale: a move with no button down, a lost capture or leaving the window also end the gesture.
+  window.addEventListener('lostpointercapture', release, true);
+  window.addEventListener('pointermove', (e) => { if (held.size && e.buttons === 0) { held.clear(); flush(); } }, true);
   window.addEventListener('blur', () => { held.clear(); flush(); });
 }
 

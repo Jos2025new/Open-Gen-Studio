@@ -29,8 +29,10 @@ test('vector scale: first paint and one-object drag per phase, pixel-exact again
   log(`setup done; page errors: ${JSON.stringify(errors).slice(0, 600)}`);
   log(`doc: ${await page.evaluate(async () => { const S = await import('/src/store/store.ts' as string), A = await import('/src/engine/design/actions.ts' as string); const sid = S.useStore.getState().activeSessionId; return JSON.stringify({ sid, doc: A.activeDoc(sid)?.id ?? null, ws: S.useStore.getState().ui.workspace }); })}`);
   const cases: unknown[] = [];
-  const traceId = await page.evaluate((label) => (window as any).__OGS_TRACE__.start(label, { domains: ['render', 'designer', 'history', 'browser', 'memory'] }), label);
-  const mark = (t: string) => page.evaluate((t) => (window as any).__OGS_TRACE__.mark(t), t);
+  // VECTOR_PERF_TRACE=0 measures as a user works (no trace recording); the stage path must not depend on it.
+  const traced = process.env.VECTOR_PERF_TRACE !== '0';
+  const traceId = traced ? await page.evaluate((label) => (window as any).__OGS_TRACE__.start(label, { domains: ['render', 'designer', 'history', 'browser', 'memory'] }), label) : null;
+  const mark = (t: string) => (traced ? page.evaluate((t) => (window as any).__OGS_TRACE__.mark(t), t) : Promise.resolve());
   for (const phase of chosen) {
     const { objects, nodes } = PHASES[phase];
     // Inject the scene: one vector layer on a 1920×1080 page, objects on a grid, touching neighbours.
@@ -127,7 +129,7 @@ test('vector scale: first paint and one-object drag per phase, pixel-exact again
     cases.push({ phase, objects, nodes: objects * nodes, ...fixture, zoom: +z.toFixed(3), reps, proof });
     console.log(JSON.stringify({ phase, firstPaintMs: fixture.firstPaintMs, reps, proof }));
   }
-  const saved = await page.evaluate(() => (window as any).__OGS_TRACE__.stop());
+  const saved = traced ? await page.evaluate(() => (window as any).__OGS_TRACE__.stop()) : null;
   writeFileSync(`${dir}/${label}.json`, JSON.stringify({ label, traceId, saved, cases, errors }, null, 2));
   expect(errors).toEqual([]);
 });

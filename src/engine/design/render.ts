@@ -246,18 +246,19 @@ export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { h
   ctx.clip();
   const steps = fxPlan(doc.layers, opts.hideLayerId);
   // Editor latency is independent of the domains selected for recording.
-  const stage = traceStatus() !== null && (ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas');
+  // The editor's stage (retained page) whether or not a trace is recording; the trace only adds its timing.
+  const onStage = !!(ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas'), stage = traceStatus() !== null && onStage;
   const { context, end } = beginRender(opts.origin ?? (stage ? 'editor' : 'offscreen'), { layers: doc.layers.length, fx: steps.reduce((k, s) => k + (s.t === 'clip' ? s.fx.length : s.t === 'below' ? 1 : 0), 0), page: `${doc.width}x${doc.height}` });
   if (stage) takeCanvasCount();
   const m = ctx.getTransform();
   // Stage without FX: retained page, at whole-pixel views (Paso 6) and, composed at the view's sub-pixel offset, at any other unturned view.
-  if (steps.every((s) => s.t === 'draw') && !(stage && m.b === 0 && m.c === 0 && m.a === m.d)) {
+  if (steps.every((s) => s.t === 'draw') && !(onStage && m.b === 0 && m.c === 0 && m.a === m.d)) {
     if (doc.background) {
       ctx.fillStyle = doc.background;
       ctx.fillRect(0, 0, doc.width, doc.height);
     }
     for (const s of steps) drawLayer(ctx, s.layer);
-  } else drawWithFx(ctx, doc, steps, opts.resolution === 'document', context, !!(ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas'), !!opts.hideLayerId, opts.exportScale);
+  } else drawWithFx(ctx, doc, steps, opts.resolution === 'document', context, onStage, !!opts.hideLayerId, opts.exportScale);
   ctx.restore();
   end?.(stage ? takeCanvasCount() : undefined);
   if (stage) frameShown();

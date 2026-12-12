@@ -1,7 +1,8 @@
 import type { Layer, VectorLayer, VectorShape } from '../types';
 import { shapeBox, type Box } from './doc';
 import { hasGroupLook } from './groupPaint';
-import { shapePaintMargin } from './retainedPage';
+import { strokeReach } from './shapeLook';
+import { pathTransform } from './path';
 
 /*
  * Vector scenes with many objects (docs/history 087): what keeps a frame proportional to what changed or shows,
@@ -26,7 +27,23 @@ export function cachedPath2D(d: string): Path2D {
   return p;
 }
 
-/** Page area one shape can paint: its box grown by stroke, markers and blur (same reach as layerPaintMargin). */
+/**
+ * How far one shape's paint can reach past its box, in page units: the stroke with its joins, caps and alignment
+ * (strokeReach), a path's stroke scaled with it (scaleStroke), markers, blur, a turned shape's stretch, and the old
+ * layer margin as a floor. Per shape it must not fall short: a moved object would leave pieces behind.
+ */
+export function shapePaintMargin(s: VectorShape): number {
+  const stroked = !!(s.stroke || s.strokeGradient) && (s.strokeWidth ?? 0) > 0;
+  const t = s.type === 'path' && s.scaleStroke ? pathTransform(s) : null;
+  const k = t ? Math.max(1, Math.sqrt(Math.abs(t.sx * t.sy)), Math.abs(t.sx), Math.abs(t.sy)) : 1;
+  const sw = stroked ? s.strokeWidth * k : 0;
+  const markers = (s.markerStart && s.markerStart !== 'none') || (s.markerEnd && s.markerEnd !== 'none');
+  const reach = stroked ? Math.max(strokeReach({ ...s, stroke: s.stroke || '#000', strokeWidth: sw }), sw * (markers ? 4 : 2.5)) : 0;
+  const stretch = s.rot ? Math.max(1, Math.hypot(s.rot[0], s.rot[2]), Math.hypot(s.rot[1], s.rot[3])) : 1;
+  return (reach + (s.blur ? 3 * s.blur : 0)) * stretch + 4;
+}
+
+/** Page area one shape can paint: its box grown by shapePaintMargin. */
 function shapePaintBox(s: VectorShape): Box {
   const b = shapeBox(s), m = shapePaintMargin(s);
   return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m };
@@ -61,8 +78,8 @@ export function vectorShapesChange(a: Layer, b: Layer): Box | null | undefined {
   if (a === b) return null;
   if (a.type !== 'vector' || b.type !== 'vector' || a.id !== b.id) return undefined;
   const x = a as VectorLayer, y = b as VectorLayer;
-  if (x.visible !== y.visible || x.opacity !== y.opacity || x.blend !== y.blend || x.pixelMask !== y.pixelMask
-    || x.strokes !== y.strokes || x.objectGroups !== y.objectGroups || x.transform !== y.transform) return undefined;
+  // Anything but the shapes list that differs (look, mask, strokes, groups, depth order, a field added later): whole box.
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (k !== 'shapes' && (x as unknown as Record<string, unknown>)[k] !== (y as unknown as Record<string, unknown>)[k]) return undefined;
   if (hasGroupLook(x) || hasGroupLook(y)) return undefined;
   const boxes: Box[] = [];
   if (x.shapes.length === y.shapes.length) {

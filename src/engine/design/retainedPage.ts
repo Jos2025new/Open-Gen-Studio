@@ -1,6 +1,7 @@
 import type { FxOp, FxLayer } from '../fx/types';
 import type { FxStep } from '../fx/plan';
-import type { Layer, VectorShape } from '../types';
+import type { Layer } from '../types';
+import { shapePaintMargin } from './vectorScene';
 import type { Box } from './doc';
 
 /*
@@ -45,12 +46,6 @@ export function fxMargin(op: Pick<FxOp, 'kind' | 'enabled' | 'params'>, scale: n
 }
 
 /** Extra document-space bleed beyond `layerBox` for vector strokes/blur/markers and text overhang. */
-/** The same bleed for one shape (vectorScene.ts uses it to dirty and cull shape by shape). */
-export function shapePaintMargin(s: VectorShape): number {
-  const sw = s.stroke || s.strokeGradient ? (s.strokeWidth ?? 0) : 0;
-  const strokePad = sw > 0 ? sw * ((s.markerStart && s.markerStart !== 'none') || (s.markerEnd && s.markerEnd !== 'none') ? 4 : 2.5) : 0;
-  return strokePad + (s.blur ? 3 * s.blur : 0) + 4;
-}
 export function layerPaintMargin(l: Layer): number {
   let pad = 0;
   if (l.type === 'vector') {
@@ -144,7 +139,7 @@ function changedArea(prev: StepSig, cur: StepSig, memo?: FrameMemo): Rect | null
   // A new version of a layer drawn plainly, with all else the same: only what its content says changed.
   const a = prev.source?.[0] as Layer | undefined, b = cur.source?.[0] as Layer | undefined;
   if (memo?.diff && prev.plain && cur.plain && a && b && a !== b && prev.source!.length === 1 && cur.source!.length === 1
-    && !!prev.render && !!cur.render && sameKey(prev.render.slice(1), cur.render.slice(1))) {
+    && !!prev.render && !!cur.render && sameKey(prev.render.slice(1), cur.render.slice(1)) && sameKey(prev.versions ?? [], cur.versions ?? [])) {
     const d = memo.diff(a, b), k = memo.scale;
     if (d === null) return null;
     if (d) return { x0: d.x * k, y0: d.y * k, x1: (d.x + d.w) * k, y1: (d.y + d.h) * k };
@@ -191,7 +186,8 @@ export function planFrame(prev: FrameMemo | null, cur: FrameMemo): FramePlan {
     }
   }
   if (!dirty) return { kind: 'full', why: 'no area' };
-  const rect = clipTo(dirty, cur.W, cur.H);
+  // At a sub-pixel phase the page is drawn shifted by up to 1 px: the area grows by that pixel.
+  const rect = clipTo(cur.phase && cur.phase !== '0,0' ? grow(dirty, 1) : dirty, cur.W, cur.H);
   if (isEmpty(rect)) return { kind: 'full', why: 'outside the page' };
   if ((rect.x1 - rect.x0) * (rect.y1 - rect.y0) > MAX_REGION_SHARE * cur.W * cur.H) return { kind: 'full', why: 'large region' };
   return { kind: 'region', rect, reach };
