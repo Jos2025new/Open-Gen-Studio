@@ -29,7 +29,7 @@ export function picksBox(shapes: readonly VectorShape[]): Box | null {
 }
 
 /** SVG text for the system clipboard: the shapes at their page position, cropped to their joint box. */
-export function shapesToSvg(shapes: readonly VectorShape[]): string | null {
+function shapesToSvg(shapes: readonly VectorShape[]): string | null {
   const box = picksBox(shapes);
   if (!box) return null;
   const moved = shapes.map((s) => ({ ...s, x: s.x - box.x, y: s.y - box.y }) as VectorShape);
@@ -40,8 +40,7 @@ export function shapesToSvg(shapes: readonly VectorShape[]): string | null {
 
 let held: { shapes: VectorShape[]; at: number; pastes: number; svg: string | null } | null = null;
 
-/** When the object clipboard was last filled (0 = never); the image clipboard wins when it is newer. */
-export const objectClipboardTime = (): number => held?.at ?? 0;
+
 export const hasObjectClipboard = (): boolean => Boolean(held);
 /** True when this system-clipboard text is what the last object copy wrote (so a Ctrl+V of other text is left alone). */
 export const isHeldSvg = (text: string): boolean => Boolean(held && (!text || text === held.svg));
@@ -58,7 +57,7 @@ export function copyObjects(sessionId: string, docId: string): string | null {
 }
 
 /** The held shapes with fresh ids, offset, keeping clip links among themselves; groups are not kept (each paste starts loose). */
-export function freshCopies(shapes: readonly VectorShape[], dx: number, dy: number): VectorShape[] {
+function freshCopies(shapes: readonly VectorShape[], dx: number, dy: number): VectorShape[] {
   const ids = new Map(shapes.map((s) => [s.id, uid('shp')]));
   return shapes.map((s) => {
     const { groupId: _g, clipBy, ...rest } = structuredClone(s) as VectorShape;
@@ -89,7 +88,7 @@ export function pasteObjects(sessionId: string, docId: string): string[] | null 
 // ------------------------------------------------------------------ properties
 
 /** The look fields «Paste properties» carries (SVG-ish: fills, stroke, opacity, blur, dash, caps). Geometry never moves. */
-export const STYLE_KEYS = [
+const STYLE_KEYS = [
   'fill', 'fillColor', 'fillToken', 'fillGradient', 'fillOpacity', 'fillRule',
   'stroke', 'strokeColor', 'strokeToken', 'strokeGradient', 'strokeWidth', 'widthToken', 'strokeOpacity', 'strokeAlign',
   'join', 'cap', 'miter', 'dash', 'dashOffset', 'paintOrder', 'blur', 'markerStart', 'markerEnd', 'scaleStroke',
@@ -101,14 +100,14 @@ export const hasCopiedStyle = (): boolean => Boolean(style);
 export function clearCopiedStyle(): void { style = null; }
 
 /** The look of a shape: only the fields it has set. */
-export function styleOf(s: VectorShape): ShapeStyle {
+function styleOf(s: VectorShape): ShapeStyle {
   const out: Record<string, unknown> = {};
   for (const k of STYLE_KEYS) if (s[k] !== undefined) out[k] = structuredClone(s[k]);
   return out as ShapeStyle;
 }
 
 /** Give a shape a look: fields the look lacks are cleared (so the target does not keep an older gradient or dash). */
-export function withStyle(s: VectorShape, look: ShapeStyle): VectorShape {
+function withStyle(s: VectorShape, look: ShapeStyle): VectorShape {
   const next = { ...s } as Record<string, unknown>;
   for (const k of STYLE_KEYS) delete next[k];
   for (const [k, v] of Object.entries(look)) next[k] = structuredClone(v);

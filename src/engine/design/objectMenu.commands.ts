@@ -40,9 +40,9 @@ export const commands = [
     },
   }),
   docCommand({
-    id: 'designer.object.copyStyle',
+    id: 'designer.object.copy_style',
     title: 'Copy properties',
-    description: 'Remembers the look of the first picked shape: fill, stroke, opacity, blur, dash.',
+    description: 'Remembers the look of the first picked shape: fill, stroke, blur, dash.',
     args: none,
     effect: 'write',
     undo: false,
@@ -53,7 +53,7 @@ export const commands = [
     },
   }),
   docCommand({
-    id: 'designer.object.pasteStyle',
+    id: 'designer.object.paste_style',
     title: 'Paste properties',
     description: 'Gives every picked shape the copied look, in one undo step. Returns {changed}.',
     args: none,
@@ -80,7 +80,7 @@ export const commands = [
     },
   }),
   docCommand({
-    id: 'designer.object.saveAsset',
+    id: 'designer.object.save_asset',
     title: 'Save object to Assets',
     description: 'Saves the picked shapes as a transparent image in the Library. Returns {asset}.',
     args: none,
