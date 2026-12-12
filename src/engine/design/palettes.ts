@@ -1,4 +1,4 @@
-import { createCanvas, ctx2d } from '../../lib/media';
+import { ctx2d } from '../../lib/media';
 import { uid } from '../../lib/id';
 import { setUi, useStore } from '../../store/store';
 import type { DesignDoc, Layer, RasterLayer } from '../types';
@@ -22,16 +22,16 @@ export const BUILTIN_PALETTES: readonly Palette[] = [
 ];
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
-export function parseHex(c: string | null | undefined): Rgb | null {
+function parseHex(c: string | null | undefined): Rgb | null {
   if (!c || !HEX.test(c.trim())) return null;
   let h = c.trim().slice(1);
   if (h.length === 3) h = [...h].map((x) => x + x).join('');
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
-export const toHex = ([r, g, b]: Rgb): string => '#' + [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
+const toHex = ([r, g, b]: Rgb): string => '#' + [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
 
 /** Index of the palette color closest to `rgb` (redmean distance, a cheap perceptual weighting). */
-export function nearestIndex(rgb: Rgb, palette: readonly Rgb[]): number {
+function nearestIndex(rgb: Rgb, palette: readonly Rgb[]): number {
   let best = 0, bd = Infinity;
   for (let i = 0; i < palette.length; i++) {
     const p = palette[i], rm = (rgb[0] + p[0]) / 2, dr = rgb[0] - p[0], dg = rgb[1] - p[1], db = rgb[2] - p[2];
@@ -75,7 +75,7 @@ export function quantize(samples: readonly Sample[], count = 8): string[] {
 }
 
 /** Colors of RGBA pixels (transparent ones skipped), looking at about `maxSamples` of them. */
-export function samplesFromPixels(data: Uint8ClampedArray, maxSamples = 6000): Sample[] {
+function samplesFromPixels(data: Uint8ClampedArray, maxSamples = 6000): Sample[] {
   const n = data.length / 4, step = Math.max(1, Math.floor(n / maxSamples)), out: Sample[] = [];
   for (let p = 0; p < n; p += step) if (data[p * 4 + 3] >= 128) out.push([data[p * 4], data[p * 4 + 1], data[p * 4 + 2], 1]);
   return out;
@@ -105,7 +105,7 @@ const mapGradient = (g: GradientPaint | undefined, fn: (c: string) => string): G
   g ? { ...g, stops: g.stops.map((s) => { const c = fn(s.color); return c === s.color ? s : { ...s, color: c, colorToken: undefined, colorValue: undefined }; }) } : g;
 
 /** Rewrites each hex color of a vector, text or stroke layer through `fn`; other layers come back as they are. */
-export function mapLayerColors(l: Layer, fn: (c: string) => string): Layer {
+function mapLayerColors(l: Layer, fn: (c: string) => string): Layer {
   if (l.type === 'text') { const c = fn(l.color); return c === l.color ? l : { ...l, color: c }; }
   if (l.type !== 'vector') return l;
   const shapes = l.shapes.map((s) => {
@@ -122,7 +122,7 @@ export function mapLayerColors(l: Layer, fn: (c: string) => string): Layer {
 }
 
 /** Every hex color the vectors, strokes and texts of the document use (with how many times). */
-export function vectorColorsOf(doc: DesignDoc): Map<string, number> {
+function vectorColorsOf(doc: DesignDoc): Map<string, number> {
   const seen = new Map<string, number>();
   for (const l of doc.layers) mapLayerColors(l, (c) => { const rgb = parseHex(c); if (rgb) { const h = toHex(rgb); seen.set(h, (seen.get(h) ?? 0) + 1); } return c; });
   return seen;

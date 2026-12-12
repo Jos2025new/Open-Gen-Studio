@@ -8,7 +8,7 @@ import type { DesignDoc, Subject } from './types';
 /* Document templates: Library entries (moodboard kind) flagged `template`. They reuse the Library save path;
    "From template" copies the saved document into a NEW one (new ids, new pixel blobs) and leaves the entry untouched. */
 
-export const isTemplate = (s: Pick<Subject, 'template'>): boolean => s.template === true;
+const isTemplate = (s: Pick<Subject, 'template'>): boolean => s.template === true;
 export const templatesOf = (library: readonly Subject[]): Subject[] => library.filter((s) => isTemplate(s) && s.versionId);
 
 /** Save the document as a template entry. The document itself is not left linked to it, so a later save never overwrites the template. */
