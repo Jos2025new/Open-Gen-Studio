@@ -68,3 +68,17 @@ Segunda vuelta de la misma revisión, sobre `d7ac9380`: «fusionable sí», A-D 
 - Una escritura grande que ya estaba en el worker al ocultarse o cerrarse la página, sin un commit nuevo detrás: ahora `pageLeaving` termina el worker y esa escritura se rehace aquí en el acto.
 - Un commit viejo saltado por el escrito al ocultarse ya no se marca como escrito ni se envía al disco después del nuevo; devuelve el último resultado del disco y, si el nuevo falla, falla con él.
 - Aceptado: una pestaña que nace oculta guarda en el hilo principal mientras siga oculta (solo rendimiento).
+
+## Auditoría KISS/YAGNI (dos Opus independientes, cruzadas)
+
+Autorización: «Haz todo y que quede bien». Coincidieron en siete puntos; se aplicó todo lo coincidente y lo validado de cada uno, en `8cfd982a`, `bb3cbcab` y `6f4d8ee8`:
+
+- Fuera la ruta Blob del estado entero (`blob()`, `StateBody`) y la agrupación de `setState`, sin consumidor en producción: `setState` es un PUT simple, una vez por carga.
+- Una sola caché de texto: `jsonCache`; `persistJson` ya no guarda la suya (`kept`). Una sesión de menos de 256 caracteres se serializa cada vez (coste trivial).
+- La parte global se serializa una vez por guardado; el texto entero solo cuando se pide `text()` (revertir al disco, tests).
+- Fuera `commitChain`: `setCommit` ya va en serie dentro de `sendChain`. El bloque «envío sin confirmar» es una función.
+- Una bandera de `pagehide` (`pageUnloading`, en `saveWorker.ts`), una función de escritura y otra de textos retenidos para los dos hilos, nombres de la base compartidos; `commitBody.ts` se repartió entre `saveWorker.ts` y `disk.ts`; sin respuesta `missing`.
+- Riesgo de mismo origen (la caché por objeto): al ocultarse la página, si hubo textos reutilizados, se verifica el último estado con una pasada completa y se vuelve a guardar si alguno estaba mal (`flushOnHide`, test que falla sin el arreglo). Memoria medida con la escena de 10k (Node 22): el diseño anterior retenía 25 MB; `jsonCache`, 67-68 MB estables tras 120 arrastres, sin crecer. Un tope a los niveles intermedios no la baja (67 MB): no se añadió.
+- Un guardado viejo saltado por el commit del cierre devuelve `browser-only`, no el resultado de otro envío.
+- Rechazado: quitar `onversionchange` del worker. Hay escenario: otra pestaña que toma el cerrojo y borra los datos quedaría bloqueada por esa conexión.
+
