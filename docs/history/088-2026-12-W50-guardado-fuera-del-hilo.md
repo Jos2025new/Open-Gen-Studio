@@ -82,3 +82,14 @@ Autorización: «Haz todo y que quede bien». Coincidieron en siete puntos; se a
 - Un guardado viejo saltado por el commit del cierre devuelve `browser-only`, no el resultado de otro envío.
 - Rechazado: quitar `onversionchange` del worker. Hay escenario: otra pestaña que toma el cerrojo y borra los datos quedaría bloqueada por esa conexión.
 - Revisión adversarial (Sonnet) de la auditoría: «fusionable sí». Sus reservas, corregidas con test: un guardado viejo que informa tarde «solo navegador» ya no cambia el indicador de uno nuevo confirmado en el disco; ocultar la página sin hallazgos ya no fuerza una pasada completa en el siguiente guardado; comentario huérfano en `disk.ts`. Aceptado: con un guardado pendiente al cerrar, ese guardado es pasada completa (~70 ms con la página oculta).
+
+## Medición en la app y fusión
+
+Banco e2e de 087 (`tests-e2e/vector-scale-performance.spec.ts`, `VECTOR_PERF_PHASES=3 VECTOR_PERF_TRACE=0`, Chrome con cabeza, sandbox vacío, 3 repeticiones por lado; lo ejecutó un Haiku con pasos cerrados). Al soltar el objeto, `main` (`759ef7bf`) → rama (`5f4ccd50`):
+
+- Tiempo bloqueado: 508 / 489 / 484 ms → 0 / 0 / 0 ms. Hueco máximo: 615,6 / 600,3 / 589,1 ms → 51,9 / 56,5 / 89,7 ms.
+- Causa en `main`, según los Long Animation Frames: `IDBTransaction.oncomplete` (`idb.ts`) e `IdleRequestCallback` (`persistDriver.ts`). En la rama no queda script largo al soltar (en una repetición, un evento de React de 49 ms).
+- Durante el arrastre no cambia (el guardado espera al final del gesto). Una repetición de la rama tuvo un hueco de 378 ms a mitad del arrastre, sin relación con el guardado y sin investigar.
+
+Fusionado en `main` el 2026-12-12 (`c643bfb9`, árbol idéntico a `5f4ccd50`, que pasó `npm test`: 5.969 tests). Pendiente posible: trocear el formato guardado para quitar los ~40 ms de aplanar y comparar (exige migración y aprobación).
+

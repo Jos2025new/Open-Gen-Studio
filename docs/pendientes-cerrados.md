@@ -4,6 +4,10 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `task/guardado-rapido` (2026-12-12; fusión `c643bfb9`; detalle en [088](history/088-2026-12-W50-guardado-fuera-del-hilo.md))
+
+- **Guardado al soltar con 10k objetos** (nota 19 de [render-estado](render-estado.md)): IndexedDB y el cuerpo del commit al disco en un worker, texto reutilizado por objeto y auditoría KISS/YAGNI. Medido en la app: bloqueo al soltar 484-508 ms → 0 ms.
+
 ## Cerrado en `task/ola0` (2026-12-08; commits `879c0a19`, `800882c0`, `a0069812`; detalle en [083](history/083-2026-12-W50-ola0-persistencia-cli.md))
 
 - **Ola 0 · `HTTP 400 /x/store/v2/commit` (`Save error` / `Disk copy pending`) y carreras `.tmp.*` en CLI:** `server/store-v2.js` acepta commits `delta` de `disk.setCommit` conservando `state.json`/`store-v2/HEAD.json` y todos los contratos protegidos (`baseAt` 409, `possible-loss`, `keep`, `backups/`, `commitId`/`retryOf`, `looksLost` contra `state.json` en migración, `Object.hasOwn(sessions, id)`), `server/sqlite/delta-client.mjs` envía ventana completa `spendLog` y orden completo tras commit sin confirmar, `server/sqlite/store-b-helpers.js` acepta `libraryIds` sintéticos (`#0`/`id#2`) en colecciones no-sesión, `server/external-cli-artifacts.mjs` espera `'close'` del `WriteStream` antes de `rmSync` y aborta subidas activas en `close()`/`error`, y se endurecieron `developEngine.ts` (`rev`/`sourceHash` tras `await`) y `CanvasSize.tsx` (`bgEdit` + `ratio`). Evidencia: auditoría GPT 6.2 Sol corroborada `9/9` por Neon externo (`8/9` reparados; `P3` anotado como preexistente de ADR 0014, superado por SQLite), `check-all.mjs` **22/22 PASS**, `tests/store-v2-delta.test.ts`, **16/16** suites protegidas/CLI/develop (`164/164` PASS) y **3×** estrés CLI (`24/24` PASS).

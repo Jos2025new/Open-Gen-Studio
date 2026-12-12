@@ -78,7 +78,7 @@ Detalle, cifras con su fuente y auditorías en el [historial 087](history/087-20
 16. **Atribución de d y e** con una medida limpia (sandbox vacío, una sola sesión).
 17. **Motor (tarea 2 de arquitectura):** aplazado por decisión del usuario; [decision-motor.md](decision-motor.md) no tiene recomendación.
 18. **Riesgos abiertos:** memoria del documento de 2048² con CPU, 2 057 MB (supera el tope de 1 800 MB); la CPU puede ser más lenta al dibujar (no medido); GPU no determinista, hasta 63/255 entre editor y exportación.
-19. **Guardado al soltar en escenas grandes** (087, 088): hilo principal por guardado con 10k objetos de ~400 ms a ~50-57 ms en el banco aislado (envío al disco y escritura de IndexedDB en un worker, texto reutilizado por objeto). Queda aplanar y comparar el texto (~40 ms); trocear el formato guardado lo bajaría más. Sin medir en el banco e2e de la app.
+19. **Guardado al soltar en escenas grandes** (087, 088): hilo principal por guardado con 10k objetos de ~400 ms a ~50-57 ms en el banco aislado (envío al disco y escritura de IndexedDB en un worker, texto reutilizado por objeto). En la app (banco e2e de 087, sandbox, fase 3, 3 repeticiones): al soltar, tiempo bloqueado 484-508 ms → 0 ms y hueco máximo 589-616 → 52-90 ms; fusionado en `main` (`c643bfb9`). Queda aplanar y comparar el texto (~40 ms); trocear el formato guardado lo bajaría más. Memoria: +42 MB estables con 10k objetos (medido en Node, no en la app).
 20. **Fases 4 y 5 del banco vectorial** (20k y 40k objetos) sin medir; la fase 3 de `main` ya colgó el navegador dos veces por RAM.
 21. **Prueba de píxeles del stage real:** la del banco compara la composición a escala 0,5 y fase 0, no el canvas del stage con su fase sub-píxel; medido además en la compilación de desarrollo.
 
