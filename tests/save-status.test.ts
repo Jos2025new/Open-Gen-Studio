@@ -27,6 +27,16 @@ describe('save status', () => {
     expect(hasPendingSave()).toBe(false);
   });
 
+  it('an older version reporting browser-only late does not reword a newer one confirmed on the disk', () => {
+    const older = markStateDirty();
+    beginStateSave(older);
+    const newer = markStateDirty();
+    beginStateSave(newer);
+    confirmStateSave(newer, false);
+    confirmStateSave(older, true); // skipped by the commit written at page hide
+    expect(saveStatus.getState()).toMatchObject({ confirmed: newer, browserOnly: false });
+  });
+
   it('does not mark a newer edit saved when an older save finishes', () => {
     const earlier = markStateDirty();
     beginStateSave(earlier);

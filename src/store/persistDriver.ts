@@ -3,7 +3,7 @@ import { storeHooks } from '../engine/storeBindings';
 import { stateDb } from '../lib/idb';
 import { holdsWriterLock } from '../lib/writerLock';
 import type { Persisted } from './mergePersistedState';
-import { persistState } from './persistJson';
+import { fullPassOnHide, persistState } from './persistJson';
 import { beginStateSave, failSave, hasPendingSave, markStateDirty, reportSave, saveStatus } from './saveStatus';
 
 // ------------------
@@ -88,6 +88,15 @@ function flushWrite(): Promise<void> {
 }
 
 /**
+ * The page hides or closes: what is waiting is saved with a full pass, and with nothing waiting the state saved last
+ * is checked against kept texts and saved again if one was stale (persistJson.ts).
+ */
+export function flushOnHide(): Promise<void> {
+  if (fullPassOnHide(pendingWrite ? undefined : lastWrite?.value) && !pendingWrite && lastWrite && holdsWriterLock()) pendingWrite = lastWrite;
+  return flushWrite();
+}
+
+/**
  * Explicit save: the latest state and every pending raster write must both finish. Throws when the BROWSER copy could
  * not be written (the handover of the writer lock stops on it); a disk that is down does not throw.
  */
@@ -132,7 +141,7 @@ if (typeof window !== 'undefined') {
     pressed.add(e.pointerId);
   }, true);
   for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, released as EventListener, true);
-  window.addEventListener('pagehide', () => void flushWrite());
+  window.addEventListener('pagehide', () => void flushOnHide());
   window.addEventListener('beforeunload', (e) => {
     if (!hasPendingSave()) return;
     void saveNow();
@@ -140,6 +149,6 @@ if (typeof window !== 'undefined') {
     e.returnValue = '';
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushWrite();
+    if (document.visibilityState === 'hidden') void flushOnHide();
   });
 }

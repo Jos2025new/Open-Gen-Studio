@@ -70,7 +70,7 @@ export default [
       ['src/components/space/PromptHistory.tsx', 'history.favorites.length >= 1000'],
       ['src/components/space/SpacePanel.tsx', 'onLaunch={recordCreatePrompt}'],
       ['src/components/composer/SendDirect.tsx', 'onLaunch?.(useStore.getState().composer.text)'],
-      ['src/lib/idb.ts', "'ogs-store-v2', 'ogs-prompts'"],
+      ['src/lib/idb.ts', "V2_DB, 'ogs-prompts'"],
     ],
     tests: ['tests/prompt-history.test.ts', 'tests/prompt-history-ui.test.ts', 'tests/prompt-history-wipe.test.ts'],
   },
