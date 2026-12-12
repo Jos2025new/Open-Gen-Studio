@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
 import { bytesBelow, commitBodyText, SYNC_LIMIT, type SessionText } from '../src/lib/commitBody';
+import { createSaveHandler, type SaveRequest } from '../src/lib/saveWorkerCore';
 
 /*
  * The disk commit body built off the main thread (history 088): the server must receive the same bytes as before, a
@@ -11,19 +13,20 @@ vi.mock('../src/lib/writerLock', () => ({ holdsWriterLock: () => true }));
 const oldBody = (head: string, list: SessionText[], tail: string) =>
   `${head}${list.map(([id, text]) => `${JSON.stringify(id)}:${JSON.stringify(text)}`).join(',')}${tail}`;
 
-/** A fake Worker running commitBody.worker.ts's job in this thread; `mode` makes it fail. */
+/** A fake Worker running the real save worker core (saveWorkerCore.ts) in this thread; `mode` makes it fail. */
 const fake = { mode: 'ok' as 'ok' | 'error' | 'crash' | 'silent', made: 0, posted: 0 };
 class FakeWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
   onmessageerror: (() => void) | null = null;
+  handle = createSaveHandler(new IDBFactory());
   constructor() { fake.made++; }
-  postMessage({ id, head, sessions, tail }: { id: number; head: string; sessions: SessionText[]; tail: string }) {
+  postMessage(msg: SaveRequest) {
     fake.posted++;
-    setTimeout(() => {
+    setTimeout(async () => {
       if (fake.mode === 'crash') return this.onerror?.();
       if (fake.mode === 'silent') return;
-      this.onmessage?.({ data: fake.mode === 'error' ? { id, error: 'boom' } : { id, blob: new Blob([commitBodyText(head, sessions, tail)], { type: 'application/json' }) } });
+      this.onmessage?.({ data: fake.mode === 'error' ? { id: msg.id, error: 'boom' } : await this.handle(msg) });
     }, 0);
   }
   terminate() {}
@@ -114,7 +117,7 @@ describe('commit body', () => {
       fake.mode = 'silent';
       const { disk } = await import('../src/lib/disk');
       const r = disk.setCommit(commit(1000, big));
-      await vi.advanceTimersByTimeAsync(10_001);
+      await vi.advanceTimersByTimeAsync(15_001);
       expect(await r).toBe('ok');
       expect(JSON.parse(sent[0].body).sessions.ses_a).toBe(big);
     } finally { vi.useRealTimers(); }

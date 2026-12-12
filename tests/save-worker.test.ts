@@ -1,0 +1,129 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSaveHandler, type SaveRequest } from '../src/lib/saveWorkerCore';
+
+/*
+ * The save worker (history 088) end to end: the real idb.ts and idb-keyval over an in-memory IndexedDB, with a fake
+ * Worker that runs the real worker core against the SAME database. Large format-2 writes go to the worker, small ones
+ * stay here, all in call order; a crash falls back to writing here; an IndexedDB error is still an error; the disk
+ * commit body reuses the session the worker already holds; the worker never blocks deleting the database.
+ */
+vi.mock('../src/lib/writerLock', () => ({ holdsWriterLock: () => true }));
+
+const fake = { mode: 'ok' as 'ok' | 'crash' | 'error', delay: 0, reqs: [] as SaveRequest[] };
+class FakeWorker {
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onmessageerror: (() => void) | null = null;
+  handle = createSaveHandler(indexedDB);
+  postMessage(msg: SaveRequest) {
+    fake.reqs.push(msg);
+    if (fake.mode === 'crash') { setTimeout(() => this.onerror?.(), 0); return; }
+    const reply = fake.mode === 'error' && msg.kind === 'v2' ? Promise.resolve({ id: msg.id, error: 'QuotaExceededError' }) : this.handle(msg);
+    void reply.then((r) => setTimeout(() => this.onmessage?.({ data: r }), fake.delay));
+  }
+  terminate() {}
+}
+
+const commits: string[] = [];
+let diskUp = false;
+beforeEach(() => {
+  vi.resetModules();
+  globalThis.indexedDB = new IDBFactory();
+  fake.mode = 'ok'; fake.delay = 0; fake.reqs.length = 0;
+  commits.length = 0; diskUp = false;
+  vi.stubGlobal('Worker', FakeWorker);
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === '/x/store/ping') return diskUp ? new Response('ok') : new Response(null, { status: 404 });
+    if (url === '/x/store/v2/commit') {
+      const b = init?.body;
+      commits.push(typeof b === 'string' ? b : await (b as Blob).text());
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 404 });
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const bigSession = (tag: string) => JSON.stringify({ id: 'ses_a', tag, shapes: Array.from({ length: 6000 }, (_, i) => ({ i, d: 'M0 0C1 2 3 4 5 6Z', note: 'ñ "q"' })) });
+const value = (sessions: Record<string, string>) => ({
+  text: () => '', blob: () => new Blob([]),
+  v2: { version: 1, globals: '{"settings":{}}', order: Object.keys(sessions), sessions: new Map(Object.entries(sessions)) },
+}) as never;
+const page = async () => (await import('../src/lib/idb')).stateDb;
+/** What a fresh page reads from IndexedDB (format 2). */
+async function reread(): Promise<Record<string, unknown>> {
+  vi.resetModules();
+  vi.stubGlobal('Worker', undefined);
+  const db = await page();
+  return JSON.parse((await db.get('ogs-app')) as string).state.sessions;
+}
+
+describe('save worker', () => {
+  it('a large session is written by the worker and a fresh page reads it back', async () => {
+    const db = await page();
+    const text = bigSession('one');
+    await db.set('ogs-app', value({ ses_a: text, ses_b: '{"id":"ses_b"}' }));
+    expect(fake.reqs.filter((r) => r.kind === 'v2')).toHaveLength(1);
+    const read = await reread();
+    expect(JSON.stringify(read.ses_a)).toBe(text);
+    expect(read.ses_b).toEqual({ id: 'ses_b' });
+  });
+
+  it('small writes stay on this thread', async () => {
+    const db = await page();
+    await db.set('ogs-app', value({ ses_b: '{"id":"ses_b"}' }));
+    expect(fake.reqs).toHaveLength(0);
+  });
+
+  it('a slow large write and a quick small one land in call order', async () => {
+    fake.delay = 30;
+    const db = await page();
+    expect(bigSession('x').length).toBeGreaterThan(200_000);
+    const first = db.set('ogs-app', value({ ses_a: bigSession('first') }));
+    const second = db.set('ogs-app', value({ ses_a: '{"id":"ses_a","tag":"second"}' }));
+    await Promise.all([first, second]);
+    expect(fake.reqs.filter((r) => r.kind === 'v2')).toHaveLength(1);
+    expect((await reread()).ses_a).toEqual({ id: 'ses_a', tag: 'second' });
+  });
+
+  it('a worker that crashes mid-write: the same write is done here and nothing is lost', async () => {
+    fake.mode = 'crash';
+    const db = await page();
+    const text = bigSession('crash');
+    await db.set('ogs-app', value({ ses_a: text }));
+    expect(fake.reqs).toHaveLength(1);
+    expect(JSON.stringify((await reread()).ses_a)).toBe(text);
+  });
+
+  it('an IndexedDB error in the worker is a failed save, as it is here', async () => {
+    fake.mode = 'error';
+    const db = await page();
+    await expect(db.set('ogs-app', value({ ses_a: bigSession('quota') }))).rejects.toThrow('QuotaExceededError');
+  });
+
+  it('the disk commit names the session the worker holds and the server gets the full, same bytes', async () => {
+    diskUp = true;
+    const db = await page();
+    const text = bigSession('disk');
+    expect(await db.set('ogs-app', value({ ses_a: text }))).toBe('ok');
+    const body = fake.reqs.find((r) => r.kind === 'body');
+    expect(body && body.kind === 'body' && body.sessions).toEqual([['ses_a', null]]);
+    expect(JSON.parse(commits[0]).sessions.ses_a).toBe(text);
+  });
+
+  it('the worker connection never blocks deleting the database (wipe)', async () => {
+    const factory = new IDBFactory();
+    const handle = createSaveHandler(factory);
+    expect(await handle({ id: 1, kind: 'v2', puts: [['globals', '{}']], dels: [], hold: [], drop: [] })).toEqual({ id: 1, ok: true });
+    const outcome = await new Promise<string>((resolve) => {
+      const req = factory.deleteDatabase('ogs-store-v2');
+      req.onsuccess = () => resolve('deleted');
+      req.onblocked = () => resolve('blocked');
+    });
+    expect(outcome).toBe('deleted');
+    // The next write opens a new connection.
+    expect(await handle({ id: 2, kind: 'v2', puts: [['globals', '{}']], dels: [], hold: [], drop: [] })).toEqual({ id: 2, ok: true });
+  });
+});

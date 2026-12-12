@@ -3,6 +3,7 @@ import { assembleText, splitText, type V2Parts } from '../store/formatV2';
 import { disk, diskAvailable, type DiskWriteResult, type KeepVersion } from './disk';
 import { guard, setProblem, sha256Hex, type Pending } from './saveGuard';
 import { holdsWriterLock } from './writerLock';
+import { askSaveWorker, SYNC_LIMIT } from './saveWorker';
 import { forgetAssetUrl, loadAssetUrl as loadObjectUrl, replaceAssetUrl } from './assetUrls';
 import { clearCatalogCache } from './cacheDb';
 import type { StateJson } from '../store/persistJson';
@@ -74,8 +75,32 @@ function txV2(apply: (store: IDBObjectStore) => void): Promise<void> {
     });
   });
 }
+// Writes to the format-2 database run one at a time, in call order, wherever they run (history 088).
+let v2Chain: Promise<unknown> = Promise.resolve();
+/**
+ * One atomic write to the format-2 database. A large one (session texts past SYNC_LIMIT) runs in the save worker, so
+ * cloning tens of MB for IndexedDB does not block the page; `hold`/`drop` tell the worker which session texts it now
+ * has for the disk commit body. No worker, or one that crashed or did not answer: the same write here.
+ */
+function writeV2(puts: Array<[string, unknown]>, dels: string[] = [], hold: Array<[string, string]> = [], drop: string[] = []): Promise<void> {
+  const run = v2Chain.then(async () => {
+    let size = 0;
+    for (const [, value] of puts) if (typeof value === 'string') size += value.length;
+    if (size > SYNC_LIMIT) {
+      const reply = await askSaveWorker({ kind: 'v2', puts, dels, hold, drop });
+      if (reply?.ok) return;
+      if (reply?.error) throw new Error(reply.error);
+    }
+    await txV2((store) => {
+      for (const [key, value] of puts) store.put(value, key);
+      for (const key of dels) store.delete(key);
+    });
+  });
+  v2Chain = run.catch(() => undefined);
+  return run;
+}
 /** The unsent-work record (`pending`, see saveGuard.ts) as one write; undefined removes it. */
-const putPending = (store: IDBObjectStore, p: Pending | undefined) => (p ? store.put(p, 'pending') : store.delete('pending'));
+const writePending = (p: Pending | undefined) => (p ? writeV2([['pending', p]]) : writeV2([], ['pending']));
 
 /**
  * Publishes a format-2 state atomically: changed and removed sessions, globals and manifest in one transaction.
@@ -86,13 +111,12 @@ async function commitV2(p: V2Parts, pend?: Pending | null): Promise<void> {
   for (const [id, text] of p.sessions) if (committed.get(id) !== text) changed.push([`session:${id}`, text]);
   const removed = [...committed.keys()].filter((id) => !p.sessions.has(id)).map((id) => `session:${id}`);
   // One readwrite transaction: a reader sees the old revision or the new one, never a manifest without its sessions.
-  await txV2((store) => {
-    for (const [key, text] of changed) store.put(text, key);
-    for (const key of removed) store.delete(key);
-    store.put(p.globals, 'globals');
-    store.put({ savedAt: p.savedAt, version: p.version, order: p.order }, 'manifest');
-    if (pend !== undefined) putPending(store, pend ?? undefined);
-  });
+  const puts: Array<[string, unknown]> = [...changed, ['globals', p.globals], ['manifest', { savedAt: p.savedAt, version: p.version, order: p.order }]];
+  const dels = [...removed];
+  if (pend) puts.push(['pending', pend]);
+  else if (pend === null) dels.push('pending');
+  const hold = changed.map(([key, text]): [string, string] => [key.slice('session:'.length), text]);
+  await writeV2(puts, dels, hold, removed.map((key) => key.slice('session:'.length)));
   committed.clear();
   for (const [id, text] of p.sessions) committed.set(id, text);
 }
@@ -106,7 +130,7 @@ async function settle(rev: number, at: number, parts: V2Parts, ok: boolean): Pro
   const next = p.rev <= rev ? undefined : ok ? { rev: p.rev, baseAt: at } : p;
   if (next === p) return;
   guard.pending = next;
-  await txV2((store) => putPending(store, next)).catch(() => undefined);
+  await writePending(next).catch(() => undefined);
 }
 
 /** Format 1 as the browser had it: the text of `ogs-app` or its newer copy `ogs-app:b`, and the disk copy. */
@@ -146,6 +170,7 @@ export function deleteDatabases(names: readonly string[]): Promise<void> {
  */
 export async function wipeLocalDatabases(): Promise<void> {
   if (!holdsWriterLock()) return;
+  await v2Chain; // a write still running (here or in the save worker) lands before the stores are emptied
   await Promise.all([
     clear(stateStore).catch(() => undefined),
     clear(blobStore).catch(() => undefined),
@@ -161,7 +186,7 @@ async function resend(key: string, local: string, base: number, parts: V2Parts |
   if (result === 'ok') {
     if (parts) { guard.acked = new Map(parts.sessions); guard.diskAt = savedAt(local); }
     guard.pending = undefined;
-    await txV2((store) => putPending(store, undefined)).catch(() => undefined);
+    await writePending(undefined).catch(() => undefined);
   } else if (result === 'conflict') await hold(key, local);
   else if (result === 'rejected') setProblem({ reason: 'possible-loss', ...disk.rejection() });
 }
@@ -269,7 +294,7 @@ export const stateDb = {
       if (localParts && diskParts && sameContent(localParts, diskParts)) {
         // The disk already holds this work (the acknowledgement was lost): nothing to resend.
         guard.pending = undefined;
-        await txV2((store) => putPending(store, undefined)).catch(() => undefined);
+        await writePending(undefined).catch(() => undefined);
       } else if (savedAt(onDisk) === pending.baseAt) await resend(key, local, pending.baseAt, localParts);
       else await hold(key, local);
     } else if (local && onDisk && savedAt(local) > savedAt(onDisk)) {
