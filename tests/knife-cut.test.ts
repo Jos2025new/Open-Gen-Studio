@@ -47,15 +47,15 @@ describe('Knife', () => {
     expect(knifeCut(sid, doc.id, [[50, 0], [50, 100]])).toBe(1);
     expect(now()).toHaveLength(2);
   });
-  it('cut the document: two cropped copies, the original stays', () => {
+  it('cut the document: two cropped copies, the original stays', async () => {
     const { sid, doc } = setup([rect('a', 0, 0, 100, 100, '#f00')]);
     expect(documentCutLine([[100, 0], [101, 200]])).toEqual({ axis: 'x', at: 100.5 });
     expect(typeof documentCutLine([[0, 0], [100, 100]])).toBe('string');
-    expect(cutDocument(sid, doc.id, 'x', 150)).toBeNull();
+    expect(await cutDocument(sid, doc.id, 'x', 150)).toBeNull();
     const docs = sessionDocs(sid), left = docs.find((d) => d.name.endsWith('(left)'))!, right = docs.find((d) => d.name.endsWith('(right)'))!;
     expect([left.width, left.height, right.width, right.height]).toEqual([150, 200, 250, 200]);
     expect(getDoc(sid, doc.id)!.width).toBe(400);
     expect(left.layers[0].id).not.toBe(doc.layers[0].id);
-    expect(cutDocument(sid, doc.id, 'y', 0)).toMatch(/cross/);
+    expect(await cutDocument(sid, doc.id, 'y', 0)).toMatch(/cross/);
   });
 });

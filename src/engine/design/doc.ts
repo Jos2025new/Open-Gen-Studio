@@ -139,6 +139,15 @@ export function dropIndex(n: number, from: number, slot: number): number | null 
   return to === from ? null : n - 1 - to;
 }
 
+/** Copies of shapes with new ids; `clipBy` follows the new id of its clip shape (a clip outside the copy is dropped). */
+export function freshShapeIds(shapes: readonly VectorShape[], extra?: (s: VectorShape) => Partial<VectorShape>): VectorShape[] {
+  const ids = new Map(shapes.map((s) => [s.id, uid('shp')]));
+  return shapes.map((s) => {
+    const { clipBy, ...rest } = s;
+    return { ...rest, ...(extra?.(s) ?? {}), id: ids.get(s.id)!, ...(clipBy && ids.has(clipBy) ? { clipBy: ids.get(clipBy) } : {}) } as VectorShape;
+  });
+}
+
 export function cloneLayer(layer: Layer): Layer {
   const id = uid('lyr');
   if (layer.type === 'vector') {
@@ -146,7 +155,7 @@ export function cloneLayer(layer: Layer): Layer {
     const gids = new Map((layer.objectGroups ?? []).map((g) => [g.id, uid('og')]));
     if (gids.size) layer = { ...layer, objectGroups: layer.objectGroups!.map((g) => ({ ...g, id: gids.get(g.id)!, parentId: g.parentId && gids.get(g.parentId) })), shapes: layer.shapes.map((s) => (s.groupId ? { ...s, groupId: gids.get(s.groupId) } : s)) };
   }
-  if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: layer.shapes.map((s) => ({ ...s, id: uid('shp') })), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
+  if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: freshShapeIds(layer.shapes), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
   return { ...layer, id, name: `${layer.name} copy` };
 }
 

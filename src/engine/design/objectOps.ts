@@ -1,5 +1,6 @@
 import { allVectorObjects, maskBounds, maskContains } from './vectorMask';
 import { vectorObjectHit } from './objectHit';
+import { tidyClips } from './clipGeometry';
 import { pickable, shownLayer } from './objectGroupTree';
 import type { DesignDoc, Layer, RasterLayer, VectorLayer } from '../types';
 import { setDoc, toast, useStore } from '../../store/store';
@@ -267,6 +268,6 @@ export function withoutObjects(l: Layer, ids: readonly string[]): Layer {
   return l.type === 'raster'
     ? { ...l, paintStrokes: (l.paintStrokes ?? []).filter((s) => !gone.has(s.id)) }
     : l.type === 'vector'
-      ? { ...l, shapes: l.shapes.filter((s) => !gone.has(s.id)), ...(l.strokes ? { strokes: l.strokes.filter((s) => !gone.has(s.id)) } : {}) }
+      ? { ...l, shapes: tidyClips(l.shapes.filter((s) => !gone.has(s.id))), ...(l.strokes ? { strokes: l.strokes.filter((s) => !gone.has(s.id)) } : {}) }
       : l;
 }

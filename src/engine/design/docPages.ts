@@ -20,10 +20,10 @@ export function newArtboardLike(sessionId: string, docId: string): DesignDoc | n
 }
 
 /** A copy of the document (new ids, copied pixels, no Library link) named "<name> copy", made active. */
-export function duplicateDoc(sessionId: string, docId: string): DesignDoc | null {
+export async function duplicateDoc(sessionId: string, docId: string): Promise<DesignDoc | null> {
   const from = getDoc(sessionId, docId);
   if (!from) return null;
-  const copy = copyOf(from, `${from.name} copy`);
+  const copy = await copyOf(from, `${from.name} copy`);
   addDoc(sessionId, copy);
   return copy;
 }

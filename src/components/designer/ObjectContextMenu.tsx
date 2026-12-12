@@ -48,7 +48,7 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
   const many = pickedCount(picks) >= 2;
   const clipped = shapes.some((s) => s.clipBy || s.isClip);
   const grouped = shapes.some((s) => s.groupId);
-  const canClip = clipRefusal(doc, picks) === null && many;
+  const canClip = clipRefusal(doc, picks) === null;
   const canBool = shapes.filter(isFillable).length >= 2 && Boolean(onlyPick(picks));
   const locked = hit.some((x) => x.layer.locked);
   const recent = Object.values(assets).filter((a) => a.kind === 'image' && a.stored !== false).slice(-12).reverse();
@@ -58,10 +58,10 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
       <Sub icon={LayersIcon} label="Arrange" left={subLeft}>
         {STACK.map((s) => <MenuItem key={s.op} icon={s.icon} label={s.label} onClick={() => run(() => { restackSelection(sessionId, doc.id, s.op); })} />)}
       </Sub>
-      {(many || clipped || grouped) && sep}
-      {(many || clipped) && (
+      {(many || clipped || canClip || grouped) && sep}
+      {(many || clipped || canClip) && (
         <Sub icon={Crop} label="Clipping" left={subLeft}>
-          {many && <MenuItem icon={Crop} label="Clip with object below" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'below'); })} />}
+          <MenuItem icon={Crop} label="Clip with object below" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'below'); })} />
           {many && <MenuItem icon={Crop} label="Clip with top object" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'top'); })} />}
           {clipped && <MenuItem icon={Crop} label="Release clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'release'); })} />}
         </Sub>

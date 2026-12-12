@@ -20,7 +20,7 @@ export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): Builde
   let layerId = '';
   for (const l of doc.layers) {
     if (l.type !== 'vector' || !editable(l)) continue;
-    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : active?.id === l.id ? l.shapes.map((s) => s.id) : undefined;
+    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : active?.id === l.id ? l.shapes.filter((s) => !s.isClip).map((s) => s.id) : undefined;
     const mine = ids ? (l.shapes as VectorShape[]).filter((s) => ids.includes(s.id)) : [];
     if (!mine.length) continue;
     layerId = l.id;

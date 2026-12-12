@@ -43,7 +43,7 @@ let held: { shapes: VectorShape[]; at: number; pastes: number; svg: string | nul
 
 export const hasObjectClipboard = (): boolean => Boolean(held);
 /** True when this system-clipboard text is what the last object copy wrote (so a Ctrl+V of other text is left alone). */
-export const isHeldSvg = (text: string): boolean => Boolean(held && (!text || text === held.svg));
+export const isHeldSvg = (text: string): boolean => Boolean(held && text === held.svg);
 export function clearObjectClipboard(): void { held = null; }
 
 /** Copy the picked shapes into the internal object clipboard. Returns the SVG text for the system clipboard, null when nothing was copied. */
@@ -107,11 +107,12 @@ function styleOf(s: VectorShape): ShapeStyle {
 }
 
 /** Give a shape a look: fields the look lacks are cleared (so the target does not keep an older gradient or dash). */
+const LINE_NO_FILL = new Set(['fill', 'fillGradient', 'fillOpacity', 'fillRule', 'fillToken', 'fillColor']);
 function withStyle(s: VectorShape, look: ShapeStyle): VectorShape {
   const next = { ...s } as Record<string, unknown>;
   for (const k of STYLE_KEYS) delete next[k];
-  for (const [k, v] of Object.entries(look)) next[k] = structuredClone(v);
-  // Lines and open paths have no fill to take or give: keep their own when the look is a fill-less one.
+  for (const [k, v] of Object.entries(look)) if (s.type !== 'line' || !LINE_NO_FILL.has(k)) next[k] = structuredClone(v);
+  // A line has no fill to take or give (it keeps none).
   return next as unknown as VectorShape;
 }
 

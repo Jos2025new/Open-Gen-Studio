@@ -46,7 +46,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           <MenuItem icon={LayoutTemplate} label="Save as Template" onClick={() => open('template')} />
           <MenuItem icon={Palette} label="Extract color palette" onClick={() => { const c = extractFromDocument(sessionId, doc.id); if (!c.length) { toast('No colors found.', 'info'); return; } setColors(c); setPname(doc.name); open('palette'); }} />
           <MenuItem icon={Copy} label="Copy" onClick={() => run(() => void guard(copyDocImage(sessionId, doc.id), 'Document image copied.'))} />
-          <MenuItem icon={CopyPlus} label="Duplicate" onClick={() => run(() => { duplicateDoc(sessionId, doc.id); })} />
+          <MenuItem icon={CopyPlus} label="Duplicate" onClick={() => run(() => { void duplicateDoc(sessionId, doc.id); })} />
           <MenuItem icon={Settings} label="Properties" onClick={() => run(() => requestInspectorFocus('transform', { mode: 'focus' }))} />
           <MenuItem icon={Trash} label="Delete" danger onClick={() => open('delete')} />
         </div>}

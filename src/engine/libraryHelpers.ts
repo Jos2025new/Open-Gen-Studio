@@ -39,7 +39,7 @@ export function cloneComponentLayer(layer: Layer, newGroupId: string, pxMap: Rea
   if (copy.type === 'vector') {
     const gids = new Map((copy.objectGroups ?? []).map((g) => [g.id, uid('og')]));
     const objectGroups = gids.size ? copy.objectGroups!.map((g) => ({ ...g, id: gids.get(g.id)!, parentId: g.parentId && gids.get(g.parentId) })) : copy.objectGroups;
-    const shapes = copy.shapes.map((s) => ({ ...s, id: uid('shp'), ...(s.groupId && gids.has(s.groupId) ? { groupId: gids.get(s.groupId) } : {}) }));
+    const shapes = D.freshShapeIds(copy.shapes, (s) => (s.groupId && gids.has(s.groupId) ? { groupId: gids.get(s.groupId) } : {}));
     const pixelMask = copy.pixelMask ? { ...copy.pixelMask, id: remap(copy.pixelMask.id), ...(copy.pixelMask.paintBaseId ? { paintBaseId: remap(copy.pixelMask.paintBaseId) } : {}) } : undefined;
     return { ...copy, id: uid('lyr'), groupId: newGroupId, shapes, ...(objectGroups ? { objectGroups } : {}), ...(copy.strokes ? { strokes: copy.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}), ...(pixelMask ? { pixelMask } : {}) };
   }

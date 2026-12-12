@@ -30,9 +30,9 @@ describe('document page actions', () => {
     expect(sessionDocs(sid)).toHaveLength(before + 1);
     expect(useStore.getState().sessions[sid].activeDocId).toBe(art.id);
   });
-  it('duplicate has new ids, the same content and leaves the original', () => {
+  it('duplicate has new ids, the same content and leaves the original', async () => {
     const { sid, doc } = setup();
-    const copy = duplicateDoc(sid, doc.id)!;
+    const copy = (await duplicateDoc(sid, doc.id))!;
     expect(copy.name).toBe('Orig copy');
     expect(copy.id).not.toBe(doc.id);
     expect(copy.layers[0].id).not.toBe(doc.layers[0].id);

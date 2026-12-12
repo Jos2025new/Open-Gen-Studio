@@ -16,10 +16,10 @@ describe('adversarial: document pages', () => {
   let sid: string;
   beforeEach(() => { sid = resetStore().id; });
 
-  it('editing one shape of a duplicate leaves the original document exactly as it was', () => {
+  it('editing one shape of a duplicate leaves the original document exactly as it was', async () => {
     const doc = newBlankDoc(sid, { label: 'Orig', width: 120, height: 90 });
     addVectorLayer(sid, doc.id, [spec('#fe1010'), spec('#1020f0')]);
-    const copy = duplicateDoc(sid, doc.id)!;
+    const copy = (await duplicateDoc(sid, doc.id))!;
     const copyLayer = copy.layers.find((l) => l.type === 'vector') as VectorLayer;
     patchLayer(sid, copy.id, copyLayer.id, { shapes: copyLayer.shapes.map((s, i) => (i === 0 ? { ...s, fill: '#000000' } : s)) });
     expect(vectorOf(sid, copy.id).shapes[0].fill).toBe('#000000');
@@ -27,11 +27,11 @@ describe('adversarial: document pages', () => {
     expect(vectorOf(sid, doc.id).shapes.map((s) => s.id)).not.toEqual(copyLayer.shapes.map((s) => s.id));
   });
 
-  it('a duplicate keeps the lock of its layers and gets a fresh artboard of its own', () => {
+  it('a duplicate keeps the lock of its layers and gets a fresh artboard of its own', async () => {
     const doc = newBlankDoc(sid, { label: 'Lock', width: 60, height: 60 });
     addVectorLayer(sid, doc.id, [spec('#fe1010')]);
     patchLayer(sid, doc.id, vectorOf(sid, doc.id).id, { locked: true });
-    const copy = duplicateDoc(sid, doc.id)!;
+    const copy = (await duplicateDoc(sid, doc.id))!;
     expect(copy.layers.find((l) => l.type === 'vector')!.locked).toBe(true);
     expect(copy.width).toBe(60);
   });

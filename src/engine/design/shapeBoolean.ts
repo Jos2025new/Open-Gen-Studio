@@ -44,7 +44,9 @@ export const areaOf = (s: VectorShape): Area => ({ segs: outlineOf(s), fillRule:
 
 /** A new path with `source`'s look and these page-coordinate segments (no turn, primitive or node types left). */
 export function restyle(source: VectorShape, segs: Seg[], id = uid('shp')): VectorShape {
-  const base = { ...shapeToPath(source), id, rot: undefined, prim: undefined, nodeTypes: undefined, fillRule: undefined, radius: 0 } as VectorShape;
+  // Only the piece that keeps the source id stays its clip / clipped link; new pieces are plain shapes.
+  const { isClip: _c, clipBy: _b, ...plain } = source;
+  const base = { ...shapeToPath(id === source.id ? source : plain as VectorShape), id, rot: undefined, prim: undefined, nodeTypes: undefined, fillRule: undefined, radius: 0 } as VectorShape;
   return withSegs(base, segs);
 }
 

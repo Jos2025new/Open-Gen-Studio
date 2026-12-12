@@ -53,9 +53,21 @@ export function clipShapes(layer: VectorLayer, ids: readonly string[], mode: Cli
   if (set.has(clip.id) && mode === 'below') return 'There is no shape below the picked ones to clip with.';
   if (!isFillable(clip)) return 'The clip shape must be a closed shape.';
   if (clip.clipBy || idx.some((i) => layer.shapes[i].isClip && layer.shapes[i] !== clip)) return 'A shape that already clips or is clipped cannot be a clip path: release it first.';
+  if (idx.some((i) => layer.shapes[i].clipBy && layer.shapes[i] !== clip)) return 'A picked shape is already clipped: release its clipping first.';
   const target = new Set(idx.map((i) => layer.shapes[i].id)); target.delete(clip.id);
   const shapes = layer.shapes.map((s) => (s.id === clip.id ? { ...s, isClip: true as const } : target.has(s.id) ? { ...s, clipBy: clip.id } : s));
   return { shapes, picked: [...target] };
+}
+
+/** Pure: after shapes were deleted, a clip that clips nothing is a plain shape again and a link to a missing clip is dropped. Same array when fine. */
+export function tidyClips(shapes: VectorShape[]): VectorShape[] {
+  if (!shapes.some((s) => s.clipBy || s.isClip)) return shapes;
+  const ids = new Set(shapes.map((s) => s.id)), used = new Set(shapes.flatMap((s) => (s.clipBy && ids.has(s.clipBy) ? [s.clipBy] : [])));
+  if (shapes.every((s) => (!s.clipBy || ids.has(s.clipBy)) && (!s.isClip || used.has(s.id)))) return shapes;
+  return shapes.map((s) => {
+    const { clipBy, isClip, ...rest } = s;
+    return (clipBy && !ids.has(clipBy)) || (isClip && !used.has(s.id)) ? rest as VectorShape : s;
+  });
 }
 
 /** Pure: release the clips touched by these ids (picked clipped shapes or picked clip shapes). */

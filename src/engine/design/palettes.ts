@@ -118,6 +118,7 @@ function mapLayerColors(l: Layer, fn: (c: string) => string): Layer {
     };
   });
   const strokes = l.strokes?.map((s) => { const c = fn(s.color); return c === s.color ? s : { ...s, color: c, colorToken: undefined }; });
+  if (shapes.every((s, i) => s === l.shapes[i]) && (!strokes || strokes.every((s, i) => s === l.strokes![i]))) return l;
   return { ...l, shapes, ...(strokes ? { strokes } : {}) };
 }
 
@@ -155,7 +156,7 @@ export function applyPaletteToDocument(sessionId: string, docId: string, palette
   const only = layerIds ? new Set(layerIds) : null, remapped: Array<[string, HTMLCanvasElement]> = [];
   let changed = 0;
   for (const l of rasterLayersOf(doc)) {
-    if ((only && !only.has(l.id)) || l.locked) continue;
+    if ((only && !only.has(l.id)) || l.locked || !l.visible) continue;
     const b = getBuffer(l.id);
     if (!b || !b.width || !b.height) continue;
     const img = ctx2d(b).getImageData(0, 0, b.width, b.height), n = remapPixels(img.data, palette);
@@ -168,10 +169,10 @@ export function applyPaletteToDocument(sessionId: string, docId: string, palette
   const mapColor = (c: string) => (parseHex(c) ? nearest(c, palette) : c);
   const rasterIds = new Set(remapped.map(([id]) => id));
   const layers = doc.layers.map((l) => {
-    if ((only && !only.has(l.id)) || l.locked) return l;
+    if ((only && !only.has(l.id)) || l.locked || !l.visible) return l;
     const next = mapLayerColors(l, mapColor);
     if (next !== l) changed++;
-    return rasterIds.has(l.id) && next.type === 'raster' ? { ...next, rev: next.rev + 1 } : next;
+    return rasterIds.has(l.id) && next.type === 'raster' ? { ...next, rev: next.rev + 1, paintBaseId: undefined, paintStrokes: undefined, pageFill: undefined } : next;
   });
   if (!changed) return 0;
   mutateDoc(sessionId, docId, (d) => ({ ...d, layers: d.layers.map((l) => layers.find((x) => x.id === l.id) ?? l), updatedAt: Date.now() }));

@@ -8,7 +8,7 @@ import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection'
 import { cutPathAcross } from './pathCut';
 import { knifeArea } from './pathBoolean';
 import type { Pt, Seg } from './pathNodes';
-import { copyBuffer } from './raster';
+import { copyBuffer, ensureBuffers } from './raster';
 import { outlineOf, restyle } from './shapeBoolean';
 
 /*
@@ -49,7 +49,7 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
   let cut = 0;
   for (const l of doc.layers) {
     if (l.type !== 'vector' || !l.visible || l.locked) continue;
-    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : l.id === doc.activeLayerId ? l.shapes.map((s) => s.id) : undefined;
+    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : l.id === doc.activeLayerId ? l.shapes.filter((s) => !s.isClip).map((s) => s.id) : undefined;
     if (!ids?.length) continue;
     const picked: string[] = [];
     let changed = false;
@@ -70,12 +70,19 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
 
 // ------------------------------------------------------------------ cut the document
 
-/** A copy of a document: new ids for it and its layers, raster pixels copied, no Library link. */
-export function copyOf(doc: DesignDoc, name: string): DesignDoc {
+/** A copy of a document: new ids for it and its layers, raster pixels (and paint bases) copied, no Library link. Loads unloaded pixels first. */
+export async function copyOf(doc: DesignDoc, name: string): Promise<DesignDoc> {
+  await ensureBuffers(doc.layers);
   const layers = doc.layers.map((l) => {
     const c = cloneLayer(l), keep = { ...c, name: l.name } as typeof c;
-    if (l.type === 'raster') copyBuffer(l.id, c.id);
-    if (l.type === 'vector' && l.pixelMask && c.type === 'vector' && c.pixelMask) copyBuffer(l.pixelMask.id, c.pixelMask.id);
+    if (l.type === 'raster' && keep.type === 'raster') {
+      copyBuffer(l.id, c.id);
+      if (l.paintBaseId) { keep.paintBaseId = uid('rbase'); copyBuffer(l.paintBaseId, keep.paintBaseId); }
+    }
+    if (l.type === 'vector' && l.pixelMask && c.type === 'vector' && c.pixelMask) {
+      copyBuffer(l.pixelMask.id, c.pixelMask.id);
+      if (l.pixelMask.paintBaseId) { c.pixelMask.paintBaseId = uid('rbase'); copyBuffer(l.pixelMask.paintBaseId, c.pixelMask.paintBaseId); }
+    }
     return keep;
   });
   const active = doc.layers.findIndex((l) => l.id === doc.activeLayerId), now = Date.now();
@@ -86,7 +93,7 @@ export function copyOf(doc: DesignDoc, name: string): DesignDoc {
  * Split a document along a vertical (`axis` 'x') or horizontal ('y') line at `at` page px: two new documents (left and
  * right, or top and bottom) made by cropping copies, so the original stays as it is. Returns the reason when it cannot.
  */
-export function cutDocument(sessionId: string, docId: string, axis: 'x' | 'y', at: number): string | null {
+export async function cutDocument(sessionId: string, docId: string, axis: 'x' | 'y', at: number): Promise<string | null> {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
   const size = axis === 'x' ? doc.width : doc.height, k = Math.round(at);
@@ -95,7 +102,7 @@ export function cutDocument(sessionId: string, docId: string, axis: 'x' | 'y', a
     ? [['left', { x: 0, y: 0, width: k, height: doc.height }], ['right', { x: k, y: 0, width: size - k, height: doc.height }]] as const
     : [['top', { x: 0, y: 0, width: doc.width, height: k }], ['bottom', { x: 0, y: k, width: doc.width, height: size - k }]] as const;
   for (const [label, rect] of parts) {
-    const copy = copyOf(doc, `${doc.name} (${label})`);
+    const copy = await copyOf(doc, `${doc.name} (${label})`);
     addDoc(sessionId, copy);
     const err = cropCanvas(sessionId, copy.id, rect, { record: false });
     if (err) return err;
@@ -115,9 +122,9 @@ export function documentCutLine(line: Pt[]): { axis: 'x' | 'y'; at: number } | s
 }
 
 /** Run the document cut for a dragged line and tell the user when it cannot be done. */
-export function knifeCutDocument(sessionId: string, docId: string, line: Pt[]): boolean {
+export async function knifeCutDocument(sessionId: string, docId: string, line: Pt[]): Promise<boolean> {
   const how = documentCutLine(line);
-  const why = typeof how === 'string' ? how : cutDocument(sessionId, docId, how.axis, how.at);
+  const why = typeof how === 'string' ? how : await cutDocument(sessionId, docId, how.axis, how.at);
   if (why) toast(why, 'info', 5000);
   return !why;
 }

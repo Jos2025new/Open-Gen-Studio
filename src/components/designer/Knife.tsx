@@ -66,7 +66,7 @@ export function Knife({ view, sessionId, doc }: { view: View; sessionId: string;
     if (cur && cur.length > 1 && Math.hypot(cur[cur.length - 1][0] - cur[0][0], cur[cur.length - 1][1] - cur[0][1]) * view.zoom > 3) {
       // A straight line (Shift, or the document cut) is two points however it was dragged.
       const pts = e.shiftKey || onDocument ? [cur[0], cur[cur.length - 1]] : cur;
-      if (onDocument) knifeCutDocument(sessionId, doc.id, pts);
+      if (onDocument) void knifeCutDocument(sessionId, doc.id, pts);
       else if (!knifeCut(sessionId, doc.id, pts)) toast('The line did not cross anything to cut. Pick objects or draw across the active layer.', 'info', 3000);
     }
     redraw((n) => n + 1);

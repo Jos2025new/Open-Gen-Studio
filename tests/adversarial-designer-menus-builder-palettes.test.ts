@@ -118,7 +118,6 @@ describe('adversarial: palettes', () => {
     const doc = newBlankDoc(sid, { label: 'Twice', width: 50, height: 50 });
     addVectorLayer(sid, doc.id, [spec('#fe1010', null)]);
     expect(applyPaletteToDocument(sid, doc.id, ['#ff0000', '#0000ff'])).toBeGreaterThan(0);
-    // FINDING: mapLayerColors() (palettes.ts:108) returns a new layer object for every vector layer, so applyPaletteToDocument
     // counts a change (palettes.ts ~line 166 `if (next !== l) changed++`) and pushes an undo step even when no color moves.
     expect(applyPaletteToDocument(sid, doc.id, ['#ff0000', '#0000ff'])).toBe(0);
     undoDoc(sid, doc.id);

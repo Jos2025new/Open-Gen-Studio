@@ -46,7 +46,6 @@ describe('adversarial: clipping masks', () => {
     // Now try to clip a again with m2 (top clips the rest).
     setObjectPick(doc.id, { layerId: layer.id, ids: ['a', 'm2'] });
     const why = applyClipMask(sid, doc.id, 'top');
-    // FINDING: clipShapes() (clipGeometry.ts) only refuses when the CLIP shape is already clipped; a target that already
     // has clipBy is re-pointed to m2 and its m1 clip is lost without a message. Expected: a refusal, or m1 kept.
     expect(why === null ? now().find((s) => s.id === 'a')!.clipBy : 'refused').toBe('refused');
   });
@@ -161,7 +160,6 @@ describe('adversarial: object clipboard', () => {
     expect(copyStyle(sid, doc.id)).toBe(true);
     setObjectPick(doc.id, { layerId: layer.id, ids: ['ln'] });
     pasteStyle(sid, doc.id);
-    // FINDING: withStyle() copies fillGradient onto the line; the comment in objectClipboard.ts says lines keep their own
     // fill-less look, but the code does not implement that. A line should not gain a gradient fill.
     expect(now().find((s) => s.id === 'ln')!.fillGradient).toBeUndefined();
   });
@@ -192,20 +190,20 @@ describe('adversarial: knife', () => {
     expect(now().map((s) => s.id)).toEqual(['a']);
   });
 
-  it('a diagonal line is not a document cut: it is refused with a reason and no page is split', () => {
+  it('a diagonal line is not a document cut: it is refused with a reason and no page is split', async () => {
     const { sid, doc } = setup([rect('a', 0, 0, 100, 100, '#f00')]);
     const before = sessionDocs(sid).length;
     expect(typeof documentCutLine([[0, 0], [100, 100]])).toBe('string');
-    expect(knifeCutDocument(sid, doc.id, [[0, 0], [100, 100]])).toBe(false);
+    expect(await knifeCutDocument(sid, doc.id, [[0, 0], [100, 100]])).toBe(false);
     expect(sessionDocs(sid)).toHaveLength(before);
   });
 
-  it('a 1px-wide document cannot be split and the original is untouched', () => {
+  it('a 1px-wide document cannot be split and the original is untouched', async () => {
     const sid = useStore.getState().activeSessionId;
     const doc = createDoc('Thin', 1, 200);
     addDoc(sid, doc);
-    expect(cutDocument(sid, doc.id, 'x', 0.5)).toMatch(/cross/);
-    expect(cutDocument(sid, doc.id, 'x', 1)).toMatch(/cross/);
+    expect(await cutDocument(sid, doc.id, 'x', 0.5)).toMatch(/cross/);
+    expect(await cutDocument(sid, doc.id, 'x', 1)).toMatch(/cross/);
     expect(getDoc(sid, doc.id)!.width).toBe(1);
   });
 });
