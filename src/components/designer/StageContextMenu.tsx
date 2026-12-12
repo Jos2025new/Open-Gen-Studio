@@ -19,9 +19,10 @@ import type { DesignDoc, Layer } from '../../engine/types';
 import { deleteLayer, duplicateLayer, moveLayer, patchLayer, reorderLayer } from '../../engine/design/actions';
 import { MenuItem } from '../ui/primitives';
 import { requestInspectorFocus } from './inspectorBus';
+import { ObjectMenuItems } from './ObjectContextMenu';
 
 /**
- * Right-click canvas context menu for the active layer (Photoroom-inspired):
+ * Right-click canvas context menu for the active layer (or, on a picked shape, the object menu: ObjectContextMenu.tsx) (Photoroom-inspired):
  * Duplicate, Delete, Layers order (Front/Back/Forward/Backward), Replace, Remove BG, Adjust & Fx.
  */
 export function StageContextMenu({
@@ -29,12 +30,15 @@ export function StageContextMenu({
   doc,
   layer,
   at,
+  object = false,
   onClose,
 }: {
   sessionId: string;
   doc: DesignDoc;
   layer: Layer;
   at: { x: number; y: number };
+  /** The right-click landed on a picked object: show the object menu instead of the layer one. */
+  object?: boolean;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -78,11 +82,12 @@ export function StageContextMenu({
       ref={ref}
       className="stage-ctx-menu"
       role="menu"
-      aria-label={`Layer actions for ${layer.name}`}
+      aria-label={object ? 'Object actions' : `Layer actions for ${layer.name}`}
       style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="menu">
+        {object ? <ObjectMenuItems sessionId={sessionId} doc={doc} subLeft={subLeft} run={run} /> : <>
         <MenuItem
           icon={Copy}
           label="Duplicate"
@@ -176,6 +181,7 @@ export function StageContextMenu({
             />
           </>
         )}
+        </>}
       </div>
     </div>
   );

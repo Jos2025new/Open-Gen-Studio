@@ -32,6 +32,7 @@ import { getDesignerTool, moveGesture, releaseGesture } from './tools/registry';
 import { beginPan } from './tools/hand';
 import { trySample } from './tools/eyedropper';
 import { Ruler } from './StageRuler';
+import { pickUnderPointer } from './stageContextPick';
 import { CropOverlay } from './CropOverlay';
 
 /** `board`: Studio's embedded Designer: the box whose focus gates the keys, and the room the fit leaves at the bottom. */
@@ -162,7 +163,7 @@ export function Stage(props: StageProps) {
     ? { transform: `rotate(${normalizeAngle(view.rotate)}deg) scale(${view.flipX ? -1 : 1}, ${view.flipY ? -1 : 1})` }
     : undefined;
 
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; object?: boolean } | null>(null);
   useEffect(() => { setCtxMenu(null); }, [doc.id, active?.id]);
 
   return (
@@ -174,7 +175,7 @@ export function Stage(props: StageProps) {
       onContextMenu={(e) => {
         if (props.board || editingText || cropActive || !active) return;
         e.preventDefault();
-        setCtxMenu({ x: e.clientX, y: e.clientY });
+        setCtxMenu({ x: e.clientX, y: e.clientY, object: pickUnderPointer(doc, toDoc(e.clientX, e.clientY)) });
       }}
       onPointerDown={(e) => { if (e.target === wrapRef.current) onPointerDown(e); }}
       onPointerMove={(e) => { if (e.target === wrapRef.current) onPointerMove(e); }}
@@ -272,6 +273,7 @@ export function Stage(props: StageProps) {
           doc={doc}
           layer={active}
           at={ctxMenu}
+          object={ctxMenu.object}
           onClose={() => setCtxMenu(null)}
         />
       )}
