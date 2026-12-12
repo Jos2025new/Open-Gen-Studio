@@ -161,7 +161,7 @@
 
 - [Historial por semanas e informes](history/README.md): todas las entradas de `docs/history/`, en orden.
 - [087 — Escala vectorial del Designer](history/087-2026-12-W50-escala-vectorial-render.md) (2026-12-12): 10k objetos, arrastre sin congelar; bloqueo en arrastre de 59,9 s a 0,96 s en la fase 3; el guardado al soltar queda pendiente.
-- [088 — Guardado al soltar fuera del hilo](history/088-2026-12-W50-guardado-fuera-del-hilo.md) (2026-12-12): el commit al disco de una sesión grande se construye en un worker; de ~300-360 ms a ~12 ms en el hilo con 10k objetos.
+- [088 — Guardado al soltar fuera del hilo](history/088-2026-12-W50-guardado-fuera-del-hilo.md) (2026-12-12): envío al disco e IndexedDB en un worker y texto reutilizado por objeto; hilo principal por guardado con 10k objetos de ~400 ms a ~50-57 ms.
 
 
 - [Encargo para un auditor externo (2026-10-28)](audits/encargo-auditor-externo.md): docs y caza de un bug, solo sandbox y sin gasto.

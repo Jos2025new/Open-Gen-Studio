@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 101 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 44 | 554 |
-| `src/store` | 19 | 469 |
+| `src/lib` | 46 | 555 |
+| `src/store` | 20 | 470 |
 
-290 de 929 módulos no tienen ningún test que los importe directamente.
+291 de 932 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -104,7 +104,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [commands.ts](../src/engine/nodes/commands.ts)
 - [storeWiring.ts](../src/engine/storeWiring.ts)
 - [canvasPng.worker.ts](../src/lib/canvasPng.worker.ts)
-- [commitBody.worker.ts](../src/lib/commitBody.worker.ts)
 - [designerBench.ts](../src/lib/designerBench.ts)
 - [designerBenchProfessionalRun.ts](../src/lib/designerBenchProfessionalRun.ts)
+- [save.worker.ts](../src/lib/save.worker.ts)
 - [main.tsx](../src/main.tsx)

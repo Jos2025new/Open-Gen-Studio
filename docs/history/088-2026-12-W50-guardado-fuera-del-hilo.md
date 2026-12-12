@@ -32,3 +32,23 @@ Coincide con lo atribuido en 087 a `IDBTransaction.oncomplete idb.ts` (305-359 m
 - Suites protegidas de guardado: 16 archivos, 163 tests en verde.
 - No medido: el banco e2e de 087 en la app (fase 3) por RAM (2,4 GB libres; esa fase ya colgó el navegador dos veces). La cifra es del banco aislado con el mismo cuerpo.
 - Revisión adversarial independiente (Sonnet, solo lectura): «fusionable sí», sin críticos. Hallazgos corregidos: (1) si el texto de respaldo lanzaba (cadena demasiado larga) la promesa quedaba sin resolver y colgaba la cadena de commits: ahora rechaza y la cadena sigue, con test; (2) tras esperar al worker se vuelven a preguntar el candado y el conflicto antes del `fetch`. Nota (3), igual que en `main`: si construir el cuerpo falla tras el `diff`, no se marca `markUnconfirmed`.
+
+## Parte 2: IndexedDB en el worker y texto reutilizado por objeto
+
+Autorización del usuario, literal: «Sí, ambas», tras medir opciones. Investigación previa: tldraw guarda por registro (Context7); web.dev desaconseja un único registro grande de IndexedDB porque su clon estructurado ocurre en el hilo principal.
+
+- `src/store/jsonCache.ts`: el texto JSON de cada objeto plano o array se guarda por identidad (el store no muta en el sitio: revisión de un subagente sobre `src/engine` y `src/store`, ningún caso, confianza ~85-90 %). Mover una forma entre 10k serializa esa forma y lo que tiene encima. Igual byte a byte a `JSON.stringify`, `toJSON(key)` incluido (2000 estructuras aleatorias); la pasada completa de 30 s compara y, si algo se mutó en el sitio, avisa y vacía la caché.
+- `src/lib/idb.ts`: toda escritura de formato 2 pasa por `writeV2`, una cola en orden de llamada. Las de más de 200k caracteres las hace el worker (`save.worker.ts`, núcleo `saveWorkerCore.ts`) en la misma base y en una transacción; sin worker, si se cae o no contesta en 15 s, la misma escritura se hace aquí; un error de IndexedDB sigue siendo un guardado fallido. El worker cierra su conexión ante `versionchange` (un borrado nunca queda bloqueado por él) y el borrado espera la cola.
+- El worker guarda los textos de sesión que escribió; el cuerpo del commit al disco los nombra en vez de volver a copiarlos. El texto cruza al worker una sola vez.
+
+Banco en Chrome con los módulos reales empaquetados (rolldown), misma escena, 5 repeticiones, hilo principal por guardado:
+
+| | `main` | Esta rama |
+|---|---|---|
+| Hilo principal (serializar, IndexedDB, envío) | 393-416 ms | 50-58 ms |
+| Tarea más larga | 261-282 ms | 50-57 ms |
+| Bytes en el servidor | 25.127.743 | 25.127.743 |
+
+Lo que queda (~40 ms) es aplanar el texto y compararlo con el anterior, más ~11 ms de copia al worker. Bajar de ahí exige trocear el formato guardado (cambio de formato y migración): no hecho. El banco no incluye el `diff` de Library ni la comparación con lo confirmado por el disco (`sendCommit`), que siguen en el hilo.
+
+Evidencia: `tests/save-worker.test.ts` (7, `idb.ts` real sobre `fake-indexeddb` con el núcleo real del worker), `tests/json-cache.test.ts` (5), `tests/commit-body.test.ts` adaptado; suites protegidas en verde. No medido en la app (banco e2e de 087) por RAM. No hecho: congelar el estado en los tests para que una mutación en sitio falle al momento.
