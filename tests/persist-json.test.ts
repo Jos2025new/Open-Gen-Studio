@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { forceFullPass, FULL_EVERY_MS, persistJson, persistState } from '../src/store/persistJson';
+import { fullPassOnHide, FULL_EVERY_MS, persistJson, persistState } from '../src/store/persistJson';
 
 /* The saved state's JSON reuses unchanged sessions' text, and is byte for byte what JSON.stringify gives. */
 const session = (id: string, n: number) => ({ id, title: `S ${id} "q"\n`, docs: [{ layers: Array.from({ length: n }, (_, i) => ({ i, v: undefined, s: 'é ' })) }], gone: undefined });
@@ -29,17 +29,21 @@ describe('persistJson', () => {
     expect(err).toHaveBeenCalled();
     err.mockRestore();
   });
-  it('the page hiding forces a full pass: a mutation in place does not leave with the page', () => {
+  it('the page hiding checks kept texts: a mutation in place does not leave with the page', () => {
     const s = session('h', 20), v = { state: { sessions: { h: s } }, version: 1 };
     persistJson(v, 200 * FULL_EVERY_MS);
+    expect(fullPassOnHide(v)).toBe(false); // the last save was itself a full pass
     persistJson(v, 200 * FULL_EVERY_MS + 1); // reuses the kept text
+    expect(fullPassOnHide(v)).toBe(false); // nothing changed
+    persistJson(v, 200 * FULL_EVERY_MS + 2); // the full pass asked by the hide
+    persistJson(v, 200 * FULL_EVERY_MS + 3); // reuses again
     (s.docs[0].layers as unknown[]).push({ added: true });
-    expect(forceFullPass()).toBe(true);
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(persistState(v, 200 * FULL_EVERY_MS + 2).v2!.sessions.get('h')).toBe(JSON.stringify(s));
+    expect(fullPassOnHide(v)).toBe(true);
     expect(err).toHaveBeenCalled();
     err.mockRestore();
-    expect(forceFullPass()).toBe(false); // the last save was itself a full pass
+    // The save made then is a full pass with the fresh text.
+    expect(persistState(v, 200 * FULL_EVERY_MS + 4).v2!.sessions.get('h')).toBe(JSON.stringify(s));
   });
   it('a save made for the browser copy does not serialize the whole state, only what text() is asked for', () => {
     const library = { items: Array.from({ length: 20 }, (_, i) => ({ i })) };

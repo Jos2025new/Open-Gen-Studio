@@ -249,7 +249,6 @@ async function hold(key: string, local: string): Promise<void> {
 // Disk sends of the state, one at a time: each computes its diff and settles its ack before the next one starts.
 let sendChain: Promise<void> = Promise.resolve();
 // The outcome of the latest disk send, reported for a save that a later commit held (see commitV2).
-let lastSend: DiskWriteResult = 'browser-only';
 // Sessions sent (or removed) in failed commits whose server outcome is uncertain until the next 204.
 const unconfirmedSessions = new Map<string, string>();
 
@@ -375,11 +374,12 @@ export const stateDb = {
     // The disk state the unsent work was built on: the oldest one still unsent, else what the disk holds now.
     const pend: Pending = { rev, baseAt: guard.pending?.baseAt ?? guard.diskAt };
     guard.pending = pend;
-    // Held by a later commit written at page hide: that one goes to the disk, not this older state after it.
-    if (!(await commitV2(parts, pend))) return lastSend;
+    // Held by a later commit written at page hide: that one goes to the disk, not this older state after it. All
+    // that is true of this one is that the browser holds newer work (the later save reports the disk itself).
+    if (!(await commitV2(parts, pend))) return 'browser-only';
     // The disk send waits its turn; what to send is decided THEN, against what the disk confirmed by that time (an
     // earlier send may have been acked meanwhile: going back to an older text must still be sent).
-    const turn = sendChain.then(() => sendCommit(key, rev, at, parts, opts.keep === true)).then((r) => (lastSend = r));
+    const turn = sendChain.then(() => sendCommit(key, rev, at, parts, opts.keep === true));
     sendChain = turn.then(() => undefined, () => undefined);
     return turn;
   },

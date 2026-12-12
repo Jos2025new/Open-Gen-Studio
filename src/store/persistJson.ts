@@ -5,7 +5,7 @@
  * gives (tests/persist-json.test.ts, tests/json-cache.test.ts).
  *
  * Safety net: if some code ever mutated a stored object in place, its kept text would be stale. On the first save
- * after FULL_EVERY_MS has passed, and on the save made when the page hides (forceFullPass), every session is
+ * after FULL_EVERY_MS has passed, and when the page hides (fullPassOnHide), every session is
  * serialized afresh and compared with the kept text; a difference is logged, the fresh text is the one saved and the
  * kept texts are dropped, so a stale text can never outlive that interval nor leave with the page.
  */
@@ -15,13 +15,23 @@ import { cachedJson, resetJsonCache } from './jsonCache';
 const MARK = '\u0000ogs-sessions\u0000';
 export const FULL_EVERY_MS = 30_000;
 let lastFull = Number.NEGATIVE_INFINITY;
-// A save reused kept texts since the last full pass: the page hiding must check them (persistDriver).
+// A save reused kept texts since the last full pass: the page hiding checks them (fullPassOnHide).
 let keptSinceFull = false;
 
-/** The next save serializes every session afresh (the page is hiding). True when a save since the last check reused kept texts. */
-export function forceFullPass(): boolean {
+/**
+ * The page is hiding: the next save is a full pass, and with none waiting the state saved last (`last`) is checked
+ * now, when no one sees the cost. True when a kept text was stale: that state must be saved again before the page goes.
+ */
+export function fullPassOnHide(last?: { state?: unknown }): boolean {
   lastFull = Number.NEGATIVE_INFINITY;
-  return keptSinceFull;
+  const sessions = (last?.state as Record<string, unknown> | undefined)?.sessions;
+  if (!keptSinceFull || !sessions || typeof sessions !== 'object') return false;
+  keptSinceFull = false;
+  const stale = Object.entries(sessions).filter(([, s]) => s && typeof s === 'object' && cachedJson(s) !== JSON.stringify(s));
+  if (!stale.length) return false;
+  console.error(`Saved state: session ${stale[0][0]} changed in place; its fresh text is saved and kept texts are dropped`);
+  resetJsonCache();
+  return true;
 }
 
 /** The saved state's JSON. */

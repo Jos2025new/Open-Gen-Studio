@@ -149,7 +149,8 @@ describe('save worker', () => {
     await new Promise((r) => setTimeout(r, 5));
     vi.stubGlobal('document', { visibilityState: 'hidden' });
     const newer = db.set('ogs-app', value({ ses_a: bigSession('newer') }));
-    await Promise.all([older, newer]);
+    expect(await older).toBe('browser-only'); // not the result of a send it did not make
+    await newer;
     expect(commits.map((c) => JSON.parse(c).sessions.ses_a?.includes('"tag":"newer"'))).toEqual([true]);
   });
 
