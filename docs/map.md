@@ -20,14 +20,14 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 529 | 445 |
+| [types.ts](../src/engine/types.ts) | 530 | 445 |
 | [store.ts](../src/store/store.ts) | 365 | 467 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 182 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 132 | 0 |
 | [actions.ts](../src/engine/design/actions.ts) | 104 | 98 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 82 | 8 |
 | [id.ts](../src/lib/id.ts) | 72 | 0 |
-| [doc.ts](../src/engine/design/doc.ts) | 70 | 117 |
+| [doc.ts](../src/engine/design/doc.ts) | 71 | 117 |
 | [media.ts](../src/lib/media.ts) | 63 | 90 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 13 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 16 | 22 |
-| `src/components/designer` | 154 | 91 |
+| `src/components/designer` | 155 | 91 |
 | `src/components/gallery` | 12 | 13 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
@@ -61,7 +61,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 68 |
-| `src/engine/design` | 182 | 294 |
+| `src/engine/design` | 183 | 294 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 12 |
 | `src/engine/gpu` | 6 | 1 |
@@ -76,7 +76,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 42 | 553 |
 | `src/store` | 19 | 469 |
 
-288 de 924 módulos no tienen ningún test que los importe directamente.
+290 de 926 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

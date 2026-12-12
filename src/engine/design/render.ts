@@ -2,7 +2,7 @@ import { drawMaskedVector, maskContains, maskBounds } from './vectorMask';
 import { apply, invert, mapBox } from './matrix';
 import { pathTransform } from './path';
 import { canvasToBlob, createCanvas, ctx2d } from '../../lib/media';
-import type { BlendMode, DesignDoc, Layer, TextLayer, VectorLayer, VectorShape } from '../types';
+import type { BlendMode, DesignDoc, Layer, VectorLayer, VectorShape } from '../types';
 import { shapeBox, unionBox, type Box } from './doc';
 import { shapeMatrix } from './shapeTransform';
 import { BLUR_MARGIN, blurRegion, cornerRadii, rectBox, strokeAlignOf, strokeShape, traceRoundRect } from './shapeLook';
@@ -16,6 +16,7 @@ import type { FxLayer } from '../fx/types';
 import { drawStroke } from './brushTextures';
 import { strokeBox } from './strokes';
 import { shownLayer } from './objectGroupTree';
+import { cachedPath2D, shapesIn, vectorShapesChange, visibleArea } from './vectorScene';
 import { hasGroupLook, paintShapeTree } from './groupPaint';
 import { rasterPaintedBox } from './rasterBounds';
 import { fxPlan } from '../fx/plan';
@@ -55,7 +56,7 @@ export const BLEND_MODES = Object.keys(GCO) as BlendMode[];
 export const PIXEL_VIEW_FROM = 4;
 
 export { layoutText, textAscent, type TextLayout } from './textLayout';
-import { applyLetterSpacing, drawTextDecoration, fontFor, layoutText } from './textLayout';
+import { drawText, layoutText } from './textLayout';
 
 export { alphaBounds, pixelBox } from './rasterBounds';
 
@@ -97,17 +98,6 @@ function drawShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
   ctx.save();
   paintShape(ctx, s);
   ctx.restore();
-}
-
-const PATH2D_CACHE_MAX = 256;
-const path2dCache = new Map<string, Path2D>();
-function cachedPath2D(d: string): Path2D {
-  let p = path2dCache.get(d);
-  if (p) { path2dCache.delete(d); path2dCache.set(d, p); return p; }
-  p = new Path2D(d);
-  if (path2dCache.size >= PATH2D_CACHE_MAX) path2dCache.delete(path2dCache.keys().next().value!);
-  path2dCache.set(d, p);
-  return p;
 }
 
 /** Fill and stroke of one shape (stroke style: shapeLook.ts, Inkscape's formulas). */
@@ -178,22 +168,6 @@ function drawBlurredShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
   ctx.restore();
 }
 
-function drawText(ctx: CanvasRenderingContext2D, l: TextLayer): void {
-  const t = layoutText(l), a0 = ctx.globalAlpha;
-  ctx.font = fontFor(l);
-  applyLetterSpacing(ctx, l.letterSpacing);
-  ctx.fillStyle = l.color;
-  ctx.globalAlpha *= l.colorOpacity ?? 1;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = l.align;
-  const ax = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width : l.x;
-  // Center glyphs vertically inside each line box.
-  const pad = (t.lineHeightPx - l.fontSize) / 2;
-  t.lines.forEach((line, i) => ctx.fillText(line, ax, l.y + i * t.lineHeightPx + pad));
-  drawTextDecoration(ctx, l, t);
-  ctx.globalAlpha = a0;
-  applyLetterSpacing(ctx, 0);
-}
 
 /** `plain`: at full opacity and normal blend, for FX that filter the layer before it is composited. */
 export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false): void {
@@ -217,7 +191,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false
       end();
     }
   } else if (l.type === 'vector') {
-    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, drawShape, (g) => GCO[g.blend!] ?? 'source-over'); else sh.shapes.forEach(s => drawShape(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
+    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, drawShape, (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => drawShape(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
     // Opacity and blend belong to the layer as a whole, as SVG groups them (W3C Compositing): with more than one
     // paint operation (two shapes, or one with fill and stroke) they are composed first and blended once. One
     // operation, full opacity and Normal stay direct. A pixel mask already composes the layer.
@@ -275,9 +249,9 @@ export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { h
   const stage = traceStatus() !== null && (ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas');
   const { context, end } = beginRender(opts.origin ?? (stage ? 'editor' : 'offscreen'), { layers: doc.layers.length, fx: steps.reduce((k, s) => k + (s.t === 'clip' ? s.fx.length : s.t === 'below' ? 1 : 0), 0), page: `${doc.width}x${doc.height}` });
   if (stage) takeCanvasCount();
-  // Stage without FX: retained page at whole-pixel views (Paso 6).
   const m = ctx.getTransform();
-  if (steps.every((s) => s.t === 'draw') && !(stage && Number.isInteger(m.e) && Number.isInteger(m.f))) {
+  // Stage without FX: retained page, at whole-pixel views (Paso 6) and, composed at the view's sub-pixel offset, at any other unturned view.
+  if (steps.every((s) => s.t === 'draw') && !(stage && m.b === 0 && m.c === 0 && m.a === m.d)) {
     if (doc.background) {
       ctx.fillStyle = doc.background;
       ctx.fillRect(0, 0, doc.width, doc.height);
@@ -364,10 +338,10 @@ function retainedLayerPlacement(l: Layer): Box | null {
 }
 
 /** The plan's steps composed into a canvas of `crop` (canvas px of the W×H page at `scale`; the page itself when it is the whole page). */
-function composeFx(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: number, W: number, H: number, crop: Rect, editor: boolean, trace?: RenderTrace): HTMLCanvasElement {
+function composeFx(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: number, W: number, H: number, crop: Rect, editor: boolean, trace?: RenderTrace, phase: readonly [number, number] = [0, 0]): HTMLCanvasElement {
   const ox = crop.x0, oy = crop.y0, cw = crop.x1 - ox, ch = crop.y1 - oy;
   let acc = createCanvas(cw, ch);
-  const at = (c: HTMLCanvasElement) => { const x = ctx2d(c); x.setTransform(scale, 0, 0, scale, -ox, -oy); return x; };
+  const at = (c: HTMLCanvasElement) => { const x = ctx2d(c); x.setTransform(scale, 0, 0, scale, phase[0] - ox, phase[1] - oy); return x; };
   if (doc.background) {
     const x = at(acc);
     x.fillStyle = doc.background;
@@ -423,14 +397,14 @@ function composeFx(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: numb
 }
 
 /** Editor frame through the retained page (only changed areas are composed again). */
-function retainedFrame(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: number, W: number, H: number, trace?: RenderTrace): HTMLCanvasElement {
+function retainedFrame(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: number, W: number, H: number, trace?: RenderTrace, phase: readonly [number, number] = [0, 0]): HTMLCanvasElement {
   const dirtyByLayer = new Map<Layer, Rect | null>();
   const dirtyOf = (layer: Layer) => {
     if (!dirtyByLayer.has(layer)) dirtyByLayer.set(layer, rasterDirtyRect(layer, scale));
     return dirtyByLayer.get(layer) ?? null;
   };
   const cur: FrameMemo = {
-    W, H, scale, background: doc.background, fontEpoch,
+    W, H, scale, background: doc.background, fontEpoch, phase: `${phase[0]},${phase[1]}`, diff: vectorShapesChange,
     base: doc.background ? fullRect(W, H) : null,
     steps: retainedPlannerSteps(
       doc.layers, steps, scale,
@@ -441,7 +415,7 @@ function retainedFrame(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: 
   };
   servedStale = false;
   const page = retained.frame(cur, {
-    compose: (crop) => composeFx(doc, steps, scale, W, H, crop ?? fullRect(W, H), true, trace),
+    compose: (crop) => composeFx(doc, steps, scale, W, H, crop ?? fullRect(W, H), true, trace, phase),
     blit: (dst, src, from, to) => {
       const w = to.x1 - to.x0, h = to.y1 - to.y0, x = ctx2d(dst);
       // 'copy' clears all outside the drawn part: clear the region, then copy.
@@ -460,10 +434,15 @@ function retainedFrame(doc: DesignDoc, steps: ReturnType<typeof fxPlan>, scale: 
 function drawWithFx(ctx: CanvasRenderingContext2D, doc: DesignDoc, steps: ReturnType<typeof fxPlan>, fullResolution: boolean, trace?: RenderTrace, editor = false, hidden = false, exportScale = 1): void {
   const m = ctx.getTransform();
   const scale = fullResolution ? exportScale : Math.min(Math.max(0.05, Math.hypot(m.a, m.b) || 1), Math.sqrt(FX_MAX_PX / Math.max(1, doc.width * doc.height)));
-  const W = Math.max(1, Math.floor(doc.width * scale)), H = Math.max(1, Math.floor(doc.height * scale));
   const retainedPath = editor && !fullResolution && !dragPreview;
-  const page = retainedPath ? retainedFrame(doc, steps, scale, W, H, trace) : composeFx(doc, steps, scale, W, H, fullRect(W, H), editor, trace);
-  if (retainedPath && !hidden && !servedStale) rememberFrame(doc, page, scale); else forgetFrame();
+  // A plain page shown 1:1 on screen at any sub-pixel offset: composed with that offset and copied pixel for pixel,
+  // so it equals drawing every layer straight onto the stage (no resampling blur at fractional pans).
+  const exact = retainedPath && steps.every((s) => s.t === 'draw') && m.b === 0 && m.c === 0 && m.a === m.d && m.a === scale;
+  const phase = exact ? [m.e - Math.floor(m.e), m.f - Math.floor(m.f)] as const : [0, 0] as const;
+  const W = Math.max(1, exact ? Math.ceil(doc.width * scale + phase[0]) : Math.floor(doc.width * scale)), H = Math.max(1, exact ? Math.ceil(doc.height * scale + phase[1]) : Math.floor(doc.height * scale));
+  const page = retainedPath ? retainedFrame(doc, steps, scale, W, H, trace, phase) : composeFx(doc, steps, scale, W, H, fullRect(W, H), editor, trace);
+  if (retainedPath && !hidden && !servedStale && !phase[0] && !phase[1]) rememberFrame(doc, page, scale); else forgetFrame();
+  if (exact) { ctx.save(); ctx.setTransform(1, 0, 0, 1, Math.floor(m.e), Math.floor(m.f)); ctx.drawImage(page, 0, 0); ctx.restore(); return; }
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(page, 0, 0, doc.width, doc.height);
 }

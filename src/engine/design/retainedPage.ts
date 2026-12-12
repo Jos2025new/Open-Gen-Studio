@@ -1,6 +1,6 @@
 import type { FxOp, FxLayer } from '../fx/types';
 import type { FxStep } from '../fx/plan';
-import type { Layer } from '../types';
+import type { Layer, VectorShape } from '../types';
 import type { Box } from './doc';
 
 /*
@@ -45,14 +45,16 @@ export function fxMargin(op: Pick<FxOp, 'kind' | 'enabled' | 'params'>, scale: n
 }
 
 /** Extra document-space bleed beyond `layerBox` for vector strokes/blur/markers and text overhang. */
+/** The same bleed for one shape (vectorScene.ts uses it to dirty and cull shape by shape). */
+export function shapePaintMargin(s: VectorShape): number {
+  const sw = s.stroke || s.strokeGradient ? (s.strokeWidth ?? 0) : 0;
+  const strokePad = sw > 0 ? sw * ((s.markerStart && s.markerStart !== 'none') || (s.markerEnd && s.markerEnd !== 'none') ? 4 : 2.5) : 0;
+  return strokePad + (s.blur ? 3 * s.blur : 0) + 4;
+}
 export function layerPaintMargin(l: Layer): number {
   let pad = 0;
   if (l.type === 'vector') {
-    for (const s of l.shapes ?? []) {
-      const sw = s.stroke || s.strokeGradient ? (s.strokeWidth ?? 0) : 0;
-      const strokePad = sw > 0 ? sw * ((s.markerStart && s.markerStart !== 'none') || (s.markerEnd && s.markerEnd !== 'none') ? 4 : 2.5) : 0;
-      pad = Math.max(pad, strokePad + (s.blur ? 3 * s.blur : 0) + 4);
-    }
+    for (const s of l.shapes ?? []) pad = Math.max(pad, shapePaintMargin(s));
     for (const st of l.strokes ?? []) pad = Math.max(pad, (st.size ?? 0) * 2 + 4);
   } else if (l.type === 'text') {
     pad = Math.max(12, Math.ceil((l.fontSize ?? 16) * 0.4));
@@ -80,9 +82,17 @@ export interface StepSig {
   render?: unknown[];
   versions?: unknown[];
   dirty?: Rect | null;
+  /** A layer drawn as it is, without FX of its own. */
+  plain?: boolean;
 }
 /** What a frame was composed from. A new frame is compared with the last composed one. */
-export interface FrameMemo { W: number; H: number; scale: number; background: string | null | undefined; fontEpoch: number; base: Rect | null; steps: StepSig[] }
+export interface FrameMemo {
+  W: number; H: number; scale: number; background: string | null | undefined; fontEpoch: number; base: Rect | null; steps: StepSig[];
+  /** Sub-pixel offset of the page on screen ("fx,fy"): a different one moves every pixel. */
+  phase?: string;
+  /** Area (document units) that differs between two versions of one layer, null for none, undefined when unknown (vectorScene.ts). */
+  diff?: (a: Layer, b: Layer) => Box | null | undefined;
+}
 export type FramePlan = { kind: 'same' } | { kind: 'full'; why: string } | { kind: 'region'; rect: Rect; reach: number };
 
 /** Sum of the reach of FX ops (`Infinity` if any op is not known). */
@@ -118,7 +128,7 @@ export function stepSig(
   const versions = versionsOf(s.layer), dirty = dirtyOf(s.layer);
   const fx = s.t === 'clip' ? s.fx : [];
   const render = renderKeyOf(s.layer, fx), source = s.layer.type === 'raster' ? [s.layer.id, s.layer.paintBaseId ?? null] : [s.layer];
-  if (s.t === 'draw') return { below: false, key: [...render, ...versions], source, render, versions, box: boxOf(s.layer), margin: 0, dirty };
+  if (s.t === 'draw') return { below: false, key: [...render, ...versions], source, render, versions, box: boxOf(s.layer), margin: 0, dirty, plain: true };
   const margin = marginOf(s.fx, scale), box = boxOf(s.layer);
   const localBox = Number.isFinite(margin) ? box && grow(box, margin) : placementOf(s.layer);
   // Layer-scoped filters recreate their full own surface after any source change, so invalidating only the
@@ -130,7 +140,15 @@ export function stepSig(
 
 const sameKey = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((k, i) => k === b[i]);
 const sameRect = (a: Rect | null, b: Rect | null) => a === b || (!!a && !!b && a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1);
-function changedArea(prev: StepSig, cur: StepSig): Rect | null {
+function changedArea(prev: StepSig, cur: StepSig, memo?: FrameMemo): Rect | null {
+  // A new version of a layer drawn plainly, with all else the same: only what its content says changed.
+  const a = prev.source?.[0] as Layer | undefined, b = cur.source?.[0] as Layer | undefined;
+  if (memo?.diff && prev.plain && cur.plain && a && b && a !== b && prev.source!.length === 1 && cur.source!.length === 1
+    && !!prev.render && !!cur.render && sameKey(prev.render.slice(1), cur.render.slice(1))) {
+    const d = memo.diff(a, b), k = memo.scale;
+    if (d === null) return null;
+    if (d) return { x0: d.x * k, y0: d.y * k, x1: (d.x + d.w) * k, y1: (d.y + d.h) * k };
+  }
   const pixelsOnly = !!prev.source && !!cur.source && !!prev.versions && !!cur.versions
     && !!prev.render && !!cur.render && sameKey(prev.source, cur.source) && sameKey(prev.render, cur.render)
     && !sameKey(prev.versions, cur.versions);
@@ -147,7 +165,7 @@ export const MAX_REGION_SHARE = 0.5;
  */
 export function planFrame(prev: FrameMemo | null, cur: FrameMemo): FramePlan {
   if (!prev) return { kind: 'full', why: 'first frame' };
-  if (prev.W !== cur.W || prev.H !== cur.H || prev.scale !== cur.scale || prev.background !== cur.background || prev.fontEpoch !== cur.fontEpoch) return { kind: 'full', why: 'page' };
+  if (prev.W !== cur.W || prev.H !== cur.H || prev.scale !== cur.scale || prev.background !== cur.background || prev.fontEpoch !== cur.fontEpoch || prev.phase !== cur.phase) return { kind: 'full', why: 'page' };
   if (prev.steps.length !== cur.steps.length || prev.steps.some((p, i) => p.below !== cur.steps[i].below)) return { kind: 'full', why: 'steps' };
   // A box can change without the key changing: that is a change too.
   const changed = cur.steps.map((s, i) => !sameKey(s.key, prev.steps[i].key) || !sameRect(s.box, prev.steps[i].box));
@@ -168,7 +186,7 @@ export function planFrame(prev: FrameMemo | null, cur: FrameMemo): FramePlan {
       beneath = beneath && grow(beneath, reach);
     } else {
       const box = union(p.box, s.box);
-      if (changed[i]) dirty = union(dirty, changedArea(p, s));
+      if (changed[i]) dirty = union(dirty, changedArea(p, s, cur));
       beneath = union(beneath, box);
     }
   }

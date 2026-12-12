@@ -14,7 +14,8 @@ export async function setup(page: Page) {
   if (new URL(page.url()).origin !== ORIGIN) throw new Error('sandbox only');
   await page.waitForFunction(() => (window as any).__OGS_TEST__?.().hydrated);
   await page.getByRole('button', { name: 'New session', exact: true }).click();
-  if (!(await page.getByRole('button', { name: 'Document menu', exact: true }).isVisible())) { await page.getByRole('button', { name: 'Switch workspace', exact: true }).click(); await page.getByText('Designer', { exact: true }).click(); }
+  // The Studio board can show its own Document menu: check the workspace, not the button.
+  if (await page.evaluate(async () => (await import('/src/store/store.ts' as string)).useStore.getState().ui.workspace) !== 'designer') { await page.getByRole('button', { name: 'Designer', exact: true }).first().click(); } // sidebar Spaces → Designer (084 GUI reorg)
   await page.getByRole('button', { name: 'Document menu', exact: true }).click();
   await page.getByRole('menuitem', { name: 'New document…', exact: true }).click();
   await page.getByRole('button', { name: /^Landscape 16:9/ }).first().click();

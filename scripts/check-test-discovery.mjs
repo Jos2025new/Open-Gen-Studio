@@ -23,6 +23,7 @@ const PLAYWRIGHT_E2E_SPECS = [
   'tests-e2e/path-nodes-ux.spec.ts',
   'tests-e2e/path-nodes.spec.ts',
   'tests-e2e/raster-performance.spec.ts',
+  'tests-e2e/vector-scale-performance.spec.ts',
   'tests-e2e/shape-knots.spec.ts',
   'tests-e2e/snapping.spec.ts',
 ];

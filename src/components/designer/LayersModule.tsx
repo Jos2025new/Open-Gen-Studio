@@ -52,6 +52,7 @@ import { LayerObjects, LayerObjectsToggle } from './LayerObjects';
 import { LayerUnreadable } from './LayerUnreadable';
 import { FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
 import { RasterLimitControls } from './RasterLimitControls';
+import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
 
 const BLENDS: Layer['blend'][] = BLEND_MODES;
 
@@ -59,7 +60,9 @@ function LayerThumb({ doc, layer }: { doc: DesignDoc; layer: Layer }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const version = useSyncExternalStore(subscribeRaster, rasterVersion);
   useEffect(() => { void ensureBuffers([layer]); }, [layer]);
-  useEffect(() => {
+  useEffect(() => () => cancelRedraw(ref), []);
+  // During a drag the thumbnail waits for the release (pointerGesture.ts): it repaints the whole layer.
+  useEffect(() => redrawWhenReleased(ref, () => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
     const W = 64, H = 40;
@@ -70,7 +73,7 @@ function LayerThumb({ doc, layer }: { doc: DesignDoc; layer: Layer }) {
     ctx.scale(k, k);
     drawLayer(ctx, { ...layer, visible: true, opacity: 1, blend: 'normal' } as Layer);
     ctx.restore();
-  }, [doc.width, doc.height, layer, version]);
+  }), [doc.width, doc.height, layer, version]);
   return <canvas ref={ref} width={64} height={40} className="layer-thumb" aria-hidden="true" />;
 }
 

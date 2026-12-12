@@ -20,6 +20,7 @@ import { IconButton } from '../ui/primitives';
 import { focusGuidesInPanel } from './GuidesCard';
 import { InlineSlider } from './InlineControls';
 import { dispatchStageCommand, useStageView } from './stageViewBus';
+import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
 
 const NAV_W = 220;
 const NAV_H = 120;
@@ -74,6 +75,7 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
   }, [doc.layers]);
 
   useEffect(() => () => {
+    cancelRedraw(docCacheRef);
     if (cacheTimerRef.current) {
       clearTimeout(cacheTimerRef.current);
       cacheTimerRef.current = null;
@@ -124,7 +126,8 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
       clearTimeout(cacheTimerRef.current);
       cacheTimerRef.current = null;
     }
-    renderCache();
+    // During a drag the whole-document thumbnail waits for the release (pointerGesture.ts).
+    redrawWhenReleased(docCacheRef, () => { renderCacheRef.current(); compositeRef.current(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.id, doc.width, doc.height, doc.background, doc.layers, version]);
 

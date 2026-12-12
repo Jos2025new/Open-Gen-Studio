@@ -13,7 +13,7 @@ export function fontFor(l: Pick<TextLayer, 'fontWeight' | 'fontSize' | 'fontFami
   return `${l.italic ? 'italic ' : ''}${l.fontWeight} ${l.fontSize}px ${fontStack(l.fontFamily)}`;
 }
 
-export function applyLetterSpacing(ctx: CanvasRenderingContext2D, px: number): void {
+function applyLetterSpacing(ctx: CanvasRenderingContext2D, px: number): void {
   const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
   if ('letterSpacing' in c) c.letterSpacing = `${px}px`;
 }
@@ -46,7 +46,7 @@ export function decorationRects(l: TextLayer, t: { lines: string[]; width: numbe
 }
 
 /** Draw the bars on the canvas, in the text's color (fillStyle is already it). */
-export function drawTextDecoration(ctx: CanvasRenderingContext2D, l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number }): void {
+function drawTextDecoration(ctx: CanvasRenderingContext2D, l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number }): void {
   if (l.underline || l.strike) for (const r of decorationRects(l, t, textAscent(l))) ctx.fillRect(r.x, r.y, r.w, r.h);
 }
 
@@ -90,4 +90,22 @@ export function textAscent(l: TextLayer): number {
   ctx.textBaseline = 'alphabetic';
   const m = ctx.measureText('Mg') as TextMetrics & { emHeightAscent?: number };
   return m.emHeightAscent ?? m.fontBoundingBoxAscent ?? l.fontSize * 0.8;
+}
+
+/** One text layer's lines, as the editor and exports paint them (moved from render.ts). */
+export function drawText(ctx: CanvasRenderingContext2D, l: TextLayer): void {
+  const t = layoutText(l), a0 = ctx.globalAlpha;
+  ctx.font = fontFor(l);
+  applyLetterSpacing(ctx, l.letterSpacing);
+  ctx.fillStyle = l.color;
+  ctx.globalAlpha *= l.colorOpacity ?? 1;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = l.align;
+  const ax = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width : l.x;
+  // Center glyphs vertically inside each line box.
+  const pad = (t.lineHeightPx - l.fontSize) / 2;
+  t.lines.forEach((line, i) => ctx.fillText(line, ax, l.y + i * t.lineHeightPx + pad));
+  drawTextDecoration(ctx, l, t);
+  ctx.globalAlpha = a0;
+  applyLetterSpacing(ctx, 0);
 }
