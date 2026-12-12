@@ -114,7 +114,7 @@ Antes = `main` (fases 1-2: 3 repeticiones; fase 3: **2 repeticiones**). Después
 
 - Revisión independiente (solo lectura, sobre `33d47cfb`): veredicto `fusionable no`, 1 crítico y 4 altos/medios, corregidos en `148429da`: (1) camino retenido ligado a la traza; (2) áreas sucias sin tener en cuenta la fase sub-píxel; (3) `shapePaintMargin` corto con inglete, trazo exterior, `scaleStroke` y formas giradas, con regresión posible en exportación por el culling; (4) `vectorShapesChange` con lista blanca de campos y sin versiones de búfer; (5) `pointerGesture.ts` podía dejar punteros retenidos para siempre. Los huecos de test que señaló se cubrieron con `tests/vector-scene.test.ts` (9 tests).
 - Auditoría externa: «parcialmente» (ronda 4). Tras ella: banco v3, miniaturas por tandas, atribución con `releaseScripts`.
-- Suite completa sobre `1f1d1a47`: 830 ficheros pasan y 5 se omiten; 5.940 tests pasan, 5 esperados como fallo, 5 omitidos [scale-npmtest.log].
+- Suite completa sobre `1f1d1a47`: 830 ficheros pasan y 5 se omiten; 5.940 tests pasan, 5 esperados como fallo, 5 omitidos [scale-npmtest.log]. Tras el ajuste del Navigator, 19 tests de interfaz fallaron (jsdom sin contexto 2D; esperaban `drawDoc` en documentos pequeños): las escenas pequeñas recuperaron el camino directo y la suite volvió a pasar entera.
 
 ## Incidentes
 
