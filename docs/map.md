@@ -36,8 +36,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 50 | 3 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 46 | 15 |
-| [render.ts](../src/engine/design/render.ts) | 42 | 18 |
 | [actions.ts](../src/engine/actions.ts) | 41 | 44 |
+| [render.ts](../src/engine/design/render.ts) | 41 | 18 |
 | [graph.ts](../src/engine/flow/graph.ts) | 40 | 35 |
 | [format.ts](../src/lib/format.ts) | 40 | 1 |
 

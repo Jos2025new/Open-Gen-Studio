@@ -160,6 +160,7 @@
 ## Historial
 
 - [Historial por semanas e informes](history/README.md): todas las entradas de `docs/history/`, en orden.
+- [087 — Escala vectorial del Designer](history/087-2026-12-W50-escala-vectorial-render.md) (2026-12-12): 10k objetos, arrastre sin congelar; bloqueo en arrastre de 59,9 s a 0,96 s en la fase 3; el guardado al soltar queda pendiente.
 
 
 - [Encargo para un auditor externo (2026-10-28)](audits/encargo-auditor-externo.md): docs y caza de un bug, solo sandbox y sin gasto.
