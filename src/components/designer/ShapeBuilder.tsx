@@ -5,7 +5,7 @@ import { setUi, toast } from '../../store/store';
 import { setObjectPicks, useObjectSelection } from '../../engine/design/objectSelection';
 import { serializeSegs, type Pt } from '../../engine/design/pathNodes';
 import { applyBuilder, builderModel, faceAt, type BuilderColor } from '../../engine/design/shapeBuilder';
-import { builderSet, marqueeBuilderPick, MASKS_LEFT_OUT, pickedMasks, toggleBuilderPick } from '../../engine/design/shapeBuilderSet';
+import { builderSet, marqueeBuilderPick, MASK_FREED, MASKS_LEFT_OUT, pickedMasks, toggleBuilderPick } from '../../engine/design/shapeBuilderSet';
 import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { useBoardOverlay } from './useBoardOverlay';
 import '../../styles/shape-builder.css';
@@ -55,8 +55,11 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
       if (far) marqueeBuilderPick(doc, [g.start[0], g.start[1]], [g.last[0], g.last[1]], e.shiftKey);
       else if (!toggleBuilderPick(doc, g.start[0], g.start[1], set)) setObjectPicks(doc.id, null);
     } else if (g && g.touched.length) {
-      const report: { why?: string } = {};
-      if (applyBuilder(sessionId, doc.id, g.ids, g.touched, del !== e.altKey ? 'delete' : 'merge', g.startFace, color, report)) { if (pickedMasks(doc, picks ?? [])) toast(MASKS_LEFT_OUT, 'info', 5000); }
+      const report: { why?: string; freed?: number } = {};
+      if (applyBuilder(sessionId, doc.id, g.ids, g.touched, del !== e.altKey ? 'delete' : 'merge', g.startFace, color, report)) {
+        if (pickedMasks(doc, picks ?? [])) toast(MASKS_LEFT_OUT, 'info', 5000);
+        if (report.freed) toast(MASK_FREED, 'info', 5000);
+      }
       else if (report.why) toast(report.why, 'info', 5000);
     }
     redraw((n) => n + 1);

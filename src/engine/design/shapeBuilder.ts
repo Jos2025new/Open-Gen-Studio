@@ -4,7 +4,7 @@ import { toast, useStore } from '../../store/store';
 import { getDoc } from './actions';
 import { mutateDoc } from './docActions';
 import { updateLayer } from './doc';
-import { builderSetOf, clipGroupConflict, MASKS_LEFT_OUT } from './shapeBuilderSet';
+import { builderSetOf, clipGroupConflict, MASK_FREED, MASKS_LEFT_OUT } from './shapeBuilderSet';
 import { tidyClips } from './clipGeometry';
 import { objectPicks, onlyPick, setObjectPicks } from './objectSelection';
 import { faces as planarFaces, flatten, mergeFaces } from './pathBoolean';
@@ -51,7 +51,8 @@ export function applyBoolean(sessionId: string, docId: string, op: BoolOp): stri
   const out = booleanShapes(op, got.shapes);
   if (typeof out === 'string') { toast(out, 'info', 5000); return out; }
   // Ignored shapes (open paths with no fill) stay where they were.
-  replaceAcross(sessionId, docId, got.layerId, new Map(got.shapes.map((s) => [s.id, got.layerId])), got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes, []);
+  const freed = replaceAcross(sessionId, docId, got.layerId, new Map(got.shapes.map((s) => [s.id, got.layerId])), got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes, []);
+  if (freed) toast(MASK_FREED, 'info', 5000);
   if (masks) toast(MASKS_LEFT_OUT, 'info', 5000);
   if (out.ignored) toast(`${out.ignored} open path${out.ignored === 1 ? '' : 's'} without fill ${out.ignored === 1 ? 'was' : 'were'} left out.`, 'info', 5000);
   return null;
@@ -101,9 +102,11 @@ export type BuilderColor = 'top' | 'bottom' | 'current';
 /**
  * Replace shapes across layers in one undo step: a result with an input's id stays in that input's layer and place; new
  * results go to the layer of the top-most input (at its place, in its group); inputs without a result disappear.
+ * Returns how many masks were left clipping nothing and became normal shapes (MASK_FREED).
  */
-function replaceAcross(sessionId: string, docId: string, topLayer: string, owner: Map<string, string>, inputs: VectorShape[], results: VectorShape[], alsoPicked: string[]): void {
+function replaceAcross(sessionId: string, docId: string, topLayer: string, owner: Map<string, string>, inputs: VectorShape[], results: VectorShape[], alsoPicked: string[]): number {
   const gone = new Set(inputs.map((x) => x.id)), byId = new Map(results.map((r) => [r.id, r]));
+  let freed = 0;
   mutateDoc(sessionId, docId, (d) => {
     let next = d;
     for (const lid of new Set(owner.values())) {
@@ -116,12 +119,15 @@ function replaceAcross(sessionId: string, docId: string, topLayer: string, owner
         return i === top ? [...(same ? [same] : []), ...fresh] : same ? [same] : [];
       });
       // A clip whose clipped shapes are gone is a plain shape again (tidyClips), so no orphan mask is left.
-      const tidy = normalizeObjectTree({ ...layer, shapes: tidyClips(shapes) });
+      const tidied = tidyClips(shapes);
+      freed += tidied.filter((x, i) => shapes[i].isClip && !x.isClip).length;
+      const tidy = normalizeObjectTree({ ...layer, shapes: tidied });
       next = updateLayer(next, lid, { shapes: tidy.shapes, objectGroups: tidy.objectGroups });
     }
     return next;
   });
   setObjectPicks(docId, [{ layerId: topLayer, ids: [...results.map((r) => r.id), ...alsoPicked] }]);
+  return freed;
 }
 
 /**
@@ -131,7 +137,7 @@ function replaceAcross(sessionId: string, docId: string, topLayer: string, owner
  * did not reach stay exactly as they were. The result goes to the layer of the top-most shape, one undo step. Shapes of
  * different clipping groups are refused (`report.why`).
  */
-export function applyBuilder(sessionId: string, docId: string, ids: string[], touched: number[], mode: 'merge' | 'delete', start = -1, color: BuilderColor = 'top', report?: { why?: string }): boolean {
+export function applyBuilder(sessionId: string, docId: string, ids: string[], touched: number[], mode: 'merge' | 'delete', start = -1, color: BuilderColor = 'top', report?: { why?: string; freed?: number }): boolean {
   const doc = getDoc(sessionId, docId), set = doc && builderSetOf(doc, ids);
   if (!set || !touched.length) return false;
   const model = builderModel(set.shapes);
@@ -168,6 +174,7 @@ export function applyBuilder(sessionId: string, docId: string, ids: string[], to
   }
   // Picks that were not part of the faces (open paths cutting them) stay picked and untouched.
   const loose = set.shapes.filter((x) => !model.shapes.includes(x));
-  replaceAcross(sessionId, docId, set.layerId, set.owner, model.shapes, results, loose.map((x) => x.id));
+  const freed = replaceAcross(sessionId, docId, set.layerId, set.owner, model.shapes, results, loose.map((x) => x.id));
+  if (report && freed) report.freed = freed;
   return true;
 }

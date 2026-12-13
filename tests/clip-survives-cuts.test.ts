@@ -8,12 +8,12 @@ vi.mock('../src/lib/idb', () => ({
   putAssetBlob: async () => undefined,
 }));
 
-import { addDoc, getDoc } from '../src/engine/design/actions';
+import { addDoc, getDoc, undoDoc } from '../src/engine/design/actions';
 import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { knifeCut } from '../src/engine/design/knifeCut';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { applyBoolean, applyBuilder, builderModel, faceAt } from '../src/engine/design/shapeBuilder';
-import { builderSetOf, MASKS_LEFT_OUT, MIXED_CLIPS } from '../src/engine/design/shapeBuilderSet';
+import { builderSetOf, MASK_FREED, MASKS_LEFT_OUT, MIXED_CLIPS } from '../src/engine/design/shapeBuilderSet';
 import { useStore } from '../src/store/store';
 import type { VectorLayer, VectorShape } from '../src/engine/types';
 
@@ -111,4 +111,18 @@ describe('clipping survives cuts and combines', () => {
     expect(report.why).toBe(MIXED_CLIPS);
     expect((getDoc(sidL, d.id)!.layers[0] as VectorLayer).shapes.find((s) => s.id === 'm')!.isClip).toBe(true);
   });
+
+  it('Shape Builder delete that empties a mask: the mask is a normal shape again (undoable) and the count comes back', () => {
+    const { sid, doc, now } = setup([mask(), rect('b', 0, 0, 100, 100, '#0f0', { clipBy: 'm' }), rect('a', 50, 50, 100, 100, '#f00', { clipBy: 'm' })]);
+    const set = builderSetOf(getDoc(sid, doc.id)!, ['a', 'b'])!, model = builderModel(set.shapes);
+    const report: { why?: string; freed?: number } = {};
+    expect(applyBuilder(sid, doc.id, set.ids, model.faces!.map((_, i) => i), 'delete', -1, 'top', report)).toBe(true);
+    expect(now().map((s) => s.id)).toEqual(['m']);
+    expect(now()[0].isClip).toBeUndefined();
+    expect(report.freed).toBe(1);
+    expect(MASK_FREED).toBe('The clipping mask has no shapes left: it is a normal shape again.');
+    undoDoc(sid, doc.id);
+    expect(now().find((s) => s.id === 'm')!.isClip).toBe(true);
+  });
 });
+

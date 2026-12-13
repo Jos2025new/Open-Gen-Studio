@@ -14,6 +14,8 @@ const editable = (l: DesignDoc['layers'][number]) => l.type === 'vector' && l.vi
 
 /** Why a picked clipping mask was not cut or combined (the knife, the Shape Builder and the booleans leave masks alone). */
 export const MASKS_LEFT_OUT = 'Clipping masks are left out: use Release clipping to edit the mask itself.';
+/** Told when an operation consumed every shape a mask clipped (tidyClips made it a visible normal shape; undo brings it back). */
+export const MASK_FREED = 'The clipping mask has no shapes left: it is a normal shape again.';
 /** Why shapes of different clipping groups are not combined (the result could clip only like one of them). */
 export const MIXED_CLIPS = "Shapes in different clipping groups can't be combined: release the clipping first.";
 /** MIXED_CLIPS when these shapes do not all share one clipBy (none counts as one) or, when clipped, one layer; else null. */
