@@ -1,7 +1,7 @@
 import type { DesignDoc, Layer, VectorShape } from '../types';
 import { mutateDoc } from './docActions';
 import type { ObjectPick } from './objectSelection';
-import { nearest, savePalette, type Palette } from './palettes';
+import { nearest } from './palettes';
 
 export interface ParsedPalette {
   name: string;
@@ -16,7 +16,7 @@ export interface RecolorMapping {
 
 const toHex2 = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
 
-export function normalizeHex(raw: string): string | null {
+function normalizeHex(raw: string): string | null {
   const s = raw.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(s)) return s;
   if (/^#[0-9a-f]{3}$/.test(s)) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
@@ -80,12 +80,6 @@ export function parsePaletteText(text: string, filename = 'Imported palette'): P
     if (hex && !seen.has(hex)) { seen.add(hex); colors.push(hex); }
   }
   return { name: fallbackName, colors };
-}
-
-export async function importPaletteText(text: string, filename?: string): Promise<Palette | null> {
-  const parsed = parsePaletteText(text, filename);
-  if (!parsed.colors.length) return null;
-  return savePalette(parsed.name, parsed.colors);
 }
 
 function collectLayerColors(layer: Layer, counts: Map<string, number>, pickedIds?: Set<string>): void {

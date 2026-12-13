@@ -6,7 +6,7 @@ import { layerObjects } from './objectOps';
 import { shownLayer } from './objectGroupTree';
 import { blurRegion } from './shapeLook';
 import { findPage, pageBox, pagesOf } from './pages';
-import { drawExport, exportDoc, type RasterMime } from './exportRaster';
+import { exportDoc, type RasterMime } from './exportRaster';
 import { docToSvg, type SvgDeps } from './export';
 import { layerBox, layoutText, textAscent } from './render';
 
@@ -40,7 +40,7 @@ function sanitizeFilePart(name: string): string {
 }
 
 /** Visual extent of a layer including stroke width and blur margin. */
-export function layerVisualExtent(layer: Layer): Box | null {
+function layerVisualExtent(layer: Layer): Box | null {
   const geometry = layerBox(layer);
   const paintExtents = layer.type === 'vector' && !layer.pixelMask
     ? shownLayer(layer).shapes
@@ -145,16 +145,4 @@ export function buildObjectsExportDoc(
   const box = unionBox([...keep.values()].map(layerVisualExtent).filter((b): b is Box => b != null));
   if (!box || box.w <= 0 || box.h <= 0) return null;
   return { doc: syntheticExportDoc(doc, box, background, layers), box };
-}
-
-/** Render a single page synchronously onto a canvas (useful for previews and tests). */
-export function drawPageExportCanvas(doc: DesignDoc, pageId: string | null | undefined, withBackground = true, scale = 1): HTMLCanvasElement {
-  const pg = findPage(doc, pageId);
-  const temp = syntheticExportDoc(doc, pageBox(pg), withBackground ? pg.background : null);
-  return drawExport(temp, 'image/png', {
-    width: Math.max(1, Math.round(temp.width * scale)),
-    height: Math.max(1, Math.round(temp.height * scale)),
-    box: { x: 0, y: 0, w: temp.width, h: temp.height },
-    scale,
-  }).canvas;
 }

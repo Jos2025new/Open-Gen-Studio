@@ -1,6 +1,6 @@
 # 089 · Designer: menú del objeto, recorte, cuchillo, páginas, plantillas, paletas y miniaturas (2026-12-13)
 
-Rama: `task/designer-menus` (37 commits sobre `main`, HEAD `d66d2fa3` antes de esta documentación). Evidencia del momento, no estado actual. Ficha del comportamiento y su código: [designer-menus](../features/designer-menus.md); guía de uso: [designer-guia-usuario](../designer-guia-usuario.md#menú-del-objeto-y-recorte); novedades para quien usa la app: [CHANGELOG](../../CHANGELOG.md).
+Rama: `task/designer-menus` (39 commits iniciales sobre `main`, HEAD `d66d2fa3` antes de esta documentación; continuada en [090](090-2026-12-W50-pages-trash-lote7.md)). Evidencia del momento, no estado actual. Ficha del comportamiento y su código: [designer-menus](../features/designer-menus.md); guía de uso: [designer-guia-usuario](../designer-guia-usuario.md#menú-del-objeto-y-recorte); novedades para quien usa la app: [CHANGELOG](../../CHANGELOG.md).
 
 ## Alcance
 

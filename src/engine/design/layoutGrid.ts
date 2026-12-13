@@ -1,7 +1,6 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, DocGrid, LayoutGrid, Page } from '../types';
 import { touch, type Box } from './doc';
-import { mutateDoc } from './docActions';
 
 export const DEFAULT_GUIDE_COLOR = '#2fb8ff';
 export const DEFAULT_LAYOUT_GRID_COLOR = 'rgba(239, 68, 68, 0.14)';
@@ -92,23 +91,4 @@ export function guidesFromBox(
       ...(cur.color ? { color: cur.color } : {}),
     },
   });
-}
-
-/* Store-connected single-undo actions */
-export function addLayoutGridAction(sessionId: string, docId: string, spec: Omit<LayoutGrid, 'id'>): LayoutGrid | null {
-  let created: LayoutGrid | null = null;
-  mutateDoc(sessionId, docId, (doc) => { const r = addLayoutGrid(doc, spec); created = r.grid; return r.doc; });
-  return created;
-}
-
-export function setDocGridAction(sessionId: string, docId: string, patch: Partial<DocGrid>): void {
-  mutateDoc(sessionId, docId, (doc) => setDocGrid(doc, patch));
-}
-
-export function setGuideColorAction(sessionId: string, docId: string, color: string | undefined): void {
-  mutateDoc(sessionId, docId, (doc) => setGuideColor(doc, color));
-}
-
-export function guidesFromBoxAction(sessionId: string, docId: string, box: Box, edges?: GuideEdges): void {
-  mutateDoc(sessionId, docId, (doc) => guidesFromBox(doc, box, edges));
 }

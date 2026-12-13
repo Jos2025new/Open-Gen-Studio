@@ -183,7 +183,7 @@ export function setPageBackground(doc: DesignDoc, pageId: string, background: st
   return withPages(doc, pages, doc.activePageId);
 }
 
-export function selectPage(doc: DesignDoc, pageId: string): DesignDoc {
+function selectPage(doc: DesignDoc, pageId: string): DesignDoc {
   const found = pagesOf(doc).find((p) => p.id === pageId);
   if (!found || doc.activePageId === found.id) return doc;
   return { ...doc, activePageId: found.id };
@@ -218,10 +218,6 @@ export function deletePageAction(sessionId: string, docId: string, pageId?: stri
 
 export function renamePageAction(sessionId: string, docId: string, pageId: string, name: string): void {
   mutateDoc(sessionId, docId, (doc) => renamePage(doc, pageId, name));
-}
-
-export function reorderPageAction(sessionId: string, docId: string, pageId: string, toIndex: number): void {
-  mutateDoc(sessionId, docId, (doc) => reorderPage(doc, pageId, toIndex));
 }
 
 export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = false): void {

@@ -159,7 +159,7 @@
 
 ## Historial
 
-- **Borrador temporal 2026-12-13 (a medias):** [designer-menus](borrador-designer-menus-20261213/README.md) · [auditoría](borrador-designer-menus-20261213/auditoria.md) · [versatilidad](borrador-designer-menus-20261213/versatilidad.md) · [pages](borrador-designer-menus-20261213/pages-lienzo-infinito-brief.md) · [traspaso](borrador-designer-menus-20261213/traspaso.md)
+- [090 · Pages, Papelera y Lote 7](history/090-2026-12-W50-pages-trash-lote7.md) — lienzo infinito (spike A/B + Inkscape pages), papelera de documentos, Pathfinder extra, máscaras inversas, recolor/import de paletas, layout grids y cierre de `task/designer-menus`.
 - [Historial por semanas e informes](history/README.md): todas las entradas de `docs/history/`, en orden.
 - [087 — Escala vectorial del Designer](history/087-2026-12-W50-escala-vectorial-render.md) (2026-12-12): 10k objetos, arrastre sin congelar; bloqueo en arrastre de 59,9 s a 0,96 s en la fase 3; el guardado al soltar queda pendiente.
 - [088 — Guardado al soltar fuera del hilo](history/088-2026-12-W50-guardado-fuera-del-hilo.md) (2026-12-12): envío al disco e IndexedDB en un worker y texto reutilizado por objeto; hilo principal por guardado con 10k objetos de ~400 ms a ~50-57 ms.

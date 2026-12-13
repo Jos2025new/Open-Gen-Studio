@@ -50,7 +50,7 @@ export function boxInsideBox(inner: Box, outer: Box, eps = 0.5): boolean {
 }
 
 /** Intersection area between two boxes (0 if disjoint). */
-export function boxOverlapArea(a: Box, b: Box): number {
+function boxOverlapArea(a: Box, b: Box): number {
   const x0 = Math.max(a.x, b.x);
   const y0 = Math.max(a.y, b.y);
   const x1 = Math.min(a.x + a.w, b.x + b.w);
