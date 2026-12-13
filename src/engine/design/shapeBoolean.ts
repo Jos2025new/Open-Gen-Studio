@@ -4,6 +4,7 @@ import { editablePageSegs } from './multiPathEdit';
 import { booleanOp, faces, flatten, type Area } from './pathBoolean';
 import { withSegs, type Seg } from './pathNodes';
 import { uid } from '../../lib/id';
+import { clipGroupConflict, MASKS_LEFT_OUT } from './shapeBuilderSet';
 
 /*
  * Boolean operations on picked vector shapes (Union, Subtract, Intersect, Exclude, Divide), as Figma and Illustrator
@@ -127,6 +128,8 @@ export function divideObjectsBelow(allShapes: readonly VectorShape[], cutterId: 
   if (cutterIdx < 0) return 'Pick a shape to divide objects below.';
   const cutter = allShapes[cutterIdx];
   if (!isFillable(cutter)) return 'The top shape must be a closed fillable shape.';
+  // Lot 1 guards, as the other booleans: a mask never cuts; masks, hidden, locked and other clip groups stay whole.
+  if (cutter.isClip) return MASKS_LEFT_OUT;
   const cutterArea = areaOf(cutter);
   const out: VectorShape[] = [];
   const createdIds: string[] = [];
@@ -135,7 +138,7 @@ export function divideObjectsBelow(allShapes: readonly VectorShape[], cutterId: 
   for (let i = 0; i < allShapes.length; i++) {
     if (i === cutterIdx) continue;
     const s = allShapes[i];
-    if (i > cutterIdx || !isFillable(s) || s.isClip || s.hidden) {
+    if (i > cutterIdx || !isFillable(s) || s.isClip || s.hidden || s.locked || clipGroupConflict([s, cutter])) {
       out.push(s);
       continue;
     }

@@ -15,7 +15,8 @@ import { alignBoxDelta, distributeBoxes, turnVector, unionBoxes, type AlignTo, t
 export { distributeBoxes };
 import { pixelsNotReady } from './rasterMissing';
 import { hitTestPixel, layerBox } from './render';
-import { apply, IDENTITY, invert, multiply, rotateAbout, scaleAbout, type Mat } from './matrix';
+import { apply, IDENTITY, invert, multiply, rotateAbout, scaleAbout, translation, type Mat } from './matrix';
+import { carryLive } from './affine';
 
 /*
  * Edit in Objects mode: the operations act on the objects picked inside the active layer (objectSelection.ts), and
@@ -108,7 +109,7 @@ export function translateObjects(layer: Layer, ids: string[], dx: number, dy: nu
   if (layer.type === 'vector' && layer.pixelMask && allVectorObjects(layer, ids)) return translateLayer(layer, dx, dy);
   if (layer.type === 'vector') return {
     ...layer,
-    shapes: layer.shapes.map((s) => (ids.includes(s.id) ? { ...s, x: s.x + dx, y: s.y + dy } : s)),
+    shapes: layer.shapes.map((s) => (ids.includes(s.id) ? carryLive(s, { ...s, x: s.x + dx, y: s.y + dy }, translation(dx, dy)) : s)),
     ...(layer.strokes ? { strokes: layer.strokes.map((s) => (ids.includes(s.id) ? shiftStroke(s, dx, dy) : s)) } : {}),
   };
   return layer;
