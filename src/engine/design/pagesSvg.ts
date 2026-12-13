@@ -13,10 +13,15 @@ export function pagesNamedViewSvg(doc: Pick<DesignDoc, 'width' | 'height' | 'bac
   return `<sodipodi:namedview id="namedview1">\n${items.join('\n')}\n</sodipodi:namedview>`;
 }
 
+function xmlUnescape(s: string): string {
+  return s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
 function attrVal(tag: string, name: string): string | null {
   const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
   const m = tag.match(re);
-  return m ? (m[1] ?? m[2] ?? null) : null;
+  const raw = m ? (m[1] ?? m[2] ?? null) : null;
+  return raw !== null ? xmlUnescape(raw) : null;
 }
 
 function numAttr(tag: string, name: string, fallback = 0): number {

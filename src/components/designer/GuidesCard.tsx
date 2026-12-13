@@ -14,7 +14,7 @@ import { setUi, toast, useStore } from '../../store/store';
 import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button } from '../ui/primitives';
-import { InlineChoice, InlineToggle } from './InlineControls';
+import { InlineChoice, InlineColor, InlineToggle } from './InlineControls';
 import { requestInspectorFocus } from './inspectorBus';
 import { DEFAULT_GRID } from './drawGuides';
 import { useStageViewSelector } from './stageViewBus';
@@ -180,15 +180,12 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
         <Button size="sm" variant="ghost" disabled={!count || !!lockTip} data-tip={lockTip} onClick={() => clearGuides(sessionId, doc.id)}>Clear all guides</Button>
       </div>
       <div className="canvas-size-dims">
-        <label>
-          Guide color
-          <input
-            type="color"
-            aria-label="Guide color"
-            value={doc.guides?.color || DEFAULT_GUIDE_COLOR}
-            onChange={(e) => mutateDoc(sessionId, doc.id, (d) => setGuideColor(d, e.target.value))}
-          />
-        </label>
+        <InlineColor
+          label="Guide color"
+          value={doc.guides?.color || DEFAULT_GUIDE_COLOR}
+          opaque
+          onChange={(c) => mutateDoc(sessionId, doc.id, (d) => setGuideColor(d, c))}
+        />
         <label>
           Doc grid (px)
           <input

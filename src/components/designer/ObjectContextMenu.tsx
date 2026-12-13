@@ -5,7 +5,7 @@ import { setUi, toast, useStore } from '../../store/store';
 import { MenuItem } from '../ui/primitives';
 import { applyBoolean } from '../../engine/design/shapeBuilder';
 import { BOOL_OPS, divideObjectsBelow, isFillable } from '../../engine/design/shapeBoolean';
-import { createLiveBoolean, expandLiveBoolean, releaseLiveBoolean, type LiveBoolOp } from '../../engine/design/liveBoolean';
+import { createLiveBoolean, expandLiveBoolean, releaseLiveBoolean, setLiveBooleanOp, type LiveBoolOp } from '../../engine/design/liveBoolean';
 import { clearPlaceholder, markPlaceholder } from '../../engine/design/placeholders';
 import { clearLayerFadeMask, FADE_MASK_PRESETS, setLayerFadeMask } from '../../engine/design/gradientMask';
 import { guidesFromBox } from '../../engine/design/layoutGrid';
@@ -134,6 +134,25 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
           ))}
           {shapes.length === 1 && shapes[0].liveBoolean && onlyPick(picks) && (
             <>
+              {(['union', 'subtract', 'intersect', 'exclude'] as LiveBoolOp[])
+                .filter((op) => op !== shapes[0].liveBoolean?.op)
+                .map((op) => (
+                  <MenuItem
+                    key={`switch-${op}`}
+                    icon={BOOL_ICONS[op]}
+                    label={`Switch live to ${op[0].toUpperCase()}${op.slice(1)}`}
+                    onClick={() => run(() => {
+                      const p = onlyPick(picks)!;
+                      const layer = doc.layers.find((l) => l.id === p.layerId);
+                      if (layer?.type !== 'vector') return;
+                      const res = setLiveBooleanOp(shapes[0], op);
+                      if (typeof res === 'string') { toast(res, 'info', 4000); return; }
+                      patchLayer(sessionId, doc.id, layer.id, {
+                        shapes: layer.shapes.map((s) => (s.id === p.ids[0] ? res : s)),
+                      });
+                    })}
+                  />
+                ))}
               <MenuItem
                 icon={BoolUnion}
                 label="Expand live boolean"

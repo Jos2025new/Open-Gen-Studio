@@ -65,6 +65,7 @@ function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRow
       className={`page-chip${active ? ' is-active' : ''}`}
       onClick={() => onSelect(page)}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(page); }
         else if ((e.key === 'Delete' || e.key === 'Backspace') && canDelete) { e.preventDefault(); deletePageAction(sessionId, doc.id, page.id); }
       }}

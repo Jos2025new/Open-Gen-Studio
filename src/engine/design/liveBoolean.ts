@@ -8,6 +8,9 @@ export type LiveBoolOp = 'union' | 'subtract' | 'intersect' | 'exclude';
  * identically to a plain path, while `liveBoolean.sources` remain editable and recompute on change.
  */
 export function createLiveBoolean(op: LiveBoolOp, sources: VectorShape[]): VectorShape | string {
+  if (sources.some((s) => s.isClip)) return 'Cannot combine a clipping mask shape into a live boolean: release the clip first.';
+  const clipGroups = new Set(sources.map((s) => s.clipBy ?? ''));
+  if (clipGroups.size > 1) return 'Cannot combine shapes from different clipping masks.';
   const res = booleanShapes(op, sources);
   if (typeof res === 'string') return res;
   const base = res.shapes[0];

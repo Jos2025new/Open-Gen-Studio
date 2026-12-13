@@ -28,7 +28,7 @@ async function sha256(value: unknown): Promise<string> {
 // and task/dm-agente (designer.object.pick/group/ungroup/restack, designer.guide.move).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: '9e6602b2574aec54fea7acbf9ebea8119251ae7140f3187bc5da6a1608a602ad',
+  commands: 'a2a692da0d89c7994941871a9c5f7221f49506f15681d4d24eaba38b691d2833',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };

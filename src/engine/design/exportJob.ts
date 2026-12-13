@@ -15,6 +15,7 @@ import { autoSuffix, DEFAULT_JPEG_QUALITY, exportExtension, isProfessionalFormat
 import type { ObjectPick } from './objectSelection';
 import { selectionBox, selectionPath, type PixelSelection } from './pixelSelection';
 import { layerBox } from './render';
+import { activePageOf, pageBox, pagesBounds } from './pages';
 import { shownLayer } from './objectGroupTree';
 import { blurRegion } from './shapeLook';
 
@@ -34,7 +35,8 @@ export interface ExportFile {
 const rasterMime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' } as const;
 
 function exportArea(doc: DesignDoc, settings: ExportSettings, target: ExportTarget) {
-  const page = { x: 0, y: 0, w: doc.width, h: doc.height };
+  const page = pageBox(activePageOf(doc));
+  const world = pagesBounds(doc);
   if (settings.area === 'canvas') return { doc, box: page };
   if (settings.area === 'selection') {
     const box = target.selection && selectionBox(doc, target.selection);
@@ -43,15 +45,15 @@ function exportArea(doc: DesignDoc, settings: ExportSettings, target: ExportTarg
   }
   if (settings.area === 'content') {
     const bounds = unionBox(doc.layers.filter((l) => l.visible && l.type !== 'fx').map(layerExtent).filter((b): b is Box => !!b));
-    const box = bounds && clampBox(bounds, page);
+    const box = bounds && clampBox(bounds, world);
     if (!box) throw new ExportError('The drawing has no content, so choose Canvas.');
     return { doc, box };
   }
-  if (settings.area === 'objects') return objectsArea(doc, target.objects, page);
+  if (settings.area === 'objects') return objectsArea(doc, target.objects, world);
   const layer = doc.layers.find((l) => l.id === target.layerId && l.visible && l.type !== 'fx');
   if (!layer) throw new ExportError('The layer is unavailable, so choose a visible layer.');
   const extent = layerExtent(layer);
-  const box = extent && clampBox(extent, page);
+  const box = extent && clampBox(extent, world);
   if (!box) throw new ExportError('The layer has no area on the canvas, so choose another layer.');
   return { doc: onlyLayers(doc, new Map([[layer.id, layer]])), box };
 }
@@ -99,9 +101,9 @@ function objectsArea(doc: DesignDoc, picks: ObjectPick[] | undefined, page: Box)
 }
 
 function clampBox(box: Box, page: Box): Box | null {
-  const x = Math.max(0, Math.floor(box.x)), y = Math.max(0, Math.floor(box.y));
-  const w = Math.min(page.w, Math.ceil(box.x + box.w)) - x;
-  const h = Math.min(page.h, Math.ceil(box.y + box.h)) - y;
+  const x = Math.max(page.x, Math.floor(box.x)), y = Math.max(page.y, Math.floor(box.y));
+  const w = Math.min(page.x + page.w, Math.ceil(box.x + box.w)) - x;
+  const h = Math.min(page.y + page.h, Math.ceil(box.y + box.h)) - y;
   return w > 0 && h > 0 ? { x, y, w, h } : null;
 }
 

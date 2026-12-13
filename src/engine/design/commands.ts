@@ -141,12 +141,34 @@ export const commands = [
   }),
   docCommand({
     id: 'designer.doc.delete',
-    title: 'Delete document',
-    description: 'Deletes the document, its pixels and its undo history. It cannot be undone.',
+    title: 'Move document to Trash',
+    description: 'Moves the document to Trash (preserving pixels). Use designer.doc.restore to recover it.',
     args: none,
     effect: 'delete',
     undo: false,
     run: (on) => A.deleteDoc(on.session, on.doc),
+  }),
+  defineCommand({
+    id: 'designer.doc.trash_list',
+    title: 'List trashed documents',
+    description: 'Lists soft-deleted documents in the session Trash (id, name, trashedAt) that can be restored.',
+    needs: ['session'],
+    args: none,
+    effect: 'read',
+    run: (ctx) => A.trashedDocs(ctx.on.session!).map((d) => ({ id: d.id, name: d.name, trashedAt: d.trashedAt })),
+  }),
+  defineCommand({
+    id: 'designer.doc.restore',
+    title: 'Restore document from Trash',
+    description: 'Restores a soft-deleted document from the session Trash by id and selects it.',
+    needs: ['session'],
+    args: z.object({ doc: z.string().min(1).max(80) }).strict(),
+    effect: 'write',
+    run: (ctx, args) => {
+      const restored = A.restoreTrashedDoc(ctx.on.session!, args.doc);
+      if (!restored) throw new Error(`No trashed document with id "${args.doc}".`);
+      return { id: restored.id, name: restored.name };
+    },
   }),
   docCommand({
     id: 'designer.doc.undo',
@@ -281,8 +303,8 @@ export const DESIGNER_ACTIONS: Record<string, string> = {
   ensureDoc: 'designer.doc.ensure',
   renameDoc: 'designer.doc.rename',
   deleteDoc: 'designer.doc.delete',
-  trashedDocs: '- Trash UI list in DocumentPicker (soft-deleted documents)',
-  restoreTrashedDoc: '- Trash UI restore in DocumentPicker',
+  trashedDocs: 'designer.doc.trash_list',
+  restoreTrashedDoc: 'designer.doc.restore',
   purgeTrashedDoc: '- Trash UI permanent delete (requires explicit user confirmation)',
   emptyDocTrash: '- Trash UI empty trash (requires explicit user confirmation)',
   assetCanvas: '- returns a canvas, not data',

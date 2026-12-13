@@ -15,6 +15,7 @@ import { Button, MenuItem } from '../ui/primitives';
 import { CardMenu, MenuConfirm } from '../ui/PanelControls';
 import { Popover, usePopover } from '../ui/Popover';
 import { Pipette, Plus } from '../ui/icons';
+import { InlineColor } from './InlineControls';
 
 /** Images offered in the «Library image» list before «More…». */
 const IMAGE_LIST = 60;
@@ -160,11 +161,12 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
       </div>
       {(doc.globalColors ?? []).map((gc) => (
         <div key={gc.id} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
-          <input
-            type="color"
-            aria-label={`Edit global color ${gc.name}`}
+          <InlineColor
+            label={gc.name}
             value={gc.value}
-            onChange={(e) => mutateDoc(sessionId, doc.id, (d) => updateGlobalColor(d, gc.id, e.target.value))}
+            iconOnly
+            opaque
+            onChange={(c) => mutateDoc(sessionId, doc.id, (d) => updateGlobalColor(d, gc.id, c))}
           />
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gc.name}</span>
           <Button size="sm" variant="ghost" onClick={() => {
@@ -191,11 +193,12 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
           <div key={row.from} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem' }}>
             <span style={{ width: '1rem', height: '1rem', borderRadius: '0.2rem', background: row.from, border: '1px solid rgba(128,128,128,0.4)' }} />
             <span>→</span>
-            <input
-              type="color"
-              aria-label={`Target color for ${row.from}`}
+            <InlineColor
+              label={`Target color for ${row.from}`}
               value={row.to}
-              onChange={(e) => setRecolorRows((prev) => prev ? prev.map((r, i) => (i === idx ? { ...r, to: e.target.value } : r)) : null)}
+              iconOnly
+              opaque
+              onChange={(c) => setRecolorRows((prev) => prev ? prev.map((r, i) => (i === idx ? { ...r, to: c } : r)) : null)}
             />
             <span style={{ opacity: 0.7 }}>{row.from} ({row.count})</span>
           </div>

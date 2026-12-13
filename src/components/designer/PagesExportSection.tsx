@@ -88,8 +88,8 @@ export function PagesExportSection({ doc }: { doc: DesignDoc }) {
         ]}
       />
       <InlineToggle label="Include background" checked={withBg} onChange={setWithBg} />
-      <Button size="sm" variant="primary" disabled={busy || (scope === 'objects' && !hasPicks)} onClick={() => void runExport()}>
-        {busy ? 'Exporting…' : scope === 'all' ? `Export all ${pages.length} pages` : scope === 'objects' ? 'Export objects' : 'Export page'}
+      <Button size="sm" variant="secondary" disabled={busy || (scope === 'objects' && !hasPicks)} onClick={() => void runExport()}>
+        {busy ? 'Downloading…' : scope === 'all' ? `Download all ${pages.length} pages` : scope === 'objects' ? 'Download objects' : 'Download page'}
       </Button>
       {note && <p className="opt-hint" role="status">{note}</p>}
     </div>

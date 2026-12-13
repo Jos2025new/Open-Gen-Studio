@@ -8,6 +8,7 @@ export interface StagePagesOpts {
   hidePages?: boolean;
   dpr: number;
   off: number;
+  viewport?: Box;
 }
 
 /** World-space rectangle visible inside the stage canvas (including its overscan padding). */
@@ -61,7 +62,9 @@ export function drawPagePapers(
   const pages = pagesOf(doc);
   const { dpr, off } = opts;
 
+  const vp = opts.viewport;
   for (const pg of pages) {
+    if (vp && (pg.x + pg.width < vp.x || pg.x > vp.x + vp.w || pg.y + pg.height < vp.y || pg.y > vp.y + vp.h)) continue;
     drawPageShadow(ctx, pg, view.zoom);
     if (pg.background) {
       ctx.fillStyle = pg.background;

@@ -7,9 +7,11 @@ import { parseSvgPages } from '../src/engine/design/pagesSvg';
 import { docToSvg } from '../src/engine/design/export';
 import { SnapSession } from '../src/engine/design/snapSession';
 import { addGlobalColor, bindTextGlobalColor, globalTokenRef, updateGlobalColor } from '../src/engine/design/globalColors';
-import { applyColorMapToDocument } from '../src/engine/design/paletteRecolor';
+import { applyColorMapToDocument, parsePaletteText } from '../src/engine/design/paletteRecolor';
 import { booleanShapes, divideObjectsBelow } from '../src/engine/design/shapeBoolean';
-import { createLiveBoolean } from '../src/engine/design/liveBoolean';
+import { createLiveBoolean, releaseLiveBoolean } from '../src/engine/design/liveBoolean';
+import { FADE_MASK_PRESETS, setLayerFadeMask } from '../src/engine/design/gradientMask';
+import { addLayoutGrid, setDocGrid } from '../src/engine/design/layoutGrid';
 import { useStore } from '../src/store/store';
 
 function seedSession() {
@@ -56,7 +58,9 @@ describe('Adversarial audit regressions (Lotes 6b–8)', () => {
       expect(vCopy.shapes[0].groupId).toBe(vCopy.objectGroups?.[0].id);
       expect(vCopy.pixelMask?.id).not.toBe(v.pixelMask.id);
     }
-    expect(rCopy.type === 'raster' && rCopy.paintBaseId).not.toBe('base-1');
+    // Raster copy gets a fresh layer id while sharing the immutable paintBaseId (raster-strokes contract)
+    expect(rCopy.id).not.toBe(r.id);
+    expect(rCopy.type === 'raster' && rCopy.paintBaseId).toBe('base-1');
   });
 
   it('HIGH #3: translateLayer shifts fillGradient/strokeGradient, SnapSession snaps to Page 2, multi-page SVG emits all page backgrounds', async () => {
@@ -159,5 +163,44 @@ describe('Adversarial audit regressions (Lotes 6b–8)', () => {
     deleteDoc(sid, d.id);
     expect(useStore.getState().sessions[sid].docs).toHaveLength(0);
     expect(useStore.getState().sessions[sid].trashedDocs?.map((x) => x.id)).toEqual([d.id]);
+  });
+
+  it('OPUS VERDICT CRITICALS #5, #6, #7 & IMPORTANTS: liveBoolean clip guard + move sources, fadeMask SVG export, doc.grid + layoutGrids snap, Lospec hex, XML unescape', async () => {
+    // #5: createLiveBoolean rejects isClip & translates sources when moved
+    const v = newVectorLayer('LB', [
+      { type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#f00', stroke: null, strokeWidth: 0, radius: 0 },
+      { type: 'rect', x: 50, y: 0, w: 100, h: 100, fill: '#00f', stroke: null, strokeWidth: 0, radius: 0 },
+    ]);
+    expect(typeof createLiveBoolean('union', [{ ...v.shapes[0], isClip: true }, v.shapes[1]])).toBe('string');
+    const live = createLiveBoolean('union', v.shapes);
+    expect(typeof live).not.toBe('string');
+    if (typeof live !== 'string') {
+      const movedLayer = translateLayer({ ...v, shapes: [live] }, 100, 50);
+      if (movedLayer.type === 'vector') {
+        const released = releaseLiveBoolean(movedLayer.shapes[0]);
+        expect(released[0].x).toBe(100);
+        expect(released[0].y).toBe(50);
+      }
+    }
+
+    // #6: fadeMask emits SVG <linearGradient> and <mask>
+    let doc = createDoc('FadeSvg', 400, 300, '#ffffff');
+    doc.layers = [v];
+    doc = setLayerFadeMask(doc, v.id, FADE_MASK_PRESETS.bottom);
+    const svg = await docToSvg(doc, { rasterHref: async () => null, layout: () => ({ lines: [], width: 0, lineHeightPx: 16 }), ascent: () => 12 });
+    expect(svg).toContain(`<mask id="fm-${v.id}"`);
+    expect(svg).toContain(`mask="url(#fm-${v.id})"`);
+
+    // #7: SnapSession includes layoutGrids columns and respects doc.grid
+    doc = setDocGrid(doc, { visible: true, size: 25 });
+    doc = addLayoutGrid(doc, { kind: 'columns', count: 2, gutter: 20, margin: 40 }).doc;
+    const snap = new SnapSession(doc, 'none', { on: true, page: false, layers: false, guides: true, grid: 50 }, 1, { x0: 0, y0: 0, x1: 400, y1: 300 });
+    expect(snap.targets().xs).toContain(40);
+
+    // Lospec .hex without '#' & XML entity unescape in parseSvgPages
+    const lospec = parsePaletteText('ff5500\n00aaff\n112233\n', 'lospec.hex');
+    expect(lospec.colors).toEqual(['#ff5500', '#00aaff', '#112233']);
+    const pages = parseSvgPages('<svg><inkscape:page x="0" y="0" width="100" height="100" id="p1" inkscape:label="A &amp; B"/></svg>');
+    expect(pages[0].name).toBe('A & B');
   });
 });

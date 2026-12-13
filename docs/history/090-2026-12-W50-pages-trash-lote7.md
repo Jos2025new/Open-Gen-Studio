@@ -21,6 +21,8 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 | 13 | `33f3e7fb` | Lote 8 | Colores globales vivos (`globalColors.ts`), placeholders (`placeholders.ts`), máscaras de degradado (`gradientMask.ts`) y booleanas vivas opt-in (`liveBoolean.ts`) |
 | 14 | `50992a76` | Auditoría | Corrección de hallazgos CRITICAL/HIGH/MEDIUM de auditoría ciega + 2 fixes visuales + suite adversarial `tests/adversarial-designer-lotes6-8.test.ts` |
 | 15 | `136fd1de` | KISS | Unificación sobre `cloneLayer`, extracción de `renderHit.ts` (`render.ts` baja a 27.9 KB), `FadeMask` a `docType.ts`, `pageAvailable`/`mapPage`/`touchedClipIds`/`disposeDoc`/`isDesignerDoc` |
+| 16 | `c12655b8` | Docs | Inventario completo de auditoría |
+| 17 | *(este commit)* | Veredicto Opus | Arreglo de los 5 fallos del `npm test` de Opus (`InlineColor` en `GuidesCard`/`PalettePanel`, botón único `Export`, `paintBaseId` inmutable) y los 8 críticos del veredicto (`RetainedPage` fast-path en 1 page, `FX_MAX_PX`+viewport clip en `renderInfinite`, `exportArea` con `activePageOf`/`pagesBounds`, `Backspace` guardado en `PagesStrip`, `liveBoolean` editable + mueve fuentes + guarda `isClip`, `fadeMask` en SVG/PDF, `doc.grid`+`layoutGrids` en `SnapSession`, `designer.doc.delete` + `trash_list`/`restore`), más `.hex` Lospec, `xmlUnescape` y culling en `drawPagePapers` |
 
 ### Spike paralelo de Pages (A vs B)
 - Worktree `ogs-dm-lienzo/`: base `task/dm-lienzo-spike` (`6215bd09`), prototipo A `task/dm-lienzo-a` (`c1fa13eb`), prototipo B `task/dm-lienzo-b` (`881f2d6f`).

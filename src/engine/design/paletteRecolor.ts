@@ -79,6 +79,16 @@ export function parsePaletteText(text: string, filename = 'Imported palette'): P
     const hex = normalizeHex(m[0]);
     if (hex && !seen.has(hex)) { seen.add(hex); colors.push(hex); }
   }
+  // Support bare 6-digit hex lines (e.g. Lospec .hex files without leading '#')
+  if (!colors.length) {
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (/^[0-9a-fA-F]{6}$/.test(line)) {
+        const hex = `#${line.toLowerCase()}`;
+        if (!seen.has(hex)) { seen.add(hex); colors.push(hex); }
+      }
+    }
+  }
   return { name: fallbackName, colors };
 }
 
@@ -117,6 +127,7 @@ export function previewRecolorMap(
     if (bg) counts.set(bg, (counts.get(bg) ?? 0) + 1);
   }
   for (const l of doc.layers) {
+    if (l.locked || !l.visible) continue;
     if (pickByLayer) {
       const ids = pickByLayer.get(l.id);
       if (ids) collectLayerColors(l, counts, ids);

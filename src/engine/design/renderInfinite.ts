@@ -7,6 +7,15 @@ import type { Box } from './doc';
 import { layerPaintMargin, padBox } from './retainedPage';
 import { drawLayerWithFadeMask } from './gradientMask';
 
+const FX_MAX_PX = 16_000_000;
+
+function clipBoxToViewport(box: Box, vp: Box | undefined): Box | null {
+  if (!vp) return box;
+  const x0 = Math.max(box.x, vp.x), y0 = Math.max(box.y, vp.y);
+  const x1 = Math.min(box.x + box.w, vp.x + vp.w), y1 = Math.min(box.y + box.h, vp.y + vp.h);
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
 function boxesOverlap(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -66,24 +75,26 @@ export function drawDocInfinite(
       acc = mixFx(acc, s.fx, { scale, clip: false });
     } else {
       if (!visibleInVp(s.layer)) continue;
-      const box = deps.layerBox(s.layer);
+      const rawBox = deps.layerBox(s.layer);
+      const box = rawBox ? clipBoxToViewport(rawBox, vp) : null;
       if (!box) continue;
-      const ix = Math.floor(box.x * scale);
-      const iy = Math.floor(box.y * scale);
-      const iw = Math.max(1, Math.ceil((box.x + box.w) * scale) - ix);
-      const ih = Math.max(1, Math.ceil((box.y + box.h) * scale) - iy);
+      const fxScale = Math.min(scale, Math.sqrt(FX_MAX_PX / Math.max(1, box.w * box.h)));
+      const ix = Math.floor(box.x * fxScale);
+      const iy = Math.floor(box.y * fxScale);
+      const iw = Math.max(1, Math.ceil((box.x + box.w) * fxScale) - ix);
+      const ih = Math.max(1, Math.ceil((box.y + box.h) * fxScale) - iy);
       let own = createCanvas(iw, ih);
       const ox = ctx2d(own);
-      ox.setTransform(scale, 0, 0, scale, -ix, -iy);
+      ox.setTransform(fxScale, 0, 0, fxScale, -ix, -iy);
       deps.drawLayer(ox, s.layer, true);
-      const region = { x: box.x * scale - ix, y: box.y * scale - iy, w: box.w * scale, h: box.h * scale };
-      for (const fx of s.fx) own = mixFx(own, fx, { scale, clip: true, region });
+      const region = { x: box.x * fxScale - ix, y: box.y * fxScale - iy, w: box.w * fxScale, h: box.h * fxScale };
+      for (const fx of s.fx) own = mixFx(own, fx, { scale: fxScale, clip: true, region });
       const x = ctx2d(acc);
       x.save();
       x.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
       x.globalAlpha = s.layer.opacity;
       x.globalCompositeOperation = GCO[s.layer.blend] ?? 'source-over';
-      x.drawImage(own, ix / scale, iy / scale, iw / scale, ih / scale);
+      x.drawImage(own, ix / fxScale, iy / fxScale, iw / fxScale, ih / fxScale);
       x.restore();
     }
   }

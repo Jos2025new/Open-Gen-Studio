@@ -320,7 +320,20 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     if (!pic && l.transform && l.type !== 'vector') inner = `<g transform="matrix(${l.transform.map(n).join(' ')})">${inner}</g>`;
     // Its FX act on the content in page space, before the layer's own opacity and blend (as on the canvas).
     if (!pic && step.t === 'clip') inner = step.fx.reduce((acc, fx) => filtered(acc, fx, false), inner);
-    body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}>${inner}</g>`);
+    let fadeAttr = '';
+    if (l.fadeMask) {
+      const fid = xmlEscape(l.id);
+      const fm = l.fadeMask;
+      defs.push(
+        `<linearGradient id="fg-${fid}" x1="${n(fm.x0)}" y1="${n(fm.y0)}" x2="${n(fm.x1)}" y2="${n(fm.y1)}">`
+        + `<stop offset="0" stop-color="#ffffff" stop-opacity="${n(fm.fromOpacity)}"/>`
+        + `<stop offset="1" stop-color="#ffffff" stop-opacity="${n(fm.toOpacity)}"/>`
+        + `</linearGradient>`
+        + `<mask id="fm-${fid}" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#fg-${fid})"/></mask>`,
+      );
+      fadeAttr = ` mask="url(#fm-${fid})"`;
+    }
+    body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}${fadeAttr}>${inner}</g>`);
   }
   closeFolder();
   if (pictured.length) deps.notice?.(`${kind} has no equivalent for ${noFilters ? 'blur and effects' : 'an effect'}, so these are pictures in this file: ${pictured.join('; ')}.`);
