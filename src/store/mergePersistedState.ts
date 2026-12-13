@@ -1,6 +1,7 @@
 import { compactApprovalTickets } from '../engine/money/ticket';
 import type { Session, Subject } from '../engine/types';
 import { keptDrafts } from './homeDrafts';
+import { sanitizePages } from '../engine/design/pages';
 import { restoreSnapGrid, sanitizeUi, type PersistedUi } from './persistUi';
 import type { AppState } from './store';
 import type { ComposerState, Settings } from './storeTypes';
@@ -19,7 +20,7 @@ export function mergePersistedState(
   const p = (persisted ?? {}) as Partial<Persisted>;
   const restored = p.sessions && Object.keys(p.sessions).length ? p.sessions : current.sessions;
   // A reload interrupts agent calls; nodes saved at an older descriptor version are migrated.
-  const sessions = Object.fromEntries(Object.entries(restored).map(([id, s]) => [id, loadedSession(s)]));
+  const sessions = Object.fromEntries(Object.entries(restored).map(([id, s]) => [id, loadedSession(withSanePages(s))]));
   const activeSessionId = p.activeSessionId && sessions[p.activeSessionId] && !sessions[p.activeSessionId].hidden ? p.activeSessionId : Object.keys(sessions).find((id) => !sessions[id].hidden) ?? Object.keys(sessions)[0];
   const assets = p.assets ?? {};
   const generations = p.generations ?? {};
@@ -57,4 +58,12 @@ export function legacySubjects(sessions: Record<string, Session>): Subject[] {
     for (const x of s.subjects ?? []) if (!out.some((y) => y.name.toLowerCase() === x.name.toLowerCase())) out.push(x);
   }
   return out;
+}
+
+/** Pages of every document (and trashed document) checked on load; a session with nothing to fix is kept as it is. */
+function withSanePages(s: Session): Session {
+  const docs = Array.isArray(s.docs) ? s.docs.map(sanitizePages) : s.docs;
+  const trashed = Array.isArray(s.trashedDocs) ? s.trashedDocs.map(sanitizePages) : s.trashedDocs;
+  const same = (a: unknown[] | undefined, b: unknown[] | undefined) => a === b || (!!a && !!b && a.every((x, i) => x === b[i]));
+  return same(docs, s.docs) && same(trashed, s.trashedDocs) ? s : { ...s, docs, trashedDocs: trashed };
 }
