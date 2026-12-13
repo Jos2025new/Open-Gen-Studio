@@ -80,10 +80,10 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           <div className="confirm-pop"><PaletteDraft colors={colors} initialName={doc.name} onSaved={() => { toast('Palette saved.', 'success'); close(); }} /></div>
         </>}
         {sub === 'delete' && <div className="confirm-pop">
-          <p>{`Delete "${doc.name}"? Its layers and pixels are removed.`}</p>
+          <p>{`Move "${doc.name}" to Trash? You can restore it later from the document picker.`}</p>
           <div className="confirm-pop-actions">
             <Button size="sm" variant="ghost" onClick={back}>Cancel</Button>
-            <Button size="sm" variant="danger" onClick={() => run(() => deleteDoc(sessionId, doc.id))}>Delete</Button>
+            <Button size="sm" variant="danger" onClick={() => run(() => deleteDoc(sessionId, doc.id))}>Move to Trash</Button>
           </div>
         </div>}
       </Popover>

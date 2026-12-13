@@ -46,7 +46,7 @@ export async function saveGuideSet(sessionId: string, source: Pick<DesignDoc, 'g
       await saveAsNew({ sessionId, docId: tmp.id, name: n, kind: 'moodboard', space: 'designer', by: 'user', description, label: 'Guide template', template: 'guides' });
     }
   } finally {
-    deleteDoc(sessionId, tmp.id);
+    deleteDoc(sessionId, tmp.id, { permanent: true });
     if (keep && getDoc(sessionId, keep)) selectDoc(sessionId, keep);
   }
   return true;

@@ -48,9 +48,9 @@ export function mutateDoc(sessionId: string, docId: string, fn: (d: DesignDoc) =
   releaseUnused(rasterBufferIds(doc.layers));
 }
 
-/** Pixels of layers no open document uses any more leave memory (D19); `wereLive`: the layers before the change. */
+/** Pixels of layers no open or trashed document uses any more leave memory (D19); `wereLive`: the layers before the change. */
 function releaseUnused(wereLive: string[] = []): void {
-  releaseBuffers(Object.values(get().sessions).flatMap((s) => s.docs.flatMap((d) => rasterBufferIds(d.layers))), wereLive);
+  releaseBuffers(Object.values(get().sessions).flatMap((s) => [...s.docs, ...(s.trashedDocs ?? [])].flatMap((d) => rasterBufferIds(d.layers))), wereLive);
 }
 
 export function addDoc(sessionId: string, doc: DesignDoc): void {
@@ -81,15 +81,66 @@ export function renameDoc(sessionId: string, docId: string, name: string): void 
   if (n) setDoc(sessionId, docId, (d) => D.touch({ ...d, name: n }));
 }
 
-export function deleteDoc(sessionId: string, docId: string): void {
+export function trashedDocs(sessionId: string): DesignDoc[] {
+  return [...(get().sessions[sessionId]?.trashedDocs ?? [])].sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0));
+}
+
+export function deleteDoc(sessionId: string, docId: string, opts: { permanent?: boolean } = {}): void {
   const doc = getDoc(sessionId, docId);
   if (!doc) return;
-  void deleteBuffers(rasterBufferIds(doc.layers));
-  dropHistory(docId);
+  if (opts.permanent) {
+    void deleteBuffers(rasterBufferIds(doc.layers));
+    dropHistory(docId);
+    patchSession(sessionId, (s) => {
+      const docs = s.docs.filter((d) => d.id !== docId);
+      return { ...s, docs, activeDocId: s.activeDocId === docId ? docs[docs.length - 1]?.id ?? null : s.activeDocId };
+    });
+    return;
+  }
+  const trashed: DesignDoc = { ...doc, trashedAt: Date.now() };
   patchSession(sessionId, (s) => {
     const docs = s.docs.filter((d) => d.id !== docId);
-    return { ...s, docs, activeDocId: s.activeDocId === docId ? docs[docs.length - 1]?.id ?? null : s.activeDocId };
+    const nextTrash = [trashed, ...(s.trashedDocs ?? []).filter((d) => d.id !== docId)];
+    return { ...s, docs, trashedDocs: nextTrash, activeDocId: s.activeDocId === docId ? docs[docs.length - 1]?.id ?? null : s.activeDocId };
   });
+  if (typeof window !== 'undefined') toast(`Moved "${doc.name}" to Trash.`, 'info');
+}
+
+export function restoreTrashedDoc(sessionId: string, docId: string): DesignDoc | null {
+  const session = get().sessions[sessionId];
+  const found = session?.trashedDocs?.find((d) => d.id === docId);
+  if (!found) return null;
+  const { trashedAt: _t, ...rest } = found;
+  const restored: DesignDoc = D.touch(rest);
+  patchSession(sessionId, (s) => ({
+    ...s,
+    docs: [...s.docs, restored],
+    trashedDocs: (s.trashedDocs ?? []).filter((d) => d.id !== docId),
+    activeDocId: restored.id,
+  }));
+  if (typeof window !== 'undefined') toast(`Restored "${restored.name}".`, 'success');
+  return restored;
+}
+
+export function purgeTrashedDoc(sessionId: string, docId: string): void {
+  const found = get().sessions[sessionId]?.trashedDocs?.find((d) => d.id === docId);
+  if (!found) return;
+  void deleteBuffers(rasterBufferIds(found.layers));
+  dropHistory(docId);
+  patchSession(sessionId, (s) => ({
+    ...s,
+    trashedDocs: (s.trashedDocs ?? []).filter((d) => d.id !== docId),
+  }));
+}
+
+export function emptyDocTrash(sessionId: string): void {
+  const list = get().sessions[sessionId]?.trashedDocs ?? [];
+  if (!list.length) return;
+  for (const doc of list) {
+    void deleteBuffers(rasterBufferIds(doc.layers));
+    dropHistory(doc.id);
+  }
+  patchSession(sessionId, (s) => ({ ...s, trashedDocs: [] }));
 }
 
 const keepDocMeta = (target: DesignDoc, doc: DesignDoc): DesignDoc => {

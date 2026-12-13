@@ -684,6 +684,8 @@ export interface Session {
   feed: FeedItem[];
   graph: Graph;
   docs: DesignDoc[];
+  /** Soft-deleted documents awaiting restore or permanent deletion. */
+  trashedDocs?: DesignDoc[];
   activeDocId: string | null;
   /** Every agent's thread by agent node id (see agent/threads.ts). */
   agents: Record<string, AgentState>;

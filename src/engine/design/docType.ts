@@ -45,6 +45,8 @@ export interface DesignDoc {
   pages?: Page[];
   /** Currently active page id (defaults to 'page-1'). */
   activePageId?: string;
+  /** Epoch ms when the document was moved to Trash (absent for active documents). */
+  trashedAt?: number;
   createdAt: number;
   updatedAt: number;
 }

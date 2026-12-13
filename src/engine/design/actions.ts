@@ -19,6 +19,7 @@ export { canvasToAsset } from './designAssets';
 export { fxSummary } from '../fx/fxCommands';
 export {
   sessionDocs, activeDoc, getDoc, mutateDoc, addDoc, selectDoc, newBlankDoc, ensureDoc, renameDoc, deleteDoc,
+  trashedDocs, restoreTrashedDoc, purgeTrashedDoc, emptyDocTrash,
   undoDoc, redoDoc, prunePicks, exportDocFile, saveDocToGallery,
 } from './docActions';
 
