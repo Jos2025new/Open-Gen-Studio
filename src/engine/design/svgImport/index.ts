@@ -3,6 +3,8 @@ import { uid } from '../../../lib/id';
 import { pinPaintMode } from '../paintMode';
 import { normalizeObjectTree } from '../objectTreeNormalize';
 import { createDoc, newRasterLayer, newVectorLayer } from '../doc';
+import { withPages } from '../pages';
+import { parseSvgPages } from '../pagesSvg';
 import { sanitizeSvg } from './sanitize';
 import { walkSvg, type Item, type Own, type Place, type RasterItem } from './structure';
 import { defaultRasterizer, type Rasterizer } from './rasterize';
@@ -126,5 +128,7 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     if (!folders.has(p)) { const g: LayerGroup = { id: uid('grp'), name: p.name }; groups.push(g); folders.set(p, g.id); }
     layers[i] = { ...layers[i], groupId: folders.get(p) };
   });
-  return { doc: { ...pinPaintMode({ ...doc, paintMode: undefined, layers }), layers, groups, activeLayerId: layers.length ? layers[layers.length - 1].id : null }, buffers, report };
+  const svgPages = parseSvgPages(text);
+  const built: DesignDoc = { ...pinPaintMode({ ...doc, paintMode: undefined, layers }), layers, groups, activeLayerId: layers.length ? layers[layers.length - 1].id : null };
+  return { doc: svgPages.length > 0 ? withPages(built, svgPages) : built, buffers, report };
 }

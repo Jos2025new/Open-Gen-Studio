@@ -1,4 +1,6 @@
 import { allFinite, finiteDoc } from './exportFinite';
+import { hasMultiplePages, pagesBounds } from './pages';
+import { pagesNamedViewSvg } from './pagesSvg';
 import { shapesSvgTree, shownLayer } from './objectGroupTree';
 import { MARK_LENGTH_MM, MARK_OFFSET_MM, PX_PER_MM, pageLayout, type PdfPage, type PrintOptions, type SvgOptions } from './exportSettings';
 import { pathTransform } from './path';
@@ -209,7 +211,11 @@ export async function docToSvg(doc: DesignDoc, deps: SvgDeps, viewport?: SvgView
 
 async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | undefined, build: SvgBuildOptions): Promise<string> {
   const title = build.metadata !== false;
-  const { width, height, box } = viewport ?? { width: doc.width, height: doc.height, box: { x: 0, y: 0, w: doc.width, h: doc.height } };
+  const multiPage = hasMultiplePages(doc) && !viewport;
+  const multiBounds = multiPage ? pagesBounds(doc) : null;
+  const { width, height, box } = viewport ?? (multiBounds
+    ? { width: multiBounds.w, height: multiBounds.h, box: multiBounds }
+    : { width: doc.width, height: doc.height, box: { x: 0, y: 0, w: doc.width, h: doc.height } });
   const body: string[] = [], defs: string[] = [], skipped = new Set<string>(), unread: string[] = [];
   if (doc.background) body.push(`<rect width="${doc.width}" height="${doc.height}" fill="${xmlEscape(doc.background)}"/>`);
   // FX (ADR 0011): the same plan as the canvas. 'below' wraps everything before it, 'layer' wraps its target's content.
@@ -319,9 +325,10 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="${width}" height="${height}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">`,
     ...(title ? [`<title>${xmlEscape(doc.name)}</title>`] : []),
-    // Content outside the page is cut, as in the editor.
-    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>${defs.join('')}</defs>`,
-    `<g clip-path="url(#page)">${body.join('')}</g>`,
+    ...(multiPage ? [pagesNamedViewSvg(doc, xmlEscape)] : []),
+    // Content outside the page is cut, as in the editor (except multi-page SVG where every page lives in world space).
+    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}${multiPage ? '' : `<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>`}${defs.join('')}</defs>`,
+    multiPage ? `<g>${body.join('')}</g>` : `<g clip-path="url(#page)">${body.join('')}</g>`,
     '</svg>',
   ].join('\n');
 }

@@ -1,0 +1,154 @@
+import type { DesignDoc, Layer, Page } from '../types';
+import { translateLayer, unionBox, type Box } from './doc';
+import { fxTarget } from '../fx/plan';
+import type { ObjectPick } from './objectSelection';
+import { layerObjects } from './objectOps';
+import { shownLayer } from './objectGroupTree';
+import { blurRegion } from './shapeLook';
+import { findPage, pageBox, pagesOf } from './pages';
+import { drawExport, exportDoc, type RasterMime } from './exportRaster';
+import { docToSvg, type SvgDeps } from './export';
+import { layerBox } from './render';
+
+export interface PageExportOptions {
+  withBackground?: boolean;
+  scale?: number;
+  format?: 'png' | 'jpg' | 'webp' | 'svg';
+}
+
+export interface PageExportFile {
+  name: string;
+  mime: string;
+  bytes: Blob;
+  pageId?: string;
+}
+
+const MIME_BY_FORMAT: Record<'png' | 'jpg' | 'webp', RasterMime> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+};
+
+function sanitizeFilePart(name: string): string {
+  return name.trim().replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+}
+
+/** Visual extent of a layer including stroke width and blur margin. */
+export function layerVisualExtent(layer: Layer): Box | null {
+  const geometry = layerBox(layer);
+  const paintExtents = layer.type === 'vector' && !layer.pixelMask
+    ? shownLayer(layer).shapes
+        .filter((s) => s.blur || (s.strokeWidth > 0 && (s.stroke || s.strokeGradient)))
+        .map(blurRegion)
+    : [];
+  return unionBox(geometry ? [geometry, ...paintExtents] : paintExtents);
+}
+
+/**
+ * One export path (Vectorcraft pattern): build a temporary single-page doc shifted so `box` lies at (0,0),
+ * with optional background applied only to the temporary copy. Never mutates the source document.
+ */
+export function syntheticExportDoc(
+  doc: DesignDoc,
+  box: Box,
+  background: string | null,
+  onlyLayers?: Layer[],
+): DesignDoc {
+  const dx = -box.x;
+  const dy = -box.y;
+  const srcLayers = onlyLayers ?? doc.layers;
+  const layers = srcLayers.map((l) => (l.type === 'fx' ? l : translateLayer(l, dx, dy)));
+  return {
+    ...doc,
+    width: Math.max(1, Math.ceil(box.w)),
+    height: Math.max(1, Math.ceil(box.h)),
+    background,
+    page1: undefined,
+    pages: undefined,
+    activePageId: undefined,
+    layers,
+  };
+}
+
+/** Export a single page (clipped to that page's rectangle), with or without its background. */
+export async function exportSinglePage(
+  doc: DesignDoc,
+  pageId: string | null | undefined,
+  opts: PageExportOptions = {},
+  svgDeps: SvgDeps = {},
+): Promise<PageExportFile> {
+  const pg: Page = findPage(doc, pageId);
+  const box = pageBox(pg);
+  const bg = opts.withBackground !== false ? pg.background : null;
+  const temp = syntheticExportDoc(doc, box, bg);
+  const format = opts.format ?? 'png';
+  const fileName = `${sanitizeFilePart(doc.name)}-${sanitizeFilePart(pg.name)}.${format}`;
+  if (format === 'svg') {
+    const svg = await docToSvg(temp, svgDeps);
+    return { name: fileName, mime: 'image/svg+xml', bytes: new Blob([svg], { type: 'image/svg+xml' }), pageId: pg.id };
+  }
+  const scale = Math.max(0.1, opts.scale ?? 1);
+  const mime = MIME_BY_FORMAT[format];
+  const bytes = await exportDoc(temp, mime, {
+    width: Math.max(1, Math.round(temp.width * scale)),
+    height: Math.max(1, Math.round(temp.height * scale)),
+    box: { x: 0, y: 0, w: temp.width, h: temp.height },
+    scale,
+  });
+  return { name: fileName, mime, bytes, pageId: pg.id };
+}
+
+/** Export every page in the document as one file per page. */
+export async function exportAllPages(
+  doc: DesignDoc,
+  opts: PageExportOptions = {},
+  svgDeps: SvgDeps = {},
+): Promise<PageExportFile[]> {
+  const out: PageExportFile[] = [];
+  for (const pg of pagesOf(doc)) {
+    out.push(await exportSinglePage(doc, pg.id, opts, svgDeps));
+  }
+  return out;
+}
+
+/** Export picked objects/layers ignoring page boundaries entirely (bounds include stroke & blur). */
+export function buildObjectsExportDoc(
+  doc: DesignDoc,
+  picks: ObjectPick[],
+  background: string | null = null,
+): { doc: DesignDoc; box: Box } | null {
+  const keep = new Map<string, Layer>();
+  for (const pick of picks) {
+    const layer = doc.layers.find((l) => l.id === pick.layerId && l.visible && l.type !== 'fx');
+    if (!layer) continue;
+    const ids = new Set(pick.ids);
+    if (!layerObjects(layer).some((o) => ids.has(o.id))) continue;
+    keep.set(
+      layer.id,
+      layer.type === 'vector'
+        ? { ...layer, shapes: layer.shapes.filter((s) => ids.has(s.id)), strokes: layer.strokes?.filter((s) => ids.has(s.id)) }
+        : layer,
+    );
+  }
+  if (!keep.size) return null;
+  const layers = doc.layers.flatMap((l) => {
+    if (keep.has(l.id)) return [keep.get(l.id)!];
+    const target = l.type === 'fx' ? fxTarget(doc.layers, l.id) : undefined;
+    return target && keep.has(target.id) ? [l] : [];
+  });
+  const box = unionBox([...keep.values()].map(layerVisualExtent).filter((b): b is Box => b != null));
+  if (!box || box.w <= 0 || box.h <= 0) return null;
+  return { doc: syntheticExportDoc(doc, box, background, layers), box };
+}
+
+/** Render a single page synchronously onto a canvas (useful for previews and tests). */
+export function drawPageExportCanvas(doc: DesignDoc, pageId: string | null | undefined, withBackground = true, scale = 1): HTMLCanvasElement {
+  const pg = findPage(doc, pageId);
+  const temp = syntheticExportDoc(doc, pageBox(pg), withBackground ? pg.background : null);
+  return drawExport(temp, 'image/png', {
+    width: Math.max(1, Math.round(temp.width * scale)),
+    height: Math.max(1, Math.round(temp.height * scale)),
+    box: { x: 0, y: 0, w: temp.width, h: temp.height },
+    scale,
+  }).canvas;
+}
