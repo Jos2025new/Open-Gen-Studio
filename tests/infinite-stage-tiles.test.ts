@@ -36,7 +36,7 @@ vi.mock('../src/lib/media', async (orig) => ({ ...(await orig<object>()), create
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined }, cacheDb: { get: async () => undefined }, blobDb: { set: async () => undefined } }));
 
 import { drawDoc } from '../src/engine/design/render';
-import { clearInfiniteTiles, TILE } from '../src/engine/design/infiniteTiles';
+import { clearInfiniteTiles } from '../src/engine/design/infiniteTiles';
 import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { stageNeedsInfinite, clipToPagesPath, viewportWorldBox } from '../src/components/designer/stagePages';
 import { withPages, pagesOf } from '../src/engine/design/pages';
@@ -71,7 +71,7 @@ describe('stage path for documents with pages (A1)', () => {
   it('takes the infinite path for several pages or a moved page 1, also with «Clip view to pages»', () => {
     const legacy = createDoc('legacy', 400, 300);
     expect(stageNeedsInfinite(legacy)).toBe(false);
-    const two = withPages(legacy, [...pagesOf(legacy), { id: 'p2', name: 'Page 2', x: 420, y: 0, width: 400, height: 300 }]);
+    const two = withPages(legacy, [...pagesOf(legacy), { id: 'p2', name: 'Page 2', x: 420, y: 0, width: 400, height: 300, background: null }]);
     expect(stageNeedsInfinite(two)).toBe(true);
     const moved = withPages(legacy, [{ ...pagesOf(legacy)[0], x: 500, y: 40 }]);
     expect(stageNeedsInfinite(moved)).toBe(true);
@@ -79,7 +79,7 @@ describe('stage path for documents with pages (A1)', () => {
 
   it('draws the content of page 2 with the clip on (it used to be cut to 0,0,W×H)', () => {
     const base = createDoc('two', 400, 300);
-    const doc = { ...withPages(base, [...pagesOf(base), { id: 'p2', name: 'Page 2', x: 420, y: 0, width: 400, height: 300 }]), layers: [{ ...newVectorLayer('On page 2', [rect('a', 500, 100)]), id: 'v2' }] };
+    const doc = { ...withPages(base, [...pagesOf(base), { id: 'p2', name: 'Page 2', x: 420, y: 0, width: 400, height: 300, background: null }]), layers: [{ ...newVectorLayer('On page 2', [rect('a', 500, 100)]), id: 'v2' }] };
     const stage = frame(doc, { x: 0, y: 0, zoom: 1 }, { clip: true });
     // No 0,0,W×H page clip on the stage: the only clip rectangles are the two pages.
     const rects = calls.filter((c) => c.canvas === stage && c.fn === 'rect').map((c) => c.args);
@@ -123,7 +123,7 @@ describe('retained tiles on the infinite path (A2 bench)', () => {
     for (let i = 1; i <= 20; i++) frame(doc, { ...view, x: view.x - 50 * i });
     const pan = paints();
     expect(pan).toBeLessThan((before * 20) / 4);
-    process.stdout.write(`\n[bench] 10 pages, 300 shapes: before ${before} paints per frame; after first ${first}, move 0, 20-frame pan ${pan} (before ${before * 20})\n`);
+    (globalThis as unknown as { process: { stdout: { write(t: string): void } } }).process.stdout.write(`\n[bench] 10 pages, 300 shapes: before ${before} paints per frame; after first ${first}, move 0, 20-frame pan ${pan} (before ${before * 20})\n`);
   });
 
   it('an edit recomposes only the tiles its layer reaches', () => {
