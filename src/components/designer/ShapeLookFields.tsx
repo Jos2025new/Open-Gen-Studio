@@ -1,7 +1,7 @@
 import type { DesignDoc, ShapeSpec, VectorShape } from '../../engine/types';
 import { blurPercent, blurSigma, cornerRadii, MITER_DEFAULT, SHARP } from '../../engine/design/shapeLook';
 import { onlyPick, useObjectSelection } from '../../engine/design/objectSelection';
-import { shapeToPath } from '../../engine/design/affine';
+import { carryLive, shapeToPath } from '../../engine/design/affine';
 import { primToPath } from '../../engine/design/primitives';
 import { getDoc, patchLayer } from '../../engine/design/actions';
 import { InlineChoice, InlineSelect, InlineSlider, InlineToggle } from './InlineControls';
@@ -59,7 +59,19 @@ export function usePickedShape(doc: DesignDoc): { layerId: string; shape: Vector
 export function patchShape(sessionId: string, docId: string, layerId: string, shapeId: string, patch: Look, opts: { record?: boolean } = {}): void {
   const l = getDoc(sessionId, docId)?.layers.find((x) => x.id === layerId);
   if (!l || l.type !== 'vector') return;
-  patchLayer(sessionId, docId, layerId, { shapes: l.shapes.map((s) => (s.id === shapeId ? { ...s, ...patch } : s)) }, opts);
+  patchLayer(sessionId, docId, layerId, { shapes: l.shapes.map((s) => (s.id === shapeId ? patchedShape(s, patch) : s)) }, opts);
+}
+
+/**
+ * A patch of one shape. When its box moves or resizes (W/H/X/Y fields, handles, knots) a live boolean's sources follow
+ * the same box mapping through carryLive, so Release gives back pieces at the new size. Node edits (`d`) change the
+ * outline itself, so the sources stay.
+ */
+export function patchedShape<T extends ShapeSpec>(s: T, patch: Look): T {
+  const next = { ...s, ...patch } as T;
+  if (!s.liveBoolean || 'd' in patch || !['x', 'y', 'w', 'h'].some((k) => k in patch)) return next;
+  const sx = s.w ? next.w / s.w : 1, sy = s.h ? next.h / s.h : 1;
+  return carryLive(s, next, [sx, 0, 0, sy, next.x - s.x * sx, next.y - s.y * sy]);
 }
 
 /** Width and height of a shape in edit mode (Inkscape's W/H next to Rx/Ry); the top-left corner stays put. */

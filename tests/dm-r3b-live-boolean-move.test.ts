@@ -9,6 +9,7 @@ import { transformObjects } from '../src/engine/design/affine';
 import { scaleAbout } from '../src/engine/design/matrix';
 import type { VectorLayer, VectorShape } from '../src/engine/types';
 import { useStore } from '../src/store/store';
+import { patchShape } from '../src/components/designer/ShapeLookFields';
 
 const sid = 'sess-r3b-live';
 function seed() {
@@ -64,6 +65,22 @@ describe('live boolean sources follow every move of the outline', () => {
     expect(releaseLiveBoolean(t.shapes[0]).map((s) => Math.round(s.w))).toEqual([200, 200]);
     const s = scaleLayer(l, 2, 1, 0, 0) as VectorLayer;
     expect(xs(releaseLiveBoolean(s.shapes[0]))).toEqual([0, 100]);
+  });
+});
+
+describe('numeric W/H/X/Y fields carry the live sources (R4 fix 4)', () => {
+  beforeEach(() => useStore.setState({ sessions: {}, activeSessionId: '' }));
+  it('W field (patchShape) doubles the width; Release keeps the new size', () => {
+    const { docId, layerId, liveId } = seed();
+    patchShape(sid, docId, layerId, liveId, { w: 300 });
+    const r = releaseLiveBoolean(layerOf(docId).shapes[0]);
+    expect(xs(r)).toEqual([0, 100]);
+    expect(r.map((s) => Math.round(s.w))).toEqual([200, 200]);
+  });
+  it('X field moves the sources with the outline', () => {
+    const { docId, layerId, liveId } = seed();
+    patchShape(sid, docId, layerId, liveId, { x: 40 });
+    expect(xs(releaseLiveBoolean(layerOf(docId).shapes[0]))).toEqual([40, 90]);
   });
 });
 
