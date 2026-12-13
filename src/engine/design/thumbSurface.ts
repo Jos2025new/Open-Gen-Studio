@@ -1,0 +1,16 @@
+import { getRasterSurface } from './raster';
+import type { RasterSurface } from './rasterSurface';
+
+/*
+ * Where drawLayer (render.ts) reads a raster layer's pixels: the global buffers (getRasterSurface), unless a caller
+ * draws one synchronous picture from its own surfaces (a Library thumbnail). The override lasts only for that call.
+ */
+let override: ((layerId: string) => RasterSurface | undefined) | null = null;
+
+export const surfaceFor = (layerId: string): RasterSurface | undefined => (override ? override(layerId) : getRasterSurface(layerId));
+
+export function withSurfaces<T>(resolve: (layerId: string) => RasterSurface | undefined, draw: () => T): T {
+  const before = override;
+  override = resolve;
+  try { return draw(); } finally { override = before; }
+}
