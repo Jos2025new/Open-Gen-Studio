@@ -1,5 +1,6 @@
 import { ctx2d } from '../../lib/media';
 import { uid } from '../../lib/id';
+import { colorRgb, rgbHex } from '../../lib/color';
 import { setUi, useStore } from '../../store/store';
 import type { DesignDoc, Layer, RasterLayer } from '../types';
 import type { GradientPaint } from '../shapeSpec';
@@ -24,11 +25,10 @@ export const BUILTIN_PALETTES: readonly Palette[] = [
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 function parseHex(c: string | null | undefined): Rgb | null {
   if (!c || !HEX.test(c.trim())) return null;
-  let h = c.trim().slice(1);
-  if (h.length === 3) h = [...h].map((x) => x + x).join('');
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  const h = c.trim().slice(1);
+  return colorRgb('#' + (h.length === 3 ? [...h].map((x) => x + x).join('') : h)) as Rgb;
 }
-const toHex = ([r, g, b]: Rgb): string => '#' + [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
+const toHex = (rgb: Rgb): string => rgbHex(rgb);
 
 /** Index of the palette color closest to `rgb` (redmean distance, a cheap perceptual weighting). */
 function nearestIndex(rgb: Rgb, palette: readonly Rgb[]): number {
@@ -191,9 +191,9 @@ export const activePalette = (): Palette | undefined => allPalettes().find((p) =
 export function savePalette(name: string, colors: readonly string[]): Palette | null {
   const n = name.trim(), list = colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
   if (!n || !list.length) return null;
-  const p: Palette = { id: uid('pal'), name: n, colors: list.slice(0, 32) };
+  const p: Palette = { id: uid('pal'), name: n, colors: list };
   const s = state();
-  setUi({ palettes: { ...s, saved: [...s.saved, p].slice(-30), active: p.id } });
+  setUi({ palettes: { ...s, saved: [...s.saved, p], active: p.id } });
   return p;
 }
 export function removePalette(id: string): void {

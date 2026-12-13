@@ -1,11 +1,11 @@
 import { normalizeObjectTree } from './objectTreeNormalize';
 import type { DesignDoc, VectorShape } from '../types';
 import { toast, useStore } from '../../store/store';
-import { getDoc, patchLayer } from './actions';
+import { getDoc } from './actions';
 import { mutateDoc } from './docActions';
 import { updateLayer } from './doc';
 import { builderSetOf } from './shapeBuilderSet';
-import { objectPicks, onlyPick, setObjectPick, setObjectPicks } from './objectSelection';
+import { objectPicks, onlyPick, setObjectPicks } from './objectSelection';
 import { faces as planarFaces, flatten, mergeFaces } from './pathBoolean';
 import type { Pt, Seg } from './pathNodes';
 import { areaOf, booleanShapes, isFillable, outlineOf, restyle, type BoolOp } from './shapeBoolean';
@@ -24,26 +24,6 @@ export function pickedShapes(doc: DesignDoc, pick: { layerId: string; ids: strin
   if (!pick || layer?.type !== 'vector' || layer.locked || !layer.visible) return null;
   const shapes = (layer.shapes as VectorShape[]).filter((s) => pick.ids.includes(s.id));
   return shapes.length >= 2 ? { layerId: layer.id, shapes } : null;
-}
-
-/**
- * Replace `inputs` by `results`: a result with an input's id takes that input's place, the new ones go at the place of
- * the top-most input, the rest of the layer stays. One undo step; the results end up picked.
- */
-function replaceShapes(sessionId: string, docId: string, layerId: string, inputs: VectorShape[], results: VectorShape[], alsoPicked: string[] = []): void {
-  const layer = getDoc(sessionId, docId)?.layers.find((l) => l.id === layerId);
-  if (layer?.type !== 'vector') return;
-  const gone = new Set(inputs.map((s) => s.id)), top = Math.max(...layer.shapes.map((s, i) => (gone.has(s.id) ? i : -1)));
-  // New pieces go where the top-most input was: at its place and in its group, as Inkscape and Illustrator leave a result.
-  const byId = new Map(results.map((r) => [r.id, r])), fresh = results.filter((r) => !gone.has(r.id)).map((r) => ({ ...r, groupId: layer.shapes[top]?.groupId }));
-  const shapes = layer.shapes.flatMap((s, i) => {
-    const same = gone.has(s.id) ? byId.get(s.id) : s;
-    return i === top ? [...(same ? [same] : []), ...fresh] : same ? [same] : [];
-  });
-  // Groups emptied by the operation go, and the tree stays whole (objectTreeNormalize.ts).
-  const next = normalizeObjectTree({ ...layer, shapes });
-  patchLayer(sessionId, docId, layerId, { shapes: next.shapes, objectGroups: next.objectGroups });
-  setObjectPick(docId, { layerId, ids: [...results.map((s) => s.id), ...alsoPicked] });
 }
 
 /** Why the picks cannot be combined: says what is wrong (locked or hidden layer, not vector, too few shapes). */
@@ -65,7 +45,7 @@ export function applyBoolean(sessionId: string, docId: string, op: BoolOp): stri
   const out = booleanShapes(op, got.shapes);
   if (typeof out === 'string') { toast(out, 'info', 5000); return out; }
   // Ignored shapes (open paths with no fill) stay where they were.
-  replaceShapes(sessionId, docId, got.layerId, got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes);
+  replaceAcross(sessionId, docId, got.layerId, new Map(got.shapes.map((s) => [s.id, got.layerId])), got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes, []);
   if (out.ignored) toast(`${out.ignored} open path${out.ignored === 1 ? '' : 's'} without fill ${out.ignored === 1 ? 'was' : 'were'} left out.`, 'info', 5000);
   return null;
 }

@@ -51,7 +51,6 @@ export function guidesAroundPage(sessionId: string, docId: string): void {
 }
 
 /* Guide templates: a named set of guide positions kept with the UI settings (like swatches), applied to any document. */
-const SETS_MAX = 20;
 export const guideSetsOf = () => useStore.getState().ui.guideSets ?? [];
 
 /** Save the document's guides under `name` (same name replaces). False when it has none or no name. */
@@ -59,7 +58,7 @@ export function saveGuideSet(doc: Pick<DesignDoc, 'guides'>, name: string): bool
   const n = name.trim();
   if (!n || !guideCount(doc)) return false;
   const set = { name: n, x: [...doc.guides!.x], y: [...doc.guides!.y] };
-  setUi({ guideSets: [...guideSetsOf().filter((s) => s.name !== n), set].slice(-SETS_MAX) });
+  setUi({ guideSets: [...guideSetsOf().filter((s) => s.name !== n), set] });
   return true;
 }
 
