@@ -1,0 +1,147 @@
+import { z } from 'zod';
+import { defineCommand } from '../commands/types';
+import { setUi, useStore } from '../../store/store';
+import { docCommand, docOf, hasTarget } from './commandKit';
+import { applyGuideSet, clearGuides, guideCount, guideSetsOf, guidesAroundPage, placeGuide, removeGuide, removeGuideSet, saveGuideSet } from './guides';
+import { paintModeOf } from './paintMode';
+import { clampGrid, GRID_MAX, GRID_MIN, snapOptsFor } from './snap';
+
+/*
+ * Ruler guides, guide sets and the page grid as commands (ADR 0030 parity), same engine functions as the Guides & rulers card
+ * (guides.ts, snap.ts). Guide edits are one undo step; sets and the grid live in the UI settings, not in the document history.
+ * Auto-discovered by commands/index.ts.
+ */
+
+const axis = z.enum(['x', 'y']);
+const setName = z.string().trim().min(1).max(60);
+const none = z.object({}).strict();
+const DEFAULT_GRID = 50;
+
+const setThere = (name?: string) => (name && !guideSetsOf().some((s) => s.name === name) ? `No guide set "${name}".` : true);
+
+export const commands = [
+  docCommand({
+    id: 'designer.guide.list',
+    title: 'List guides',
+    description: 'The ruler guides of the document: axis "x" are vertical lines, "y" horizontal, positions in page px. Returns {x: number[], y: number[]}.',
+    args: none,
+    effect: 'read',
+    undo: false,
+    run: (on) => { const g = docOf(on).guides; return { x: g?.x ?? [], y: g?.y ?? [] }; },
+  }),
+  docCommand({
+    id: 'designer.guide.add',
+    title: 'Add guide',
+    description: 'Adds a ruler guide: axis "x" a vertical line at that page x, "y" a horizontal line at that page y. Returns {index} (its place in that axis list).',
+    args: z.object({ axis, at: z.number().finite() }).strict(),
+    effect: 'write',
+    run: (on, args) => { placeGuide(on.session, on.doc, args.axis, args.at); return { index: (docOf(on).guides?.[args.axis].length ?? 1) - 1 }; },
+  }),
+  docCommand({
+    id: 'designer.guide.remove',
+    title: 'Remove guide',
+    description: 'Removes one ruler guide by axis and index (see designer.guide.list).',
+    args: z.object({ axis, index: z.number().int().min(0) }).strict(),
+    effect: 'write',
+    available: (ctx, args) => {
+      const t = hasTarget(ctx);
+      if (t !== true) return t;
+      const doc = docOf(ctx.on);
+      return args?.axis && args.index !== undefined && args.index >= (doc.guides?.[args.axis].length ?? 0) ? `No ${args.axis} guide at index ${args.index}.` : true;
+    },
+    run: (on, args) => {
+      if (args.index >= (docOf(on).guides?.[args.axis].length ?? 0)) throw new Error(`No ${args.axis} guide at index ${args.index}.`);
+      removeGuide(on.session, on.doc, args.axis, args.index);
+      return { removed: true };
+    },
+  }),
+  docCommand({
+    id: 'designer.guide.clear',
+    title: 'Clear guides',
+    description: 'Removes every ruler guide of the document. Returns {removed} (how many).',
+    args: none,
+    effect: 'write',
+    available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : guideCount(docOf(ctx.on)) ? true : 'The document has no guides.'; },
+    run: (on) => { const n = guideCount(docOf(on)); clearGuides(on.session, on.doc); return { removed: n }; },
+  }),
+  docCommand({
+    id: 'designer.guide.around_page',
+    title: 'Guides around page',
+    description: 'Adds four guides on the page edges (left, right, top, bottom), skipping ones already there.',
+    args: none,
+    effect: 'write',
+    run: (on) => { guidesAroundPage(on.session, on.doc); return { guides: guideCount(docOf(on)) }; },
+  }),
+  defineCommand({
+    id: 'designer.guide.list_sets',
+    title: 'List guide sets',
+    description: 'The saved guide sets (named templates of guide positions). Returns {sets: [{name, x, y}]}.',
+    args: none,
+    effect: 'read',
+    needs: [],
+    run: () => ({ sets: guideSetsOf().map((s) => ({ name: s.name, x: s.x, y: s.y })) }),
+  }),
+  docCommand({
+    id: 'designer.guide.save_set',
+    title: 'Save guide set',
+    description: 'Saves the guides of the document under a name (the same name replaces it). Returns {name}.',
+    args: z.object({ name: setName }).strict(),
+    effect: 'write',
+    undo: false,
+    available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : guideCount(docOf(ctx.on)) ? true : 'The document has no guides to save.'; },
+    run: (on, args) => {
+      if (!saveGuideSet(docOf(on), args.name)) throw new Error('The document has no guides to save.');
+      return { name: args.name };
+    },
+  }),
+  docCommand({
+    id: 'designer.guide.apply_set',
+    title: 'Apply guide set',
+    description: 'Replaces the document guides with a saved guide set. One undo step.',
+    args: z.object({ name: setName }).strict(),
+    effect: 'write',
+    available: (ctx, args) => { const t = hasTarget(ctx); return t !== true ? t : setThere(args?.name); },
+    run: (on, args) => {
+      if (!applyGuideSet(on.session, on.doc, args.name)) throw new Error(setThere(args.name) === true ? 'The set could not be applied.' : String(setThere(args.name)));
+      return { applied: args.name };
+    },
+  }),
+  defineCommand({
+    id: 'designer.guide.remove_set',
+    title: 'Remove guide set',
+    description: 'Deletes a saved guide set.',
+    args: z.object({ name: setName }).strict(),
+    effect: 'write',
+    needs: [],
+    available: (_ctx, args) => setThere(args?.name),
+    run: (_ctx, args) => {
+      const why = setThere(args.name);
+      if (why !== true) throw new Error(why);
+      removeGuideSet(args.name);
+      return { removed: args.name };
+    },
+  }),
+  docCommand({
+    id: 'designer.grid.set',
+    title: 'Page grid',
+    description: `Shows or hides the page grid, sets its spacing (${GRID_MIN}-${GRID_MAX} page px) and turns snapping to it on or off for the document's mode (Drawing or Design). Turning snap on also turns general Snap on. Returns {show, size, snap}.`,
+    args: z.object({ show: z.boolean().optional(), size: z.number().min(GRID_MIN).max(GRID_MAX).optional(), snap: z.boolean().optional() }).strict(),
+    effect: 'write',
+    undo: false,
+    // check-commands: reads-active reads the grid and snap UI settings it changes; the document is the explicit target.
+    run: (on, args) => {
+      const doc = docOf(on), ui = useStore.getState().ui, mode = paintModeOf(doc);
+      const size = args.size !== undefined ? clampGrid(args.size) : ui.gridSize ?? DEFAULT_GRID;
+      if (args.show !== undefined) setUi({ showGrid: args.show });
+      if (args.size !== undefined) setUi({ gridSize: size });
+      const snap = snapOptsFor(doc, useStore.getState().ui.snapByMode);
+      // Same rule as the Guides & rulers card: snapping saves the spacing in force, and keeps following a new spacing while on.
+      if (args.snap !== undefined || (args.size !== undefined && snap.grid)) {
+        const next = args.snap ?? Boolean(snap.grid);
+        setUi((u) => ({ snapByMode: { ...u.snapByMode, [mode]: { ...snap, grid: next ? size : 0, ...(args.snap ? { on: true } : {}) } } }));
+      }
+      const now = useStore.getState().ui;
+      return { show: now.showGrid ?? false, size: now.gridSize ?? DEFAULT_GRID, snap: Boolean(snapOptsFor(doc, now.snapByMode).grid) };
+    },
+  }),
+];
