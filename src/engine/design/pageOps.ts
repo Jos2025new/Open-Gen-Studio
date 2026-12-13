@@ -1,0 +1,245 @@
+import { uid } from '../../lib/id';
+import type { DesignDoc, Layer, Page } from '../types';
+import { touch, translateLayer, unionBox, type Box } from './doc';
+import { mutateDoc } from './docActions';
+import {
+  activePageOf, boxInsideBox, DEFAULT_PAGE_GAP, findPage, PAGE_1_ID, pageBox, pagesOf, withPages,
+} from './pages';
+import { layerBox } from './render';
+
+export interface AddPageOptions {
+  name?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  background?: string | null;
+}
+
+function nextPagePosition(pages: Page[]): { x: number; y: number; width: number; height: number; background: string | null } {
+  const last = pages[pages.length - 1];
+  return {
+    x: Math.round(last.x + last.width + DEFAULT_PAGE_GAP),
+    y: Math.round(last.y),
+    width: last.width,
+    height: last.height,
+    background: last.background,
+  };
+}
+
+function nextPageName(pages: Page[], base?: string): string {
+  if (base?.trim()) return base.trim();
+  const used = new Set(pages.map((p) => p.name));
+  let n = pages.length + 1;
+  while (used.has(`Page ${n}`)) n++;
+  return `Page ${n}`;
+}
+
+export function addPage(doc: DesignDoc, opts: AddPageOptions = {}): { doc: DesignDoc; page: Page } {
+  const pages = pagesOf(doc);
+  const def = nextPagePosition(pages);
+  const page: Page = {
+    id: uid('pg'),
+    name: nextPageName(pages, opts.name),
+    x: opts.x !== undefined ? Math.round(opts.x) : def.x,
+    y: opts.y !== undefined ? Math.round(opts.y) : def.y,
+    width: Math.max(1, Math.round(opts.width ?? def.width)),
+    height: Math.max(1, Math.round(opts.height ?? def.height)),
+    background: opts.background !== undefined ? opts.background : def.background,
+  };
+  return { doc: withPages(doc, [...pages, page], page.id), page };
+}
+
+function cloneLayerShifted(layer: Layer, dx: number, dy: number): Layer {
+  const shifted = translateLayer({ ...layer, id: uid('lyr'), name: `${layer.name} copy` }, dx, dy);
+  if (shifted.type === 'vector') {
+    const shapes = shifted.shapes.map((s) => ({ ...s, id: uid('shp') }));
+    const strokes = shifted.strokes?.map((st) => ({ ...st, id: uid('str') }));
+    return { ...shifted, shapes, ...(strokes ? { strokes } : {}) };
+  }
+  return shifted;
+}
+
+export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = false): { doc: DesignDoc; page: Page } {
+  const pages = pagesOf(doc);
+  const src = findPage(doc, pageId);
+  const def = nextPagePosition(pages);
+  const page: Page = {
+    id: uid('pg'),
+    name: `${src.name} copy`,
+    x: def.x,
+    y: def.y,
+    width: src.width,
+    height: src.height,
+    background: src.background,
+  };
+  let nextDoc = withPages(doc, [...pages, page], page.id);
+  if (withObjects) {
+    const srcRect = pageBox(src);
+    const dx = page.x - src.x;
+    const dy = page.y - src.y;
+    const copies: Layer[] = [];
+    for (const l of doc.layers) {
+      if (l.type === 'fx') continue;
+      const b = layerBox(l);
+      if (b && boxInsideBox(b, srcRect)) copies.push(cloneLayerShifted(l, dx, dy));
+    }
+    if (copies.length) nextDoc = touch({ ...nextDoc, layers: [...nextDoc.layers, ...copies] });
+  }
+  return { doc: nextDoc, page };
+}
+
+/** Delete a page, always keeping at least one page. Objects stay untouched on the canvas. */
+export function deletePage(doc: DesignDoc, pageId: string): DesignDoc {
+  const pages = pagesOf(doc);
+  if (pages.length <= 1) return doc;
+  const idx = pages.findIndex((p) => p.id === pageId);
+  if (idx < 0) return doc;
+  const rest = pages.filter((_, i) => i !== idx);
+  // Ensure index 0 keeps stable PAGE_1_ID when promoted
+  if (idx === 0 && rest.length > 0) rest[0] = { ...rest[0], id: PAGE_1_ID };
+  const nextActive = doc.activePageId === pageId
+    ? rest[Math.min(idx, rest.length - 1)].id
+    : doc.activePageId;
+  return withPages(doc, rest, nextActive);
+}
+
+export function renamePage(doc: DesignDoc, pageId: string, name: string): DesignDoc {
+  const clean = name.trim();
+  if (!clean) return doc;
+  const pages = pagesOf(doc).map((p) => (p.id === pageId ? { ...p, name: clean } : p));
+  return withPages(doc, pages, doc.activePageId);
+}
+
+export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): DesignDoc {
+  const pages = [...pagesOf(doc)];
+  const from = pages.findIndex((p) => p.id === pageId);
+  if (from < 0) return doc;
+  const target = Math.max(0, Math.min(pages.length - 1, Math.round(toIndex)));
+  if (from === target) return doc;
+  const [moved] = pages.splice(from, 1);
+  pages.splice(target, 0, moved);
+  // Keep PAGE_1_ID on index 0 and track activePageId across id swap
+  const oldFirstId = pages[0].id;
+  if (oldFirstId !== PAGE_1_ID) {
+    const oldP1 = pages.findIndex((p) => p.id === PAGE_1_ID);
+    if (oldP1 >= 0) pages[oldP1] = { ...pages[oldP1], id: uid('pg') };
+    pages[0] = { ...pages[0], id: PAGE_1_ID };
+  }
+  const active = doc.activePageId === oldFirstId ? PAGE_1_ID : doc.activePageId;
+  return withPages(doc, pages, active);
+}
+
+export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, moveObjects = false): DesignDoc {
+  const pages = pagesOf(doc);
+  const src = pages.find((p) => p.id === pageId);
+  if (!src) return doc;
+  const nx = Math.round(x);
+  const ny = Math.round(y);
+  const dx = nx - src.x;
+  const dy = ny - src.y;
+  if (dx === 0 && dy === 0) return doc;
+  const nextPages = pages.map((p) => (p.id === pageId ? { ...p, x: nx, y: ny } : p));
+  let nextDoc = withPages(doc, nextPages, doc.activePageId);
+  if (moveObjects) {
+    const srcRect = pageBox(src);
+    const layers = nextDoc.layers.map((l) => {
+      if (l.type === 'fx' || l.locked) return l;
+      const b = layerBox(l);
+      return b && boxInsideBox(b, srcRect) ? translateLayer(l, dx, dy) : l;
+    });
+    nextDoc = touch({ ...nextDoc, layers });
+  }
+  return nextDoc;
+}
+
+export function resizePage(doc: DesignDoc, pageId: string, width: number, height: number, x?: number, y?: number): DesignDoc {
+  const nw = Math.max(1, Math.round(width));
+  const nh = Math.max(1, Math.round(height));
+  const pages = pagesOf(doc).map((p) =>
+    p.id === pageId
+      ? { ...p, width: nw, height: nh, x: x !== undefined ? Math.round(x) : p.x, y: y !== undefined ? Math.round(y) : p.y }
+      : p,
+  );
+  return withPages(doc, pages, doc.activePageId);
+}
+
+export function fitPageToBox(doc: DesignDoc, pageId: string, box: Box | null, margin = 0): DesignDoc {
+  if (!box || box.w <= 0 || box.h <= 0) return doc;
+  const m = Math.max(0, Math.round(margin));
+  return resizePage(doc, pageId, Math.ceil(box.w) + m * 2, Math.ceil(box.h) + m * 2, Math.floor(box.x) - m, Math.floor(box.y) - m);
+}
+
+export function fitPageToContent(doc: DesignDoc, pageId: string, margin = 0): DesignDoc {
+  const boxes = doc.layers
+    .filter((l) => l.visible && l.type !== 'fx')
+    .map(layerBox)
+    .filter((b): b is Box => b != null);
+  return fitPageToBox(doc, pageId, unionBox(boxes), margin);
+}
+
+export function setPageBackground(doc: DesignDoc, pageId: string, background: string | null): DesignDoc {
+  const pages = pagesOf(doc).map((p) => (p.id === pageId ? { ...p, background } : p));
+  return withPages(doc, pages, doc.activePageId);
+}
+
+export function selectPage(doc: DesignDoc, pageId: string): DesignDoc {
+  const found = pagesOf(doc).find((p) => p.id === pageId);
+  if (!found || doc.activePageId === found.id) return doc;
+  return { ...doc, activePageId: found.id };
+}
+
+/* ── Store-connected actions (each is a single undo step via mutateDoc) ── */
+
+export function addPageAction(sessionId: string, docId: string, opts: AddPageOptions = {}): Page | null {
+  let created: Page | null = null;
+  mutateDoc(sessionId, docId, (doc) => {
+    const res = addPage(doc, opts);
+    created = res.page;
+    return res.doc;
+  });
+  return created;
+}
+
+export function duplicatePageAction(sessionId: string, docId: string, pageId?: string, withObjects = false): Page | null {
+  let created: Page | null = null;
+  mutateDoc(sessionId, docId, (doc) => {
+    const id = pageId ?? activePageOf(doc).id;
+    const res = duplicatePage(doc, id, withObjects);
+    created = res.page;
+    return res.doc;
+  });
+  return created;
+}
+
+export function deletePageAction(sessionId: string, docId: string, pageId?: string): void {
+  mutateDoc(sessionId, docId, (doc) => deletePage(doc, pageId ?? activePageOf(doc).id));
+}
+
+export function renamePageAction(sessionId: string, docId: string, pageId: string, name: string): void {
+  mutateDoc(sessionId, docId, (doc) => renamePage(doc, pageId, name));
+}
+
+export function reorderPageAction(sessionId: string, docId: string, pageId: string, toIndex: number): void {
+  mutateDoc(sessionId, docId, (doc) => reorderPage(doc, pageId, toIndex));
+}
+
+export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = false): void {
+  mutateDoc(sessionId, docId, (doc) => movePage(doc, pageId, x, y, moveObjects));
+}
+
+export function resizePageAction(sessionId: string, docId: string, pageId: string, width: number, height: number, x?: number, y?: number): void {
+  mutateDoc(sessionId, docId, (doc) => resizePage(doc, pageId, width, height, x, y));
+}
+
+export function fitPageAction(sessionId: string, docId: string, pageId: string, box: Box | null, margin = 0): void {
+  mutateDoc(sessionId, docId, (doc) => (box ? fitPageToBox(doc, pageId, box, margin) : fitPageToContent(doc, pageId, margin)));
+}
+
+export function setPageBackgroundAction(sessionId: string, docId: string, pageId: string, background: string | null): void {
+  mutateDoc(sessionId, docId, (doc) => setPageBackground(doc, pageId, background));
+}
+
+export function selectPageAction(sessionId: string, docId: string, pageId: string): void {
+  mutateDoc(sessionId, docId, (doc) => selectPage(doc, pageId), { record: false });
+}

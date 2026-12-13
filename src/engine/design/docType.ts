@@ -3,6 +3,17 @@ import type { KitBoard, TokenRef } from '../libraryTypes';
 import type { Layer, LayerGroup } from '../types';
 import type { RememberedExport } from './exportSettings';
 
+/** A page on the infinite canvas (Inkscape page, Illustrator artboard): a named rectangle with an optional fill. */
+export interface Page {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  background: string | null;
+}
+
 export interface DesignDoc {
   id: string;
   name: string;
@@ -28,6 +39,12 @@ export interface DesignDoc {
   /** Document color setup (working/source ICC profile, precision, policy); absent = legacy sRGB 8-bit. */
   color?: DocColorSettings;
   lastExport?: RememberedExport;
+  /** Optional metadata for page 1 (name/origin when moved or renamed); absent = 'Page 1' at (0, 0). */
+  page1?: { name?: string; x?: number; y?: number };
+  /** Extra pages after page 1. Absent = a single-page doc, identical to legacy documents. */
+  pages?: Page[];
+  /** Currently active page id (defaults to 'page-1'). */
+  activePageId?: string;
   createdAt: number;
   updatedAt: number;
 }
