@@ -8,8 +8,7 @@ import { unionBox } from '../../engine/design/doc';
 import { drawEditMarquee } from './StageEditMarquee';
 import { worldPoints } from '../../engine/design/strokes';
 import { drawTransformOverlay } from './stageSprites';
-import { clipToPagesPath, drawPageChrome, drawPagePapers, viewportWorldBox } from './stagePages';
-import { hasMultiplePages } from '../../engine/design/pages';
+import { clipToPagesPath, stageNeedsInfinite, drawPageChrome, drawPagePapers, viewportWorldBox } from './stagePages';
 import { outlinePicked } from './stageObjMove';
 import { paintGradient } from '../../engine/design/gradient';
 import { pickedIn } from '../../engine/design/objectSelection';
@@ -89,16 +88,8 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     const pageOpts = { hidePages, dpr, off };
     const viewport = viewportWorldBox(view, size, pad);
     drawPagePapers(ctx, doc, view, { ...pageOpts, viewport });
-    // Fast retained path (RetainedPage + cachedFx + belowFxCache + dragPreview) for standard single-page docs at (0,0)
-    // unless off-page objects or fadeMasks need unclipped infinite-canvas composition.
-    const hasOffPage = doc.layers.some((l) => {
-      if (!l.visible || l.type === 'fx') return false;
-      const b = layerBox(l);
-      return b ? b.x < 0 || b.y < 0 || b.x + b.w > doc.width || b.y + b.h > doc.height : false;
-    });
-    const useInfinite = !clipViewToPages && (
-      hasMultiplePages(doc) || Boolean(doc.page1?.x || doc.page1?.y) || hasOffPage || doc.layers.some((l) => Boolean(l.fadeMask))
-    );
+    // Retained page for legacy single-page docs; retained tiles on the infinite path otherwise (see stageNeedsInfinite).
+    const useInfinite = stageNeedsInfinite(doc);
     const drawPage = (target: CanvasRenderingContext2D) => {
       if (beforeAfter) {
         // Render-only Before comparison: draw non-FX layers directly, substituting developed raster layers

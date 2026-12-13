@@ -9,12 +9,13 @@ import { storeDesignAsset } from './designAssets';
 import { withPaintBase, copyLayerPixels, ensureBuffers, getBuffer, setBuffer } from './raster';
 import { composeRaster } from './rasterCompose';
 import { DEFAULT_STROKE_STYLE, newStroke } from './strokes';
-import { drawDoc } from './render';
+import { drawDoc, layerBox } from './render';
 import { isProtectedImage, placementError } from './rules';
 import { rebasePaintPixels } from './paintBounds';
 import { importedAssetColorPatch } from '../color/profiles';
 import { addDoc, getDoc, mutateDoc, sessionDocs } from './docActions';
-import { activePageOf } from './pages';
+import { activePageOf, pageForBox } from './pages';
+import { unionBox, type Box } from './doc';
 
 export { canvasToAsset } from './designAssets';
 export { fxSummary } from '../fx/fxCommands';
@@ -244,12 +245,17 @@ export async function flattenLayers(sessionId: string, docId: string, ids: strin
   if (layers.some((l) => l.locked)) { toast('Unlock the layers first.', 'error'); return null; }
   await ensureBuffers(layers);
   const [base, ...rest] = layers;
-  const c = createCanvas(doc.width, doc.height);
+  // On the page the layers are on (page 1 at (0,0) for a legacy doc: drawn as before), with that page's size.
+  const paged = !!(doc.pages?.length || doc.page1?.x || doc.page1?.y);
+  const pg = paged ? pageForBox(doc, unionBox(layers.map(layerBox).filter((b): b is Box => !!b))) : activePageOf(doc);
+  const legacy = pg.x === 0 && pg.y === 0 && pg.width === doc.width && pg.height === doc.height;
+  const c = createCanvas(pg.width, pg.height), cc = ctx2d(c);
+  if (!legacy) cc.translate(-pg.x, -pg.y);
   // D20: drawn as they show, so a hidden layer adds nothing and the result is visible when any part was; all hidden
   // (rasterizing a hidden layer): drawn whole and kept hidden.
   const shown = layers.some((l) => l.visible);
-  drawDoc(ctx2d(c), { ...doc, background: null, layers: [{ ...base, visible: shown ? base.visible : true, blend: 'normal' } as Layer, ...rest.map((l) => (shown ? l : { ...l, visible: true }))] }, { resolution: 'document' });
-  const out: RasterLayer = { ...D.newRasterLayer(name ?? base.name, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height }), opacity: 1, blend: base.blend, visible: shown, groupId: base.groupId };
+  drawDoc(cc, { ...doc, background: null, layers: [{ ...base, visible: shown ? base.visible : true, blend: 'normal' } as Layer, ...rest.map((l) => (shown ? l : { ...l, visible: true }))] }, legacy ? { resolution: 'document' } : { resolution: 'document', unclipped: true, viewport: { x: pg.x, y: pg.y, w: pg.width, h: pg.height } });
+  const out: RasterLayer = { ...D.newRasterLayer(name ?? base.name, { x: pg.x, y: pg.y, width: pg.width, height: pg.height }, { width: pg.width, height: pg.height }), opacity: 1, blend: base.blend, visible: shown, groupId: base.groupId };
   out.merged = layers.flatMap((l) => (l.type === 'raster' ? [l.id, ...(l.merged ?? [])] : [l.id]));
   setBuffer(out.id, c);
   const gone = new Set(layers.map((l) => l.id));
@@ -377,17 +383,19 @@ function toStroke(s: StrokeSpec) {
 function paintStrokesLayer(sessionId: string, docId: string, strokes: StrokeSpec[], name: string): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return null;
+  // On the active page (page 1 at (0,0) for a legacy doc); the agent's points are world points, made layer-local.
+  const ap = activePageOf(doc);
   const c = document.createElement('canvas');
-  c.width = doc.width;
-  c.height = doc.height;
-  let layer = D.newRasterLayer(name || 'Painting', { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
+  c.width = ap.width;
+  c.height = ap.height;
+  let layer = D.newRasterLayer(name || 'Painting', { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
   setBuffer(layer.id, c);
   layer = withPaintBase(layer);
   layer.paintStrokes = strokes.map((s) => ({
     id: uid('rst'), x: 0, y: 0, color: s.color, opacity: 1, erase: false,
     segments: s.points.map((p, i) => {
       const a = s.points[Math.max(0, i - 1)];
-      return [a[0], a[1], p[0], p[1], s.size * (s.pressure ? 0.4 + p[2] * 1.2 : 1)] as [number, number, number, number, number];
+      return [a[0] - ap.x, a[1] - ap.y, p[0] - ap.x, p[1] - ap.y, s.size * (s.pressure ? 0.4 + p[2] * 1.2 : 1)] as [number, number, number, number, number];
     }),
   }));
   composeRaster(layer);

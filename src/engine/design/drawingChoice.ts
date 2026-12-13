@@ -5,6 +5,7 @@ import { getDoc, setActiveLayer } from './actions';
 import * as D from './doc';
 import { setBuffer } from './raster';
 import { setDoc, setUi, useStore } from '../../store/store';
+import { activePageOf } from './pages';
 
 /*
  * Painting in Drawing on a layer that still has editable strokes (ADR 0016, decision 2026-10-13). The stroke is refused,
@@ -44,10 +45,10 @@ export function applyDrawingChoice(sessionId: string, docId: string, layerId: st
     }));
     return `Flattened ${count} stroke${count === 1 ? '' : 's'} · Undo`;
   }
-  // A new raster layer right above, selected, with the document's size.
-  const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1;
-  const created = D.newRasterLayer(`Paint ${n}`, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
-  setBuffer(created.id, createCanvas(doc.width, doc.height));
+  // A new raster layer right above, selected, on the active page with its size (as ensurePaintLayer).
+  const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1, ap = activePageOf(doc);
+  const created = D.newRasterLayer(`Paint ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
+  setBuffer(created.id, createCanvas(ap.width, ap.height));
   setDoc(sessionId, docId, (d) => D.insertLayer(d, created, 'above'));
   setActiveLayer(sessionId, docId, created.id);
   return `Painting on a new layer: ${created.name} · Undo`;

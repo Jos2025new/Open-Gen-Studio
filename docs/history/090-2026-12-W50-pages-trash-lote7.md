@@ -7,7 +7,7 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 | # | SHA | Scope | Resumen |
 |---:|---|---|---|
 | 1 | `1bdf41d4` | Pages | Modelo Inkscape (`Page`, `page1?`, `pages?`, `activePageId?`), operaciones puras y undo en 1 paso |
-| 2 | `49ba16c4` | Pages | Render infinito por viewport (`renderInfinite.ts`, `renderBlend.ts`), sombra 2 pasos, toggles, `fitBoxView`, Navigator multi-página |
+| 2 | `49ba16c4` | Pages | Render infinito por viewport (`renderInfinite.ts`, `renderBlend.ts`), sombra 2 pasos, toggles, `fitBoxView` (sin uso: ningún llamador), Navigator multi-página (sin contenido ni mismo origen hasta la ronda 3 A) |
 | 3 | `2a97a897` | Pages | Exportación unificada (`pagesExport.ts`) e interop SVG (`<inkscape:page>` y artboards de Illustrator en `pagesSvg.ts`) |
 | 4 | `02f5c520` | Pages | `PagesStrip.tsx`, `DocPageActions.tsx`, snap/reglas/alineación multi-página y 10 comandos `designer.page.*` |
 | 5 | `a85c99d6` | Papelera | `trashedAt?` / `trashedDocs?`, soft-delete, restaurar, purgar y vaciar en `DocumentPicker.tsx` |
@@ -22,7 +22,7 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 | 14 | `50992a76` | Auditoría | Corrección de hallazgos CRITICAL/HIGH/MEDIUM de auditoría ciega + 2 fixes visuales + suite adversarial `tests/adversarial-designer-lotes6-8.test.ts` |
 | 15 | `136fd1de` | KISS | Unificación sobre `cloneLayer`, extracción de `renderHit.ts` (`render.ts` baja a 27.9 KB), `FadeMask` a `docType.ts`, `pageAvailable`/`mapPage`/`touchedClipIds`/`disposeDoc`/`isDesignerDoc` |
 | 16 | `c12655b8` | Docs | Inventario completo de auditoría |
-| 17 | *(este commit)* | Veredicto Opus | Arreglo de los 5 fallos del `npm test` de Opus (`InlineColor` en `GuidesCard`/`PalettePanel`, botón único `Export`, `paintBaseId` inmutable) y los 8 críticos del veredicto (`RetainedPage` fast-path en 1 page, `FX_MAX_PX`+viewport clip en `renderInfinite`, `exportArea` con `activePageOf`/`pagesBounds`, `Backspace` guardado en `PagesStrip`, `liveBoolean` editable + mueve fuentes + guarda `isClip`, `fadeMask` en SVG/PDF, `doc.grid`+`layoutGrids` en `SnapSession`, `designer.doc.delete` + `trash_list`/`restore`), más `.hex` Lospec, `xmlUnescape` y culling en `drawPagePapers` |
+| 17 | *(este commit)* | Veredicto Opus | Arreglo de los 5 fallos del `npm test` de Opus (`InlineColor` en `GuidesCard`/`PalettePanel`, botón único `Export`, `paintBaseId` inmutable) y los 8 críticos del veredicto (`RetainedPage` fast-path solo en 1 page en (0,0); con varias pages, sin caché y «Clip view to pages» las dejaba vacías hasta la ronda 3 A, `FX_MAX_PX`+viewport clip en `renderInfinite`, `exportArea` con `activePageOf`/`pagesBounds`, `Backspace` guardado en `PagesStrip`, `liveBoolean` editable + mueve fuentes + guarda `isClip`, `fadeMask` en SVG/PDF, `doc.grid`+`layoutGrids` en `SnapSession`, `designer.doc.delete` + `trash_list`/`restore`), más `.hex` Lospec, `xmlUnescape` y culling en `drawPagePapers` |
 
 ### Spike paralelo de Pages (A vs B)
 - Worktree `ogs-dm-lienzo/`: base `task/dm-lienzo-spike` (`6215bd09`), prototipo A `task/dm-lienzo-a` (`c1fa13eb`), prototipo B `task/dm-lienzo-b` (`881f2d6f`).
@@ -53,3 +53,15 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 - **Suite completa de Vitest:** se corrió en `3274057c` (6,219 passed; los 4 archivos que fallaron se corrigieron en `c68b8825` y pasaron 100%). **Pendiente antes de fusionar a `main`:** re-correr `npm test` completo sobre el HEAD final.
 - **Prueba visual en `dev:sandbox` (`http://127.0.0.1:5183`, detenido):** 0 errores de consola; verificados Pages, `PagesStrip`, `PageEditOverlay`, `Global colors`, `PagesExportSection` y `+ Columns (12)`. Los 2 defectos visuales encontrados (desborde de `Import` en 222 px y cierre de popover al activar `Edit pages`) se corrigieron en `50992a76`.
 - **Auditoría ciega independiente + pasada KISS:** ejecutadas por subagentes externos solo-lectura sobre `4ff509cc..33f3e7fb` y `4ff509cc..50992a76`; hallazgos CRITICAL/HIGH/MEDIUM corregidos en `50992a76` y refactor KISS en `136fd1de`.
+
+## 4. Ronda 3 A (rama `task/dm-r3a`): correcciones a lo de arriba
+
+- **Lienzo:** con «Clip view to pages», las pages 2+ y la page 1 movida salían vacías. Con varias pages, cada frame recomponía todas las capas.
+  - Ahora `stageNeedsInfinite` (en `stagePages.ts`) decide la vía sin mirar el flag y se memoiza por lista de capas.
+  - La vía infinita sin FX usa teselas retenidas (`infiniteTiles.ts`).
+  - Bench en `tests/infinite-stage-tiles.test.ts`, 10 pages: antes, 120 pintados por frame; con un frame sin cambios, 0; con 20 frames de paneo, 240 en lugar de 2400.
+  - Documentos con FX en la vía infinita: siguen sin caché.
+- **Persistencia:** `clipViewToPages` y `hidePages` se guardan; `editingPages` es efímero. Las pages se sanean al cargar.
+- **Miniaturas y Navigator:** usan la page activa y el marco de todas las pages. Antes salían vacías con la page 1 movida.
+- **Capas nuevas y selección de píxeles:** nacen en su page. Las máscaras llevan su origen (`PixelSelection.at`).
+  - Pendiente: la exportación del área «selection» con máscara fuera de la page 1 (`exportJob.ts`, fuera de A).

@@ -5,7 +5,8 @@ import { insertLayer, newRasterLayer } from './doc';
 import { renderSource, type SampleSource } from './sampleSource';
 import { setBuffer } from './raster';
 import { record } from './history';
-import { getSelection, selectionMask } from './pixelSelection';
+import { getSelection, maskAt, selectionMask } from './pixelSelection';
+import { pageAtPoint } from './pages';
 import { colorMatcher, gapMask, similarMask } from './fillGap';
 
 export type FillOptions = {
@@ -23,12 +24,15 @@ export function fillRegion(sessionId: string, doc: DesignDoc, x: number, y: numb
   const threshold = Math.max(0, Math.min(255, options.threshold ?? 24));
   const expand = Math.round(Math.max(0, Math.min(12, options.expand ?? 0)));
   const smooth = Math.max(0, Math.min(4, options.smooth ?? 0));
-  const w = Math.round(doc.width), h = Math.round(doc.height);
-  x = Math.floor(x); y = Math.floor(y);
+  // The page under the click (page 1 at (0,0) for a legacy document): the fill is born there, page-sized.
+  const page = pageAtPoint(doc, x, y);
+  if (!page) return;
+  const px = Math.round(page.x), py = Math.round(page.y), w = Math.round(page.width), h = Math.round(page.height);
+  x = Math.floor(x) - px; y = Math.floor(y) - py;
   if (x < 0 || y < 0 || x >= w || y >= h) return;
   const source = options.source ?? 'all';
   const gap = Math.round(Math.max(0, Math.min(16, options.gap ?? 0)));
-  const read = renderSource(doc, source, { origin: 'fill' });
+  const read = renderSource(doc, source, { origin: 'fill', rect: { x: px, y: py, w, h } });
   if (typeof read === 'string') throw new Error(read);
   const { canvas } = read;
   const ctx = ctx2d(canvas);
@@ -64,10 +68,11 @@ export function fillRegion(sessionId: string, doc: DesignDoc, x: number, y: numb
   const sel = getSelection(doc.id);
   if (sel) {
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(selectionMask(doc, sel), 0, 0);
+    const at = maskAt(doc, sel);
+    ctx.drawImage(selectionMask(doc, sel), at.x - px, at.y - py);
     ctx.globalCompositeOperation = 'source-over';
   }
-  const layer = { ...newRasterLayer('Fill', { x: 0, y: 0, width: doc.width, height: doc.height }, { width: w, height: h }), opacity };
+  const layer = { ...newRasterLayer('Fill', { x: px, y: py, width: w, height: h }, { width: w, height: h }), opacity };
   if (!sel && region.every(value => value === 1) && smooth === 0) Object.assign(layer, { pageFill: { color, rev: layer.rev } });
   record(doc);
   setBuffer(layer.id, canvas);

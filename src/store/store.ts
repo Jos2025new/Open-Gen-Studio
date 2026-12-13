@@ -110,9 +110,10 @@ export interface UiState extends PageUiPrefs {
   /** Ephemeral Designer canvas overlays: Before/After develop compare and interactive Live Crop. */
   designerBeforeAfter?: boolean;
   designerCropActive?: boolean;
-  /** Infinite canvas page view toggles: clip rendering to page bounds, hide page outlines, or drag/resize pages on stage. */
+  /** Infinite canvas page view toggles: clip rendering to page bounds, hide page outlines (both saved, see persistUi). */
   clipViewToPages?: boolean;
   hidePages?: boolean;
+  /** Drag/resize pages on stage: a mode like an open transform, so it is not saved (a reload never opens into it). */
   editingPages?: boolean;
   /** Gradient tool (the main color is the brush color). */
   gradient?: { shape: 'linear' | 'radial'; mode: 'two' | 'fade'; color2: string; reverse?: boolean; opacity: number };

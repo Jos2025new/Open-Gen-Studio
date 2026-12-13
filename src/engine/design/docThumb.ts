@@ -6,6 +6,7 @@ import { getRasterSurface } from './raster';
 import { place, type RasterSurface } from './rasterSurface';
 import { withSurfaces } from './thumbSurface';
 import { drawDoc } from './render';
+import { activePageOf, PAGE_1_ID } from './pages';
 
 /* A small picture of a document for the Library's tiles. The same draw as the canvas picker's thumbnail (drawDoc, origin 'thumbnail').
    Cached by document object (only the newest per id, LRU, THUMB_CACHE pictures), never on a list repaint. At most THUMB_JOBS are drawn at once, and the
@@ -65,7 +66,9 @@ export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}):
   const hit = by.get(flag);
   if (hit) { const cur = latest.get(key); if (cur?.doc === doc) { latest.delete(key); latest.set(key, cur); } return hit; }
   const p = limited(async () => {
-    const { w, h } = thumbSize(doc), k = w / Math.max(doc.width, 1);
+    // The active page (page 1 with its offset when none is chosen): a moved or added page is never an empty tile.
+    const page = activePageOf(doc), legacy = page.id === PAGE_1_ID && page.x === 0 && page.y === 0;
+    const { w, h } = thumbSize(page), k = w / Math.max(page.width, 1);
     const have = new Map<string, RasterSurface>();
     for (const l of doc.layers) {
       // A masked vector layer is drawn through its mask's pixels (vectorMask.ts), which are read the same way.
@@ -79,14 +82,21 @@ export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}):
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.scale(k, k);
-    withSurfaces((id) => have.get(id), () => drawDoc(ctx, doc, { origin: 'thumbnail' }));
+    if (legacy) withSurfaces((id) => have.get(id), () => drawDoc(ctx, doc, { origin: 'thumbnail' }));
+    else {
+      ctx.translate(-page.x, -page.y);
+      const box = { x: page.x, y: page.y, w: page.width, h: page.height };
+      ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+      if (page.background) { ctx.fillStyle = page.background; ctx.fillRect(box.x, box.y, box.w, box.h); }
+      withSurfaces((id) => have.get(id), () => drawDoc(ctx, doc, { origin: 'thumbnail', unclipped: true, viewport: box }));
+    }
     ctx.restore();
     if (opts.guides && doc.guides) {
       ctx.strokeStyle = '#00a6ff';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      for (const x of doc.guides.x) { const px = Math.round(x * k) + 0.5; ctx.moveTo(px, 0); ctx.lineTo(px, h); }
-      for (const y of doc.guides.y) { const py = Math.round(y * k) + 0.5; ctx.moveTo(0, py); ctx.lineTo(w, py); }
+      for (const x of doc.guides.x) { const px = Math.round((x - page.x) * k) + 0.5; ctx.moveTo(px, 0); ctx.lineTo(px, h); }
+      for (const y of doc.guides.y) { const py = Math.round((y - page.y) * k) + 0.5; ctx.moveTo(0, py); ctx.lineTo(w, py); }
       ctx.stroke();
     }
     return canvas;

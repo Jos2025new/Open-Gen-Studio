@@ -1,5 +1,6 @@
 import type { DesignDoc, Page } from './docType';
 import { unionBox, type Box } from './doc';
+import { sessionLoadHooks } from '../../lib/sessionLoadHooks';
 
 export const PAGE_1_ID = 'page-1';
 export const DEFAULT_PAGE_GAP = 20;
@@ -107,3 +108,29 @@ export function withPages(doc: DesignDoc, pages: Page[], activePageId?: string):
   };
   return out;
 }
+
+const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const MAX_PAGE_PX = 1_000_000;
+/**
+ * A loaded document's pages made safe: extra pages with a NaN/infinite position or a size outside 1..1e6 px are
+ * dropped (page 1 always stays, so there is ≥ 1 page), a non-finite page 1 offset is dropped, and an active page
+ * that no longer exists falls back to page 1. A document with nothing to fix is returned as it is (same object).
+ */
+export function sanitizePages<T extends DesignDoc>(doc: T): T {
+  const okPage = (p: Page | null | undefined): p is Page => !!p && typeof p.id === 'string' && p.id !== PAGE_1_ID && finite(p.x) && finite(p.y)
+    && finite(p.width) && finite(p.height) && p.width >= 1 && p.height >= 1 && p.width <= MAX_PAGE_PX && p.height <= MAX_PAGE_PX;
+  const raw = Array.isArray(doc.pages) ? doc.pages : undefined;
+  const seen = new Set<string>();
+  const pages = raw?.filter((p) => okPage(p) && !seen.has(p.id) && !!seen.add(p.id)).map((p) => (typeof p.name === 'string' ? p : { ...p, name: 'Page' }));
+  const p1 = doc.page1;
+  const page1 = p1 && (p1.x !== undefined && !finite(p1.x) || p1.y !== undefined && !finite(p1.y))
+    ? { ...(typeof p1.name === 'string' ? { name: p1.name } : {}), ...(finite(p1.x) ? { x: p1.x } : {}), ...(finite(p1.y) ? { y: p1.y } : {}) }
+    : p1;
+  const pagesChanged = doc.pages !== undefined && (!raw || pages!.length !== raw.length || pages!.some((p, i) => p !== raw[i]));
+  const ids = new Set([PAGE_1_ID, ...(pages ?? raw ?? []).map((p) => p.id)]);
+  const activeBad = doc.activePageId !== undefined && !ids.has(doc.activePageId);
+  if (!pagesChanged && page1 === p1 && !activeBad) return doc;
+  return { ...doc, page1, pages: pages?.length ? pages : undefined, activePageId: activeBad ? undefined : doc.activePageId };
+}
+
+sessionLoadHooks.sanitizeDoc = sanitizePages;

@@ -1,6 +1,7 @@
 import type { DesignDoc, Page } from '../../engine/types';
 import type { Box } from '../../engine/design/doc';
-import { activePageOf, pagesOf } from '../../engine/design/pages';
+import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
+import { layerBox } from '../../engine/design/render';
 import { checkerTile } from './stageSprites';
 import { accentA, tok } from './stageTheme';
 
@@ -24,6 +25,29 @@ export function viewportWorldBox(
     w: (size.w + pad * 2) / z,
     h: (size.h + pad * 2) / z,
   };
+}
+
+/*
+ * Which stage path a document takes. A legacy document (one page at (0,0), nothing outside it, no fade mask) keeps
+ * the retained page clipped to the page, as it always looked. Anything else (more pages, a moved page 1, content off
+ * the page) takes the infinite path; «Clip view to pages» only adds a clip to the page rectangles on top of it, so
+ * pages 2+ and a moved page 1 still show (the retained path clips to 0,0,W×H). Kept per layer list, not per frame.
+ */
+const infiniteMemo = new WeakMap<DesignDoc['layers'], { w: number; h: number; off: boolean }>();
+function contentOffPage(doc: DesignDoc): boolean {
+  const hit = infiniteMemo.get(doc.layers);
+  if (hit && hit.w === doc.width && hit.h === doc.height) return hit.off;
+  const off = doc.layers.some((l) => {
+    if (l.fadeMask) return true;
+    if (!l.visible || l.type === 'fx') return false;
+    const b = layerBox(l);
+    return b ? b.x < 0 || b.y < 0 || b.x + b.w > doc.width || b.y + b.h > doc.height : false;
+  });
+  infiniteMemo.set(doc.layers, { w: doc.width, h: doc.height, off });
+  return off;
+}
+export function stageNeedsInfinite(doc: DesignDoc): boolean {
+  return hasMultiplePages(doc) || Boolean(doc.page1?.x || doc.page1?.y) || contentOffPage(doc);
 }
 
 /** Clip the canvas context to the union of all page rectangles (when "Clip view to pages" is on). */
