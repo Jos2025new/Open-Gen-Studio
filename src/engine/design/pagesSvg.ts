@@ -1,6 +1,7 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, Page } from '../types';
 import { PAGE_1_ID, pagesOf } from './pages';
+import { mapBox, type Mat } from './matrix';
 
 /** Emit `<sodipodi:namedview>` with one `<inkscape:page>` element per page (Inkscape 1.2+ multi-page SVG format). */
 export function pagesNamedViewSvg(doc: Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages'>, esc: (s: string) => string): string {
@@ -35,7 +36,20 @@ function numAttr(tag: string, name: string, fallback = 0): number {
  * 1) Inkscape 1.2+ `<inkscape:page x y width height id inkscape:label/>` inside `<sodipodi:namedview>`.
  * 2) Illustrator artboard metadata/rects (`<rect ... data-artboard="true">` or `id="Artboard_..."`).
  */
-export function parseSvgPages(svgText: string): Page[] {
+export function parseSvgPages(svgText: string, toPage?: Mat): Page[] {
+  const pages = readSvgPages(svgText);
+  if (!toPage) return pages.map((p) => ({ ...p, width: Math.round(p.width), height: Math.round(p.height) }));
+  // Page rects are in user units: the same viewBox→page matrix as the layers (mm units, viewBox origin ≠ 0).
+  return pages.map((p) => {
+    const b = mapBox(toPage, { x: p.x, y: p.y, w: p.width, h: p.height });
+    return { ...p, x: Math.round(b.x * 1000) / 1000, y: Math.round(b.y * 1000) / 1000, width: Math.max(1, Math.round(b.w)), height: Math.max(1, Math.round(b.h)) };
+  });
+}
+
+/** Illustrator artboard rects: a page, not an object (importSvg removes them before walking the shapes). */
+export const ARTBOARD_SELECTOR = 'rect[id^="Artboard"], rect[data-artboard="true"], rect[data-artboard="1"]';
+
+function readSvgPages(svgText: string): Page[] {
   const stripped = svgText.replace(/<!--[\s\S]*?-->/g, '');
   const pages: Page[] = [];
   // 1. Inkscape <inkscape:page .../>
@@ -56,8 +70,8 @@ export function parseSvgPages(svgText: string): Page[] {
       name: label,
       x,
       y,
-      width: Math.round(w),
-      height: Math.round(h),
+      width: w,
+      height: h,
       background: bg || null,
     });
   }
@@ -79,8 +93,8 @@ export function parseSvgPages(svgText: string): Page[] {
       name,
       x,
       y,
-      width: Math.round(w),
-      height: Math.round(h),
+      width: w,
+      height: h,
       background: fill && fill !== 'none' ? fill : null,
     });
   }

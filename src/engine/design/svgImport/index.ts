@@ -4,7 +4,7 @@ import { pinPaintMode } from '../paintMode';
 import { normalizeObjectTree } from '../objectTreeNormalize';
 import { createDoc, newRasterLayer, newVectorLayer } from '../doc';
 import { withPages } from '../pages';
-import { parseSvgPages } from '../pagesSvg';
+import { ARTBOARD_SELECTOR, parseSvgPages } from '../pagesSvg';
 import { sanitizeSvg } from './sanitize';
 import { walkSvg, type Item, type Own, type Place, type RasterItem } from './structure';
 import { defaultRasterizer, type Rasterizer } from './rasterize';
@@ -73,6 +73,9 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
   // Bound what <use> can produce before walking: counted in produced elements (memoized per referenced element), so
   // a big group referenced many times cannot blow up even when nothing is rasterized (D69).
   if (unsafeUseExpansion(clean.root, MAX_USE_ELEMENTS, 0)) return { error: 'SVG use expansion limit reached; import stopped.' };
+  // Illustrator's artboard rects are pages, not objects as well (pagesSvg.ts).
+  const svgPagesRaw = parseSvgPages(text);
+  if (svgPagesRaw.length && !/<inkscape:page\b/i.test(text)) clean.root.querySelectorAll(ARTBOARD_SELECTOR).forEach((el) => el.remove());
   const walked = walkSvg(clean.root);
   if (walked.items.some((item) => item.kind === 'raster') && (walked.warnings.includes('use expansion limit reached; content skipped') || unsafeUseExpansion(clean.root))) {
     return { error: 'SVG use expansion limit reached; import stopped before rasterizing.' };
@@ -128,7 +131,8 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     if (!folders.has(p)) { const g: LayerGroup = { id: uid('grp'), name: p.name }; groups.push(g); folders.set(p, g.id); }
     layers[i] = { ...layers[i], groupId: folders.get(p) };
   });
-  const svgPages = parseSvgPages(text);
+  // Pages go through the same viewBox→page matrix (and the size cap) as the layers (structure.ts walkSvg).
+  const svgPages = svgPagesRaw.length ? parseSvgPages(text, walked.toPage) : svgPagesRaw;
   const built: DesignDoc = { ...pinPaintMode({ ...doc, paintMode: undefined, layers }), layers, groups, activeLayerId: layers.length ? layers[layers.length - 1].id : null };
   return { doc: svgPages.length > 0 ? withPages(built, svgPages) : built, buffers, report };
 }

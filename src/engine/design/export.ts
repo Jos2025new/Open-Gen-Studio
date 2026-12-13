@@ -226,7 +226,7 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
   }
   // FX (ADR 0011): the same plan as the canvas. 'below' wraps everything before it, 'layer' wraps its target's content.
   const filtered = (content: string, fx: FxLayer, asLayer: boolean): string => {
-    const id = `fx-${xmlEscape(fx.id)}`, f = noFilters ? { markup: '', skipped: noSvg(fx) } : fxFilter(fx, id, doc.width, doc.height);
+    const id = `fx-${xmlEscape(fx.id)}`, f = noFilters ? { markup: '', skipped: noSvg(fx) } : fxFilter(fx, id, box.w, box.h, box.x, box.y);
     f.skipped.forEach((label) => skipped.add(label));
     const layerAttrs = asLayer ? ` id="${xmlEscape(fx.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(fx.name)}"` : '';
     if (!f.markup) return asLayer ? `<g${layerAttrs}>${content}</g>` : content;
@@ -345,9 +345,10 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="${width}" height="${height}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">`,
     ...(title ? [`<title>${xmlEscape(doc.name)}</title>`] : []),
     ...(multiPage ? [pagesNamedViewSvg(doc, xmlEscape)] : []),
-    // Content outside the page is cut, as in the editor (except multi-page SVG where every page lives in world space).
-    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}${multiPage ? '' : `<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>`}${defs.join('')}</defs>`,
-    multiPage ? `<g>${body.join('')}</g>` : `<g clip-path="url(#page)">${body.join('')}</g>`,
+    // Content outside the page is cut, as in the editor.
+    // Multi-page: each page cuts what is off it, as the pages export does (pagesExport.ts exportSinglePage).
+    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}<clipPath id="page">${multiPage ? pagesOf(doc).map((pg) => `<rect x="${pg.x}" y="${pg.y}" width="${pg.width}" height="${pg.height}"/>`).join('') : `<rect width="${doc.width}" height="${doc.height}"/>`}</clipPath>${defs.join('')}</defs>`,
+    `<g clip-path="url(#page)">${body.join('')}</g>`,
     '</svg>',
   ].join('\n');
 }
