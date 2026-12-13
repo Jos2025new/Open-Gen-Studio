@@ -77,3 +77,17 @@ describe('palettes', () => {
   });
 });
 import { useStore } from '../src/store/store';
+
+describe('a saved palette is not a brand', () => {
+  beforeEach(() => resetStore());
+  it('saving a palette leaves the brand in use alone (no auto-pick, no "Link all" notice, no brand colours on new shapes)', async () => {
+    const { installBrandStarts } = await import('../src/engine/design/tokenBind');
+    const stop = installBrandStarts();
+    try {
+      useStore.setState((st) => ({ composer: { ...st.composer, kitId: null } }));
+      const p = (await savePalette('Mine', ['#abcdef']))!;
+      expect(useStore.getState().library.find((s) => s.id === p.id)?.palette).toBe(true);
+      expect(useStore.getState().composer.kitId ?? null).toBeNull();
+    } finally { stop(); }
+  });
+});

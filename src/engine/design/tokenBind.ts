@@ -260,7 +260,7 @@ export function installBrandStarts(): () => void {
   let last = keyOf();
   return useStore.subscribe((st, prev) => {
     if (st.library === prev.library && st.composer.kitId === prev.composer.kitId) return;
-    const added = st.library.find((s) => isKit(s) && s.kind !== 'moodboard' && s.origin?.by === 'user' && !s.draft && !prev.library.some((p) => p.id === s.id));
+    const added = st.library.find((s) => isKit(s) && s.kind !== 'moodboard' && !s.palette && s.origin?.by === 'user' && !s.draft && !prev.library.some((p) => p.id === s.id));
     if (added && !activeKit(st)) { setComposer({ kitId: added.id }); return; }
     const key = keyOf(st), starts = key !== last ? brandStarts(st) : null;
     last = key;

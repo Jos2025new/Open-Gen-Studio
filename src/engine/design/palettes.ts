@@ -199,8 +199,7 @@ export async function savePalette(name: string, colors: readonly string[]): Prom
   const n = name.trim(), list = colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
   if (!n || !list.length) return null;
   const tokens = Object.fromEntries(list.map((c, i) => [`c${i + 1}`, { type: 'color' as const, value: c }]));
-  const { subject } = await createItem({ name: n, kind: 'design-system', space: 'designer', by: 'user', tokens, draft: false, open: false });
-  useStore.setState((st) => ({ library: st.library.map((x) => (x.id === subject.id ? { ...x, palette: true } : x)) }));
+  const { subject } = await createItem({ name: n, kind: 'design-system', space: 'designer', by: 'user', tokens, draft: false, open: false, palette: true });
   setActivePalette(subject.id);
   return { id: subject.id, name: n, colors: list };
 }

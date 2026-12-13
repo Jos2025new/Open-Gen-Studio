@@ -117,7 +117,7 @@ async function commitVersion(
 
 export async function createItem(opts: {
   name: string; kind: KitKind; space: LibrarySpace; by: KitActor; sessionId?: string;
-  description?: string; from?: string[]; graph?: Graph; kits?: string[]; tokens?: KitTokens; draft?: boolean; open?: boolean;
+  description?: string; from?: string[]; graph?: Graph; kits?: string[]; tokens?: KitTokens; draft?: boolean; open?: boolean; palette?: boolean;
 }): Promise<{ subject: Subject; doc?: DesignDoc }> {
   const name = opts.name.trim();
   if (!name) throw new Error('Item name is required.');
@@ -127,7 +127,7 @@ export async function createItem(opts: {
   const checkAssetIds = validateContent(opts.kind, id, { graph, kits, tokens, checkAssets: true, newKitIds: kits });
   const draft = opts.draft ?? (opts.space === 'studio' && Boolean(session)), at = Date.now();
   const origin = { space: opts.space, by: opts.by, at, ...(session ? { sessionId: session.id, sessionTitle: session.title } : {}), ...(opts.from?.length ? { from: [...opts.from] } : {}) };
-  const base: Subject = { id, name, kind: opts.kind, refAssetIds: [], ...optionalFields({ description, graph, kits, tokens }), draft, origin };
+  const base: Subject = { id, name, kind: opts.kind, refAssetIds: [], ...optionalFields({ description, graph, kits, tokens }), ...(opts.palette ? { palette: true } : {}), draft, origin };
   return withCleanup(async (written) => {
     try {
       const subject = draft
