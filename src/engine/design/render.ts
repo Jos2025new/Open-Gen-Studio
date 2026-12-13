@@ -225,7 +225,8 @@ function drawGrouped(ctx: CanvasRenderingContext2D, l: VectorLayer, paint: (c: C
 /** Draw the document in doc coordinates (caller sets the transform). */
 export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number; unclipped?: boolean; viewport?: Box } = {}): void {
   if (opts.unclipped) {
-    drawDocInfinite(ctx, doc, { drawLayer, layerBox }, { hideLayerId: opts.hideLayerId, viewport: opts.viewport });
+    const tiles = !!(ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas');
+    drawDocInfinite(ctx, doc, { drawLayer, layerBox }, { hideLayerId: opts.hideLayerId, viewport: opts.viewport, tiles });
     return;
   }
   ctx.save();

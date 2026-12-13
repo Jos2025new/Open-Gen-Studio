@@ -6,6 +6,7 @@ import { fxPlan } from '../fx/plan';
 import type { Box } from './doc';
 import { layerPaintMargin, padBox } from './retainedPage';
 import { drawLayerWithFadeMask } from './gradientMask';
+import { drawTiled } from './infiniteTiles';
 
 const FX_MAX_PX = 16_000_000;
 
@@ -32,7 +33,7 @@ export function drawDocInfinite(
     drawLayer: (c: CanvasRenderingContext2D, l: Layer, own?: boolean) => void;
     layerBox: (l: Layer) => Box | null;
   },
-  opts: { hideLayerId?: string; viewport?: Box } = {},
+  opts: { hideLayerId?: string; viewport?: Box; tiles?: boolean } = {},
 ): void {
   const steps = fxPlan(doc.layers, opts.hideLayerId);
   const vp = opts.viewport;
@@ -51,6 +52,9 @@ export function drawDocInfinite(
   };
 
   if (steps.every((s) => s.t === 'draw')) {
+    // Editor stage: retained tiles (pan and pointer moves reuse them); exports and previews draw directly.
+    const shown = steps.flatMap((s) => (s.t === 'draw' && visibleInVp(s.layer) ? [s.layer] : []));
+    if (opts.tiles && vp && drawTiled(ctx, doc.id, shown, paintOne, (l) => padBox(deps.layerBox(l), layerPaintMargin(l)), vp, opts.hideLayerId)) return;
     for (const s of steps) {
       if (visibleInVp(s.layer)) paintOne(ctx, s.layer);
     }
