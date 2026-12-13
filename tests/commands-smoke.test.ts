@@ -29,7 +29,7 @@ const skipped: Record<string, string> = {
   'designer.layer.place_above': 'Decodes image pixels.',
 };
 
-type Schema = { type?: string; const?: unknown; enum?: unknown[]; anyOf?: Schema[]; oneOf?: Schema[]; properties?: Record<string, Schema>; required?: string[]; items?: Schema; minItems?: number; minLength?: number; minimum?: number; exclusiveMinimum?: number; $ref?: string; $defs?: Record<string, Schema> };
+type Schema = { type?: string; const?: unknown; enum?: unknown[]; anyOf?: Schema[]; oneOf?: Schema[]; properties?: Record<string, Schema>; required?: string[]; items?: Schema; minItems?: number; minLength?: number; examples?: unknown[]; minimum?: number; exclusiveMinimum?: number; $ref?: string; $defs?: Record<string, Schema> };
 type Fixture = ReturnType<typeof fixture>;
 function fixture() {
   const session = createSession('Smoke');
@@ -45,6 +45,7 @@ function fixture() {
 function value(schema: Schema, ids: Fixture, key = '', root = schema): unknown {
   if (schema.$ref) return value(root.$defs![schema.$ref.split('/').at(-1)!], ids, key, root);
   if (schema.const !== undefined) return schema.const;
+  if (schema.examples?.length) return schema.examples[0];
   if (schema.enum) return schema.enum[0];
   if (schema.anyOf || schema.oneOf) return value((schema.anyOf ?? schema.oneOf)![0], ids, key, root);
   if (schema.type === 'object') return Object.fromEntries((schema.required ?? []).map((k) => [k, value(schema.properties![k], ids, k, root)]));

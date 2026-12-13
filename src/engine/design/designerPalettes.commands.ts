@@ -14,7 +14,7 @@ import { applyPaletteToAsset, extractFromAsset } from './palettesAsset';
  * functions as the Colour popover and the Document menu (palettes.ts, palettesAsset.ts). Auto-discovered by commands/index.ts.
  */
 
-const hex = z.string().refine((v) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v), 'Expected a hex color (#RGB or #RRGGBB).');
+const hex = z.string().regex(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, 'Expected a hex color (#RGB or #RRGGBB).').meta({ examples: ['#1e88e5'] });
 const colors = z.array(hex).min(1).max(32);
 const paletteId = z.string().min(1).max(80);
 const count = z.number().int().min(2).max(32).optional();

@@ -44,22 +44,22 @@ describe('shape tools as commands', () => {
   });
 
   it('build: merges the regions under the points, or deletes them', async () => {
-    expect((await call('designer.shape.build', { shapes: ['a', 'b'], points: [[500, 500]], mode: 'merge' })).ok).toBe(false);
-    const r = await call('designer.shape.build', { shapes: ['a', 'b'], points: [[75, 50], [10, 50]], mode: 'merge', color: 'bottom' });
+    expect((await call('designer.shape.build', { shapes: ['a', 'b'], points: [{ x: 500, y: 500 }], mode: 'merge' })).ok).toBe(false);
+    const r = await call('designer.shape.build', { shapes: ['a', 'b'], points: [{ x: 75, y: 50 }, { x: 10, y: 50 }], mode: 'merge', color: 'bottom' });
     expect(r.ok).toBe(true);
     expect(undos()).toBe(1);
     setup([rect('a', 0, 0, 100, 100, '#ff0000'), rect('b', 50, 0, 100, 100, '#0000ff')]);
-    expect((await call('designer.shape.build', { shapes: ['a', 'b'], points: [[75, 50]], mode: 'delete' })).ok).toBe(true);
+    expect((await call('designer.shape.build', { shapes: ['a', 'b'], points: [{ x: 75, y: 50 }], mode: 'delete' })).ok).toBe(true);
     expect(shapes().map((s) => s.id)).toEqual(expect.arrayContaining(['a', 'b']));
   });
 
   it('knife: cuts the named shapes (or the active layer) along a polyline, one undo step', async () => {
-    expect(avail('designer.knife.cut_shapes', { line: [[0, 0], [1, 1]], shapes: ['nope'] })).toContain('nope');
-    const r = await call('designer.knife.cut_shapes', { line: [[25, -10], [25, 110]], shapes: ['a'] });
+    expect(avail('designer.knife.cut_shapes', { line: [{ x: 0, y: 0 }, { x: 1, y: 1 }], shapes: ['nope'] })).toContain('nope');
+    const r = await call('designer.knife.cut_shapes', { line: [{ x: 25, y: -10 }, { x: 25, y: 110 }], shapes: ['a'] });
     expect(r).toMatchObject({ ok: true, results: [{ cut: 1 }] });
     expect(shapes()).toHaveLength(3);
     expect(undos()).toBe(1);
-    expect((await call('designer.knife.cut_shapes', { line: [[900, 0], [900, 5]] })).ok).toBe(false);
+    expect((await call('designer.knife.cut_shapes', { line: [{ x: 900, y: 0 }, { x: 900, y: 5 }] })).ok).toBe(false);
   });
 
   it('knife: cuts the document into two new ones and leaves the original', async () => {

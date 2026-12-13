@@ -16,7 +16,8 @@ import type { Availability, CommandContext } from '../commands/types';
  */
 
 const shapeId = z.string().min(1).max(80);
-const point = z.tuple([z.number().finite(), z.number().finite()]);
+const point = z.object({ x: z.number().finite(), y: z.number().finite() }).strict();
+const xy = (ps: readonly { x: number; y: number }[]): [number, number][] => ps.map((p) => [p.x, p.y]);
 const ids = z.array(shapeId).min(2).max(500);
 
 /** The picks for shape ids of vector layers; the first id that is not there comes back as `missing`. */
@@ -60,7 +61,7 @@ export const commands = [
   docCommand({
     id: 'designer.shape.build',
     title: 'Shape Builder',
-    description: 'Shape Builder on the given shapes (any vector layers): the overlapping regions are the faces. "merge" joins the regions under the given page points [x, y] into one new shape (colored by `color`: top or bottom shape under the first point, or current fill); "delete" removes them. Untouched parts of each shape stay. Returns {faces} (regions touched) and {picked}.',
+    description: 'Shape Builder on the given shapes (any vector layers): the overlapping regions are the faces. "merge" joins the regions under the given page points {x, y} into one new shape (colored by `color`: top or bottom shape under the first point, or current fill); "delete" removes them. Untouched parts of each shape stay. Returns {faces} (regions touched) and {picked}.',
     args: z.object({
       shapes: ids,
       points: z.array(point).min(1).max(100),
@@ -74,7 +75,7 @@ export const commands = [
       if (!set || set.shapes.length < 2) throw new Error('Name two or more shapes in unlocked, visible vector layers.');
       const model = builderModel(set.shapes);
       if (!model.faces) throw new Error('These shapes are too complex for the Shape Builder.');
-      const touched = [...new Set(args.points.map((p) => faceAt(model, p)).filter((i) => i >= 0))];
+      const touched = [...new Set(xy(args.points).map((p) => faceAt(model, p)).filter((i) => i >= 0))];
       if (!touched.length) throw new Error('None of the points is inside a region of the shapes.');
       if (!applyBuilder(on.session, on.doc, set.ids, touched, args.mode, touched[0], args.color ?? 'top')) throw new Error('Nothing changed: merging a whole single shape, or nothing under the points.');
       return { faces: touched.length, picked: objectPicks(on.doc).flatMap((p) => p.ids) };
@@ -83,7 +84,7 @@ export const commands = [
   docCommand({
     id: 'designer.knife.cut_shapes',
     title: 'Knife: cut shapes',
-    description: 'Cuts vector shapes along a polyline of page points [x, y] (at least 2). Cuts the given `shapes`, or every shape of the active vector layer when none are named. The pieces end up picked. Returns {cut} (shapes cut) and {picked}.',
+    description: 'Cuts vector shapes along a polyline of page points {x, y} (at least 2). Cuts the given `shapes`, or every shape of the active vector layer when none are named. The pieces end up picked. Returns {cut} (shapes cut) and {picked}.',
     args: z.object({ line: z.array(point).min(2).max(200), shapes: z.array(shapeId).min(1).max(500).optional() }).strict(),
     effect: 'write',
     available: shapesAvailable,
@@ -91,7 +92,7 @@ export const commands = [
       const doc = docOf(on), { picks, missing } = args.shapes ? picksOf(doc, args.shapes) : { picks: [], missing: undefined };
       if (missing) throw new Error(`No shape "${missing}" in a vector layer of this document.`);
       setObjectPicks(on.doc, picks);
-      const cut = knifeCut(on.session, on.doc, args.line);
+      const cut = knifeCut(on.session, on.doc, xy(args.line));
       if (!cut) throw new Error('The line does not cross any shape that can be cut.');
       return { cut, picked: objectPicks(on.doc).flatMap((p) => p.ids) };
     },

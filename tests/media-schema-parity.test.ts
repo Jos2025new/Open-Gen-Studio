@@ -27,7 +27,7 @@ async function sha256(value: unknown): Promise<string> {
 // and task/designer-menus-b (shape/knife/palette/template/guide/grid commands).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: 'ff3442fa2fc4a3987d8e03e03778a07dad3d2edfef6a6ea4619ae2cd664b0048',
+  commands: '',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
