@@ -15,13 +15,12 @@ export const templatesOf = (library: readonly Subject[]): Subject[] => library.f
 export async function saveDocAsTemplate(sessionId: string, docId: string, name: string): Promise<Subject> {
   const before = getDoc(sessionId, docId);
   if (!before) throw new Error('No document to save.');
-  const saved = await saveAsNew({ sessionId, docId, name, kind: 'moodboard', space: 'designer', by: 'user', label: 'Template' });
-  useStore.setState((st) => ({ library: st.library.map((s) => (s.id === saved.id ? { ...s, template: true } : s)) }));
+  const saved = await saveAsNew({ sessionId, docId, name, kind: 'moodboard', space: 'designer', by: 'user', label: 'Template', template: true });
   setDoc(sessionId, docId, (d) => {
     const { library: _l, ...rest } = d;
     return { ...rest, name: before.name, ...(before.library ? { library: before.library } : {}) };
   });
-  return { ...saved, template: true };
+  return saved;
 }
 
 /** A new document copied from the template; the template entry is not linked or changed. */

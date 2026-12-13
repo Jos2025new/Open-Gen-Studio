@@ -32,8 +32,7 @@ export async function saveGuideSet(sessionId: string, source: Pick<DesignDoc, 'g
     const description = describe(tmp.guides!), same = guideSetsOf().find((s) => s.name === n);
     if (same) await saveItem({ subjectId: same.id, mode: 'overwrite', space: 'designer', by: 'user', sessionId, docId: tmp.id, description, label: 'Guide template' });
     else {
-      const saved = await saveAsNew({ sessionId, docId: tmp.id, name: n, kind: 'moodboard', space: 'designer', by: 'user', description, label: 'Guide template' });
-      useStore.setState((st) => ({ library: st.library.map((s) => (s.id === saved.id ? { ...s, template: 'guides' as const } : s)) }));
+      await saveAsNew({ sessionId, docId: tmp.id, name: n, kind: 'moodboard', space: 'designer', by: 'user', description, label: 'Guide template', template: 'guides' });
     }
   } finally {
     deleteDoc(sessionId, tmp.id);
