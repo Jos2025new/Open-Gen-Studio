@@ -55,9 +55,13 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
   const locked = hit.some((x) => x.layer.locked);
   const [moreImages, setMoreImages] = useState(false);
   const images = newestImages(assets, moreImages ? Infinity : CHANGE_LIST, sessionId), recent = images.list;
-  const layer = doc.layers.find((l) => l.id === (onlyPick(picks) ?? picks[0])?.layerId);
+  // Lock / Hide layer act on every layer of the picked objects.
+  const layers = doc.layers.filter((l) => picks.some((p) => p.layerId === l.id));
+  const allLocked = layers.length > 0 && layers.every((l) => l.locked), allHidden = layers.length > 0 && layers.every((l) => !l.visible);
+  const layerWord = layers.length === 1 ? `layer "${layers[0].name}"` : `${layers.length} layers`;
+  const looks = looksOfPicks(doc, picks);
   const selectSame = () => {
-    const refs = looksOfPicks(doc, picks), found = findShapesByLook(doc, refs.length ? refs : { cap: 'any', join: 'any' });
+    const found = findShapesByLook(doc, looks);
     if (!found.length) return void toast('No shapes with that stroke cap and join.', 'info', 3000);
     setLayerPicks(doc.id, []);
     setObjectPicks(doc.id, refsToPicks(found));
@@ -104,12 +108,12 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
       <MenuSub icon={AlignStartVertical} label="Align" left={subLeft} disabled={locked}>
         {ALIGN.map((a) => <MenuItem key={a.to} icon={a.icon} label={`${a.label} to ${many ? 'selection' : 'page'}`} onClick={() => run(() => alignPicks(sessionId, doc.id, doc, picks, a.to, many ? 'selection' : 'page'))} />)}
       </MenuSub>
-      <MenuItem icon={MousePointerClick} label="Select same stroke cap and join" disabled={!shapes.length} onClick={() => run(selectSame)} />
+      <MenuItem icon={MousePointerClick} label="Select same stroke cap and join" disabled={!looks.length} tip={looks.length ? undefined : 'The picked shapes have no stroke'} onClick={() => run(selectSame)} />
       {sep}
       <MenuItem icon={Lock} label="Lock object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { locked: true }); setObjectPicks(doc.id, null); })} />
       <MenuItem icon={EyeOff} label="Hide object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { hidden: true }); setObjectPicks(doc.id, null); })} />
-      {layer && <MenuItem icon={layer.locked ? Unlock : Lock} label={layer.locked ? 'Unlock layer' : 'Lock layer'} onClick={() => run(() => patchLayer(sessionId, doc.id, layer.id, { locked: !layer.locked }))} />}
-      {layer && <MenuItem icon={layer.visible ? EyeOff : Eye} label={layer.visible ? 'Hide layer' : 'Show layer'} onClick={() => run(() => patchLayer(sessionId, doc.id, layer.id, { visible: !layer.visible }))} />}
+      {layers.length > 0 && <MenuItem icon={allLocked ? Unlock : Lock} label={`${allLocked ? 'Unlock' : 'Lock'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { locked: !allLocked }); })} />}
+      {layers.length > 0 && <MenuItem icon={allHidden ? Eye : EyeOff} label={`${allHidden ? 'Show' : 'Hide'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { visible: allHidden }); })} />}
     </>
   );
 }

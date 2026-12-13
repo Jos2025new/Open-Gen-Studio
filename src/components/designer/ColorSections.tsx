@@ -33,8 +33,8 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 const Swatches = ({ colors, name, onPick }: { colors: readonly string[]; name: string; onPick: (hex: string) => void }) => (
-  <div className="swatch-grid">{colors.map((c) => (
-    <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={`${name} ${c}`} data-tip={c} onClick={() => onPick(c)} />
+  <div className="swatch-grid">{colors.map((c, i) => (
+    <button key={i} type="button" className="swatch" style={{ background: c }} aria-label={`${name} ${c}`} data-tip={c} onClick={() => onPick(c)} />
   ))}</div>
 );
 

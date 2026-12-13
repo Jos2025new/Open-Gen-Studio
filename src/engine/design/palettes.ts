@@ -203,7 +203,8 @@ export const userPalettes = (library: readonly Subject[] = useStore.getState().l
 export const allPalettes = (library?: readonly Subject[]): Palette[] => [...BUILTIN_PALETTES, ...userPalettes(library)];
 export const findPalette = (id: string | undefined, library?: readonly Subject[]): Palette | undefined => (id ? allPalettes(library).find((p) => p.id === id) : undefined);
 
-const cleanColors = (colors: readonly string[]): string[] => colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
+/** Valid colors as lowercase #rrggbb, each once, in their order. */
+const cleanColors = (colors: readonly string[]): string[] => [...new Set(colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex))];
 const colorTokens = (list: readonly string[]) => Object.fromEntries(list.map((c, i) => [`c${i + 1}`, { type: 'color' as const, value: c }]));
 
 /** Save a palette to the Library (design-system entry, colors as tokens). Nothing else changes. */

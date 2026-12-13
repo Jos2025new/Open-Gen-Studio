@@ -4,13 +4,13 @@ import type { Availability, CommandContext } from '../commands/types';
 import { useStore } from '../../store/store';
 import { docCommand, docOf, hasTarget } from './commandKit';
 import {
-  allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, removePalette, savePalette,
+  allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, paletteToGpl, removePalette, savePalette, updatePalette, userPalettes,
 } from './palettes';
 import { objectPicks } from './objectSelection';
 import { applyPaletteToAsset, extractFromAsset } from './palettesAsset';
 
 /*
- * The Designer's colour palettes as commands (ADR 0030 parity): list, save, remove, extract colours from a
+ * The Designer's colour palettes as commands (ADR 0030 parity): list, save, update (edit / rename), export, remove, extract colours from a
  * document, a layer or a Library image, and apply a palette to a document, a layer, the picked objects, or a COPY of a Library image. Same engine
  * functions as the Colour popover and the Document menu (palettes.ts, palettesAsset.ts). Auto-discovered by commands/index.ts.
  */
@@ -62,6 +62,36 @@ export const commands = [
       const p = await savePalette(args.name, args.colors);
       if (!p) throw new Error('The palette needs a name and at least one valid colour.');
       return { id: p.id };
+    },
+  }),
+  defineCommand({
+    id: 'designer.palette.update',
+    title: 'Edit palette',
+    description: 'Overwrites a SAVED palette (a new Library version): its name and/or its colours, in order (duplicates dropped). What the Color panel\'s Edit and Rename do. Returns {id, name, colors}.',
+    args: z.object({ palette_id: paletteId, name: z.string().trim().min(1).max(60).optional(), colors: colors.optional() }).strict(),
+    effect: 'write',
+    needs: [],
+    available: (_ctx, args) => (!args?.palette_id || userPalettes().some((p) => p.id === args.palette_id) ? true : BUILTIN_PALETTES.some((p) => p.id === args.palette_id) ? 'Built-in palettes cannot be edited.' : `No palette "${args.palette_id}".`),
+    run: async (_ctx, args) => {
+      const cur = userPalettes().find((p) => p.id === args.palette_id);
+      if (!cur) throw new Error(BUILTIN_PALETTES.some((p) => p.id === args.palette_id) ? 'Built-in palettes cannot be edited.' : `No palette "${args.palette_id}".`);
+      const p = await updatePalette(cur.id, args.name ?? cur.name, args.colors ?? cur.colors);
+      if (!p) throw new Error('The palette needs a name and at least one valid colour.');
+      return p;
+    },
+  }),
+  defineCommand({
+    id: 'designer.palette.export',
+    title: 'Export palette',
+    description: 'A palette (built-in or saved) as the text of a GIMP/Inkscape/Krita .gpl file, as the Color panel\'s Export downloads it. Returns {filename, gpl}.',
+    args: z.object({ palette_id: paletteId }).strict(),
+    effect: 'read',
+    needs: [],
+    available: (_ctx, args) => (!args?.palette_id || allPalettes().some((p) => p.id === args.palette_id) ? true : `No palette "${args.palette_id}".`),
+    run: (_ctx, args) => {
+      const p = allPalettes().find((x) => x.id === args.palette_id);
+      if (!p) throw new Error(`No palette "${args.palette_id}".`);
+      return { filename: `${p.name.replace(/[^\w.-]+/g, '_') || 'palette'}.gpl`, gpl: paletteToGpl(p) };
     },
   }),
   defineCommand({

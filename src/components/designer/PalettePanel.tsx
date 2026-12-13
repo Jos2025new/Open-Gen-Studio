@@ -35,9 +35,9 @@ export function PaletteDraft({ colors, initialName, editId, current, onPick, onS
   const Eye = eyeDropper();
   return <>
     <div className="swatch-grid">{list.map((c, i) => (
-      <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={c} data-tip={`${c} · drag to reorder, right-click to remove`} draggable
+      <button key={i} type="button" className="swatch" style={{ background: c }} aria-label={c} data-tip={`${c} · drag to reorder, right-click to remove`} draggable
         onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) setList(moveColor(list, drag, i)); setDrag(null); }}
-        onClick={onPick ? () => onPick(c) : undefined} onContextMenu={(e) => { e.preventDefault(); setList(list.filter((x) => x !== c)); }} />
+        onClick={onPick ? () => onPick(c) : undefined} onContextMenu={(e) => { e.preventDefault(); setList(list.filter((_, j) => j !== i)); }} />
     ))}</div>
     <div className="confirm-pop-actions">
       <Button size="sm" variant="ghost" icon={Plus} disabled={!current} onClick={() => add(current)}>Add current color</Button>
@@ -63,32 +63,34 @@ function ApplyWith({ label, disabled, title, onApply }: { label: string; disable
 
 export const exportPalette = (p: Palette) => downloadBlob(new Blob([paletteToGpl(p)], { type: 'text/plain' }), `${p.name.replace(/[^\w.-]+/g, '_') || 'palette'}.gpl`);
 
+/** The «…» menu of a palette: its own state, so it starts at the menu every time it opens (the popover unmounts it on close). */
+function PaletteMenuBody({ p, saved, sessionId, doc, close, onEdit, onApplied }: { p: Palette; saved: boolean; sessionId: string; doc: DesignDoc; close: () => void; onEdit: () => void; onApplied: (n: number) => void }) {
+  const [mode, setMode] = useState<'menu' | 'delete' | 'rename'>('menu'), [name, setName] = useState(p.name);
+  const picks = objectPicks(doc.id), layerId = doc.activeLayerId;
+  if (mode === 'delete') return <MenuConfirm text={`Remove palette "${p.name}" from the Library?`} action="Remove" onCancel={() => setMode('menu')} onConfirm={() => { close(); void removePalette(p.id).catch((err) => toast((err as Error).message, 'error')); }} />;
+  if (mode === 'rename') return <form className="subject-new" onSubmit={(e) => { e.preventDefault(); close(); void updatePalette(p.id, name, p.colors).catch((err) => toast((err as Error).message, 'error')); }}>
+    <input aria-label="Palette name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+    <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Rename</Button>
+  </form>;
+  return <>
+    <MenuItem label="Apply to document" onClick={() => { close(); onApplied(applyPaletteToDocument(sessionId, doc.id, p.colors)); }} />
+    <MenuItem label="Apply to layer" disabled={!layerId} onClick={() => { close(); onApplied(applyPaletteToDocument(sessionId, doc.id, p.colors, [layerId!])); }} />
+    <MenuItem label="Apply to selection" disabled={!picks.length} tip={picks.length ? undefined : 'Pick shapes with the Edit tool'} onClick={() => { close(); onApplied(applyPaletteToDocument(sessionId, doc.id, p.colors, undefined, picks)); }} />
+    {saved && <MenuItem label="Edit" onClick={() => { close(); onEdit(); }} />}
+    {saved && <MenuItem label="Rename" onClick={() => setMode('rename')} />}
+    <MenuItem label="Export" detail=".gpl" onClick={() => { close(); exportPalette(p); }} />
+    {saved && <MenuItem label="Delete" danger onClick={() => setMode('delete')} />}
+  </>;
+}
+
 /** One palette in the Color panel: its swatches and its «…» menu (apply, edit, rename, delete, export). */
 function PaletteRow({ p, sessionId, doc, onPick, onEdit, onApplied }: { p: Palette; sessionId: string; doc: DesignDoc; onPick: (hex: string) => void; onEdit: () => void; onApplied: (n: number) => void }) {
   const saved = !BUILTIN_PALETTES.some((b) => b.id === p.id);
-  const [mode, setMode] = useState<'menu' | 'delete' | 'rename'>('menu'), [name, setName] = useState(p.name);
-  const layerId = doc.activeLayerId;
   return <div className="palette-row" aria-label={`Palette ${p.name}`}>
     <span className="field-label">{p.name}
-      <CardMenu label={`${p.name} options`}>{(close) => {
-        const picks = objectPicks(doc.id);
-        if (mode === 'delete') return <MenuConfirm text={`Remove palette "${p.name}" from the Library?`} action="Remove" onCancel={() => setMode('menu')} onConfirm={() => { setMode('menu'); close(); void removePalette(p.id).catch((err) => toast((err as Error).message, 'error')); }} />;
-        if (mode === 'rename') return <form className="subject-new" onSubmit={(e) => { e.preventDefault(); setMode('menu'); close(); void updatePalette(p.id, name, p.colors).catch((err) => toast((err as Error).message, 'error')); }}>
-          <input aria-label="Palette name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-          <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Rename</Button>
-        </form>;
-        return <>
-          <MenuItem label="Apply to document" onClick={() => { close(); onApplied(applyPaletteToDocument(sessionId, doc.id, p.colors)); }} />
-          <MenuItem label="Apply to layer" disabled={!layerId} onClick={() => { close(); onApplied(applyPaletteToDocument(sessionId, doc.id, p.colors, [layerId!])); }} />
-          <MenuItem label="Apply to selection" disabled={!picks.length} tip={picks.length ? undefined : 'Pick shapes with the Edit tool'} onClick={() => { close(); onApplied(applyPaletteToDocument(sessionId, doc.id, p.colors, undefined, picks)); }} />
-          {saved && <MenuItem label="Edit" onClick={() => { close(); onEdit(); }} />}
-          {saved && <MenuItem label="Rename" onClick={() => setMode('rename')} />}
-          <MenuItem label="Export" detail=".gpl" onClick={() => { close(); exportPalette(p); }} />
-          {saved && <MenuItem label="Delete" danger onClick={() => setMode('delete')} />}
-        </>;
-      }}</CardMenu>
+      <CardMenu label={`${p.name} options`}>{(close) => <PaletteMenuBody p={p} saved={saved} sessionId={sessionId} doc={doc} close={close} onEdit={onEdit} onApplied={onApplied} />}</CardMenu>
     </span>
-    <div className="swatch-grid">{p.colors.map((c) => <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={`${p.name} ${c}`} data-tip={c} onClick={() => onPick(c)} />)}</div>
+    <div className="swatch-grid">{p.colors.map((c, i) => <button key={i} type="button" className="swatch" style={{ background: c }} aria-label={`${p.name} ${c}`} data-tip={c} onClick={() => onPick(c)} />)}</div>
   </div>;
 }
 

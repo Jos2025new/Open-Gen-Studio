@@ -84,6 +84,12 @@ describe('palettes as commands', () => {
     const after = (await call('designer.palette.list', {}, {})).results[0] as { palettes: { id: string }[]; active?: string };
     expect(after.palettes.some((p) => p.id === saved.id)).toBe(true);
     expect(after.active).toBeUndefined();
+    const upd = (await call('designer.palette.update', { palette_id: saved.id, name: 'Trio', colors: ['#003366', '#ff8800', '#003366', '#ffffff'] }, {})).results[0] as { name: string; colors: string[] };
+    expect(upd).toMatchObject({ name: 'Trio', colors: ['#003366', '#ff8800', '#ffffff'] });   // reordered, duplicate dropped
+    expect(avail('designer.palette.update', { palette_id: 'builtin:basic' }, {})).toBe('Built-in palettes cannot be edited.');
+    const gpl = (await call('designer.palette.export', { palette_id: saved.id }, {})).results[0] as { filename: string; gpl: string };
+    expect(gpl.filename).toBe('Trio.gpl');
+    expect(gpl.gpl).toContain('Name: Trio');
     expect((await call('designer.palette.remove', { palette_id: saved.id }, {})).ok).toBe(true);
     expect(((await call('designer.palette.list', {}, {})).results[0] as { palettes: { id: string }[] }).palettes.some((p) => p.id === saved.id)).toBe(false);
   });
