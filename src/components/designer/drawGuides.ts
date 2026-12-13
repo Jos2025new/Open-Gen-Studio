@@ -1,12 +1,14 @@
 import { DEFAULT_GRID, MIN_GRID_PX } from '../../engine/design/snap';
 import type { DesignDoc } from '../../engine/types';
 import type { GuideAxis } from '../../engine/design/guides';
+import { DEFAULT_GUIDE_COLOR, DEFAULT_LAYOUT_GRID_COLOR, layoutGridBands } from '../../engine/design/layoutGrid';
+import { pagesOf } from '../../engine/design/pages';
 
 /** Ruler guides across the whole view; the one being dragged is skipped and shown dashed at its preview position. */
 export function drawGuides(ctx: CanvasRenderingContext2D, guides: DesignDoc['guides'], preview: { axis: GuideAxis; index?: number; at: number } | null | undefined, sx: (v: number) => number, sy: (v: number) => number, size: { w: number; h: number }, pad = 0): void {
   ctx.save();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = '#2fb8ff';
+  ctx.strokeStyle = guides?.color || DEFAULT_GUIDE_COLOR;
   const line = (axis: GuideAxis, at: number) => {
     ctx.beginPath();
     if (axis === 'x') { const x = Math.round(sx(at)) + 0.5; ctx.moveTo(x, -pad); ctx.lineTo(x, size.h + pad); }
@@ -41,5 +43,22 @@ export function drawGrid(ctx: CanvasRenderingContext2D, page: { width: number; h
   for (let v = Math.max(1, Math.ceil(vx0 / step)) * step; v < page.width && v <= vx1; v += step) { const x = Math.round(sx(v)) + 0.5; ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
   for (let v = Math.max(1, Math.ceil(vy0 / step)) * step; v < page.height && v <= vy1; v += step) { const y = Math.round(sy(v)) + 0.5; ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Paint column/row layout grids over every page in screen space. */
+export function drawLayoutGrids(ctx: CanvasRenderingContext2D, doc: DesignDoc, sx: (v: number) => number, sy: (v: number) => number, zoom: number): void {
+  const grids = doc.layoutGrids?.filter((g) => g.visible !== false);
+  if (!grids?.length) return;
+  const pages = pagesOf(doc);
+  ctx.save();
+  for (const grid of grids) {
+    ctx.fillStyle = grid.color || DEFAULT_LAYOUT_GRID_COLOR;
+    for (const pg of pages) {
+      for (const b of layoutGridBands(grid, pg)) {
+        ctx.fillRect(sx(b.x), sy(b.y), b.w * zoom, b.h * zoom);
+      }
+    }
+  }
   ctx.restore();
 }

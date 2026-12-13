@@ -1,5 +1,5 @@
 import type { DesignDoc } from './design/docType';
-export type { DesignDoc, Page } from './design/docType';
+export type { DesignDoc, DocGrid, LayoutGrid, Page } from './design/docType';
 
 /* Shared store, engine, agent and UI types. */
 

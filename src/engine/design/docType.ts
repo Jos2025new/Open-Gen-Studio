@@ -14,6 +14,24 @@ export interface Page {
   background: string | null;
 }
 
+/** A Figma/Illustrator column or row layout grid overlay applied to pages. */
+export interface LayoutGrid {
+  id: string;
+  kind: 'columns' | 'rows';
+  count: number;
+  gutter: number;
+  margin: number;
+  color?: string;
+  visible?: boolean;
+}
+
+/** Per-document grid override (when set, overrides the global UI grid spacing/visibility). */
+export interface DocGrid {
+  size?: number;
+  visible?: boolean;
+  color?: string;
+}
+
 export interface DesignDoc {
   id: string;
   name: string;
@@ -27,8 +45,11 @@ export interface DesignDoc {
   /** Layer folders: a name for a run of layers that hide, lock, select and move together. */
   groups?: LayerGroup[];
   paintMode?: 'drawing' | 'design';
-  /** Guides dragged from the rulers, in page units: vertical lines at x, horizontal lines at y. */
-  guides?: { x: number[]; y: number[] };
+  /** Guides dragged from the rulers, in world units: vertical lines at x, horizontal lines at y, optional color. */
+  guides?: { x: number[]; y: number[]; color?: string };
+  /** Optional per-document grid settings and column/row layout grids. */
+  grid?: DocGrid;
+  layoutGrids?: LayoutGrid[];
   activeLayerId: string | null;
   /** Working-copy link to a Library entry (`view: 'studio'` hides it from the full Designer). */
   library?: { subjectId: string; versionId: string; docRev?: string; view?: 'studio' };
