@@ -3,7 +3,7 @@ import type { Availability, CommandContext } from '../commands/types';
 import { docCommand, docOf, hasTarget, layerRef } from './commandKit';
 import { picksOf } from './commandPicks';
 import { mutateDoc } from './docActions';
-import { addGlobalColor, bindShapeGlobalColor, bindTextGlobalColor, deleteGlobalColor, updateGlobalColor } from './globalColors';
+import { addGlobalColor, bindSelectionGlobalColor, deleteGlobalColor, updateGlobalColor } from './globalColors';
 import { objectPicks } from './objectSelection';
 
 /*
@@ -78,7 +78,7 @@ export const commands = [
   docCommand({
     id: 'designer.global_color.bind',
     title: 'Bind global color',
-    description: 'Binds a global color to `shapes` (vector shape ids; default the picked objects) and/or text `layers` (text layer ids; default the active layer when nothing is picked): `parts` fill, stroke or both (default fill) for shapes; text layers always take their text color. The bound items take the color now and follow later edits. One undo step. Returns {bound}.',
+    description: 'Binds a global color to `shapes` (vector shape ids; default the picked objects) and/or text `layers` (text layer ids; default the active layer when nothing is picked): `parts` fill, stroke or both (default fill) for shapes; text layers always take their text color. The bound items take the color now and follow later edits. Locked or hidden layers are skipped, as in the Palettes panel. One undo step when anything changed. Returns {bound}: the objects that changed.',
     args: z.object({
       color: colorId,
       shapes: z.array(z.string().min(1).max(80)).min(1).max(500).optional(),
@@ -95,16 +95,18 @@ export const commands = [
       const textIds = args.layers ?? (!picks.length && doc.activeLayerId ? [doc.activeLayerId] : []);
       for (const id of textIds) if (doc.layers.find((l) => l.id === id)?.type !== 'text') throw new Error(`Layer "${id}" is not a text layer: name vector shapes in \`shapes\`.`);
       if (!picks.length && !textIds.length) throw new Error('Nothing to bind: name `shapes` or text `layers`, or pick objects first.');
-      let bound = 0;
-      mutateDoc(on.session, on.doc, (d) => {
-        let next = d;
-        for (const p of picks) for (const id of p.ids) {
-          if (parts !== 'stroke') { next = bindShapeGlobalColor(next, p.layerId, id, 'fill', args.color); bound++; }
-          if (parts !== 'fill') { next = bindShapeGlobalColor(next, p.layerId, id, 'stroke', args.color); bound++; }
-        }
-        for (const id of textIds) { next = bindTextGlobalColor(next, id, args.color); bound++; }
-        return next;
-      });
+      // The UI's helper: locked and hidden layers are left alone; `bound` counts only the objects that changed.
+      const textPicks = textIds.map((id) => ({ layerId: id, ids: [id] }));
+      let next = doc;
+      if (parts !== 'stroke') next = bindSelectionGlobalColor(next, picks, args.color, 'fill');
+      if (parts !== 'fill') next = bindSelectionGlobalColor(next, picks, args.color, 'stroke');
+      if (textPicks.length) next = bindSelectionGlobalColor(next, textPicks, args.color, 'text');
+      const json = (d: typeof doc, layerId: string, id: string) => {
+        const l = d.layers.find((x) => x.id === layerId);
+        return JSON.stringify(l?.type === 'vector' ? l.shapes.find((sh) => sh.id === id) : l);
+      };
+      const bound = [...picks, ...textPicks].reduce((n, p) => n + p.ids.filter((id) => json(doc, p.layerId, id) !== json(next, p.layerId, id)).length, 0);
+      if (bound) mutateDoc(on.session, on.doc, () => next);
       return { bound };
     },
   }),

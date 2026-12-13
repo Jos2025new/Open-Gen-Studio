@@ -33,10 +33,19 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ''; });
 
 describe('global colours', () => {
-  it('a picker drag (many changes in a burst) is one undo step', () => {
+  it('a picker drag is one undo step however slow; two drags are two (R4 fix 5)', () => {
     expect(canUndo(id)).toBe(false);
-    for (let i = 0; i < 20; i++) editGlobalColor(sid, id, gcId, `#0000${(10 + i).toString(16)}`, 1000 + i * 16);
-    expect(getDoc(sid, id)!.globalColors![0].value).toBe('#00001d');
+    const drag = (from: number) => {
+      window.dispatchEvent(new Event('pointerdown'));
+      // No timer: a pause of any length inside the drag stays in the same step.
+      for (let i = 0; i < 10; i++) editGlobalColor(sid, id, gcId, `#0000${(from + i).toString(16)}`);
+      window.dispatchEvent(new Event('pointerup'));
+    };
+    drag(0x10);
+    drag(0x30);
+    expect(getDoc(sid, id)!.globalColors![0].value).toBe('#000039');
+    undoDoc(sid, id);
+    expect(getDoc(sid, id)!.globalColors![0].value).toBe('#000019');
     undoDoc(sid, id);
     expect(getDoc(sid, id)!.globalColors![0].value).toBe('#112233');
     expect(canUndo(id)).toBe(false);

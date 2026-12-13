@@ -161,6 +161,26 @@ describe('grid and guide commands', () => {
 });
 
 describe('global color commands', () => {
+  it('bind skips locked and hidden layers like the UI and counts only what changed (R4 fix 5)', async () => {
+    setup([rect('a', 0, 0, 10, 10, '#ff0000') as VectorShape]);
+    await call('designer.global_color.create', { name: 'Brand', value: '#123456' });
+    const gid = doc().globalColors![0].id;
+    const first = await call('designer.global_color.bind', { color: gid, shapes: ['a'] });
+    expect((first as { results?: Array<{ bound: number }> }).results?.[0].bound).toBe(1);
+    const before = undos();
+    const again = await call('designer.global_color.bind', { color: gid, shapes: ['a'] });
+    expect((again as { results?: Array<{ bound: number }> }).results?.[0].bound).toBe(0);
+    expect(undos()).toBe(before);
+    for (const flag of [{ locked: true }, { visible: false }]) {
+      setup([rect('b', 0, 0, 10, 10, '#ff0000') as VectorShape]);
+      await call('designer.global_color.create', { name: 'Brand', value: '#123456' });
+      const g = doc().globalColors![0].id;
+      mutateDoc(sid, docId, (d) => ({ ...d, layers: d.layers.map((l) => ({ ...l, ...flag })) }));
+      await call('designer.global_color.bind', { color: g, shapes: ['b'] });
+      expect(shapes()[0].fill).toBe('#ff0000');
+    }
+  });
+
   it('create, bind (fill and stroke), update propagates, delete unlinks: one undo step each', async () => {
     const made = await call('designer.global_color.create', { name: 'Brand', value: '#123456' });
     expect(made.ok).toBe(true);

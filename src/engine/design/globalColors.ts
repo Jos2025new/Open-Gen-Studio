@@ -143,13 +143,22 @@ export function bindSelectionGlobalColor(doc: DesignDoc, picks: readonly ObjectP
   return next;
 }
 
-/** One drag of the colour picker = one undo step: changes within BURST_MS of the last one join its step (nudge.ts rule). */
-const BURST_MS = 600;
-let lastEdit = { key: '', at: 0 };
+/**
+ * One drag of the colour picker = one undo step. A pointer gesture (pointer-down … pointer-up anywhere, captured on
+ * the window, which the picker's plane, sliders and swatches all go through) opens the step on its first change and
+ * closes it on release; each key press is its own step. Two drags give two steps, a slow drag one.
+ */
+let gesture = 0;
+let lastEdit = { key: '', gesture: -1 };
+/** Ends the current colour gesture (pointer-up / commit); the next change starts a new undo step. */
+export function endColorGesture(): void { gesture++; }
+if (typeof window !== 'undefined') {
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown'] as const) window.addEventListener(type, endColorGesture, true);
+}
 
-/** The palette's global colour picker: update and propagate, coalescing a drag into one undo step. */
-export function editGlobalColor(sessionId: string, docId: string, colorId: string, value: string, now = Date.now()): void {
-  const key = `${docId}:${colorId}`, first = lastEdit.key !== key || now - lastEdit.at > BURST_MS;
-  lastEdit = { key, at: now };
+/** The palette's global colour picker: update and propagate, one undo step per gesture. */
+export function editGlobalColor(sessionId: string, docId: string, colorId: string, value: string): void {
+  const key = `${docId}:${colorId}`, first = lastEdit.key !== key || lastEdit.gesture !== gesture;
+  lastEdit = { key, gesture };
   mutateDoc(sessionId, docId, (d) => updateGlobalColor(d, colorId, value), { record: first });
 }
