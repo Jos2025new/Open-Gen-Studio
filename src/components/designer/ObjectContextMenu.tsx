@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, BoolUnion, ClipboardCopy, Copy, Group, Image as ImageIcon, Layers as LayersIcon, Crop, Library, Shapes, Ungroup, type LucideIcon } from '../ui/icons';
+import { useState } from 'react';
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, BoolUnion, Eye, EyeOff, Lock, MousePointerClick, TrianglesCenterlineDashedHorizontal, TrianglesCenterlineDashedVertical, Unlock, ClipboardCopy, Copy, Group, Image as ImageIcon, Layers as LayersIcon, Crop, Library, Shapes, Ungroup, type LucideIcon } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { setUi, toast, useStore } from '../../store/store';
 import { MenuItem } from '../ui/primitives';
@@ -7,7 +8,13 @@ import { BOOL_OPS, isFillable } from '../../engine/design/shapeBoolean';
 import { applyClipMask, clipRefusal } from '../../engine/design/clipMask';
 import { restackSelection } from '../../engine/design/stackOrderActions';
 import type { StackOp } from '../../engine/design/stackOrder';
-import { objectPicks, onlyPick, pickedCount } from '../../engine/design/objectSelection';
+import { objectPicks, onlyPick, pickedCount, setObjectPicks } from '../../engine/design/objectSelection';
+import { patchLayer } from '../../engine/design/actions';
+import { alignPicks, patchPickedShapes, turnPicks } from '../../engine/design/multiObjectOps';
+import type { AlignTo } from '../../engine/design/transform';
+import { findShapesByLook, looksOfPicks, refsToPicks } from '../../engine/design/shapeSameLook';
+import { setLayerPicks } from '../../engine/design/selection';
+import { newestImages } from '../../engine/design/newestImages';
 import { copyStyle, hasCopiedStyle, pasteStyle, pickedVectorShapes, type StylePart } from '../../engine/design/objectClipboard';
 import { copyPicksAsPng, replaceWithAsset, savePicksAsAsset } from '../../engine/design/objectMenuActions';
 import { objectGroupKey } from './objectGroupKeys';
@@ -19,6 +26,13 @@ import { BOOL_ICONS } from './BooleanOps';
 const STYLE_PARTS: Array<{ part: StylePart; label: string }> = [
   { part: 'all', label: 'All' }, { part: 'fill', label: 'Fill' }, { part: 'stroke', label: 'Stroke' }, { part: 'effects', label: 'Effects' },
 ];
+const ALIGN: Array<{ to: AlignTo; label: string; icon: LucideIcon }> = [
+  { to: 'left', label: 'Align left', icon: AlignStartVertical }, { to: 'center', label: 'Center horizontally', icon: AlignCenterVertical },
+  { to: 'right', label: 'Align right', icon: AlignEndVertical }, { to: 'top', label: 'Align top', icon: AlignStartHorizontal },
+  { to: 'middle', label: 'Center vertically', icon: AlignCenterHorizontal }, { to: 'bottom', label: 'Align bottom', icon: AlignEndHorizontal },
+];
+/** Change object… lists this many images (the session's first, newest first) before «More…». */
+const CHANGE_LIST = 12;
 
 const STACK: Array<{ op: StackOp; label: string; icon: LucideIcon }> = [
   { op: 'front', label: 'Bring to front', icon: ArrowUpToLine },
@@ -29,7 +43,8 @@ const STACK: Array<{ op: StackOp; label: string; icon: LucideIcon }> = [
 
 /**
  * The menu of picked shapes (right-click on an object): Arrange, then (two or more picked) Clipping, Boolean and
- * Group, then Copy, Change object and Save to Assets. Every entry runs an engine action, one undo step each.
+ * Group, then Copy, Change object and Save to Assets; then Flip, Align, Select same, Lock and Hide (the object or its layer,
+ * like StageContextMenu). Every entry runs an engine action, one undo step each.
  */
 export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: string; doc: DesignDoc; subLeft: boolean; run: (fn: () => void) => void }) {
   const assets = useStore((s) => s.assets);
@@ -42,7 +57,19 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
   const canClip = clipRefusal(doc, picks) === null;
   const canBool = shapes.filter(isFillable).length >= 2 && Boolean(onlyPick(picks));
   const locked = hit.some((x) => x.layer.locked);
-  const recent = Object.values(assets).filter((a) => a.kind === 'image' && a.stored !== false).slice(-12).reverse();
+  const [moreImages, setMoreImages] = useState(false);
+  const images = newestImages(assets, moreImages ? Infinity : CHANGE_LIST, sessionId), recent = images.list;
+  // Lock / Hide layer act on every layer of the picked objects.
+  const layers = doc.layers.filter((l) => picks.some((p) => p.layerId === l.id));
+  const allLocked = layers.length > 0 && layers.every((l) => l.locked), allHidden = layers.length > 0 && layers.every((l) => !l.visible);
+  const layerWord = layers.length === 1 ? `layer "${layers[0].name}"` : `${layers.length} layers`;
+  const looks = looksOfPicks(doc, picks);
+  const selectSame = () => {
+    const found = findShapesByLook(doc, looks);
+    if (!found.length) return void toast('No shapes with that stroke cap and join.', 'info', 3000);
+    setLayerPicks(doc.id, []);
+    setObjectPicks(doc.id, refsToPicks(found));
+  };
   const sep = <hr className="pc-menu-sep" />;
   return (
     <>
@@ -77,8 +104,23 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
       </MenuSub>
       <MenuSub icon={ImageIcon} label="Change object…" left={subLeft} disabled={locked || !recent.length}>
         {recent.map((a) => <MenuItem key={a.id} icon={ImageIcon} label={a.name ?? a.id} onClick={() => run(() => { void replaceWithAsset(sessionId, doc.id, a.id); })} />)}
+        {images.more > 0 && <MenuItem icon={ImageIcon} label="More…" detail={`${images.more} more`} onClick={() => setMoreImages(true)} />}
       </MenuSub>
       <MenuItem icon={Library} label="Save to Assets" onClick={() => run(() => { void savePicksAsAsset(sessionId, doc.id); })} />
+      {sep}
+      <MenuSub icon={TrianglesCenterlineDashedVertical} label="Flip" left={subLeft} disabled={locked}>
+        <MenuItem icon={TrianglesCenterlineDashedVertical} label="Flip horizontal" onClick={() => run(() => turnPicks(sessionId, doc.id, doc, picks, 'flip-h'))} />
+        <MenuItem icon={TrianglesCenterlineDashedHorizontal} label="Flip vertical" onClick={() => run(() => turnPicks(sessionId, doc.id, doc, picks, 'flip-v'))} />
+      </MenuSub>
+      <MenuSub icon={AlignStartVertical} label="Align" left={subLeft} disabled={locked}>
+        {ALIGN.map((a) => <MenuItem key={a.to} icon={a.icon} label={`${a.label} to ${many ? 'selection' : 'page'}`} onClick={() => run(() => alignPicks(sessionId, doc.id, doc, picks, a.to, many ? 'selection' : 'page'))} />)}
+      </MenuSub>
+      <MenuItem icon={MousePointerClick} label="Select same stroke cap and join" disabled={!looks.length} tip={looks.length ? undefined : 'The picked shapes have no stroke'} onClick={() => run(selectSame)} />
+      {sep}
+      <MenuItem icon={Lock} label="Lock object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { locked: true }); setObjectPicks(doc.id, null); })} />
+      <MenuItem icon={EyeOff} label="Hide object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { hidden: true }); setObjectPicks(doc.id, null); })} />
+      {layers.length > 0 && <MenuItem icon={allLocked ? Unlock : Lock} label={`${allLocked ? 'Unlock' : 'Lock'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { locked: !allLocked }); })} />}
+      {layers.length > 0 && <MenuItem icon={allHidden ? Eye : EyeOff} label={`${allHidden ? 'Show' : 'Hide'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { visible: allHidden }); })} />}
     </>
   );
 }

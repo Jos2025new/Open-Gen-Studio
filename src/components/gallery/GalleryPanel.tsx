@@ -33,6 +33,7 @@ import { JustifiedGrid } from '../ui/JustifiedGrid';
 import { rowHeightFor } from '../../lib/justifiedRows';
 import { FontTile, UploadFonts, useFontUses } from './FontTile';
 import { GeneratedAssets } from './GeneratedAssets';
+import { LibraryTypeActions } from './LibraryTypeActions';
 import { DesignsAssets } from './DesignsAssets';
 import { visibleSessions } from '../../store/spaceSession';
 import './GalleryLayout.css';
@@ -237,6 +238,7 @@ function KitMenuBody({ item, close }: { item: Subject; close: () => void }) {
     })}
   </>;
   return <>
+    <LibraryTypeActions item={item} sessionId={sessionId} doc={designerDoc} close={close} run={(fn, ok) => void run(fn, ok)} />
     <MenuItem icon={MessageSquare} disabled={busy} onClick={() => void run(() => openKitIn(sessionId, item.id, 'studio'))}>Open in Studio</MenuItem>
     <MenuItem icon={PenTool} disabled={busy} onClick={() => void run(() => openKitIn(sessionId, item.id, 'designer'))}>Open in Designer</MenuItem>
     {canOpenNodes(item, assets) ? <MenuItem icon={Workflow} disabled={busy} onClick={() => void run(() => openKitIn(sessionId, item.id, 'nodes'))}>Open in Nodes</MenuItem> : null}

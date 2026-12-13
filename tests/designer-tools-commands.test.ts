@@ -75,16 +75,21 @@ describe('shape tools as commands', () => {
 describe('palettes as commands', () => {
   beforeEach(() => setup([rect('a', 0, 0, 100, 100, '#ff0000'), rect('b', 50, 0, 100, 100, '#0000ff')]));
 
-  it('lists, saves, activates and removes a palette; built-in ones stay', async () => {
+  it('lists, saves and removes a palette; built-in ones stay; there is no active palette', async () => {
     const list = (await call('designer.palette.list', {}, {})).results[0] as { palettes: { id: string; builtin: boolean }[]; active: string };
     expect(list.palettes.some((p) => p.builtin)).toBe(true);
     const builtin = list.palettes.find((p) => p.builtin)!.id;
     expect(avail('designer.palette.remove', { palette_id: builtin }, {})).toBe('Built-in palettes cannot be removed.');
     const saved = (await call('designer.palette.save', { name: 'Duo', colors: ['#ff8800', '#003366'] }, {})).results[0] as { id: string };
-    const after = (await call('designer.palette.list', {}, {})).results[0] as { palettes: { id: string }[]; active: string };
-    expect(after.active).toBe(saved.id);
-    expect((await call('designer.palette.set_active', { palette_id: 'none' }, {})).ok).toBe(true);
-    expect(avail('designer.palette.set_active', { palette_id: 'zz' }, {})).toBe('No palette "zz".');
+    const after = (await call('designer.palette.list', {}, {})).results[0] as { palettes: { id: string }[]; active?: string };
+    expect(after.palettes.some((p) => p.id === saved.id)).toBe(true);
+    expect(after.active).toBeUndefined();
+    const upd = (await call('designer.palette.update', { palette_id: saved.id, name: 'Trio', colors: ['#003366', '#ff8800', '#003366', '#ffffff'] }, {})).results[0] as { name: string; colors: string[] };
+    expect(upd).toMatchObject({ name: 'Trio', colors: ['#003366', '#ff8800', '#ffffff'] });   // reordered, duplicate dropped
+    expect(avail('designer.palette.update', { palette_id: 'builtin:basic' }, {})).toBe('Built-in palettes cannot be edited.');
+    const gpl = (await call('designer.palette.export', { palette_id: saved.id }, {})).results[0] as { filename: string; gpl: string };
+    expect(gpl.filename).toBe('Trio.gpl');
+    expect(gpl.gpl).toContain('Name: Trio');
     expect((await call('designer.palette.remove', { palette_id: saved.id }, {})).ok).toBe(true);
     expect(((await call('designer.palette.list', {}, {})).results[0] as { palettes: { id: string }[] }).palettes.some((p) => p.id === saved.id)).toBe(false);
   });

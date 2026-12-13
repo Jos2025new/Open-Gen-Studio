@@ -29,7 +29,7 @@ export function ExportMenu<T extends string>({ label, value, options, onChange, 
           group = o.group ?? group;
           return <span key={o.value} style={{ display: 'contents' }}>
             {head}
-            <MenuItem icon={o.icon as never} label={o.label} detail={o.detail} active={o.value === value}
+            <MenuItem role="option" icon={o.icon as never} label={o.label} detail={o.detail} active={o.value === value}
               right={o.value === value ? <Check size={13} /> : null} onClick={() => { onChange(o.value); pop.close(); }} />
           </span>;
         })}

@@ -171,8 +171,8 @@ export function PathNodes({ view, sessionId, docId, layerId, shape }: { view: Vi
         const top = Math.min(d.start.y, cur.y), bottom = Math.max(d.start.y, cur.y);
         const hits = marqueeNodeSelection(d.selected, nodeSegs(d.base).seg.map((seg) => { const p = scr(d.base[seg].p[d.base[seg].p.length - 1]); return [p.x, p.y] as [number, number]; }), { left, right, top, bottom }, d.mods);
         setShapeEdit(docId, { ...edit!, node: hits[0], nodes: hits });
-      } else if (clickExitsNodeEdit(page(e), [segsBounds(d.base)], 6 / view.zoom)) setShapeEdit(docId, null);
-      else setShapeEdit(docId, { ...edit!, node: undefined, nodes: [] });
+      } else if (clickExitsNodeEdit(page(e), [segsBounds(d.base)], 6 / view.zoom, d.mods)) setShapeEdit(docId, null);
+      else if (!d.mods.shift && !d.mods.ctrl) setShapeEdit(docId, { ...edit!, node: undefined, nodes: [] });
     } else if (d?.pt?.kind === 'node' && !d.moved) {
       const n = nodeSegs(d.base).seg.indexOf(d.pt.seg);
       if (bend) { // a click on a node with handles makes it a sharp corner (one undo step; none when it is sharp already)

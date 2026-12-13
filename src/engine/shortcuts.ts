@@ -88,6 +88,7 @@ export function shortcutGroups(): ShortcutGroup[] {
         { keys: '\\', action: 'Toggle Before / After compare on a developed photo layer' },
         { keys: 'Shift+M', action: 'Shape Builder: drag across regions of the picked shapes (any layers; none picked = the active layer) to merge them; Shift-click adds a shape, a box on empty space picks; Delete mode or Alt removes, Esc cancels' },
         { keys: 'Shift+K', action: 'Knife: drag a line across objects to cut them (picked ones, else the active layer); Shift = straight line; Cut the document in its settings splits the page' },
+        { keys: 'Ctrl+7 / Ctrl+Alt+7', action: 'Make a clipping mask of the picked shapes (the top one clips) / release it' },
         { keys: 'Ctrl+Alt+U / S / I / E', action: 'Union, Subtract, Intersect, Exclude the picked shapes (on macOS the browser takes Cmd+Alt+I/U for DevTools: use the buttons)' },
         { keys: 'Delete (with a selection)', action: 'Erase the selected pixels' },
         { keys: 'Mod + Z', action: 'Undo' },

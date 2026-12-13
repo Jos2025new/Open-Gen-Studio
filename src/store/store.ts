@@ -83,8 +83,8 @@ export interface UiState extends PageUiPrefs {
   brushPresets?: BrushPreset[];
   /** Designer colors: recent and saved. */
   swatches?: { recent: string[]; saved: string[] };
-  /** The active palette id preference (engine/design/palettes.ts); the palettes themselves are Library entries. */
-  palettes?: { active?: string };
+  /** Color popover: the swatch sections the user left open (document, brand, a palette id). A UI preference only. */
+  colorSections?: string[];
   /** Select shape. */
   selectShape?: SelectShape;
   /** Toolbox: last variant per family. */

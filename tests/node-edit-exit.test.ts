@@ -8,4 +8,9 @@ describe('node edit exit by clicking empty space', () => {
   it('a click inside the shape does not', () => expect(clickExitsNodeEdit({ x: 30, y: 30 }, [box])).toBe(false));
   it('any of several shapes keeps editing', () => expect(clickExitsNodeEdit({ x: 105, y: 105 }, [box, { left: 100, top: 100, right: 110, bottom: 110 }])).toBe(false));
   it('margin counts as inside', () => expect(clickExitsNodeEdit({ x: 53, y: 20 }, [box], 5)).toBe(false));
+  it('Shift or Ctrl held on empty space never exits', () => {
+    expect(clickExitsNodeEdit({ x: 200, y: 200 }, [box], 0, { shift: true })).toBe(false);
+    expect(clickExitsNodeEdit({ x: 200, y: 200 }, [box], 0, { ctrl: true })).toBe(false);
+    expect(clickExitsNodeEdit({ x: 200, y: 200 }, [box], 0, { shift: false, ctrl: false })).toBe(true);
+  });
 });

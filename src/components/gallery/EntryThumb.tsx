@@ -41,13 +41,27 @@ export function DocThumb({ doc: live, guides }: { doc: DesignDoc | null | undefi
   return <span ref={host} className="glyph-page">{src ? <canvas ref={paint} aria-hidden="true" /> : null}</span>;
 }
 
-/** A template's own saved page (or its guide lines), read from its current version. */
-export function TemplateThumb({ item, guides }: { item: Subject; guides: boolean }) {
+/** A template's saved page, read from its current version (null until read). */
+function useTemplateDoc(item: Subject): DesignDoc | null {
   const [doc, setDoc] = useState<DesignDoc | null>(null);
   useEffect(() => {
     let live = true;
     void templateDoc(item).then((d) => { if (live) setDoc(d); });
     return () => { live = false; };
   }, [item.versionId]);
-  return <DocThumb doc={doc} guides={guides} />;
+  return doc;
+}
+
+/** A template's own saved page (or its guide lines), read from its current version. */
+export function TemplateThumb({ item, guides }: { item: Subject; guides: boolean }) {
+  return <DocThumb doc={useTemplateDoc(item)} guides={guides} />;
+}
+
+/** A template in a menu row: a small thumbnail and its page size (New ▸ From template, guide templates). */
+export function TemplateMenuThumb({ item, guides }: { item: Subject; guides: boolean }) {
+  const doc = useTemplateDoc(item);
+  return <span className="menu-thumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+    {doc && <small className="muted num">{`${doc.width} × ${doc.height}`}</small>}
+    <span style={{ display: 'inline-grid', width: 40, height: 30 }}><DocThumb doc={doc} guides={guides} /></span>
+  </span>;
 }
