@@ -6,7 +6,7 @@ import { getRasterSurface } from './raster';
 import { place, type RasterSurface } from './rasterSurface';
 import { withSurfaces } from './thumbSurface';
 import { drawDoc } from './render';
-import { activePageOf, PAGE_1_ID } from './pages';
+import { pagesOf, PAGE_1_ID } from './pages';
 
 /* A small picture of a document for the Library's tiles. The same draw as the canvas picker's thumbnail (drawDoc, origin 'thumbnail').
    Cached by document object (only the newest per id, LRU, THUMB_CACHE pictures), never on a list repaint. At most THUMB_JOBS are drawn at once, and the
@@ -66,8 +66,9 @@ export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}):
   const hit = by.get(flag);
   if (hit) { const cur = latest.get(key); if (cur?.doc === doc) { latest.delete(key); latest.set(key, cur); } return hit; }
   const p = limited(async () => {
-    // The active page (page 1 with its offset when none is chosen): a moved or added page is never an empty tile.
-    const page = activePageOf(doc), legacy = page.id === PAGE_1_ID && page.x === 0 && page.y === 0;
+    // Page 1, the document's first page (with its offset), whichever page is active: the tile does not change
+    // when the user switches pages, as in Inkscape.
+    const page = pagesOf(doc)[0], legacy = page.id === PAGE_1_ID && page.x === 0 && page.y === 0;
     const { w, h } = thumbSize(page), k = w / Math.max(page.width, 1);
     const have = new Map<string, RasterSurface>();
     for (const l of doc.layers) {

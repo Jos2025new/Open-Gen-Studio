@@ -61,13 +61,14 @@ describe('thumbnails of a document with a moved page 1 (A5)', () => {
     expect(at.every((p) => inside(p, c.width, c.height))).toBe(true);
   });
 
-  it('uses the active page when one is chosen', async () => {
+  it('shows page 1, the first page, even when another page is active, as Inkscape does (R4)', async () => {
     recs.length = 0;
     const base = createDoc('two', 400, 300);
     const d = withPages(base, [...pagesOf(base), { id: 'p2', name: 'P2', x: 420, y: 0, width: 400, height: 300, background: null }], 'p2');
-    const doc = { ...d, id: 'two-pages', layers: [{ ...newVectorLayer('P2 art', [rect(430, 10)]), id: 'v2' }] };
+    const doc = { ...d, id: 'two-pages', layers: [{ ...newVectorLayer('Art', [rect(10, 10), rect(430, 10)]), id: 'v2' }] };
     const c = await renderDocThumb(doc);
-    expect(landed(430, 10).some((p) => inside(p, c.width, c.height))).toBe(true);
+    expect(landed(10, 10).some((p) => inside(p, c.width, c.height))).toBe(true);
+    expect(landed(430, 10).some((p) => inside(p, c.width, c.height))).toBe(false);
   });
 });
 
