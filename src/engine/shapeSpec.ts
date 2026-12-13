@@ -61,6 +61,10 @@ export interface ShapeSpec extends ObjectMeta {
   isClip?: true;
   /** When true on a clip shape, masks everything outside the clip outline instead of inside. */
   clipInverted?: boolean;
+  /** Optional Canva-style template placeholder metadata (image or text slot). */
+  placeholder?: { kind: 'image' | 'text'; label?: string; fit?: 'cover' | 'contain' };
+  /** Optional non-destructive live boolean definition: sources remain editable and recompute the outline. */
+  liveBoolean?: { op: 'union' | 'subtract' | 'intersect' | 'exclude'; sources: Array<ShapeSpec & { id: string }> };
   /** Even-odd fill rule (SVG fill-rule); absent = nonzero. */
   fillRule?: 'evenodd';
   /** Stroke alignment on closed shapes (rect, ellipse, closed path); absent = centered on the edge, as before. */

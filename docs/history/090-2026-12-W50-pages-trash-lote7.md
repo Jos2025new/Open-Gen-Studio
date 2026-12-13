@@ -37,5 +37,8 @@ Medido en `ogs-dm-lienzo` (`task/dm-lienzo-a` vs `task/dm-lienzo-b`) sobre 1 doc
 - **Cuadrículas y guías:** `layoutGrid.ts` + `drawGuides.ts` (cuadrículas de columnas/filas, cuadrícula por documento `doc.grid`, color de guías `guides.color`, guías desde un objeto `guidesFromBox`).
 - **Restos de portapapeles:** `pasteSvgText` preserva opacidad, modo de fusión, visibilidad y grupos; `copyStyle`/`pasteStyle` añade parte `'text'` para capas de texto.
 
-## 4. Pendiente de decisión del usuario (Lote 8)
-- **Enlaces vivos:** colores globales (tokens vivos), booleanas vivas no destructivas, marcadores de plantilla y máscaras de degradado. Requiere aprobación de diseño antes de implementarse.
+## 4. Enlaces vivos (Lote 8)
+- **Colores globales:** `globalColors.ts` (`globalColors?` en `DesignDoc`, enlazados vía `fillToken`/`strokeToken`/`colorToken`/`backgroundToken`) y sección **Global colors** en `PalettePanel.tsx` (crear, enlazar, editar en vivo propagando a todo el documento, y desvincular sin perder el color).
+- **Marcadores de plantilla (Placeholders):** `placeholders.ts` (`placeholder?` en `ShapeSpec`: `image` / `text`) y submenú **Template placeholder** en `ObjectContextMenu.tsx`.
+- **Máscaras de degradado (Fade masks):** `gradientMask.ts` (`fadeMask?` en `LayerBase`, renderizado con `destination-in` en `renderInfinite.ts`) y submenú **Fade mask** en `ObjectContextMenu.tsx`.
+- **Booleanas vivas (opt-in):** `liveBoolean.ts` (`liveBoolean?` en `ShapeSpec`: `createLiveBoolean`, `updateLiveBooleanSource`, `setLiveBooleanOp`, `expandLiveBoolean`, `releaseLiveBoolean`) y opciones **Live Union/Subtract/Intersect/Exclude**, **Expand live boolean** y **Release live boolean** en `ObjectContextMenu.tsx`.

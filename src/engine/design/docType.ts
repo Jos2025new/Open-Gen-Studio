@@ -32,6 +32,13 @@ export interface DocGrid {
   color?: string;
 }
 
+/** A live global color swatch in a document: editing its value updates every bound shape, text, and background. */
+export interface GlobalColor {
+  id: string;
+  name: string;
+  value: string;
+}
+
 export interface DesignDoc {
   id: string;
   name: string;
@@ -47,6 +54,8 @@ export interface DesignDoc {
   paintMode?: 'drawing' | 'design';
   /** Guides dragged from the rulers, in world units: vertical lines at x, horizontal lines at y, optional color. */
   guides?: { x: number[]; y: number[]; color?: string };
+  /** Optional live global color swatches bound via fillToken / strokeToken / colorToken / backgroundToken. */
+  globalColors?: GlobalColor[];
   /** Optional per-document grid settings and column/row layout grids. */
   grid?: DocGrid;
   layoutGrids?: LayoutGrid[];

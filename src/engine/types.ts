@@ -1,5 +1,5 @@
 import type { DesignDoc } from './design/docType';
-export type { DesignDoc, DocGrid, LayoutGrid, Page } from './design/docType';
+export type { DesignDoc, DocGrid, GlobalColor, LayoutGrid, Page } from './design/docType';
 
 /* Shared store, engine, agent and UI types. */
 
@@ -417,6 +417,16 @@ export type { NodeKind, PortType, LinkKind, SystemNodeType, ModelAttachMode, Por
 export type LayerType = 'raster' | 'vector' | 'text';
 export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'soft-light' | 'hard-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
 
+/** Linear opacity fade mask applied to a layer (normalized 0..1 coordinates within the layer box). */
+export interface FadeMask {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  fromOpacity: number;
+  toOpacity: number;
+}
+
 export interface LayerBase extends ObjectDepth {
   id: string;
   name: string;
@@ -427,6 +437,8 @@ export interface LayerBase extends ObjectDepth {
    * flips), like an SVG transform. Absent = none. Vector content and painted strokes have it baked into their points.
    */
   transform?: [number, number, number, number, number, number];
+  /** Optional soft gradient opacity mask (Lote 8). */
+  fadeMask?: FadeMask;
   visible: boolean;
   locked: boolean;
   opacity: number;

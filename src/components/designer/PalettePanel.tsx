@@ -4,6 +4,8 @@ import {
   allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, moveColor, paletteToGpl, removePalette, savePalette, updatePalette, type Palette,
 } from '../../engine/design/palettes';
 import { applyColorMapToDocument, parsePaletteText, previewRecolorMap, type RecolorMapping } from '../../engine/design/paletteRecolor';
+import { addGlobalColor, bindShapeGlobalColor, bindTextGlobalColor, deleteGlobalColor, updateGlobalColor } from '../../engine/design/globalColors';
+import { mutateDoc } from '../../engine/design/docActions';
 import { applyPaletteToAsset, extractFromAsset } from '../../engine/design/palettesAsset';
 import { objectPicks } from '../../engine/design/objectSelection';
 import { newestImages } from '../../engine/design/newestImages';
@@ -150,6 +152,37 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
         if (!rows.length) { toast('No vector/text colors found to recolor.', 'info'); return; }
         setRecolorRows(rows);
       }} />
+    </div>
+    <div className="global-colors-section" style={{ borderTop: '1px solid var(--border, rgba(255,255,255,0.1))', paddingTop: '0.45rem', marginTop: '0.35rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span className="field-label">Global colors ({doc.globalColors?.length ?? 0})</span>
+        <Button size="sm" variant="ghost" onClick={() => mutateDoc(sessionId, doc.id, (d) => addGlobalColor(d, `Global ${(d.globalColors?.length ?? 0) + 1}`, current || '#3b82f6').doc)}>+ Add global</Button>
+      </div>
+      {(doc.globalColors ?? []).map((gc) => (
+        <div key={gc.id} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
+          <input
+            type="color"
+            aria-label={`Edit global color ${gc.name}`}
+            value={gc.value}
+            onChange={(e) => mutateDoc(sessionId, doc.id, (d) => updateGlobalColor(d, gc.id, e.target.value))}
+          />
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gc.name}</span>
+          <Button size="sm" variant="ghost" onClick={() => {
+            const picks = objectPicks(doc.id);
+            mutateDoc(sessionId, doc.id, (d) => {
+              let next = d;
+              if (picks.length) {
+                for (const p of picks) for (const id of p.ids) next = bindShapeGlobalColor(next, p.layerId, id, 'fill', gc.id);
+              } else if (d.activeLayerId) {
+                next = bindTextGlobalColor(next, d.activeLayerId, gc.id);
+              }
+              return next;
+            });
+            onPick?.(gc.value);
+          }}>Bind</Button>
+          <Button size="sm" variant="ghost" aria-label={`Delete global color ${gc.name}`} onClick={() => mutateDoc(sessionId, doc.id, (d) => deleteGlobalColor(d, gc.id))}>×</Button>
+        </div>
+      ))}
     </div>
     {recolorRows && (
       <div className="recolor-preview" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', padding: '0.4rem', borderRadius: '0.375rem', background: 'var(--surface-2, rgba(255,255,255,0.04))' }}>

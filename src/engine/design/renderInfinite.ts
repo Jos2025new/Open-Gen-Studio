@@ -5,6 +5,7 @@ import { mixFx } from '../fx/canvas';
 import { fxPlan } from '../fx/plan';
 import type { Box } from './doc';
 import { layerPaintMargin, padBox } from './retainedPage';
+import { drawLayerWithFadeMask } from './gradientMask';
 
 function boxesOverlap(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -32,9 +33,17 @@ export function drawDocInfinite(
     return !b || boxesOverlap(b, vp);
   };
 
+  const paintOne = (target: CanvasRenderingContext2D, l: Layer) => {
+    if (l.fadeMask) {
+      const b = deps.layerBox(l);
+      if (b) { drawLayerWithFadeMask(target, l, b, (c) => deps.drawLayer(c, l)); return; }
+    }
+    deps.drawLayer(target, l);
+  };
+
   if (steps.every((s) => s.t === 'draw')) {
     for (const s of steps) {
-      if (visibleInVp(s.layer)) deps.drawLayer(ctx, s.layer);
+      if (visibleInVp(s.layer)) paintOne(ctx, s.layer);
     }
     return;
   }
