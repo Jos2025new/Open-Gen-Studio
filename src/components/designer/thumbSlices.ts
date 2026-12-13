@@ -19,7 +19,7 @@ function sliceable(l: Layer): l is VectorLayer {
 }
 
 /** Paint `layers` over `background` into `canvas`, fitted to a docW×docH page, then call `done`; the newest call wins. */
-function paintSliced(canvas: HTMLCanvasElement, layers: Layer[], docW: number, docH: number, background: string | null | undefined, stretch: boolean, done?: () => void): SlicedPaint {
+function paintSliced(canvas: HTMLCanvasElement, layers: Layer[], docW: number, docH: number, background: string | null | undefined, stretch: boolean, done?: () => void, ox = 0, oy = 0): SlicedPaint {
   const W = canvas.width, H = canvas.height, k = Math.min(W / docW, H / docH);
   const scratch = document.createElement('canvas');
   scratch.width = W; scratch.height = H;
@@ -28,10 +28,11 @@ function paintSliced(canvas: HTMLCanvasElement, layers: Layer[], docW: number, d
   // A CPU canvas rasterizes each slice as it is drawn; a GPU one defers all of it to the final copy (measured:
   // 156 ms in one task for 10k shapes), which would undo the slicing.
   // A thumbnail fits the page inside its box; the Navigator's cache is the page stretched to its own size.
-  if (stretch) sctx.setTransform(W / docW, 0, 0, H / docH, 0, 0);
-  else sctx.setTransform(k, 0, 0, k, (W - docW * k) / 2, (H - docH * k) / 2);
-  sctx.beginPath(); sctx.rect(0, 0, docW, docH); sctx.clip();
-  if (background) { sctx.fillStyle = background; sctx.fillRect(0, 0, docW, docH); }
+  // (ox, oy) is the frame's world origin: the Navigator of a document with pages shows all of them.
+  if (stretch) sctx.setTransform(W / docW, 0, 0, H / docH, (-ox * W) / docW, (-oy * H) / docH);
+  else sctx.setTransform(k, 0, 0, k, (W - docW * k) / 2 - ox * k, (H - docH * k) / 2 - oy * k);
+  sctx.beginPath(); sctx.rect(ox, oy, docW, docH); sctx.clip();
+  if (background) { sctx.fillStyle = background; sctx.fillRect(ox, oy, docW, docH); }
   let li = 0, si = 0, timer: ReturnType<typeof setTimeout> | null = null;
   const step = () => {
     timer = null;
@@ -69,17 +70,24 @@ export function paintThumb(canvas: HTMLCanvasElement, layer: Layer, docW: number
   return paintSliced(canvas, [{ ...layer, visible: true, opacity: 1, blend: 'normal' } as Layer], docW, docH, null, false);
 }
 
-/** The whole document, as drawDoc draws it; FX documents draw at once. */
-export function paintDocPreview(canvas: HTMLCanvasElement, doc: DesignDoc, done: () => void): SlicedPaint {
+/**
+ * The whole document, as drawDoc draws it; FX documents draw at once. With a `frame` other than page 1 at (0,0)
+ * (a document with pages, or a moved page 1) the frame is painted, layers only and unclipped (the Navigator draws
+ * the page papers under it); without one, page 1 with its background, as it always was.
+ */
+export function paintDocPreview(canvas: HTMLCanvasElement, doc: DesignDoc, done: () => void, frame?: { x: number; y: number; w: number; h: number }): SlicedPaint {
+  const f = frame ?? { x: 0, y: 0, w: doc.width, h: doc.height };
+  const legacy = f.x === 0 && f.y === 0 && f.w === doc.width && f.h === doc.height;
   const steps = fxPlan(doc.layers);
   // FX documents and small scenes draw at once with drawDoc, as they always did.
   if (!steps.every((s) => s.t === 'draw') || !steps.some((s) => sliceable(s.layer as Layer))) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return { cancel: () => {} };
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save(); ctx.scale(canvas.width / doc.width, canvas.height / doc.height); drawDoc(ctx, doc, {}); ctx.restore();
+    ctx.save(); ctx.scale(canvas.width / f.w, canvas.height / f.h); ctx.translate(-f.x, -f.y);
+    drawDoc(ctx, doc, legacy ? {} : { unclipped: true, viewport: f }); ctx.restore();
     done();
     return { cancel: () => {} };
   }
-  return paintSliced(canvas, steps.map((s) => s.layer as Layer), doc.width, doc.height, doc.background, true, done);
+  return paintSliced(canvas, steps.map((s) => s.layer as Layer), f.w, f.h, legacy ? doc.background : null, true, done, f.x, f.y);
 }
