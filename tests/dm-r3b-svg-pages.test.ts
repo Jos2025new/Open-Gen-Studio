@@ -45,11 +45,21 @@ describe('SVG pages import: same viewBox→page matrix as the layers', () => {
   });
 
   it("Illustrator's artboard rect is a page, not an object as well", async () => {
-    const doc = await imp(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
+    const doc = await imp(`<!-- Generator: Adobe Illustrator 28.0.0, SVG Export Plug-In -->
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
 <rect id="Artboard_1" x="0" y="0" width="200" height="100" fill="#fff"/><rect x="10" y="10" width="20" height="20" fill="#f00"/></svg>`);
     expect(pagesOf(doc)).toHaveLength(1);
     const shapes = doc.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []));
     expect(shapes).toHaveLength(1);
+  });
+  it('a Figma or Sketch «Artboard» rect stays an object; an Illustrator one with a stroke too (R4 fix 7)', async () => {
+    const figma = await imp(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
+<rect id="Artboard" x="0" y="0" width="200" height="100" fill="#fff"/><rect x="10" y="10" width="20" height="20" fill="#f00"/></svg>`);
+    expect(pagesOf(figma)).toHaveLength(1);
+    expect(figma.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []))).toHaveLength(2);
+    const stroked = await imp(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="adobe:ns:meta/" xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/" width="200" height="100" viewBox="0 0 200 100">
+<rect id="Artboard_1" x="0" y="0" width="200" height="100" fill="#fff" stroke="#000" stroke-width="4"/><rect x="10" y="10" width="20" height="20" fill="#f00"/></svg>`);
+    expect(stroked.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []))).toHaveLength(2);
   });
 });
 

@@ -46,8 +46,26 @@ export function parseSvgPages(svgText: string, toPage?: Mat): Page[] {
   });
 }
 
-/** Illustrator artboard rects: a page, not an object (importSvg removes them before walking the shapes). */
+/** Candidate Illustrator artboard rects; only those `isArtboardRect` accepts in a file `fromIllustrator` are pages. */
 export const ARTBOARD_SELECTOR = 'rect[id^="Artboard"], rect[data-artboard="true"], rect[data-artboard="1"]';
+
+/** The file was written by Illustrator: its generator comment or Adobe's namespaces / XMP packet. */
+export function fromIllustrator(svgText: string): boolean {
+  return /Generator:\s*Adobe Illustrator/i.test(svgText) || /\bxmlns:(?:i|x)\s*=\s*["'][^"']*ns\.adobe\.com/i.test(svgText) || /<x:xmpmeta\b/i.test(svgText);
+}
+
+/**
+ * An artboard rect is a plain page frame: no stroke, gradient, pattern, filter, mask, clip or transform. Anything
+ * else (Figma or Sketch name frames «Artboard» too) is user art and stays an object.
+ */
+export function isArtboardRect(attr: (name: string) => string | null): boolean {
+  const style = (attr('style') ?? '').toLowerCase();
+  const stroke = attr('stroke');
+  if (stroke && stroke.trim() !== 'none') return false;
+  if (/(?:^|;)\s*stroke\s*:\s*(?!none\b)/.test(style)) return false;
+  if (/url\(/i.test(attr('fill') ?? '') || /url\(/.test(style)) return false;
+  return !['filter', 'mask', 'clip-path', 'transform'].some((a) => attr(a)) && !/(?:^|;)\s*(?:filter|mask|clip-path)\s*:/.test(style);
+}
 
 function readSvgPages(svgText: string): Page[] {
   const stripped = svgText.replace(/<!--[\s\S]*?-->/g, '');
@@ -77,10 +95,12 @@ function readSvgPages(svgText: string): Page[] {
   }
   if (pages.length > 0) return pages;
 
-  // 2. Illustrator artboards encoded as <rect id="Artboard_..." ...> or data-artboard
+  // 2. Illustrator artboards encoded as <rect id="Artboard_..." ...> or data-artboard, only in Illustrator files
+  if (!fromIllustrator(svgText)) return pages;
   const aiRe = /<rect\b([^>]*(?:id\s*=\s*["']Artboard[^"']*["']|data-artboard\s*=\s*["'](?:true|1)["'])[^>]*)\/?>/gi;
   while ((m = aiRe.exec(stripped))) {
     const attrs = m[1];
+    if (!isArtboardRect((a) => attrVal(attrs, a))) continue;
     const w = numAttr(attrs, 'width', 0);
     const h = numAttr(attrs, 'height', 0);
     if (w <= 0 || h <= 0) continue;

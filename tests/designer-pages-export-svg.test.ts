@@ -74,7 +74,8 @@ describe('Pages export & SVG interop (Inkscape + Illustrator)', () => {
   });
 
   it('parses Illustrator artboard rects into pages', () => {
-    const aiSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800">
+    const aiSvg = `<!-- Generator: Adobe Illustrator 28.0.0, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800">
       <rect id="Artboard_1" data-name="Hero" x="0" y="0" width="800" height="800" fill="#ffffff"/>
       <rect id="Artboard_2" data-name="Mobile" x="850" y="0" width="375" height="800" fill="#111111"/>
     </svg>`;

@@ -4,7 +4,7 @@ import { pinPaintMode } from '../paintMode';
 import { normalizeObjectTree } from '../objectTreeNormalize';
 import { createDoc, newRasterLayer, newVectorLayer } from '../doc';
 import { withPages } from '../pages';
-import { ARTBOARD_SELECTOR, parseSvgPages } from '../pagesSvg';
+import { ARTBOARD_SELECTOR, fromIllustrator, isArtboardRect, parseSvgPages } from '../pagesSvg';
 import { sanitizeSvg } from './sanitize';
 import { walkSvg, type Item, type Own, type Place, type RasterItem } from './structure';
 import { defaultRasterizer, type Rasterizer } from './rasterize';
@@ -75,7 +75,10 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
   if (unsafeUseExpansion(clean.root, MAX_USE_ELEMENTS, 0)) return { error: 'SVG use expansion limit reached; import stopped.' };
   // Illustrator's artboard rects are pages, not objects as well (pagesSvg.ts).
   const svgPagesRaw = parseSvgPages(text);
-  if (svgPagesRaw.length && !/<inkscape:page\b/i.test(text)) clean.root.querySelectorAll(ARTBOARD_SELECTOR).forEach((el) => el.remove());
+  // Only the rects that became pages go (an Illustrator file, a plain frame); any other «Artboard» rect is user art.
+  if (svgPagesRaw.length && !/<inkscape:page\b/i.test(text) && fromIllustrator(text)) {
+    clean.root.querySelectorAll(ARTBOARD_SELECTOR).forEach((el) => { if (isArtboardRect((a) => el.getAttribute(a))) el.remove(); });
+  }
   const walked = walkSvg(clean.root);
   if (walked.items.some((item) => item.kind === 'raster') && (walked.warnings.includes('use expansion limit reached; content skipped') || unsafeUseExpansion(clean.root))) {
     return { error: 'SVG use expansion limit reached; import stopped before rasterizing.' };
