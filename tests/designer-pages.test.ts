@@ -25,8 +25,8 @@ function seedSessionDoc() {
   }
   const doc = createDoc('Test Pages', 800, 600, '#ffffff');
   doc.layers = [
-    newVectorLayer('Rect on P1', [{ type: 'rect', x: 50, y: 50, w: 120, h: 80, fill: '#3b82f6', stroke: null, strokeWidth: 0, opacity: 1 }]),
-    newVectorLayer('Off-page', [{ type: 'rect', x: -300, y: 40, w: 100, h: 100, fill: '#ef4444', stroke: null, strokeWidth: 0, opacity: 1 }]),
+    newVectorLayer('Rect on P1', [{ type: 'rect', x: 50, y: 50, w: 120, h: 80, fill: '#3b82f6', stroke: null, strokeWidth: 0, radius: 0 }]),
+    newVectorLayer('Off-page', [{ type: 'rect', x: -300, y: 40, w: 100, h: 100, fill: '#ef4444', stroke: null, strokeWidth: 0, radius: 0 }]),
   ];
   addDoc(sid, doc);
   return { sid, docId: doc.id };
@@ -57,7 +57,7 @@ describe('Designer Pages (Inkscape infinite canvas model)', () => {
   it('supports add, duplicate (with/without objects), delete (keeps >=1, preserves objects), rename, reorder, move, resize, fit, background', () => {
     let doc = createDoc('Ops', 800, 600, '#ffffff');
     doc.layers = [
-      newVectorLayer('Box', [{ type: 'rect', x: 100, y: 100, w: 200, h: 150, fill: '#000', stroke: null, strokeWidth: 0, opacity: 1 }]),
+      newVectorLayer('Box', [{ type: 'rect', x: 100, y: 100, w: 200, h: 150, fill: '#000', stroke: null, strokeWidth: 0, radius: 0 }]),
     ];
 
     // Add page (20 px to the right of page 1)

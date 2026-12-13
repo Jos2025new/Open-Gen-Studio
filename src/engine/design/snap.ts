@@ -1,5 +1,6 @@
 import { paintModeOf } from './paintMode';
 import { DEFAULT_GRID } from '../storeBindings';
+import { pagesOf } from './pages';
 import type { DesignDoc, Layer } from '../types';
 import { layerBox } from './render';
 
@@ -51,11 +52,13 @@ export const SNAP_DEFAULT: SnapOptions = { on: true, page: true, layers: true, g
 type Box = { x: number; y: number; w: number; h: number };
 
 /** The lines a moving box can stick to. */
-export function snapTargets(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides'>, movingId: string, opts: SnapOptions): { xs: number[]; ys: number[] } {
+export function snapTargets(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides' | 'background' | 'page1' | 'pages'>, movingId: string, opts: SnapOptions): { xs: number[]; ys: number[] } {
   const xs: number[] = [], ys: number[] = [];
   if (opts.page) {
-    xs.push(0, doc.width / 2, doc.width);
-    ys.push(0, doc.height / 2, doc.height);
+    for (const pg of pagesOf(doc)) {
+      xs.push(pg.x, pg.x + pg.width / 2, pg.x + pg.width);
+      ys.push(pg.y, pg.y + pg.height / 2, pg.y + pg.height);
+    }
   }
   if (opts.guides !== false) {
     xs.push(...(doc.guides?.x ?? []));

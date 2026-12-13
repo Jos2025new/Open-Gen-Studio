@@ -24,6 +24,7 @@ import { SampleLoupe } from './SampleLoupe';
 import { guideAt, type GuideAxis } from '../../engine/design/guides';
 import { GuideContextMenu } from './GuideContextMenu';
 import { DocPageActions } from './DocPageActions';
+import { activePageOf } from '../../engine/design/pages';
 import { getSelection } from '../../engine/design/pixelSelection';
 import { SelectCursor } from './SelectCursor';
 import { markDown } from '../../engine/design/modifierGate';
@@ -254,7 +255,7 @@ export function Stage(props: StageProps) {
         />
       )}
       {rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
-        <Ruler key={side} side={side} view={view} size={size} guides={doc.guides}
+        <Ruler key={side} side={side} view={view} size={size} guides={doc.guides} pageOrigin={side === 'top' ? activePageOf(doc).x : activePageOf(doc).y}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);

@@ -14,7 +14,7 @@ describe('Pages export & SVG interop (Inkscape + Illustrator)', () => {
     const added = addPage(doc, { name: 'Back', background: '#112233' });
     doc = added.doc;
     const offLayer = newVectorLayer('Off-page', [
-      { type: 'rect', x: -200, y: 50, w: 150, h: 100, fill: '#ef4444', stroke: '#000000', strokeWidth: 10, opacity: 1 },
+      { type: 'rect', x: -200, y: 50, w: 150, h: 100, fill: '#ef4444', stroke: '#000000', strokeWidth: 10, radius: 0 },
     ]);
     doc.layers = [offLayer];
 
@@ -48,10 +48,10 @@ describe('Pages export & SVG interop (Inkscape + Illustrator)', () => {
     doc = addPage(doc, { name: 'Slide 2', background: '#f5f5f5' }).doc;
     doc = addPage(doc, { name: 'Slide 3', background: null }).doc;
     doc.layers = [
-      newVectorLayer('Shapes', [{ type: 'rect', x: 50, y: 50, w: 100, h: 100, fill: '#3b82f6', stroke: null, strokeWidth: 0, opacity: 1 }]),
+      newVectorLayer('Shapes', [{ type: 'rect', x: 50, y: 50, w: 100, h: 100, fill: '#3b82f6', stroke: null, strokeWidth: 0, radius: 0 }]),
     ];
 
-    const svg = await docToSvg(doc, {});
+    const svg = await docToSvg(doc, { rasterHref: async () => null, layout: () => ({ lines: [], width: 0, lineHeightPx: 16 }), ascent: () => 12 });
     expect(svg).toContain('<sodipodi:namedview');
     expect(svg).toContain('<inkscape:page');
     expect(svg).toContain('inkscape:label="Slide 2"');

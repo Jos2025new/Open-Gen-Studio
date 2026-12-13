@@ -1,0 +1,169 @@
+import { useState } from 'react';
+import { CopyPlus, Ellipsis, Eye, EyeOff, Frame, Maximize, Pencil, Plus, Trash } from '../ui/icons';
+import type { DesignDoc, Page } from '../../engine/types';
+import { activePageOf, pagesOf } from '../../engine/design/pages';
+import {
+  addPageAction, deletePageAction, duplicatePageAction, fitPageAction,
+  renamePageAction, selectPageAction, setPageBackgroundAction,
+} from '../../engine/design/pageOps';
+import { setUi, useStore } from '../../store/store';
+import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
+import { Button, MenuItem } from '../ui/primitives';
+
+interface PageRowProps {
+  sessionId: string;
+  doc: DesignDoc;
+  page: Page;
+  active: boolean;
+  canDelete: boolean;
+  onSelect: (pg: Page) => void;
+}
+
+function PageItemMenu({ sessionId, doc, page, canDelete, onClose }: { sessionId: string; doc: DesignDoc; page: Page; canDelete: boolean; onClose: () => void }) {
+  const [mode, setMode] = useState<'menu' | 'rename'>('menu');
+  const [name, setName] = useState(page.name);
+  const run = (fn: () => void) => { fn(); onClose(); };
+
+  if (mode === 'rename') {
+    return (
+      <>
+        <PopoverHeader title="Rename page" onBack={() => setMode('menu')} />
+        <form className="subject-new" onSubmit={(e) => { e.preventDefault(); if (name.trim()) run(() => renamePageAction(sessionId, doc.id, page.id, name)); }}>
+          <input autoFocus aria-label="Page name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Save</Button>
+        </form>
+      </>
+    );
+  }
+  return (
+    <div className="menu" role="menu">
+      <MenuItem icon={Pencil} label="Rename" onClick={() => { setName(page.name); setMode('rename'); }} />
+      <MenuItem icon={CopyPlus} label="Duplicate page" onClick={() => run(() => { duplicatePageAction(sessionId, doc.id, page.id, false); })} />
+      <MenuItem icon={CopyPlus} label="Duplicate with objects" onClick={() => run(() => { duplicatePageAction(sessionId, doc.id, page.id, true); })} />
+      <MenuItem icon={Maximize} label="Fit to content" onClick={() => run(() => { fitPageAction(sessionId, doc.id, page.id, null); })} />
+      <MenuItem
+        icon={Frame}
+        label={page.background ? 'Transparent background' : 'White background'}
+        onClick={() => run(() => { setPageBackgroundAction(sessionId, doc.id, page.id, page.background ? null : '#ffffff'); })}
+      />
+      {canDelete && <MenuItem icon={Trash} label="Delete page" danger onClick={() => run(() => { deletePageAction(sessionId, doc.id, page.id); })} />}
+    </div>
+  );
+}
+
+function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRowProps) {
+  const pop = usePopover();
+  const aspect = Math.max(0.4, Math.min(2.2, page.width / Math.max(1, page.height)));
+  const thumbH = 16;
+  const thumbW = Math.max(10, Math.round(thumbH * aspect));
+
+  return (
+    <div
+      role="option"
+      aria-selected={active}
+      tabIndex={0}
+      className={`page-chip${active ? ' is-active' : ''}`}
+      onClick={() => onSelect(page)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(page); }
+        else if ((e.key === 'Delete' || e.key === 'Backspace') && canDelete) { e.preventDefault(); deletePageAction(sessionId, doc.id, page.id); }
+      }}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.4rem',
+        borderRadius: '0.375rem', cursor: 'pointer', fontSize: '0.75rem',
+        background: active ? 'var(--accent-soft, rgba(96,165,250,0.16))' : 'var(--surface-2, rgba(255,255,255,0.04))',
+        border: `1px solid ${active ? 'var(--accent-ui, #60a5fa)' : 'var(--border, rgba(255,255,255,0.1))'}`,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: `${thumbW}px`, height: `${thumbH}px`, borderRadius: '2px', flexShrink: 0,
+          background: page.background ?? 'repeating-conic-gradient(#777 0% 25%, #aaa 0% 50%) 50% / 6px 6px',
+          border: '1px solid rgba(128,128,128,0.45)',
+        }}
+      />
+      <span style={{ maxWidth: '7rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{page.name}</span>
+      <button
+        ref={pop.ref}
+        type="button"
+        className="icon-btn icon-btn-sm"
+        aria-label={`Page actions for ${page.name}`}
+        aria-haspopup="menu"
+        aria-expanded={pop.open}
+        onClick={(e) => { e.stopPropagation(); pop.toggle(); }}
+      >
+        <Ellipsis size={12} aria-hidden="true" />
+      </button>
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={210} align="end" placement="bottom-start" label={`${page.name} actions`}>
+        <PageItemMenu sessionId={sessionId} doc={doc} page={page} canDelete={canDelete} onClose={pop.close} />
+      </Popover>
+    </div>
+  );
+}
+
+/**
+ * Compact pages strip with proportional thumbnails, "+", per-page "…" menu, keyboard navigation,
+ * and "Clip view to pages" / "Hide pages" toggles.
+ */
+export function PagesStrip({ sessionId, doc, onFocusPage }: { sessionId: string; doc: DesignDoc; onFocusPage?: (pg: Page) => void }) {
+  const pages = pagesOf(doc);
+  const active = activePageOf(doc);
+  const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
+  const hidePages = useStore((s) => Boolean(s.ui.hidePages));
+
+  const select = (pg: Page) => {
+    selectPageAction(sessionId, doc.id, pg.id);
+    onFocusPage?.(pg);
+  };
+
+  return (
+    <div
+      className="pages-strip"
+      role="listbox"
+      aria-label="Pages"
+      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.5rem' }}
+    >
+      {pages.map((pg) => (
+        <PageChip
+          key={pg.id}
+          sessionId={sessionId}
+          doc={doc}
+          page={pg}
+          active={pg.id === active.id}
+          canDelete={pages.length > 1}
+          onSelect={select}
+        />
+      ))}
+      <button
+        type="button"
+        className="icon-btn icon-btn-sm"
+        aria-label="Add page"
+        data-tip="Add page (20 px to the right)"
+        onClick={() => addPageAction(sessionId, doc.id)}
+      >
+        <Plus size={14} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={`icon-btn icon-btn-sm${clipViewToPages ? ' is-active' : ''}`}
+        aria-label="Clip view to pages"
+        aria-pressed={clipViewToPages}
+        data-tip={clipViewToPages ? 'Clip view to pages: on' : 'Clip view to pages: off'}
+        onClick={() => setUi({ clipViewToPages: !clipViewToPages })}
+      >
+        <Frame size={14} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={`icon-btn icon-btn-sm${hidePages ? ' is-active' : ''}`}
+        aria-label="Hide pages"
+        aria-pressed={hidePages}
+        data-tip={hidePages ? 'Pages hidden' : 'Hide pages'}
+        onClick={() => setUi({ hidePages: !hidePages })}
+      >
+        {hidePages ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}

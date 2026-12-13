@@ -8,6 +8,7 @@ import { record } from './history';
 import { shapeBox, translateLayer } from './doc';
 import { looksUnchanged, noChangeNote } from './symmetry';
 import { shiftStroke, strokeBox } from './strokes';
+import { pageBox, pageForBox } from './pages';
 import { moveRasterStroke, rasterStrokeBox } from './rasterStrokes';
 import {composeRaster} from './rasterCompose';
 import { alignBoxDelta, distributeBoxes, turnVector, unionBoxes, type AlignTo, type Box, type RelativeTo, type Turn } from './transform';
@@ -165,14 +166,15 @@ export function alignObjectDeltas(doc: Pick<DesignDoc, 'width' | 'height'>, laye
 }
 
 /** The same for boxes that may come from several layers (the ids must be unique among them). */
-export function alignBoxes(doc: Pick<DesignDoc, 'width' | 'height'>, objs: Array<{ id: string; box: Box }>, to: AlignTo, rel: RelativeTo, asGroup = false): Map<string, { dx: number; dy: number }> {
+export function alignBoxes(doc: Pick<DesignDoc, 'width' | 'height'> & Partial<Pick<DesignDoc, 'background' | 'page1' | 'pages' | 'activePageId'>>, objs: Array<{ id: string; box: Box }>, to: AlignTo, rel: RelativeTo, asGroup = false): Map<string, { dx: number; dy: number }> {
   const out = new Map<string, { dx: number; dy: number }>();
   if (!objs.length) return out;
   const boxes = objs.map((o) => o.box);
   const biggest = () => [...objs].sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)[0];
   const smallest = () => [...objs].sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
   const anchor = rel === 'first' ? objs[0] : rel === 'last' ? objs[objs.length - 1] : rel === 'biggest' ? biggest() : rel === 'smallest' ? smallest() : null;
-  const ref: Box | null = rel === 'page' ? { x: 0, y: 0, w: doc.width, h: doc.height }
+  const ref: Box | null = rel === 'page'
+    ? pageBox(pageForBox({ background: null, ...doc }, unionBoxes(boxes)))
     : anchor?.box ?? unionBoxes(boxes);
   if (!ref) return out;
   if (asGroup && rel === 'selection') return out;

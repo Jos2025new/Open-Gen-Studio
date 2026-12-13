@@ -8,7 +8,13 @@ import { blurRegion } from './shapeLook';
 import { findPage, pageBox, pagesOf } from './pages';
 import { drawExport, exportDoc, type RasterMime } from './exportRaster';
 import { docToSvg, type SvgDeps } from './export';
-import { layerBox } from './render';
+import { layerBox, layoutText, textAscent } from './render';
+
+const DEFAULT_SVG_DEPS: SvgDeps = {
+  rasterHref: async () => null,
+  layout: layoutText,
+  ascent: textAscent,
+};
 
 export interface PageExportOptions {
   withBackground?: boolean;
@@ -75,7 +81,7 @@ export async function exportSinglePage(
   doc: DesignDoc,
   pageId: string | null | undefined,
   opts: PageExportOptions = {},
-  svgDeps: SvgDeps = {},
+  svgDeps: SvgDeps = DEFAULT_SVG_DEPS,
 ): Promise<PageExportFile> {
   const pg: Page = findPage(doc, pageId);
   const box = pageBox(pg);
@@ -102,7 +108,7 @@ export async function exportSinglePage(
 export async function exportAllPages(
   doc: DesignDoc,
   opts: PageExportOptions = {},
-  svgDeps: SvgDeps = {},
+  svgDeps: SvgDeps = DEFAULT_SVG_DEPS,
 ): Promise<PageExportFile[]> {
   const out: PageExportFile[] = [];
   for (const pg of pagesOf(doc)) {
