@@ -20,6 +20,7 @@ import { record } from '../../engine/design/history';
 import { toolBlockReason } from '../../engine/design/rules';
 import { DESIGN_EXPORT_KEY, DESIGN_TOOL_KEYS } from '../../engine/shortcuts';
 import { applyBoolean } from '../../engine/design/shapeBuilder';
+import { applyClipMask } from '../../engine/design/clipMask';
 import type { BoolOp } from '../../engine/design/shapeBoolean';
 import type { UiState } from '../../store/store';
 import { STACK_OPS, type StackOp } from '../../engine/design/stackOrder';
@@ -102,6 +103,10 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     // Ctrl+Alt+U / S / I / E: Union, Subtract, Intersect, Exclude on the picked shapes (Ctrl+E, merge down, has no Alt).
     e.preventDefault();
     applyBoolean(sessionId, doc.id, BOOLEAN_KEYS[e.code?.startsWith('Key') ? e.code.slice(3).toLowerCase() : k]);
+  } else if (mod && !e.shiftKey && (e.code === 'Digit7' || e.code === 'Numpad7' || k === '7')) {
+    // Ctrl+7 makes a clipping mask of the picked shapes (the top one clips), Ctrl+Alt+7 releases it (Illustrator).
+    e.preventDefault();
+    applyClipMask(sessionId, doc.id, e.altKey ? 'release' : 'top');   // says why when it cannot
   } else if (!mod && !e.altKey && e.shiftKey && k === 'm' && (!tools || tools.has('shapeBuilder'))) {
     e.preventDefault();
     setUi({ tool: 'shapeBuilder' });

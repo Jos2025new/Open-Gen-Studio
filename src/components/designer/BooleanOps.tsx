@@ -4,6 +4,7 @@ import { setUi } from '../../store/store';
 import { onlyPick, useObjectSelection } from '../../engine/design/objectSelection';
 import { BOOL_OPS, isFillable, type BoolOp } from '../../engine/design/shapeBoolean';
 import { applyBoolean, pickedShapes } from '../../engine/design/shapeBuilder';
+import { applyClipMask } from '../../engine/design/clipMask';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import '../../styles/shape-builder.css';
@@ -26,10 +27,11 @@ export function BooleanOps({ sessionId, doc }: { sessionId: string; doc: DesignD
   const tipOf = (b: (typeof BOOL_OPS)[number]) => `${b.label}  ${b.key ? `Ctrl+Alt+${b.key}` : ''} · ${b.tip}${why}`.replace('  ·', ' ·');
   return <div className="boolean-ops" role="group" aria-label="Combine shapes">
     {BOOL_OPS.filter((b) => b.op !== 'divide').map((b) => <IconButton key={b.op} icon={BOOL_ICONS[b.op]} size="sm" label={tipOf(b)} disabled={!ready} onClick={() => run(b.op)} />)}
-    <button type="button" ref={pop.ref} className="opt boolean-more" aria-haspopup="menu" aria-expanded={pop.open} aria-label="More ways to combine" data-tip="More: Divide, Shape Builder" onClick={pop.toggle}><ChevronDown size={14} /></button>
+    <button type="button" ref={pop.ref} className="opt boolean-more" aria-haspopup="menu" aria-expanded={pop.open} aria-label="More ways to combine" data-tip="More: Divide, Clip, Shape Builder" onClick={pop.toggle}><ChevronDown size={14} /></button>
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="top-start" width={240} label="Combine shapes">
       <div className="node-more">
         <button type="button" className="opt" disabled={!ready} data-tip={tipOf(BOOL_OPS[4])} onClick={() => run('divide')}>Divide</button>
+        <button type="button" className="opt" data-tip="Clip with the top shape · Ctrl+7 (Ctrl+Alt+7 releases)" onClick={() => { applyClipMask(sessionId, doc.id, 'top'); pop.close(); }}>Clip</button>
         <button type="button" className="opt" data-tip="Drag across the regions you want to merge · Shift+M" onClick={() => { setUi({ tool: 'shapeBuilder' }); pop.close(); }}>Shape Builder</button>
       </div>
     </Popover>
