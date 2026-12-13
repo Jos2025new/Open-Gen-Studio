@@ -1,4 +1,5 @@
-import type { DesignDoc, VectorLayer, VectorShape } from '../types';
+import { uid } from '../../lib/id';
+import type { DesignDoc, TextLayer, VectorLayer, VectorShape } from '../types';
 import { getDoc, mutateDoc } from './docActions';
 import { freshShapeIds, newVectorLayer, shapeBox, unionBox, type Box } from './doc';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
@@ -108,11 +109,40 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
   if (!isSvgText(text)) return null;
   const res = await importSvg(text, 'Pasted', async () => null);
   if ('error' in res) throw new Error(`Could not paste the SVG: ${res.error}`);
-  const shapes = res.doc.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []));
+  const vecLayers = res.doc.layers.filter((l): l is VectorLayer => l.type === 'vector' && l.shapes.length > 0);
+  const shapes = vecLayers.flatMap((l) => l.shapes);
   const box = picksBox(shapes);
   if (!box) return null;
   const [dx, dy] = !at.inPlace && at.view ? centerOn(box, at.view) : [0, 0];
-  return insertShapes(sessionId, docId, shapes, dx, dy);
+  const rich = vecLayers.length > 1 || vecLayers.some((l) => l.opacity < 1 || l.blend !== 'normal' || !l.visible || (l.objectGroups?.length ?? 0) > 0);
+  if (!rich) return insertShapes(sessionId, docId, shapes, dx, dy);
+  const addedLayers: VectorLayer[] = [];
+  const picks: ObjectPick[] = [];
+  for (const src of vecLayers) {
+    const groupMap = new Map<string, string>();
+    for (const g of src.objectGroups ?? []) groupMap.set(g.id, uid('og'));
+    const nextGroups = src.objectGroups?.map((g) => ({
+      ...g,
+      id: groupMap.get(g.id)!,
+      parentId: g.parentId ? groupMap.get(g.parentId) : undefined,
+    }));
+    const nextShapes = freshShapeIds(src.shapes, (s) => ({
+      x: s.x + dx,
+      y: s.y + dy,
+      groupId: s.groupId ? groupMap.get(s.groupId) : undefined,
+    }));
+    const layerId = uid('lyr');
+    addedLayers.push({ ...src, id: layerId, shapes: nextShapes, ...(nextGroups?.length ? { objectGroups: nextGroups } : { objectGroups: undefined }) });
+    picks.push({ layerId, ids: nextShapes.map((s) => s.id) });
+  }
+  mutateDoc(sessionId, docId, (d) => ({
+    ...d,
+    layers: [...d.layers, ...addedLayers],
+    activeLayerId: addedLayers[addedLayers.length - 1]?.id ?? d.activeLayerId,
+    updatedAt: Date.now(),
+  }));
+  setObjectPicks(docId, picks);
+  return picks.flatMap((p) => p.ids);
 }
 
 // ------------------------------------------------------------------ duplicate
@@ -159,12 +189,14 @@ const STYLE_PARTS = {
     'join', 'cap', 'miter', 'dash', 'dashOffset', 'paintOrder', 'markerStart', 'markerEnd', 'scaleStroke'],
   effects: ['blur'],
 } as const;
-/** «Paste properties» parts: all of them, or only the fill, the stroke or the effects (Figma's paste-properties split). */
-export type StylePart = 'all' | keyof typeof STYLE_PARTS;
+/** «Paste properties» parts: all of them, or only the fill, stroke, effects, or text style. */
+export type StylePart = 'all' | keyof typeof STYLE_PARTS | 'text';
 const STYLE_KEYS = [...STYLE_PARTS.fill, ...STYLE_PARTS.stroke, ...STYLE_PARTS.effects] as const;
+const TEXT_STYLE_KEYS = ['fontFamily', 'fontSize', 'fontWeight', 'italic', 'underline', 'strike', 'align', 'lineHeight', 'letterSpacing', 'color'] as const;
 export type ShapeStyle = Partial<Pick<VectorShape, (typeof STYLE_KEYS)[number]>>;
+export type CopiedTextStyle = Partial<Pick<TextLayer, (typeof TEXT_STYLE_KEYS)[number]>>;
 
-let style: { look: ShapeStyle; givesFill: boolean } | null = null;
+let style: { look?: ShapeStyle; givesFill: boolean; textLook?: CopiedTextStyle } | null = null;
 export const hasCopiedStyle = (): boolean => Boolean(style);
 export function clearCopiedStyle(): void { style = null; }
 
@@ -191,6 +223,7 @@ const admits = (fill: boolean, k: string): boolean => fill || !LINE_NO_FILL.has(
  * stay as the target had them, and a line target takes no fill.
  */
 function withStyle(s: VectorShape, look: ShapeStyle, sourceFill: boolean, part: StylePart = 'all'): VectorShape {
+  if (part === 'text') return s;
   const next = { ...s } as Record<string, unknown>;
   for (const k of part === 'all' ? STYLE_KEYS : STYLE_PARTS[part]) {
     if (!admits(sourceFill, k) || !admits(s.type !== 'line', k)) continue;
@@ -200,19 +233,45 @@ function withStyle(s: VectorShape, look: ShapeStyle, sourceFill: boolean, part: 
   return next as unknown as VectorShape;
 }
 
-/** Remember the look of the first picked shape. False when nothing is picked. */
+/** Remember the look of the first picked shape, or of the active text layer. False when nothing is picked. */
 export function copyStyle(sessionId: string, docId: string): boolean {
   const doc = getDoc(sessionId, docId);
-  const first = doc && pickedVectorShapes(doc, objectPicks(docId))[0];
-  if (!first) return false;
-  style = { look: styleOf(first.shape), givesFill: givesFill(first.shape) };
-  return true;
+  if (!doc) return false;
+  const first = pickedVectorShapes(doc, objectPicks(docId))[0];
+  if (first) {
+    style = { look: styleOf(first.shape), givesFill: givesFill(first.shape) };
+    return true;
+  }
+  const active = doc.layers.find((l) => l.id === doc.activeLayerId);
+  if (active?.type === 'text') {
+    const textLook: Record<string, unknown> = {};
+    for (const k of TEXT_STYLE_KEYS) {
+      const v = active[k];
+      if (v !== undefined) textLook[k] = structuredClone(v);
+    }
+    style = { givesFill: false, textLook: textLook as CopiedTextStyle };
+    return true;
+  }
+  return false;
 }
 
-/** Apply the remembered look (all of it, or one part) to every picked shape (every layer), one undo step. Returns how many changed. */
+/** Apply the remembered look (all of it, or one part) to every picked shape (or active text layer), one undo step. Returns how many changed. */
 export function pasteStyle(sessionId: string, docId: string, part: StylePart = 'all'): number {
   const doc = getDoc(sessionId, docId);
   if (!doc || !style) return 0;
+  if (style.textLook && (part === 'text' || part === 'all')) {
+    const active = doc.layers.find((l) => l.id === doc.activeLayerId);
+    if (active?.type === 'text' && !active.locked) {
+      const patch = structuredClone(style.textLook);
+      mutateDoc(sessionId, docId, (d) => ({
+        ...d,
+        layers: d.layers.map((l) => (l.id === active.id && l.type === 'text' ? { ...l, ...patch } : l)),
+      }));
+      return 1;
+    }
+    if (part === 'text') return 0;
+  }
+  if (!style.look || part === 'text') return 0;
   const hit = pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked);
   if (!hit.length) return 0;
   const { look, givesFill: sourceFill } = style, ids = new Set(hit.map((x) => x.shape.id));

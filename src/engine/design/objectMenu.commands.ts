@@ -68,8 +68,8 @@ export const commands = [
   docCommand({
     id: 'designer.object.paste_style',
     title: 'Paste properties',
-    description: 'Gives every picked shape the copied look (all, or only its fill, stroke or effects), in one undo step. Returns {changed}.',
-    args: z.object({ part: z.enum(['all', 'fill', 'stroke', 'effects']).optional() }).strict(),
+    description: 'Gives every picked shape or active text layer the copied look (all, or only its fill, stroke, effects, or text style), in one undo step. Returns {changed}.',
+    args: z.object({ part: z.enum(['all', 'fill', 'stroke', 'effects', 'text']).optional() }).strict(),
     effect: 'write',
     available: (ctx) => { const t = picked(ctx); return t !== true ? t : hasCopiedStyle() ? true : 'Copy properties first.'; },
     run: (on, args) => {
