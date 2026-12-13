@@ -7,7 +7,7 @@ import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { historyDepth } from '../src/engine/design/history';
 import { addGlobalColor, bindShapeGlobalColor, updateGlobalColor } from '../src/engine/design/globalColors';
 import { createLiveBoolean } from '../src/engine/design/liveBoolean';
-import { addLayoutGrid, guidesFromBox } from '../src/engine/design/layoutGrid';
+import { addLayoutGrid, applyGuideColor, guidesFromBox, updateLayoutGrid } from '../src/engine/design/layoutGrid';
 import { applyColorMapToDocument, previewRecolorMap } from '../src/engine/design/paletteRecolor';
 import { addPage } from '../src/engine/design/pageOps';
 import { exportSinglePage } from '../src/engine/design/pagesExport';
@@ -161,6 +161,21 @@ describe('grid and guide commands', () => {
 });
 
 describe('global color commands', () => {
+  it('Guide color with guides locked records no undo step; layout_update uses updateLayoutGrid (R4 fix 9)', async () => {
+    setUi({ lockGuides: true });
+    const before = undos();
+    expect(applyGuideColor(sid, docId, '#ff00ff')).toBe(false);
+    expect(undos()).toBe(before);
+    setUi({ lockGuides: false });
+    expect(applyGuideColor(sid, docId, '#ff00ff')).toBe(true);
+    expect(undos()).toBe(before + 1);
+    const made = (await call('designer.grid.layout_add', { kind: 'columns', count: 4, gutter: 10, margin: 20 })) as { results?: Array<{ id: string }> };
+    const gid = made.results![0].id;
+    expect((await call('designer.grid.layout_update', { id: gid, count: 6 })).ok).toBe(true);
+    expect(doc().layoutGrids![0]).toEqual(updateLayoutGrid({ ...doc(), layoutGrids: [{ ...doc().layoutGrids![0], count: 6 }] }, gid, {}).layoutGrids![0]);
+    expect(updateLayoutGrid(doc(), gid, { count: 999, gutter: -5 }).layoutGrids![0]).toMatchObject({ count: 64, gutter: 0 });
+  });
+
   it('shape commands refuse a hidden layer, as the interface does (R4 fix 8)', async () => {
     mutateDoc(sid, docId, (d) => ({ ...d, layers: d.layers.map((l) => ({ ...l, visible: false })) }));
     const before = JSON.stringify(shapes());

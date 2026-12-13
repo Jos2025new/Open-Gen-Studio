@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { clearGuides, guideCount, guidesAroundPage, placeGuide, useGuidesLockTip, type GuideAxis } from '../../engine/design/guides';
-import { addLayoutGrid, DEFAULT_GUIDE_COLOR, removeLayoutGrid, setDocGrid, setGuideColor } from '../../engine/design/layoutGrid';
+import { addLayoutGrid, applyGuideColor, DEFAULT_GUIDE_COLOR, removeLayoutGrid, setDocGrid } from '../../engine/design/layoutGrid';
 import { mutateDoc } from '../../engine/design/docActions';
 import { TemplateMenuThumb } from '../gallery/EntryThumb';
 import { applyGuideSet, guideSetsOf, removeGuideSet, saveGuideSet } from '../../engine/design/guideTemplates';
@@ -184,7 +184,7 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
           label="Guide color"
           value={doc.guides?.color || DEFAULT_GUIDE_COLOR}
           opaque
-          onChange={(c) => mutateDoc(sessionId, doc.id, (d) => setGuideColor(d, c))}
+          onChange={(c) => { if (!applyGuideColor(sessionId, doc.id, c) && lockTip) toast(lockTip, 'info'); }}
         />
         <label>
           Doc grid (px)

@@ -2,6 +2,7 @@ import { uid } from '../../lib/id';
 import type { DesignDoc, DocGrid, LayoutGrid, Page } from '../types';
 import { touch, type Box } from './doc';
 import { guidesLocked } from './guides';
+import { getDoc, mutateDoc } from './docActions';
 
 export const DEFAULT_GUIDE_COLOR = '#2fb8ff';
 export const DEFAULT_LAYOUT_GRID_COLOR = 'rgba(239, 68, 68, 0.14)';
@@ -48,6 +49,14 @@ export function removeLayoutGrid(doc: DesignDoc, gridId: string): DesignDoc {
   return touch({ ...doc, layoutGrids: next.length ? next : undefined });
 }
 
+/** A layout grid's fields changed by id, clamped as addLayoutGrid clamps them; fields not given stay. */
+export function updateLayoutGrid(doc: DesignDoc, gridId: string, patch: Partial<Omit<LayoutGrid, 'id'>>): DesignDoc {
+  if (!doc.layoutGrids?.some((g) => g.id === gridId)) return doc;
+  const fix = { ...patch, ...(patch.count !== undefined ? { count: Math.max(1, Math.min(64, Math.round(patch.count))) } : {}),
+    ...(patch.gutter !== undefined ? { gutter: Math.max(0, patch.gutter) } : {}), ...(patch.margin !== undefined ? { margin: Math.max(0, patch.margin) } : {}) };
+  return touch({ ...doc, layoutGrids: doc.layoutGrids.map((g) => (g.id === gridId ? { ...g, ...fix } : g)) });
+}
+
 export function setDocGrid(doc: DesignDoc, patch: Partial<DocGrid>): DesignDoc {
   const next: DocGrid = { ...(doc.grid ?? {}), ...patch };
   return touch({ ...doc, grid: next });
@@ -58,6 +67,13 @@ export function setGuideColor(doc: DesignDoc, color: string | undefined): Design
   if (guidesLocked()) return doc;
   const g = doc.guides ?? { x: [], y: [] };
   return touch({ ...doc, guides: { x: g.x, y: g.y, ...(color ? { color } : {}) } });
+}
+
+/** The Guide color field and command: one undo step, none at all while guides are locked (the lock wins, no empty step). */
+export function applyGuideColor(sessionId: string, docId: string, color: string | undefined): boolean {
+  if (guidesLocked() || !getDoc(sessionId, docId)) return false;
+  mutateDoc(sessionId, docId, (d) => setGuideColor(d, color));
+  return true;
 }
 
 export interface GuideEdges {

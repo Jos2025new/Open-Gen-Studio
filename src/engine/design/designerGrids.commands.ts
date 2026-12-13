@@ -5,7 +5,7 @@ import { picksOf } from './commandPicks';
 import { shapeBox, touch, unionBox } from './doc';
 import { mutateDoc } from './docActions';
 import { GUIDES_LOCKED, guidesLocked } from './guides';
-import { addLayoutGrid, guidesFromBox, removeLayoutGrid, setDocGrid, setGuideColor, type GuideEdges } from './layoutGrid';
+import { addLayoutGrid, applyGuideColor, guidesFromBox, removeLayoutGrid, setDocGrid, updateLayoutGrid, type GuideEdges } from './layoutGrid';
 import { clampGrid, GRID_MAX, GRID_MIN } from './snap';
 
 /*
@@ -63,7 +63,7 @@ export const commands = [
     run: (on, args) => {
       if (!docOf(on).layoutGrids?.some((g) => g.id === args.id)) throw new Error(`No layout grid "${args.id}".`);
       const { id, ...patch } = args;
-      mutateDoc(on.session, on.doc, (d) => touch({ ...d, layoutGrids: (d.layoutGrids ?? []).map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
+      mutateDoc(on.session, on.doc, (d) => updateLayoutGrid(d, id, patch));
       return docOf(on).layoutGrids!.find((g) => g.id === id);
     },
   }),
@@ -101,7 +101,7 @@ export const commands = [
     available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : guidesLocked() ? LOCKED : true; },
     run: (on, args) => {
       mustUnlock();
-      mutateDoc(on.session, on.doc, (d) => setGuideColor(d, args.color));
+      applyGuideColor(on.session, on.doc, args.color);
       return { color: docOf(on).guides?.color ?? null };
     },
   }),
