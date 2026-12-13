@@ -26,9 +26,11 @@ export function drawMaskedVector(ctx: CanvasRenderingContext2D, layer: VectorLay
   if (!s || !s.canvas.width || !s.canvas.height) return;
   // The display cache is the stored box's size: the paint is shifted by the box's place (x0, y0).
   const pixels = s.canvas;
+  // A reduced surface (a thumbnail's: fw < pxWidth) is stretched back to the mask's full-buffer pixels; in the editor fw === pxWidth and nothing changes.
+  const frame = multiply(maskFrame(mask), [mask.pxWidth / s.fw, 0, 0, mask.pxHeight / s.fh, 0, 0]);
   let entry = cache.get(layer);
   if (!entry || entry.mask !== pixels) {
-    const out = createCanvas(pixels.width, pixels.height), c = ctx2d(out), [a, b, cc, d, e, f] = invert(maskFrame(mask));
+    const out = createCanvas(pixels.width, pixels.height), c = ctx2d(out), [a, b, cc, d, e, f] = invert(frame);
     c.setTransform(a, b, cc, d, e - s.x0, f - s.y0);
     paint(c);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -38,7 +40,7 @@ export function drawMaskedVector(ctx: CanvasRenderingContext2D, layer: VectorLay
     cache.set(layer, entry);
   }
   ctx.save();
-  ctx.transform(...maskFrame(mask));
+  ctx.transform(...frame);
   ctx.drawImage(entry.pixels, s.x0, s.y0);
   ctx.restore();
 }

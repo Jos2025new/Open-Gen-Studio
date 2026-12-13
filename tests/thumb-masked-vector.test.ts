@@ -27,6 +27,19 @@ describe('masked vector layer in a thumbnail', () => {
     withSurfaces((id) => (id === 'M1' ? surface : undefined), () => drawMaskedVector(ctx, vec, paint));
     expect(paint).toHaveBeenCalled();
   });
+  it('a mask reduced to 200 px covers the layer\'s full mask frame (2000 px)', () => {
+    const calls: Array<[string, unknown[]]> = [];
+    let m = [1, 0, 0, 1, 0, 0];
+    const ctx = { save() {}, restore() {}, transform: (...a: number[]) => { m = a; calls.push(['transform', a]); }, drawImage: (...a: unknown[]) => calls.push(['drawImage', a]) } as never;
+    const out = { width: 200, height: 200, getContext: () => ({ setTransform() {}, drawImage() {}, globalCompositeOperation: '' }) };
+    const big = { ...vec, id: 'V2', pixelMask: { ...mask, id: 'M2', pxWidth: 2000, pxHeight: 2000, width: 400, height: 400 } } as unknown as VectorLayer;
+    const reduced = { canvas: out, x0: 0, y0: 0, fw: 200, fh: 200 } as never;
+    withSurfaces((id) => (id === 'M2' ? reduced : undefined), () => drawMaskedVector(ctx, big, () => undefined));
+    // 200 reduced px -> 2000 full px -> 400 layer units: 2 units per reduced pixel, so the drawn mask spans 400 units.
+    expect(m[0] * 200).toBeCloseTo(400);
+    expect(m[3] * 200).toBeCloseTo(400);
+    expect(calls.map((c) => c[0])).toEqual(['transform', 'drawImage']);
+  });
   it('renderDocThumb resolves pixelMask surfaces for a document that is not open', async () => {
     const seen: string[] = [];
     const doc = { id: 'dm', width: 100, height: 100, layers: [vec], updatedAt: 1 } as unknown as DesignDoc;

@@ -8,7 +8,7 @@ import { withSurfaces } from './thumbSurface';
 import { drawDoc } from './render';
 
 /* A small picture of a document for the Library's tiles. The same draw as the canvas picker's thumbnail (drawDoc, origin 'thumbnail').
-   Cached by document id + updatedAt (LRU, THUMB_CACHE pictures), never on a list repaint. At most THUMB_JOBS are drawn at once, and the
+   Cached by document object (only the newest per id, LRU, THUMB_CACHE pictures), never on a list repaint. At most THUMB_JOBS are drawn at once, and the
    stored pixels are read here, already reduced to thumbnail size, and let go: a thumbnail never touches the global buffers
    (raster.ts), writes nothing, and leaves a layer it cannot read blank. */
 
