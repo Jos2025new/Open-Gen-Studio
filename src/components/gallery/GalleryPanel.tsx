@@ -9,6 +9,8 @@ import { setUserHidden } from '../../store/userHidden';
 import { deleteSubject, SUBJECT_KINDS } from '../../engine/actions';
 import { isKit, KIT_KINDS, KIT_KIND_LIST, type KitKind, type KitVersionRef } from '../../engine/libraryTypes';
 import { kitColors } from '../../engine/activeKit';
+import { thumbChoice } from '../../engine/libraryThumb';
+import { Swatches, TemplateThumb } from './EntryThumb';
 import { kitUsedBy, subjectAssetIds } from '../../engine/libraryGraph';
 import { createItem, deleteItem, libraryToDesigner, libraryToStudio, readKitVersion, restoreItemVersion, saveItem } from '../../engine/libraryVersions';
 import { insertComponent } from '../../engine/libraryHelpers';
@@ -274,10 +276,11 @@ function LibraryTile({ item, view, cells, onOpenKit }: { item: Subject; view: It
   const openButton = (className?: string) => (
     <Button size="sm" variant="secondary" className={className} disabled={!kit && !cover} onClick={(e) => { e.stopPropagation(); open(); }}>Open</Button>
   );
-  const glyphStyle = !cover && (kit || view === 'card') && view !== 'tile' ? { display: 'grid', placeItems: 'center', color: 'var(--text-3)' } : undefined;
+  const choice = kit ? thumbChoice(item) : { kind: 'cover' as const }, own = choice.kind !== 'cover';
+  const glyphStyle = !cover && !own && (kit || view === 'card') && view !== 'tile' ? { display: 'grid', placeItems: 'center', color: 'var(--text-3)' } : undefined;
   // With no image to tell it by, its name shows without the pointer over it, and its colors.
   const colors = kit && !cover ? kitColors(item).slice(0, 8) : [];
-  const thumb = cover ? <AssetMedia assetId={cover} hoverPlay={view !== 'list'} /> : view === 'card' ? <span className="glyph-named">{colors.length ? <span className="glyph-colors">{colors.map((c) => <i key={c} style={{ background: c }} />)}</span> : <KindIcon size={24} />}<small>{title}</small></span> : kit ? <KindIcon size={view === 'list' ? 16 : 24} /> : null;
+  const thumb = choice.kind === 'swatches' ? <Swatches colors={choice.colors} /> : own ? <TemplateThumb item={item} guides={choice.kind === 'guides'} /> : cover ? <AssetMedia assetId={cover} hoverPlay={view !== 'list'} /> : view === 'card' ? <span className="glyph-named">{colors.length ? <span className="glyph-colors">{colors.map((c) => <i key={c} style={{ background: c }} />)}</span> : <KindIcon size={24} />}<small>{title}</small></span> : kit ? <KindIcon size={view === 'list' ? 16 : 24} /> : null;
   if (view === 'list') {
     return <div className={`g-tile lib-tile pc-row${item.userHidden ? ' is-hidden-item' : ''}`}>
       <button type="button" className="g-open pc-thumb" style={glyphStyle} aria-label={`Open ${title}`} onClick={open}>{thumb}</button>
@@ -288,7 +291,7 @@ function LibraryTile({ item, view, cells, onOpenKit }: { item: Subject; view: It
   const figures = <Figures items={kit
     ? [...(item.graph?.nodes.length ? [[String(item.graph.nodes.length), 'Items'] as [string, string]] : []), [String(item.versions?.length ?? 0), 'Versions']]
     : [[String(item.refAssetIds.length), 'References'], [item.videoAssetId ? '1' : '0', 'Videos'], [kindLabel ?? '', 'Kind']]} />;
-  const openCls = `g-open pc-open${!cover && kit ? ' pc-glyph-cover' : ''}`;
+  const openCls = `g-open pc-open${!cover && !own && kit ? ' pc-glyph-cover' : ''}`;
   return (
     <div className={`g-tile lib-tile pc-card ${view === 'tile' ? 'pc-tile' : 'pc-fade'}${item.userHidden ? ' is-hidden-item' : ''}${tap.armed ? ' is-armed' : ''}`}>
       <button type="button" className={openCls} style={glyphStyle} aria-label={`Open ${title}`} onPointerDown={tap.onPointerDown} onClick={tap.onClick}>{thumb}</button>

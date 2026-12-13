@@ -42,6 +42,6 @@ describe('Library Templates and Palettes filters', () => {
     click(host.querySelector('.pc-source'));
     click(items().find((b) => b.textContent?.startsWith('Palettes')) ?? null);
     expect(titles()).toEqual(['Sunset']);
-    expect(host.querySelectorAll('.lib-tile .glyph-colors i')).toHaveLength(2);
+    expect(host.querySelectorAll('.lib-tile .glyph-swatches i')).toHaveLength(2);
   });
 });

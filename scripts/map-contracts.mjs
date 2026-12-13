@@ -386,6 +386,7 @@ export default [
       ['src/engine/design/pixelSelection.ts', "origin: 'selection'"],
       ['src/engine/agent/canvasView.ts', "origin: 'agent-view'"],
       ['src/components/designer/DocumentPicker.tsx', "origin: 'thumbnail'"],
+      ['src/engine/design/docThumb.ts', "origin: 'thumbnail'"],
       ['scripts/trace-report.mjs', 'function timeInFrame'],
       ['docs/depuracion.md', 'renderId'],
     ],

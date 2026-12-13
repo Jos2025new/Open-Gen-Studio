@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Frame, LayoutGrid, Plus } from '../ui/icons';
+import { LayoutGrid, Plus } from '../ui/icons';
 import { selectSession, setUi, useStore } from '../../store/store';
 import { selectDoc } from '../../engine/design/actions';
 import { isDesignDoc } from '../../engine/design/doc';
@@ -8,36 +8,20 @@ import { newDesign } from '../shell/navModel';
 import { usePanelExpanded } from '../shell/panelEmbed';
 import { formatRelative } from '../../lib/format';
 import { Button } from '../ui/primitives';
-import { AssetMedia } from '../ui/AssetMedia';
+import { DocThumb } from './EntryThumb';
 import { GridSizeSlider, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, useTapReveal, type ItemView, type SortState } from '../ui/PanelControls';
 import { JustifiedGrid } from '../ui/JustifiedGrid';
 import { rowHeightFor } from '../../lib/justifiedRows';
 import { CardActions, Figures } from './GalleryTiles';
-import type { Asset, DesignDoc, Session } from '../../engine/types';
+import type { DesignDoc, Session } from '../../engine/types';
 
 interface DesignEntry {
   key: string;
   session: Session;
   doc: DesignDoc;
   name: string;
-  coverAssetId?: string;
   updatedAt: number;
   ratio: number;
-}
-
-function docCoverAsset(doc: DesignDoc, assets: Record<string, Asset>): string | undefined {
-  for (let i = doc.layers.length - 1; i >= 0; i--) {
-    const layer = doc.layers[i];
-    if (layer.visible && layer.type === 'raster' && layer.sourceAssetId && assets[layer.sourceAssetId]) {
-      return layer.sourceAssetId;
-    }
-  }
-  for (const layer of doc.layers) {
-    if (layer.type === 'raster' && layer.sourceAssetId && assets[layer.sourceAssetId]) {
-      return layer.sourceAssetId;
-    }
-  }
-  return undefined;
 }
 
 function openDesignEntry(entry: DesignEntry): void {
@@ -52,12 +36,8 @@ function DesignTile({ entry, view }: { entry: DesignEntry; view: ItemView }) {
   const dims = `${entry.doc.width}×${entry.doc.height}`;
   const layerCount = entry.doc.layers.length;
   const sub = `${entry.session.title} · ${dims}`;
-  const glyphStyle = !entry.coverAssetId && view !== 'tile' ? { display: 'grid', placeItems: 'center', color: 'var(--text-3)' } : undefined;
-  const thumb = entry.coverAssetId
-    ? <AssetMedia assetId={entry.coverAssetId} hoverPlay={false} autoPlay={false} />
-    : view === 'card'
-      ? <span className="glyph-named"><Frame size={24} /><small>{entry.name}</small></span>
-      : <Frame size={view === 'list' ? 16 : 24} />;
+  // The design's own page, drawn once and cached (no longer its first raster layer's source image).
+  const thumb = <DocThumb doc={entry.doc} />;
   const openButton = (className?: string) => (
     <Button size="sm" variant="secondary" className={className} onClick={(e) => { e.stopPropagation(); open(); }}>Open</Button>
   );
@@ -65,7 +45,7 @@ function DesignTile({ entry, view }: { entry: DesignEntry; view: ItemView }) {
   if (view === 'list') {
     return (
       <div className="g-tile lib-tile pc-row">
-        <button type="button" className="g-open pc-thumb" style={glyphStyle} aria-label={`Open ${entry.name}`} onClick={open}>{thumb}</button>
+        <button type="button" className="g-open pc-thumb" aria-label={`Open ${entry.name}`} onClick={open}>{thumb}</button>
         <span className="pc-text">
           <span className="pc-info-title">{entry.name}</span>
           <span className="pc-info-sub">{sub} · {formatRelative(entry.updatedAt)}</span>
@@ -76,10 +56,10 @@ function DesignTile({ entry, view }: { entry: DesignEntry; view: ItemView }) {
   }
 
   const figures = <Figures items={[[dims, 'Size'], [String(layerCount), layerCount === 1 ? 'Layer' : 'Layers']]} />;
-  const openCls = `g-open pc-open${!entry.coverAssetId ? ' pc-glyph-cover' : ''}`;
+  const openCls = 'g-open pc-open';
   return (
     <div className={`g-tile lib-tile pc-card ${view === 'tile' ? 'pc-tile' : 'pc-fade'}${tap.armed ? ' is-armed' : ''}`}>
-      <button type="button" className={openCls} style={glyphStyle} aria-label={`Open ${entry.name}`} onPointerDown={tap.onPointerDown} onClick={tap.onClick}>{thumb}</button>
+      <button type="button" className={openCls} aria-label={`Open ${entry.name}`} onPointerDown={tap.onPointerDown} onClick={tap.onClick}>{thumb}</button>
       <div className={`pc-info${view === 'card' ? ' pc-hover' : ''}`}>
         <span className="pc-info-title">{entry.name}</span>
         <span className="pc-info-sub">{entry.session.title}</span>
@@ -107,7 +87,6 @@ export function DesignsAssets({
   setCols: (c: number) => void;
 }) {
   const sessions = useStore((s) => s.sessions);
-  const assets = useStore((s) => s.assets);
   const { expanded, embedded } = usePanelExpanded();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<SortState>({ by: 'date', asc: false });
@@ -127,7 +106,6 @@ export function DesignsAssets({
           session,
           doc,
           name,
-          coverAssetId: docCoverAsset(doc, assets),
           updatedAt: session.updatedAt,
           ratio,
         });
@@ -136,7 +114,7 @@ export function DesignsAssets({
     const dir = sort.asc ? 1 : -1;
     entries.sort((a, b) => (sort.by === 'name' ? dir * a.name.localeCompare(b.name) : dir * (a.updatedAt - b.updatedAt)));
     return entries;
-  }, [sessions, assets, needle, sort]);
+  }, [sessions, needle, sort]);
 
   const tile = (entry: DesignEntry) => <DesignTile key={entry.key} entry={entry} view={view} />;
   const gridItems = list.map((entry) => ({ id: entry.key, ratio: entry.ratio, node: tile(entry) }));
