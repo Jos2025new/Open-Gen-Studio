@@ -6,7 +6,10 @@ import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { historyDepth } from '../src/engine/design/history';
 import { objectPicks, setObjectPicks } from '../src/engine/design/objectSelection';
 import { setUi } from '../src/store/store';
-import type { VectorLayer, VectorShape } from '../src/engine/types';
+import { newRasterLayer } from '../src/engine/design/doc';
+import { setObjectMeta } from '../src/engine/design/objectGroups';
+import { mutateDoc } from '../src/engine/design/actions';
+import type { RasterLayer, VectorLayer, VectorShape } from '../src/engine/types';
 
 /* Lot 5, agent parity: pick, group, ungroup and restack objects, move a guide, and the picks that boolean and knife leave. Chained in one run_commands. */
 
@@ -109,5 +112,78 @@ describe('hidden effects are declared', () => {
     const r = await seq({ cmd: 'designer.shape.boolean', args: { shapes: ['a', 'b'], op: 'union' } });
     const picked = (r.results[0] as { picked: string[] }).picked;
     expect(objectPicks(docId)).toEqual([{ layerId, ids: picked }]);
+  });
+});
+
+describe('pick follows the filters of a click; restack and group across layers', () => {
+  let l2: string;
+  const pickErr = (picks: unknown) => avail('designer.object.pick', { picks });
+  const layers = () => getDoc(sid, docId)!.layers;
+  const addLayer2 = () => {
+    const l = { ...newVectorLayer('T'), shapes: [rect('d', 0, 0, 30, 30, '#111111'), rect('e', 40, 0, 30, 30, '#222222')] } as VectorLayer;
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: [...d.layers, l] }));
+    l2 = l.id;
+    return l;
+  };
+
+  it('refuses a locked or hidden object and a locked or hidden layer, with the reason', () => {
+    setObjectMeta(sid, docId, layerId, 'c', { locked: true });
+    setObjectMeta(sid, docId, layerId, 'a', { hidden: true });
+    expect(pickErr([{ layerId, ids: ['c'] }])).toBe('Object "c" is hidden or locked: it cannot be picked.');
+    expect(pickErr([{ layerId, ids: ['a'] }])).toContain('hidden or locked');
+    expect(pickErr([{ layerId, ids: ['b'] }])).toBe(true);
+    const l = addLayer2();
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, visible: false } : x)) }));
+    expect(pickErr([{ layerId: l2, ids: ['d'] }])).toContain('hidden');
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, visible: true, locked: true } : x)) }));
+    expect(pickErr([{ layerId: l2, ids: ['d'] }])).toContain('locked');
+  });
+
+  it('a group member picks its whole outermost group', async () => {
+    await seq({ cmd: 'designer.object.pick', args: { picks: [{ layerId, ids: ['a', 'b'] }] } }, { cmd: 'designer.object.group' });
+    const r = await seq({ cmd: 'designer.object.pick', args: { picks: [{ layerId, ids: ['a'] }] } });
+    expect((r.results[0] as { picked: { ids: string[] }[] }).picked[0].ids.sort()).toEqual(['a', 'b']);
+  });
+
+  it('accepts paint strokes of a paint layer, not unknown ones', () => {
+    const raster = { ...newRasterLayer('P', { x: 0, y: 0, width: 50, height: 50 }, { width: 50, height: 50 }), paintStrokes: [{ id: 'st1', segments: [[0, 0, 5, 5, 3]] }] } as unknown as RasterLayer;
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: [...d.layers, raster] }));
+    expect(pickErr([{ layerId: raster.id, ids: ['st1'] }])).toBe(true);
+    expect(pickErr([{ layerId: raster.id, ids: ['st9'] }])).toContain('No object "st9"');
+  });
+
+  it('restack in layers mode reorders layers, never a locked one; objects mode reorders shapes', async () => {
+    addLayer2();
+    const base0 = historyDepth(docId).undo, first = layers()[0].id;
+    await seq({ cmd: 'designer.object.pick', args: { picks: [{ layerId: first, ids: ['a'] }] } });
+    const r = await seq({ cmd: 'designer.object.restack', args: { op: 'front', target: 'layers' } });
+    expect(r).toMatchObject({ ok: true, results: [{ target: 'layers' }] });
+    expect(layers().map((l) => l.id)).toEqual([l2, first]);
+    expect(historyDepth(docId).undo).toBe(base0 + 1);
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: d.layers.map((x) => (x.id === first ? { ...x, locked: true } : x)) }));
+    setObjectPicks(docId, [{ layerId: first, ids: ['a'] }]);
+    const locked = await seq({ cmd: 'designer.object.restack', args: { op: 'back', target: 'layers' } });
+    expect(locked.ok).toBe(false);
+    expect(layers().map((l) => l.id)).toEqual([l2, first]);
+    const objs = await seq({ cmd: 'designer.object.restack', args: { op: 'front', target: 'objects' } });
+    expect(objs.ok).toBe(false);
+    expect((layers().find((l) => l.id === first) as VectorLayer).shapes.map((s) => s.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('group and ungroup work across two layers', async () => {
+    addLayer2();
+    const base1 = historyDepth(docId).undo;
+    const g = await seq({ cmd: 'designer.object.pick', args: { picks: [{ layerId, ids: ['a'] }, { layerId: l2, ids: ['d'] }] } }, { cmd: 'designer.object.group' });
+    expect(g.ok).toBe(true);
+    const grouped = layers().flatMap((l) => (l.type === 'vector' ? l.shapes.filter((s) => s.groupId) : []));
+    expect(grouped.map((s) => s.id).sort()).toEqual(['a', 'd']);
+    expect(historyDepth(docId).undo).toBe(base1 + 1);
+    const u = await seq({ cmd: 'designer.object.ungroup' });
+    expect(u.ok).toBe(true);
+    expect(layers().flatMap((l) => (l.type === 'vector' ? l.shapes.filter((s) => s.groupId) : []))).toHaveLength(0);
+  });
+
+  it('says in the description that picks are not rolled back', () => {
+    expect(command('designer.object.pick')!.description).toContain('NOT rolled back');
   });
 });
