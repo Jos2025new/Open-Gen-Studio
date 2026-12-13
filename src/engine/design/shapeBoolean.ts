@@ -24,7 +24,7 @@ export const BOOL_OPS: Array<{ op: BoolOp; label: string; key: string; tip: stri
 ];
 
 /** A closed outline in page coordinates: every subpath ends with Z. */
-function allClosed(segs: Seg[]): boolean {
+export function allClosed(segs: Seg[]): boolean {
   let open = false;
   for (const g of segs) {
     if (g.c === 'M') { if (open) return false; open = true; } else if (g.c === 'Z') open = false;

@@ -79,20 +79,17 @@ describe('adversarial: node edit exit', () => {
   const box = segsBounds([{ c: 'M', p: [[10, 10]] }, { c: 'C', p: [[20, 0], [40, 50], [50, 40]] }] as never);
 
   it('with no edited path at all, any click on the canvas exits the editing', () => {
-    expect(clickExitsNodeEdit(false, { x: 5, y: 5 }, [])).toBe(true);
+    expect(clickExitsNodeEdit({ x: 5, y: 5 }, [])).toBe(true);
   });
 
   it('a click exactly on the box border counts as inside and does not exit', () => {
-    expect(clickExitsNodeEdit(false, { x: 10, y: 10 }, [box])).toBe(false);
-    expect(clickExitsNodeEdit(false, { x: 50, y: 50 }, [box])).toBe(false);
+    expect(clickExitsNodeEdit({ x: 10, y: 10 }, [box])).toBe(false);
+    expect(clickExitsNodeEdit({ x: 50, y: 50 }, [box])).toBe(false);
   });
 
   it('a click just past the margin exits, one inside the margin does not', () => {
-    expect(clickExitsNodeEdit(false, { x: 56, y: 20 }, [box], 5)).toBe(true);
-    expect(clickExitsNodeEdit(false, { x: 55, y: 20 }, [box], 5)).toBe(false);
+    expect(clickExitsNodeEdit({ x: 56, y: 20 }, [box], 5)).toBe(true);
+    expect(clickExitsNodeEdit({ x: 55, y: 20 }, [box], 5)).toBe(false);
   });
 
-  it('a drag that starts on empty space never exits, even with no shapes at all', () => {
-    expect(clickExitsNodeEdit(true, { x: 999, y: 999 }, [])).toBe(false);
-  });
 });

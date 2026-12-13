@@ -1,8 +1,9 @@
-import type { DesignDoc } from '../types';
-import { createDoc } from './doc';
-import { addDoc, getDoc, sessionDocs } from './docActions';
-import { ensureBuffers } from './raster';
-import { copyOf } from './knifeCut';
+import type { DesignDoc, Layer } from '../types';
+import { setDoc } from '../../store/store';
+import { cloneLayer } from './doc';
+import { addDoc, getDoc, newBlankDoc } from './docActions';
+import { copyLayerPixels, ensureBuffers } from './raster';
+import { uid } from '../../lib/id';
 import { exportDoc } from './render';
 
 /*
@@ -14,9 +15,22 @@ import { exportDoc } from './render';
 export function newArtboardLike(sessionId: string, docId: string): DesignDoc | null {
   const from = getDoc(sessionId, docId);
   if (!from) return null;
-  const doc = { ...createDoc(`Design ${sessionDocs(sessionId).length + 1}`, from.width, from.height, from.background), ...(from.backgroundToken ? { backgroundToken: from.backgroundToken } : {}), ...(from.paintMode ? { paintMode: from.paintMode } : {}) };
-  addDoc(sessionId, doc);
-  return doc;
+  const doc = newBlankDoc(sessionId, { label: 'Design', width: from.width, height: from.height, background: from.background });
+  const same = { ...(from.backgroundToken ? { backgroundToken: from.backgroundToken } : {}), ...(from.paintMode ? { paintMode: from.paintMode } : {}) };
+  setDoc(sessionId, doc.id, (d) => ({ ...d, ...same }));
+  return getDoc(sessionId, doc.id) ?? doc;
+}
+
+/** A copy of a document: new ids for it and its layers, raster pixels (and paint bases) copied, no Library link. Loads unloaded pixels first. */
+export async function copyOf(doc: DesignDoc, name: string): Promise<DesignDoc> {
+  await ensureBuffers(doc.layers);
+  const layers = doc.layers.map((l) => {
+    const keep = { ...cloneLayer(l), name: l.name } as Layer;
+    copyLayerPixels(l, keep);
+    return keep;
+  });
+  const active = doc.layers.findIndex((l) => l.id === doc.activeLayerId), now = Date.now();
+  return { ...doc, id: uid('doc'), name, layers, activeLayerId: layers[active]?.id ?? null, library: undefined, board: undefined, lastExport: undefined, createdAt: now, updatedAt: now };
 }
 
 /** A copy of the document (new ids, copied pixels, no Library link) named "<name> copy", made active. */

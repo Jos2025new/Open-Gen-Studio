@@ -38,8 +38,10 @@ export interface SnapOptions {
   grid?: number;
 }
 /** Grid spacing limits (page px); a typed value outside them or not a number is clamped. */
-export const GRID_MIN = 1, GRID_MAX = 2000;
-export const clampGrid = (v: number): number => (Number.isFinite(v) ? Math.min(GRID_MAX, Math.max(GRID_MIN, Math.round(v))) : 50);
+export const GRID_MIN = 1, GRID_MAX = 2000, DEFAULT_GRID = 50;
+/** Grid lines closer than this on screen are not drawn (and not snapped to). */
+export const MIN_GRID_PX = 4;
+export const clampGrid = (v: number): number => (Number.isFinite(v) ? Math.min(GRID_MAX, Math.max(GRID_MIN, Math.round(v))) : DEFAULT_GRID);
 export const SNAP_DEFAULT: SnapOptions = { on: true, page: true, layers: true, guides: true, equalSpacing: true, nodes: true };
 
 type Box = { x: number; y: number; w: number; h: number };

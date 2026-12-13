@@ -11,9 +11,8 @@ export function segsBounds(segs: Seg[]): Bounds {
 
 /**
  * Inkscape/Figma convention: a click without drag on empty space (outside every edited path's box, `margin` page px
- * of slack) leaves node editing. A drag is a marquee and never exits.
+ * of slack) leaves node editing. Callers only ask for a click (a drag is a marquee and never exits).
  */
-export function clickExitsNodeEdit(moved: boolean, point: { x: number; y: number }, boxes: Bounds[], margin = 0): boolean {
-  if (moved) return false;
+export function clickExitsNodeEdit(point: { x: number; y: number }, boxes: Bounds[], margin = 0): boolean {
   return !boxes.some((b) => point.x >= b.left - margin && point.x <= b.right + margin && point.y >= b.top - margin && point.y <= b.bottom + margin);
 }

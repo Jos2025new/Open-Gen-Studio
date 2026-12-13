@@ -1,6 +1,6 @@
 import type { DesignDoc, Layer } from '../types';
 import { hasCameraTransform, screenToDocument, type View } from './viewCoordinates';
-import { equalSpacing, snapBox, snapNow, snapTolerance, type Measure, type SnapOptions } from './snap';
+import { equalSpacing, snapBox, snapNow, snapTolerance, MIN_GRID_PX, type Measure, type SnapOptions } from './snap';
 import { layerBox } from './render';
 
 /*
@@ -38,7 +38,7 @@ export class SnapSession {
     if (opts.grid && opts.grid > 0) {
       const g = opts.grid, ln = (a: number, b: number) => { const out: number[] = []; for (let v = Math.ceil(a / g) * g; v <= b && out.length < MAX_LINES; v += g) out.push(v); return out; };
       // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
-      if (g * zoom >= 4) {
+      if (g * zoom >= MIN_GRID_PX) {
         for (const v of ln(Math.max(0, view.x0), Math.min(doc.width, view.x1))) this.xs.push({ v, ...always, source: 'guide' });
         for (const v of ln(Math.max(0, view.y0), Math.min(doc.height, view.y1))) this.ys.push({ v, ...always, source: 'guide' });
       }

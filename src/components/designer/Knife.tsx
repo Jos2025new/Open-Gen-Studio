@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DesignDoc } from '../../engine/types';
-import { setUi, toast } from '../../store/store';
+import { setUi, toast, useStore } from '../../store/store';
 import { knifeCut, knifeCutDocument } from '../../engine/design/knifeCut';
-import { setKnifeDocument, useKnifeMode } from '../../engine/design/knifeMode';
 import type { Pt } from '../../engine/design/pathNodes';
 import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { Toggle } from '../ui/primitives';
@@ -21,7 +20,7 @@ export function Knife({ view, sessionId, doc }: { view: View; sessionId: string;
   const ref = useRef<SVGSVGElement>(null);
   const line = useRef<Pt[] | null>(null);
   const [, redraw] = useState(0);
-  const onDocument = useKnifeMode((s) => s.document);
+  const onDocument = useStore((s) => !!s.ui.knifeDocument);
   const [host, setHost] = useState<Element | null>(null);
   useLayoutEffect(() => { setHost(ref.current?.closest('.stage') ?? null); }, []);
   const page = (e: { clientX: number; clientY: number }): Pt => { const p = screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current)); return [p.x, p.y]; };
@@ -63,6 +62,6 @@ export function Knife({ view, sessionId, doc }: { view: View; sessionId: string;
 
 /** Tool settings of the Knife (toolbox card): the document cut. */
 export function KnifeSettings(_: ToolSettingsProps) {
-  const on = useKnifeMode((s) => s.document);
-  return <div className="knife-settings"><Toggle checked={on} onChange={setKnifeDocument} label="Cut the document" /></div>;
+  const on = useStore((s) => !!s.ui.knifeDocument);
+  return <div className="knife-settings"><Toggle checked={on} onChange={(v) => setUi({ knifeDocument: v })} label="Cut the document" /></div>;
 }

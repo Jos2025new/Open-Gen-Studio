@@ -81,7 +81,7 @@ export function MultiPathNodes({ view, sessionId, docId, targets }: { view: View
         const segs = editablePageSegs(t.shape), points = nodeSegs(segs).seg.map((i) => { const end = segs[i].p.at(-1)!; const p = screen(end); return [p.x, p.y] as [number, number]; });
         return { layerId: t.layerId, shapeId: t.shapeId, nodes: d.moved ? marqueeNodeSelection(existing, points, bounds, { shift: d.shift, ctrl: d.ctrl }) : [] };
       });
-      if (!d.moved && clickExitsNodeEdit(false, page(e), d.base.map((t) => segsBounds(editablePageSegs(t.shape))), 6 / view.zoom)) setShapeEdit(docId, null);
+      if (!d.moved && clickExitsNodeEdit(page(e), d.base.map((t) => segsBounds(editablePageSegs(t.shape))), 6 / view.zoom)) setShapeEdit(docId, null);
       else setSelection(next);
     } else if (d?.kind === 'node') {
       if (d.moved) setSelection(d.paths);

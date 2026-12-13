@@ -1,3 +1,4 @@
+import { DEFAULT_GRID, MIN_GRID_PX } from '../../engine/design/snap';
 import type { DesignDoc } from '../../engine/types';
 import type { GuideAxis } from '../../engine/design/guides';
 
@@ -20,9 +21,7 @@ export function drawGuides(ctx: CanvasRenderingContext2D, guides: DesignDoc['gui
 /** Guides can be dragged only with the Edit (move) tool, while they are shown and not locked. */
 export function canDragGuides(tool: string, shown: boolean, locked: boolean): boolean { return tool === 'move' && shown && !locked; }
 
-export const DEFAULT_GRID = 50;
-/** Lines closer than this on screen are not drawn (and not snapped to). */
-export const MIN_GRID_PX = 4;
+export { DEFAULT_GRID, MIN_GRID_PX };
 
 /** A light grid over the page only, in screen space: skipped when its lines would be under 4 px apart. */
 export function drawGrid(ctx: CanvasRenderingContext2D, page: { width: number; height: number }, step: number, sx: (v: number) => number, sy: (v: number) => number, zoom: number): void {

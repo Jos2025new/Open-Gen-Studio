@@ -91,7 +91,7 @@ export interface UiState extends PageUiPrefs {
   /** Toolbox: last variant per family. */
   lastVariant?: Record<string, string>;
   /** Knife gap px; Fix overlaps mode. */
-  cutGap?: number; fixMode?: 'fill' | 'cut';
+  cutGap?: number; /** Knife «Cut the document» (not saved: persistUi.ts lists what is). */ knifeDocument?: boolean; fixMode?: 'fill' | 'cut';
   /** Magic wand, like the bucket: color tolerance, grow, soft edge; how it combines; what it samples. */
   wand?: { threshold: number; expand: number; smooth: number; mode: SelectCombine; sample: 'layer' | 'all' };
   rulers?: boolean; showGuides?: boolean; lockGuides?: boolean;

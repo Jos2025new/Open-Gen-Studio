@@ -1,15 +1,16 @@
-import type { DesignDoc, VectorShape } from '../types';
+import type { VectorShape } from '../types';
 import { uid } from '../../lib/id';
 import { toast, useStore } from '../../store/store';
-import { cloneLayer, updateLayer } from './doc';
+import { updateLayer } from './doc';
 import { addDoc, getDoc, mutateDoc } from './docActions';
+import { copyOf } from './docPages';
 import { cropCanvas } from './canvasSize';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
+import { builderSet } from './shapeBuilderSet';
 import { cutPathAcross } from './pathCut';
 import { knifeArea } from './pathBoolean';
 import type { Pt, Seg } from './pathNodes';
-import { copyBuffer, ensureBuffers } from './raster';
-import { outlineOf, restyle } from './shapeBoolean';
+import { allClosed, outlineOf, restyle } from './shapeBoolean';
 
 /*
  * The Knife tool (components/designer/Knife.tsx): a line dragged across the page cuts the objects it crosses. It reuses the
@@ -18,7 +19,6 @@ import { outlineOf, restyle } from './shapeBoolean';
  * vector layers) or, with nothing picked, every shape of the active vector layer. «Cut the document» (knifeMode.ts) splits the page instead.
  */
 const hasFill = (s: VectorShape) => !!s.fillGradient || (!!s.fill && s.fill !== 'none' && s.fill !== 'transparent');
-const allClosed = (segs: Seg[]) => { const subs: Seg[][] = []; for (const g of segs) { if (g.c === 'M' || !subs.length) subs.push([]); subs[subs.length - 1].push(g); } return subs.length > 0 && subs.every((sp) => sp.length > 2 && sp[sp.length - 1].c === 'Z'); };
 
 /** The pieces `line` makes of a shape (the first keeps the id), or null when it does not cross it. */
 function knifePieces(s: VectorShape, line: Pt[], gap = 0): VectorShape[] | null {
@@ -44,12 +44,12 @@ function knifePieces(s: VectorShape, line: Pt[], gap = 0): VectorShape[] | null 
 export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
   const doc = getDoc(sessionId, docId);
   if (!doc || line.length < 2) return 0;
-  const picks = objectPicks(docId), explicit = picks.some((p) => p.ids.length), gap = useStore.getState().ui.cutGap ?? 0;
+  const picks = objectPicks(docId), set = builderSet(doc, picks), explicit = !!set?.explicit, gap = useStore.getState().ui.cutGap ?? 0;
   const layers = new Map<string, VectorShape[]>(), now: ObjectPick[] = [];
   let cut = 0;
   for (const l of doc.layers) {
-    if (l.type !== 'vector' || !l.visible || l.locked) continue;
-    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : l.id === doc.activeLayerId ? l.shapes.filter((s) => !s.isClip).map((s) => s.id) : undefined;
+    if (l.type !== 'vector') continue;
+    const ids = set?.ids.filter((id) => set.owner.get(id) === l.id);
     if (!ids?.length) continue;
     const picked: string[] = [];
     let changed = false;
@@ -69,25 +69,6 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
 }
 
 // ------------------------------------------------------------------ cut the document
-
-/** A copy of a document: new ids for it and its layers, raster pixels (and paint bases) copied, no Library link. Loads unloaded pixels first. */
-export async function copyOf(doc: DesignDoc, name: string): Promise<DesignDoc> {
-  await ensureBuffers(doc.layers);
-  const layers = doc.layers.map((l) => {
-    const c = cloneLayer(l), keep = { ...c, name: l.name } as typeof c;
-    if (l.type === 'raster' && keep.type === 'raster') {
-      copyBuffer(l.id, c.id);
-      if (l.paintBaseId) { keep.paintBaseId = uid('rbase'); copyBuffer(l.paintBaseId, keep.paintBaseId); }
-    }
-    if (l.type === 'vector' && l.pixelMask && c.type === 'vector' && c.pixelMask) {
-      copyBuffer(l.pixelMask.id, c.pixelMask.id);
-      if (l.pixelMask.paintBaseId) { c.pixelMask.paintBaseId = uid('rbase'); copyBuffer(l.pixelMask.paintBaseId, c.pixelMask.paintBaseId); }
-    }
-    return keep;
-  });
-  const active = doc.layers.findIndex((l) => l.id === doc.activeLayerId), now = Date.now();
-  return { ...doc, id: uid('doc'), name, layers, activeLayerId: layers[active]?.id ?? null, library: undefined, board: undefined, lastExport: undefined, createdAt: now, updatedAt: now };
-}
 
 /**
  * Split a document along a vertical (`axis` 'x') or horizontal ('y') line at `at` page px: two new documents (left and

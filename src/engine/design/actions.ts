@@ -6,7 +6,7 @@ import { setDoc, setUi, toast, useStore } from '../../store/store';
 import * as D from './doc';
 import { record } from './history';
 import { storeDesignAsset } from './designAssets';
-import { withPaintBase, copyBuffer, ensureBuffers, getBuffer, setBuffer } from './raster';
+import { withPaintBase, copyLayerPixels, ensureBuffers, getBuffer, setBuffer } from './raster';
 import { composeRaster } from './rasterCompose';
 import { DEFAULT_STROKE_STYLE, newStroke } from './strokes';
 import { drawDoc } from './render';
@@ -270,8 +270,7 @@ export function duplicateLayer(sessionId: string, docId: string, layerId: string
   const l = doc?.layers.find((x) => x.id === layerId);
   if (!doc || !l) return;
   const copy = D.cloneLayer(l);
-  if (l.type === 'raster') copyBuffer(l.id, copy.id);
-  if (l.type === 'vector' && l.pixelMask && copy.type === 'vector' && copy.pixelMask) copyBuffer(l.pixelMask.id, copy.pixelMask.id);
+  copyLayerPixels(l, copy);
   mutateDoc(sessionId, docId, (d) => ({ ...D.insertLayer({ ...d, activeLayerId: layerId }, copy, 'above') }));
 }
 
