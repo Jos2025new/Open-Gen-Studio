@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { moveMenuFocus } from '../../lib/menuNav';
 
 /**
  * The frame of the canvas right-click menus (layer, object, guide): placed at the click and clamped inside the window, closes on an
  * outside press or Escape. `children` gets `subLeft` (open submenus to the left near the right edge) and `run` (do it, then close).
- * `reclamp` re-measures when the content changes size.
+ * `reclamp` re-measures when the content changes size. Keyboard: focus starts on the first item, ↑/↓ move, Enter runs,
+ * → opens a submenu and ← closes it (MenuSub).
  */
 export function ContextMenuShell({ at, label, onClose, reclamp, children }: {
   at: { x: number; y: number }; label: string; onClose: () => void; reclamp?: unknown;
@@ -22,6 +24,8 @@ export function ContextMenuShell({ at, label, onClose, reclamp, children }: {
     setSubLeft(x + r.width + 190 > window.innerWidth);
   }, [at, reclamp]);
 
+  useEffect(() => { if (ref.current) moveMenuFocus(ref.current, 1); }, []);
+
   useEffect(() => {
     const down = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
@@ -31,7 +35,8 @@ export function ContextMenuShell({ at, label, onClose, reclamp, children }: {
   }, [onClose]);
 
   return (
-    <div ref={ref} className="stage-ctx-menu" role="menu" aria-label={label} style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className="stage-ctx-menu" role="menu" aria-label={label} style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ref.current) { e.preventDefault(); e.stopPropagation(); moveMenuFocus(ref.current, e.key === 'ArrowDown' ? 1 : -1); } }}>
       <div className="menu">{children({ subLeft, run: (fn) => { fn(); onClose(); } })}</div>
     </div>
   );
