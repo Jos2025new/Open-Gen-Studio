@@ -1,7 +1,8 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, Layer, Page } from '../types';
-import { touch, translateLayer, unionBox, type Box } from './doc';
+import { freshShapeIds, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
 import { mutateDoc } from './docActions';
+import { copyLayerPixels } from './raster';
 import {
   activePageOf, boxInsideBox, DEFAULT_PAGE_GAP, findPage, PAGE_1_ID, pageBox, pagesOf, withPages,
 } from './pages';
@@ -51,14 +52,42 @@ export function addPage(doc: DesignDoc, opts: AddPageOptions = {}): { doc: Desig
 }
 
 function cloneLayerShifted(layer: Layer, dx: number, dy: number): Layer {
-  const shifted = translateLayer({ ...layer, id: uid('lyr'), name: `${layer.name} copy` }, dx, dy);
+  const newId = uid('lyr');
+  const baseClone: Layer = {
+    ...layer,
+    id: newId,
+    name: `${layer.name} copy`,
+    ...(layer.type === 'raster' && layer.paintBaseId ? { paintBaseId: uid('buf') } : {}),
+    ...(layer.type === 'vector' && layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('msk') } } : {}),
+  } as Layer;
+  const shifted = translateLayer(baseClone, dx, dy);
   if (shifted.type === 'vector') {
-    const shapes = shifted.shapes.map((s) => ({ ...s, id: uid('shp') }));
+    const groupMap = new Map<string, string>();
+    for (const g of shifted.objectGroups ?? []) groupMap.set(g.id, uid('og'));
+    const nextGroups = shifted.objectGroups?.map((g) => ({
+      ...g,
+      id: groupMap.get(g.id)!,
+      parentId: g.parentId ? groupMap.get(g.parentId) : undefined,
+    }));
+    const shapes = freshShapeIds(shifted.shapes, (s) => ({
+      groupId: s.groupId ? groupMap.get(s.groupId) : undefined,
+    }));
     const strokes = shifted.strokes?.map((st) => ({ ...st, id: uid('str') }));
-    return { ...shifted, shapes, ...(strokes ? { strokes } : {}) };
+    const out: Layer = {
+      ...shifted,
+      shapes,
+      ...(strokes ? { strokes } : {}),
+      ...(nextGroups?.length ? { objectGroups: nextGroups } : { objectGroups: undefined }),
+    };
+    copyLayerPixels(layer, out);
+    return out;
   }
+  copyLayerPixels(layer, shifted);
   return shifted;
 }
+
+const safeLayerBox = (l: Layer): Box | null =>
+  layerBox(l) ?? (l.type === 'vector' ? unionBox(l.shapes.map(shapeBox)) : null);
 
 export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = false): { doc: DesignDoc; page: Page } {
   const pages = pagesOf(doc);
@@ -81,7 +110,7 @@ export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = fals
     const copies: Layer[] = [];
     for (const l of doc.layers) {
       if (l.type === 'fx') continue;
-      const b = layerBox(l);
+      const b = safeLayerBox(l);
       if (b && boxInsideBox(b, srcRect)) copies.push(cloneLayerShifted(l, dx, dy));
     }
     if (copies.length) nextDoc = touch({ ...nextDoc, layers: [...nextDoc.layers, ...copies] });
@@ -119,14 +148,22 @@ export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): De
   if (from === target) return doc;
   const [moved] = pages.splice(from, 1);
   pages.splice(target, 0, moved);
-  // Keep PAGE_1_ID on index 0 and track activePageId across id swap
+  // Keep PAGE_1_ID on index 0 and track activePageId across id swap in BOTH directions
   const oldFirstId = pages[0].id;
+  let demotedP1NewId: string | null = null;
   if (oldFirstId !== PAGE_1_ID) {
     const oldP1 = pages.findIndex((p) => p.id === PAGE_1_ID);
-    if (oldP1 >= 0) pages[oldP1] = { ...pages[oldP1], id: uid('pg') };
+    if (oldP1 >= 0) {
+      demotedP1NewId = uid('pg');
+      pages[oldP1] = { ...pages[oldP1], id: demotedP1NewId };
+    }
     pages[0] = { ...pages[0], id: PAGE_1_ID };
   }
-  const active = doc.activePageId === oldFirstId ? PAGE_1_ID : doc.activePageId;
+  const active = doc.activePageId === oldFirstId
+    ? PAGE_1_ID
+    : doc.activePageId === PAGE_1_ID && demotedP1NewId
+      ? demotedP1NewId
+      : doc.activePageId;
   return withPages(doc, pages, active);
 }
 

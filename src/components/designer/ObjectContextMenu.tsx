@@ -12,6 +12,7 @@ import { guidesFromBox } from '../../engine/design/layoutGrid';
 import { mutateDoc } from '../../engine/design/docActions';
 import { shapeBox, unionBox } from '../../engine/design/doc';
 import { applyClipMask, clipRefusal } from '../../engine/design/clipMask';
+import { tidyClips } from '../../engine/design/clipGeometry';
 import { restackSelection } from '../../engine/design/stackOrderActions';
 import type { StackOp } from '../../engine/design/stackOrder';
 import { objectPicks, onlyPick, pickedCount, setObjectPicks } from '../../engine/design/objectSelection';
@@ -61,8 +62,8 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
   const clipped = shapes.some((s) => s.clipBy || s.isClip);
   const grouped = shapes.some((s) => s.groupId);
   const canClip = clipRefusal(doc, picks) === null;
-  const canBool = shapes.filter(isFillable).length >= 2 && Boolean(onlyPick(picks));
   const locked = hit.some((x) => x.layer.locked);
+  const canBool = !locked && shapes.filter(isFillable).length >= 2 && Boolean(onlyPick(picks));
   const [moreImages, setMoreImages] = useState(false);
   const images = newestImages(assets, moreImages ? Infinity : CHANGE_LIST, sessionId), recent = images.list;
   // Lock / Hide layer act on every layer of the picked objects.
@@ -105,7 +106,7 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
                 if (layer?.type !== 'vector') return;
                 const res = divideObjectsBelow(layer.shapes, p.ids[0]);
                 if (typeof res === 'string') { toast(res, 'info', 4000); return; }
-                patchLayer(sessionId, doc.id, layer.id, { shapes: res.shapes });
+                patchLayer(sessionId, doc.id, layer.id, { shapes: tidyClips(res.shapes) });
                 setObjectPicks(doc.id, [{ layerId: layer.id, ids: res.createdIds }]);
               })}
             />
@@ -126,7 +127,7 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
                 const idx = layer.shapes.findIndex((s) => set.has(s.id));
                 const next = layer.shapes.filter((s) => !set.has(s.id));
                 next.splice(Math.max(0, idx), 0, res);
-                patchLayer(sessionId, doc.id, layer.id, { shapes: next });
+                patchLayer(sessionId, doc.id, layer.id, { shapes: tidyClips(next) });
                 setObjectPicks(doc.id, [{ layerId: layer.id, ids: [res.id] }]);
               })}
             />

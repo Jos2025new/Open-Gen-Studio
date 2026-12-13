@@ -39,6 +39,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
   const activeId = activePageOf(doc).id;
 
   const begin = (e: React.PointerEvent, page: Page, kind: 'move' | Corner) => {
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -80,7 +81,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 12 }}
       onPointerMove={move}
       onPointerUp={end}
-      onPointerCancel={end}
+      onPointerCancel={() => setDrag(null)}
     >
       <div
         style={{

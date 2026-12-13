@@ -204,6 +204,7 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
       <div className="confirm-pop-actions">
         <Button size="sm" variant="ghost" onClick={() => mutateDoc(sessionId, doc.id, (d) => addLayoutGrid(d, { kind: 'columns', count: 12, gutter: 16, margin: 32 }).doc)}>+ Columns (12)</Button>
         <Button size="sm" variant="ghost" onClick={() => mutateDoc(sessionId, doc.id, (d) => addLayoutGrid(d, { kind: 'rows', count: 6, gutter: 16, margin: 32 }).doc)}>+ Rows (6)</Button>
+        {doc.grid && <Button size="sm" variant="ghost" onClick={() => mutateDoc(sessionId, doc.id, (d) => ({ ...d, grid: undefined }))}>Reset doc grid</Button>}
       </div>
       {(doc.layoutGrids ?? []).map((g) => (
         <div key={g.id} className="confirm-pop-actions" style={{ fontSize: '0.75rem', alignItems: 'center' }}>

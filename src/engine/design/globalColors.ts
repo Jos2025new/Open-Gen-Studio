@@ -73,7 +73,10 @@ export function updateGlobalColor(doc: DesignDoc, colorId: string, nextValue: st
   const globalColors = list.map((c) =>
     c.id === colorId ? { ...c, value: nextValue, ...(nextName?.trim() ? { name: nextName.trim() } : {}) } : c,
   );
-  const background = isGlobalRef(doc.backgroundToken, colorId) ? nextValue : doc.background;
+  const ref = globalTokenRef(colorId, nextValue);
+  const bgBound = isGlobalRef(doc.backgroundToken, colorId);
+  const background = bgBound ? nextValue : doc.background;
+  const backgroundToken = bgBound ? ref : doc.backgroundToken;
   const layers: Layer[] = doc.layers.map((l) => {
     if (l.type === 'vector') {
       let changed = false;
@@ -85,11 +88,11 @@ export function updateGlobalColor(doc: DesignDoc, colorId: string, nextValue: st
       return changed ? { ...l, shapes } : l;
     }
     if (l.type === 'text' && isGlobalRef(l.colorToken, colorId)) {
-      return { ...l, color: nextValue };
+      return { ...l, color: nextValue, colorToken: ref };
     }
     return l;
   });
-  return touch({ ...doc, background, globalColors, layers });
+  return touch({ ...doc, background, backgroundToken, globalColors, layers });
 }
 
 /** Delete a global color swatch and unlink references while preserving current visual colors. */

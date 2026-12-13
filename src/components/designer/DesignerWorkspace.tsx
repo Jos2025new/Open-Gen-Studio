@@ -7,7 +7,7 @@ import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
 import { Redo2, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
-import { getDoc, newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
+import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
 import { canRedo, canUndo, historyDepth, subscribeHistory } from '../../engine/design/history';
@@ -70,9 +70,13 @@ const DesignerChatImport = memo(function DesignerChatImport({
   );
 });
 
+const EMPTY_TRASH: ReturnType<typeof useStore.getState>['sessions'][string]['docs'] = [];
+
 export function DesignerWorkspace() {
   const sessionId = useStore((s) => s.activeSessionId);
   const docs = useStore((s) => s.sessions[s.activeSessionId].docs);
+  const rawTrashed = useStore((s) => s.sessions[s.activeSessionId].trashedDocs ?? EMPTY_TRASH);
+  const trashedVisible = useMemo(() => rawTrashed.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio'), [rawTrashed]);
   const activeDocId = useStore((s) => s.sessions[s.activeSessionId].activeDocId);
   const visibleDocs = useMemo(() => docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio'), [docs]);
   const doc = visibleDocs.find((d) => d.id === activeDocId) ?? visibleDocs[0];
@@ -194,6 +198,6 @@ export function DesignerWorkspace() {
       <DrawingChoicePrompt sessionId={sessionId} doc={doc} />
       <LayersPanel sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
     </> :
-      <div className="designer-empty"><h1>Start a design</h1><p className="muted">Choose a canvas, or open an image from Library.</p><div className="preset-grid">{DOC_PRESETS.map((p) => <button className="preset" key={p.id} onClick={() => newBlankDoc(sessionId, p)}><span className="preset-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={30} /></span><span className="preset-text"><strong>{p.label}</strong><span className="muted num">{p.width} × {p.height}</span></span></button>)}{KIT_KIND_LIST.map((k) => { const { icon: Icon, singular } = KIT_META[k]; return <button className="preset" key={k} disabled={newKit.busy} onClick={() => void newKit.create(k)}><span className="preset-glyph"><Icon size={24} /></span><span className="preset-text"><strong>{singular}</strong><span className="muted">Library</span></span></button>; })}</div><DocBackgroundChoice /></div>}
+      <div className="designer-empty"><h1>Start a design</h1><p className="muted">Choose a canvas, or open an image from Library.</p><div className="preset-grid">{DOC_PRESETS.map((p) => <button className="preset" key={p.id} onClick={() => newBlankDoc(sessionId, p)}><span className="preset-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={30} /></span><span className="preset-text"><strong>{p.label}</strong><span className="muted num">{p.width} × {p.height}</span></span></button>)}{KIT_KIND_LIST.map((k) => { const { icon: Icon, singular } = KIT_META[k]; return <button className="preset" key={k} disabled={newKit.busy} onClick={() => void newKit.create(k)}><span className="preset-glyph"><Icon size={24} /></span><span className="preset-text"><strong>{singular}</strong><span className="muted">Library</span></span></button>; })}</div><DocBackgroundChoice />{trashedVisible.length > 0 && <div style={{ marginTop: '1rem' }}><p className="muted">Trash ({trashedVisible.length})</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', justifyContent: 'center' }}>{trashedVisible.map((td) => <button type="button" key={td.id} className="preset" onClick={() => restoreTrashedDoc(sessionId, td.id)}>Restore {td.name}</button>)}</div></div>}</div>}
   </div>;
 }

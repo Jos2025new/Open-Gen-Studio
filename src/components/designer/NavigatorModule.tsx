@@ -207,8 +207,10 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
     if (!rect.width || !rect.height) return;
     const cx = ((clientX - rect.left) / rect.width) * el.width;
     const cy = ((clientY - rect.top) / rect.height) * el.height;
-    const pt = navigatorPointToDoc(cx, cy, doc.width, doc.height, view, el.width, el.height);
-    dispatchStageCommand({ kind: 'centerOn', x: pt.x, y: pt.y });
+    const pages = pagesOf(doc);
+    const bounds = pages.length > 1 ? pagesBounds(doc) : { x: doc.page1?.x ?? 0, y: doc.page1?.y ?? 0, w: doc.width, h: doc.height };
+    const pt = navigatorPointToDoc(cx, cy, bounds.w, bounds.h, view, el.width, el.height);
+    dispatchStageCommand({ kind: 'centerOn', x: pt.x + bounds.x, y: pt.y + bounds.y });
   };
 
   const bothOverlays = guidesShown && rulers;

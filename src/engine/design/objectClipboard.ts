@@ -192,7 +192,7 @@ const STYLE_PARTS = {
 /** «Paste properties» parts: all of them, or only the fill, stroke, effects, or text style. */
 export type StylePart = 'all' | keyof typeof STYLE_PARTS | 'text';
 const STYLE_KEYS = [...STYLE_PARTS.fill, ...STYLE_PARTS.stroke, ...STYLE_PARTS.effects] as const;
-const TEXT_STYLE_KEYS = ['fontFamily', 'fontSize', 'fontWeight', 'italic', 'underline', 'strike', 'align', 'lineHeight', 'letterSpacing', 'color'] as const;
+const TEXT_STYLE_KEYS = ['fontFamily', 'fontSize', 'fontWeight', 'italic', 'underline', 'strike', 'textCase', 'align', 'lineHeight', 'letterSpacing', 'color', 'colorOpacity', 'colorToken', 'colorValue'] as const;
 export type ShapeStyle = Partial<Pick<VectorShape, (typeof STYLE_KEYS)[number]>>;
 export type CopiedTextStyle = Partial<Pick<TextLayer, (typeof TEXT_STYLE_KEYS)[number]>>;
 

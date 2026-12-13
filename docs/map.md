@@ -21,17 +21,17 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 570 | 467 |
-| [store.ts](../src/store/store.ts) | 388 | 495 |
+| [store.ts](../src/store/store.ts) | 388 | 496 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 190 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 143 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 111 | 119 |
-| [doc.ts](../src/engine/design/doc.ts) | 87 | 143 |
+| [doc.ts](../src/engine/design/doc.ts) | 87 | 144 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 85 | 8 |
 | [id.ts](../src/lib/id.ts) | 79 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 73 | 42 |
 | [media.ts](../src/lib/media.ts) | 69 | 94 |
+| [raster.ts](../src/engine/design/raster.ts) | 61 | 50 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
-| [raster.ts](../src/engine/design/raster.ts) | 59 | 50 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 52 | 3 |
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |
@@ -61,7 +61,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 71 |
-| `src/engine/design` | 216 | 336 |
+| `src/engine/design` | 216 | 337 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 12 |
 | `src/engine/gpu` | 6 | 1 |
@@ -74,7 +74,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/providers` | 15 | 101 |
 | `src/engine/skills` | 8 | 17 |
 | `src/lib` | 46 | 573 |
-| `src/store` | 20 | 499 |
+| `src/store` | 20 | 500 |
 
 315 de 986 módulos no tienen ningún test que los importe directamente.
 

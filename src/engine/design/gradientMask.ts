@@ -1,6 +1,8 @@
 import { createCanvas, ctx2d } from '../../lib/media';
 import type { DesignDoc, FadeMask, Layer } from '../types';
 import { touch, type Box } from './doc';
+import { GCO } from './renderBlend';
+import { layerPaintMargin, padBox } from './retainedPage';
 
 export const FADE_MASK_PRESETS = {
   bottom: { x0: 0.5, y0: 0, x1: 0.5, y1: 1, fromOpacity: 1, toOpacity: 0 },
@@ -26,10 +28,11 @@ export function clearLayerFadeMask(doc: DesignDoc, layerId: string): DesignDoc {
 export function drawLayerWithFadeMask(
   ctx: CanvasRenderingContext2D,
   layer: Layer,
-  box: Box,
+  rawBox: Box,
   draw: (c: CanvasRenderingContext2D) => void,
 ): void {
   const mask = layer.fadeMask;
+  const box = padBox(rawBox, layerPaintMargin(layer)) ?? rawBox;
   if (!mask || box.w <= 0 || box.h <= 0) { draw(ctx); return; }
   const m = ctx.getTransform();
   const scale = Math.max(0.1, Math.min(4, Math.hypot(m.a, m.b) || 1));
@@ -46,5 +49,8 @@ export function drawLayerWithFadeMask(
   grad.addColorStop(1, `rgba(0,0,0,${Math.max(0, Math.min(1, mask.toOpacity))})`);
   octx.fillStyle = grad;
   octx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = GCO[layer.blend] ?? 'source-over';
   ctx.drawImage(off, box.x, box.y, box.w, box.h);
+  ctx.restore();
 }

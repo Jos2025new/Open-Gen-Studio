@@ -14,6 +14,7 @@ import { isProtectedImage, placementError } from './rules';
 import { rebasePaintPixels } from './paintBounds';
 import { importedAssetColorPatch } from '../color/profiles';
 import { addDoc, getDoc, mutateDoc, sessionDocs } from './docActions';
+import { activePageOf } from './pages';
 
 export { canvasToAsset } from './designAssets';
 export { fxSummary } from '../fx/fxCommands';
@@ -149,19 +150,20 @@ export function addEmptyLayer(sessionId: string, docId: string, type: Layer['typ
   if (!doc) return null;
   let layer: Layer;
   const n = doc.layers.length + 1;
+  const ap = activePageOf(doc);
   if (type === 'raster') {
-    layer = D.newRasterLayer(`Layer ${n}`, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
+    layer = D.newRasterLayer(`Layer ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
     setBuffer(layer.id, (() => {
       const c = document.createElement('canvas');
-      c.width = doc.width;
-      c.height = doc.height;
+      c.width = ap.width;
+      c.height = ap.height;
       return c;
     })());
   } else if (type === 'vector') {
     layer = D.newVectorLayer(`Shapes ${n}`);
   } else {
     const ui = get().ui.text;
-    layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: doc.width * 0.1, y: doc.height * 0.1, width: 0 }, { ...ui, fontSize: Math.round(doc.width / 12) });
+    layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: ap.x + ap.width * 0.1, y: ap.y + ap.height * 0.1, width: 0 }, { ...ui, fontSize: Math.round(ap.width / 12) });
   }
   mutateDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'above'));
   return layer.id;
@@ -197,9 +199,10 @@ export function ensurePaintLayer(sessionId: string, docId: string): RasterLayer 
     noticeSkippedLayer(sessionId, docId, act);
     return above;
   }
+  const ap = activePageOf(doc);
   const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1;
-  const layer = D.newRasterLayer(`Paint ${n}`, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
-  setBuffer(layer.id, createCanvas(doc.width, doc.height));
+  const layer = D.newRasterLayer(`Paint ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
+  setBuffer(layer.id, createCanvas(ap.width, ap.height));
   setDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'above'));
   noticeSkippedLayer(sessionId, docId, act);
   return layer;

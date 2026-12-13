@@ -8,10 +8,15 @@ import { blurRegion } from './shapeLook';
 import { findPage, pageBox, pagesOf } from './pages';
 import { exportDoc, type RasterMime } from './exportRaster';
 import { docToSvg, type SvgDeps } from './export';
+import { getBuffer } from './raster';
 import { layerBox, layoutText, textAscent } from './render';
 
 const DEFAULT_SVG_DEPS: SvgDeps = {
-  rasterHref: async () => null,
+  rasterHref: async (layer) => {
+    const buf = getBuffer(layer.id);
+    if (!buf) return null;
+    try { return buf.toDataURL('image/png'); } catch { return null; }
+  },
   layout: layoutText,
   ascent: textAscent,
 };

@@ -1,5 +1,5 @@
 import type { DesignDoc, Layer, VectorShape } from '../types';
-import { mutateDoc } from './docActions';
+import { getDoc, mutateDoc } from './docActions';
 import type { ObjectPick } from './objectSelection';
 import { nearest } from './palettes';
 
@@ -152,7 +152,9 @@ function remapShape(s: VectorShape, map: ReadonlyMap<string, string>): { shape: 
     shape: {
       ...s,
       fill: fill.value ?? null,
+      ...(fill.changed ? { fillToken: undefined, fillColor: undefined } : {}),
       stroke: stroke.value ?? null,
+      ...(stroke.changed ? { strokeToken: undefined, strokeColor: undefined } : {}),
       ...(fillGradient ? { fillGradient } : {}),
       ...(strokeGradient ? { strokeGradient } : {}),
     },
@@ -160,7 +162,7 @@ function remapShape(s: VectorShape, map: ReadonlyMap<string, string>): { shape: 
   };
 }
 
-/** Apply an explicit previewed color mapping to the document/layers/selection in one undo step. */
+/** Apply an explicit previewed color mapping to unlocked visible layers/selection in one undo step (no-op if 0 changed). */
 export function applyColorMapToDocument(
   sessionId: string,
   docId: string,
@@ -177,10 +179,12 @@ export function applyColorMapToDocument(
   const pickByLayer = picks?.length ? new Map(picks.map((p) => [p.layerId, new Set(p.ids)])) : null;
   const layerSet = layerIds?.length ? new Set(layerIds) : null;
   let total = 0;
-  mutateDoc(sessionId, docId, (doc) => {
+  const compute = (doc: DesignDoc): { doc: DesignDoc; changed: number } => {
+    let count = 0;
     const bgRes = !pickByLayer && !layerSet ? remapColor(doc.background, map) : { value: doc.background, changed: false };
-    if (bgRes.changed) total++;
+    if (bgRes.changed) count++;
     const layers = doc.layers.map((l) => {
+      if (l.locked || !l.visible) return l;
       if (pickByLayer && !pickByLayer.has(l.id)) return l;
       if (!pickByLayer && layerSet && !layerSet.has(l.id)) return l;
       if (l.type === 'vector') {
@@ -189,18 +193,26 @@ export function applyColorMapToDocument(
         const shapes = l.shapes.map((s) => {
           if (ids && !ids.has(s.id)) return s;
           const r = remapShape(s, map);
-          if (r.count) { total += r.count; layerChanged = true; }
+          if (r.count) { count += r.count; layerChanged = true; }
           return r.shape;
         });
         return layerChanged ? { ...l, shapes } : l;
       }
       if (l.type === 'text') {
         const r = remapColor(l.color, map);
-        if (r.changed) { total++; return { ...l, color: r.value! }; }
+        if (r.changed) { count++; return { ...l, color: r.value!, colorToken: undefined, colorValue: undefined }; }
       }
       return l;
     });
-    return total ? { ...doc, background: bgRes.value ?? null, layers, updatedAt: Date.now() } : doc;
-  });
+    return {
+      doc: count ? { ...doc, background: bgRes.value ?? null, ...(bgRes.changed ? { backgroundToken: undefined } : {}), layers, updatedAt: Date.now() } : doc,
+      changed: count,
+    };
+  };
+  const current = getDoc(sessionId, docId);
+  if (!current) return 0;
+  const pre = compute(current);
+  if (!pre.changed) return 0;
+  mutateDoc(sessionId, docId, (doc) => { const r = compute(doc); total = r.changed; return r.doc; });
   return total;
 }

@@ -1,5 +1,5 @@
 import { allFinite, finiteDoc } from './exportFinite';
-import { hasMultiplePages, pagesBounds } from './pages';
+import { hasMultiplePages, pagesBounds, pagesOf } from './pages';
 import { pagesNamedViewSvg } from './pagesSvg';
 import { shapesSvgTree, shownLayer } from './objectGroupTree';
 import { MARK_LENGTH_MM, MARK_OFFSET_MM, PX_PER_MM, pageLayout, type PdfPage, type PrintOptions, type SvgOptions } from './exportSettings';
@@ -217,7 +217,13 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     ? { width: multiBounds.w, height: multiBounds.h, box: multiBounds }
     : { width: doc.width, height: doc.height, box: { x: 0, y: 0, w: doc.width, h: doc.height } });
   const body: string[] = [], defs: string[] = [], skipped = new Set<string>(), unread: string[] = [];
-  if (doc.background) body.push(`<rect width="${doc.width}" height="${doc.height}" fill="${xmlEscape(doc.background)}"/>`);
+  if (multiPage) {
+    for (const pg of pagesOf(doc)) {
+      if (pg.background) body.push(`<rect x="${pg.x}" y="${pg.y}" width="${pg.width}" height="${pg.height}" fill="${xmlEscape(pg.background)}"/>`);
+    }
+  } else if (doc.background) {
+    body.push(`<rect width="${doc.width}" height="${doc.height}" fill="${xmlEscape(doc.background)}"/>`);
+  }
   // FX (ADR 0011): the same plan as the canvas. 'below' wraps everything before it, 'layer' wraps its target's content.
   const filtered = (content: string, fx: FxLayer, asLayer: boolean): string => {
     const id = `fx-${xmlEscape(fx.id)}`, f = noFilters ? { markup: '', skipped: noSvg(fx) } : fxFilter(fx, id, doc.width, doc.height);

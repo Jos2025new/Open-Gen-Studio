@@ -125,7 +125,7 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
     setDraft({ label: parsed.name, colors: parsed.colors });
   };
   return <div className="palette-panel" aria-label="Palettes">
-    <input ref={fileRef} type="file" accept=".gpl,.json,.txt,.css" hidden onChange={(e) => void importFile(e)} />
+    <input ref={fileRef} type="file" accept=".gpl,.json,.txt,.css,.hex" hidden onChange={(e) => void importFile(e)} />
     {all.map((p) => <PaletteRow key={p.id} p={p} sessionId={sessionId} doc={doc} onPick={onPick} onApplied={apply} onEdit={() => setDraft({ colors: p.colors, label: p.name, editId: p.id })} />)}
     <span className="field-label">Palette from…</span>
     <div className="confirm-pop-actions">
@@ -145,9 +145,9 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
       <ApplyWith label="Image" disabled={!rasterId || busy} title={rasterId ? undefined : 'Select an image layer'} onApply={(p) => apply(applyPaletteToDocument(sessionId, doc.id, p.colors, [rasterId!]))} />
       <ApplyWith label="Asset" disabled={!assetId || busy} title="Adds a recolored copy to the Library" onApply={(p) => void guard(async () => { const id = await applyPaletteToAsset(assetId, p.colors); if (id) toast('Recolored copy added to the Library.', 'success'); })} />
     </div>
-    <div className="confirm-pop-actions">
-      <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>Import (.gpl / .json)</Button>
-      <ApplyWith label="Recolor preview…" disabled={busy} onApply={(p) => {
+    <div className="confirm-pop-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+      <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>Import…</Button>
+      <ApplyWith label="Recolor…" disabled={busy} onApply={(p) => {
         const rows = previewRecolorMap(doc, p.colors);
         if (!rows.length) { toast('No vector/text colors found to recolor.', 'info'); return; }
         setRecolorRows(rows);

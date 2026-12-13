@@ -159,11 +159,35 @@ export function cloneLayer(layer: Layer): Layer {
   return { ...layer, id, name: `${layer.name} copy` };
 }
 
+function shiftGrad<T extends { x1?: number; y1?: number; x2?: number; y2?: number } | undefined>(g: T, dx: number, dy: number): T {
+  if (!g) return g;
+  return {
+    ...g,
+    ...(g.x1 !== undefined ? { x1: g.x1 + dx } : {}),
+    ...(g.y1 !== undefined ? { y1: g.y1 + dy } : {}),
+    ...(g.x2 !== undefined ? { x2: g.x2 + dx } : {}),
+    ...(g.y2 !== undefined ? { y2: g.y2 + dy } : {}),
+  };
+}
+
 export function translateLayer(layer: Layer, dx: number, dy: number): Layer {
   if (layer.type === 'fx') return layer;
   // A rotated image or text moves its transform, so it moves on the page however it is turned.
   if (layer.transform && layer.type !== 'vector') return { ...layer, transform: multiply(translation(dx, dy), layer.transform) };
-  if (layer.type === 'vector') return { ...layer, ...(layer.pixelMask ? { pixelMask: translateLayer(layer.pixelMask, dx, dy) as RasterLayer } : {}), shapes: layer.shapes.map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })), ...(layer.strokes ? { strokes: layer.strokes.map((s) => translateStroke(s, dx, dy)) } : {}) };
+  if (layer.type === 'vector') {
+    return {
+      ...layer,
+      ...(layer.pixelMask ? { pixelMask: translateLayer(layer.pixelMask, dx, dy) as RasterLayer } : {}),
+      shapes: layer.shapes.map((s) => ({
+        ...s,
+        x: s.x + dx,
+        y: s.y + dy,
+        ...(s.fillGradient ? { fillGradient: shiftGrad(s.fillGradient, dx, dy) } : {}),
+        ...(s.strokeGradient ? { strokeGradient: shiftGrad(s.strokeGradient, dx, dy) } : {}),
+      })),
+      ...(layer.strokes ? { strokes: layer.strokes.map((s) => translateStroke(s, dx, dy)) } : {}),
+    };
+  }
   return { ...layer, x: layer.x + dx, y: layer.y + dy };
 }
 

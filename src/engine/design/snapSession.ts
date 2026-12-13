@@ -2,6 +2,7 @@ import type { DesignDoc, Layer } from '../types';
 import { hasCameraTransform, screenToDocument, type View } from './viewCoordinates';
 import { equalSpacing, snapBox, snapNow, snapTolerance, MIN_GRID_PX, type Measure, type SnapOptions } from './snap';
 import { layerBox } from './render';
+import { pagesBounds, pagesOf } from './pages';
 
 /*
  * One snapping session per drag (Inkscape's SnapManager::setup and its candidate search, snap.cpp:696-992): the lines
@@ -27,11 +28,14 @@ export class SnapSession {
   private activeX: ActiveSnap | null = null;
   private activeY: ActiveSnap | null = null;
 
-  constructor(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides'>, movingId: string, private opts: SnapOptions, private zoom: number, view: { x0: number; y0: number; x1: number; y1: number }) {
+  constructor(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides'> & Partial<Pick<DesignDoc, 'background' | 'page1' | 'pages'>>, movingId: string, private opts: SnapOptions, private zoom: number, view: { x0: number; y0: number; x1: number; y1: number }) {
     const always = { lo: -Infinity, hi: Infinity };
+    const pages = pagesOf({ background: null, ...doc });
     if (opts.page) {
-      for (const v of [0, doc.width / 2, doc.width]) this.xs.push({ v, ...always, source: 'page' });
-      for (const v of [0, doc.height / 2, doc.height]) this.ys.push({ v, ...always, source: 'page' });
+      for (const pg of pages) {
+        for (const v of [pg.x, pg.x + pg.width / 2, pg.x + pg.width]) this.xs.push({ v, ...always, source: 'page' });
+        for (const v of [pg.y, pg.y + pg.height / 2, pg.y + pg.height]) this.ys.push({ v, ...always, source: 'page' });
+      }
     }
     if (opts.guides !== false) {
       for (const v of doc.guides?.x ?? []) this.xs.push({ v, ...always, source: 'guide' });
@@ -39,7 +43,8 @@ export class SnapSession {
     }
     // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
     if (opts.grid && opts.grid > 0 && opts.grid * zoom >= MIN_GRID_PX) {
-      this.grid = { g: opts.grid, x0: Math.max(0, view.x0), x1: Math.min(doc.width, view.x1), y0: Math.max(0, view.y0), y1: Math.min(doc.height, view.y1) };
+      const b = pagesBounds({ background: null, ...doc });
+      this.grid = { g: opts.grid, x0: Math.max(b.x, view.x0), x1: Math.min(b.x + b.w, view.x1), y0: Math.max(b.y, view.y0), y1: Math.min(b.y + b.h, view.y1) };
     }
     if (opts.layers) {
       const seen: Array<{ b: Box; d: number }> = [];

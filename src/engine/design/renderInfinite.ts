@@ -61,7 +61,7 @@ export function drawDocInfinite(
   };
   for (const s of steps) {
     if (s.t === 'draw') {
-      if (visibleInVp(s.layer)) deps.drawLayer(at(acc), s.layer);
+      if (visibleInVp(s.layer)) paintOne(at(acc), s.layer);
     } else if (s.t === 'below') {
       acc = mixFx(acc, s.fx, { scale, clip: false });
     } else {

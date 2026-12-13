@@ -106,7 +106,7 @@ function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRow
  * Compact pages strip with proportional thumbnails, "+", per-page "…" menu, keyboard navigation,
  * and "Clip view to pages" / "Hide pages" toggles.
  */
-export function PagesStrip({ sessionId, doc, onFocusPage }: { sessionId: string; doc: DesignDoc; onFocusPage?: (pg: Page) => void }) {
+export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId: string; doc: DesignDoc; onFocusPage?: (pg: Page) => void; onClose?: () => void }) {
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
   const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
@@ -151,7 +151,11 @@ export function PagesStrip({ sessionId, doc, onFocusPage }: { sessionId: string;
         aria-label="Edit pages on canvas"
         aria-pressed={editingPages}
         data-tip={editingPages ? 'Finish moving/resizing pages' : 'Move / resize pages on canvas'}
-        onClick={() => setUi({ editingPages: !editingPages })}
+        onClick={() => {
+          const next = !editingPages;
+          setUi({ editingPages: next });
+          if (next) onClose?.();
+        }}
       >
         <Maximize size={14} aria-hidden="true" />
       </button>

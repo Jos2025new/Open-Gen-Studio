@@ -49,8 +49,8 @@ export const areaOf = (s: VectorShape): Area => ({ segs: outlineOf(s), fillRule:
 /** A new path with `source`'s look and these page-coordinate segments (no turn, primitive or node types left). */
 export function restyle(source: VectorShape, segs: Seg[], id = uid('shp')): VectorShape {
   // Every piece of a clipped shape stays clipped (clipBy); only the piece that keeps the source id may stay a clip (masks are never cut: shapeBuilderSet.ts).
-  const { isClip: _c, ...plain } = source;
-  const base = { ...shapeToPath(id === source.id ? source : plain as VectorShape), id, rot: undefined, prim: undefined, nodeTypes: undefined, fillRule: undefined, radius: 0 } as VectorShape;
+  const { isClip: _c, liveBoolean: _lb, placeholder: _ph, ...plain } = source;
+  const base = { ...shapeToPath(id === source.id ? source : plain as VectorShape), id, rot: undefined, prim: undefined, nodeTypes: undefined, fillRule: undefined, radius: 0, liveBoolean: undefined, placeholder: undefined } as VectorShape;
   return withSegs(base, segs);
 }
 
@@ -135,7 +135,7 @@ export function divideObjectsBelow(allShapes: readonly VectorShape[], cutterId: 
   for (let i = 0; i < allShapes.length; i++) {
     if (i === cutterIdx) continue;
     const s = allShapes[i];
-    if (i > cutterIdx || !isFillable(s) || s.isClip) {
+    if (i > cutterIdx || !isFillable(s) || s.isClip || s.hidden) {
       out.push(s);
       continue;
     }

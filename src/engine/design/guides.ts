@@ -1,5 +1,6 @@
 import type { DesignDoc } from '../types';
 import { getDoc, mutateDoc } from './actions';
+import { activePageOf } from './pages';
 import { useStore } from '../../store/store';
 
 /* Ruler guides of a design: vertical lines (x) and horizontal lines (y) in page units, saved with the document. */
@@ -49,13 +50,18 @@ export function rulerStep(zoom: number): number {
   return [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= target) ?? 10 * pow;
 }
 
-/** Four guides on the page edges (left, right, top, bottom), skipping ones already there. One undo step. */
+/** Four guides on the active page edges (left, right, top, bottom), skipping ones already there. One undo step. */
 export function guidesAroundPage(sessionId: string, docId: string): void {
   const doc = getDoc(sessionId, docId);
   if (!doc) return;
   const g = doc.guides ?? { x: [], y: [] };
+  const ap = activePageOf(doc);
   const add = (list: number[], vals: number[]) => [...list, ...vals.filter((v) => !list.includes(v))];
-  mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: { x: add(g.x, [0, d.width]), y: add(g.y, [0, d.height]) } }));
+  mutateDoc(sessionId, docId, (d) => ({
+    ...d,
+    updatedAt: Date.now(),
+    guides: { x: add(g.x, [ap.x, ap.x + ap.width]), y: add(g.y, [ap.y, ap.y + ap.height]), ...(g.color ? { color: g.color } : {}) },
+  }));
 }
 
 /** The guide under a page point (within `px` screen pixels at `zoom`), vertical lines first; null when none. */

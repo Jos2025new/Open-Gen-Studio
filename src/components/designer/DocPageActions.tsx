@@ -58,7 +58,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
         </div>}
         {sub === 'pages' && <>
           <PopoverHeader title="Pages" sub={`${pageCount} ${pageCount === 1 ? 'page' : 'pages'}`} onBack={back} />
-          <PagesStrip sessionId={sessionId} doc={doc} />
+          <PagesStrip sessionId={sessionId} doc={doc} onClose={close} />
         </>}
         {sub === 'transform' && <>
           <PopoverHeader title="Transform" sub={`${doc.width} × ${doc.height} px`} onBack={back} />

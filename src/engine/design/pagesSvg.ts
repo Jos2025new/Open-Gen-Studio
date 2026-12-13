@@ -31,11 +31,12 @@ function numAttr(tag: string, name: string, fallback = 0): number {
  * 2) Illustrator artboard metadata/rects (`<rect ... data-artboard="true">` or `id="Artboard_..."`).
  */
 export function parseSvgPages(svgText: string): Page[] {
+  const stripped = svgText.replace(/<!--[\s\S]*?-->/g, '');
   const pages: Page[] = [];
   // 1. Inkscape <inkscape:page .../>
   const inkRe = /<inkscape:page\b([^>]*)\/?>/gi;
   let m: RegExpExecArray | null;
-  while ((m = inkRe.exec(svgText))) {
+  while ((m = inkRe.exec(stripped))) {
     const attrs = m[1];
     const w = numAttr(attrs, 'width', 0);
     const h = numAttr(attrs, 'height', 0);
@@ -59,7 +60,7 @@ export function parseSvgPages(svgText: string): Page[] {
 
   // 2. Illustrator artboards encoded as <rect id="Artboard_..." ...> or data-artboard
   const aiRe = /<rect\b([^>]*(?:id\s*=\s*["']Artboard[^"']*["']|data-artboard\s*=\s*["'](?:true|1)["'])[^>]*)\/?>/gi;
-  while ((m = aiRe.exec(svgText))) {
+  while ((m = aiRe.exec(stripped))) {
     const attrs = m[1];
     const w = numAttr(attrs, 'width', 0);
     const h = numAttr(attrs, 'height', 0);
