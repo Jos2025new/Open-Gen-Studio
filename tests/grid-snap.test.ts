@@ -70,3 +70,17 @@ describe('grid', () => {
 function appendBench(line: string): void {
   void import('node:fs').then((fs) => (fs as unknown as { appendFileSync(p: string, d: string): void }).appendFileSync(process.env.BENCH_OUT ?? '/dev/null', line + '\n'));
 }
+describe('doc.grid and the user snap toggle (round 3)', () => {
+  const page = { width: 200, height: 200, layers: [], guides: undefined } as never;
+  const v = { x0: 0, y0: 0, x1: 200, y1: 200 };
+  const xs = (grid: object | undefined, on: number) => new SnapSession({ ...(page as object), ...(grid ? { grid } : {}) } as never, 'm', { on: true, page: false, layers: false, guides: false, grid: on }, 1, v).targets({ x: 33, y: 33 }).xs;
+  it('doc.grid supplies the size while the toggle is on', () => {
+    expect(xs({ size: 40, visible: true }, 10)).toEqual([40]);
+  });
+  it('visible:false hides the drawing but keeps the snap the user turned on', () => {
+    expect(xs({ size: 40, visible: false }, 10)).toEqual([40]);
+  });
+  it('doc.grid never turns snap on when the user has it off', () => {
+    expect(xs({ size: 40, visible: true }, 0)).toEqual([]);
+  });
+});

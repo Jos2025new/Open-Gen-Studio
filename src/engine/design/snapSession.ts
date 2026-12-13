@@ -51,7 +51,9 @@ export class SnapSession {
       }
     }
     // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
-    const gridStep = doc.grid ? (doc.grid.visible === false ? 0 : doc.grid.size ?? opts.grid ?? 0) : (opts.grid ?? 0);
+    // The user's snap-to-grid toggle (opts.grid > 0) decides; doc.grid only supplies the size. Its `visible: false`
+    // hides the drawn grid, not the snap the user turned on.
+    const gridStep = opts.grid ? (doc.grid?.size && doc.grid.size > 0 ? doc.grid.size : opts.grid) : 0;
     if (gridStep > 0 && gridStep * zoom >= MIN_GRID_PX) {
       const b = pagesBounds({ background: null, ...doc });
       this.grid = { g: gridStep, x0: Math.max(b.x, view.x0), x1: Math.min(b.x + b.w, view.x1), y0: Math.max(b.y, view.y0), y1: Math.min(b.y + b.h, view.y1) };
