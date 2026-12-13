@@ -4,7 +4,7 @@ import { sessionDocs } from './docActions';
 import { cutDocument, knifeCut } from './knifeCut';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { builderModel, applyBuilder, faceAt, applyBoolean } from './shapeBuilder';
-import { builderSetOf } from './shapeBuilderSet';
+import { builderSetOf, MASKS_LEFT_OUT, pickedMasks } from './shapeBuilderSet';
 import { BOOL_OPS } from './shapeBoolean';
 import type { DesignDoc } from '../types';
 import type { Availability, CommandContext } from '../commands/types';
@@ -55,7 +55,7 @@ export const commands = [
       setObjectPicks(on.doc, picks);
       const why = applyBoolean(on.session, on.doc, args.op as Parameters<typeof applyBoolean>[2]);
       if (why) throw new Error(why);
-      return { picked: objectPicks(on.doc).flatMap((p) => p.ids) };
+      return { picked: objectPicks(on.doc).flatMap((p) => p.ids), ...(pickedMasks(doc, picks) ? { skipped: MASKS_LEFT_OUT } : {}) };
     },
   }),
   docCommand({
@@ -71,20 +71,20 @@ export const commands = [
     effect: 'write',
     available: shapesAvailable,
     run: (on, args) => {
-      const doc = docOf(on), set = builderSetOf(doc, args.shapes);
-      if (!set || set.shapes.length < 2) throw new Error('Name two or more shapes in unlocked, visible vector layers.');
+      const doc = docOf(on), set = builderSetOf(doc, args.shapes), masks = pickedMasks(doc, picksOf(doc, args.shapes).picks);
+      if (!set || set.shapes.length < 2) throw new Error(masks ? MASKS_LEFT_OUT : 'Name two or more shapes in unlocked, visible vector layers.');
       const model = builderModel(set.shapes);
       if (!model.faces) throw new Error('These shapes are too complex for the Shape Builder.');
       const touched = [...new Set(xy(args.points).map((p) => faceAt(model, p)).filter((i) => i >= 0))];
       if (!touched.length) throw new Error('None of the points is inside a region of the shapes.');
       if (!applyBuilder(on.session, on.doc, set.ids, touched, args.mode, touched[0], args.color ?? 'top')) throw new Error('Nothing changed: merging a whole single shape, or nothing under the points.');
-      return { faces: touched.length, picked: objectPicks(on.doc).flatMap((p) => p.ids) };
+      return { faces: touched.length, picked: objectPicks(on.doc).flatMap((p) => p.ids), ...(masks ? { skipped: MASKS_LEFT_OUT } : {}) };
     },
   }),
   docCommand({
     id: 'designer.knife.cut_shapes',
     title: 'Knife: cut shapes',
-    description: 'Cuts vector shapes along a polyline of page points {x, y} (at least 2). Cuts the given `shapes`, or every shape of the active vector layer when none are named. The pieces end up picked. Returns {cut} (shapes cut) and {picked}.',
+    description: 'Cuts vector shapes along a polyline of page points {x, y} (at least 2). Cuts the given `shapes`, or every shape of the active vector layer when none are named. The pieces end up picked. Returns {cut} (shapes cut) and {picked}. Clipping masks are never cut ({skipped} says so); pieces of a clipped shape stay clipped.',
     args: z.object({ line: z.array(point).min(2).max(200), shapes: z.array(shapeId).min(1).max(500).optional() }).strict(),
     effect: 'write',
     available: shapesAvailable,
@@ -92,9 +92,9 @@ export const commands = [
       const doc = docOf(on), { picks, missing } = args.shapes ? picksOf(doc, args.shapes) : { picks: [], missing: undefined };
       if (missing) throw new Error(`No shape "${missing}" in a vector layer of this document.`);
       setObjectPicks(on.doc, picks);
-      const cut = knifeCut(on.session, on.doc, xy(args.line));
-      if (!cut) throw new Error('The line does not cross any shape that can be cut.');
-      return { cut, picked: objectPicks(on.doc).flatMap((p) => p.ids) };
+      const report: { skipped?: string } = {}, cut = knifeCut(on.session, on.doc, xy(args.line), report);
+      if (!cut) throw new Error(report.skipped ?? 'The line does not cross any shape that can be cut.');
+      return { cut, picked: objectPicks(on.doc).flatMap((p) => p.ids), ...report };
     },
   }),
   docCommand({

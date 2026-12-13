@@ -6,7 +6,8 @@ import { addDoc, getDoc, mutateDoc } from './docActions';
 import { copyOf } from './docPages';
 import { cropCanvas } from './canvasSize';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
-import { builderSet } from './shapeBuilderSet';
+import { builderSet, MASKS_LEFT_OUT, pickedMasks } from './shapeBuilderSet';
+import { tidyClips } from './clipGeometry';
 import { cutPathAcross } from './pathCut';
 import { knifeArea } from './pathBoolean';
 import type { Pt, Seg } from './pathNodes';
@@ -40,11 +41,15 @@ function knifePieces(s: VectorShape, line: Pt[], gap = 0): VectorShape[] | null 
   return pieces.length ? pieces.map((p, i) => restyle(s, p, i === 0 ? s.id : uid('shp'))) : null;
 }
 
-/** Cut every target shape the line crosses, in one undo step; the pieces end up picked. Returns how many shapes were cut. */
-export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
+/**
+ * Cut every target shape the line crosses, in one undo step; the pieces end up picked. Returns how many shapes were cut.
+ * Picked clipping masks are left out (MASKS_LEFT_OUT, told with a toast and in `report.skipped`); pieces of a clipped shape stay clipped.
+ */
+export function knifeCut(sessionId: string, docId: string, line: Pt[], report?: { skipped?: string }): number {
   const doc = getDoc(sessionId, docId);
   if (!doc || line.length < 2) return 0;
   const picks = objectPicks(docId), set = builderSet(doc, picks), explicit = !!set?.explicit, gap = useStore.getState().ui.cutGap ?? 0;
+  if (pickedMasks(doc, picks)) { toast(MASKS_LEFT_OUT, 'info', 5000); if (report) report.skipped = MASKS_LEFT_OUT; }
   const layers = new Map<string, VectorShape[]>(), now: ObjectPick[] = [];
   let cut = 0;
   for (const l of doc.layers) {
@@ -60,7 +65,7 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[]): number {
       changed = true; cut++; picked.push(...pieces.map((q) => q.id));
       return pieces;
     });
-    if (changed) { layers.set(l.id, shapes); now.push({ layerId: l.id, ids: picked }); }
+    if (changed) { layers.set(l.id, tidyClips(shapes)); now.push({ layerId: l.id, ids: picked }); }
   }
   if (!cut) return 0;
   mutateDoc(sessionId, docId, (d) => [...layers].reduce((acc, [id, shapes]) => updateLayer(acc, id, { shapes }), d));

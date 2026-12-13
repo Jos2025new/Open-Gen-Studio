@@ -4,7 +4,8 @@ import { toast, useStore } from '../../store/store';
 import { getDoc } from './actions';
 import { mutateDoc } from './docActions';
 import { updateLayer } from './doc';
-import { builderSetOf } from './shapeBuilderSet';
+import { builderSetOf, MASKS_LEFT_OUT } from './shapeBuilderSet';
+import { tidyClips } from './clipGeometry';
 import { objectPicks, onlyPick, setObjectPicks } from './objectSelection';
 import { faces as planarFaces, flatten, mergeFaces } from './pathBoolean';
 import type { Pt, Seg } from './pathNodes';
@@ -40,12 +41,16 @@ function refusal(doc: DesignDoc | undefined, picks: readonly { layerId: string; 
 /** Run a boolean operation on the picked shapes. Returns the message shown to the user when nothing was done. */
 export function applyBoolean(sessionId: string, docId: string, op: BoolOp): string | null {
   const doc = getDoc(sessionId, docId);
-  const got = doc && pickedShapes(doc, onlyPick(objectPicks(docId)));
-  if (!got) { const why = refusal(doc, objectPicks(docId)); toast(why, 'info', 5000); return why; }
+  const all = doc && pickedShapes(doc, onlyPick(objectPicks(docId)));
+  if (!all) { const why = refusal(doc, objectPicks(docId)); toast(why, 'info', 5000); return why; }
+  // Clipping masks are never combined (MASKS_LEFT_OUT): they stay as they are.
+  const got = { ...all, shapes: all.shapes.filter((s) => !s.isClip) }, masks = all.shapes.length - got.shapes.length;
+  if (masks && got.shapes.length < 2) { toast(MASKS_LEFT_OUT, 'info', 5000); return MASKS_LEFT_OUT; }
   const out = booleanShapes(op, got.shapes);
   if (typeof out === 'string') { toast(out, 'info', 5000); return out; }
   // Ignored shapes (open paths with no fill) stay where they were.
   replaceAcross(sessionId, docId, got.layerId, new Map(got.shapes.map((s) => [s.id, got.layerId])), got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes, []);
+  if (masks) toast(MASKS_LEFT_OUT, 'info', 5000);
   if (out.ignored) toast(`${out.ignored} open path${out.ignored === 1 ? '' : 's'} without fill ${out.ignored === 1 ? 'was' : 'were'} left out.`, 'info', 5000);
   return null;
 }
@@ -108,7 +113,8 @@ function replaceAcross(sessionId: string, docId: string, topLayer: string, owner
         const same = gone.has(x.id) ? byId.get(x.id) : x;
         return i === top ? [...(same ? [same] : []), ...fresh] : same ? [same] : [];
       });
-      const tidy = normalizeObjectTree({ ...layer, shapes });
+      // A clip whose clipped shapes are gone is a plain shape again (tidyClips), so no orphan mask is left.
+      const tidy = normalizeObjectTree({ ...layer, shapes: tidyClips(shapes) });
       next = updateLayer(next, lid, { shapes: tidy.shapes, objectGroups: tidy.objectGroups });
     }
     return next;

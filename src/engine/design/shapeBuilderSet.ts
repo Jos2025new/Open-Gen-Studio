@@ -6,11 +6,23 @@ import { marqueeFind } from './marqueePick';
 /*
  * Which shapes the Shape Builder works on (extends the object pick of objectSelection.ts; the faces and the apply step live in shapeBuilder.ts).
  * The set is the picked shapes of every visible, unlocked vector layer (picks may span layers); with nothing picked it is
- * every shape of the active vector layer. Back to front: layer order, then shape order. Result layer = the top-most layer in it.
+ * every shape of the active vector layer. Clipping masks are always left out. Back to front: layer order, then shape order. Result layer = the top-most layer in it.
  */
 export interface BuilderSet { layerId: string; ids: string[]; shapes: VectorShape[]; owner: Map<string, string>; explicit: boolean }
 
 const editable = (l: DesignDoc['layers'][number]) => l.type === 'vector' && l.visible && !l.locked;
+
+/** Why a picked clipping mask was not cut or combined (the knife, the Shape Builder and the booleans leave masks alone). */
+export const MASKS_LEFT_OUT = 'Clipping masks are left out: use Release clipping to edit the mask itself.';
+/** How many picked shapes are clipping masks (they are never targets). */
+export function pickedMasks(doc: DesignDoc, picks: readonly ObjectPick[]): number {
+  let n = 0;
+  for (const p of picks) {
+    const l = doc.layers.find((x) => x.id === p.layerId);
+    if (l?.type === 'vector') for (const s of l.shapes) if (s.isClip && p.ids.includes(s.id)) n++;
+  }
+  return n;
+}
 
 /** The shapes the builder acts on for these picks (null when no editable vector layer has any). */
 export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): BuilderSet | null {
@@ -20,8 +32,10 @@ export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): Builde
   let layerId = '';
   for (const l of doc.layers) {
     if (l.type !== 'vector' || !editable(l)) continue;
-    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : active?.id === l.id ? l.shapes.filter((s) => !s.isClip).map((s) => s.id) : undefined;
-    const mine = ids ? (l.shapes as VectorShape[]).filter((s) => ids.includes(s.id)) : [];
+    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : active?.id === l.id ? l.shapes.map((s) => s.id) : undefined;
+    const want = ids && new Set(ids);
+    // Clipping masks are never targets, picked or not (MASKS_LEFT_OUT).
+    const mine = want ? (l.shapes as VectorShape[]).filter((s) => want.has(s.id) && !s.isClip) : [];
     if (!mine.length) continue;
     layerId = l.id;
     for (const s of mine) { shapes.push(s); owner.set(s.id, l.id); }
