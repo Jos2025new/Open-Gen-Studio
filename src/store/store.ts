@@ -9,7 +9,7 @@ import type { BrushPreset, BrushUi } from '../engine/design/brushPresets';
 import type { SelectCombine } from '../engine/design/pixelSelection';
 import type { DesignTool } from '../engine/design/rules';
 import type { SelectShape } from '../engine/design/selectShape';
-import type { SnapByMode } from '../engine/design/snap';
+import type { SnapByMode, SnapGridByMode } from '../engine/design/snap';
 import type { RulerKind, StrokeRuler } from '../engine/design/strokeRuler';
 import { sessionLoadHooks } from '../lib/sessionLoadHooks';
 import { mergePersistedState, type Persisted } from './mergePersistedState';
@@ -97,7 +97,7 @@ export interface UiState extends PageUiPrefs {
   /** Page grid (Guides & rulers card): drawn when showGrid; spacing in page px. Snapping to it lives in snapByMode.grid. */
   showGrid?: boolean; gridSize?: number;
   /** The Snap to grid switch, saved so it survives a reload (snapByMode itself is not saved; mergePersistedState restores it). */
-  snapGrid?: boolean;
+  snapGrid?: SnapGridByMode;
   /** Stroke ruler (SAI 2): the guide the brush follows, and the kind the Ruler tool places next (strokeRuler.ts). */
   strokeRuler?: StrokeRuler | null;
   strokeRulerKind?: RulerKind;

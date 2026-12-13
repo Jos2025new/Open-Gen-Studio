@@ -1,9 +1,9 @@
 import type { UiState } from './store';
 import { PAGE_UNITS, type PageUnit } from '../engine/storeBindings';
-import { DEFAULT_GRID } from '../engine/design/snap';
+import { DEFAULT_GRID, type SnapGridByMode } from '../engine/design/snap';
 
 /** Canvas size card: the unit the page is shown in and the DPI used for mm/in. */
-export interface PageUiPrefs { pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }
+export interface PageUiPrefs { pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }
 
 /** Generations tiles: the slider's range and default (two columns in a typical panel). */
 export const TILE_MIN = 110;
@@ -25,15 +25,31 @@ export function sanitizeUi<T extends PageUiPrefs>(ui: T): T {
   const showGuides = typeof ui.showGuides === 'boolean' ? ui.showGuides : true;
   const lockGuides = typeof ui.lockGuides === 'boolean' ? ui.lockGuides : false;
   // The grid snap switch is a boolean or absent; a spacing outside 1..2000 is dropped (the card then uses the default).
-  const snapGrid = typeof ui.snapGrid === 'boolean' ? ui.snapGrid : undefined;
+  const snapGrid = sanitizeSnapGrid(ui.snapGrid);
   const gridSize = typeof ui.gridSize === 'number' && Number.isFinite(ui.gridSize) ? Math.min(2000, Math.max(1, Math.round(ui.gridSize))) : undefined;
   return { ...ui, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, snapGrid, gridSize, tileSize: sanitizeTileSize(ui.tileSize) };
 }
 
-/** After a load: a saved Snap to grid switch turns the grid on again in Design mode, with the saved spacing (the per-mode switches themselves are not saved). */
+/** A saved switch per mode: a record of booleans (anything else in it is dropped); the old single boolean means Design only. */
+export function sanitizeSnapGrid(v: unknown): SnapGridByMode | undefined {
+  if (typeof v === 'boolean') return { design: v };
+  if (!v || typeof v !== 'object') return undefined;
+  const r = v as Record<string, unknown>, out: SnapGridByMode = {};
+  if (typeof r.drawing === 'boolean') out.drawing = r.drawing;
+  if (typeof r.design === 'boolean') out.design = r.design;
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** After a load: each mode whose Snap to grid was saved on gets the grid back, with the saved spacing (the per-mode switches themselves are not saved). */
 export function restoreSnapGrid<T extends PageUiPrefs>(ui: T): T {
-  if (ui.snapGrid !== true || ui.snapByMode?.design?.grid) return ui;
-  return { ...ui, snapByMode: { ...ui.snapByMode, design: { ...ui.snapByMode?.design, grid: ui.gridSize ?? DEFAULT_GRID, on: true } } };
+  const saved = sanitizeSnapGrid(ui.snapGrid);
+  if (!saved) return ui;
+  const byMode = { ...ui.snapByMode };
+  for (const mode of ['drawing', 'design'] as const) {
+    if (saved[mode] !== true || byMode[mode]?.grid) continue;
+    byMode[mode] = { ...byMode[mode], grid: ui.gridSize ?? DEFAULT_GRID, on: true };
+  }
+  return { ...ui, snapByMode: byMode };
 }
 
 /**
