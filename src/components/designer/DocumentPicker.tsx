@@ -28,10 +28,12 @@ function Thumbnail({ doc }: { doc: DesignDoc }) {
   return <canvas ref={ref} width={144} height={96} className="document-thumb" aria-hidden="true" />;
 }
 
+const EMPTY_DOCS: DesignDoc[] = [];
+
 /** The thumbnails of the session's designs: click one to open it. Includes soft-deleted Trash when non-empty. */
 export function DocumentChoices({ sessionId, docs, active }: { sessionId: string; docs: DesignDoc[]; active: DesignDoc }) {
   const visible = docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio');
-  const trashed = useStore((s) => s.sessions[sessionId]?.trashedDocs ?? []);
+  const trashed = useStore((s) => s.sessions[sessionId]?.trashedDocs ?? EMPTY_DOCS);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
 
