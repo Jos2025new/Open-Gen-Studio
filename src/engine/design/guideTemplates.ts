@@ -13,11 +13,11 @@ export const guideSetsOf = (library: readonly Subject[] = useStore.getState().li
 
 const describe = (g: NonNullable<DesignDoc['guides']>) => `${g.x.length} vertical, ${g.y.length} horizontal guides`;
 
-/** The guides a template holds (read from its saved version); null when it is gone or unreadable. */
-export async function guidesOfSet(name: string): Promise<{ x: number[]; y: number[] } | null> {
+/** The guides a template holds (read from its saved version) and the page size they were saved on; null when it is gone or unreadable. */
+export async function guidesOfSet(name: string): Promise<{ x: number[]; y: number[]; width: number; height: number } | null> {
   const entry = guideSetsOf().find((s) => s.name === name);
   const snap = entry?.versionId ? await readKitVersion(entry.versionId).catch(() => null) : null;
-  return snap?.doc?.guides ? { x: [...snap.doc.guides.x], y: [...snap.doc.guides.y] } : null;
+  return snap?.doc?.guides ? { x: [...snap.doc.guides.x], y: [...snap.doc.guides.y], width: snap.doc.width, height: snap.doc.height } : null;
 }
 
 /** Save the document's guides as a Library template named `name` (the same name saves a new version of it). False when there are none or no name. */
@@ -47,10 +47,13 @@ export async function removeGuideSet(name: string): Promise<void> {
   if (entry) await deleteItem(entry.id);
 }
 
-/** Replace the document's guides with the template's. One undo step. */
+/** Replace the document's guides with the template's, scaled from the page size it was saved on to this page. One undo step. */
 export async function applyGuideSet(sessionId: string, docId: string, name: string): Promise<boolean> {
   const set = await guidesOfSet(name);
   if (!set || !getDoc(sessionId, docId)) return false;
-  mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: set }));
+  mutateDoc(sessionId, docId, (d) => {
+    const kx = set.width > 0 ? d.width / set.width : 1, ky = set.height > 0 ? d.height / set.height : 1;
+    return { ...d, updatedAt: Date.now(), guides: { x: set.x.map((v) => v * kx), y: set.y.map((v) => v * ky) } };
+  });
   return true;
 }

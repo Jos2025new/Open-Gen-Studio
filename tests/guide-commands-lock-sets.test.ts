@@ -3,6 +3,7 @@ import { resetStore } from './library-groups-fixtures';
 import { run } from '../src/engine/commands';
 import { addDoc, getDoc } from '../src/engine/design/actions';
 import { createDoc } from '../src/engine/design/doc';
+import { applyGuideSet, guideSetsOf, saveGuideSet } from '../src/engine/design/guideTemplates';
 import { setUi, useStore } from '../src/store/store';
 
 /* Guide commands: Lock guides is respected; guide templates scale to the page and are named by id. */
@@ -32,5 +33,13 @@ describe('Lock guides stops the guide commands that remove or replace guides', (
     expect((await cmd('designer.guide.remove', { axis: 'x', index: 0 })).ok).toBe(true);
     expect(guides()!.x).toEqual([200]);
     expect(useStore.getState().ui.lockGuides).toBe(false);
+  });
+});
+
+describe('guide templates scale to the page', () => {
+  it('saved on 1000×1000 with guides at 500, applied to 2000×1000: x 1000, y 500', async () => {
+    expect(await saveGuideSet(sid, { width: 1000, height: 1000, guides: { x: [500], y: [500] } }, 'Middle')).toBe(true);
+    expect(await applyGuideSet(sid, docId, 'Middle')).toBe(true);
+    expect(guides()).toEqual({ x: [1000], y: [500] });
   });
 });

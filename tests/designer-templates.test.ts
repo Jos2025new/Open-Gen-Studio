@@ -37,7 +37,7 @@ describe('document and guide templates', () => {
     expect(guideSetsOf(lib).map((s) => s.id)).toEqual([entry.id]);
     expect(templatesOf(lib)).toEqual([]);
     expect(useStore.getState().ui).not.toHaveProperty('guideSets');
-    expect(await guidesOfSet('Thirds')).toEqual({ x: [10], y: [20] });
+    expect(await guidesOfSet('Thirds')).toMatchObject({ x: [10], y: [20] });
     expect(getDoc(sid, a.id)!.library).toBeUndefined();
     expect(await applyGuideSet(sid, b.id, 'Thirds')).toBe(true);
     expect(getDoc(sid, b.id)!.guides).toEqual({ x: [10], y: [20] });
@@ -46,7 +46,7 @@ describe('document and guide templates', () => {
     placeGuide(sid, a.id, 'x', 50);
     expect(await saveGuideSet(sid, getDoc(sid, a.id)!, 'Thirds')).toBe(true);
     expect(guideSetsOf()).toHaveLength(1);
-    expect(await guidesOfSet('Thirds')).toEqual({ x: [10, 50], y: [20] });
+    expect(await guidesOfSet('Thirds')).toMatchObject({ x: [10, 50], y: [20] });
     await removeGuideSet('Thirds');
     expect(guideSetsOf()).toEqual([]);
     expect(useStore.getState().library.some((s) => s.id === entry.id)).toBe(false);
