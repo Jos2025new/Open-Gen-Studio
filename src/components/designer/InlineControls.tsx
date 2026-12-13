@@ -129,7 +129,7 @@ export function InlineSelect<T extends string | number>({ label, value, options,
     </button>
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="bottom-start" width={170} label={label}>
       <div className="menu" role="listbox">
-        {items.map((o) => <MenuItem key={String(o.value)} label={o.label} active={o.value === value} onClick={() => { onChange(o.value); pop.close(); }} />)}
+        {items.map((o) => <MenuItem role="option" key={String(o.value)} label={o.label} active={o.value === value} onClick={() => { onChange(o.value); pop.close(); }} />)}
       </div>
       {more ? <div className="menu">{more(pop.close)}</div> : null}
     </Popover>
