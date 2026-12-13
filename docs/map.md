@@ -20,15 +20,15 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 552 | 461 |
-| [store.ts](../src/store/store.ts) | 383 | 484 |
+| [types.ts](../src/engine/types.ts) | 552 | 462 |
+| [store.ts](../src/store/store.ts) | 383 | 485 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 187 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 139 | 0 |
-| [actions.ts](../src/engine/design/actions.ts) | 109 | 114 |
+| [actions.ts](../src/engine/design/actions.ts) | 109 | 115 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 83 | 8 |
-| [doc.ts](../src/engine/design/doc.ts) | 77 | 130 |
+| [doc.ts](../src/engine/design/doc.ts) | 77 | 131 |
 | [id.ts](../src/lib/id.ts) | 74 | 0 |
-| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 66 | 39 |
+| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 66 | 40 |
 | [media.ts](../src/lib/media.ts) | 66 | 90 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [raster.ts](../src/engine/design/raster.ts) | 59 | 49 |
@@ -57,11 +57,11 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 9 |
 | `src/components/studio` | 9 | 8 |
 | `src/components/ui` | 27 | 34 |
-| `src/engine` | 113 | 547 |
+| `src/engine` | 113 | 548 |
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 70 |
-| `src/engine/design` | 200 | 316 |
+| `src/engine/design` | 200 | 317 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 12 |
 | `src/engine/gpu` | 6 | 1 |
@@ -73,8 +73,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 101 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 45 | 567 |
-| `src/store` | 20 | 487 |
+| `src/lib` | 45 | 568 |
+| `src/store` | 20 | 488 |
 
 309 de 963 módulos no tienen ningún test que los importe directamente.
 

@@ -198,7 +198,7 @@ Hay tres selecciones distintas:
 
 1. **Capas**: con Ctrl-clic o Shift-clic en la lista. Edit en modo `Layer` actúa sobre ellas.
 2. **Objetos** dentro de una capa: con Edit en modo `Object`, clic o marquesina sobre trazos y formas.
-3. **Píxeles**: con Select pixels. Se puede invertir (Ctrl+Shift+I), seleccionar todo (Ctrl+A), quitar (Ctrl+D) y pasar a capa (Ctrl+J). Deshacer y rehacer devuelven también la selección que había.
+3. **Píxeles**: con Select pixels. Se puede invertir (Ctrl+Shift+I), seleccionar todo (Ctrl+A), quitar (Ctrl+Shift+A o Esc) y pasar a capa (Ctrl+J). Deshacer y rehacer devuelven también la selección que había.
 
 Seleccionar nunca guarda ni cambia el diseño por sí solo. Delete borra lo que corresponda: el nodo elegido, los píxeles seleccionados o los objetos elegidos.
 
@@ -228,7 +228,9 @@ Técnico: [[designer-tecnico#Límites de recursos]]; [[designer-tecnico-2#Popove
 - `Clipping` (con 2 o más objetos): `Clip with object below` usa el objeto de abajo como máscara del elegido, `Clip with top object` usa el de arriba, `Release clipping` lo suelta. La máscara no se pinta; solo recorta. Sale igual al exportar a SVG.
 - `Boolean` (2 o más formas de la misma capa): `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, más `Shape Builder`. Si eliges formas de capas distintas, el menú lo avisa.
 - `Group` y `Ungroup`.
-- `Copy` abre `Copy object`, `Paste object`, `Copy properties` y `Paste properties`. Copiar un objeto lo guarda como SVG, así que también lo pegas en otros programas.
+- `Copy` abre `Copy object`, `Copy as PNG`, `Paste object`, `Copy properties` y `Paste properties` (`All`, `Fill`, `Stroke`, `Effects`: el desenfoque).
+
+**Portapapeles.** Manda el del sistema, como en Illustrator e Inkscape. Copiar un objeto deja su SVG como texto: un editor de texto o un programa que acepte SVG pegado lo recibe así. `Copy as PNG` deja una imagen con el trazo y el desenfoque enteros. Ctrl+V (o `Paste object`) pega lo que haya: una imagen como capa, un SVG de OGS o de otra app como formas editables, y otro texto no hace nada. La copia cae 12 px desplazada si el original se ve, o en el centro de la vista si no; Ctrl+Shift+V pega en el mismo sitio. Ctrl+D duplica las formas elegidas y, si mueves la copia, el siguiente Ctrl+D repite ese desplazamiento; sin formas elegidas duplica la capa activa. Ctrl+Alt+V pega todas las propiedades copiadas.
 - `Change object…` sustituye la forma por una de las últimas imágenes de Assets. `Save to Assets` guarda lo elegido en la Library.
 
 Al editar nodos, un clic en espacio vacío termina la edición; arrastrar sigue haciendo marquesina.
@@ -269,7 +271,7 @@ Técnico: [[designer-tecnico#Importar y exportar]].
 
 **Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler, Shift+M Shape Builder, Shift+K Knife. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.
 
-**Generales**: Ctrl+S guardar, Ctrl+Z deshacer, Ctrl+Shift+Z o Ctrl+Y rehacer, Shift+R reglas y guías, Ctrl+G agrupar capas, Ctrl+E fusionar hacia abajo, Ctrl+A / Ctrl+D / Ctrl+Shift+I / Ctrl+J para la selección de píxeles, flechas para mover (Shift: 10 px). Espacio mantenido desplaza la vista. Alt-clic con Brush o Fill toma un color. Los atajos no actúan mientras escribes en un campo.
+**Generales**: Ctrl+S guardar, Ctrl+Z deshacer, Ctrl+Shift+Z o Ctrl+Y rehacer, Shift+R reglas y guías, Ctrl+G agrupar capas, Ctrl+E fusionar hacia abajo, Ctrl+A / Ctrl+Shift+A o Esc / Ctrl+Shift+I / Ctrl+J para la selección de píxeles, Ctrl+D duplicar, Ctrl+Shift+V pegar en el sitio, Ctrl+Alt+V pegar propiedades, flechas para mover (Shift: 10 px). Espacio mantenido desplaza la vista. Alt-clic con Brush o Fill toma un color. Los atajos no actúan mientras escribes en un campo.
 
 **Nodos de un camino**: Shift+C / S / Y cambian el tipo de nodo; Shift+L / U vuelven rectos o curvos los segmentos; Shift+J y Alt+J unen; Shift+B rompe; Delete borra el nodo.
 
