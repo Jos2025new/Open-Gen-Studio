@@ -85,7 +85,7 @@ const STYLE_KEYS = [
 ] as const;
 export type ShapeStyle = Partial<Pick<VectorShape, (typeof STYLE_KEYS)[number]>>;
 
-let style: ShapeStyle | null = null;
+let style: { look: ShapeStyle; from: VectorShape['type'] } | null = null;
 export const hasCopiedStyle = (): boolean => Boolean(style);
 export function clearCopiedStyle(): void { style = null; }
 
@@ -96,13 +96,23 @@ function styleOf(s: VectorShape): ShapeStyle {
   return out as ShapeStyle;
 }
 
-/** Give a shape a look: fields the look lacks are cleared (so the target does not keep an older gradient or dash). */
-const LINE_NO_FILL = new Set(['fill', 'fillGradient', 'fillOpacity', 'fillRule', 'fillToken', 'fillColor']);
-function withStyle(s: VectorShape, look: ShapeStyle): VectorShape {
+/** A line has no fill to take or give. */
+const LINE_NO_FILL = new Set<string>(['fill', 'fillGradient', 'fillOpacity', 'fillRule', 'fillToken', 'fillColor']);
+/** Can a shape of this type have this look field? */
+const admits = (type: VectorShape['type'], k: string): boolean => type !== 'line' || !LINE_NO_FILL.has(k);
+
+/**
+ * Give a shape the look copied from a shape of type `from`: the fields `from` can have are replaced (cleared when the look
+ * lacks them, so the target does not keep an older gradient or dash); fields `from` cannot have (a line's fill) stay as the
+ * target had them, and fields the target cannot have are not given (a line takes no fill).
+ */
+function withStyle(s: VectorShape, look: ShapeStyle, from: VectorShape['type']): VectorShape {
   const next = { ...s } as Record<string, unknown>;
-  for (const k of STYLE_KEYS) delete next[k];
-  for (const [k, v] of Object.entries(look)) if (s.type !== 'line' || !LINE_NO_FILL.has(k)) next[k] = structuredClone(v);
-  // A line has no fill to take or give (it keeps none).
+  for (const k of STYLE_KEYS) {
+    if (!admits(from, k) || !admits(s.type, k)) continue;
+    const v = (look as Record<string, unknown>)[k];
+    if (v === undefined) delete next[k]; else next[k] = structuredClone(v);
+  }
   return next as unknown as VectorShape;
 }
 
@@ -111,7 +121,7 @@ export function copyStyle(sessionId: string, docId: string): boolean {
   const doc = getDoc(sessionId, docId);
   const first = doc && pickedVectorShapes(doc, objectPicks(docId))[0];
   if (!first) return false;
-  style = styleOf(first.shape);
+  style = { look: styleOf(first.shape), from: first.shape.type };
   return true;
 }
 
@@ -121,10 +131,10 @@ export function pasteStyle(sessionId: string, docId: string): number {
   if (!doc || !style) return 0;
   const hit = pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked);
   if (!hit.length) return 0;
-  const look = style, ids = new Set(hit.map((x) => x.shape.id));
+  const { look, from } = style, ids = new Set(hit.map((x) => x.shape.id));
   const layers = [...new Set(hit.map((x) => x.layer.id))].map((id) => {
     const l = doc.layers.find((q) => q.id === id) as VectorLayer;
-    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look) : s)) };
+    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, from) : s)) };
   });
   commitLayers(sessionId, docId, layers);
   return hit.length;
