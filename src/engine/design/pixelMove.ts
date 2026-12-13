@@ -5,7 +5,7 @@ import { createCanvas, ctx2d } from '../../lib/media';
 import { setDoc, toast } from '../../store/store';
 import { insertLayer, newRasterLayer, translateLayer } from './doc';
 import { getDoc } from './actions';
-import { editableRaster, getSelection, selectionClipFor, selectionMask, setSelection } from './pixelSelection';
+import { editableRaster, getSelection, maskAt, selectionClipFor, selectionMask, setSelection } from './pixelSelection';
 import { getBuffer, getRasterSurface, setBuffer } from './raster';
 import { pickLayer } from './selection';
 import { setObjectPick } from './objectSelection';
@@ -17,8 +17,10 @@ export interface PixelMove { update(point: Point): void }
 /** null: ordinary move; true: refused pixel move; object: pending extraction after the drag threshold. */
 export function startPixelMove(sessionId: string, doc: DesignDoc, start: Point, threshold: number): PixelMove | true | null {
   const sel = getSelection(doc.id);
-  if (!sel || start.x < 0 || start.y < 0 || start.x >= doc.width || start.y >= doc.height) return null;
-  if (!ctx2d(selectionMask(doc, sel)).getImageData(Math.floor(start.x), Math.floor(start.y), 1, 1).data[3]) return null;
+  if (!sel) return null;
+  const mask = selectionMask(doc, sel), at = maskAt(doc, sel), mx = Math.floor(start.x - at.x), my = Math.floor(start.y - at.y);
+  if (mx < 0 || my < 0 || mx >= mask.width || my >= mask.height) return null;
+  if (!ctx2d(mask).getImageData(mx, my, 1, 1).data[3]) return null;
   const active = doc.layers.find(l => l.id === doc.activeLayerId);
   const source = active?.type === 'vector' ? active.locked ? `"${active.name}" is locked.` : !active.visible ? 'The active layer is hidden.' : active.pixelMask && !getRasterSurface(active.pixelMask.id) ? pixelsNotReady([active.pixelMask.id]) : active : editableRaster(doc);
   if (typeof source === 'string') { toast(source, 'error'); return true; }

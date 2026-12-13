@@ -24,6 +24,8 @@ export function renderSource(doc: DesignDoc, source: SampleSource, opts: { origi
   const ctx = ctx2d(canvas);
   ctx.translate(-r.x, -r.y);
   // The layer's own pixels (plain: no opacity, no blend), even when it is hidden.
-  if (only) drawLayer(ctx, { ...only, visible: true, opacity: 1 }, true); else drawDoc(ctx, doc, { origin: opts.origin });
+  // A rect away from (0,0) (a page other than a legacy page 1) is drawn unclipped: drawDoc's clip is page 1 at (0,0).
+  const off = r.x !== 0 || r.y !== 0;
+  if (only) drawLayer(ctx, { ...only, visible: true, opacity: 1 }, true); else drawDoc(ctx, doc, off ? { origin: opts.origin, unclipped: true, viewport: r } : { origin: opts.origin });
   return { canvas };
 }

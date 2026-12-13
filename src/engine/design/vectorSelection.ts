@@ -2,7 +2,7 @@ import type { DesignDoc, VectorLayer } from '../types';
 import { createCanvas, ctx2d } from '../../lib/media';
 import { cloneLayer, newRasterLayer, unionBox } from './doc';
 import { layerBox } from './render';
-import { getSelection, selectionMask } from './pixelSelection';
+import { getSelection, maskAt, selectionFrame, selectionMask } from './pixelSelection';
 import { getBuffer, setBuffer, getRasterSurface } from './raster';
 import { maskFrame } from './vectorMask';
 
@@ -13,7 +13,7 @@ export function splitVectorSelection(doc: DesignDoc, source: VectorLayer, cutSou
   const old = source.pixelMask;
   if (old && !getRasterSurface(old.id)) return null;
   const content = layerBox(source);
-  const b = unionBox([{ x: 0, y: 0, w: doc.width, h: doc.height }, ...(content ? [content] : [])])!;
+  const b = unionBox([selectionFrame(doc), ...(content ? [content] : [])])!;
   const x = Math.floor(b.x), y = Math.floor(b.y), width = Math.ceil(b.x + b.w) - x, height = Math.ceil(b.y + b.h) - y;
   const coverage = createCanvas(width, height), c = ctx2d(coverage);
   if (old) {
@@ -22,7 +22,8 @@ export function splitVectorSelection(doc: DesignDoc, source: VectorLayer, cutSou
     c.drawImage(getBuffer(old.id)!, 0, 0);
   } else { c.fillStyle = '#ffffff'; c.fillRect(0, 0, width, height); }
   const selection = createCanvas(width, height);
-  ctx2d(selection).drawImage(selectionMask(doc, sel), -x, -y);
+  const at = maskAt(doc, sel);
+  ctx2d(selection).drawImage(selectionMask(doc, sel), at.x - x, at.y - y);
   const make = (operation: 'destination-in' | 'destination-out') => {
     const pixels = createCanvas(width, height), ctx = ctx2d(pixels);
     ctx.drawImage(coverage, 0, 0);
