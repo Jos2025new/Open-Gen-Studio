@@ -1,5 +1,6 @@
 import type { DesignDoc, Page } from './docType';
 import { unionBox, type Box } from './doc';
+import { sessionLoadHooks } from '../../lib/sessionLoadHooks';
 
 export const PAGE_1_ID = 'page-1';
 export const DEFAULT_PAGE_GAP = 20;
@@ -131,3 +132,5 @@ export function sanitizePages<T extends DesignDoc>(doc: T): T {
   if (!pagesChanged && page1 === p1 && !activeBad) return doc;
   return { ...doc, page1, pages: pages?.length ? pages : undefined, activePageId: activeBad ? undefined : doc.activePageId };
 }
+
+sessionLoadHooks.sanitizeDoc = sanitizePages;

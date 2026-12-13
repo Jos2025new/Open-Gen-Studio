@@ -11,7 +11,7 @@ import { bufferVersion, rasterBufferIds } from './raster';
  * panning reuses every tile already on screen and a pointer move with no edit composes nothing. Memory is bounded:
  * tiles exist only where the view has been, and they share the editor's cache budget (oldest go first).
  */
-export const TILE = 512;
+const TILE = 512;
 
 interface Tile { key: unknown[]; canvas: HTMLCanvasElement }
 const tiles = new Map<string, Tile>();

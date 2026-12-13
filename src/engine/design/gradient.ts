@@ -27,7 +27,7 @@ const withAlpha = (hex: string, a: number) => {
 
 type PagedDoc = Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages' | 'activePageId'>;
 /** The page the gradient lands on (world, whole pixels): the one the selection is on, else the active page. */
-export function gradientArea(doc: PagedDoc, sel?: PixelSelection | null): { x: number; y: number; w: number; h: number } {
+function gradientArea(doc: PagedDoc, sel?: PixelSelection | null): { x: number; y: number; w: number; h: number } {
   const p = pageForBox(doc, sel ? selectionBox(doc, sel) : null);
   return { x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.width), h: Math.round(p.height) };
 }
