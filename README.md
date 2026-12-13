@@ -206,7 +206,10 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Shift / Alt (selection) | Held at the press they set the Mode: Shift adds, Alt subtracts, Shift+Alt intersects. Pressed while dragging: Shift square or circle, Alt from the centre |
 | Alt (scaling) | Scale from the center, without snapping |
 | Enter / Esc / Backspace (polygon selection) | Close the polygon / throw it away / remove the last point |
-| Ctrl+A / Ctrl+D | Select all pixels / deselect |
+| Ctrl+A / Ctrl+Shift+A or Esc | Select all pixels / deselect |
+| Ctrl+D | Duplicate the picked shapes (again: repeats the move of the last copy); none picked: the active layer |
+| Ctrl+Shift+V | Paste the copied shapes in place |
+| Ctrl+Alt+V | Paste all the copied properties on the picked shapes |
 | Ctrl+Shift+I | Invert the selection |
 | Ctrl+J | Selected pixels to a new layer |
 | Ctrl+G | Group the picked shapes (from several layers: they gather in the topmost one's layer), or the selected layers into a folder |
@@ -222,7 +225,7 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Mod + Z | Undo |
 | Mod + Shift + Z | Redo |
 | Delete | Delete the active layer |
-| Mod + C / V | Copy a layer's pixels, paste images |
+| Mod + C / V | Copy shapes (as SVG text) or a layer's pixels; paste images, or SVG from any app as shapes |
 | Alt (while moving) | Move without snapping |
 | Alt + drag (Lineart) | Bend a stroke |
 | Double-click (Edit) | Edit a shape's handles or a path's nodes; Esc to finish |
