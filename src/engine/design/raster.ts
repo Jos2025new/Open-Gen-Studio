@@ -121,6 +121,7 @@ function storeCanvas(layerId: string, canvas: HTMLCanvasElement, persist: boolea
   const same = previous !== undefined && sameBox(previous, canvas);
   const previousTiles = same && previous !== canvas ? historyTiles.get(previous) : undefined;
   buffers.set(layerId, canvas);
+  transient.delete(layerId);
   layerOfCanvas.set(canvas, layerId);
   if (dirty === 'all' || !same) {
     historyTiles.delete(canvas);
@@ -139,7 +140,7 @@ export function restoreBuffers(map: Map<string, HTMLCanvasElement>): void {
   const end = span('raster', 'restore', { buffers: map.size, copiedPixels: 0 });
   for (const [id, c] of map) {
     if (unreadable.has(id)) continue;
-    buffers.set(id, c);
+    buffers.set(id, c); transient.delete(id);
     layerOfCanvas.set(c, id);
     historyTiles.delete(c);
     historyDirty.delete(c);
@@ -219,7 +220,7 @@ const liveEnv: LiveBufferEnv = {
   ownerOf: (canvas) => layerOfCanvas.get(canvas),
   replaceBuffer: (owner, prev, next) => {
     if (buffers.get(owner) === prev) {
-      buffers.set(owner, next);
+      buffers.set(owner, next); transient.delete(owner);
       layerOfCanvas.set(next, owner);
       touchBuffer(next);
     }
@@ -257,7 +258,7 @@ export function beginEdit(layer: RasterLayer): HTMLCanvasElement {
   const copy = cloneCanvas(current);
   // Unreadable (D30): the edit runs on a copy that is never stored.
   if (unreadable.has(layer.id)) { toast(UNREADABLE_EDIT, 'error'); return copy; }
-  buffers.set(layer.id, copy);
+  buffers.set(layer.id, copy); transient.delete(layer.id);
   layerOfCanvas.set(copy, layer.id);
   strokeSpan.delete(layer.id);
   carryLayerBox(layer.id, current, copy);
@@ -398,14 +399,24 @@ if (typeof window !== 'undefined') {
 /** The layer's stored pixels failed to read (D30): the Layers panel marks it, edits say so. */
 export function isUnreadable(layerId: string): boolean { return unreadable.has(layerId); }
 
+/**
+ * Buffers loaded only to draw a picture (lendBuffers): id -> how many pictures hold it. Anything else that reads or
+ * edits the same layer (ensureBuffers without a hold, storeCanvas) adopts it: it leaves this map and is never dropped.
+ */
+const transient = new Map<string, number>();
+
 /** Load buffers for layers not in memory yet (after reload); a stored full buffer is cropped to its box. */
-export async function ensureBuffers(allLayers: Layer[]): Promise<void> {
+export async function ensureBuffers(allLayers: Layer[], hold?: string[]): Promise<void> {
   const layers = pixelLayers(allLayers);
   let changed = false;
   const baseIds = new Set(layers.map((l) => l.paintBaseId).filter(Boolean));
+  const have = (id: string) => {
+    if (!hold) transient.delete(id);
+    else if (transient.has(id)) { transient.set(id, transient.get(id)! + 1); hold.push(id); }
+  };
   await Promise.all(
     layers.flatMap((l) => l.paintBaseId ? [l, { ...l, id: l.paintBaseId, paintBaseId: undefined }] : [l]).map(async (l) => {
-      if (buffers.has(l.id) && !unreadable.has(l.id)) return;
+      if (buffers.has(l.id) && !unreadable.has(l.id)) return have(l.id);
       let failed = false;
       const fail = (what: string) => (e: unknown) => { failed = true; logged(what)(e); return null; };
       const blob = await blobDb.get(keyFor(l.id)).catch(fail('read layer pixels'));
@@ -420,13 +431,33 @@ export async function ensureBuffers(allLayers: Layer[]): Promise<void> {
       if (!full && baseIds.has(l.id)) return;
       // Recovered: an unreadable layer never holds a buffer (storeCanvas, beginEdit).
       unreadable.delete(l.id);
-      if (buffers.has(l.id)) return;
+      if (buffers.has(l.id)) return have(l.id);
       buffers.set(l.id, full ? cropToContent(full) : emptyBox(l.pxWidth, l.pxHeight));
-      changed = true;
+      if (hold) { transient.set(l.id, 1); hold.push(l.id); } else changed = true;
     }),
   );
   if (changed) notify();
 }
+
+/**
+ * Pixels for drawing one picture (a Library thumbnail) without keeping them: layers that had no buffer get one now
+ * and `release()` frees it again (silently: no notify). Buffers an open document already uses are reused and never freed.
+ */
+export async function lendBuffers(layers: Layer[]): Promise<() => void> {
+  const hold: string[] = [];
+  await ensureBuffers(layers, hold);
+  return () => {
+    for (const id of hold.splice(0)) {
+      const n = transient.get(id);
+      if (n === undefined) continue;
+      if (n > 1) transient.set(id, n - 1);
+      else { transient.delete(id); buffers.delete(id); }
+    }
+  };
+}
+
+/** How many buffers are in memory (tests and the perf probe). */
+export const bufferCount = (): number => buffers.size;
 
 /**
  * D19: free from memory the pixels of layers that were in a document and are in none now (deleted, merged). Undo keeps

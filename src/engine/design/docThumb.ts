@@ -1,13 +1,26 @@
 import { createCanvas } from '../../lib/media';
 import type { DesignDoc } from '../types';
-import { ensureBuffers } from './raster';
+import { lendBuffers } from './raster';
 import { drawDoc } from './render';
 
-/* A small picture of a document for the Library's tiles. The same draw as the canvas picker's thumbnail (drawDoc, origin 'thumbnail'),
-   made once per document object (a change makes a new object, so it is drawn again) and cached; never on a list repaint. */
+/* A small picture of a document for the Library's tiles. The same draw as the canvas picker's thumbnail (drawDoc, origin 'thumbnail').
+   Cached by document id + updatedAt (LRU, THUMB_CACHE pictures), never on a list repaint. At most THUMB_JOBS are drawn at once, and the
+   full-size pixels they need are lent (lendBuffers) and freed again: a Library of many designs keeps no decoded rasters in memory. */
 
 const THUMB_SIDE = 192;
-const done = new WeakMap<DesignDoc, Map<string, Promise<HTMLCanvasElement>>>();
+export const THUMB_CACHE = 96;
+export const THUMB_JOBS = 2;
+/** A tile of the document being edited waits this long without a change before it is drawn again. */
+export const THUMB_QUIET_MS = 1500;
+const cache = new Map<string, Promise<HTMLCanvasElement>>();
+let running = 0;
+const waiting: Array<() => void> = [];
+
+async function slot<T>(job: () => Promise<T>): Promise<T> {
+  if (running >= THUMB_JOBS) await new Promise<void>((go) => waiting.push(go));
+  running++;
+  try { return await job(); } finally { running--; waiting.shift()?.(); }
+}
 
 export function thumbSize(doc: Pick<DesignDoc, 'width' | 'height'>, side = THUMB_SIDE): { w: number; h: number } {
   const k = side / Math.max(doc.width, doc.height, 1);
@@ -16,12 +29,12 @@ export function thumbSize(doc: Pick<DesignDoc, 'width' | 'height'>, side = THUMB
 
 /** The page at its aspect ratio (white where it has no background), its layers drawn, and with `guides` its guide lines on top. */
 export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}): Promise<HTMLCanvasElement> {
-  const key = opts.guides ? 'g' : 'd';
-  let by = done.get(doc);
-  if (!by) done.set(doc, (by = new Map()));
-  let p = by.get(key);
-  if (!p) {
-    p = ensureBuffers(doc.layers).then(() => {
+  const key = `${doc.id}|${doc.updatedAt}|${doc.width}x${doc.height}|${doc.layers.length}|${opts.guides ? 'g' : 'd'}`;
+  const hit = cache.get(key);
+  if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
+  const p = slot(async () => {
+    const release = await lendBuffers(doc.layers);
+    try {
       const { w, h } = thumbSize(doc), canvas = createCanvas(w, h), ctx = canvas.getContext('2d')!, k = w / Math.max(doc.width, 1);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
@@ -38,8 +51,10 @@ export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}):
         ctx.stroke();
       }
       return canvas;
-    });
-    by.set(key, p);
-  }
+    } finally { release(); }
+  });
+  p.catch(() => cache.delete(key));
+  cache.set(key, p);
+  while (cache.size > THUMB_CACHE) cache.delete(cache.keys().next().value as string);
   return p;
 }
