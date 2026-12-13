@@ -18,12 +18,23 @@ export function picksOf(doc: DesignDoc, shapes: readonly string[]): { picks: Obj
   return { picks, missing: shapes.find((id) => !found.has(id)) };
 }
 
-/** The unlocked vector layer holding every named shape, or the reason there is none. */
+/** Why the picks cannot be edited (a locked or hidden layer, as the interface refuses), or undefined. */
+export function uneditablePicks(doc: DesignDoc, picks: readonly ObjectPick[]): string | undefined {
+  for (const p of picks) {
+    const l = doc.layers.find((x) => x.id === p.layerId);
+    if (l?.locked) return `The layer "${l.name}" is locked.`;
+    if (l && l.visible === false) return `The layer "${l.name}" is hidden.`;
+  }
+  return undefined;
+}
+
+/** The unlocked, visible vector layer holding every named shape, or the reason there is none. */
 export function layerOfShapes(doc: DesignDoc, shapes: readonly string[]): { layer: VectorLayer; shapes: VectorShape[] } | string {
   const { picks, missing } = picksOf(doc, shapes);
   if (missing) return `No shape "${missing}" in a vector layer of this document.`;
   if (picks.length !== 1) return 'Name shapes of ONE vector layer.';
   const layer = doc.layers.find((l) => l.id === picks[0].layerId) as VectorLayer;
-  if (layer.locked) return `The layer "${layer.name}" is locked.`;
+  const why = uneditablePicks(doc, picks);
+  if (why) return why;
   return { layer, shapes: layer.shapes.filter((s) => shapes.includes(s.id)) };
 }

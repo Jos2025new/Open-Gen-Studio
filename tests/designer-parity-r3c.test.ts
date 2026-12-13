@@ -161,6 +161,22 @@ describe('grid and guide commands', () => {
 });
 
 describe('global color commands', () => {
+  it('shape commands refuse a hidden layer, as the interface does (R4 fix 8)', async () => {
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: d.layers.map((l) => ({ ...l, visible: false })) }));
+    const before = JSON.stringify(shapes());
+    for (const [cmd, args] of [
+      ['designer.shape.live_create', { shapes: ['a', 'b'], op: 'union' }],
+      ['designer.shape.divide_below', { shape: 'b' }],
+      ['designer.shape.boolean', { shapes: ['a', 'b'], op: 'union' }],
+      ['designer.knife.cut_shapes', { line: [{ x: 75, y: -10 }, { x: 75, y: 200 }], shapes: ['a'] }],
+    ] as const) {
+      const r = await call(cmd, args);
+      expect(r.ok, cmd).toBe(false);
+      expect(JSON.stringify(r)).toContain('hidden');
+    }
+    expect(JSON.stringify(shapes())).toBe(before);
+  });
+
   it('bind skips locked and hidden layers like the UI and counts only what changed (R4 fix 5)', async () => {
     setup([rect('a', 0, 0, 10, 10, '#ff0000') as VectorShape]);
     await call('designer.global_color.create', { name: 'Brand', value: '#123456' });

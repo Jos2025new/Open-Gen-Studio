@@ -4,7 +4,7 @@ import type { VectorShape } from '../types';
 import { patchLayer } from './actions';
 import { applyClipMask } from './clipMask';
 import { tidyClips } from './clipGeometry';
-import { layerOfShapes, picksOf } from './commandPicks';
+import { layerOfShapes, picksOf, uneditablePicks } from './commandPicks';
 import { docCommand, docOf, hasTarget } from './commandKit';
 import { createLiveBoolean, expandLiveBoolean, releaseLiveBoolean, setLiveBooleanOp, type LiveBoolOp } from './liveBoolean';
 import { setObjectPicks } from './objectSelection';
@@ -49,6 +49,8 @@ export const commands = [
     run: (on, args) => {
       const doc = docOf(on), { picks, missing } = picksOf(doc, args.shapes);
       if (missing) throw new Error(`No shape "${missing}" in a vector layer of this document.`);
+      const why0 = uneditablePicks(doc, picks);
+      if (why0) throw new Error(why0);
       if (!picks.some((p) => doc.layers.find((l) => l.id === p.layerId && l.type === 'vector' && l.shapes.some((s) => p.ids.includes(s.id) && (s.clipBy || s.isClip))))) {
         throw new Error('None of those shapes is clipped or a clipping mask.');
       }

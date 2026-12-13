@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { docCommand, docOf, hasTarget } from './commandKit';
+import { picksOf, uneditablePicks } from './commandPicks';
 import { sessionDocs } from './docActions';
 import { cutDocument, knifeCut } from './knifeCut';
-import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
+import { objectPicks, setObjectPicks } from './objectSelection';
 import { builderModel, applyBuilder, faceAt, applyBoolean } from './shapeBuilder';
 import { builderSetOf, MASKS_LEFT_OUT, pickedMasks } from './shapeBuilderSet';
 import { BOOL_OPS } from './shapeBoolean';
-import type { DesignDoc } from '../types';
 import type { Availability, CommandContext } from '../commands/types';
 
 /*
@@ -19,18 +19,6 @@ const shapeId = z.string().min(1).max(80);
 const point = z.object({ x: z.number().finite(), y: z.number().finite() }).strict();
 const xy = (ps: readonly { x: number; y: number }[]): [number, number][] => ps.map((p) => [p.x, p.y]);
 const ids = z.array(shapeId).min(2).max(500);
-
-/** The picks for shape ids of vector layers; the first id that is not there comes back as `missing`. */
-function picksOf(doc: DesignDoc, shapes: readonly string[]): { picks: ObjectPick[]; missing?: string } {
-  const picks: ObjectPick[] = [];
-  for (const l of doc.layers) {
-    if (l.type !== 'vector') continue;
-    const mine = l.shapes.filter((s) => shapes.includes(s.id)).map((s) => s.id);
-    if (mine.length) picks.push({ layerId: l.id, ids: mine });
-  }
-  const found = new Set(picks.flatMap((p) => p.ids));
-  return { picks, missing: shapes.find((id) => !found.has(id)) };
-}
 
 /** The document exists and every named shape is in one of its vector layers. */
 function shapesAvailable(ctx: CommandContext, args?: { shapes?: readonly string[] }): Availability {
@@ -52,6 +40,8 @@ export const commands = [
     run: (on, args) => {
       const doc = docOf(on), { picks, missing } = picksOf(doc, args.shapes);
       if (missing) throw new Error(`No shape "${missing}" in a vector layer of this document.`);
+      const hidden = uneditablePicks(doc, picks);
+      if (hidden) throw new Error(hidden);
       setObjectPicks(on.doc, picks);
       const why = applyBoolean(on.session, on.doc, args.op as Parameters<typeof applyBoolean>[2]);
       if (why) throw new Error(why);
@@ -92,6 +82,8 @@ export const commands = [
     run: (on, args) => {
       const doc = docOf(on), { picks, missing } = args.shapes ? picksOf(doc, args.shapes) : { picks: [], missing: undefined };
       if (missing) throw new Error(`No shape "${missing}" in a vector layer of this document.`);
+      const hidden = uneditablePicks(doc, picks);
+      if (hidden) throw new Error(hidden);
       setObjectPicks(on.doc, picks);
       const report: { skipped?: string } = {}, cut = knifeCut(on.session, on.doc, xy(args.line), report);
       if (!cut) throw new Error(report.skipped ?? 'The line does not cross any shape that can be cut.');
