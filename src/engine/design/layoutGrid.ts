@@ -1,6 +1,7 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, DocGrid, LayoutGrid, Page } from '../types';
 import { touch, type Box } from './doc';
+import { guidesLocked } from './guides';
 
 export const DEFAULT_GUIDE_COLOR = '#2fb8ff';
 export const DEFAULT_LAYOUT_GRID_COLOR = 'rgba(239, 68, 68, 0.14)';
@@ -52,7 +53,9 @@ export function setDocGrid(doc: DesignDoc, patch: Partial<DocGrid>): DesignDoc {
   return touch({ ...doc, grid: next });
 }
 
+/** Guide colour; unchanged while guides are locked (guides.ts guidesLocked, the one lock check). */
 export function setGuideColor(doc: DesignDoc, color: string | undefined): DesignDoc {
+  if (guidesLocked()) return doc;
   const g = doc.guides ?? { x: [], y: [] };
   return touch({ ...doc, guides: { x: g.x, y: g.y, ...(color ? { color } : {}) } });
 }
@@ -66,12 +69,13 @@ export interface GuideEdges {
   centerY?: boolean;
 }
 
-/** Add ruler guides aligned to the edges (and optional centers) of a world box, deduplicating existing lines. */
+/** Add ruler guides aligned to the edges (and optional centers) of a world box, deduplicating existing lines; none while guides are locked. */
 export function guidesFromBox(
   doc: DesignDoc,
   box: Box,
   edges: GuideEdges = { left: true, right: true, top: true, bottom: true },
 ): DesignDoc {
+  if (guidesLocked()) return doc;
   const cur = doc.guides ?? { x: [], y: [] };
   const xs = new Set(cur.x.map((v) => Math.round(v * 100) / 100));
   const ys = new Set(cur.y.map((v) => Math.round(v * 100) / 100));
