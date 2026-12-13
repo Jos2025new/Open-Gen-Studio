@@ -17,12 +17,26 @@ export function PaletteSwatches({ onPick }: { onPick: (hex: string) => void }) {
   ))}</div></>;
 }
 
+/** A palette just extracted: its swatches (clickable when `onPick` is given) and the name form that saves it. Used by the Color panel and the page «…» menu. */
+export function PaletteDraft({ colors, initialName, onPick, onSaved }: { colors: string[]; initialName: string; onPick?: (hex: string) => void; onSaved: () => void }) {
+  const [name, setName] = useState(initialName);
+  return <>
+    <div className="swatch-grid">{colors.map((c) => onPick
+      ? <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={c} data-tip={c} onClick={() => onPick(c)} />
+      : <span key={c} className="swatch" style={{ background: c }} aria-label={c} data-tip={c} />)}</div>
+    <form className="subject-new" onSubmit={(e) => { e.preventDefault(); if (savePalette(name, colors)) onSaved(); }}>
+      <input aria-label="Palette name" placeholder="Palette name" value={name} onChange={(e) => setName(e.target.value)} />
+      <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Save palette</Button>
+    </form>
+  </>;
+}
+
 /** Color module → Palettes: pick the active palette, make one from an image / Library asset / the document, apply one to those. */
 export function PalettePanel({ sessionId, doc, onPick }: { sessionId: string; doc: DesignDoc; onPick: (hex: string) => void }) {
   const saved = useStore((s) => s.ui.palettes?.saved) ?? [], active = useStore((s) => s.ui.palettes?.active);
   const assets = useStore((s) => s.assets);
   const images = Object.values(assets).filter((a) => a.kind === 'image' && a.stored !== false).slice(-60).reverse();
-  const [assetId, setAssetId] = useState(''), [draft, setDraft] = useState<string[]>([]), [name, setName] = useState(''), [busy, setBusy] = useState(false);
+  const [assetId, setAssetId] = useState(''), [draft, setDraft] = useState<string[]>([]), [label, setLabel] = useState(''), [busy, setBusy] = useState(false);
   const layer = doc.layers.find((l) => l.id === doc.activeLayerId);
   const rasterId = layer?.type === 'raster' ? layer.id : undefined;
   const palette = activePalette();
@@ -31,7 +45,7 @@ export function PalettePanel({ sessionId, doc, onPick }: { sessionId: string; do
     setBusy(true);
     try { await fn(); } catch (err) { toast((err as Error).message, 'error'); } finally { setBusy(false); }
   };
-  const show = (colors: string[], label: string) => { if (!colors.length) toast('No colors found.', 'info'); else { setDraft(colors); setName(label); } };
+  const show = (colors: string[], label: string) => { if (!colors.length) toast('No colors found.', 'info'); else { setDraft(colors); setLabel(label); } };
   const apply = (n: number) => toast(n ? 'Palette applied.' : 'Nothing to recolor.', n ? 'success' : 'info');
   return <div className="palette-panel" aria-label="Palettes">
     <label>Palette <select aria-label="Active palette" value={activeId(active)} onChange={(e) => setActivePalette(e.target.value)}>
@@ -50,13 +64,7 @@ export function PalettePanel({ sessionId, doc, onPick }: { sessionId: string; do
       <option value="">Choose…</option>
       {images.map((a) => <option key={a.id} value={a.id}>{a.name ?? a.id}</option>)}
     </select></label>
-    {draft.length > 0 && <>
-      <div className="swatch-grid">{draft.map((c) => <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={c} data-tip={c} onClick={() => onPick(c)} />)}</div>
-      <form className="subject-new" onSubmit={(e) => { e.preventDefault(); if (savePalette(name, draft)) { setDraft([]); setName(''); } }}>
-        <input aria-label="Palette name" placeholder="Palette name" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Save palette</Button>
-      </form>
-    </>}
+    {draft.length > 0 && <PaletteDraft key={draft.join()} colors={draft} initialName={label} onPick={onPick} onSaved={() => setDraft([])} />}
     <span className="field-label">Apply palette to…</span>
     <div className="confirm-pop-actions">
       <Button size="sm" variant="secondary" disabled={!palette || busy} title={palette ? undefined : 'Pick a palette first'} onClick={() => apply(applyPaletteToDocument(sessionId, doc.id, palette!.colors))}>Document</Button>

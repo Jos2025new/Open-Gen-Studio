@@ -1,7 +1,6 @@
 import type { DesignDoc, VectorLayer, VectorShape } from '../types';
-import { uid } from '../../lib/id';
 import { getDoc, mutateDoc } from './docActions';
-import { newVectorLayer, shapeBox, unionBox, type Box } from './doc';
+import { freshShapeIds, newVectorLayer, shapeBox, unionBox, type Box } from './doc';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { commitLayers } from './objectOps';
 import { shapeSvg, n } from './export';
@@ -38,7 +37,7 @@ function shapesToSvg(shapes: readonly VectorShape[]): string | null {
 
 // ------------------------------------------------------------------ objects
 
-let held: { shapes: VectorShape[]; at: number; pastes: number; svg: string | null } | null = null;
+let held: { shapes: VectorShape[]; pastes: number; svg: string | null } | null = null;
 
 
 export const hasObjectClipboard = (): boolean => Boolean(held);
@@ -52,17 +51,8 @@ export function copyObjects(sessionId: string, docId: string): string | null {
   const shapes = doc ? pickedVectorShapes(doc, objectPicks(docId)).map((x) => structuredClone(x.shape)) : [];
   if (!shapes.length) return null;
   const svg = shapesToSvg(shapes);
-  held = { shapes, at: Date.now(), pastes: 0, svg };
+  held = { shapes, pastes: 0, svg };
   return svg;
-}
-
-/** The held shapes with fresh ids, offset, keeping clip links among themselves; groups are not kept (each paste starts loose). */
-function freshCopies(shapes: readonly VectorShape[], dx: number, dy: number): VectorShape[] {
-  const ids = new Map(shapes.map((s) => [s.id, uid('shp')]));
-  return shapes.map((s) => {
-    const { groupId: _g, clipBy, ...rest } = structuredClone(s) as VectorShape;
-    return { ...rest, id: ids.get(s.id)!, x: s.x + dx, y: s.y + dy, ...(clipBy && ids.has(clipBy) ? { clipBy: ids.get(clipBy) } : {}) } as VectorShape;
-  });
 }
 
 /** Paste the held shapes on top of the active vector layer (a new layer when the active one is not an unlocked vector layer). One undo step; the copies end up picked. */
@@ -71,7 +61,7 @@ export function pasteObjects(sessionId: string, docId: string): string[] | null 
   if (!doc || !held) return null;
   held.pastes += 1;
   const off = 12 * held.pastes;
-  const copies = freshCopies(held.shapes, off, off);
+  const copies = freshShapeIds(held.shapes.map((x) => structuredClone(x)), (x) => ({ groupId: undefined, x: x.x + off, y: x.y + off })); // groups are not kept: each paste starts loose
   const active = doc.layers.find((l) => l.id === doc.activeLayerId);
   const into = active?.type === 'vector' && !active.locked && active.visible ? active.id : null;
   const layer = into ? null : newVectorLayer('Pasted shapes');

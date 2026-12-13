@@ -8,8 +8,7 @@ import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import '../../styles/shape-builder.css';
 
-const ICONS: Partial<Record<BoolOp, LucideIcon>> = { union: BoolUnion, subtract: BoolSubtract, intersect: BoolIntersect, exclude: BoolExclude, divide: BoolDivide };
-export const BOOL_ICONS = ICONS;
+export const BOOL_ICONS: Record<BoolOp, LucideIcon> = { union: BoolUnion, subtract: BoolSubtract, intersect: BoolIntersect, exclude: BoolExclude, divide: BoolDivide };
 
 /**
  * Combine the picked shapes: Union, Subtract, Intersect and Exclude are always in view (Figma's order), Divide and
@@ -26,7 +25,7 @@ export function BooleanOps({ sessionId, doc }: { sessionId: string; doc: DesignD
   const run = (op: BoolOp) => { applyBoolean(sessionId, doc.id, op); pop.close(); };
   const tipOf = (b: (typeof BOOL_OPS)[number]) => `${b.label}  ${b.key ? `Ctrl+Alt+${b.key}` : ''} · ${b.tip}${why}`.replace('  ·', ' ·');
   return <div className="boolean-ops" role="group" aria-label="Combine shapes">
-    {BOOL_OPS.filter((b) => b.op !== 'divide').map((b) => <IconButton key={b.op} icon={ICONS[b.op]!} size="sm" label={tipOf(b)} disabled={!ready} onClick={() => run(b.op)} />)}
+    {BOOL_OPS.filter((b) => b.op !== 'divide').map((b) => <IconButton key={b.op} icon={BOOL_ICONS[b.op]} size="sm" label={tipOf(b)} disabled={!ready} onClick={() => run(b.op)} />)}
     <button type="button" ref={pop.ref} className="opt boolean-more" aria-haspopup="menu" aria-expanded={pop.open} aria-label="More ways to combine" data-tip="More: Divide, Shape Builder" onClick={pop.toggle}><ChevronDown size={14} /></button>
     <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="top-start" width={240} label="Combine shapes">
       <div className="node-more">

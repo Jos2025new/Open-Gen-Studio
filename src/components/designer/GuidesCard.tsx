@@ -116,16 +116,23 @@ export function GuidesMenuButton({ sessionId, doc }: { sessionId: string; doc: D
   );
 }
 
+/** The name field and Save button that store the document's guides as a template (the card and the ruler menu use it). */
+export function GuideTemplateForm({ doc, className, label, saveLabel, onSaved, onCancel }: { doc: DesignDoc; className: string; label?: string; saveLabel: string; onSaved: () => void; onCancel?: () => void }) {
+  const [name, setName] = useState('');
+  const save = () => { if (guideCount(doc) && saveGuideSet(doc, name)) { setName(''); onSaved(); } };
+  const input = <input autoFocus={!!onCancel} aria-label="Guide template name" placeholder={label ? 'Name' : 'Template name'} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />;
+  const saveButton = (primary: boolean) => <Button size="sm" variant={primary ? 'primary' : 'ghost'} disabled={!guideCount(doc) || !name.trim()} onClick={save}>{saveLabel}</Button>;
+  return <div className={className}>
+    {label ? <label>{label}{input}</label> : input}
+    {onCancel ? <div className="confirm-pop-actions">{saveButton(true)}<Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button></div> : saveButton(false)}
+  </div>;
+}
+
 /** Guide templates: save this document's guides under a name, and apply a saved set to it. */
 function GuideTemplates({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
-  const [name, setName] = useState('');
   const sets = useStore((s) => s.ui.guideSets) ?? [];
-  const count = guideCount(doc);
   return <>
-    <div className="canvas-size-dims">
-      <label>Template<input aria-label="Guide template name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <Button size="sm" variant="ghost" disabled={!count || !name.trim()} onClick={() => { if (saveGuideSet(doc, name)) setName(''); }}>Save guides as template</Button>
-    </div>
+    <GuideTemplateForm doc={doc} className="canvas-size-dims" label="Template" saveLabel="Save guides as template" onSaved={() => undefined} />
     {sets.map((s) => <div key={s.name} className="confirm-pop-actions">
       <Button size="sm" variant="secondary" onClick={() => applyGuideSet(sessionId, doc.id, s.name)}>{`${s.name} (${s.x.length + s.y.length})`}</Button>
       <Button size="sm" variant="ghost" aria-label={`Delete guide template ${s.name}`} onClick={() => removeGuideSet(s.name)}>Delete</Button>

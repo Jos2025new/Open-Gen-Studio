@@ -3,13 +3,14 @@ import { Copy, CopyPlus, Ellipsis, Frame, LayoutTemplate, Palette, Pencil, Plus,
 import type { DesignDoc } from '../../engine/types';
 import { deleteDoc, renameDoc } from '../../engine/design/docActions';
 import { copyDocImage, duplicateDoc, newArtboardLike } from '../../engine/design/docPages';
-import { extractFromDocument, savePalette } from '../../engine/design/palettes';
+import { extractFromDocument } from '../../engine/design/palettes';
 import type { View } from '../../engine/design/viewCoordinates';
 import { toast } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { SaveTemplateForm } from './DocTemplates';
+import { PaletteDraft } from './PalettePanel';
 import { requestInspectorFocus } from './inspectorBus';
 
 type Sub = 'menu' | 'transform' | 'rename' | 'template' | 'palette' | 'delete';
@@ -24,7 +25,6 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const [sub, setSub] = useState<Sub>('menu');
   const [name, setName] = useState('');
   const [colors, setColors] = useState<string[]>([]);
-  const [pname, setPname] = useState('');
   const right = view.x + doc.width * view.zoom;
   const left = Math.min(Math.max(4, right - (BTN * 2 + GAP)), Math.max(4, size.w - (BTN * 2 + GAP) - 4));
   const top = Math.max(2, view.y - BTN - 4);
@@ -44,7 +44,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           <MenuItem icon={Frame} label="Transform" onClick={() => open('transform')} />
           <MenuItem icon={Pencil} label="Rename" onClick={() => { setName(doc.name); open('rename'); }} />
           <MenuItem icon={LayoutTemplate} label="Save as Template" onClick={() => open('template')} />
-          <MenuItem icon={Palette} label="Extract color palette" onClick={() => { const c = extractFromDocument(sessionId, doc.id); if (!c.length) { toast('No colors found.', 'info'); return; } setColors(c); setPname(doc.name); open('palette'); }} />
+          <MenuItem icon={Palette} label="Extract color palette" onClick={() => { const c = extractFromDocument(sessionId, doc.id); if (!c.length) { toast('No colors found.', 'info'); return; } setColors(c); open('palette'); }} />
           <MenuItem icon={Copy} label="Copy" onClick={() => run(() => void guard(copyDocImage(sessionId, doc.id), 'Document image copied.'))} />
           <MenuItem icon={CopyPlus} label="Duplicate" onClick={() => run(() => { void duplicateDoc(sessionId, doc.id); })} />
           <MenuItem icon={Settings} label="Properties" onClick={() => run(() => requestInspectorFocus('transform', { mode: 'focus' }))} />
@@ -67,13 +67,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
         </>}
         {sub === 'palette' && <>
           <PopoverHeader title="Color palette" onBack={back} />
-          <div className="confirm-pop">
-            <div className="swatch-grid">{colors.map((c) => <span key={c} className="swatch" style={{ background: c }} aria-label={c} data-tip={c} />)}</div>
-            <form className="subject-new" onSubmit={(e) => { e.preventDefault(); if (savePalette(pname, colors)) { toast('Palette saved.', 'success'); close(); } }}>
-              <input aria-label="Palette name" placeholder="Palette name" value={pname} onChange={(e) => setPname(e.target.value)} />
-              <Button size="sm" variant="primary" type="submit" disabled={!pname.trim()}>Save palette</Button>
-            </form>
-          </div>
+          <div className="confirm-pop"><PaletteDraft colors={colors} initialName={doc.name} onSaved={() => { toast('Palette saved.', 'success'); close(); }} /></div>
         </>}
         {sub === 'delete' && <div className="confirm-pop">
           <p>{`Delete "${doc.name}"? Its layers and pixels are removed.`}</p>
