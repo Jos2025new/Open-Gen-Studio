@@ -1,6 +1,7 @@
 import { createCanvas } from '../../lib/media';
 import type { DesignDoc, RasterLayer } from '../types';
 import { blobDb } from '../../lib/idb';
+import { rKey } from '../librarySnapshot';
 import { getRasterSurface } from './raster';
 import { place, type RasterSurface } from './rasterSurface';
 import { withSurfaces } from './thumbSurface';
@@ -16,14 +17,18 @@ export const THUMB_CACHE = 96;
 export const THUMB_JOBS = 2;
 /** A tile of the document being edited waits this long without a change before it is drawn again. */
 export const THUMB_QUIET_MS = 1500;
-const cache = new Map<string, Promise<HTMLCanvasElement>>();
+/* Cached by the document object (a change makes a new one, even when it leaves updatedAt alone, as a page colour does), and bounded:
+   `latest` keeps only the newest object per document id (+ guides flag), LRU, THUMB_CACHE of them. */
+const byDoc = new WeakMap<DesignDoc, Map<string, Promise<HTMLCanvasElement>>>();
+const latest = new Map<string, { doc: DesignDoc; flag: string }>();
+const forget = (e?: { doc: DesignDoc; flag: string }) => { if (e) byDoc.get(e.doc)?.delete(e.flag); };
 let running = 0;
 const waiting: Array<() => void> = [];
 
-async function slot<T>(job: () => Promise<T>): Promise<T> {
-  if (running >= THUMB_JOBS) await new Promise<void>((go) => waiting.push(go));
-  running++;
-  try { return await job(); } finally { running--; waiting.shift()?.(); }
+export async function limited<T>(job: () => Promise<T>): Promise<T> {
+  if (running >= THUMB_JOBS) await new Promise<void>((go) => waiting.push(go)); // the slot is handed over: `running` is not lowered for it
+  else running++;
+  try { return await job(); } finally { const next = waiting.shift(); if (next) next(); else running--; }
 }
 
 export function thumbSize(doc: Pick<DesignDoc, 'width' | 'height'>, side = THUMB_SIDE): { w: number; h: number } {
@@ -33,14 +38,14 @@ export function thumbSize(doc: Pick<DesignDoc, 'width' | 'height'>, side = THUMB
 
 /**
  * The pixels of a raster layer at thumbnail scale. A buffer in memory is used as it is (read only). Otherwise the stored
- * blob (key `raster:<id>`, as raster.ts keys it; a full buffer at the layer's pixel size) is decoded reduced and the
+ * blob (key rKey(id), as raster.ts keys it; a full buffer at the layer's pixel size) is decoded reduced and the
  * bitmap closed. Missing or unreadable pixels give nothing: the layer stays blank and nothing is written.
  */
 async function thumbSurface(l: RasterLayer, k: number): Promise<RasterSurface | undefined> {
   const loaded = getRasterSurface(l.id);
   if (loaded) return loaded;
   try {
-    const blob = await blobDb.get(`raster:${l.id}`);
+    const blob = await blobDb.get(rKey(l.id));
     if (!blob) return undefined;
     const s = Math.min(1, (l.width * k) / Math.max(1, l.pxWidth)), w = Math.max(1, Math.round(l.pxWidth * s)), h = Math.max(1, Math.round(l.pxHeight * s));
     const bmp = await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' });
@@ -54,10 +59,12 @@ async function thumbSurface(l: RasterLayer, k: number): Promise<RasterSurface | 
 
 /** The page at its aspect ratio (white where it has no background), its layers drawn, and with `guides` its guide lines on top. */
 export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}): Promise<HTMLCanvasElement> {
-  const key = `${doc.id}|${doc.updatedAt}|${doc.width}x${doc.height}|${doc.layers.length}|${opts.guides ? 'g' : 'd'}`;
-  const hit = cache.get(key);
-  if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-  const p = slot(async () => {
+  const flag = opts.guides ? 'g' : 'd', key = `${doc.id}|${flag}`;
+  let by = byDoc.get(doc);
+  if (!by) byDoc.set(doc, (by = new Map()));
+  const hit = by.get(flag);
+  if (hit) { const cur = latest.get(key); if (cur?.doc === doc) { latest.delete(key); latest.set(key, cur); } return hit; }
+  const p = limited(async () => {
     const { w, h } = thumbSize(doc), k = w / Math.max(doc.width, 1);
     const have = new Map<string, RasterSurface>();
     for (const l of doc.layers) {
@@ -84,8 +91,12 @@ export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}):
     }
     return canvas;
   });
-  p.catch(() => cache.delete(key));
-  cache.set(key, p);
-  while (cache.size > THUMB_CACHE) cache.delete(cache.keys().next().value as string);
+  p.catch(() => { by!.delete(flag); });
+  by.set(flag, p);
+  const prev = latest.get(key);
+  if (prev && prev.doc !== doc) forget(prev); // only the newest object of a document is kept
+  latest.delete(key);
+  latest.set(key, { doc, flag });
+  while (latest.size > THUMB_CACHE) { const old = latest.keys().next().value as string; forget(latest.get(old)); latest.delete(old); }
   return p;
 }

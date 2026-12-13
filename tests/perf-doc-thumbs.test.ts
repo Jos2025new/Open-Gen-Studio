@@ -37,7 +37,7 @@ describe('Library design thumbnails (30 designs x 5 layers 2000x2000)', () => {
     await Promise.all(docs.map((d) => renderDocThumb(d)));
     const first = performance.now() - t0;
     const retained = snapshotBuffers(ids).size;
-    await Promise.all(docs.map((d) => renderDocThumb({ ...d, layers: [...d.layers] })));
+    await Promise.all(docs.map((d) => renderDocThumb(d))); // the same objects: answered from the cache
     const perThumb = stats.decoded / 30, full = 5 * 2000 * 2000;
     ((await import('node:fs')) as unknown as { appendFileSync(p: string, d: string): void }).appendFileSync(process.env.BENCH_OUT ?? '/dev/null',
       `BENCH first=${first.toFixed(0)}ms retainedBuffers=${retained} decodedPixelsPerThumb=${perThumb} (full size would be ${full}) bitmaps=${stats.bitmaps} peakConcurrentDecodes=${stats.peak} drawn=${stats.drawn}\n`);
