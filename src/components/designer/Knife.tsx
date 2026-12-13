@@ -6,6 +6,7 @@ import { knifeCut, knifeCutDocument } from '../../engine/design/knifeCut';
 import type { Pt } from '../../engine/design/pathNodes';
 import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { Toggle } from '../ui/primitives';
+import { InlineSlider } from './InlineControls';
 import { useBoardOverlay } from './useBoardOverlay';
 import type { ToolSettingsProps } from './tools/types';
 import '../../styles/shape-builder.css';
@@ -62,6 +63,10 @@ export function Knife({ view, sessionId, doc }: { view: View; sessionId: string;
 
 /** Tool settings of the Knife (toolbox card): the document cut. */
 export function KnifeSettings(_: ToolSettingsProps) {
-  const on = useStore((s) => !!s.ui.knifeDocument);
-  return <div className="knife-settings"><Toggle checked={on} onChange={(v) => setUi({ knifeDocument: v })} label="Cut the document" /></div>;
+  const on = useStore((s) => !!s.ui.knifeDocument), gap = useStore((s) => s.ui.cutGap ?? 0);
+  // Gap: the same ui.cutGap as the node editor's Cut mode (NodeEditBar), the space left between the cut pieces.
+  return <div className="knife-settings">
+    <Toggle checked={on} onChange={(v) => setUi({ knifeDocument: v })} label="Cut the document" />
+    <InlineSlider label="Gap" unit="px" min={0} max={20} step={0.5} allowManualOverflow value={gap} onChange={(v) => setUi({ cutGap: Math.max(0, v) })} />
+  </div>;
 }
