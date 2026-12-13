@@ -42,7 +42,7 @@ export const commands = [
   defineCommand({
     id: 'designer.palette.list',
     title: 'List palettes',
-    description: 'Lists the built-in and saved colour palettes. Returns {palettes: [{id, name, colors, builtin}], active} where active is the palette id the colour popover shows, or "none".',
+    description: 'Lists the built-in and saved colour palettes (saved ones are Library entries). Returns {palettes: [{id, name, colors, builtin}], active} where active is the palette id the colour popover shows, or "none".',
     args: none,
     effect: 'read',
     needs: [],
@@ -69,12 +69,12 @@ export const commands = [
   defineCommand({
     id: 'designer.palette.save',
     title: 'Save palette',
-    description: 'Saves a named palette of hex colours (up to 32) and makes it the active one. Returns {id}.',
+    description: 'Saves a named palette of hex colours (up to 32) to the Library and makes it the active one. Returns {id}.',
     args: z.object({ name: z.string().trim().min(1).max(60), colors }).strict(),
     effect: 'write',
     needs: [],
-    run: (_ctx, args) => {
-      const p = savePalette(args.name, args.colors);
+    run: async (_ctx, args) => {
+      const p = await savePalette(args.name, args.colors);
       if (!p) throw new Error('The palette needs a name and at least one valid colour.');
       return { id: p.id };
     },
@@ -82,7 +82,7 @@ export const commands = [
   defineCommand({
     id: 'designer.palette.remove',
     title: 'Remove palette',
-    description: 'Deletes a SAVED palette (the built-in ones cannot be removed). Returns {removed}.',
+    description: 'Deletes a SAVED palette from the Library (the built-in ones cannot be removed). Returns {removed}.',
     args: z.object({ palette_id: paletteId }).strict(),
     effect: 'write',
     needs: [],
@@ -91,10 +91,10 @@ export const commands = [
       if (BUILTIN_PALETTES.some((p) => p.id === args.palette_id)) return 'Built-in palettes cannot be removed.';
       return allPalettes().some((p) => p.id === args.palette_id) ? true : `No palette "${args.palette_id}".`;
     },
-    run: (_ctx, args) => {
+    run: async (_ctx, args) => {
       if (BUILTIN_PALETTES.some((p) => p.id === args.palette_id)) throw new Error('Built-in palettes cannot be removed.');
       if (!allPalettes().some((p) => p.id === args.palette_id)) throw new Error(`No palette "${args.palette_id}".`);
-      removePalette(args.palette_id);
+      await removePalette(args.palette_id);
       return { removed: args.palette_id };
     },
   }),

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Box, ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, Maximize2, MessageSquare,
+  Box, ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, LayoutTemplate, Maximize2, MessageSquare,
   Minimize2, Palette, Pencil, PenTool, Plus, Shapes, Sparkles, Tag, Trash, Type, UserRound, Workflow, X, type LucideIcon,
 } from '../ui/icons';
 import { isDesignDoc } from '../../engine/design/doc';
@@ -36,17 +36,21 @@ import { visibleSessions } from '../../store/spaceSession';
 import './GalleryLayout.css';
 
 type LibraryKind = SubjectKind | KitKind | 'font';
-type Category = 'all' | 'designs' | LibraryKind;
+/** Templates and Palettes are views over Library entries flagged `template` / `palette` (libraryTemplate.ts, design/palettes.ts). */
+type Category = 'all' | 'designs' | 'templates' | 'palettes' | LibraryKind;
 type OpenSpace = 'studio' | 'designer' | 'nodes';
 const SUBJECT_ICONS: Record<SubjectKind, LucideIcon> = { character: UserRound, object: Shapes, product: Tag, location: Box, style: Palette };
 /** All shows everything; each category shows the saved library items of that kind. */
 const ORDER: SubjectKind[] = ['character', 'location', 'product', 'object', 'style'];
 const isKitKind = (k: string): k is KitKind => Object.prototype.hasOwnProperty.call(KIT_KINDS, k);
 const itemKind = (x: Subject): LibraryKind => (isKit(x) ? (x.kind as KitKind) : ((x.kind as SubjectKind | 'font' | undefined) ?? 'character'));
+const inCategory = (x: Subject, k: Category): boolean => (k === 'templates' ? Boolean(x.template) : k === 'palettes' ? Boolean(x.palette) : itemKind(x) === k);
 const spaceOf = (w: Workspace): OpenSpace => (w === 'chat' ? 'studio' : w === 'node' ? 'nodes' : 'designer');
 const SOURCES: RailItem<Category>[] = [
   { id: 'all', label: 'All', icon: Grid2X2 },
   { id: 'designs', label: 'Designs', icon: Frame },
+  { id: 'templates', label: 'Templates', icon: LayoutTemplate },
+  { id: 'palettes', label: 'Palettes', icon: Palette },
   ...ORDER.map((k) => ({ id: k, label: SUBJECT_KINDS.find((x) => x.value === k)!.label, icon: SUBJECT_ICONS[k] })),
   ...KIT_KIND_LIST.map((k) => ({ id: k, label: KIT_META[k].label, icon: KIT_META[k].icon })),
   { id: 'font', label: 'Fonts', icon: Type },
@@ -93,8 +97,8 @@ export function GalleryPanel() {
   const library = useStore((st) => st.library), assets = useStore((st) => st.assets), sessions = useStore((st) => st.sessions), sessionId = useStore((st) => st.activeSessionId), workspace = useStore((st) => st.ui.workspace);
   const uses = useFontUses(), others = otherFonts(library, uses);
   const designsCount = visibleSessions(sessions).reduce((acc, s) => acc + (s.archived || s.userHidden ? 0 : s.docs.filter(isDesignDoc).length), 0);
-  const counts = (k: LibraryKind) => [...library, ...others].filter((x) => itemKind(x) === k && !x.userHidden).length;
-  const items = SOURCES.map((x) => (x.id === 'all' ? x : x.id === 'designs' ? { ...x, count: designsCount } : { ...x, count: counts(x.id as LibraryKind) }));
+  const counts = (k: Category) => [...library, ...others].filter((x) => inCategory(x, k) && !x.userHidden).length;
+  const items = SOURCES.map((x) => (x.id === 'all' ? x : x.id === 'designs' ? { ...x, count: designsCount } : { ...x, count: counts(x.id) }));
   const source = <SourceSelect items={items} value={category} onChange={setCategory} label="Library source" separatorAfter="all" allLabel="Library" />;
   const page = openKit ? library.find((x) => x.id === openKit && hasSections(x)) : undefined;
   if (page) {
@@ -118,7 +122,7 @@ export function GalleryPanel() {
 const otherFonts = (library: readonly Subject[], uses: ReturnType<typeof useFontUses>): Subject[] => [...new Set([...uses.keys(), ...library.flatMap((s) => (s.fonts ?? []).map((f) => f.family))])].filter((f) => !library.some((s) => s.kind === 'font' && s.name === f)).map((f) => ({ id: `font:${f}`, name: f, kind: 'font', refAssetIds: [] }));
 
 function LibraryAssets({ onOpenKit, source, chrome, kind, uses, view, setView, cols, setCols }: {
-  onOpenKit: (id: string) => void; source: ReactNode; chrome: ReactNode; kind: LibraryKind; uses: ReturnType<typeof useFontUses>; view: ItemView; setView: (v: ItemView) => void; cols: number; setCols: (c: number) => void;
+  onOpenKit: (id: string) => void; source: ReactNode; chrome: ReactNode; kind: Exclude<Category, 'all' | 'designs'>; uses: ReturnType<typeof useFontUses>; view: ItemView; setView: (v: ItemView) => void; cols: number; setCols: (c: number) => void;
 }) {
   const library = useStore((s) => s.library), assets = useStore((s) => s.assets);
   const sessionId = useStore((s) => s.activeSessionId), workspace = useStore((s) => s.ui.workspace);
@@ -128,12 +132,14 @@ function LibraryAssets({ onOpenKit, source, chrome, kind, uses, view, setView, c
   const needle = q.trim().toLowerCase(), kitKind = isKitKind(kind);
   // Fonts of designs and kits that are not entries of their own show as well.
   const listed = kind === 'font' ? [...library, ...otherFonts(library, uses)] : library;
-  const list = listed.filter((x) => itemKind(x) === kind && x.name.toLowerCase().includes(needle) && (showHidden || !x.userHidden))
+  const list = listed.filter((x) => inCategory(x, kind) && x.name.toLowerCase().includes(needle) && (showHidden || !x.userHidden))
     .sort((a, b) => (sort.asc ? 1 : -1) * a.name.localeCompare(b.name));
   // Nodes has nothing to show for an empty entry: Library stays open with its new card.
   const space = omni ? 'nodes' : spaceOf(workspace);
   const { busy: creating, create } = useNewKit(sessionId, space, () => { if (space !== 'nodes') goSpace(space); });
-  const emptyMsg = listed.some((x) => itemKind(x) === kind) ? 'Nothing matches this search.'
+  const emptyMsg = listed.some((x) => inCategory(x, kind)) ? 'Nothing matches this search.'
+    : kind === 'templates' ? 'Save a document as a template from the Designer Document menu, or guides from the Guides card.'
+      : kind === 'palettes' ? 'Save a palette from the Designer Color panel.'
     : kitKind || kind === 'font' ? 'No saved items yet.' : 'Save a result with Send to → Save to Library, or let the agent create references. Mention them as @Name in any prompt.';
   const tile = (x: Subject) => (x.kind === 'font' ? <FontTile key={x.id} item={x} uses={uses.get(x.name) ?? []} view={view} /> : <LibraryTile key={x.id} item={x} view={view} onOpenKit={onOpenKit} />);
   const gridItems = list.map((x) => ({ id: x.id, ratio: entryRatio(x, assets), node: tile(x) }));

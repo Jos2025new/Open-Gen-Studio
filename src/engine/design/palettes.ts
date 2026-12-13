@@ -1,13 +1,13 @@
 import { ctx2d } from '../../lib/media';
-import { uid } from '../../lib/id';
 import { colorRgb, rgbHex } from '../../lib/color';
 import { setUi, useStore } from '../../store/store';
-import type { DesignDoc, Layer, RasterLayer } from '../types';
+import type { DesignDoc, Layer, RasterLayer, Subject } from '../types';
+import { createItem, deleteItem } from '../libraryVersions';
 import type { GradientPaint } from '../shapeSpec';
 import { getDoc, mutateDoc } from './actions';
 import { cloneCanvas, getBuffer, setBuffer } from './raster';
 
-/* Palettes: built-in sets and the user's, the active one (ui.palettes, saved with the UI settings like swatches), a median-cut
+/* Palettes: built-in sets and the user's (Library entries), the active one (ui.palettes.active), a median-cut
    extractor, and "apply palette" = nearest-color remap of vectors/text/strokes and, pixel by pixel, of raster layers. */
 
 export interface Palette { id: string; name: string; colors: string[] }
@@ -180,24 +180,34 @@ export function applyPaletteToDocument(sessionId: string, docId: string, palette
   return changed;
 }
 
-/* ---- the user's palettes and the active one ---- */
+/* ---- the user's palettes (Library entries) and the active one ---- */
 
-const state = () => useStore.getState().ui.palettes ?? { saved: [] };
-export const allPalettes = (saved: readonly Palette[] = state().saved): Palette[] => [...BUILTIN_PALETTES, ...saved];
+/** A saved palette is a Library design-system entry flagged `palette` whose tokens are only colors (c1, c2, …): the Library
+    and Kit pages show its swatches already, and the delete/save path is the Library's. Only the active id lives in the UI settings. */
+export const userPalettes = (library: readonly Subject[] = useStore.getState().library): Palette[] =>
+  library.filter((s) => s.palette && s.versionId).map((s) => ({
+    id: s.id, name: s.name,
+    colors: Object.values(s.tokens ?? {}).flatMap((t) => (t.type === 'color' && typeof t.value === 'string' && parseHex(t.value) ? [toHex(parseHex(t.value)!)] : [])),
+  }));
+export const allPalettes = (library?: readonly Subject[]): Palette[] => [...BUILTIN_PALETTES, ...userPalettes(library)];
 /** The active palette id: Basic until the user picks another one or «None» ('none'), so swatches show from the start. */
 export const activeId = (active?: string): string => active ?? BUILTIN_PALETTES[0].id;
-export const activePalette = (): Palette | undefined => allPalettes().find((p) => p.id === activeId(state().active));
+export const activePalette = (): Palette | undefined => allPalettes().find((p) => p.id === activeId(useStore.getState().ui.palettes?.active));
 
-export function savePalette(name: string, colors: readonly string[]): Palette | null {
+/** Save a palette to the Library (design-system entry, colors as tokens) and make it the active one. */
+export async function savePalette(name: string, colors: readonly string[]): Promise<Palette | null> {
   const n = name.trim(), list = colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
   if (!n || !list.length) return null;
-  const p: Palette = { id: uid('pal'), name: n, colors: list };
-  const s = state();
-  setUi({ palettes: { ...s, saved: [...s.saved, p], active: p.id } });
-  return p;
+  const tokens = Object.fromEntries(list.map((c, i) => [`c${i + 1}`, { type: 'color' as const, value: c }]));
+  const { subject } = await createItem({ name: n, kind: 'design-system', space: 'designer', by: 'user', tokens, draft: false, open: false });
+  useStore.setState((st) => ({ library: st.library.map((x) => (x.id === subject.id ? { ...x, palette: true } : x)) }));
+  setActivePalette(subject.id);
+  return { id: subject.id, name: n, colors: list };
 }
-export function removePalette(id: string): void {
-  const s = state();
-  setUi({ palettes: { saved: s.saved.filter((p) => p.id !== id), active: s.active === id ? undefined : s.active } });
+/** Remove a saved palette from the Library (callers confirm first). */
+export async function removePalette(id: string): Promise<void> {
+  if (!userPalettes().some((p) => p.id === id)) return;
+  await deleteItem(id);
+  if (useStore.getState().ui.palettes?.active === id) setActivePalette(undefined);
 }
-export function setActivePalette(id: string | undefined): void { setUi({ palettes: { ...state(), active: id } }); }
+export function setActivePalette(id: string | undefined): void { setUi({ palettes: { active: id } }); }

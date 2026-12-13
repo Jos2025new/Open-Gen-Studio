@@ -3,7 +3,7 @@ import { resetStore } from './library-kits-final-fixtures';
 import { addTextLayer, addVectorLayer, getDoc, newBlankDoc, undoDoc } from '../src/engine/design/actions';
 import {
   BUILTIN_PALETTES, activePalette, applyPaletteToDocument, extractFromDocument, extractPalette, nearest, quantize, remapPixels,
-  removePalette, savePalette, setActivePalette,
+  removePalette, savePalette, setActivePalette, userPalettes, allPalettes,
 } from '../src/engine/design/palettes';
 import type { ShapeSpec } from '../src/engine/shapeSpec';
 import type { TextLayer, VectorLayer } from '../src/engine/types';
@@ -49,16 +49,31 @@ describe('palettes', () => {
     expect((getDoc(sid, doc.id)!.layers.find((l) => l.type === 'vector') as VectorLayer).shapes[0].fill).toBe('#fe1010');
   });
 
-  it('saves, activates and removes a user palette', () => {
-    expect(savePalette(' ', ['#ffffff'])).toBeNull();
-    const p = savePalette('Mine', ['#ABCDEF', 'nope'])!;
-    expect(p.colors).toEqual(['#abcdef']);
+  it('a saved palette is a Library entry of colour tokens: listed with the built-in ones, activated and removed through the Library', async () => {
+    expect(await savePalette(' ', ['#ffffff'])).toBeNull();
+    const p = (await savePalette('Mine', ['#ABCDEF', 'nope', '#123']))!;
+    expect(p.colors).toEqual(['#abcdef', '#112233']);
+    const entry = useStore.getState().library.find((s) => s.id === p.id)!;
+    expect(entry).toMatchObject({ kind: 'design-system', palette: true, tokens: { c1: { type: 'color', value: '#abcdef' }, c2: { type: 'color', value: '#112233' } } });
+    expect(entry.versionId).toBeTruthy();
+    expect(userPalettes()).toEqual([p]);
+    expect(allPalettes().map((x) => x.id)).toEqual([...BUILTIN_PALETTES.map((b) => b.id), p.id]);
+    expect(useStore.getState().ui.palettes).toEqual({ active: p.id });   // no second copy in the UI settings
     expect(activePalette()?.id).toBe(p.id);
     setActivePalette('builtin:neon');
     expect(activePalette()?.name).toBe('Neon');
-    removePalette(p.id);
-    expect(useStoreSaved()).toEqual([]);
+    // Applying it recolours the document to its colours.
+    const doc = newBlankDoc(sid, { label: 'P', width: 50, height: 50 });
+    addVectorLayer(sid, doc.id, [rect('#b0d0f0', null)]);
+    expect(applyPaletteToDocument(sid, doc.id, allPalettes().find((x) => x.id === p.id)!.colors)).toBeGreaterThan(0);
+    expect(((getDoc(sid, doc.id)!.layers.find((l) => l.type === 'vector') as VectorLayer).shapes[0].fill)).toBe('#abcdef');
+    setActivePalette(p.id);
+    await removePalette(p.id);
+    expect(useStore.getState().library.some((s) => s.id === p.id)).toBe(false);
+    expect(userPalettes()).toEqual([]);
+    expect(activePalette()?.id).toBe(BUILTIN_PALETTES[0].id);   // the active choice falls back to Basic
+    await removePalette('builtin:neon');   // built-in ones are not Library entries: nothing happens
+    expect(allPalettes()).toHaveLength(BUILTIN_PALETTES.length);
   });
 });
 import { useStore } from '../src/store/store';
-const useStoreSaved = () => useStore.getState().ui.palettes?.saved;

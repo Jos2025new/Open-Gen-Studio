@@ -2,13 +2,14 @@ import { z } from 'zod';
 import { defineCommand } from '../commands/types';
 import { setUi, useStore } from '../../store/store';
 import { docCommand, docOf, hasTarget } from './commandKit';
-import { applyGuideSet, clearGuides, guideCount, guideSetsOf, guidesAroundPage, placeGuide, removeGuide, removeGuideSet, saveGuideSet } from './guides';
+import { clearGuides, guideCount, guidesAroundPage, placeGuide, removeGuide } from './guides';
+import { applyGuideSet, guideSetsOf, guidesOfSet, removeGuideSet, saveGuideSet } from './guideTemplates';
 import { paintModeOf } from './paintMode';
 import { clampGrid, GRID_MAX, GRID_MIN, snapOptsFor } from './snap';
 
 /*
  * Ruler guides, guide sets and the page grid as commands (ADR 0030 parity), same engine functions as the Guides & rulers card
- * (guides.ts, snap.ts). Guide edits are one undo step; sets and the grid live in the UI settings, not in the document history.
+ * (guides.ts, snap.ts). Guide edits are one undo step; guide sets are Library templates (guideTemplates.ts); the grid lives in the UI settings, not in the document history.
  * Auto-discovered by commands/index.ts.
  */
 
@@ -75,11 +76,11 @@ export const commands = [
   defineCommand({
     id: 'designer.guide.list_sets',
     title: 'List guide sets',
-    description: 'The saved guide sets (named templates of guide positions). Returns {sets: [{name, x, y}]}.',
+    description: 'The saved guide sets (guide templates kept in the Library). Returns {sets: [{name, x, y}]}.',
     args: none,
     effect: 'read',
     needs: [],
-    run: () => ({ sets: guideSetsOf().map((s) => ({ name: s.name, x: s.x, y: s.y })) }),
+    run: async () => ({ sets: await Promise.all(guideSetsOf().map(async (s) => ({ name: s.name, ...(await guidesOfSet(s.name) ?? { x: [], y: [] }) }))) }),
   }),
   docCommand({
     id: 'designer.guide.save_set',
@@ -89,8 +90,8 @@ export const commands = [
     effect: 'write',
     undo: false,
     available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : guideCount(docOf(ctx.on)) ? true : 'The document has no guides to save.'; },
-    run: (on, args) => {
-      if (!saveGuideSet(docOf(on), args.name)) throw new Error('The document has no guides to save.');
+    run: async (on, args) => {
+      if (!(await saveGuideSet(on.session, docOf(on), args.name))) throw new Error('The document has no guides to save.');
       return { name: args.name };
     },
   }),
@@ -101,23 +102,23 @@ export const commands = [
     args: z.object({ name: setName }).strict(),
     effect: 'write',
     available: (ctx, args) => { const t = hasTarget(ctx); return t !== true ? t : setThere(args?.name); },
-    run: (on, args) => {
-      if (!applyGuideSet(on.session, on.doc, args.name)) throw new Error(setThere(args.name) === true ? 'The set could not be applied.' : String(setThere(args.name)));
+    run: async (on, args) => {
+      if (!(await applyGuideSet(on.session, on.doc, args.name))) throw new Error(setThere(args.name) === true ? 'The set could not be applied.' : String(setThere(args.name)));
       return { applied: args.name };
     },
   }),
   defineCommand({
     id: 'designer.guide.remove_set',
     title: 'Remove guide set',
-    description: 'Deletes a saved guide set.',
+    description: 'Deletes a saved guide set from the Library.',
     args: z.object({ name: setName }).strict(),
     effect: 'write',
     needs: [],
     available: (_ctx, args) => setThere(args?.name),
-    run: (_ctx, args) => {
+    run: async (_ctx, args) => {
       const why = setThere(args.name);
       if (why !== true) throw new Error(why);
-      removeGuideSet(args.name);
+      await removeGuideSet(args.name);
       return { removed: args.name };
     },
   }),

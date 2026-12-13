@@ -40,7 +40,6 @@ export type PersistedUi = Pick<
   | 'text'
   | 'tool'
   | 'swatches'
-  | 'guideSets'
   | 'palettes'
   | 'gradient'
   | 'rulers'
@@ -80,7 +79,6 @@ export function pickUi(ui: UiState): PersistedUi {
     text: ui.text,
     tool: ui.tool,
     swatches: ui.swatches,
-    guideSets: ui.guideSets,
     palettes: ui.palettes,
     gradient: ui.gradient,
     rulers: ui.rulers,

@@ -21,7 +21,7 @@ export function GuideContextMenu({ sessionId, doc, at, guide, onClose }: {
       {({ run }) => <>
         <MenuItem icon={Ruler} label="Guide properties…" onClick={() => run(focusGuidesInPanel)} />
         {naming
-          ? <GuideTemplateForm doc={doc} className="confirm-pop" saveLabel="Save" onSaved={() => { toast('Guides saved as template', 'info'); onClose(); }} onCancel={() => setNaming(false)} />
+          ? <GuideTemplateForm sessionId={sessionId} doc={doc} className="confirm-pop" saveLabel="Save" onSaved={() => { toast('Guides saved as template', 'info'); onClose(); }} onCancel={() => setNaming(false)} />
           : <MenuItem icon={LayoutTemplate} label="Save guides as template" disabled={!count} onClick={() => setNaming(true)} />}
         {guide && <MenuItem icon={Trash} label="Delete guide" danger onClick={() => run(() => removeGuide(sessionId, doc.id, guide.axis, guide.index))} />}
         <MenuItem icon={Trash} label="Clear all guides" danger disabled={!count} onClick={() => run(() => { clearGuides(sessionId, doc.id); toast('Guides cleared', 'info'); })} />
