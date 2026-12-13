@@ -260,21 +260,6 @@ describe('Library source selector', () => {
     expect(names()).toHaveLength(3);
   });
 
-  it('Templates and Palettes filters list the entries flagged template / palette, with their colors as the thumbnail', () => {
-    act(() => useStore.setState((st) => ({ library: [...st.library,
-      { id: 't1', name: 'Poster start', kind: 'moodboard', refAssetIds: [], template: true, versionId: 'v1' },
-      { id: 't2', name: 'Thirds', kind: 'moodboard', refAssetIds: [], template: 'guides', versionId: 'v2' },
-      { id: 'p1', name: 'Sunset', kind: 'design-system', refAssetIds: [], palette: true, versionId: 'v3', tokens: { c1: { type: 'color', value: '#ff8800' }, c2: { type: 'color', value: '#003366' } } },
-    ] as Subject[] })));
-    click(q('.pc-source'));
-    expect([...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent).slice(2, 4)).toEqual(['Templates2', 'Palettes1']);
-    click([...document.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.startsWith('Templates')) ?? null);
-    expect([...host.querySelectorAll('.lib-tile .pc-info-title')].map((e) => e.textContent).sort()).toEqual(['Poster start', 'Thirds']);
-    source('Palettes');
-    expect([...host.querySelectorAll('.lib-tile .pc-info-title')].map((e) => e.textContent)).toEqual(['Sunset']);
-    expect([...host.querySelectorAll('.lib-tile .glyph-colors i')].map((i) => (i as HTMLElement).style.background)).toHaveLength(2);
-  });
-
   it('a category keeps only View, Filters (Show hidden) and Search; All-only controls disappear', () => {
     source('Character');
     expect(host.querySelector('.pc-center')).toBeNull();
