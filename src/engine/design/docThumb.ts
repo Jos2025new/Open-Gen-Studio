@@ -61,9 +61,11 @@ export function renderDocThumb(doc: DesignDoc, opts: { guides?: boolean } = {}):
     const { w, h } = thumbSize(doc), k = w / Math.max(doc.width, 1);
     const have = new Map<string, RasterSurface>();
     for (const l of doc.layers) {
-      if (l.type !== 'raster' || !l.visible) continue;
-      const sf = await thumbSurface(l, k);
-      if (sf) have.set(l.id, sf);
+      // A masked vector layer is drawn through its mask's pixels (vectorMask.ts), which are read the same way.
+      const px = l.type === 'raster' ? l : l.type === 'vector' ? l.pixelMask : undefined;
+      if (!px || !l.visible) continue;
+      const sf = await thumbSurface(px, k);
+      if (sf) have.set(px.id, sf);
     }
     const canvas = createCanvas(w, h), ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#ffffff';
