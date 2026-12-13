@@ -1,7 +1,7 @@
 import type { DesignDoc, VectorLayer, VectorShape } from '../types';
 import { toast } from '../../store/store';
 import { getDoc, mutateDoc, placeAsset } from './actions';
-import { createDoc, newVectorLayer } from './doc';
+import { createDoc, newVectorLayer, paintBox, unionBox } from './doc';
 import { openHistoryGroup } from './history';
 import { objectPicks, setObjectPicks } from './objectSelection';
 import { fitInBox, pickedVectorShapes, picksBox } from './objectClipboard';
@@ -39,9 +39,9 @@ const withoutLayerObjects = <L extends DesignDoc['layers'][number]>(l: L, picks:
   return p && !l.locked ? (withoutObjects(l, p.ids) as L) : l;
 };
 
-/** A document holding only these shapes at their box (origin 0,0), sized to it: what «Save to Assets» renders. */
+/** A document holding only these shapes at their painted box (stroke and blur included; origin 0,0), sized to it: what «Save to Assets» and «Copy as PNG» render. */
 export function docOfShapes(shapes: readonly VectorShape[], name: string): DesignDoc | null {
-  const box = picksBox(shapes);
+  const box = unionBox(shapes.map(paintBox));
   if (!box) return null;
   const doc = createDoc(name, Math.max(1, Math.ceil(box.w)), Math.max(1, Math.ceil(box.h)));
   const layer: VectorLayer = { ...newVectorLayer('Shapes'), shapes: shapes.map((s) => ({ ...s, x: s.x - box.x, y: s.y - box.y }) as VectorShape) };
@@ -65,3 +65,19 @@ export async function savePicksAsAsset(sessionId: string, docId: string): Promis
   }
 }
 
+
+/** Copy the picked shapes to the system clipboard as a transparent PNG (the image «Save to Assets» makes). True once the clipboard took it. */
+export async function copyPicksAsPng(sessionId: string, docId: string): Promise<boolean> {
+  const doc = getDoc(sessionId, docId);
+  const tmp = docOfShapes(doc ? pickedVectorShapes(doc, objectPicks(docId)).map((x) => x.shape) : [], 'Object');
+  if (!tmp) { toast('Pick the objects to copy first.', 'info'); return false; }
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') { toast('This browser cannot copy images to the clipboard.', 'error'); return false; }
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': exportDoc(tmp, 'image/png') })]);
+    toast('Copied as PNG', 'success');
+    return true;
+  } catch {
+    toast('Could not copy the image to the clipboard.', 'error');
+    return false;
+  }
+}

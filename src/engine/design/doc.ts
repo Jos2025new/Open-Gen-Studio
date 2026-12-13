@@ -182,6 +182,14 @@ export function shapeBox(s: ShapeSpec): Box {
   return { x: x - pad, y: y - pad, w: Math.abs(s.w) + pad * 2, h: Math.abs(s.h) + pad * 2 };
 }
 
+/** The box of what a shape paints: its box plus the half of a stroke that falls outside (all of it with Outside) and the blur's reach (3σ). Export and «Copy as PNG» crop to it. */
+export function paintBox(s: ShapeSpec): Box {
+  const b = shapeBox(s);
+  const stroked = s.type !== 'line' && (Boolean(s.stroke && s.stroke !== 'none') || Boolean(s.strokeGradient)) && s.strokeWidth > 0;
+  const pad = (stroked ? (s.strokeAlign === 'outside' ? s.strokeWidth : s.strokeAlign === 'inside' ? 0 : s.strokeWidth / 2) : 0) + 3 * Math.max(0, s.blur ?? 0);
+  return pad ? { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 } : b;
+}
+
 export function unionBox(boxes: Box[]): Box | null {
   if (!boxes.length) return null;
   // A loop, not Math.min(...list): spreading 150k+ boxes overflows the call stack.

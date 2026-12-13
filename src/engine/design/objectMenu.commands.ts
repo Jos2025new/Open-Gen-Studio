@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { docCommand, docOf, hasTarget } from './commandKit';
-import { copyObjects, copyStyle, pasteObjects, pasteStyle, hasCopiedStyle, hasObjectClipboard } from './objectClipboard';
+import { copyObjects, copyStyle, duplicateObjects, pasteObjects, pasteStyle, hasCopiedStyle, hasObjectClipboard } from './objectClipboard';
 import { objectPicks } from './objectSelection';
 import { replaceWithAsset, savePicksAsAsset } from './objectMenuActions';
 
@@ -29,13 +29,26 @@ export const commands = [
   docCommand({
     id: 'designer.object.paste',
     title: 'Paste object',
-    description: 'Pastes the copied shapes into the active vector layer, offset. Returns {shapes} (the new ids).',
-    args: none,
+    description: 'Pastes the copied shapes into the active vector layer: offset 12 px per paste, or at the same place with inPlace. Returns {shapes} (the new ids).',
+    args: z.object({ inPlace: z.boolean().optional() }).strict(),
     effect: 'write',
     available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : hasObjectClipboard() ? true : 'Copy an object first.'; },
-    run: (on) => {
-      const shapes = pasteObjects(on.session, on.doc);
+    run: (on, args) => {
+      const shapes = pasteObjects(on.session, on.doc, { inPlace: args.inPlace });
       if (!shapes) throw new Error('Nothing copied to paste.');
+      return { shapes };
+    },
+  }),
+  docCommand({
+    id: 'designer.object.duplicate',
+    title: 'Duplicate object',
+    description: 'Duplicates the picked shapes in their layers, 12 px off or repeating the last duplicate move. Returns {shapes} (the new ids, now picked).',
+    args: none,
+    effect: 'write',
+    available: picked,
+    run: (on) => {
+      const shapes = duplicateObjects(on.session, on.doc);
+      if (!shapes) throw new Error('No unlocked vector shape is picked.');
       return { shapes };
     },
   }),
@@ -55,12 +68,12 @@ export const commands = [
   docCommand({
     id: 'designer.object.paste_style',
     title: 'Paste properties',
-    description: 'Gives every picked shape the copied look, in one undo step. Returns {changed}.',
-    args: none,
+    description: 'Gives every picked shape the copied look (all, or only its fill, stroke or effects), in one undo step. Returns {changed}.',
+    args: z.object({ part: z.enum(['all', 'fill', 'stroke', 'effects']).optional() }).strict(),
     effect: 'write',
     available: (ctx) => { const t = picked(ctx); return t !== true ? t : hasCopiedStyle() ? true : 'Copy properties first.'; },
-    run: (on) => {
-      const changed = pasteStyle(on.session, on.doc);
+    run: (on, args) => {
+      const changed = pasteStyle(on.session, on.doc, args.part);
       if (!changed) throw new Error('No unlocked vector shape is picked.');
       return { changed };
     },
