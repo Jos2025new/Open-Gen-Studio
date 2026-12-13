@@ -345,9 +345,8 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="${width}" height="${height}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">`,
     ...(title ? [`<title>${xmlEscape(doc.name)}</title>`] : []),
     ...(multiPage ? [pagesNamedViewSvg(doc, xmlEscape)] : []),
-    // Content outside the page is cut, as in the editor.
-    // Multi-page: each page cuts what is off it, as the pages export does (pagesExport.ts exportSinglePage).
-    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}<clipPath id="page">${multiPage ? pagesOf(doc).map((pg) => `<rect x="${pg.x}" y="${pg.y}" width="${pg.width}" height="${pg.height}"/>`).join('') : `<rect width="${doc.width}" height="${doc.height}"/>`}</clipPath>${defs.join('')}</defs>`,
+    // One page: content outside it is cut, as in the editor. Multi-page saves no page clip (nothing would use it).
+    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}${multiPage ? '' : `<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>`}${defs.join('')}</defs>`,
     // A multi-page document saves everything, off-page objects included, as Inkscape does; one page alone is clipped.
     multiPage ? `<g>${body.join('')}</g>` : `<g clip-path="url(#page)">${body.join('')}</g>`,
     '</svg>',

@@ -71,7 +71,8 @@ describe('multi-page SVG export', () => {
     const svg = await docToSvg(d, deps);
     const filter = svg.match(/<filter [^>]*>/)![0];
     expect(filter).toContain('width="500"');
-    expect(svg).toMatch(/<clipPath id="page"><rect x="0" y="0" width="200" height="100"\/><rect x="300" y="0" width="200" height="100"\/><\/clipPath>/);
+    // R4: no dead page clip in a multi-page file.
+    expect(svg).not.toContain('<clipPath id="page">');
     expect(svg).not.toContain('<g clip-path="url(#page)">');
   });
 
