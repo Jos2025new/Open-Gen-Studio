@@ -96,7 +96,7 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
           onColorValueChange={(value, hex) => setColor(hex, value)} alpha={Math.round((opacity ?? 1) * 100)} onAlphaChange={setOpacity}
           workingProfile={doc.color?.workingProfile ?? 'builtin:srgb'} />
       </>}
-      <PalettePanel sessionId={sessionId} doc={doc} onPick={(hex) => { if (target === 'brush' || picked) setColor(hex); }} />
+      <PalettePanel sessionId={sessionId} doc={doc} current={color} onPick={(hex) => { if (target === 'brush' || picked) setColor(hex); }} />
     </div>
   );
 }

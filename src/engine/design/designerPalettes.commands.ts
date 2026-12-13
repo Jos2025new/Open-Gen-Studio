@@ -4,13 +4,14 @@ import type { Availability, CommandContext } from '../commands/types';
 import { useStore } from '../../store/store';
 import { docCommand, docOf, hasTarget } from './commandKit';
 import {
-  activeId, allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, removePalette, savePalette, setActivePalette,
+  allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, removePalette, savePalette,
 } from './palettes';
+import { objectPicks } from './objectSelection';
 import { applyPaletteToAsset, extractFromAsset } from './palettesAsset';
 
 /*
- * The Designer's colour palettes as commands (ADR 0030 parity): list, choose the active one, save, remove, extract colours from a
- * document, a layer or a Library image, and apply a palette to a document, some layers, or a COPY of a Library image. Same engine
+ * The Designer's colour palettes as commands (ADR 0030 parity): list, save, remove, extract colours from a
+ * document, a layer or a Library image, and apply a palette to a document, a layer, the picked objects, or a COPY of a Library image. Same engine
  * functions as the Colour popover and the Document menu (palettes.ts, palettesAsset.ts). Auto-discovered by commands/index.ts.
  */
 
@@ -42,34 +43,18 @@ export const commands = [
   defineCommand({
     id: 'designer.palette.list',
     title: 'List palettes',
-    description: 'Lists the built-in and saved colour palettes (saved ones are Library entries). Returns {palettes: [{id, name, colors, builtin}], active} where active is the palette id the colour popover shows, or "none".',
+    description: 'Lists the built-in and saved colour palettes (saved ones are Library entries); the colour popover shows all of them. Returns {palettes: [{id, name, colors, builtin}]}.',
     args: none,
     effect: 'read',
     needs: [],
-    // check-commands: reads-active names the palette saved as active in the UI settings (it is a result, not a target).
     run: () => ({
       palettes: allPalettes().map((p) => ({ id: p.id, name: p.name, colors: p.colors, builtin: BUILTIN_PALETTES.some((b) => b.id === p.id) })),
-      active: activeId(useStore.getState().ui.palettes?.active),
     }),
-  }),
-  defineCommand({
-    id: 'designer.palette.set_active',
-    title: 'Choose active palette',
-    description: 'Makes a palette the one shown in the colour popover; "none" shows no palette. Returns {active}.',
-    args: z.object({ palette_id: paletteId }).strict(),
-    effect: 'write',
-    needs: [],
-    available: (_ctx, args) => (!args?.palette_id || args.palette_id === 'none' || allPalettes().some((p) => p.id === args.palette_id) ? true : `No palette "${args.palette_id}".`),
-    run: (_ctx, args) => {
-      if (args.palette_id !== 'none' && !allPalettes().some((p) => p.id === args.palette_id)) throw new Error(`No palette "${args.palette_id}".`);
-      setActivePalette(args.palette_id);
-      return { active: args.palette_id };
-    },
   }),
   defineCommand({
     id: 'designer.palette.save',
     title: 'Save palette',
-    description: 'Saves a named palette of hex colours (up to 32) to the Library and makes it the active one. Returns {id}.',
+    description: 'Saves a named palette of hex colours (up to 32) to the Library. Returns {id}.',
     args: z.object({ name: z.string().trim().min(1).max(60), colors }).strict(),
     effect: 'write',
     needs: [],
@@ -124,13 +109,16 @@ export const commands = [
   docCommand({
     id: 'designer.palette.apply',
     title: 'Apply palette',
-    description: 'Recolours the document (or only the given `layers`) to the nearest colours of a palette: every vector, text and stroke colour and raster layer. Name the palette with palette_id or give colors. One undo step. Returns {changed}.',
-    args: z.object({ ...applySchema, layers: z.array(layerRef).min(1).max(200).optional() }).strict(),
+    description: 'Recolours to the nearest colours of a palette: target "document" (default: every vector, text and stroke colour and raster layer, or only the given `layers`), "layer" (the active layer) or "selection" (the picked shapes, strokes and texts; no pixels). Name the palette with palette_id or give colors. One undo step. Returns {changed}.',
+    args: z.object({ ...applySchema, target: z.enum(['document', 'layer', 'selection']).optional(), layers: z.array(layerRef).min(1).max(200).optional() }).strict(),
     effect: 'write',
     available: (ctx, args) => { const t = hasTarget(ctx, args); return t !== true ? t : paletteGiven(args); },
     run: (on, args) => {
-      docOf(on);
-      const changed = applyPaletteToDocument(on.session, on.doc, colorsOf(args), args.layers);
+      const doc = docOf(on);
+      const layers = args.target === 'layer' ? [doc.activeLayerId ?? ''] : args.layers;
+      const picks = args.target === 'selection' ? objectPicks(on.doc) : undefined;
+      if (picks && !picks.length) throw new Error('Nothing is selected: pick shapes with the Edit tool first.');
+      const changed = applyPaletteToDocument(on.session, on.doc, colorsOf(args), layers, picks);
       if (!changed) throw new Error('Nothing changed: the document already uses only those colours.');
       return { changed };
     },

@@ -3,7 +3,7 @@ import { PAGE_UNITS, type PageUnit } from '../engine/storeBindings';
 import { DEFAULT_GRID, type SnapGridByMode } from '../engine/design/snap';
 
 /** Canvas size card: the unit the page is shown in and the DPI used for mm/in. */
-export interface PageUiPrefs { pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }
+export interface PageUiPrefs { /** Color popover sections left open (palette ids, 'document', 'brand'). */ colorSections?: unknown; pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }
 
 /** Generations tiles: the slider's range and default (two columns in a typical panel). */
 export const TILE_MIN = 110;
@@ -27,7 +27,11 @@ export function sanitizeUi<T extends PageUiPrefs>(ui: T): T {
   // The grid snap switch is a boolean or absent; a spacing outside 1..2000 is dropped (the card then uses the default).
   const snapGrid = sanitizeSnapGrid(ui.snapGrid);
   const gridSize = typeof ui.gridSize === 'number' && Number.isFinite(ui.gridSize) ? Math.min(2000, Math.max(1, Math.round(ui.gridSize))) : undefined;
-  return { ...ui, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, snapGrid, gridSize, tileSize: sanitizeTileSize(ui.tileSize) };
+  // The old «active palette» (ui.palettes) is gone: dropped if a saved copy still carries it.
+  const { palettes: _gone, ...rest } = ui as T & { palettes?: unknown };
+  void _gone;
+  const colorSections = Array.isArray(ui.colorSections) ? ui.colorSections.filter((x): x is string => typeof x === 'string') : undefined;
+  return { ...rest, colorSections, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, snapGrid, gridSize, tileSize: sanitizeTileSize(ui.tileSize) } as T;
 }
 
 /** A saved switch per mode: a record of booleans (anything else in it is dropped); the old single boolean means Design only. */
@@ -66,7 +70,7 @@ export type PersistedUi = Pick<
   | 'text'
   | 'tool'
   | 'swatches'
-  | 'palettes'
+  | 'colorSections'
   | 'gradient'
   | 'rulers'
   | 'showGuides'
@@ -106,7 +110,7 @@ export function pickUi(ui: UiState): PersistedUi {
     text: ui.text,
     tool: ui.tool,
     swatches: ui.swatches,
-    palettes: ui.palettes,
+    colorSections: ui.colorSections,
     gradient: ui.gradient,
     rulers: ui.rulers,
     showGuides: ui.showGuides,

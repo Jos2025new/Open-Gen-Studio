@@ -11,7 +11,7 @@ import { rememberColor, removeSwatch, saveSwatch } from '../../engine/design/swa
 import { alphaFromOpacity, colorHsl, hexShown, opacityFromAlpha, parseHexAlpha } from '../../lib/color';
 import { ColorPlane } from './ColorPlane';
 import { ColorChannels } from './ColorChannels';
-import { PaletteSwatches } from './PalettePanel';
+import { ColorSections } from './ColorSections';
 
 /**
  * A number as one field (the app's only slider): the whole field is the track, filled up to the value, with the
@@ -110,10 +110,9 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
           <input className="swatch-hex" value={hex} aria-label="Hex" spellCheck={false} onChange={(e) => { setHex(e.target.value); const raw = e.target.value.trim(), p = parseHexAlpha(raw); if (p) { if (binds && alpha && raw.replace(/^#/, '').length === 8) onChange(raw.startsWith('#') ? raw : `#${raw}`); else { onChange(p.color); if (alpha && raw.replace(/^#/, '').length === 8) alpha.onChange(opacityFromAlpha(p.alpha)); } } }} />
           <button type="button" className="sb-link" onClick={() => saveSwatch(value)} disabled={sw.saved.includes(value.toLowerCase())}>Save</button>
         </div>
-        {tokens.length + plain.length > 0 && <><span className="field-label">{kit?.name ?? tokens[0]?.kit}</span><div className="swatch-grid">{tokens.map(tokenChip)}{plain.map((c) => chip(c, false))}</div></>}
+        <ColorSections onPick={(c) => choose(c)} brandName={kit?.name ?? tokens[0]?.kit} brand={tokens.length + plain.length > 0 ? <div className="swatch-grid">{tokens.map(tokenChip)}{plain.map((c) => chip(c, false))}</div> : undefined} />
         {sw.recent.length > 0 && <><span className="field-label">Recent</span><div className="swatch-grid">{sw.recent.map((c) => chip(c, false))}</div></>}
         {sw.saved.length > 0 && <><span className="field-label">Saved</span><div className="swatch-grid">{sw.saved.map((c) => chip(c, true))}</div></>}
-        <PaletteSwatches onPick={(c) => choose(c)} />
       </div>
     </Popover>
   </>;

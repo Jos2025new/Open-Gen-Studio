@@ -1,13 +1,14 @@
 import { ctx2d } from '../../lib/media';
 import { colorRgb, rgbHex } from '../../lib/color';
-import { setUi, useStore } from '../../store/store';
+import { useStore } from '../../store/store';
 import type { DesignDoc, Layer, RasterLayer, Subject } from '../types';
-import { createItem, deleteItem } from '../libraryVersions';
+import { createItem, deleteItem, saveItem } from '../libraryVersions';
 import type { GradientPaint } from '../shapeSpec';
 import { getDoc, mutateDoc } from './actions';
 import { cloneCanvas, getBuffer, setBuffer } from './raster';
+import type { ObjectPick } from './objectSelection';
 
-/* Palettes: built-in sets and the user's (Library entries), the active one (ui.palettes.active), a median-cut
+/* Palettes: built-in sets and the user's (Library entries), the document's own colors, a median-cut
    extractor, and "apply palette" = nearest-color remap of vectors/text/strokes and, pixel by pixel, of raster layers. */
 
 export interface Palette { id: string; name: string; colors: string[] }
@@ -104,11 +105,13 @@ export function remapPixels(data: Uint8ClampedArray, palette: readonly string[])
 const mapGradient = (g: GradientPaint | undefined, fn: (c: string) => string): GradientPaint | undefined =>
   g ? { ...g, stops: g.stops.map((s) => { const c = fn(s.color); return c === s.color ? s : { ...s, color: c, colorToken: undefined, colorValue: undefined }; }) } : g;
 
-/** Rewrites each hex color of a vector, text or stroke layer through `fn`; other layers come back as they are. */
-function mapLayerColors(l: Layer, fn: (c: string) => string): Layer {
+/** Rewrites each hex color of a vector, text or stroke layer through `fn`; other layers come back as they are.
+    `ids` limits a vector layer to those shapes and strokes (the picked objects). */
+function mapLayerColors(l: Layer, fn: (c: string) => string, ids?: ReadonlySet<string>): Layer {
   if (l.type === 'text') { const c = fn(l.color); return c === l.color ? l : { ...l, color: c }; }
   if (l.type !== 'vector') return l;
   const shapes = l.shapes.map((s) => {
+    if (ids && !ids.has(s.id ?? '')) return s;
     const fill = s.fill ? fn(s.fill) : s.fill, stroke = s.stroke ? fn(s.stroke) : s.stroke;
     const fg = mapGradient(s.fillGradient, fn), sg = mapGradient(s.strokeGradient, fn);
     if (fill === s.fill && stroke === s.stroke && fg === s.fillGradient && sg === s.strokeGradient) return s;
@@ -117,7 +120,7 @@ function mapLayerColors(l: Layer, fn: (c: string) => string): Layer {
       ...(fill !== s.fill ? { fillToken: undefined, fillColor: undefined } : {}), ...(stroke !== s.stroke ? { strokeToken: undefined, strokeColor: undefined } : {}),
     };
   });
-  const strokes = l.strokes?.map((s) => { const c = fn(s.color); return c === s.color ? s : { ...s, color: c, colorToken: undefined }; });
+  const strokes = l.strokes?.map((s) => { if (ids && !ids.has(s.id)) return s; const c = fn(s.color); return c === s.color ? s : { ...s, color: c, colorToken: undefined }; });
   if (shapes.every((s, i) => s === l.shapes[i]) && (!strokes || strokes.every((s, i) => s === l.strokes![i]))) return l;
   return { ...l, shapes, ...(strokes ? { strokes } : {}) };
 }
@@ -127,6 +130,11 @@ function vectorColorsOf(doc: DesignDoc): Map<string, number> {
   const seen = new Map<string, number>();
   for (const l of doc.layers) mapLayerColors(l, (c) => { const rgb = parseHex(c); if (rgb) { const h = toHex(rgb); seen.set(h, (seen.get(h) ?? 0) + 1); } return c; });
   return seen;
+}
+
+/** The colors the document uses (vectors, strokes, texts), each once, the most used first: the «Document colors» swatches. */
+export function documentColors(doc: DesignDoc | undefined): string[] {
+  return doc ? [...vectorColorsOf(doc)].sort((a, b) => b[1] - a[1]).map(([h]) => h) : [];
 }
 
 const rasterLayersOf = (doc: DesignDoc): RasterLayer[] => doc.layers.filter((l): l is RasterLayer => l.type === 'raster');
@@ -149,14 +157,17 @@ export function extractFromLayer(sessionId: string, docId: string, layerId: stri
   return px ? extractPalette(px, count) : [];
 }
 
-/** Apply the palette to the whole document: every vector/text/stroke color and every raster layer. One undo step. */
-export function applyPaletteToDocument(sessionId: string, docId: string, palette: readonly string[], layerIds?: readonly string[]): number {
+/** Apply the palette to the whole document: every vector/text/stroke color and every raster layer. One undo step.
+    `layerIds` limits it to those layers; `picks` (the picked objects) to those shapes, strokes and text layers (no pixels). */
+export function applyPaletteToDocument(sessionId: string, docId: string, palette: readonly string[], layerIds?: readonly string[], picks?: readonly ObjectPick[]): number {
   const doc = getDoc(sessionId, docId);
   if (!doc || !palette.length) return 0;
-  const only = layerIds ? new Set(layerIds) : null, remapped: Array<[string, HTMLCanvasElement]> = [];
+  const picked = picks ? new Map(picks.map((p) => [p.layerId, new Set(p.ids)])) : null;
+  if (picked && !picked.size) return 0;
+  const only = picked ? new Set(picked.keys()) : layerIds ? new Set(layerIds) : null, remapped: Array<[string, HTMLCanvasElement]> = [];
   let changed = 0;
   for (const l of rasterLayersOf(doc)) {
-    if ((only && !only.has(l.id)) || l.locked || !l.visible) continue;
+    if (picked || (only && !only.has(l.id)) || l.locked || !l.visible) continue;
     const b = getBuffer(l.id);
     if (!b || !b.width || !b.height) continue;
     const img = ctx2d(b).getImageData(0, 0, b.width, b.height), n = remapPixels(img.data, palette);
@@ -170,7 +181,7 @@ export function applyPaletteToDocument(sessionId: string, docId: string, palette
   const rasterIds = new Set(remapped.map(([id]) => id));
   const layers = doc.layers.map((l) => {
     if ((only && !only.has(l.id)) || l.locked || !l.visible) return l;
-    const next = mapLayerColors(l, mapColor);
+    const next = mapLayerColors(l, mapColor, picked?.get(l.id));
     if (next !== l) changed++;
     return rasterIds.has(l.id) && next.type === 'raster' ? { ...next, rev: next.rev + 1, paintBaseId: undefined, paintStrokes: undefined, pageFill: undefined } : next;
   });
@@ -180,33 +191,51 @@ export function applyPaletteToDocument(sessionId: string, docId: string, palette
   return changed;
 }
 
-/* ---- the user's palettes (Library entries) and the active one ---- */
+/* ---- the user's palettes (Library entries) ---- */
 
 /** A saved palette is a Library design-system entry flagged `palette` whose tokens are only colors (c1, c2, …): the Library
-    and Kit pages show its swatches already, and the delete/save path is the Library's. Only the active id lives in the UI settings. */
+    and Kit pages show its swatches already, and the delete/save path is the Library's. The color popover lists every palette. */
 export const userPalettes = (library: readonly Subject[] = useStore.getState().library): Palette[] =>
   library.filter((s) => s.palette && s.versionId).map((s) => ({
     id: s.id, name: s.name,
     colors: Object.values(s.tokens ?? {}).flatMap((t) => (t.type === 'color' && typeof t.value === 'string' && parseHex(t.value) ? [toHex(parseHex(t.value)!)] : [])),
   }));
 export const allPalettes = (library?: readonly Subject[]): Palette[] => [...BUILTIN_PALETTES, ...userPalettes(library)];
-/** The active palette id: Basic until the user picks another one or «None» ('none'), so swatches show from the start. */
-export const activeId = (active?: string): string => active ?? BUILTIN_PALETTES[0].id;
-export const activePalette = (): Palette | undefined => allPalettes().find((p) => p.id === activeId(useStore.getState().ui.palettes?.active));
+export const findPalette = (id: string | undefined, library?: readonly Subject[]): Palette | undefined => (id ? allPalettes(library).find((p) => p.id === id) : undefined);
 
-/** Save a palette to the Library (design-system entry, colors as tokens) and make it the active one. */
+const cleanColors = (colors: readonly string[]): string[] => colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
+const colorTokens = (list: readonly string[]) => Object.fromEntries(list.map((c, i) => [`c${i + 1}`, { type: 'color' as const, value: c }]));
+
+/** Save a palette to the Library (design-system entry, colors as tokens). Nothing else changes. */
 export async function savePalette(name: string, colors: readonly string[]): Promise<Palette | null> {
-  const n = name.trim(), list = colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
+  const n = name.trim(), list = cleanColors(colors);
   if (!n || !list.length) return null;
-  const tokens = Object.fromEntries(list.map((c, i) => [`c${i + 1}`, { type: 'color' as const, value: c }]));
-  const { subject } = await createItem({ name: n, kind: 'design-system', space: 'designer', by: 'user', tokens, draft: false, open: false, palette: true });
-  setActivePalette(subject.id);
+  const { subject } = await createItem({ name: n, kind: 'design-system', space: 'designer', by: 'user', tokens: colorTokens(list), draft: false, open: false, palette: true });
   return { id: subject.id, name: n, colors: list };
+}
+/** Overwrite a saved palette: its name and its colors (tokens c1..cn, the old ones replaced), a new Library version. */
+export async function updatePalette(id: string, name: string, colors: readonly string[]): Promise<Palette | null> {
+  const n = name.trim(), list = cleanColors(colors);
+  if (!n || !list.length || !userPalettes().some((p) => p.id === id)) return null;
+  await saveItem({ subjectId: id, mode: 'overwrite', space: 'designer', by: 'user', name: n, tokens: colorTokens(list) });
+  return { id, name: n, colors: list };
 }
 /** Remove a saved palette from the Library (callers confirm first). */
 export async function removePalette(id: string): Promise<void> {
   if (!userPalettes().some((p) => p.id === id)) return;
   await deleteItem(id);
-  if (useStore.getState().ui.palettes?.active === id) setActivePalette(undefined);
 }
-export function setActivePalette(id: string | undefined): void { setUi({ palettes: { active: id } }); }
+
+/** The list with the item at `from` moved to `to` (drag to reorder a palette's colors); out-of-range indexes change nothing. */
+export function moveColor<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list.slice();
+  const out = list.slice(), [x] = out.splice(from, 1);
+  out.splice(to, 0, x);
+  return out;
+}
+
+/** A palette as a GIMP/Inkscape/Krita .gpl file (Export in the palette's menu). */
+export function paletteToGpl(p: Palette): string {
+  const rows = p.colors.map((c) => { const [r, g, b] = parseHex(c) ?? [0, 0, 0]; return `${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}\t${c}`; });
+  return ['GIMP Palette', `Name: ${p.name.replace(/[\r\n]+/g, ' ')}`, 'Columns: 8', '#', ...rows, ''].join('\n');
+}
