@@ -348,7 +348,8 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     // Content outside the page is cut, as in the editor.
     // Multi-page: each page cuts what is off it, as the pages export does (pagesExport.ts exportSinglePage).
     `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}<clipPath id="page">${multiPage ? pagesOf(doc).map((pg) => `<rect x="${pg.x}" y="${pg.y}" width="${pg.width}" height="${pg.height}"/>`).join('') : `<rect width="${doc.width}" height="${doc.height}"/>`}</clipPath>${defs.join('')}</defs>`,
-    `<g clip-path="url(#page)">${body.join('')}</g>`,
+    // A multi-page document saves everything, off-page objects included, as Inkscape does; one page alone is clipped.
+    multiPage ? `<g>${body.join('')}</g>` : `<g clip-path="url(#page)">${body.join('')}</g>`,
     '</svg>',
   ].join('\n');
 }

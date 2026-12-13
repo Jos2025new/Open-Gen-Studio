@@ -54,7 +54,7 @@ describe('SVG pages import: same viewBox→page matrix as the layers', () => {
 });
 
 describe('multi-page SVG export', () => {
-  it('the FX filter region covers every page and each page clips its content', async () => {
+  it('the FX filter region covers every page and off-page objects are kept, as Inkscape saves them', async () => {
     let d = createDoc('FX', 200, 100, null);
     d = addPage(d, { x: 300, y: 0 }).doc;
     d.layers = [newVectorLayer('V', [{ type: 'rect', x: 310, y: 10, w: 20, h: 20, fill: '#f00', stroke: null, strokeWidth: 0, radius: 0 }]), newFxLayer('filter', { scope: 'below', ops: [newFxOp('blur', { radius: 3 })] })];
@@ -62,6 +62,15 @@ describe('multi-page SVG export', () => {
     const filter = svg.match(/<filter [^>]*>/)![0];
     expect(filter).toContain('width="500"');
     expect(svg).toMatch(/<clipPath id="page"><rect x="0" y="0" width="200" height="100"\/><rect x="300" y="0" width="200" height="100"\/><\/clipPath>/);
-    expect(svg).toContain('<g clip-path="url(#page)">');
+    expect(svg).not.toContain('<g clip-path="url(#page)">');
+  });
+
+  it('an object off every page survives the multi-page SVG (no silent loss)', async () => {
+    let d = createDoc('Off', 200, 100, null);
+    d = addPage(d, { x: 300, y: 0 }).doc;
+    d.layers = [newVectorLayer('V', [{ type: 'rect', x: 900, y: 500, w: 20, h: 20, fill: '#0f0', stroke: null, strokeWidth: 0, radius: 0 }])];
+    const svg = await docToSvg(d, deps);
+    expect(svg).toContain('#0f0');
+    expect(svg).not.toContain('<g clip-path="url(#page)">');
   });
 });

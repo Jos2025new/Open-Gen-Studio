@@ -9,6 +9,7 @@ import { createLiveBoolean, expandLiveBoolean, releaseLiveBoolean, setLiveBoolea
 import { clearPlaceholder, markPlaceholder } from '../../engine/design/placeholders';
 import { clearLayerFadeMask, FADE_MASK_PRESETS, setLayerFadeMask } from '../../engine/design/gradientMask';
 import { guidesFromBox } from '../../engine/design/layoutGrid';
+import { GUIDES_LOCKED, guidesLocked } from '../../engine/design/guides';
 import { mutateDoc } from '../../engine/design/docActions';
 import { shapeBox, unionBox } from '../../engine/design/doc';
 import { applyClipMask, clipRefusal } from '../../engine/design/clipMask';
@@ -217,7 +218,8 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
         label="Guides from selection"
         onClick={() => run(() => {
           const box = unionBox(shapes.map(shapeBox));
-          if (box) { mutateDoc(sessionId, doc.id, (d) => guidesFromBox(d, box)); toast('Guides added from selection.', 'success'); }
+          if (box && guidesLocked()) toast(GUIDES_LOCKED, 'error');
+          else if (box) { mutateDoc(sessionId, doc.id, (d) => guidesFromBox(d, box)); toast('Guides added from selection.', 'success'); }
         })}
       />
       {shapes.length === 1 && onlyPick(picks) && (

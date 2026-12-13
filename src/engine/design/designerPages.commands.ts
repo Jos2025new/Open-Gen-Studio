@@ -121,7 +121,7 @@ export const commands = [
     available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
-      movePageAction(on.session, on.doc, id, args.x, args.y, args.moveObjects ?? false);
+      movePageAction(on.session, on.doc, id, args.x, args.y, args.moveObjects ?? true);
       return findPage(docOf(on), id);
     },
   }),

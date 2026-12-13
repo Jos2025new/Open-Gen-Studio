@@ -20,7 +20,7 @@ export default [
       ['src/engine/design/pages.ts', 'export function pagesOf'],
       ['src/engine/design/pages.ts', 'export function withPages'],
       ['src/engine/design/pageOps.ts', 'withPages(doc'],
-      ['src/components/designer/stageCanvas.ts', 'page1'],
+      ['src/components/designer/stagePages.ts', 'page1'],
       ['src/engine/design/pagesExport.ts', 'page1: undefined'],
     ],
     tests: ['tests/designer-pages.test.ts', 'tests/doc-pages.test.ts', 'tests/designer-pages-export-svg.test.ts'],
