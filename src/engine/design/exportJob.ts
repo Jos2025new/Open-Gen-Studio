@@ -185,7 +185,9 @@ function rasterLayout(doc: DesignDoc, settings: ExportSettings, target: ExportTa
   const renderDoc = background === geometry.doc.background ? geometry.doc : { ...geometry.doc, background };
   const selection = settings.area === 'selection' ? target.selection : undefined;
   const options: RasterExport = {
-    ...geometry, signal, mask: selection?.mask ?? ('mask' in geometry ? geometry.mask : undefined), maskBox: selection?.mask ? undefined : ('maskBox' in geometry ? geometry.maskBox : undefined),
+    ...geometry, signal, mask: selection?.mask ?? ('mask' in geometry ? geometry.mask : undefined),
+    // A selection mask lives at its own world origin (`at`, the multi-page selection frame), not at the page's (0,0).
+    maskBox: selection?.mask ? { ...(selection.at ?? { x: 0, y: 0 }), w: selection.mask.width, h: selection.mask.height } : ('maskBox' in geometry ? geometry.maskBox : undefined),
     clip: selection && !selection.mask ? (ctx) => {
       selectionPath(ctx, doc, selection);
       ctx.clip('evenodd');

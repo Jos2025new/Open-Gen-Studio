@@ -52,6 +52,8 @@ import { applyGradient, GRADIENT_DEFAULT } from '../src/engine/design/gradient';
 import { applyDrawingChoice } from '../src/engine/design/drawingChoice';
 import { fillSelection, getSelection, maskAt, selectAll, selectionBox, setSelection, wandSelection } from '../src/engine/design/pixelSelection';
 import { pointInSelection } from '../src/engine/design/selectionMove';
+import { exportPreview } from '../src/engine/design/exportJob';
+import { DEFAULT_EXPORT } from '../src/engine/design/exportSettings';
 import { setBuffer } from '../src/engine/design/raster';
 import type { DesignDoc, RasterLayer } from '../src/engine/types';
 
@@ -131,5 +133,15 @@ describe('pixel selection on page 2 (A3)', () => {
     expect(s.box).toEqual({ x: 500, y: 100, w: 300, h: 200 });
     expect(pointInSelection(doc, s, 600, 150)).toBe(true);
     expect(pointInSelection(doc, s, 100, 100)).toBe(false);
+  });
+
+  it('exporting a magic-wand selection on page 2 keeps its pixels where they are (R4 fix 1)', () => {
+    const doc = setup();
+    const s = wandSelection(doc, 600, 150, {}) as Exclude<ReturnType<typeof wandSelection>, string | null>;
+    draws.length = 0;
+    exportPreview(doc, { ...DEFAULT_EXPORT, area: 'selection', size: 1 }, { selection: s });
+    const mask = draws.find((d) => d.args[0] === s.mask);
+    // The mask is placed at its own world origin (page 2), not stretched over page 1 at (0,0).
+    expect(mask?.args.slice(1)).toEqual([500, 100, s.mask!.width, s.mask!.height]);
   });
 });
