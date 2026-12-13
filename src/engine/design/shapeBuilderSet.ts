@@ -14,6 +14,14 @@ const editable = (l: DesignDoc['layers'][number]) => l.type === 'vector' && l.vi
 
 /** Why a picked clipping mask was not cut or combined (the knife, the Shape Builder and the booleans leave masks alone). */
 export const MASKS_LEFT_OUT = 'Clipping masks are left out: use Release clipping to edit the mask itself.';
+/** Why shapes of different clipping groups are not combined (the result could clip only like one of them). */
+export const MIXED_CLIPS = "Shapes in different clipping groups can't be combined: release the clipping first.";
+/** MIXED_CLIPS when these shapes do not all share one clipBy (none counts as one) or, when clipped, one layer; else null. */
+export function clipGroupConflict(shapes: readonly VectorShape[], owner?: ReadonlyMap<string, string>): string | null {
+  const clips = new Set(shapes.map((s) => s.clipBy ?? ''));
+  if (clips.size > 1) return MIXED_CLIPS;
+  return [...clips][0] && owner && new Set(shapes.map((s) => owner.get(s.id))).size > 1 ? MIXED_CLIPS : null;
+}
 /** How many picked shapes are clipping masks (they are never targets). */
 export function pickedMasks(doc: DesignDoc, picks: readonly ObjectPick[]): number {
   let n = 0;

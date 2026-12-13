@@ -4,7 +4,7 @@ import { toast, useStore } from '../../store/store';
 import { getDoc } from './actions';
 import { mutateDoc } from './docActions';
 import { updateLayer } from './doc';
-import { builderSetOf, MASKS_LEFT_OUT } from './shapeBuilderSet';
+import { builderSetOf, clipGroupConflict, MASKS_LEFT_OUT } from './shapeBuilderSet';
 import { tidyClips } from './clipGeometry';
 import { objectPicks, onlyPick, setObjectPicks } from './objectSelection';
 import { faces as planarFaces, flatten, mergeFaces } from './pathBoolean';
@@ -46,6 +46,8 @@ export function applyBoolean(sessionId: string, docId: string, op: BoolOp): stri
   // Clipping masks are never combined (MASKS_LEFT_OUT): they stay as they are.
   const got = { ...all, shapes: all.shapes.filter((s) => !s.isClip) }, masks = all.shapes.length - got.shapes.length;
   if (masks && got.shapes.length < 2) { toast(MASKS_LEFT_OUT, 'info', 5000); return MASKS_LEFT_OUT; }
+  const mixed = clipGroupConflict(got.shapes);
+  if (mixed) { toast(mixed, 'info', 5000); return mixed; }
   const out = booleanShapes(op, got.shapes);
   if (typeof out === 'string') { toast(out, 'info', 5000); return out; }
   // Ignored shapes (open paths with no fill) stay where they were.
@@ -126,9 +128,10 @@ function replaceAcross(sessionId: string, docId: string, topLayer: string, owner
  * One builder gesture on the shapes `ids` (any vector layers): `touched` faces are merged into one new shape or deleted. The
  * merged shape is styled by `color` (top-most / bottom-most shape covering the face where the drag began, or the current fill).
  * Each original keeps its untouched faces (restyled like itself) and disappears when none are left; originals the gesture
- * did not reach stay exactly as they were. The result goes to the layer of the top-most shape, one undo step.
+ * did not reach stay exactly as they were. The result goes to the layer of the top-most shape, one undo step. Shapes of
+ * different clipping groups are refused (`report.why`).
  */
-export function applyBuilder(sessionId: string, docId: string, ids: string[], touched: number[], mode: 'merge' | 'delete', start = -1, color: BuilderColor = 'top'): boolean {
+export function applyBuilder(sessionId: string, docId: string, ids: string[], touched: number[], mode: 'merge' | 'delete', start = -1, color: BuilderColor = 'top', report?: { why?: string }): boolean {
   const doc = getDoc(sessionId, docId), set = doc && builderSetOf(doc, ids);
   if (!set || !touched.length) return false;
   const model = builderModel(set.shapes);
@@ -142,6 +145,9 @@ export function applyBuilder(sessionId: string, docId: string, ids: string[], to
   }
   const kept = (i: number) => model.faces!.filter((f, k) => f.sources.includes(i) && !hit.has(k));
   const reached = (i: number) => model.faces!.some((f, k) => f.sources.includes(i) && hit.has(k));
+  // The shapes the gesture reaches must share one clipping group (MIXED_CLIPS): else nothing changes and the reason comes back.
+  const mixed = clipGroupConflict(model.shapes.filter((_, i) => reached(i)), set.owner);
+  if (mixed) { if (report) report.why = mixed; return false; }
   const results: VectorShape[] = [];
   model.shapes.forEach((s, i) => {
     if (!reached(i)) { results.push(s); return; }

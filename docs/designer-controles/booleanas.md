@@ -36,7 +36,7 @@ Los atajos de booleanas son Ctrl+Alt+letra (`designerKeys.ts:47`). Los tips de c
 - **Sin resultado**, la app no cambia nada y muestra el motivo: «These shapes do not overlap.» (Intersect sin solape), «Nothing is left of the result.», «Nothing to divide.» o «These shapes are too complex to divide.».
 - **Lugar en la pila:** el resultado ocupa el sitio de la forma más alta de las elegidas; el resto de la capa no cambia. Queda elegido.
 - **Un paso de deshacer** por operación.
-- **Recortes (2026-12-13):** todas las piezas de una forma recortada conservan su `clipBy` (`restyle`); una máscara (`isClip`) nunca entra en la operación (Booleanas, Shape Builder y Cuchillo): si se eligió, se omite y un toast da el motivo (`MASKS_LEFT_OUT`, `shapeBuilderSet.ts`); los comandos lo devuelven como error o `skipped`. Tras reemplazar, `tidyClips` deja como forma normal la máscara que ya no recorta nada.
+- **Recortes (2026-12-13):** todas las piezas de una forma recortada conservan su `clipBy` (`restyle`); una máscara (`isClip`) nunca entra en la operación (Booleanas, Shape Builder y Cuchillo): si se eligió, se omite y un toast da el motivo (`MASKS_LEFT_OUT`, `shapeBuilderSet.ts`); los comandos lo devuelven como error o `skipped`. Formas de grupos de recorte distintos (otro `clipBy`, o recortada y sin recortar) no se combinan: no cambia nada y se da el motivo (`MIXED_CLIPS`). Tras reemplazar, `tidyClips` deja como forma normal la máscara que ya no recorta nada.
 
 ## Reconstrucción exacta de curvas (`exactRebuild.ts`)
 

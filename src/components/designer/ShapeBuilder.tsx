@@ -54,7 +54,11 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
       const far = Math.hypot(g.last[0] - g.start[0], g.last[1] - g.start[1]) * view.zoom > 4;
       if (far) marqueeBuilderPick(doc, [g.start[0], g.start[1]], [g.last[0], g.last[1]], e.shiftKey);
       else if (!toggleBuilderPick(doc, g.start[0], g.start[1], set)) setObjectPicks(doc.id, null);
-    } else if (g && g.touched.length && applyBuilder(sessionId, doc.id, g.ids, g.touched, del !== e.altKey ? 'delete' : 'merge', g.startFace, color) && pickedMasks(doc, picks ?? [])) toast(MASKS_LEFT_OUT, 'info', 5000);
+    } else if (g && g.touched.length) {
+      const report: { why?: string } = {};
+      if (applyBuilder(sessionId, doc.id, g.ids, g.touched, del !== e.altKey ? 'delete' : 'merge', g.startFace, color, report)) { if (pickedMasks(doc, picks ?? [])) toast(MASKS_LEFT_OUT, 'info', 5000); }
+      else if (report.why) toast(report.why, 'info', 5000);
+    }
     redraw((n) => n + 1);
   };
 

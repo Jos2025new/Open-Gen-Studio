@@ -77,7 +77,8 @@ export const commands = [
       if (!model.faces) throw new Error('These shapes are too complex for the Shape Builder.');
       const touched = [...new Set(xy(args.points).map((p) => faceAt(model, p)).filter((i) => i >= 0))];
       if (!touched.length) throw new Error('None of the points is inside a region of the shapes.');
-      if (!applyBuilder(on.session, on.doc, set.ids, touched, args.mode, touched[0], args.color ?? 'top')) throw new Error('Nothing changed: merging a whole single shape, or nothing under the points.');
+      const report: { why?: string } = {};
+      if (!applyBuilder(on.session, on.doc, set.ids, touched, args.mode, touched[0], args.color ?? 'top', report)) throw new Error(report.why ?? 'Nothing changed: merging a whole single shape, or nothing under the points.');
       return { faces: touched.length, picked: objectPicks(on.doc).flatMap((p) => p.ids), ...(masks ? { skipped: MASKS_LEFT_OUT } : {}) };
     },
   }),

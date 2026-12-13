@@ -13,7 +13,7 @@ import { createDoc, newVectorLayer } from '../src/engine/design/doc';
 import { knifeCut } from '../src/engine/design/knifeCut';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { applyBoolean, applyBuilder, builderModel, faceAt } from '../src/engine/design/shapeBuilder';
-import { builderSetOf, MASKS_LEFT_OUT } from '../src/engine/design/shapeBuilderSet';
+import { builderSetOf, MASKS_LEFT_OUT, MIXED_CLIPS } from '../src/engine/design/shapeBuilderSet';
 import { useStore } from '../src/store/store';
 import type { VectorLayer, VectorShape } from '../src/engine/types';
 
@@ -51,8 +51,8 @@ describe('clipping survives cuts and combines', () => {
     expect(now()).toBe(before);
   });
 
-  it('boolean with a clipped shape: the result keeps the clip; a picked mask is left out with the reason', () => {
-    const { sid, doc, now, pick } = setup([mask(), rect('a', 0, 0, 100, 100, '#f00', { clipBy: 'm' }), rect('b', 50, 50, 100, 100, '#0f0')]);
+  it('boolean: shapes of one mask combine and stay clipped; a picked mask is left out with the reason', () => {
+    const { sid, doc, now, pick } = setup([mask(), rect('a', 0, 0, 100, 100, '#f00', { clipBy: 'm' }), rect('b', 50, 50, 100, 100, '#0f0', { clipBy: 'm' })]);
     pick(['m', 'a', 'b']);
     expect(applyBoolean(sid, doc.id, 'union')).toBeNull();
     const out = now();
@@ -67,17 +67,18 @@ describe('clipping survives cuts and combines', () => {
     expect(n2()).toBe(before);
   });
 
-  it('a mask whose clipped shapes disappear becomes a plain shape (no orphan)', () => {
-    const { sid, doc, now, pick } = setup([mask(), rect('b', 50, 50, 100, 100, '#0f0'), rect('a', 0, 0, 100, 100, '#f00', { clipBy: 'm' })]);
-    pick(['b', 'a']);
-    expect(applyBoolean(sid, doc.id, 'union')).toBeNull(); // the result takes b's look (bottom): a is consumed
-    const out = now();
-    expect(out.some((s) => s.clipBy)).toBe(false);
-    expect(out.find((s) => s.id === 'm')!.isClip).toBeUndefined();
+  it('boolean: clipped + unclipped, or two different masks, is refused and nothing changes', () => {
+    for (const bClip of [undefined, 'm2']) {
+      const { sid, doc, now, pick } = setup([mask(), rect('m2', 0, 0, 300, 300, '#000', { isClip: true }), rect('a', 0, 0, 100, 100, '#f00', { clipBy: 'm' }), rect('b', 50, 50, 100, 100, '#0f0', bClip ? { clipBy: bClip } : {})]);
+      const before = now();
+      pick(['a', 'b']);
+      expect(applyBoolean(sid, doc.id, 'union')).toBe(MIXED_CLIPS);
+      expect(now()).toBe(before);
+    }
   });
 
-  it('Shape Builder with a clipped shape: the merged piece and the remains stay clipped; the mask is never a target', () => {
-    const { sid, doc, now } = setup([mask(), rect('b', 0, 0, 100, 100, '#0f0'), rect('a', 50, 50, 100, 100, '#f00', { clipBy: 'm' })]);
+  it('Shape Builder: shapes of one mask merge and stay clipped; the mask is never a target', () => {
+    const { sid, doc, now } = setup([mask(), rect('b', 0, 0, 100, 100, '#0f0', { clipBy: 'm' }), rect('a', 50, 50, 100, 100, '#f00', { clipBy: 'm' })]);
     const set = builderSetOf(getDoc(sid, doc.id)!, ['m', 'a', 'b'])!;
     expect(set.ids).toEqual(['b', 'a']);
     const model = builderModel(set.shapes), f = faceAt(model, [75, 75]);
@@ -85,8 +86,29 @@ describe('clipping survives cuts and combines', () => {
     expect(applyBuilder(sid, doc.id, set.ids, [f], 'merge', f, 'top')).toBe(true);
     const out = now();
     expect(out.find((s) => s.id === 'm')).toMatchObject({ isClip: true, w: 300 });
-    const fromA = out.filter((s) => s.id !== 'm' && s.id !== 'b');
-    expect(fromA).toHaveLength(2); // a's remains and the merged overlap (top = a)
-    expect(fromA.every((s) => s.clipBy === 'm')).toBe(true);
+    expect(out.filter((s) => s.id !== 'm')).toHaveLength(3);
+    expect(out.filter((s) => s.id !== 'm').every((s) => s.clipBy === 'm')).toBe(true);
+  });
+
+  it('Shape Builder: clipped + unclipped is refused with the reason', () => {
+    const { sid, doc, now } = setup([mask(), rect('b', 0, 0, 100, 100, '#0f0'), rect('a', 50, 50, 100, 100, '#f00', { clipBy: 'm' })]);
+    const before = now(), set = builderSetOf(getDoc(sid, doc.id)!, ['a', 'b'])!, f = faceAt(builderModel(set.shapes), [75, 75]);
+    const report: { why?: string } = {};
+    expect(applyBuilder(sid, doc.id, set.ids, [f], 'merge', f, 'top', report)).toBe(false);
+    expect(report.why).toBe(MIXED_CLIPS);
+    expect(now()).toBe(before);
+  });
+
+  it('Shape Builder across layers: a clipped shape and a shape of another layer are refused; no mask is lost', () => {
+    const sidL = useStore.getState().activeSessionId;
+    const l1 = { ...newVectorLayer('L1'), shapes: [mask(), rect('a', 0, 0, 100, 100, '#f00', { clipBy: 'm' })] } as VectorLayer;
+    const l2 = { ...newVectorLayer('L2'), shapes: [rect('b', 50, 50, 100, 100, '#0f0')] } as VectorLayer;
+    const d = { ...createDoc('t', 400, 400), layers: [l1, l2], activeLayerId: l1.id };
+    addDoc(sidL, d);
+    const set = builderSetOf(getDoc(sidL, d.id)!, ['a', 'b'])!, f = faceAt(builderModel(set.shapes), [75, 75]);
+    const report: { why?: string } = {};
+    expect(applyBuilder(sidL, d.id, set.ids, [f], 'merge', f, 'top', report)).toBe(false);
+    expect(report.why).toBe(MIXED_CLIPS);
+    expect((getDoc(sidL, d.id)!.layers[0] as VectorLayer).shapes.find((s) => s.id === 'm')!.isClip).toBe(true);
   });
 });
