@@ -229,15 +229,20 @@ Técnico: [[designer-tecnico#Límites de recursos]]; [[designer-tecnico-2#Popove
 - `Boolean` (2 o más formas de la misma capa): `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, más `Shape Builder`. Si eliges formas de capas distintas, el menú lo avisa.
 - `Group` y `Ungroup`.
 - `Copy` abre `Copy object`, `Paste object`, `Copy properties` y `Paste properties`. Copiar un objeto lo guarda como SVG, así que también lo pegas en otros programas.
-- `Change object…` sustituye la forma por una de las últimas imágenes de Assets. `Save to Assets` guarda lo elegido en la Library.
+- `Change object…` sustituye la forma por una imagen de Assets: primero las de la sesión, de la más nueva a la más vieja; `More…` muestra el resto. `Save to Assets` guarda lo elegido en la Library.
+- `Flip`: `Flip horizontal` y `Flip vertical`. `Align`: izquierda, centro, derecha, arriba, medio y abajo, respecto a la página (un objeto) o a la selección (varios).
+- `Select same stroke cap and join` elige todas las formas con el mismo remate y unión de trazo.
+- `Lock object` y `Hide object` bloquean u ocultan lo elegido; `Lock layer` y `Hide layer` hacen lo mismo con su capa.
+- Atajos: Ctrl+7 crea la máscara de recorte (la forma de arriba recorta) y Ctrl+Alt+7 la suelta. La barra que aparece al elegir 2 o más formas ofrece también `Clip` en su flecha.
+- Teclado: el menú se abre con el foco en la primera entrada; ↑ y ↓ se mueven, Enter ejecuta, → abre un submenú y ← lo cierra.
 
-Al editar nodos, un clic en espacio vacío termina la edición; arrastrar sigue haciendo marquesina.
+Al editar nodos, un clic en espacio vacío termina la edición; arrastrar sigue haciendo marquesina. Con Shift o Ctrl pulsado, el clic no sale de la edición.
 
 Técnico: [designer-menus](features/designer-menus.md).
 
 ## Cuchillo y Shape Builder
 
-- `Knife` (Shift+K): arrastra una línea sobre los objetos elegidos (si no hay, sobre la capa activa) y los corta en un solo paso; Shift fuerza línea recta. Con `Cut the document` la línea parte la página en dos documentos.
+- `Knife` (Shift+K): arrastra una línea sobre los objetos elegidos (si no hay, sobre la capa activa) y los corta en un solo paso; Shift fuerza línea recta. Con `Cut the document` la línea parte la página en dos documentos. `Gap` deja un hueco entre las piezas (el mismo valor que el modo Cut de la edición de nodos).
 - `Shape Builder` (Shift+M): con las formas elegidas (de una o varias capas), arrastra sobre las zonas para unirlas (`Merge`) o borrarlas (`Delete`; Alt invierte el modo un momento); una caja sobre espacio vacío elige formas. Sin formas elegidas, trabaja con las de la capa activa. El color sale del objeto de arriba, el de abajo o el color actual. No deja fragmentos finos sueltos. Escape sale.
 
 ## Páginas del documento
@@ -246,9 +251,10 @@ Arriba a la derecha de la página hay dos iconos. `+` crea una mesa de trabajo n
 
 ## Plantillas y paletas
 
-- `Save as Template` guarda el documento en la Library; `New > From template` abre una copia. Las guías también se guardan como plantilla (`Save guides as template`, en el menú de reglas y guías o en `Guides & rulers`) y se aplican a otro documento.
-- Paletas: en `Color`, elige la paleta activa (`Basic` al empezar, o `None`) o una de las seis incorporadas. `Palette from…` la extrae de una imagen, un asset o el documento y la guardas con nombre; `Apply palette to…` recolorea el documento, una imagen o la copia de un asset. Una paleta guardada **no es una marca**: no sustituye a tu kit de marca ni cambia los colores de las formas nuevas.
-- En la Library, los filtros `Templates` y `Palettes` los listan. Cada tarjeta muestra su contenido: la página, las líneas de guía o las bandas de color.
+- `Save as Template` guarda el documento en la Library; `New > From template` abre una copia (cada plantilla muestra su miniatura y su tamaño de página, también en la lista de plantillas de guías). Las guías también se guardan como plantilla (`Save guides as template`, en el menú de reglas y guías o en `Guides & rulers`) y se aplican a otro documento.
+- Selector de color: bajo `Hex` aparecen secciones plegables: `Document colors` (los colores que ya usa el documento, sin repetir), `Brand` (los tokens de tu kit de marca, si hay uno en uso) y una sección por paleta, incorporada o guardada. Las secciones abiertas se recuerdan. Ya no hay «paleta activa».
+- Paletas: en `Color` aparecen todas, cada una con su menú `…`: `Apply to document`, `Apply to layer`, `Apply to selection` (solo las formas elegidas), `Edit`, `Rename`, `Delete` (pide confirmación) y `Export` (archivo `.gpl` de GIMP, Inkscape y Krita). `Edit` abre la paleta: `Add current color`, `Eyedropper` (si el navegador lo tiene), clic derecho para quitar un color y arrastrar para reordenar; `Save changes` la sobrescribe. `Palette from…` la extrae de una imagen, un asset o el documento y la guardas con nombre (guardar no cambia nada más). Los botones de `Apply palette to…` abren la lista de paletas para elegir cuál aplicar. Una paleta guardada **no es una marca**: no sustituye a tu kit de marca ni cambia los colores de las formas nuevas.
+- En la Library, los filtros `Templates` y `Palettes` los listan. Cada tarjeta muestra su contenido: la página, las líneas de guía o las bandas de color. Su menú `⋮` actúa: una paleta, `Apply to document` y `Edit`; una plantilla de documento, `New from template`; una plantilla de guías, `Apply to document` (las dos `Apply` piden un diseño abierto en el Designer). `Remove` la borra.
 
 ## Reglas, guías y cuadrícula
 
