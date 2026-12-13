@@ -53,3 +53,8 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 - **Suite completa de Vitest:** se corrió en `3274057c` (6,219 passed; los 4 archivos que fallaron se corrigieron en `c68b8825` y pasaron 100%). **Pendiente antes de fusionar a `main`:** re-correr `npm test` completo sobre el HEAD final.
 - **Prueba visual en `dev:sandbox` (`http://127.0.0.1:5183`, detenido):** 0 errores de consola; verificados Pages, `PagesStrip`, `PageEditOverlay`, `Global colors`, `PagesExportSection` y `+ Columns (12)`. Los 2 defectos visuales encontrados (desborde de `Import` en 222 px y cierre de popover al activar `Edit pages`) se corrigieron en `50992a76`.
 - **Auditoría ciega independiente + pasada KISS:** ejecutadas por subagentes externos solo-lectura sobre `4ff509cc..33f3e7fb` y `4ff509cc..50992a76`; hallazgos CRITICAL/HIGH/MEDIUM corregidos en `50992a76` y refactor KISS en `136fd1de`.
+
+## 4. Paridad del agente y mapa (ronda 3, rama `task/dm-r3c`)
+
+- Hasta la ronda 2 faltaban comandos para exportar pages, invertir recorte, dividir los objetos de debajo, booleanas vivas, importar paletas y recolorear, columnas y filas, `doc.grid`, color de guía, guías desde un objeto, colores globales, marcadores de plantilla y degradado de desvanecimiento; `map-contracts.mjs` no registraba nada de pages. La ronda 3 añade 26 comandos (142 `designer.*`) y 4 contratos (`scripts/map-contracts-pages.mjs`, 127 en total). Prueba: `tests/designer-parity-r3c.test.ts` (12 casos por `run`). Ver [designer-menus](../features/designer-menus.md).
+- Lo que la ficha seguía dando por hecho y no estaba: la paridad con el agente de los lotes 7 y 8. `layout_update` no tiene función de motor propia en la interfaz: el comando la hace por su cuenta.

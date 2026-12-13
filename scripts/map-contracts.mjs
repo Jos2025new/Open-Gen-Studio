@@ -8,6 +8,7 @@ import nodeContracts from './map-contracts-nodes.mjs';
 import sg from './map-contracts-saveguard.mjs';
 import keyContracts from './map-contracts-keys.mjs';
 import commandContracts from './map-contracts-commands.mjs';
+import pageContracts from './map-contracts-pages.mjs';
 
 import externalCli from './map-external-cli.mjs';
 import colorManagement from './map-color.mjs';
@@ -22,6 +23,7 @@ export default [
   ...sg,
   ...keyContracts,
   ...commandContracts,
+  ...pageContracts,
   {
     id: 'snap-controls',
     what: 'Snap por modo; alinea cajas con objetivos visibles y compara huecos entre ejes.',

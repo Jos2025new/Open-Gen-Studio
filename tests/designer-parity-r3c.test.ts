@@ -193,6 +193,7 @@ describe('placeholder and fade mask commands', () => {
     expect((await call('designer.template.placeholder_clear', { shape: 'a' })).ok).toBe(true);
     expect(shapes()[0].placeholder).toBeUndefined();
     expect((await call('designer.template.placeholder_clear', { shape: 'a' })).ok).toBe(false);
+    expect((await call('designer.template.placeholder_set', { shape: 'a', kind: 'video' })).ok).toBe(false);
   });
 
   it('set and clear a layer fade mask with the menu presets; a locked layer is refused', async () => {

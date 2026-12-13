@@ -4,7 +4,7 @@ import { docCommand, docOf, hasTarget, layerRef } from './commandKit';
 import { layerOfShapes, picksOf } from './commandPicks';
 import { mutateDoc } from './docActions';
 import { clearLayerFadeMask, FADE_MASK_PRESETS, setLayerFadeMask } from './gradientMask';
-import { clearPlaceholder, markPlaceholder } from './placeholders';
+import { clearPlaceholder, markPlaceholder, type PlaceholderKind } from './placeholders';
 
 /*
  * Template placeholders and layer fade masks as commands (ADR 0030 parity): the "Template placeholder" and "Fade mask" items of the object
@@ -34,7 +34,7 @@ export const commands = [
     description: 'Marks a vector shape as a template placeholder: an "image" slot or a "text" slot (optional `label`, and `fit` cover or contain for images), as Object > Template placeholder. The shape stays as it is; the mark is data for templates. One undo step. Returns {shape, kind}.',
     args: z.object({
       shape: shapeId,
-      kind: z.enum(['image', 'text']),
+      kind: z.string().regex(/^(?:image|text)$/, 'Expected "image" or "text".').meta({ examples: ['image'] }),
       label: z.string().trim().max(80).optional(),
       fit: z.enum(['cover', 'contain']).optional(),
     }).strict(),
@@ -43,7 +43,7 @@ export const commands = [
     run: (on, args) => {
       const found = layerOfShapes(docOf(on), [args.shape]);
       if (typeof found === 'string') throw new Error(found);
-      mutateDoc(on.session, on.doc, (d) => markPlaceholder(d, found.layer.id, args.shape, args.kind, args.label, args.fit));
+      mutateDoc(on.session, on.doc, (d) => markPlaceholder(d, found.layer.id, args.shape, args.kind as PlaceholderKind, args.label, args.fit));
       return { shape: args.shape, kind: args.kind };
     },
   }),
