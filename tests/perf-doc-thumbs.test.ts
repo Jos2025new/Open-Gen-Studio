@@ -31,7 +31,7 @@ describe('Library design thumbnails (30 designs x 5 layers 2000x2000)', () => {
     const t1 = performance.now();
     await Promise.all(docs.map((d) => renderDocThumb({ ...d, layers: [...d.layers] })));
     const again = performance.now() - t1;
-    (await import('node:fs')).appendFileSync(process.env.BENCH_OUT ?? '/dev/null', `BENCH first=${first.toFixed(0)}ms retainedBuffers=${retained} (${retained * 16}MB) decodes=${stats.decodes} drawn=${stats.drawn} peakConcurrentDecodes=${stats.peakLive} secondPass=${again.toFixed(0)}ms drawnTotal=${stats.drawn}` + '\n');
+    ((await import('node:fs')) as unknown as { appendFileSync(p: string, d: string): void }).appendFileSync(process.env.BENCH_OUT ?? '/dev/null', `BENCH first=${first.toFixed(0)}ms retainedBuffers=${retained} (${retained * 16}MB) decodes=${stats.decodes} drawn=${stats.drawn} peakConcurrentDecodes=${stats.peakLive} secondPass=${again.toFixed(0)}ms drawnTotal=${stats.drawn}` + '\n');
     expect(retained).toBe(0);
     expect(stats.drawn).toBe(30);
     expect(stats.peakLive).toBeLessThanOrEqual(10); // 2 pictures x 5 layers

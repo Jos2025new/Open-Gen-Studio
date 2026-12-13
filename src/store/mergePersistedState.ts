@@ -1,7 +1,7 @@
 import { compactApprovalTickets } from '../engine/money/ticket';
 import type { Session, Subject } from '../engine/types';
 import { keptDrafts } from './homeDrafts';
-import { sanitizeUi, type PersistedUi } from './persistUi';
+import { restoreSnapGrid, sanitizeUi, type PersistedUi } from './persistUi';
 import type { AppState } from './store';
 import type { ComposerState, Settings } from './storeTypes';
 
@@ -23,7 +23,7 @@ export function mergePersistedState(
   const activeSessionId = p.activeSessionId && sessions[p.activeSessionId] && !sessions[p.activeSessionId].hidden ? p.activeSessionId : Object.keys(sessions).find((id) => !sessions[id].hidden) ?? Object.keys(sessions)[0];
   const assets = p.assets ?? {};
   const generations = p.generations ?? {};
-  const ui = sanitizeUi({ ...current.ui, ...p.ui, homeDrafts: keptDrafts(p.ui?.homeDrafts, sessions) });
+  const ui = restoreSnapGrid(sanitizeUi({ ...current.ui, ...p.ui, homeDrafts: keptDrafts(p.ui?.homeDrafts, sessions) }));
   // Home and a Space never show together; a missing tool input is dropped.
   if (ui.home && ui.space) ui.home = false;
   if (ui.toolAsset && !assets[ui.toolAsset]) ui.toolAsset = undefined;

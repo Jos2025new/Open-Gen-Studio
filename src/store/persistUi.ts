@@ -1,8 +1,9 @@
 import type { UiState } from './store';
 import { PAGE_UNITS, type PageUnit } from '../engine/storeBindings';
+import { DEFAULT_GRID } from '../engine/design/snap';
 
 /** Canvas size card: the unit the page is shown in and the DPI used for mm/in. */
-export interface PageUiPrefs { pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }
+export interface PageUiPrefs { pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }
 
 /** Generations tiles: the slider's range and default (two columns in a typical panel). */
 export const TILE_MIN = 110;
@@ -23,7 +24,16 @@ export function sanitizeUi<T extends PageUiPrefs>(ui: T): T {
   // Guide flags are booleans only; anything else falls back to the defaults (shown, unlocked).
   const showGuides = typeof ui.showGuides === 'boolean' ? ui.showGuides : true;
   const lockGuides = typeof ui.lockGuides === 'boolean' ? ui.lockGuides : false;
-  return { ...ui, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, tileSize: sanitizeTileSize(ui.tileSize) };
+  // The grid snap switch is a boolean or absent; a spacing outside 1..2000 is dropped (the card then uses the default).
+  const snapGrid = typeof ui.snapGrid === 'boolean' ? ui.snapGrid : undefined;
+  const gridSize = typeof ui.gridSize === 'number' && Number.isFinite(ui.gridSize) ? Math.min(2000, Math.max(1, Math.round(ui.gridSize))) : undefined;
+  return { ...ui, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, snapGrid, gridSize, tileSize: sanitizeTileSize(ui.tileSize) };
+}
+
+/** After a load: a saved Snap to grid switch turns the grid on again in Design mode, with the saved spacing (the per-mode switches themselves are not saved). */
+export function restoreSnapGrid<T extends PageUiPrefs>(ui: T): T {
+  if (ui.snapGrid !== true || ui.snapByMode?.design?.grid) return ui;
+  return { ...ui, snapByMode: { ...ui.snapByMode, design: { ...ui.snapByMode?.design, grid: ui.gridSize ?? DEFAULT_GRID, on: true } } };
 }
 
 /**
@@ -47,6 +57,7 @@ export type PersistedUi = Pick<
   | 'lockGuides'
   | 'showGrid'
   | 'gridSize'
+  | 'snapGrid'
   | 'pageUnit'
   | 'pageDpi'
   | 'tileSize'
@@ -86,6 +97,7 @@ export function pickUi(ui: UiState): PersistedUi {
     lockGuides: ui.lockGuides,
     showGrid: ui.showGrid,
     gridSize: ui.gridSize,
+    snapGrid: ui.snapGrid,
     pageUnit: ui.pageUnit,
     pageDpi: ui.pageDpi,
     tileSize: ui.tileSize,

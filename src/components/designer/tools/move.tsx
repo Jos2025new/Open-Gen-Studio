@@ -260,7 +260,7 @@ const gestures = {
       const snap = snapOptsFor(doc, useStore.getState().ui.snapByMode);
       if (d.op === 'scale' && snap.on && !e.altKey) {
         const ids = new Set(d.bases.map((b) => b.layer.id));
-        const t = snapSessionOf(d, doc, ids, '', snap, view, size).targets();
+        const t = snapSessionOf(d, doc, ids, '', snap, view, size).targets(p);
         const tol = SNAP_PX / view.zoom;
         const near = (v: number, lines: number[]) => lines.reduce<number | undefined>((best, l) => (Math.abs(l - v) <= tol && (best === undefined || Math.abs(l - v) < Math.abs(best - v)) ? l : best), undefined);
         const gx = d.h.fx ? near(p.x, t.xs) : undefined, gy = d.h.fy ? near(p.y, t.ys) : undefined;
@@ -294,7 +294,7 @@ const gestures = {
         ox += s.dx; oy += s.dy;
         const k = keepAxis({ dx: ox - d.startX, dy: oy - d.startY }, ax);
         ox = d.startX + k.dx; oy = d.startY + k.dy;
-        showGuides({ x: s.viewGuides?.x, y: s.viewGuides?.y, m: s.measures, a: s.alignments });
+        showGuides({ x: s.viewGuides?.x, y: s.viewGuides?.y, m: s.measures, a: s.alignments, grid: s.grid });
       } else {
         snapSessionOf(d, doc, new Set(groups.map((g) => g.layerId)), d.layerId, snap, view, size).clear();
         showGuides({});
@@ -335,7 +335,7 @@ const gestures = {
         const s = mode.snap ? session.step(box, p, { x: e.clientX, y: e.clientY }, e.timeStamp) : (session.clear(), null);
         dx += s?.dx ?? 0; dy += s?.dy ?? 0;
         ({ dx, dy } = keepAxis({ dx, dy }, ax));
-        showGuides({ x: s?.viewGuides?.x, y: s?.viewGuides?.y, m: [...(s?.measures ?? []), ...neighbourGaps(box, doc.layers, ids, s)], a: s?.alignments });
+        showGuides({ x: s?.viewGuides?.x, y: s?.viewGuides?.y, m: [...(s?.measures ?? []), ...neighbourGaps(box, doc.layers, ids, s)], a: s?.alignments, grid: s?.grid });
       } else {
         snapSessionOf(d, doc, new Set(group.map((l) => l.id)), d.layerId, snap, view, size).clear();
         showGuides({});

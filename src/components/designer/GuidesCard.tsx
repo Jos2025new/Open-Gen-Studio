@@ -34,7 +34,7 @@ function GuidesToggleList({ doc }: { doc: DesignDoc }) {
   const mode = paintModeOf(doc);
   const patchSnap = (patch: Partial<typeof snap>) => setUi({ snapByMode: { ...byMode, [mode]: { ...snap, ...patch } } });
   // Turning grid snapping on also turns general Snap on; the spacing in force is saved with the switch.
-  const setSnapGrid = (on: boolean) => patchSnap({ grid: on ? gridSize : 0, ...(on ? { on: true } : {}) });
+  const setSnapGrid = (on: boolean) => { patchSnap({ grid: on ? gridSize : 0, ...(on ? { on: true } : {}) }); setUi({ snapGrid: on }); };
   const setGridSize = (v: number) => { const g = clampGrid(v); setUi({ gridSize: g }); if (snap.grid) patchSnap({ grid: g }); };
   return (
     <>

@@ -5,16 +5,17 @@ import { layerBox } from './render';
 
 /*
  * One snapping session per drag (Inkscape's SnapManager::setup and its candidate search, snap.cpp:696-992): the lines
- * to stick to are collected once, when the drag starts, and only for what is on screen (capped at MAX_LINES). Each
+ * to stick to are collected once, when the drag starts, and only for what is on screen (capped at MAX_LINES; the grid
+ * is not listed: its nearest line to each edge is `round(v / g) * g`, found on each move, so the whole visible edge snaps). Each
  * move scores their alignment coordinates; bounded visible candidates avoid rebuilding geometry on every drag move.
  */
 
 export const MAX_LINES = 200;
-type Line = { v: number; lo: number; hi: number; source: 'page' | 'guide' | 'layer'; box?: Box };
+type Line = { v: number; lo: number; hi: number; source: 'page' | 'guide' | 'grid' | 'layer'; box?: Box };
 type Box = { x: number; y: number; w: number; h: number };
 type ActiveSnap = { kind: 'line'; line: Line } | { kind: 'spacing'; measures: Measure[] };
 export interface AlignmentGuide { a: [number, number]; b: [number, number] }
-export interface SessionStep { dx: number; dy: number; gx?: number; gy?: number; measures?: Measure[]; alignments?: AlignmentGuide[]; viewGuides?: { x?: number; y?: number } }
+export interface SessionStep { dx: number; dy: number; gx?: number; gy?: number; measures?: Measure[]; alignments?: AlignmentGuide[]; viewGuides?: { x?: number; y?: number }; /** The axes whose view guide is a grid line (drawn apart from guides and page edges). */ grid?: { x?: true; y?: true } }
 
 export class SnapSession {
   private xs: Line[] = [];
@@ -22,6 +23,7 @@ export class SnapSession {
   private last: { x: number; y: number; t: number } | null = null;
   private lastMove = 0;
   private boxes: Box[] = [];
+  private grid: { g: number; x0: number; x1: number; y0: number; y1: number } | null = null;
   private activeX: ActiveSnap | null = null;
   private activeY: ActiveSnap | null = null;
 
@@ -35,13 +37,9 @@ export class SnapSession {
       for (const v of doc.guides?.x ?? []) this.xs.push({ v, ...always, source: 'guide' });
       for (const v of doc.guides?.y ?? []) this.ys.push({ v, ...always, source: 'guide' });
     }
-    if (opts.grid && opts.grid > 0) {
-      const g = opts.grid, ln = (a: number, b: number) => { const out: number[] = []; for (let v = Math.ceil(a / g) * g; v <= b && out.length < MAX_LINES; v += g) out.push(v); return out; };
-      // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
-      if (g * zoom >= MIN_GRID_PX) {
-        for (const v of ln(Math.max(0, view.x0), Math.min(doc.width, view.x1))) this.xs.push({ v, ...always, source: 'guide' });
-        for (const v of ln(Math.max(0, view.y0), Math.min(doc.height, view.y1))) this.ys.push({ v, ...always, source: 'guide' });
-      }
+    // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
+    if (opts.grid && opts.grid > 0 && opts.grid * zoom >= MIN_GRID_PX) {
+      this.grid = { g: opts.grid, x0: Math.max(0, view.x0), x1: Math.min(doc.width, view.x1), y0: Math.max(0, view.y0), y1: Math.min(doc.height, view.y1) };
     }
     if (opts.layers) {
       const seen: Array<{ b: Box; d: number }> = [];
@@ -65,9 +63,21 @@ export class SnapSession {
     }
   }
 
-  /** Every line of the session, without bands (for handles that snap a single coordinate). */
-  targets(): { xs: number[]; ys: number[] } {
-    return { xs: this.xs.map((l) => l.v), ys: this.ys.map((l) => l.v) };
+  /** The grid line nearest to each of `vs` on an axis, when it falls on the visible part of the page (no list, no cap). */
+  private gridLines(axis: 'x' | 'y', vs: number[]): Line[] {
+    const gr = this.grid;
+    if (!gr) return [];
+    const lo = axis === 'x' ? gr.x0 : gr.y0, hi = axis === 'x' ? gr.x1 : gr.y1, out: Line[] = [];
+    for (const v of vs) {
+      const at = Math.round(v / gr.g) * gr.g;
+      if (at >= lo && at <= hi && !out.some((l) => l.v === at)) out.push({ v: at, lo: -Infinity, hi: Infinity, source: 'grid' });
+    }
+    return out;
+  }
+
+  /** Every line of the session, without bands (for handles that snap a single coordinate); with `near`, the grid line nearest to that point too. */
+  targets(near?: { x: number; y: number }): { xs: number[]; ys: number[] } {
+    return { xs: [...this.xs.map((l) => l.v), ...this.gridLines('x', near ? [near.x] : []).map((l) => l.v)], ys: [...this.ys.map((l) => l.v), ...this.gridLines('y', near ? [near.y] : []).map((l) => l.v)] };
   }
 
   /**
@@ -116,7 +126,8 @@ export class SnapSession {
         }
       }
       if (!ready) continue;
-      if (applyLine(allLines)) continue;
+      const anchors = axis === 'x' ? [box.x, box.x + box.w / 2, box.x + box.w] : [box.y, box.y + box.h / 2, box.y + box.h];
+      if (applyLine(this.grid ? [...allLines, ...this.gridLines(axis, anchors)] : allLines)) continue;
       const sp = this.opts.equalSpacing !== false ? equalSpacing(box, this.boxes, tol, axis) : null;
       if (sp) {
         if (axis === 'x') { r.dx = sp.d; spacingX = sp.measures; nextX = { kind: 'spacing', measures: sp.measures }; }
@@ -166,13 +177,13 @@ export class SnapSession {
       const target = layerWinner(xLines, r.gx);
       const guide = target && makeGuide('x', r.gx, target);
       if (target) { if (guide) alignments.push(guide); }
-      else viewGuides.x = r.gx;
+      else { viewGuides.x = r.gx; if (xLines.find((l) => l.v === r.gx)?.source === 'grid') (r.grid ??= {}).x = true; }
     }
     if (r.gy != null) {
       const target = layerWinner(yLines, r.gy);
       const guide = target && makeGuide('y', r.gy, target);
       if (target) { if (guide) alignments.push(guide); }
-      else viewGuides.y = r.gy;
+      else { viewGuides.y = r.gy; if (yLines.find((l) => l.v === r.gy)?.source === 'grid') (r.grid ??= {}).y = true; }
     }
     if (alignments.length) r.alignments = alignments;
     if (viewGuides.x != null || viewGuides.y != null) r.viewGuides = viewGuides;

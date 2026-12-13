@@ -96,6 +96,8 @@ export interface UiState extends PageUiPrefs {
   rulers?: boolean; showGuides?: boolean; lockGuides?: boolean;
   /** Page grid (Guides & rulers card): drawn when showGrid; spacing in page px. Snapping to it lives in snapByMode.grid. */
   showGrid?: boolean; gridSize?: number;
+  /** The Snap to grid switch, saved so it survives a reload (snapByMode itself is not saved; mergePersistedState restores it). */
+  snapGrid?: boolean;
   /** Stroke ruler (SAI 2): the guide the brush follows, and the kind the Ruler tool places next (strokeRuler.ts). */
   strokeRuler?: StrokeRuler | null;
   strokeRulerKind?: RulerKind;
