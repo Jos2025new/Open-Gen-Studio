@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { clearGuides, guideCount, guidesAroundPage, placeGuide, type GuideAxis } from '../../engine/design/guides';
+import { clearGuides, guideCount, guidesAroundPage, placeGuide, useGuidesLockTip, type GuideAxis } from '../../engine/design/guides';
 import { applyGuideSet, guideSetsOf, removeGuideSet, saveGuideSet } from '../../engine/design/guideTemplates';
 import { clampGrid, GRID_MAX, GRID_MIN } from '../../engine/design/snap';
 import { snapOptsFor } from '../../engine/design/snap';
@@ -56,7 +56,7 @@ export function GuidesMenuButton({ sessionId, doc }: { sessionId: string; doc: D
   const pop = usePopover();
   const rulers = useStore((s) => s.ui.rulers ?? false);
   const cameraActive = useStageViewSelector((snap) => snap.docId === doc.id && hasCameraTransform(snap.view));
-  const count = guideCount(doc);
+  const count = guideCount(doc), lockTip = useGuidesLockTip();
 
   return (
     <>
@@ -96,7 +96,7 @@ export function GuidesMenuButton({ sessionId, doc }: { sessionId: string; doc: D
             <Button size="sm" variant="ghost" onClick={() => guidesAroundPage(sessionId, doc.id)}>
               Guides around page
             </Button>
-            <Button size="sm" variant="ghost" disabled={!count} onClick={() => clearGuides(sessionId, doc.id)}>
+            <Button size="sm" variant="ghost" disabled={!count || !!lockTip} data-tip={lockTip} onClick={() => clearGuides(sessionId, doc.id)}>
               Clear all
             </Button>
           </div>
@@ -136,14 +136,14 @@ export function GuideTemplateForm({ sessionId, doc, className, label, saveLabel,
 
 /** Guide templates (Library entries, see the Library's Templates filter): save this document's guides under a name, and apply a saved one to it. */
 function GuideTemplates({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
-  const sets = guideSetsOf(useStore((s) => s.library)), [asking, setAsking] = useState<string | null>(null);
+  const sets = guideSetsOf(useStore((s) => s.library)), [asking, setAsking] = useState<string | null>(null), lockTip = useGuidesLockTip();
   const fail = (err: unknown) => toast((err as Error).message, 'error');
   return <>
     <GuideTemplateForm sessionId={sessionId} doc={doc} className="canvas-size-dims" label="Template" saveLabel="Save guides as template" onSaved={() => undefined} />
     {sets.map((s) => asking === s.id
       ? <MenuConfirm key={s.id} text={`Remove guide template "${s.name}" from the Library?`} action="Remove" onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); void removeGuideSet(s.id).catch(fail); }} />
       : <div key={s.id} className="confirm-pop-actions">
-        <Button size="sm" variant="secondary" data-tip={s.description} onClick={() => void applyGuideSet(sessionId, doc.id, s.id).catch(fail)}>{s.name}</Button>
+        <Button size="sm" variant="secondary" disabled={!!lockTip} data-tip={lockTip ?? s.description} onClick={() => void applyGuideSet(sessionId, doc.id, s.id).catch(fail)}>{s.name}</Button>
         <Button size="sm" variant="ghost" aria-label={`Delete guide template ${s.name}`} onClick={() => setAsking(s.id)}>Delete</Button>
       </div>)}
   </>;
@@ -154,7 +154,7 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
   const [axis, setAxis] = useState<GuideAxis>('x');
   const [unit, setUnit] = useState<'px' | '%'>('px');
   const [pos, setPos] = useState(0);
-  const count = guideCount(doc);
+  const count = guideCount(doc), lockTip = useGuidesLockTip();
   const add = () => {
     const span = axis === 'x' ? doc.width : doc.height;
     placeGuide(sessionId, doc.id, axis, unit === '%' ? (pos / 100) * span : pos);
@@ -172,7 +172,7 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
       <div className="confirm-pop-actions">
         <Button size="sm" variant="primary" onClick={add}>Add</Button>
         <Button size="sm" variant="ghost" onClick={() => guidesAroundPage(sessionId, doc.id)}>Guides around page</Button>
-        <Button size="sm" variant="ghost" disabled={!count} onClick={() => clearGuides(sessionId, doc.id)}>Clear all guides</Button>
+        <Button size="sm" variant="ghost" disabled={!count || !!lockTip} data-tip={lockTip} onClick={() => clearGuides(sessionId, doc.id)}>Clear all guides</Button>
       </div>
       <GuideTemplates sessionId={sessionId} doc={doc} />
     </div>

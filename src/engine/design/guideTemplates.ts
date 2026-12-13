@@ -2,7 +2,7 @@ import type { DesignDoc, Subject } from '../types';
 import { useStore } from '../../store/store';
 import { createDoc } from './doc';
 import { addDoc, deleteDoc, getDoc, mutateDoc, selectDoc } from './docActions';
-import { guideCount } from './guides';
+import { guideCount, guidesLocked } from './guides';
 import { deleteItem, readKitVersion, saveAsNew, saveItem } from '../libraryVersions';
 
 /* Guide templates: Library entries (the document-template path of libraryTemplate.ts, moodboard kind) flagged `template: 'guides'`.
@@ -58,10 +58,11 @@ export async function removeGuideSet(id: string): Promise<void> {
   if (entry) await deleteItem(entry.id);
 }
 
-/** Replace the document's guides with the template's, scaled from the page size it was saved on to this page. One undo step. */
+/** Replace the document's guides (not while they are locked) with the template's, scaled from the page size it was saved on to this page. One undo step. */
 export async function applyGuideSet(sessionId: string, docId: string, id: string): Promise<boolean> {
+  if (guidesLocked()) return false;
   const set = await guidesOfSet(id);
-  if (!set || !getDoc(sessionId, docId)) return false;
+  if (!set || !getDoc(sessionId, docId) || guidesLocked()) return false;
   mutateDoc(sessionId, docId, (d) => {
     const kx = set.width > 0 ? d.width / set.width : 1, ky = set.height > 0 ? d.height / set.height : 1;
     return { ...d, updatedAt: Date.now(), guides: { x: set.x.map((v) => v * kx), y: set.y.map((v) => v * ky) } };

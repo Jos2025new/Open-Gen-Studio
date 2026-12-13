@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defineCommand } from '../commands/types';
 import { setUi, useStore } from '../../store/store';
 import { docCommand, docOf, hasTarget } from './commandKit';
-import { clearGuides, guideCount, guidesAroundPage, placeGuide, removeGuide } from './guides';
+import { clearGuides, guideCount, guidesAroundPage, guidesLocked as locked, GUIDES_LOCKED, placeGuide, removeGuide } from './guides';
 import { applyGuideSet, guideSetById, guideSetIdByName, guideSetsOf, guidesOfSet, removeGuideSet, saveGuideSet } from './guideTemplates';
 import { paintModeOf } from './paintMode';
 import { clampGrid, GRID_MAX, GRID_MIN, snapOptsFor } from './snap';
@@ -19,8 +19,7 @@ const none = z.object({}).strict();
 const DEFAULT_GRID = 50;
 
 /** Lock guides (Guides & rulers card) also stops the commands that remove or replace guides. */
-const LOCKED = 'Guides are locked: turn off Lock guides (Guides & rulers) first.';
-const locked = () => !!useStore.getState().ui.lockGuides;
+const LOCKED = `${GUIDES_LOCKED}: turn off Lock guides (Guides & rulers) first.`;
 const mustUnlock = () => { if (locked()) throw new Error(LOCKED); };
 
 /** A guide set named by `id` (the Library entry id, see list_sets) or, when only one set has it, by `name`. */

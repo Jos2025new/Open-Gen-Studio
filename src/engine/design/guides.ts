@@ -1,5 +1,6 @@
 import type { DesignDoc } from '../types';
 import { getDoc, mutateDoc } from './actions';
+import { useStore } from '../../store/store';
 
 /* Ruler guides of a design: vertical lines (x) and horizontal lines (y) in page units, saved with the document. */
 
@@ -21,15 +22,23 @@ export function placeGuide(sessionId: string, docId: string, axis: GuideAxis, at
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: { ...g, [axis]: list } }));
 }
 
+/** Lock guides (Guides & rulers): the one check every path that removes or replaces guides goes through (menus, cards, commands). */
+export const GUIDES_LOCKED = 'Guides are locked';
+export const guidesLocked = (): boolean => !!useStore.getState().ui.lockGuides;
+/** For controls: the tip to show while guides are locked (they are disabled then), else undefined. */
+export const useGuidesLockTip = (): string | undefined => useStore((st) => (st.ui.lockGuides ? GUIDES_LOCKED : undefined));
+
+/** Remove one guide. Nothing happens while guides are locked. */
 export function removeGuide(sessionId: string, docId: string, axis: GuideAxis, index: number): void {
   const doc = getDoc(sessionId, docId);
   const g = doc?.guides;
-  if (!g) return;
+  if (!g || guidesLocked()) return;
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: { ...g, [axis]: g[axis].filter((_, i) => i !== index) } }));
 }
 
+/** Remove every guide. Nothing happens while guides are locked. */
 export function clearGuides(sessionId: string, docId: string): void {
-  if (!getDoc(sessionId, docId)?.guides) return;
+  if (!getDoc(sessionId, docId)?.guides || guidesLocked()) return;
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: undefined }));
 }
 

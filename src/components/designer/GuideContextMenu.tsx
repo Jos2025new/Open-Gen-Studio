@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { LayoutTemplate, Ruler, Trash } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { clearGuides, guideCount, removeGuide, type GuideAxis } from '../../engine/design/guides';
-import { toast, useStore } from '../../store/store';
+import { clearGuides, guideCount, removeGuide, useGuidesLockTip, type GuideAxis } from '../../engine/design/guides';
+import { toast } from '../../store/store';
 import { MenuItem } from '../ui/primitives';
 import { focusGuidesInPanel, GuideTemplateForm } from './GuidesCard';
 import { ContextMenuShell } from './ContextMenuShell';
@@ -15,7 +15,7 @@ export function GuideContextMenu({ sessionId, doc, at, guide, onClose }: {
   sessionId: string; doc: DesignDoc; at: { x: number; y: number }; guide: { axis: GuideAxis; index: number } | null; onClose: () => void;
 }) {
   const [naming, setNaming] = useState(false);
-  const count = guideCount(doc), locked = useStore((st) => !!st.ui.lockGuides), lockTip = locked ? 'Guides are locked' : undefined;
+  const count = guideCount(doc), lockTip = useGuidesLockTip(), locked = !!lockTip;
   return (
     <ContextMenuShell at={at} label="Guide actions" onClose={onClose} reclamp={naming}>
       {({ run }) => <>

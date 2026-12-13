@@ -4,6 +4,7 @@ import { run } from '../src/engine/commands';
 import { addDoc, getDoc } from '../src/engine/design/actions';
 import { createDoc } from '../src/engine/design/doc';
 import { applyGuideSet, guideSetsOf, saveGuideSet } from '../src/engine/design/guideTemplates';
+import { clearGuides, removeGuide } from '../src/engine/design/guides';
 import { setUi, useStore } from '../src/store/store';
 
 /* Guide commands: Lock guides is respected; guide templates scale to the page and are named by id. */
@@ -69,5 +70,20 @@ describe('guide templates are named by id', () => {
     expect((await cmd('designer.guide.remove_set', { id: second.id })).ok).toBe(true);
     expect(guideSetsOf().some((s) => s.id === second.id)).toBe(false);
     expect(errorOf(await cmd('designer.guide.apply_set', { id: 'nope' }))).toMatch(/No guide set with id/);
+  });
+});
+
+describe('Lock guides in the shared engine functions every UI path uses', () => {
+  it('clearGuides, removeGuide and applyGuideSet change nothing while locked', async () => {
+    expect(await saveGuideSet(sid, { width: 1000, height: 1000, guides: { x: [500], y: [] } }, 'Half')).toBe(true);
+    const id = guideSetsOf()[0].id;
+    setUi({ lockGuides: true });
+    clearGuides(sid, docId);
+    removeGuide(sid, docId, 'x', 0);
+    expect(await applyGuideSet(sid, docId, id)).toBe(false);
+    expect(guides()).toEqual({ x: [100, 200], y: [50] });
+    setUi({ lockGuides: false });
+    clearGuides(sid, docId);
+    expect(guides()).toBeUndefined();
   });
 });
