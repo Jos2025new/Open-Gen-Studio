@@ -51,8 +51,11 @@ const COLOR_COMMANDS = [
   'designer.develop.inspect', 'designer.develop.set',
   'designer.doc.crop',
   'designer.export.pdfx4', 'designer.doc.export_artifact',
+  'designer.shape.boolean', 'designer.shape.build', 'designer.knife.cut_shapes', 'designer.knife.cut_document', 'designer.palette.list', 'designer.palette.set_active', 'designer.palette.save', 'designer.palette.remove', 'designer.palette.extract', 'designer.palette.extract_asset', 'designer.palette.apply', 'designer.palette.apply_asset', 'designer.template.list', 'designer.template.save', 'designer.template.new_doc', 'designer.doc.duplicate', 'designer.doc.new_artboard', 'designer.guide.list', 'designer.guide.add', 'designer.guide.remove', 'designer.guide.clear', 'designer.guide.around_page', 'designer.guide.list_sets', 'designer.guide.save_set', 'designer.guide.apply_set', 'designer.guide.remove_set', 'designer.grid.set',
 ];
-const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.color.profile_register', 'designer.compositor.info']);
+const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.color.profile_register', 'designer.compositor.info',
+  'designer.palette.list', 'designer.palette.set_active', 'designer.palette.save', 'designer.palette.remove', 'designer.palette.extract_asset', 'designer.palette.apply_asset',
+  'designer.template.list', 'designer.guide.list_sets', 'designer.guide.remove_set']);
 
 describe('the Designer actions as commands', () => {
   it('every exported action is a command or says why it is not', () => {
@@ -63,7 +66,7 @@ describe('the Designer actions as commands', () => {
     for (const id of ids) expect(command(id), id).toBeDefined();
     const designer = allCommands().filter((c) => c.id.startsWith('designer.')).map((c) => c.id);
     expect(designer.sort()).toEqual([...ids, ...Object.values(FX_DO), ...GROUP_COMMANDS, ...COLOR_COMMANDS].sort());
-    expect(designer).toHaveLength(70);
+    expect(designer).toHaveLength(97);
   });
 
   it('are found by the automatic index, each with a target, a schema and a one-line signature', () => {
@@ -187,7 +190,7 @@ describe('the agent: find_commands and run_commands', () => {
     const all = findCommandsTool(sid, { area: 'designer' });
     const lines = all.text.split('\n');
     expect(lines[0]).toBe(`Commands run as the user's own actions in this session. Document on screen: ${doc.id} "Page", 800x600.`);
-    expect(lines).toHaveLength(71);
+    expect(lines).toHaveLength(98);
     expect(lines).toContain('designer.layer.move {layer: string, dir: 1|-1} — One place up (1) or down (-1) in the stack.');
     expect(lines.find((l) => l.startsWith('designer.doc.undo'))).toBe('designer.doc.undo {} — Takes back the last change of the document. [not now: Nothing to undo.]');
     expect(findCommandsTool(sid, { text: 'opacity' }).text.split('\n')).toHaveLength(2);
