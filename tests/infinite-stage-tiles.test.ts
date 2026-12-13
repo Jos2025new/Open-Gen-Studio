@@ -139,3 +139,29 @@ describe('retained tiles on the infinite path (A2 bench)', () => {
     expect(after).toBeLessThan(paints());
   });
 });
+
+describe('tiles keyed by a scale bucket and whole pixels (R4 fixes 2 and 3)', () => {
+  const tileCanvases = () => new Set(calls.filter((c) => c.fn === 'clearRect').map((c) => c.canvas)).size;
+  it('20 fractional pan steps reuse the tiles; a slow zoom composes a bounded number', () => {
+    const doc = tenPages(), view = { x: -100.3, y: -50.7, zoom: 0.5 };
+    frame(doc, view);
+    calls.length = 0;
+    // Trackpad / DPR 1.25 deltas: never a whole pixel, and the view stays inside the tiles already made.
+    for (let i = 1; i <= 20; i++) frame(doc, { ...view, x: view.x - 0.37 * i, y: view.y + 0.21 * i });
+    expect(paints()).toBe(0);
+    calls.length = 0;
+    // A slow zoom from 0.5 to 0.6 in 50 steps crosses one 2^(1/4) bucket: at most two tile sets, not fifty.
+    let composed = 0;
+    for (let i = 1; i <= 50; i++) { calls.length = 0; frame(doc, { ...view, zoom: 0.5 + i * 0.002 }); composed += tileCanvases(); }
+    expect(composed).toBeLessThanOrEqual(12);
+  });
+
+  it('a layer with a blend mode draws directly over the paper, like the export', () => {
+    const doc = tenPages();
+    const blended = { ...doc, layers: doc.layers.map((l, i) => (i === 0 ? { ...l, blend: 'multiply' as const } : l)) };
+    const stage = frame(blended, { x: -100, y: -50, zoom: 0.5 });
+    // No tile blits: every visible layer is painted on the stage itself, after the paper.
+    expect(calls.filter((c) => c.canvas === stage && c.fn === 'drawImage' && (c.args[0] as { width: number }).width === 512).length).toBe(0);
+    expect(calls.filter((c) => c.canvas === stage && (c.fn === 'fill' || c.fn === 'fillRect')).length).toBeGreaterThan(0);
+  });
+});

@@ -6,12 +6,16 @@ import { bufferVersion, rasterBufferIds } from './raster';
 
 /*
  * Retained tiles for the infinite (multi-page) stage, the counterpart of RetainedPage for documents whose content is
- * not one page at (0,0). The world is cut into TILE×TILE device-pixel tiles at the current view scale; each tile
+ * not one page at (0,0). The world is cut into TILE×TILE pixel tiles at a quantized view scale (drawn scaled to the exact view); each tile
  * keeps its composite while the layers that reach it are unchanged (same layer object, same pixel versions), so
  * panning reuses every tile already on screen and a pointer move with no edit composes nothing. Memory is bounded:
  * tiles exist only where the view has been, and they share the editor's cache budget (oldest go first).
  */
 const TILE = 512;
+/** The tile scale for a view scale: the next step of 2^(1/4) at or above it (exact steps map to themselves). */
+export function tileScale(scale: number): number {
+  return 2 ** (Math.ceil(Math.log2(scale) * 4 - 1e-9) / 4);
+}
 
 interface Tile { key: unknown[]; canvas: HTMLCanvasElement }
 const tiles = new Map<string, Tile>();
@@ -43,19 +47,24 @@ export function drawTiled(
 ): boolean {
   const m = ctx.getTransform();
   if (m.b !== 0 || m.c !== 0 || m.a <= 0 || Math.abs(m.a - m.d) > 1e-9) return false;
-  const scale = m.a, T = TILE / scale;
-  // Tiles are blitted at whole device pixels; the view's sub-pixel phase is composed into them (and keyed).
-  const ex = Math.floor(m.e), ey = Math.floor(m.f), px = Math.round((m.e - ex) * 64) / 64, py = Math.round((m.f - ey) * 64) / 64;
+  // Blend modes mix with what is underneath (the page paper, drawn before): a tile composed over transparent would
+  // differ from the export, so such frames draw directly (WYSIWYG wins over the cache).
+  if (layers.some((l) => l.blend && l.blend !== 'normal')) return false;
+  // Tiles live at a quantized scale (steps of 2^(1/4), never below the view so they only shrink) and whole bucket
+  // pixels, so neither a sub-pixel pan nor a continuous zoom changes their ids: they are drawn scaled to the exact view.
+  const bucket = tileScale(m.a), T = TILE / bucket;
   const boxes = layers.map(paintBox);
   const tx0 = Math.floor(vp.x / T), ty0 = Math.floor(vp.y / T);
   const tx1 = Math.floor((vp.x + vp.w) / T), ty1 = Math.floor((vp.y + vp.h) / T);
+  // Device position of world x/y, rounded so neighbouring tiles share their edges exactly (no seams).
+  const dx = (x: number) => Math.round(m.a * x + m.e), dy = (y: number) => Math.round(m.d * y + m.f);
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       const tb = { x: tx * T, y: ty * T, w: T, h: T };
       const inTile: Layer[] = [];
       layers.forEach((l, i) => { const b = boxes[i]; if (!b || overlaps(b, tb)) inTile.push(l); });
       if (!inTile.length) continue;
-      const id = `${docId}:${scale}:${px}:${py}:${tx}:${ty}`;
+      const id = `${docId}:${bucket}:${tx}:${ty}`;
       const key: unknown[] = [hideLayerId, fontEpoch];
       for (const l of inTile) key.push(l, ...rasterBufferIds([l]).map(bufferVersion));
       let tile = tiles.get(id);
@@ -64,15 +73,17 @@ export function drawTiled(
         const canvas = tile?.canvas ?? createCanvas(TILE, TILE), c = ctx2d(canvas);
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.clearRect(0, 0, TILE, TILE);
-        c.setTransform(scale, 0, 0, scale, px - tx * TILE, py - ty * TILE);
+        c.setTransform(bucket, 0, 0, bucket, -tx * TILE, -ty * TILE);
         for (const l of inTile) paint(c, l);
         tile = { key, canvas };
         tiles.set(id, tile);
         editorCacheBudget.put(`tile:${id}`, TILE * TILE * 4, () => tiles.delete(id));
       }
+      const x0 = dx(tb.x), y0 = dy(tb.y), x1 = dx(tb.x + T), y1 = dy(tb.y + T);
+      if (x1 <= x0 || y1 <= y0) continue;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(tile.canvas, ex + tx * TILE, ey + ty * TILE);
+      ctx.drawImage(tile.canvas, x0, y0, x1 - x0, y1 - y0);
       ctx.restore();
     }
   }
