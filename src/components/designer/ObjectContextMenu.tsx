@@ -8,12 +8,17 @@ import { applyClipMask, clipRefusal } from '../../engine/design/clipMask';
 import { restackSelection } from '../../engine/design/stackOrderActions';
 import type { StackOp } from '../../engine/design/stackOrder';
 import { objectPicks, onlyPick, pickedCount } from '../../engine/design/objectSelection';
-import { copyStyle, hasCopiedStyle, hasObjectClipboard, pasteObjects, pasteStyle, pickedVectorShapes } from '../../engine/design/objectClipboard';
-import { replaceWithAsset, savePicksAsAsset } from '../../engine/design/objectMenuActions';
+import { copyStyle, hasCopiedStyle, pasteStyle, pickedVectorShapes, type StylePart } from '../../engine/design/objectClipboard';
+import { copyPicksAsPng, replaceWithAsset, savePicksAsAsset } from '../../engine/design/objectMenuActions';
 import { objectGroupKey } from './objectGroupKeys';
 import { MenuSub } from './MenuSub';
-import { copyPickedObjects } from './designerClipboard';
+import { copyPickedObjects, pasteFromSystemClipboard } from './designerClipboard';
 import { BOOL_ICONS } from './BooleanOps';
+
+/** «Paste properties» parts (Figma's split); Ctrl+Alt+V pastes All. */
+const STYLE_PARTS: Array<{ part: StylePart; label: string }> = [
+  { part: 'all', label: 'All' }, { part: 'fill', label: 'Fill' }, { part: 'stroke', label: 'Stroke' }, { part: 'effects', label: 'Effects' },
+];
 
 const STACK: Array<{ op: StackOp; label: string; icon: LucideIcon }> = [
   { op: 'front', label: 'Bring to front', icon: ArrowUpToLine },
@@ -63,9 +68,12 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
       {sep}
       <MenuSub icon={Copy} label="Copy" left={subLeft}>
         <MenuItem icon={Copy} label="Copy object" onClick={() => run(() => { if (!copyPickedObjects(sessionId, doc.id)) toast('Pick vector shapes to copy.', 'info'); })} />
-        <MenuItem icon={Copy} label="Paste object" disabled={!hasObjectClipboard()} onClick={() => run(() => { pasteObjects(sessionId, doc.id); })} />
+        <MenuItem icon={ImageIcon} label="Copy as PNG" onClick={() => run(() => { void copyPicksAsPng(sessionId, doc.id); })} />
+        <MenuItem icon={Copy} label="Paste object" onClick={() => run(() => { void pasteFromSystemClipboard(sessionId, doc.id); })} />
         <MenuItem icon={ClipboardCopy} label="Copy properties" onClick={() => run(() => { if (copyStyle(sessionId, doc.id)) toast('Properties copied', 'success'); })} />
-        <MenuItem icon={ClipboardCopy} label="Paste properties" disabled={!hasCopiedStyle() || locked} onClick={() => run(() => { pasteStyle(sessionId, doc.id); })} />
+        <MenuSub icon={ClipboardCopy} label="Paste properties" left={subLeft} disabled={!hasCopiedStyle() || locked}>
+          {STYLE_PARTS.map((p) => <MenuItem key={p.part} icon={ClipboardCopy} label={p.label} onClick={() => run(() => { pasteStyle(sessionId, doc.id, p.part); })} />)}
+        </MenuSub>
       </MenuSub>
       <MenuSub icon={ImageIcon} label="Change object…" left={subLeft} disabled={locked || !recent.length}>
         {recent.map((a) => <MenuItem key={a.id} icon={ImageIcon} label={a.name ?? a.id} onClick={() => run(() => { void replaceWithAsset(sessionId, doc.id, a.id); })} />)}

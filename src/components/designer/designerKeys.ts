@@ -14,7 +14,8 @@ import { colorKey } from './colorKeys';
 import { SELECT_SHAPES } from '../../engine/design/selectShape';
 import { sizeRangeFor, stepBrushSize } from '../../engine/design/brushSizeStep';
 import { showValueNotice } from '../../engine/design/valueNotice';
-import { deleteLayers, mergeDown, redoDoc, undoDoc } from '../../engine/design/actions';
+import { deleteLayers, duplicateLayer, mergeDown, redoDoc, undoDoc } from '../../engine/design/actions';
+import { duplicateObjects, hasCopiedStyle, pasteStyle } from '../../engine/design/objectClipboard';
 import { activeLayer } from '../../engine/design/doc';
 import { record } from '../../engine/design/history';
 import { toolBlockReason } from '../../engine/design/rules';
@@ -129,12 +130,26 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     // Ctrl+E: merge the active layer down, as in Photoshop, Krita and SAI.
     e.preventDefault();
     void mergeDown(sessionId, doc.id, doc.activeLayerId);
-  } else if (mod && (k === 'a' || k === 'd' || k === 'j' || (k === 'i' && e.shiftKey))) {
-    // Pixel selection: all, deselect, to a new layer, invert.
+  } else if (mod && e.altKey && !e.shiftKey && !altGr && (e.code === 'KeyV' || k === 'v')) {
+    // Ctrl+Alt+V: paste all the copied properties on the picked shapes (Figma).
+    e.preventDefault();
+    if (hasCopiedStyle()) pasteStyle(sessionId, doc.id);
+  } else if (mod && !e.altKey && !e.shiftKey && k === 'd') {
+    // Ctrl+D: duplicate the picked shapes, repeating the last duplicate's move (Illustrator, Figma, Affinity); none picked: the active layer.
+    e.preventDefault();
+    if (pickedHere(doc)) { if (!duplicateObjects(sessionId, doc.id)) toast('The picked shapes are locked.', 'info'); }
+    else if (doc.activeLayerId) duplicateLayer(sessionId, doc.id, doc.activeLayerId);
+  } else if ((mod && e.shiftKey && !e.altKey && k === 'a') || (!mod && !e.altKey && e.key === 'Escape' && !e.defaultPrevented && !useShapeEdit.getState().byDoc[doc.id] && (getSelection(doc.id) || pickedHere(doc)))) {
+    // Ctrl+Shift+A or Esc: deselect the pixel selection and the picked shapes. Esc is not cancelled: the other Esc
+    // listeners (a drawer, a menu) still take it.
+    if (mod) e.preventDefault();
+    if (getSelection(doc.id)) { record(doc); setSelection(doc.id, null); }
+    setObjectPick(doc.id, null);
+  } else if (mod && (k === 'a' || k === 'j' || (k === 'i' && e.shiftKey))) {
+    // Pixel selection: all, to a new layer, invert.
     e.preventDefault();
     if (k !== 'j') record(doc);
     if (k === 'a') selectAll(doc);
-    else if (k === 'd') setSelection(doc.id, null);
     else if (k === 'i') invertSelection(doc);
     else { const err = selectionToLayer(sessionId, doc); if (err) toast(err, 'error'); }
   } else if (!e.altKey && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace') && deletePickedNode(sessionId, doc.id, mod ? 'line' : 'auto')) {

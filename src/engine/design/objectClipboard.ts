@@ -5,6 +5,7 @@ import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection'
 import { commitLayers } from './objectOps';
 import { shapeSvg, n } from './export';
 import { allClosed, outlineOf } from './shapeBoolean';
+import { importSvg } from './svgImport';
 
 /*
  * Copy, paste and "copy properties" of picked vector shapes, plus the pure geometry the object menu needs (fit a
@@ -38,8 +39,10 @@ function shapesToSvg(shapes: readonly VectorShape[]): string | null {
 
 // ------------------------------------------------------------------ objects
 
-let held: { shapes: VectorShape[]; pastes: number; svg: string | null } | null = null;
+let held: { shapes: VectorShape[]; pastes: number; svg: string | null; pasteDoc: string | null } | null = null;
 
+/** Where a paste goes: `inPlace` keeps the copied position (Ctrl+Shift+V); `view` is the part of the page on screen. */
+export interface PasteAt { inPlace?: boolean; view?: Box | null }
 
 export const hasObjectClipboard = (): boolean => Boolean(held);
 /** True when this system-clipboard text is what the last object copy wrote (so a Ctrl+V of other text is left alone). */
@@ -52,17 +55,18 @@ export function copyObjects(sessionId: string, docId: string): string | null {
   const shapes = doc ? pickedVectorShapes(doc, objectPicks(docId)).map((x) => structuredClone(x.shape)) : [];
   if (!shapes.length) return null;
   const svg = shapesToSvg(shapes);
-  held = { shapes, pastes: 0, svg };
+  held = { shapes, pastes: 0, svg, pasteDoc: docId };
   return svg;
 }
 
-/** Paste the held shapes on top of the active vector layer (a new layer when the active one is not an unlocked vector layer). One undo step; the copies end up picked. */
-export function pasteObjects(sessionId: string, docId: string): string[] | null {
+const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const centerOn = (box: Box, view: Box): [number, number] => [view.x + view.w / 2 - (box.x + box.w / 2), view.y + view.h / 2 - (box.y + box.h / 2)];
+
+/** Put copies of `shapes` (moved by dx, dy, fresh ids, loose) on top of the active vector layer, or of a new one when it is not an unlocked visible vector layer. One undo step; the copies end up picked. */
+function insertShapes(sessionId: string, docId: string, shapes: readonly VectorShape[], dx: number, dy: number): string[] | null {
   const doc = getDoc(sessionId, docId);
-  if (!doc || !held) return null;
-  held.pastes += 1;
-  const off = 12 * held.pastes;
-  const copies = freshShapeIds(held.shapes.map((x) => structuredClone(x)), (x) => ({ groupId: undefined, x: x.x + off, y: x.y + off })); // groups are not kept: each paste starts loose
+  if (!doc || !shapes.length) return null;
+  const copies = freshShapeIds(shapes.map((x) => structuredClone(x)), (x) => ({ groupId: undefined, x: x.x + dx, y: x.y + dy })); // groups are not kept: each paste starts loose
   const active = doc.layers.find((l) => l.id === doc.activeLayerId);
   const into = active?.type === 'vector' && !active.locked && active.visible ? active.id : null;
   const layer = into ? null : newVectorLayer('Pasted shapes');
@@ -76,14 +80,88 @@ export function pasteObjects(sessionId: string, docId: string): string[] | null 
   return copies.map((s) => s.id);
 }
 
+/**
+ * Paste the held shapes (Illustrator, Inkscape): in place with `inPlace`; else the next +12 px step while the original
+ * box is on screen, or the centre of the view when it is not. The step count restarts on a new copy and in another document.
+ */
+export function pasteObjects(sessionId: string, docId: string, at: PasteAt = {}): string[] | null {
+  if (!held || !getDoc(sessionId, docId)) return null;
+  if (held.pasteDoc !== docId) { held.pasteDoc = docId; held.pastes = 0; }
+  const box = picksBox(held.shapes);
+  let dx = 0, dy = 0;
+  if (!at.inPlace && box && at.view && !overlaps(box, at.view)) [dx, dy] = centerOn(box, at.view);
+  else if (!at.inPlace) { held.pastes += 1; dx = dy = 12 * held.pastes; }
+  return insertShapes(sessionId, docId, held.shapes, dx, dy);
+}
+
+/** Text that is an SVG document (from OGS, Inkscape, Figma, a browser…). */
+export const isSvgText = (text: string): boolean => /^\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(text) && /<\/svg>\s*$/i.test(text);
+
+/**
+ * Paste system-clipboard text: the SVG OGS copied takes the fast way (the held shapes, every field); any other SVG goes
+ * through the importer (svgImport) and its editable shapes are pasted, centred in the view unless `inPlace`. Text that is
+ * not SVG does nothing (null); an SVG the importer refuses throws its reason. Elements the importer would rasterize are
+ * skipped, and the pasted shapes land loose in one layer (the SVG's layer opacity, blend, hidden and groups are not kept).
+ */
+export async function pasteSvgText(sessionId: string, docId: string, text: string, at: PasteAt = {}): Promise<string[] | null> {
+  if (isHeldSvg(text)) return pasteObjects(sessionId, docId, at);
+  if (!isSvgText(text)) return null;
+  const res = await importSvg(text, 'Pasted', async () => null);
+  if ('error' in res) throw new Error(`Could not paste the SVG: ${res.error}`);
+  const shapes = res.doc.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []));
+  const box = picksBox(shapes);
+  if (!box) return null;
+  const [dx, dy] = !at.inPlace && at.view ? centerOn(box, at.view) : [0, 0];
+  return insertShapes(sessionId, docId, shapes, dx, dy);
+}
+
+// ------------------------------------------------------------------ duplicate
+
+let lastDup: { docId: string; pairs: Array<[string, string]> } | null = null;
+
+/**
+ * Duplicate the picked shapes in their own layers (Ctrl+D). The copies sit 12 px off; when the picked shapes are the
+ * last duplicates, the step is how far they now are from their sources, so moving a copy and duplicating again repeats
+ * that move (Illustrator, Figma, Affinity). One undo step; the copies end up picked. Null when nothing unlocked is picked.
+ */
+export function duplicateObjects(sessionId: string, docId: string): string[] | null {
+  const doc = getDoc(sessionId, docId);
+  const hit = doc ? pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked) : [];
+  if (!doc || !hit.length) return null;
+  let dx = 12, dy = 12;
+  const ids = new Set(hit.map((x) => x.shape.id));
+  if (lastDup?.docId === docId && lastDup.pairs.length === ids.size && lastDup.pairs.every(([, c]) => ids.has(c))) {
+    const all = new Map(doc.layers.flatMap((l) => (l.type === 'vector' ? l.shapes.map((s) => [s.id, s] as const) : [])));
+    const pair = lastDup.pairs.find(([src]) => all.has(src));
+    if (pair) { dx = all.get(pair[1])!.x - all.get(pair[0])!.x; dy = all.get(pair[1])!.y - all.get(pair[0])!.y; }
+  }
+  const byLayer = new Map<string, VectorShape[]>();
+  for (const x of hit) byLayer.set(x.layer.id, [...(byLayer.get(x.layer.id) ?? []), x.shape]);
+  const pairs: Array<[string, string]> = [], picks: ObjectPick[] = [], added = new Map<string, VectorShape[]>();
+  for (const [layerId, shapes] of byLayer) {
+    const copies = freshShapeIds(shapes, (s) => ({ groupId: undefined, x: s.x + dx, y: s.y + dy }));
+    copies.forEach((c, i) => pairs.push([shapes[i].id, c.id]));
+    added.set(layerId, copies);
+    picks.push({ layerId, ids: copies.map((c) => c.id) });
+  }
+  mutateDoc(sessionId, docId, (d) => ({ ...d, layers: d.layers.map((l) => (l.type === 'vector' && added.has(l.id) ? { ...l, shapes: [...l.shapes, ...added.get(l.id)!] } : l)) }));
+  setObjectPicks(docId, picks);
+  lastDup = { docId, pairs };
+  return pairs.map((p) => p[1]);
+}
+
 // ------------------------------------------------------------------ properties
 
-/** The look fields «Paste properties» carries (SVG-ish: fills, stroke, opacity, blur, dash, caps). Geometry never moves. */
-const STYLE_KEYS = [
-  'fill', 'fillColor', 'fillToken', 'fillGradient', 'fillOpacity', 'fillRule',
-  'stroke', 'strokeColor', 'strokeToken', 'strokeGradient', 'strokeWidth', 'widthToken', 'strokeOpacity', 'strokeAlign',
-  'join', 'cap', 'miter', 'dash', 'dashOffset', 'paintOrder', 'blur', 'markerStart', 'markerEnd', 'scaleStroke',
-] as const;
+/** The look fields «Paste properties» carries (SVG-ish: fills, stroke, opacity, blur, dash, caps), by part. Geometry never moves. */
+const STYLE_PARTS = {
+  fill: ['fill', 'fillColor', 'fillToken', 'fillGradient', 'fillOpacity', 'fillRule'],
+  stroke: ['stroke', 'strokeColor', 'strokeToken', 'strokeGradient', 'strokeWidth', 'widthToken', 'strokeOpacity', 'strokeAlign',
+    'join', 'cap', 'miter', 'dash', 'dashOffset', 'paintOrder', 'markerStart', 'markerEnd', 'scaleStroke'],
+  effects: ['blur'],
+} as const;
+/** «Paste properties» parts: all of them, or only the fill, the stroke or the effects (Figma's paste-properties split). */
+export type StylePart = 'all' | keyof typeof STYLE_PARTS;
+const STYLE_KEYS = [...STYLE_PARTS.fill, ...STYLE_PARTS.stroke, ...STYLE_PARTS.effects] as const;
 export type ShapeStyle = Partial<Pick<VectorShape, (typeof STYLE_KEYS)[number]>>;
 
 let style: { look: ShapeStyle; givesFill: boolean } | null = null;
@@ -112,9 +190,9 @@ const admits = (fill: boolean, k: string): boolean => fill || !LINE_NO_FILL.has(
  * does not keep an older gradient or dash); fill fields of a source with no fill to give (a line, an open path without fill)
  * stay as the target had them, and a line target takes no fill.
  */
-function withStyle(s: VectorShape, look: ShapeStyle, sourceFill: boolean): VectorShape {
+function withStyle(s: VectorShape, look: ShapeStyle, sourceFill: boolean, part: StylePart = 'all'): VectorShape {
   const next = { ...s } as Record<string, unknown>;
-  for (const k of STYLE_KEYS) {
+  for (const k of part === 'all' ? STYLE_KEYS : STYLE_PARTS[part]) {
     if (!admits(sourceFill, k) || !admits(s.type !== 'line', k)) continue;
     const v = (look as Record<string, unknown>)[k];
     if (v === undefined) delete next[k]; else next[k] = structuredClone(v);
@@ -131,8 +209,8 @@ export function copyStyle(sessionId: string, docId: string): boolean {
   return true;
 }
 
-/** Apply the remembered look to every picked shape (every layer), one undo step. Returns how many changed. */
-export function pasteStyle(sessionId: string, docId: string): number {
+/** Apply the remembered look (all of it, or one part) to every picked shape (every layer), one undo step. Returns how many changed. */
+export function pasteStyle(sessionId: string, docId: string, part: StylePart = 'all'): number {
   const doc = getDoc(sessionId, docId);
   if (!doc || !style) return 0;
   const hit = pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked);
@@ -140,7 +218,7 @@ export function pasteStyle(sessionId: string, docId: string): number {
   const { look, givesFill: sourceFill } = style, ids = new Set(hit.map((x) => x.shape.id));
   const layers = [...new Set(hit.map((x) => x.layer.id))].map((id) => {
     const l = doc.layers.find((q) => q.id === id) as VectorLayer;
-    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, sourceFill) : s)) };
+    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, sourceFill, part) : s)) };
   });
   commitLayers(sessionId, docId, layers);
   return hit.length;
