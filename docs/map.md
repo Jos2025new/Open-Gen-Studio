@@ -20,23 +20,23 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 552 | 459 |
-| [store.ts](../src/store/store.ts) | 382 | 480 |
+| [types.ts](../src/engine/types.ts) | 552 | 461 |
+| [store.ts](../src/store/store.ts) | 382 | 481 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 187 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 139 | 0 |
-| [actions.ts](../src/engine/design/actions.ts) | 109 | 110 |
+| [actions.ts](../src/engine/design/actions.ts) | 109 | 111 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 83 | 8 |
 | [doc.ts](../src/engine/design/doc.ts) | 77 | 126 |
 | [id.ts](../src/lib/id.ts) | 74 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 66 | 37 |
-| [media.ts](../src/lib/media.ts) | 66 | 91 |
+| [media.ts](../src/lib/media.ts) | 66 | 94 |
 | [raster.ts](../src/engine/design/raster.ts) | 60 | 50 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 50 | 3 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 46 | 15 |
-| [render.ts](../src/engine/design/render.ts) | 43 | 19 |
+| [render.ts](../src/engine/design/render.ts) | 43 | 20 |
 | [actions.ts](../src/engine/actions.ts) | 41 | 44 |
 | [graph.ts](../src/engine/flow/graph.ts) | 40 | 35 |
 | [format.ts](../src/lib/format.ts) | 40 | 1 |
@@ -57,11 +57,11 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 9 |
 | `src/components/studio` | 9 | 8 |
 | `src/components/ui` | 27 | 34 |
-| `src/engine` | 113 | 545 |
+| `src/engine` | 113 | 548 |
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 69 |
-| `src/engine/design` | 201 | 315 |
+| `src/engine/design` | 201 | 317 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 12 |
 | `src/engine/gpu` | 6 | 1 |
@@ -73,8 +73,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 101 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 45 | 566 |
-| `src/store` | 20 | 484 |
+| `src/lib` | 45 | 569 |
+| `src/store` | 20 | 485 |
 
 308 de 964 módulos no tienen ningún test que los importe directamente.
 
