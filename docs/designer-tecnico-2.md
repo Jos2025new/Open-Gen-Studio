@@ -40,6 +40,18 @@ Todos usan `Popover` y `usePopover` de `src/components/ui/Popover.tsx`: presets 
 
 Dos fuentes: la lista que ve Ajustes → Shortcuts (`src/engine/shortcuts.ts`, `DESIGN_TOOL_KEYS` en la línea 4) y el manejador `designerKey` (`designerKeys.ts:31`). Hay un test que las compara con el README (`tests/readme-shortcuts.test.ts`, contrato `shortcuts` de [map-contracts.md](map-contracts.md)). Tabla completa en [[atajos]]. Se ignoran con foco en un campo de texto o con un popover abierto. Guía: [[designer-guia-usuario#Atajos de teclado]].
 
+## Menús, recorte y páginas (`task/designer-menus`, 2026-12-13)
+
+Continuación de las superficies de arriba; tabla de código y tests en [features/designer-menus](features/designer-menus.md) y decisiones en [089](history/089-2026-12-W50-designer-menus.md).
+
+- **Clic derecho**: `Stage.tsx` decide con `stageContextPick.ts` si el clic cae en un objeto, una regla o una guía y abre `ObjectContextMenu`, `StageContextMenu` o `GuideContextMenu`. Los tres usan `ContextMenuShell` (posición, reclamp, Escape, cierre) y `MenuSub` (submenús). Son los tres clics derechos del Designer (antes solo había dos, ver [menus-contextuales](designer-controles/menus-contextuales.md)).
+- **Recorte**: `clipBy`/`isClip` en `VectorShape`. `clipGeometry.ts` no importa el store (evita el ciclo con `export.ts`); `render.ts` aplica el recorte al lienzo y `export.ts` lo escribe como `clipPath`. Copiar y duplicar reasignan los ids de máscara (`freshShapeIds`).
+- **Cuchillo y Shape Builder** comparten `useBoardOverlay` (Escape, Espacio, Alt, pan reenviado). `shapeBuilderSet.ts` decide el conjunto (selecciones de varias capas, resultado en la capa más alta); `knifeCut.ts` corta formas y, con `knifeDocument`, el documento. `replaceAcross` aplica el resultado de ambos en un solo paso de deshacer.
+- **Páginas**: `docPages.ts` (`newArtboardLike`, `duplicateDoc`, `copyDocImage`) reutiliza `newBlankDoc` y un solo `copyLayerPixels` compartido con `duplicateLayer`.
+- **Plantillas y paletas**: viven en la Library (`libraryTemplate.ts`; entradas de plantilla y de colores), no en `ui`. `ui.palettes` solo guarda la paleta activa (`{ active }`, persistente junto con `showGrid` y `gridSize`); `ui.guideSets` y las paletas guardadas en `ui` fueron un paso intermedio de la rama (nunca estuvieron en `main`), así que no hay migración. `palettes.ts` usa `lib/color` para el corte por mediana.
+- **Miniaturas**: `libraryThumb.ts` elige qué muestra cada tarjeta; `docThumb.ts` dibuja el documento con `drawDoc` (origen `thumbnail`) una vez por objeto de documento (`WeakMap`).
+- **Comandos**: 36 `designer.*` nuevos (`clip` 3, `object` 6, y 27 en `designerTools`, `designerPalettes`, `designerTemplates` y `designerGuides`); el mapa de contratos los recoge en [map.md](map.md).
+
 ## Hallazgos conocidos
 
 Copiados del apartado 8 de [[hallazgos]], con el estado de verificación. Ninguno se comprobó ejecutando la app.

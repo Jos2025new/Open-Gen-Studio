@@ -54,6 +54,8 @@ Pruebas: `tests/fix-overlaps.test.ts` («curved segments stay the original curve
 
 ## Shape Builder (`ShapeBuilder.tsx`, `shapeBuilder.ts`)
 
+> Actualización 2026-12-13 (`task/designer-menus`): el Shape Builder tiene entrada propia en la caja, se elige dentro de la herramienta, trabaja con formas de varias capas (`shapeBuilderSet.ts`), corta caminos abiertos, elige por caja, une o borra, toma el color de arriba, de abajo o el actual y descarta fragmentos finos; las booleanas también salen del menú del objeto y tienen comando (`designer.shape.boolean`, `designer.shape.build`). Las booleanas siguen limitadas a una capa (D40). Ver [designer-menus](../features/designer-menus.md). Lo que sigue es el estado del 2026-11-01.
+
 Herramienta de Shift+M con dos o más formas elegidas. Ocupa el lienzo mientras está activa, así que el escenario no recibe sus punteros (la rueda pasa al lienzo).
 
 - **Al pasar el puntero** se resaltan las regiones que forman las formas (con trama); las regiones se calculan una vez por conjunto de formas.

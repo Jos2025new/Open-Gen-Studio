@@ -14,6 +14,7 @@ Guía para quien usa el Designer, sin rutas de código. Los nombres de botones y
 - [[#Selección]]
 - [[#Efectos]]
 - [[#Tamaño del lienzo]]
+- [[#Menú del objeto y recorte]], [[#Cuchillo y Shape Builder]], [[#Páginas del documento]], [[#Plantillas y paletas]], [[#Reglas, guías y cuadrícula]]
 - [[#Exportar y guardar en Library]]
 - [[#Atajos de teclado]]
 - [[#Consejos]]
@@ -219,6 +220,42 @@ El botón `Canvas size` de la barra superior (muestra el tamaño actual) abre un
 
 Técnico: [[designer-tecnico#Límites de recursos]]; [[designer-tecnico-2#Popovers]].
 
+## Menú del objeto y recorte
+
+**Qué hace**: el clic derecho sobre una forma abre un menú con lo que se hace con un objeto. **Cuándo usarlo**: ordenar, combinar, recortar y reutilizar formas sin buscar el botón. Para varias formas, elígelas antes con Edit y Shift+clic.
+
+- `Arrange`: `Bring to front`, `Bring forward`, `Send backward` y `Send to back`.
+- `Clipping` (con 2 o más objetos): `Clip with object below` usa el objeto de abajo como máscara del elegido, `Clip with top object` usa el de arriba, `Release clipping` lo suelta. La máscara no se pinta; solo recorta. Sale igual al exportar a SVG.
+- `Boolean` (2 o más formas de la misma capa): `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, más `Shape Builder`. Si eliges formas de capas distintas, el menú lo avisa.
+- `Group` y `Ungroup`.
+- `Copy` abre `Copy object`, `Paste object`, `Copy properties` y `Paste properties`. Copiar un objeto lo guarda como SVG, así que también lo pegas en otros programas.
+- `Change object…` sustituye la forma por una de las últimas imágenes de Assets. `Save to Assets` guarda lo elegido en la Library.
+
+Al editar nodos, un clic en espacio vacío termina la edición; arrastrar sigue haciendo marquesina.
+
+Técnico: [designer-menus](features/designer-menus.md).
+
+## Cuchillo y Shape Builder
+
+- `Knife` (Shift+K): arrastra una línea sobre los objetos elegidos (si no hay, sobre la capa activa) y los corta en un solo paso; Shift fuerza línea recta. Con `Cut the document` la línea parte la página en dos documentos.
+- `Shape Builder` (Shift+M): con las formas elegidas (de una o varias capas), arrastra sobre las zonas para unirlas (`Merge`) o borrarlas (`Delete`; Alt invierte el modo un momento); una caja sobre espacio vacío elige formas. Sin formas elegidas, trabaja con las de la capa activa. El color sale del objeto de arriba, el de abajo o el color actual. No deja fragmentos finos sueltos. Escape sale.
+
+## Páginas del documento
+
+Arriba a la derecha de la página hay dos iconos. `+` crea una mesa de trabajo nueva con el mismo tamaño (la base de las futuras páginas). `…` abre: `New`, `Transform`, `Rename`, `Save as Template`, `Extract color palette`, `Copy` (la imagen del documento al portapapeles), `Duplicate`, `Properties` y `Delete`, que pide confirmación en el mismo menú.
+
+## Plantillas y paletas
+
+- `Save as Template` guarda el documento en la Library; `New > From template` abre una copia. Las guías también se guardan como plantilla (`Save guides as template`, en el menú de reglas y guías o en `Guides & rulers`) y se aplican a otro documento.
+- Paletas: en `Color`, elige la paleta activa (`Basic` al empezar, o `None`) o una de las seis incorporadas. `Palette from…` la extrae de una imagen, un asset o el documento y la guardas con nombre; `Apply palette to…` recolorea el documento, una imagen o la copia de un asset. Una paleta guardada **no es una marca**: no sustituye a tu kit de marca ni cambia los colores de las formas nuevas.
+- En la Library, los filtros `Templates` y `Palettes` los listan. Cada tarjeta muestra su contenido: la página, las líneas de guía o las bandas de color.
+
+## Reglas, guías y cuadrícula
+
+Clic derecho sobre una regla o una guía: `Guide properties…`, `Save guides as template`, `Delete guide` (sobre una guía) y `Clear all guides`. En `Guides & rulers`: `Show grid`, `Grid spacing (px)` y `Snap to grid` (encenderlo enciende también Snap).
+
+Técnico: [designer-menus](features/designer-menus.md); ver [[guias]].
+
 ## Exportar y guardar en Library
 
 - `Save to Library`: elige `Image` para guardar un PNG con `Save`, o `Editable` para guardar el documento con sus capas. Si el documento ya está enlazado, el panel abre en `Editable`. Al guardar un documento enlazado, las capas que borraste salen también de la entrada; la versión anterior queda en `Versions`.
@@ -230,7 +267,7 @@ Técnico: [[designer-tecnico#Importar y exportar]].
 
 ## Atajos de teclado
 
-**Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.
+**Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler, Shift+M Shape Builder, Shift+K Knife. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.
 
 **Generales**: Ctrl+S guardar, Ctrl+Z deshacer, Ctrl+Shift+Z o Ctrl+Y rehacer, Shift+R reglas y guías, Ctrl+G agrupar capas, Ctrl+E fusionar hacia abajo, Ctrl+A / Ctrl+D / Ctrl+Shift+I / Ctrl+J para la selección de píxeles, flechas para mover (Shift: 10 px). Espacio mantenido desplaza la vista. Alt-clic con Brush o Fill toma un color. Los atajos no actúan mientras escribes en un campo.
 

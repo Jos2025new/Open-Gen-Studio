@@ -29,7 +29,7 @@ Cada sesión tiene tres lienzos. Pasas de uno a otro sin perder nada, y el agent
 | --- | --- |
 | **Chat** | Conversar con el agente. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
 | **Node** | Ver el trabajo como un flujo de tarjetas conectadas: cambiar un ajuste, volver a ejecutar un paso, ramificar. Cada nodo guarda sus propios ajustes. |
-| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. |
+| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. Clic derecho sobre un objeto para ordenar, combinar (booleanas), recortar con máscaras, copiar o guardarlo; cuchillo, Shape Builder, plantillas y paletas guardadas en la Library. |
 
 Puedes pedirle al agente que se mueva por ti: «llévalo a nodos», «mándalo al Designer», «vuelve al chat». Los resultados viajan contigo y no se generan de nuevo.
 

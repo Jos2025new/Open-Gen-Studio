@@ -225,6 +225,11 @@ Después, por riesgo: B3 (el presupuesto no es un máximo), B4 (gasto que cambi�
 | D57 | Guardado sin capas sin explicar; deshacer solo en memoria (protegida) | alto | 2026-11-05 |
 | D58 | Aceptar o rechazar la ADR 0028 | medio | 2026-11-05 |
 | D59 | Latencia: eventos predichos y canvas desynchronized sin probar | bajo | 2026-11-05 |
+| D60 | Menús del Designer: guías débiles en miniaturas pequeñas | bajo | 2026-12-13 |
+| D61 | «1080×1080» recortado al pasar el ratón por una tarjeta estrecha | bajo | 2026-12-13 |
+| D62 | Parpadeo de la lista de documentos al guardar plantilla de guías | bajo | 2026-12-13 |
+| D63 | Miniatura de diseño carga capas al entrar en pantalla | bajo | 2026-12-13 |
+| D64 | Copiar imagen del documento sin comando del agente | bajo | 2026-12-13 |
 
 ### Interfaz por espacios (GUI) · [detalle](pendientes-gui.md)
 
