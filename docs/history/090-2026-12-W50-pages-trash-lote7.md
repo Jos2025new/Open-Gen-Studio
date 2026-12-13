@@ -53,3 +53,12 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 - **Suite completa de Vitest:** se corrió en `3274057c` (6,219 passed; los 4 archivos que fallaron se corrigieron en `c68b8825` y pasaron 100%). **Pendiente antes de fusionar a `main`:** re-correr `npm test` completo sobre el HEAD final.
 - **Prueba visual en `dev:sandbox` (`http://127.0.0.1:5183`, detenido):** 0 errores de consola; verificados Pages, `PagesStrip`, `PageEditOverlay`, `Global colors`, `PagesExportSection` y `+ Columns (12)`. Los 2 defectos visuales encontrados (desborde de `Import` en 222 px y cierre de popover al activar `Edit pages`) se corrigieron en `50992a76`.
 - **Auditoría ciega independiente + pasada KISS:** ejecutadas por subagentes externos solo-lectura sobre `4ff509cc..33f3e7fb` y `4ff509cc..50992a76`; hallazgos CRITICAL/HIGH/MEDIUM corregidos en `50992a76` y refactor KISS en `136fd1de`.
+
+## 4. Ronda 3 B: correcciones a lo que la fila 17 y la 3 daban por hecho
+
+- **Booleana viva:** la fila 17 decía «mueve fuentes», pero solo `translateLayer` lo hacía. Flechas, arrastre, alinear, voltear y escalar devolvían las piezas a su sitio al liberar. Ahora todas pasan por `carryLive` (`affine.ts`). «Dividir objetos de debajo» respeta las guardas del lote 1.
+- **`doc.grid`:** con `visible:false` anulaba el imán del usuario. Ahora el interruptor del usuario decide y `doc.grid` solo da el tamaño.
+- **Interop SVG (fila 3):** las pages no aplicaban viewBox→page (mm, origen ≠ 0) y el artboard de Illustrator entraba también como objeto. El SVG multipágina no recortaba por page y la región de FX era `0,0,W×H`. Corregido, con tests de ida y vuelta.
+- **Mover o duplicar page con objetos:** actuaba por capa entera; ahora actúa por objeto.
+- **Colores globales:** un paso de deshacer por cada `onChange`; ahora uno por arrastre. «Bind» solo enlazaba el relleno; ahora también el trazo y el texto. Borrar pide confirmación inline.
+- **Guías y pegar propiedades:** el candado no cubría «Guides from selection» ni el color; Clear y aplicar plantilla perdían el color. La parte «text» actuaba sobre la capa activa con formas elegidas.
