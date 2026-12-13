@@ -156,7 +156,7 @@ export const commands = [
       // Same rule as the Guides & rulers card: snapping saves the spacing in force, and keeps following a new spacing while on.
       if (args.snap !== undefined || (args.size !== undefined && snap.grid)) {
         const next = args.snap ?? Boolean(snap.grid);
-        setUi((u) => ({ snapByMode: { ...u.snapByMode, [mode]: { ...snap, grid: next ? size : 0, ...(args.snap ? { on: true } : {}) } } }));
+        setUi((u) => ({ snapByMode: { ...u.snapByMode, [mode]: { ...snap, grid: next ? size : 0, ...(args.snap ? { on: true } : {}) } }, snapGrid: { ...u.snapGrid, [mode]: next } }));
       }
       const now = useStore.getState().ui;
       return { show: now.showGrid ?? false, size: now.gridSize ?? DEFAULT_GRID, snap: Boolean(snapOptsFor(doc, now.snapByMode).grid) };

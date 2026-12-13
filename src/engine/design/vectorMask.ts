@@ -2,6 +2,7 @@ import type { RasterLayer, VectorLayer } from '../types';
 import { createCanvas, ctx2d } from '../../lib/media';
 import { apply, invert, mapBox, multiply, type Mat } from './matrix';
 import { getRasterSurface } from './raster';
+import { surfaceFor } from './thumbSurface';
 
 const cache = new WeakMap<VectorLayer, { mask: HTMLCanvasElement; pixels: HTMLCanvasElement }>();
 
@@ -21,13 +22,15 @@ export function maskContains(layer: VectorLayer, x: number, y: number): boolean 
 /** Rasterize only the display cache; the layer retains every editable shape and pressure stroke. */
 export function drawMaskedVector(ctx: CanvasRenderingContext2D, layer: VectorLayer, paint: (ctx: CanvasRenderingContext2D) => void): void {
   const mask = layer.pixelMask!;
-  const s = getRasterSurface(mask.id);
+  const s = surfaceFor(mask.id);
   if (!s || !s.canvas.width || !s.canvas.height) return;
   // The display cache is the stored box's size: the paint is shifted by the box's place (x0, y0).
   const pixels = s.canvas;
+  // A reduced surface (a thumbnail's: fw < pxWidth) is stretched back to the mask's full-buffer pixels; in the editor fw === pxWidth and nothing changes.
+  const frame = multiply(maskFrame(mask), [mask.pxWidth / s.fw, 0, 0, mask.pxHeight / s.fh, 0, 0]);
   let entry = cache.get(layer);
   if (!entry || entry.mask !== pixels) {
-    const out = createCanvas(pixels.width, pixels.height), c = ctx2d(out), [a, b, cc, d, e, f] = invert(maskFrame(mask));
+    const out = createCanvas(pixels.width, pixels.height), c = ctx2d(out), [a, b, cc, d, e, f] = invert(frame);
     c.setTransform(a, b, cc, d, e - s.x0, f - s.y0);
     paint(c);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -37,7 +40,7 @@ export function drawMaskedVector(ctx: CanvasRenderingContext2D, layer: VectorLay
     cache.set(layer, entry);
   }
   ctx.save();
-  ctx.transform(...maskFrame(mask));
+  ctx.transform(...frame);
   ctx.drawImage(entry.pixels, s.x0, s.y0);
   ctx.restore();
 }

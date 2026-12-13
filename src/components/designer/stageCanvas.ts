@@ -1,4 +1,4 @@
-import { DEFAULT_GRID, drawGrid, drawGuides } from './drawGuides';
+import { DEFAULT_GRID, drawGrid, drawGuides, GRID_SNAP_COLOR } from './drawGuides';
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { stageCanvasPadding } from '../../engine/design/viewCoordinates';
 import type { Layer } from '../../engine/types';
@@ -190,18 +190,18 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(sx(0)) + 0.5, Math.round(sy(0)) + 0.5, Math.round(doc.width * view.zoom), Math.round(doc.height * view.zoom));
-    if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom);
+    if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom, size);
     // Ruler guides across the whole view (the one being dragged replaces its saved position).
     if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
     // Snap guides: the line the moving layer sticks to, across the view.
     const g = guideLines;
     if (g.x != null || g.y != null) {
       ctx.save();
-      ctx.strokeStyle = '#ff4fd8';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 3]);
-      if (g.x != null) { ctx.beginPath(); ctx.moveTo(Math.round(sx(g.x)) + 0.5, -pad); ctx.lineTo(Math.round(sx(g.x)) + 0.5, size.h + pad); ctx.stroke(); }
-      if (g.y != null) { ctx.beginPath(); ctx.moveTo(-pad, Math.round(sy(g.y)) + 0.5); ctx.lineTo(size.w + pad, Math.round(sy(g.y)) + 0.5); ctx.stroke(); }
+      // A grid line is drawn in teal, apart from guides, page edges and layer alignments (magenta).
+      if (g.x != null) { ctx.strokeStyle = g.grid?.x ? GRID_SNAP_COLOR : '#ff4fd8'; ctx.beginPath(); ctx.moveTo(Math.round(sx(g.x)) + 0.5, -pad); ctx.lineTo(Math.round(sx(g.x)) + 0.5, size.h + pad); ctx.stroke(); }
+      if (g.y != null) { ctx.strokeStyle = g.grid?.y ? GRID_SNAP_COLOR : '#ff4fd8'; ctx.beginPath(); ctx.moveTo(-pad, Math.round(sy(g.y)) + 0.5); ctx.lineTo(size.w + pad, Math.round(sy(g.y)) + 0.5); ctx.stroke(); }
       ctx.restore();
     }
     // Several layers picked: each one's box (dashed) and the box around all of them.

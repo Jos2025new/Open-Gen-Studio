@@ -20,6 +20,8 @@ export function snapOptsFor(doc: Pick<DesignDoc, 'paintMode' | 'layers'>, byMode
 
 /** The switches saved for each mode. Missing newer switches preserve their original on behavior. */
 export type SnapByMode = { drawing?: Partial<SnapOptions>; design?: Partial<SnapOptions> };
+/** The Snap to grid switch of each mode, as it is saved (persistUi.ts). */
+export type SnapGridByMode = { drawing?: boolean; design?: boolean };
 
 /** How close (screen px) an edge or center must come to a target to snap: Inkscape's default object tolerance. */
 export const SNAP_PX = 10;
