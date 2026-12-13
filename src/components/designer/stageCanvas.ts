@@ -7,7 +7,8 @@ import { drawDoc, drawLayer, layerBox } from '../../engine/design/render';
 import { unionBox } from '../../engine/design/doc';
 import { drawEditMarquee } from './StageEditMarquee';
 import { worldPoints } from '../../engine/design/strokes';
-import { checkerTile, drawTransformOverlay } from './stageSprites';
+import { drawTransformOverlay } from './stageSprites';
+import { clipToPagesPath, drawPageChrome, drawPagePapers, viewportWorldBox } from './stagePages';
 import { outlinePicked } from './stageObjMove';
 import { paintGradient } from '../../engine/design/gradient';
 import { pickedIn } from '../../engine/design/objectSelection';
@@ -47,6 +48,8 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   const precision = usePrecisionStage(doc, rv, editingText);
   const grid = useStore((s) => (s.ui.showGrid && !state.board ? s.ui.gridSize ?? DEFAULT_GRID : 0));
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter)) && !state.board;
+  const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
+  const hidePages = useStore((s) => Boolean(s.ui.hidePages));
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
 
   // Pre-warm Before/After untouched source canvases in the background after a cold reload
@@ -78,35 +81,16 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.zoom, view.zoom);
-    // Checkerboard shows transparency.
-    if (!doc.background) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, doc.width, doc.height);
-      ctx.clip();
-      // 12 px screen cells anchored at the page corner, as one repeated tile (one fill instead of a rect per cell,
-      // which grew with the square of the zoom). Drawn in screen space; the clip above still holds.
-      const pattern = ctx.createPattern(checkerTile(), 'repeat');
-      if (pattern) {
-        pattern.setTransform(new DOMMatrix().translate(view.x, view.y));
-        ctx.setTransform(dpr, 0, 0, dpr, off, off);
-        ctx.fillStyle = pattern;
-        ctx.fillRect(view.x, view.y, doc.width * view.zoom, doc.height * view.zoom);
-      }
-      ctx.restore();
-    }
+    // Paint every page paper (2-step shadow, fill or checkerboard) on the infinite canvas.
+    const pageOpts = { hidePages, dpr, off };
+    drawPagePapers(ctx, doc, view, pageOpts);
+    const viewport = viewportWorldBox(view, size, pad);
     const drawPage = (target: CanvasRenderingContext2D) => {
       if (beforeAfter) {
         // Render-only Before comparison: draw non-FX layers directly, substituting developed raster layers
         // with their untouched before-canvas without mutating raster buffers (no rv loop, no IDB write, no Undo).
         target.save();
-        target.beginPath();
-        target.rect(0, 0, doc.width, doc.height);
-        target.clip();
-        if (doc.background) {
-          target.fillStyle = doc.background;
-          target.fillRect(0, 0, doc.width, doc.height);
-        }
+        if (clipViewToPages) clipToPagesPath(target, doc);
         for (const layer of doc.layers) {
           if (!layer.visible || layer.opacity <= 0 || layer.type === 'fx' || layer.id === editingText) continue;
           if (layer.type === 'raster' && layer.develop) {
@@ -130,7 +114,10 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         target.drawImage(precision.frame.canvas, 0, 0);
         recordPrecisionRender(doc.id, precision.frame.backend);
       } else {
-        drawDoc(target, doc, { hideLayerId: editingText ?? undefined });
+        target.save();
+        if (clipViewToPages) clipToPagesPath(target, doc);
+        drawDoc(target, doc, { hideLayerId: editingText ?? undefined, unclipped: true, viewport });
+        target.restore();
         recordPrecisionRender(doc.id, 'canvas2d', precisionUsesLinear(resolveDocColor(doc).precision)
           ? precision.error ?? 'High-precision composition pending' : null);
       }
@@ -293,5 +280,6 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion]);
+    drawPageChrome(ctx, doc, view, pageOpts);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages]);
 }

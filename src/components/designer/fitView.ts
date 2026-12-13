@@ -87,6 +87,17 @@ export function fitWidthView(size: { w: number; h: number }, doc: { width: numbe
   return { zoom, ...rotatedOrigin(size, doc, zoom, targetCenterX, ty, camera) };
 }
 
+/** Fit any world rectangle (a specific page or all pages combined) inside the stage viewport. */
+export function fitBoxView(
+  size: { w: number; h: number },
+  box: { x: number; y: number; w: number; h: number },
+  board?: { bottom: number },
+  camera: FitCamera = 0,
+) {
+  const base = fitView(size, { width: Math.max(1, box.w), height: Math.max(1, box.h) }, board, camera);
+  return { zoom: base.zoom, x: base.x - box.x * base.zoom, y: base.y - box.y * base.zoom };
+}
+
 /** A window that changes size keeps what the user framed around the middle of the view. */
 export function useKeepCenter(size: { w: number; h: number }, setView: (next: (v: { zoom: number; x: number; y: number }) => { zoom: number; x: number; y: number }) => void) {
   const last = useRef(size);

@@ -29,27 +29,10 @@ import { mixFx } from '../fx/canvas';
 import { frameShown, span, takeCanvasCount, traceStatus } from '../../lib/trace';
 
 import { beginRender, type RenderOrigin, type RenderTrace } from '../../lib/renderTrace';
+import { GCO } from './renderBlend';
+import { drawDocInfinite } from './renderInfinite';
 
 /* One renderer for both the editor view and exports, so what you see is what you export. */
-
-const GCO: Record<BlendMode, GlobalCompositeOperation> = {
-  normal: 'source-over',
-  multiply: 'multiply',
-  screen: 'screen',
-  overlay: 'overlay',
-  darken: 'darken',
-  lighten: 'lighten',
-  'color-dodge': 'color-dodge',
-  'color-burn': 'color-burn',
-  'soft-light': 'soft-light',
-  'hard-light': 'hard-light',
-  difference: 'difference',
-  exclusion: 'exclusion',
-  hue: 'hue',
-  saturation: 'saturation',
-  color: 'color',
-  luminosity: 'luminosity',
-};
 
 // Every blend the canvas and CSS mix-blend-mode share (the SVG export writes the same names): the one list of them.
 export const BLEND_MODES = Object.keys(GCO) as BlendMode[];
@@ -241,7 +224,11 @@ function drawGrouped(ctx: CanvasRenderingContext2D, l: VectorLayer, paint: (c: C
 }
 
 /** Draw the document in doc coordinates (caller sets the transform). */
-export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number } = {}): void {
+export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number; unclipped?: boolean; viewport?: Box } = {}): void {
+  if (opts.unclipped) {
+    drawDocInfinite(ctx, doc, { drawLayer, layerBox }, { hideLayerId: opts.hideLayerId, viewport: opts.viewport });
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, doc.width, doc.height);
