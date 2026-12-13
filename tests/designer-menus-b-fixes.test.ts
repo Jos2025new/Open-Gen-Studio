@@ -48,9 +48,9 @@ describe('designer menus B fixes', () => {
     expect(l.shapes[1].clipBy).toBe(l.shapes[0].id);
   });
 
-  it('restyle drops the clip link on new pieces but keeps it for the piece that keeps the id', () => {
+  it('restyle keeps the clip link on every piece; only the piece that keeps the id may stay a clip', () => {
     const src = rect('a', { clipBy: 'm' }), clip = rect('m', { isClip: true });
-    expect(restyle(src, [], 'new').clipBy).toBeUndefined();
+    expect(restyle(src, [], 'new').clipBy).toBe('m');
     expect(restyle(clip, [], 'new').isClip).toBeUndefined();
     expect(restyle(src, [], 'a').clipBy).toBe('m');
   });
