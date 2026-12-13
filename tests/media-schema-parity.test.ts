@@ -24,10 +24,11 @@ async function sha256(value: unknown): Promise<string> {
 // (new color/proof/develop/pdfx4 commands + expanded EXPORT_FORMATS in `export_design`),
 // and task/ux-f1 (`designer.doc.crop`, `designer.develop.enable/auto/reset`, `studio.audio.trim_wav`),
 // and task/audit-fixes (aligned `designer.doc.*` `side` max to `MAX_SIDE = 8192`),
-// and task/designer-menus-b (shape/knife/palette/template/guide/grid commands).
+// and task/designer-menus-b (shape/knife/palette/template/guide/grid commands),
+// and task/dm-superficie (designer.palette.set_active retired; apply takes target).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: 'c3f6b9a12e4a8163f9e39e23c2d9da0bb3ca4dce9acfc37126784cacbbbb2c88',
+  commands: '13c5bb7cd684e868fb4f95c6bceae28af653f4d612cdd348368f78e81ec314bb',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
