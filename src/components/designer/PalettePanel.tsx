@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import {
-  activePalette, allPalettes, applyPaletteToDocument, extractFromDocument, extractFromLayer, removePalette, savePalette, setActivePalette,
+  activeId, activePalette, allPalettes, applyPaletteToDocument, extractFromDocument, extractFromLayer, removePalette, savePalette, setActivePalette,
 } from '../../engine/design/palettes';
 import { applyPaletteToAsset, extractFromAsset } from '../../engine/design/palettesAsset';
 import { toast, useStore } from '../../store/store';
@@ -10,7 +10,7 @@ import { Button } from '../ui/primitives';
 /** The active palette's colors as swatches that apply to the color in use (Color module, color popovers). */
 export function PaletteSwatches({ onPick }: { onPick: (hex: string) => void }) {
   const saved = useStore((s) => s.ui.palettes?.saved), active = useStore((s) => s.ui.palettes?.active);
-  const p = allPalettes(saved ?? []).find((x) => x.id === active);
+  const p = allPalettes(saved ?? []).find((x) => x.id === activeId(active));
   if (!p) return null;
   return <><span className="field-label">{p.name}</span><div className="swatch-grid">{p.colors.map((c) => (
     <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={`${p.name} ${c}`} data-tip={c} onClick={() => onPick(c)} />
@@ -34,8 +34,8 @@ export function PalettePanel({ sessionId, doc, onPick }: { sessionId: string; do
   const show = (colors: string[], label: string) => { if (!colors.length) toast('No colors found.', 'info'); else { setDraft(colors); setName(label); } };
   const apply = (n: number) => toast(n ? 'Palette applied.' : 'Nothing to recolor.', n ? 'success' : 'info');
   return <div className="palette-panel" aria-label="Palettes">
-    <label>Palette <select aria-label="Active palette" value={active ?? ''} onChange={(e) => setActivePalette(e.target.value || undefined)}>
-      <option value="">None</option>
+    <label>Palette <select aria-label="Active palette" value={activeId(active)} onChange={(e) => setActivePalette(e.target.value)}>
+      <option value="none">None</option>
       {allPalettes(saved).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select></label>
     <PaletteSwatches onPick={onPick} />

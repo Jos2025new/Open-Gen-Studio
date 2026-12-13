@@ -184,7 +184,9 @@ export function applyPaletteToDocument(sessionId: string, docId: string, palette
 
 const state = () => useStore.getState().ui.palettes ?? { saved: [] };
 export const allPalettes = (saved: readonly Palette[] = state().saved): Palette[] => [...BUILTIN_PALETTES, ...saved];
-export const activePalette = (): Palette | undefined => allPalettes().find((p) => p.id === state().active);
+/** The active palette id: Basic until the user picks another one or «None» ('none'), so swatches show from the start. */
+export const activeId = (active?: string): string => active ?? BUILTIN_PALETTES[0].id;
+export const activePalette = (): Palette | undefined => allPalettes().find((p) => p.id === activeId(state().active));
 
 export function savePalette(name: string, colors: readonly string[]): Palette | null {
   const n = name.trim(), list = colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex);
