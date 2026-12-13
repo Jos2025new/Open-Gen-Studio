@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { clearGuides, guideCount, guidesAroundPage, placeGuide, useGuidesLockTip, type GuideAxis } from '../../engine/design/guides';
+import { TemplateMenuThumb } from '../gallery/EntryThumb';
 import { applyGuideSet, guideSetsOf, removeGuideSet, saveGuideSet } from '../../engine/design/guideTemplates';
 import { clampGrid, GRID_MAX, GRID_MIN } from '../../engine/design/snap';
 import { snapOptsFor } from '../../engine/design/snap';
@@ -145,6 +146,7 @@ function GuideTemplates({ sessionId, doc }: { sessionId: string; doc: DesignDoc 
       ? <MenuConfirm key={s.id} text={`Remove guide template "${s.name}" from the Library?`} action="Remove" onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); void removeGuideSet(s.id).catch(fail); }} />
       : <div key={s.id} className="confirm-pop-actions">
         <Button size="sm" variant="secondary" disabled={!!lockTip} data-tip={lockTip ?? s.description} onClick={() => void applyGuideSet(sessionId, doc.id, s.id).catch(fail)}>{s.name}</Button>
+        <TemplateMenuThumb item={s} guides />
         <Button size="sm" variant="ghost" aria-label={`Delete guide template ${s.name}`} onClick={() => setAsking(s.id)}>Delete</Button>
       </div>)}
   </>;

@@ -3,6 +3,7 @@ import { newDocFromTemplate, saveDocAsTemplate, templatesOf } from '../../engine
 import type { DesignDoc } from '../../engine/types';
 import { toast, useStore } from '../../store/store';
 import { LayoutTemplate } from '../ui/icons';
+import { TemplateMenuThumb } from '../gallery/EntryThumb';
 import { Button, MenuItem } from '../ui/primitives';
 
 /** Document ▾ → Save as Template…: a name, then the Library save path (engine/libraryTemplate.ts). */
@@ -35,6 +36,6 @@ export function TemplateItems({ sessionId, onDone }: { sessionId: string; onDone
   };
   return <>
     <div className="menu-sep-label">From template</div>
-    {templates.map((t) => <MenuItem key={t.id} icon={LayoutTemplate} label={t.name} disabled={busy} onClick={() => void open(t.id)} />)}
+    {templates.map((t) => <MenuItem key={t.id} icon={LayoutTemplate} label={t.name} right={<TemplateMenuThumb item={t} guides={false} />} disabled={busy} onClick={() => void open(t.id)} />)}
   </>;
 }
