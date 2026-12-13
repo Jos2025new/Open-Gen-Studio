@@ -9,7 +9,7 @@ import { replaceWithAsset, savePicksAsAsset } from './objectMenuActions';
 const none = z.object({}).strict();
 const picked = (ctx: Parameters<typeof hasTarget>[0]) => {
   const t = hasTarget(ctx);
-  return t !== true ? t : objectPicks(ctx.on.doc ?? '').length ? true : 'Pick the shapes first.';
+  return t !== true ? t : objectPicks(ctx.on.doc ?? '').length ? true : 'Pick the shapes first (designer.object.pick).';
 };
 
 export const commands = [

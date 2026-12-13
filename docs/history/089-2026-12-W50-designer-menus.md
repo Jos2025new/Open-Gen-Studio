@@ -49,7 +49,7 @@ Trabajo de Designer sin proveedores de pago ni `data/`. Del almacén solo toca `
 
 ## Comandos del agente (ADR 0030)
 
-36 `designer.*` nuevos, de 60 a 96: `clip` 3, `object` 6, `shape` 2, `knife` 2, `palette` 8, `template` 3, `guide` 9, `grid` 1, `doc` 2. Todo gesto nuevo tiene comando salvo copiar la imagen del documento al portapapeles (exige un gesto). Nota en [0030](../decisions/0030-nucleo-de-comandos.md).
+36 `designer.*` nuevos, de 60 a 96: `clip` 3, `object` 6, `shape` 2, `knife` 2, `palette` 8, `template` 3, `guide` 9, `grid` 1, `doc` 2. Todo gesto nuevo tiene comando salvo copiar la imagen del documento al portapapeles (exige un gesto). Nota en [0030](../decisions/0030-nucleo-de-comandos.md). Aclaración (lote 5): la paridad es de motor; la interfaz no llama a `invoke`. El lote 5 añadió `designer.object.pick|group|ungroup|restack` y `designer.guide.move`.
 
 ## Evidencia
 

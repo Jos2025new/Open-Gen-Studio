@@ -26,3 +26,5 @@ Entrega de `task/designer-menus` (2026-12-12 y 2026-12-13, 37 commits sobre `mai
 - Guardar una plantilla de guías hace parpadear un instante la lista de documentos.
 - La miniatura de un diseño decodifica sus capas ya reducidas (no a tamaño completo); una capa vectorial con máscara de píxeles solo se dibuja si el buffer de la máscara está en memoria (límite conocido).
 - Prueba visual: capturas antes/después de la entrega y una pasada de usuario nuevo (Haiku) con el sandbox; no hay prueba E2E en navegador de cada menú.
+
+**Paridad del agente (lote 5, `task/dm-agente`).** Nota: la paridad de hoy es de motor; la interfaz no llama a `invoke`, llama a las acciones. El agente elige objetos con `designer.object.pick` y los ordena con `designer.object.group`, `ungroup` y `restack`; mueve guías con `designer.guide.move` (respeta `Lock guides`). Ver [0030](../decisions/0030-nucleo-de-comandos.md). Código: [objectOps.commands.ts](../../src/engine/design/objectOps.commands.ts). Test: [designer-object-ops-commands.test.ts](../../tests/designer-object-ops-commands.test.ts).
