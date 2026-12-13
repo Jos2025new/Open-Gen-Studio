@@ -74,3 +74,8 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 - **Mover o duplicar page con objetos:** actuaba por capa entera; ahora actúa por objeto.
 - **Colores globales:** un paso de deshacer por cada `onChange`; ahora uno por arrastre. «Bind» solo enlazaba el relleno; ahora también el trazo y el texto. Borrar pide confirmación inline.
 - **Guías y pegar propiedades:** el candado no cubría «Guides from selection» ni el color; Clear y aplicar plantilla perdían el color. La parte «text» actuaba sobre la capa activa con formas elegidas.
+
+## 6. Paridad del agente y mapa (ronda 3, rama `task/dm-r3c`)
+
+- Hasta la ronda 2 faltaban comandos para exportar pages, invertir recorte, dividir los objetos de debajo, booleanas vivas, importar paletas y recolorear, columnas y filas, `doc.grid`, color de guía, guías desde un objeto, colores globales, marcadores de plantilla y degradado de desvanecimiento; `map-contracts.mjs` no registraba nada de pages. La ronda 3 añade 26 comandos (142 `designer.*`) y 4 contratos (`scripts/map-contracts-pages.mjs`, 127 en total). Prueba: `tests/designer-parity-r3c.test.ts` (12 casos por `run`). Ver [designer-menus](../features/designer-menus.md).
+- Lo que la ficha seguía dando por hecho y no estaba: la paridad con el agente de los lotes 7 y 8. `layout_update` no tiene función de motor propia en la interfaz: el comando la hace por su cuenta.
