@@ -2,6 +2,8 @@ import { uid } from '../../lib/id';
 import type { TokenRef } from '../libraryTypes';
 import type { DesignDoc, GlobalColor, Layer, VectorShape } from '../types';
 import { touch } from './doc';
+import { mutateDoc } from './docActions';
+import type { ObjectPick } from './objectSelection';
 
 const GLOBAL_COLOR_KIT = 'doc-global';
 
@@ -119,4 +121,35 @@ export function deleteGlobalColor(doc: DesignDoc, colorId: string): DesignDoc {
     return l;
   });
   return touch({ ...doc, backgroundToken, globalColors: nextList.length ? nextList : undefined, layers });
+}
+
+/** Which colour of the selection «Bind» links: shapes' fill or stroke, or text layers' colour. */
+export type GlobalBindPart = 'fill' | 'stroke' | 'text';
+
+/**
+ * Bind the selection to a global colour: the picked shapes' fill or stroke, or the picked text layers' colour (the
+ * active text layer when nothing is picked). Locked or hidden layers are left alone.
+ */
+export function bindSelectionGlobalColor(doc: DesignDoc, picks: readonly ObjectPick[], colorId: string, part: GlobalBindPart): DesignDoc {
+  let next = doc;
+  const editable = (id: string) => doc.layers.some((l) => l.id === id && !l.locked && l.visible !== false);
+  if (part === 'text') {
+    const picked = picks.filter((p) => p.ids.includes(p.layerId)).map((p) => p.layerId);
+    const ids = picks.some((p) => p.ids.length) ? picked : doc.activeLayerId ? [doc.activeLayerId] : [];
+    for (const id of ids) if (editable(id)) next = bindTextGlobalColor(next, id, colorId);
+    return next;
+  }
+  for (const p of picks) if (editable(p.layerId)) for (const id of p.ids) next = bindShapeGlobalColor(next, p.layerId, id, part, colorId);
+  return next;
+}
+
+/** One drag of the colour picker = one undo step: changes within BURST_MS of the last one join its step (nudge.ts rule). */
+const BURST_MS = 600;
+let lastEdit = { key: '', at: 0 };
+
+/** The palette's global colour picker: update and propagate, coalescing a drag into one undo step. */
+export function editGlobalColor(sessionId: string, docId: string, colorId: string, value: string, now = Date.now()): void {
+  const key = `${docId}:${colorId}`, first = lastEdit.key !== key || now - lastEdit.at > BURST_MS;
+  lastEdit = { key, at: now };
+  mutateDoc(sessionId, docId, (d) => updateGlobalColor(d, colorId, value), { record: first });
 }
