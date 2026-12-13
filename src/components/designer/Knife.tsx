@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DesignDoc } from '../../engine/types';
 import { setUi, toast } from '../../store/store';
@@ -7,7 +7,7 @@ import { setKnifeDocument, useKnifeMode } from '../../engine/design/knifeMode';
 import type { Pt } from '../../engine/design/pathNodes';
 import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
 import { Toggle } from '../ui/primitives';
-import { boardKey } from './boardKey';
+import { useBoardOverlay } from './useBoardOverlay';
 import type { ToolSettingsProps } from './tools/types';
 import '../../styles/shape-builder.css';
 
@@ -20,7 +20,6 @@ import '../../styles/shape-builder.css';
 export function Knife({ view, sessionId, doc }: { view: View; sessionId: string; doc: DesignDoc }) {
   const ref = useRef<SVGSVGElement>(null);
   const line = useRef<Pt[] | null>(null);
-  const space = useRef(false);
   const [, redraw] = useState(0);
   const onDocument = useKnifeMode((s) => s.document);
   const [host, setHost] = useState<Element | null>(null);
@@ -28,30 +27,7 @@ export function Knife({ view, sessionId, doc }: { view: View; sessionId: string;
   const page = (e: { clientX: number; clientY: number }): Pt => { const p = screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current)); return [p.x, p.y]; };
   const scr = (p: Pt) => { const q = documentToScreen({ x: p[0], y: p[1] }, view, { left: 0, top: 0 }); return `${q.x},${q.y}`; };
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.code === 'Space') { space.current = e.type === 'keydown'; return; }
-      if (e.key !== 'Escape' || e.type !== 'keydown' || !boardKey(e)) return;
-      e.stopImmediatePropagation();
-      if (line.current) { line.current = null; redraw((n) => n + 1); } else setUi({ tool: 'move' });
-    };
-    window.addEventListener('keydown', key, true); window.addEventListener('keyup', key, true);
-    const blur = () => { space.current = false; };
-    window.addEventListener('blur', blur);
-    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); window.removeEventListener('blur', blur); };
-  }, []);
-  useEffect(() => {
-    const el = ref.current, canvas = el?.parentElement?.querySelector('canvas.stage-canvas');
-    if (!el || !canvas) return;
-    const pan = (e: PointerEvent) => {
-      if (e.button === 0 && !space.current) return;
-      e.preventDefault(); e.stopPropagation();
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-      canvas.dispatchEvent(new (typeof PointerEvent === 'function' ? PointerEvent : MouseEvent)('pointerdown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, pointerId: e.pointerId } as PointerEventInit));
-    };
-    el.addEventListener('pointerdown', pan, true);
-    return () => el.removeEventListener('pointerdown', pan, true);
-  }, []);
+  useBoardOverlay(ref, () => { if (line.current) { line.current = null; redraw((n) => n + 1); } else setUi({ tool: 'move' }); });
 
   const move = (e: React.PointerEvent) => {
     const cur = line.current;

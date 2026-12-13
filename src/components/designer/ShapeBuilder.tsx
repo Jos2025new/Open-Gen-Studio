@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DesignDoc } from '../../engine/types';
 import { setUi } from '../../store/store';
@@ -7,7 +7,7 @@ import { serializeSegs, type Pt } from '../../engine/design/pathNodes';
 import { applyBuilder, builderModel, faceAt, type BuilderColor } from '../../engine/design/shapeBuilder';
 import { builderSet, marqueeBuilderPick, toggleBuilderPick } from '../../engine/design/shapeBuilderSet';
 import { documentToScreen, screenToDocument, stageOriginRect, type View } from '../../engine/design/viewCoordinates';
-import { boardKey } from './boardKey';
+import { useBoardOverlay } from './useBoardOverlay';
 import '../../styles/shape-builder.css';
 
 /*
@@ -32,39 +32,11 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
   const [, redraw] = useState(0);
   const [alt, setAlt] = useState(false);
   const [del, setDel] = useState(false); // Delete mode chosen with the visible toggle; Alt flips it while held
-  const space = useRef(false);
   const page = (e: { clientX: number; clientY: number }): Pt => { const p = screenToDocument({ x: e.clientX, y: e.clientY }, view, stageOriginRect(ref.current)); return [p.x, p.y]; };
   const scr = (p: Pt): Pt => { const q = documentToScreen({ x: p[0], y: p[1] }, view, { left: 0, top: 0 }); return [q.x, q.y]; };
   const cancel = () => { gesture.current = null; redraw((n) => n + 1); };
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.code === 'Space') { space.current = e.type === 'keydown'; return; }
-      if (e.key === 'Alt') { setAlt(e.type === 'keydown'); return; }
-      if (e.key !== 'Escape' || !boardKey(e)) return;
-      e.stopImmediatePropagation();
-      if (gesture.current) cancel(); else setUi({ tool: 'move' });
-    };
-    window.addEventListener('keydown', key, true); window.addEventListener('keyup', key, true);
-    // Alt can be swallowed by the window manager (its keyup never arrives): losing focus drops it.
-    const blur = () => { setAlt(false); space.current = false; };
-    window.addEventListener('blur', blur);
-    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); window.removeEventListener('blur', blur); };
-  }, []);
-  useEffect(() => {
-    // Middle button and Space+drag pan the Stage: hand it the press and capture the pointer there, so it gets the rest of the drag.
-    // Wheel events bubble directly to `.stage` (which owns `onWheel` and non-passive `preventDefault`).
-    const el = ref.current, canvas = el?.parentElement?.querySelector('canvas.stage-canvas');
-    if (!el || !canvas) return;
-    const pan = (e: PointerEvent) => {
-      if (e.button === 0 && !space.current) return;
-      e.preventDefault(); e.stopPropagation();
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-      canvas.dispatchEvent(new (typeof PointerEvent === 'function' ? PointerEvent : MouseEvent)('pointerdown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, pointerId: e.pointerId } as PointerEventInit));
-    };
-    el.addEventListener('pointerdown', pan, true);
-    return () => { el.removeEventListener('pointerdown', pan, true); };
-  }, [!!set]);
+  useBoardOverlay(ref, () => { if (gesture.current) cancel(); else setUi({ tool: 'move' }); }, setAlt, !!set);
 
   const touch = (g: Gesture, to: Pt) => {
     // Sample the way between pointer events, every 2 screen px, so a fast drag cannot skip a thin region.
