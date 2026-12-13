@@ -1,4 +1,4 @@
-import { drawMaskedVector, maskContains, maskBounds } from './vectorMask';
+import { drawMaskedVector, maskBounds } from './vectorMask';
 import { apply, invert, mapBox } from './matrix';
 import { pathTransform } from './path';
 import { canvasToBlob, createCanvas, ctx2d } from '../../lib/media';
@@ -10,8 +10,6 @@ import { drawShapeMarkers } from './markers';
 import { gradientStyle } from './gradientPaint';
 import { bufferVersion, cloneCanvas, getBuffer, getRasterSurface, paintingLive, rasterBufferIds, redrawSoon } from './raster';
 import { surfaceFor } from './thumbSurface';
-import { bufferAlpha } from './hitAlpha';
-import { vectorLayerHit } from './objectHit';
 import { cachedBelow, keepBelow } from './belowFxCache';
 import type { FxLayer } from '../fx/types';
 import { drawStroke } from './brushTextures';
@@ -30,6 +28,7 @@ import { frameShown, span, takeCanvasCount, traceStatus } from '../../lib/trace'
 
 import { beginRender, type RenderOrigin, type RenderTrace } from '../../lib/renderTrace';
 import { GCO } from './renderBlend';
+import { hitTestPixelWith, hitTestWith } from './renderHit';
 import { drawDocInfinite } from './renderInfinite';
 
 /* One renderer for both the editor view and exports, so what you see is what you export. */
@@ -456,46 +455,10 @@ export async function rasterLayerBlob(l: Layer): Promise<Blob | null> {
   return canvasToBlob(buf, 'image/png');
 }
 
-/** Topmost visible layer whose box contains the point. */
-/**
- * The topmost visible layer with something drawn exactly at (x, y): raster layers by their pixels (alpha), others
- * by their box. Big transparent layers (a paint layer the size of the page) no longer catch every click.
- */
 export function hitTestPixel(doc: DesignDoc, x: number, y: number): Layer | null {
-  for (let i = doc.layers.length - 1; i >= 0; i--) {
-    const l = doc.layers[i];
-    if (!l.visible) continue;
-    const b = layerBox(l);
-    if (!b || x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) continue;
-    if (l.type === 'vector') {
-      if (!maskContains(l, x, y)) continue;
-      // One of its own shapes or strokes, on what it draws (objectHit.ts).
-      if (vectorLayerHit(l, x, y)) return l;
-      continue;
-    }
-    if (l.type !== 'raster') return l;
-    const surface = getRasterSurface(l.id);
-    if (!surface) continue;
-    const [lx, ly] = toLayerSpace(l, x, y);
-    // Full-buffer pixel, then the same neighbourhood in the stored box (pixels outside the box are empty).
-    const px = Math.floor(((lx - l.x) / l.width) * surface.fw), py = Math.floor(((ly - l.y) / l.height) * surface.fh);
-    if (px < 0 || py < 0 || px >= surface.fw || py >= surface.fh) continue;
-    const buf = surface.canvas, bx = px - surface.x0, by = py - surface.y0;
-    // A small neighbourhood, so thin strokes can be picked.
-    const r = Math.max(1, Math.round(surface.fw / Math.max(1, l.width) * 3));
-    const x0 = Math.max(0, bx - r), y0 = Math.max(0, by - r);
-    const alpha = bufferAlpha(l.id, buf), x1 = Math.min(buf.width, x0 + r * 2 + 1), y1 = Math.min(buf.height, y0 + r * 2 + 1);
-    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (alpha[yy * buf.width + xx] > 16) return l;
-  }
-  return null;
+  return hitTestPixelWith(doc, x, y, { layerBox, toLayerSpace });
 }
 
 export function hitTest(doc: DesignDoc, x: number, y: number): Layer | null {
-  for (let i = doc.layers.length - 1; i >= 0; i--) {
-    const l = doc.layers[i];
-    if (!l.visible) continue;
-    const b = layerBox(l);
-    if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return l;
-  }
-  return null;
+  return hitTestWith(doc, x, y, layerBox);
 }

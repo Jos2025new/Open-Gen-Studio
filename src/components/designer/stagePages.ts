@@ -36,7 +36,6 @@ function drawPageShadow(ctx: CanvasRenderingContext2D, pg: Page, zoom: number): 
   // 2-step subtle drop shadow (ambient + contact), scaled inversely with zoom so it looks crisp at any zoom.
   const z = Math.max(0.15, zoom);
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0)';
   ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
   ctx.shadowBlur = 18 / z;
   ctx.shadowOffsetX = 0;

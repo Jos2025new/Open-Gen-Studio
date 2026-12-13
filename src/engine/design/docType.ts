@@ -39,6 +39,16 @@ export interface GlobalColor {
   value: string;
 }
 
+/** Linear opacity fade mask applied to a layer (normalized 0..1 coordinates within the layer box). */
+export interface FadeMask {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  fromOpacity: number;
+  toOpacity: number;
+}
+
 export interface DesignDoc {
   id: string;
   name: string;

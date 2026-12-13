@@ -74,10 +74,15 @@ export function tidyClips(shapes: VectorShape[]): VectorShape[] {
   });
 }
 
-/** Pure: release the clips touched by these ids (picked clipped shapes or picked clip shapes). */
-export function releaseClips(layer: VectorLayer, ids: readonly string[]): { shapes: VectorShape[]; picked: string[] } | string {
+function touchedClipIds(layer: VectorLayer, ids: readonly string[]): Set<string> {
   const set = new Set(ids), clips = new Set<string>();
   for (const s of layer.shapes) if (set.has(s.id)) { if (s.isClip) clips.add(s.id); if (s.clipBy) clips.add(s.clipBy); }
+  return clips;
+}
+
+/** Pure: release the clips touched by these ids (picked clipped shapes or picked clip shapes). */
+export function releaseClips(layer: VectorLayer, ids: readonly string[]): { shapes: VectorShape[]; picked: string[] } | string {
+  const clips = touchedClipIds(layer, ids);
   if (!clips.size) return 'Nothing picked is clipped.';
   const strip = ({ clipBy: _a, isClip: _b, clipInverted: _c, ...rest }: VectorShape): VectorShape => rest;
   const shapes = layer.shapes.map((s) => (s.isClip && clips.has(s.id)) || (s.clipBy && clips.has(s.clipBy)) ? strip(s) : s);
@@ -86,8 +91,7 @@ export function releaseClips(layer: VectorLayer, ids: readonly string[]): { shap
 
 /** Pure: toggle inverse mask (`clipInverted`) on the clip(s) touched by `ids`. */
 export function invertClips(layer: VectorLayer, ids: readonly string[]): { shapes: VectorShape[]; picked: string[] } | string {
-  const set = new Set(ids), clips = new Set<string>();
-  for (const s of layer.shapes) if (set.has(s.id)) { if (s.isClip) clips.add(s.id); if (s.clipBy) clips.add(s.clipBy); }
+  const clips = touchedClipIds(layer, ids);
   if (!clips.size) return 'Nothing picked is clipped.';
   const shapes = layer.shapes.map((s) => (s.isClip && clips.has(s.id) ? { ...s, clipInverted: !s.clipInverted } : s));
   return { shapes, picked: [...ids] };

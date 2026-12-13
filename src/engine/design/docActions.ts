@@ -81,6 +81,14 @@ export function renameDoc(sessionId: string, docId: string, name: string): void 
   if (n) setDoc(sessionId, docId, (d) => D.touch({ ...d, name: n }));
 }
 
+export const isDesignerDoc = (d: Pick<DesignDoc, 'view' | 'library'>): boolean =>
+  d.view !== 'studio' && d.library?.view !== 'studio';
+
+function disposeDoc(doc: DesignDoc): void {
+  void deleteBuffers(rasterBufferIds(doc.layers));
+  dropHistory(doc.id);
+}
+
 export function trashedDocs(sessionId: string): DesignDoc[] {
   return [...(get().sessions[sessionId]?.trashedDocs ?? [])].sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0));
 }
@@ -89,8 +97,7 @@ export function deleteDoc(sessionId: string, docId: string, opts: { permanent?: 
   const doc = getDoc(sessionId, docId);
   if (!doc) return;
   if (opts.permanent) {
-    void deleteBuffers(rasterBufferIds(doc.layers));
-    dropHistory(docId);
+    disposeDoc(doc);
     patchSession(sessionId, (s) => {
       const docs = s.docs.filter((d) => d.id !== docId);
       return { ...s, docs, activeDocId: s.activeDocId === docId ? docs[docs.length - 1]?.id ?? null : s.activeDocId };
@@ -125,8 +132,7 @@ export function restoreTrashedDoc(sessionId: string, docId: string): DesignDoc |
 export function purgeTrashedDoc(sessionId: string, docId: string): void {
   const found = get().sessions[sessionId]?.trashedDocs?.find((d) => d.id === docId);
   if (!found) return;
-  void deleteBuffers(rasterBufferIds(found.layers));
-  dropHistory(docId);
+  disposeDoc(found);
   patchSession(sessionId, (s) => ({
     ...s,
     trashedDocs: (s.trashedDocs ?? []).filter((d) => d.id !== docId),
@@ -136,10 +142,7 @@ export function purgeTrashedDoc(sessionId: string, docId: string): void {
 export function emptyDocTrash(sessionId: string): void {
   const list = get().sessions[sessionId]?.trashedDocs ?? [];
   if (!list.length) return;
-  for (const doc of list) {
-    void deleteBuffers(rasterBufferIds(doc.layers));
-    dropHistory(doc.id);
-  }
+  for (const doc of list) disposeDoc(doc);
   patchSession(sessionId, (s) => ({ ...s, trashedDocs: [] }));
 }
 

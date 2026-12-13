@@ -156,6 +156,7 @@ export function cloneLayer(layer: Layer): Layer {
     if (gids.size) layer = { ...layer, objectGroups: layer.objectGroups!.map((g) => ({ ...g, id: gids.get(g.id)!, parentId: g.parentId && gids.get(g.parentId) })), shapes: layer.shapes.map((s) => (s.groupId ? { ...s, groupId: gids.get(s.groupId) } : s)) };
   }
   if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: freshShapeIds(layer.shapes), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
+  if (layer.type === 'raster' && layer.paintBaseId) return { ...layer, id, name: `${layer.name} copy`, paintBaseId: uid('buf') };
   return { ...layer, id, name: `${layer.name} copy` };
 }
 

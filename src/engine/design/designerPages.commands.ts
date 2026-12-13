@@ -20,6 +20,11 @@ function pageThere(doc: ReturnType<typeof docOf>, pageId?: string): true | strin
   return pagesOf(doc).some((p) => p.id === pageId) ? true : `No page with id "${pageId}".`;
 }
 
+const pageAvailable = (ctx: Parameters<typeof hasTarget>[0], args?: { pageId?: string }): true | string => {
+  const t = hasTarget(ctx);
+  return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
+};
+
 export const commands = [
   docCommand({
     id: 'designer.page.list',
@@ -61,10 +66,7 @@ export const commands = [
       withObjects: z.boolean().optional(),
     }).strict(),
     effect: 'write',
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const page = duplicatePageAction(on.session, on.doc, args.pageId, args.withObjects ?? false);
       if (!page) throw new Error('Could not duplicate page.');
@@ -98,10 +100,7 @@ export const commands = [
     description: 'Renames a page by id (default: active page). One undo step.',
     args: z.object({ pageId: pageIdArg.optional(), name: pageNameArg }).strict(),
     effect: 'write',
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       renamePageAction(on.session, on.doc, id, args.name);
@@ -119,10 +118,7 @@ export const commands = [
       moveObjects: z.boolean().optional(),
     }).strict(),
     effect: 'write',
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       movePageAction(on.session, on.doc, id, args.x, args.y, args.moveObjects ?? false);
@@ -141,10 +137,7 @@ export const commands = [
       y: z.number().finite().optional(),
     }).strict(),
     effect: 'write',
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       resizePageAction(on.session, on.doc, id, args.width, args.height, args.x, args.y);
@@ -160,10 +153,7 @@ export const commands = [
       margin: z.number().finite().min(0).optional(),
     }).strict(),
     effect: 'write',
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       fitPageAction(on.session, on.doc, id, null, args.margin ?? 0);
@@ -179,10 +169,7 @@ export const commands = [
       background: z.string().nullable(),
     }).strict(),
     effect: 'write',
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       setPageBackgroundAction(on.session, on.doc, id, args.background);
@@ -196,10 +183,7 @@ export const commands = [
     args: z.object({ pageId: pageIdArg }).strict(),
     effect: 'write',
     undo: false,
-    available: (ctx, args) => {
-      const t = hasTarget(ctx);
-      return t !== true ? t : pageThere(docOf(ctx.on), args?.pageId);
-    },
+    available: pageAvailable,
     run: (on, args) => {
       const doc = docOf(on);
       if (!pagesOf(doc).some((p) => p.id === args.pageId)) throw new Error(`No page with id "${args.pageId}".`);

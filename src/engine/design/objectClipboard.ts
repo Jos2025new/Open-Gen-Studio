@@ -1,7 +1,6 @@
-import { uid } from '../../lib/id';
 import type { DesignDoc, TextLayer, VectorLayer, VectorShape } from '../types';
 import { getDoc, mutateDoc } from './docActions';
-import { freshShapeIds, newVectorLayer, shapeBox, unionBox, type Box } from './doc';
+import { cloneLayer, freshShapeIds, newVectorLayer, shapeBox, translateLayer, unionBox, type Box } from './doc';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { commitLayers } from './objectOps';
 import { shapeSvg, n } from './export';
@@ -101,8 +100,8 @@ export const isSvgText = (text: string): boolean => /^\s*(<\?xml[\s\S]*?\?>\s*)?
 /**
  * Paste system-clipboard text: the SVG OGS copied takes the fast way (the held shapes, every field); any other SVG goes
  * through the importer (svgImport) and its editable shapes are pasted, centred in the view unless `inPlace`. Text that is
- * not SVG does nothing (null); an SVG the importer refuses throws its reason. Elements the importer would rasterize are
- * skipped, and the pasted shapes land loose in one layer (the SVG's layer opacity, blend, hidden and groups are not kept).
+ * not SVG does nothing (null); an SVG the importer refuses throws its reason. Multi-layer SVGs or layers with opacity,
+ * blend, hidden state, or object groups are added as layers preserving those properties.
  */
 export async function pasteSvgText(sessionId: string, docId: string, text: string, at: PasteAt = {}): Promise<string[] | null> {
   if (isHeldSvg(text)) return pasteObjects(sessionId, docId, at);
@@ -116,25 +115,8 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
   const [dx, dy] = !at.inPlace && at.view ? centerOn(box, at.view) : [0, 0];
   const rich = vecLayers.length > 1 || vecLayers.some((l) => l.opacity < 1 || l.blend !== 'normal' || !l.visible || (l.objectGroups?.length ?? 0) > 0);
   if (!rich) return insertShapes(sessionId, docId, shapes, dx, dy);
-  const addedLayers: VectorLayer[] = [];
-  const picks: ObjectPick[] = [];
-  for (const src of vecLayers) {
-    const groupMap = new Map<string, string>();
-    for (const g of src.objectGroups ?? []) groupMap.set(g.id, uid('og'));
-    const nextGroups = src.objectGroups?.map((g) => ({
-      ...g,
-      id: groupMap.get(g.id)!,
-      parentId: g.parentId ? groupMap.get(g.parentId) : undefined,
-    }));
-    const nextShapes = freshShapeIds(src.shapes, (s) => ({
-      x: s.x + dx,
-      y: s.y + dy,
-      groupId: s.groupId ? groupMap.get(s.groupId) : undefined,
-    }));
-    const layerId = uid('lyr');
-    addedLayers.push({ ...src, id: layerId, shapes: nextShapes, ...(nextGroups?.length ? { objectGroups: nextGroups } : { objectGroups: undefined }) });
-    picks.push({ layerId, ids: nextShapes.map((s) => s.id) });
-  }
+  const addedLayers = vecLayers.map((src) => ({ ...(translateLayer(cloneLayer(src), dx, dy) as VectorLayer), name: src.name }));
+  const picks: ObjectPick[] = addedLayers.map((l) => ({ layerId: l.id, ids: l.shapes.map((s) => s.id) }));
   mutateDoc(sessionId, docId, (d) => ({
     ...d,
     layers: [...d.layers, ...addedLayers],

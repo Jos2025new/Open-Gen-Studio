@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronUp, RotateCcw, Trash } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { emptyDocTrash, purgeTrashedDoc, restoreTrashedDoc, selectDoc } from '../../engine/design/actions';
+import { isDesignerDoc } from '../../engine/design/docActions';
 import { drawDoc } from '../../engine/design/render';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { useStore } from '../../store/store';
@@ -34,7 +35,7 @@ const EMPTY_DOCS: DesignDoc[] = [];
 export function DocumentChoices({ sessionId, docs, active }: { sessionId: string; docs: DesignDoc[]; active: DesignDoc }) {
   const visible = docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio');
   const rawTrashed = useStore((s) => s.sessions[sessionId]?.trashedDocs ?? EMPTY_DOCS);
-  const trashed = rawTrashed.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio');
+  const trashed = rawTrashed.filter(isDesignerDoc);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
 

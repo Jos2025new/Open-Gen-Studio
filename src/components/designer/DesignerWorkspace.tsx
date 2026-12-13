@@ -8,6 +8,7 @@ import { AspectGlyph } from '../composer/MediaControls';
 import { Redo2, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
+import { isDesignerDoc } from '../../engine/design/docActions';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
 import { canRedo, canUndo, historyDepth, subscribeHistory } from '../../engine/design/history';
@@ -76,7 +77,7 @@ export function DesignerWorkspace() {
   const sessionId = useStore((s) => s.activeSessionId);
   const docs = useStore((s) => s.sessions[s.activeSessionId].docs);
   const rawTrashed = useStore((s) => s.sessions[s.activeSessionId].trashedDocs ?? EMPTY_TRASH);
-  const trashedVisible = useMemo(() => rawTrashed.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio'), [rawTrashed]);
+  const trashedVisible = useMemo(() => rawTrashed.filter(isDesignerDoc), [rawTrashed]);
   const activeDocId = useStore((s) => s.sessions[s.activeSessionId].activeDocId);
   const visibleDocs = useMemo(() => docs.filter((d) => d.view !== 'studio' && d.library?.view !== 'studio'), [docs]);
   const doc = visibleDocs.find((d) => d.id === activeDocId) ?? visibleDocs[0];

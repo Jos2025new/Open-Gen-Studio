@@ -1,6 +1,6 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, Layer, Page } from '../types';
-import { freshShapeIds, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
+import { cloneLayer, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
 import { mutateDoc } from './docActions';
 import { copyLayerPixels } from './raster';
 import {
@@ -52,38 +52,9 @@ export function addPage(doc: DesignDoc, opts: AddPageOptions = {}): { doc: Desig
 }
 
 function cloneLayerShifted(layer: Layer, dx: number, dy: number): Layer {
-  const newId = uid('lyr');
-  const baseClone: Layer = {
-    ...layer,
-    id: newId,
-    name: `${layer.name} copy`,
-    ...(layer.type === 'raster' && layer.paintBaseId ? { paintBaseId: uid('buf') } : {}),
-    ...(layer.type === 'vector' && layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('msk') } } : {}),
-  } as Layer;
-  const shifted = translateLayer(baseClone, dx, dy);
-  if (shifted.type === 'vector') {
-    const groupMap = new Map<string, string>();
-    for (const g of shifted.objectGroups ?? []) groupMap.set(g.id, uid('og'));
-    const nextGroups = shifted.objectGroups?.map((g) => ({
-      ...g,
-      id: groupMap.get(g.id)!,
-      parentId: g.parentId ? groupMap.get(g.parentId) : undefined,
-    }));
-    const shapes = freshShapeIds(shifted.shapes, (s) => ({
-      groupId: s.groupId ? groupMap.get(s.groupId) : undefined,
-    }));
-    const strokes = shifted.strokes?.map((st) => ({ ...st, id: uid('str') }));
-    const out: Layer = {
-      ...shifted,
-      shapes,
-      ...(strokes ? { strokes } : {}),
-      ...(nextGroups?.length ? { objectGroups: nextGroups } : { objectGroups: undefined }),
-    };
-    copyLayerPixels(layer, out);
-    return out;
-  }
-  copyLayerPixels(layer, shifted);
-  return shifted;
+  const out = translateLayer(cloneLayer(layer), dx, dy);
+  copyLayerPixels(layer, out);
+  return out;
 }
 
 const safeLayerBox = (l: Layer): Box | null =>
@@ -133,11 +104,12 @@ export function deletePage(doc: DesignDoc, pageId: string): DesignDoc {
   return withPages(doc, rest, nextActive);
 }
 
+const mapPage = (doc: DesignDoc, pageId: string, fn: (p: Page) => Page): DesignDoc =>
+  withPages(doc, pagesOf(doc).map((p) => (p.id === pageId ? fn(p) : p)), doc.activePageId);
+
 export function renamePage(doc: DesignDoc, pageId: string, name: string): DesignDoc {
   const clean = name.trim();
-  if (!clean) return doc;
-  const pages = pagesOf(doc).map((p) => (p.id === pageId ? { ...p, name: clean } : p));
-  return withPages(doc, pages, doc.activePageId);
+  return clean ? mapPage(doc, pageId, (p) => ({ ...p, name: clean })) : doc;
 }
 
 export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): DesignDoc {
@@ -193,12 +165,7 @@ export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, m
 export function resizePage(doc: DesignDoc, pageId: string, width: number, height: number, x?: number, y?: number): DesignDoc {
   const nw = Math.max(1, Math.round(width));
   const nh = Math.max(1, Math.round(height));
-  const pages = pagesOf(doc).map((p) =>
-    p.id === pageId
-      ? { ...p, width: nw, height: nh, x: x !== undefined ? Math.round(x) : p.x, y: y !== undefined ? Math.round(y) : p.y }
-      : p,
-  );
-  return withPages(doc, pages, doc.activePageId);
+  return mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: x !== undefined ? Math.round(x) : p.x, y: y !== undefined ? Math.round(y) : p.y }));
 }
 
 export function fitPageToBox(doc: DesignDoc, pageId: string, box: Box | null, margin = 0): DesignDoc {
@@ -216,8 +183,7 @@ export function fitPageToContent(doc: DesignDoc, pageId: string, margin = 0): De
 }
 
 export function setPageBackground(doc: DesignDoc, pageId: string, background: string | null): DesignDoc {
-  const pages = pagesOf(doc).map((p) => (p.id === pageId ? { ...p, background } : p));
-  return withPages(doc, pages, doc.activePageId);
+  return mapPage(doc, pageId, (p) => ({ ...p, background }));
 }
 
 function selectPage(doc: DesignDoc, pageId: string): DesignDoc {

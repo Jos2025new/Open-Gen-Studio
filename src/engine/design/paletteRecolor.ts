@@ -178,7 +178,6 @@ export function applyColorMapToDocument(
   if (!map.size) return 0;
   const pickByLayer = picks?.length ? new Map(picks.map((p) => [p.layerId, new Set(p.ids)])) : null;
   const layerSet = layerIds?.length ? new Set(layerIds) : null;
-  let total = 0;
   const compute = (doc: DesignDoc): { doc: DesignDoc; changed: number } => {
     let count = 0;
     const bgRes = !pickByLayer && !layerSet ? remapColor(doc.background, map) : { value: doc.background, changed: false };
@@ -213,6 +212,6 @@ export function applyColorMapToDocument(
   if (!current) return 0;
   const pre = compute(current);
   if (!pre.changed) return 0;
-  mutateDoc(sessionId, docId, (doc) => { const r = compute(doc); total = r.changed; return r.doc; });
-  return total;
+  mutateDoc(sessionId, docId, () => pre.doc);
+  return pre.changed;
 }

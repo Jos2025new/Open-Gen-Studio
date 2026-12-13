@@ -210,10 +210,9 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
       )}
       {layers.length === 1 && (
         <MenuSub icon={Crop} label="Fade mask" left={subLeft} disabled={locked}>
-          <MenuItem icon={Crop} label="Fade bottom" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS.bottom)))} />
-          <MenuItem icon={Crop} label="Fade top" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS.top)))} />
-          <MenuItem icon={Crop} label="Fade right" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS.right)))} />
-          <MenuItem icon={Crop} label="Fade left" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS.left)))} />
+          {(['bottom', 'top', 'right', 'left'] as const).map((dir) => (
+            <MenuItem key={dir} icon={Crop} label={`Fade ${dir}`} onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS[dir])))} />
+          ))}
           {layers[0].fadeMask && <MenuItem icon={Crop} label="Clear fade mask" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => clearLayerFadeMask(d, layers[0].id)))} />}
         </MenuSub>
       )}

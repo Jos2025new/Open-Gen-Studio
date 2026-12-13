@@ -1,5 +1,6 @@
 import type { DesignDoc } from './design/docType';
-export type { DesignDoc, DocGrid, GlobalColor, LayoutGrid, Page } from './design/docType';
+export type { DesignDoc, DocGrid, FadeMask, GlobalColor, LayoutGrid, Page } from './design/docType';
+import type { FadeMask } from './design/docType';
 
 /* Shared store, engine, agent and UI types. */
 
@@ -416,16 +417,6 @@ export type { NodeKind, PortType, LinkKind, SystemNodeType, ModelAttachMode, Por
 
 export type LayerType = 'raster' | 'vector' | 'text';
 export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'soft-light' | 'hard-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
-
-/** Linear opacity fade mask applied to a layer (normalized 0..1 coordinates within the layer box). */
-export interface FadeMask {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  fromOpacity: number;
-  toOpacity: number;
-}
 
 export interface LayerBase extends ObjectDepth {
   id: string;
