@@ -13,13 +13,16 @@ import { createDoc, newVectorLayer, paintBox } from '../src/engine/design/doc';
 import { objectPicks, setObjectPick, useObjectSelection } from '../src/engine/design/objectSelection';
 import { clearCopiedStyle, clearObjectClipboard, copyObjects, copyStyle, duplicateObjects, pasteObjects, pasteStyle, pasteSvgText } from '../src/engine/design/objectClipboard';
 import { docOfShapes } from '../src/engine/design/objectMenuActions';
+import { pasteFromSystemClipboard } from '../src/components/designer/designerClipboard';
 import { useStore } from '../src/store/store';
 import type { VectorLayer, VectorShape } from '../src/engine/types';
 
 /* The clipboard as in Illustrator and Inkscape: the system clipboard's SVG pastes as shapes, in place or offset, Ctrl+D repeats its move, properties paste by parts, the export box holds the stroke. */
 
 vi.stubGlobal('Path2D', class { constructor(public d?: string) {} });
-afterEach(() => { useObjectSelection.setState({ byDoc: {} }); clearObjectClipboard(); clearCopiedStyle(); });
+afterEach(() => { useObjectSelection.setState({ byDoc: {} }); clearObjectClipboard(); clearCopiedStyle(); vi.unstubAllGlobals(); vi.stubGlobal('Path2D', class { constructor(public d?: string) {} }); useStore.setState((st) => ({ ui: { ...st.ui, toasts: [] } })); });
+const toasts = () => useStore.getState().ui.toasts.map((t) => t.text);
+const clipboard = (api: Partial<Clipboard>) => vi.stubGlobal('navigator', { ...navigator, clipboard: api });
 const rect = (id: string, x: number, y: number, w: number, h: number, extra: Partial<VectorShape> = {}) => ({ id, type: 'rect', x, y, w, h, fill: '#f00', stroke: null, strokeWidth: 0, radius: 0, ...extra }) as VectorShape;
 
 function setup(shapes: VectorShape[] = [rect('a', 10, 10, 50, 40), rect('b', 100, 100, 20, 20, { fill: '#0f0', stroke: '#000', strokeWidth: 4, blur: 2 })]) {
@@ -41,6 +44,12 @@ describe('paste from the system clipboard', () => {
     expect([s.type, s.x, s.y, s.w, s.h]).toEqual(['rect', 230, 240, 40, 20]);
     undoDoc(sid, doc.id);
     expect(shapes().map((x) => x.id)).toEqual(['a', 'b']);
+  });
+
+  it('an SVG the importer refuses throws its reason', async () => {
+    const { sid, doc, shapes } = setup();
+    await expect(pasteSvgText(sid, doc.id, '<svg xmlns="http://www.w3.org/2000/svg"><rect></svg>')).rejects.toThrow(/not valid SVG/);
+    expect(shapes()).toHaveLength(2);
   });
 
   it('plain text does nothing', async () => {
@@ -124,5 +133,37 @@ describe('the export box', () => {
     const d = docOfShapes([stroked], 'Object')!;
     expect([d.width, d.height]).toEqual([24, 24]);
     expect((d.layers[0] as VectorLayer).shapes[0]).toMatchObject({ x: 2, y: 2 });
+  });
+});
+
+describe('Paste object from the menu', () => {
+  const held = () => { const ctx = setup(); setObjectPick(ctx.doc.id, { layerId: ctx.layer.id, ids: ['a'] }); copyObjects(ctx.sid, ctx.doc.id); return ctx; };
+  it('a refused read pastes the shapes OGS copied', async () => {
+    const { sid, doc, shapes } = held();
+    clipboard({ read: () => Promise.reject(new DOMException('no', 'NotAllowedError')) });
+    await pasteFromSystemClipboard(sid, doc.id);
+    expect(shapes()).toHaveLength(3);
+  });
+  it('plain text in the clipboard pastes nothing, not even the held shapes', async () => {
+    const { sid, doc, shapes } = held();
+    clipboard({ read: async () => [{ types: ['text/plain'], getType: async () => ({ text: async () => 'hello' }) }] as unknown as ClipboardItems });
+    await pasteFromSystemClipboard(sid, doc.id);
+    expect(shapes()).toHaveLength(2);
+    expect(toasts()).toEqual([]);
+  });
+  it('a paste that fails says so once and does not fall back to the held shapes', async () => {
+    const { sid, doc, shapes } = held();
+    clipboard({ readText: async () => '<svg xmlns="http://www.w3.org/2000/svg"><rect></svg>' });
+    await pasteFromSystemClipboard(sid, doc.id);
+    expect(shapes()).toHaveLength(2);
+    expect(toasts()).toEqual(['Could not paste the SVG: The file is not valid SVG.']);
+  });
+});
+
+describe('the export box: joins and markers', () => {
+  it('a miter join reaches miterLimit × half the width; a marker three stroke widths', () => {
+    const stroked = rect('s', 10, 10, 20, 20, { stroke: '#000', strokeWidth: 4, join: 'miter', miter: 3 });
+    expect(paintBox(stroked)).toEqual({ x: 4, y: 4, w: 32, h: 32 });
+    expect(paintBox({ ...stroked, join: 'round', markerEnd: 'triangle' })).toEqual({ x: -4, y: -4, w: 48, h: 48 });
   });
 });

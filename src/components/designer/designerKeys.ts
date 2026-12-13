@@ -139,11 +139,12 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     e.preventDefault();
     if (pickedHere(doc)) { if (!duplicateObjects(sessionId, doc.id)) toast('The picked shapes are locked.', 'info'); }
     else if (doc.activeLayerId) duplicateLayer(sessionId, doc.id, doc.activeLayerId);
-  } else if ((mod && e.shiftKey && !e.altKey && k === 'a') || (!mod && !e.altKey && e.key === 'Escape' && !e.defaultPrevented && getSelection(doc.id))) {
-    // Ctrl+Shift+A or Esc: deselect (the pixel selection, and with Ctrl+Shift+A the picked shapes too).
-    e.preventDefault();
+  } else if ((mod && e.shiftKey && !e.altKey && k === 'a') || (!mod && !e.altKey && e.key === 'Escape' && !e.defaultPrevented && !useShapeEdit.getState().byDoc[doc.id] && (getSelection(doc.id) || pickedHere(doc)))) {
+    // Ctrl+Shift+A or Esc: deselect the pixel selection and the picked shapes. Esc is not cancelled: the other Esc
+    // listeners (a drawer, a menu) still take it.
+    if (mod) e.preventDefault();
     if (getSelection(doc.id)) { record(doc); setSelection(doc.id, null); }
-    if (mod) setObjectPick(doc.id, null);
+    setObjectPick(doc.id, null);
   } else if (mod && (k === 'a' || k === 'j' || (k === 'i' && e.shiftKey))) {
     // Pixel selection: all, to a new layer, invert.
     e.preventDefault();

@@ -100,13 +100,14 @@ export const isSvgText = (text: string): boolean => /^\s*(<\?xml[\s\S]*?\?>\s*)?
 /**
  * Paste system-clipboard text: the SVG OGS copied takes the fast way (the held shapes, every field); any other SVG goes
  * through the importer (svgImport) and its editable shapes are pasted, centred in the view unless `inPlace`. Text that is
- * not SVG does nothing (null). Elements the importer would rasterize are skipped.
+ * not SVG does nothing (null); an SVG the importer refuses throws its reason. Elements the importer would rasterize are
+ * skipped, and the pasted shapes land loose in one layer (the SVG's layer opacity, blend, hidden and groups are not kept).
  */
 export async function pasteSvgText(sessionId: string, docId: string, text: string, at: PasteAt = {}): Promise<string[] | null> {
   if (isHeldSvg(text)) return pasteObjects(sessionId, docId, at);
   if (!isSvgText(text)) return null;
   const res = await importSvg(text, 'Pasted', async () => null);
-  if ('error' in res) return null;
+  if ('error' in res) throw new Error(`Could not paste the SVG: ${res.error}`);
   const shapes = res.doc.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []));
   const box = picksBox(shapes);
   if (!box) return null;

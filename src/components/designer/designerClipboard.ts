@@ -53,18 +53,26 @@ const pasteFailed = (err: unknown) => toast(err instanceof Error ? err.message :
  */
 export async function pasteFromSystemClipboard(sessionId: string, docId: string, inPlace = false): Promise<void> {
   const at: PasteAt = { inPlace, view: viewBox(docId) };
+  const clip = navigator.clipboard;
+  let read: { items: ClipboardItems } | { text: string };
   try {
-    if (navigator.clipboard?.read) {
-      for (const item of await navigator.clipboard.read()) {
-        const image = item.types.find((t) => t.startsWith('image/'));
-        if (image) { const blob = await item.getType(image); await pasteImages(sessionId, docId, [new File([blob], 'pasted', { type: image })]); return; }
-        if (item.types.includes('text/plain')) { await pasteSvgText(sessionId, docId, await (await item.getType('text/plain')).text(), at); return; }
-      }
-      return;
+    if (clip?.read) read = { items: await clip.read() };
+    else if (clip?.readText) read = { text: await clip.readText() };
+    else { pasteObjects(sessionId, docId, at); return; }
+  } catch (err) {
+    // Only a refused read falls back to the shapes OGS copied last; any other failure is said, never pasted twice.
+    if (err instanceof DOMException && err.name === 'NotAllowedError') pasteObjects(sessionId, docId, at);
+    else pasteFailed(err);
+    return;
+  }
+  try {
+    if ('text' in read) { await pasteSvgText(sessionId, docId, read.text, at); return; }
+    for (const item of read.items) {
+      const image = item.types.find((t) => t.startsWith('image/'));
+      if (image) { const blob = await item.getType(image); await pasteImages(sessionId, docId, [new File([blob], 'pasted', { type: image })]); return; }
+      if (item.types.includes('text/plain')) { await pasteSvgText(sessionId, docId, await (await item.getType('text/plain')).text(), at); return; }
     }
-    if (navigator.clipboard?.readText) { await pasteSvgText(sessionId, docId, await navigator.clipboard.readText(), at); return; }
-  } catch { /* reading refused: the held shapes below */ }
-  pasteObjects(sessionId, docId, at);
+  } catch (err) { pasteFailed(err); }
 }
 
 /**
@@ -79,8 +87,15 @@ export function designerClipboard(
   const resolveDoc = () => (typeof doc === 'function' ? doc() : doc);
   const inField = (e: Event) => offBoard(e) || (e.target instanceof Element && !!e.target.closest('[contenteditable]:not([contenteditable="false"])'));
   // Ctrl+Shift+V pastes in place: the key comes before its paste event, so it is noted here.
-  let inPlace = false;
-  const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') inPlace = e.shiftKey && !e.altKey; };
+  // Cleared on the next key release, or after a moment, so it can never stay set for a later paste.
+  let inPlace = false, clearAt: ReturnType<typeof setTimeout> | undefined;
+  const key = (e: KeyboardEvent) => {
+    if (e.type === 'keyup') { inPlace = false; return; }
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'v') return;
+    inPlace = e.shiftKey && !e.altKey;
+    clearTimeout(clearAt);
+    clearAt = setTimeout(() => { inPlace = false; }, 500);
+  };
   const paste = (e: ClipboardEvent) => {
     const here = inPlace;
     inPlace = false;
@@ -154,8 +169,9 @@ export function designerClipboard(
       .catch(() => toast('Could not copy image to the clipboard.', 'error'));
   };
   window.addEventListener('keydown', key, true);
+  window.addEventListener('keyup', key, true);
   document.addEventListener('paste', paste);
   document.addEventListener('copy', copy);
   document.addEventListener('cut', copy);
-  return () => { window.removeEventListener('keydown', key, true); document.removeEventListener('paste', paste); document.removeEventListener('copy', copy); document.removeEventListener('cut', copy); };
+  return () => { clearTimeout(clearAt); window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); document.removeEventListener('paste', paste); document.removeEventListener('copy', copy); document.removeEventListener('cut', copy); };
 }

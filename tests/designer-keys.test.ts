@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const fx = vi.hoisted(() => ({
-  ui: { rulers: false }, setUi: vi.fn(), deleteLayers: vi.fn(() => 0), duplicateLayer: vi.fn(), selectAll: vi.fn(), setObjectPick: vi.fn(),
+  ui: { rulers: false }, setUi: vi.fn(), deleteLayers: vi.fn(() => 0), duplicateLayer: vi.fn(), selectAll: vi.fn(), setObjectPick: vi.fn(), setSelection: vi.fn(), sel: null as unknown,
 }));
 vi.mock('../src/store/store', () => ({ toast: vi.fn(), saveNow: vi.fn(), setUi: fx.setUi, useStore: { getState: () => ({ ui: fx.ui }) } }));
 vi.mock('../src/engine/design/multiObjectOps', () => ({ deletePicks: vi.fn(), lockedPickLayer: () => undefined, pickGroups: () => [] }));
@@ -10,7 +10,7 @@ vi.mock('../src/engine/design/objectSelection', () => ({ objectPicks: () => [], 
 vi.mock('../src/engine/design/nudge', () => ({ nudgePicks: vi.fn() }));
 vi.mock('../src/engine/design/groups', () => ({ groupLayers: vi.fn() }));
 vi.mock('../src/engine/design/selection', () => ({ layerSelection: () => ['layer'] }));
-vi.mock('../src/engine/design/pixelSelection', () => ({ clearSelected: vi.fn(), getSelection: () => null, invertSelection: vi.fn(), selectAll: fx.selectAll, selectionToLayer: vi.fn(), setSelection: vi.fn() }));
+vi.mock('../src/engine/design/pixelSelection', () => ({ clearSelected: vi.fn(), getSelection: () => fx.sel, invertSelection: vi.fn(), selectAll: fx.selectAll, selectionToLayer: vi.fn(), setSelection: fx.setSelection }));
 vi.mock('../src/components/designer/PathNodes', () => ({ deletePickedNode: () => false }));
 vi.mock('../src/engine/design/actions', () => ({ deleteLayers: fx.deleteLayers, duplicateLayer: fx.duplicateLayer, mergeDown: vi.fn(), redoDoc: vi.fn(), undoDoc: vi.fn() }));
 vi.mock('../src/engine/design/doc', () => ({ activeLayer: (doc: any) => doc.layers[0] }));
@@ -154,5 +154,19 @@ describe('Designer keyboard shortcuts', () => {
       expect(fx.selectAll).not.toHaveBeenCalled();
       expect(fx.setObjectPick).toHaveBeenCalledWith('doc', null);
     } finally { stop(); }
+  });
+  it('Esc with a pixel selection deselects it and the shapes but leaves Esc to the other listeners (a drawer still closes)', () => {
+    fx.ui = { rulers: false, tool: 'move' } as any;
+    fx.sel = { mask: true };
+    const stop = listen();
+    const drawer = vi.fn();
+    const closeDrawer = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) drawer(); };
+    window.addEventListener('keydown', closeDrawer);
+    try {
+      expect(press('Escape').defaultPrevented).toBe(false);
+      expect(fx.setSelection).toHaveBeenCalledWith('doc', null);
+      expect(fx.setObjectPick).toHaveBeenCalledWith('doc', null);
+      expect(drawer).toHaveBeenCalledTimes(1);
+    } finally { stop(); window.removeEventListener('keydown', closeDrawer); fx.sel = null; }
   });
 });
