@@ -18,6 +18,11 @@ const setName = z.string().trim().min(1).max(60);
 const none = z.object({}).strict();
 const DEFAULT_GRID = 50;
 
+/** Lock guides (Guides & rulers card) also stops the commands that remove or replace guides. */
+const LOCKED = 'Guides are locked: turn off Lock guides (Guides & rulers) first.';
+const locked = () => !!useStore.getState().ui.lockGuides;
+const mustUnlock = () => { if (locked()) throw new Error(LOCKED); };
+
 const setThere = (name?: string) => (name && !guideSetsOf().some((s) => s.name === name) ? `No guide set "${name}".` : true);
 
 export const commands = [
@@ -41,16 +46,18 @@ export const commands = [
   docCommand({
     id: 'designer.guide.remove',
     title: 'Remove guide',
-    description: 'Removes one ruler guide by axis and index (see designer.guide.list).',
+    description: 'Removes one ruler guide by axis and index (see designer.guide.list). Refused while guides are locked.',
     args: z.object({ axis, index: z.number().int().min(0) }).strict(),
     effect: 'write',
     available: (ctx, args) => {
       const t = hasTarget(ctx);
       if (t !== true) return t;
+      if (locked()) return LOCKED;
       const doc = docOf(ctx.on);
       return args?.axis && args.index !== undefined && args.index >= (doc.guides?.[args.axis].length ?? 0) ? `No ${args.axis} guide at index ${args.index}.` : true;
     },
     run: (on, args) => {
+      mustUnlock();
       if (args.index >= (docOf(on).guides?.[args.axis].length ?? 0)) throw new Error(`No ${args.axis} guide at index ${args.index}.`);
       removeGuide(on.session, on.doc, args.axis, args.index);
       return { removed: true };
@@ -59,11 +66,11 @@ export const commands = [
   docCommand({
     id: 'designer.guide.clear',
     title: 'Clear guides',
-    description: 'Removes every ruler guide of the document. Returns {removed} (how many).',
+    description: 'Removes every ruler guide of the document. Refused while guides are locked. Returns {removed} (how many).',
     args: none,
     effect: 'write',
-    available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : guideCount(docOf(ctx.on)) ? true : 'The document has no guides.'; },
-    run: (on) => { const n = guideCount(docOf(on)); clearGuides(on.session, on.doc); return { removed: n }; },
+    available: (ctx) => { const t = hasTarget(ctx); return t !== true ? t : locked() ? LOCKED : guideCount(docOf(ctx.on)) ? true : 'The document has no guides.'; },
+    run: (on) => { mustUnlock(); const n = guideCount(docOf(on)); clearGuides(on.session, on.doc); return { removed: n }; },
   }),
   docCommand({
     id: 'designer.guide.around_page',
@@ -98,11 +105,12 @@ export const commands = [
   docCommand({
     id: 'designer.guide.apply_set',
     title: 'Apply guide set',
-    description: 'Replaces the document guides with a saved guide set. One undo step.',
+    description: 'Replaces the document guides with a saved guide set. One undo step. Refused while guides are locked.',
     args: z.object({ name: setName }).strict(),
     effect: 'write',
-    available: (ctx, args) => { const t = hasTarget(ctx); return t !== true ? t : setThere(args?.name); },
+    available: (ctx, args) => { const t = hasTarget(ctx); return t !== true ? t : locked() ? LOCKED : setThere(args?.name); },
     run: async (on, args) => {
+      mustUnlock();
       if (!(await applyGuideSet(on.session, on.doc, args.name))) throw new Error(setThere(args.name) === true ? 'The set could not be applied.' : String(setThere(args.name)));
       return { applied: args.name };
     },
