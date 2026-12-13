@@ -13,7 +13,7 @@ import { bufferVersion, rasterBufferIds } from './raster';
  */
 const TILE = 512;
 /** The tile scale for a view scale: the next step of 2^(1/4) at or above it (exact steps map to themselves). */
-export function tileScale(scale: number): number {
+function tileScale(scale: number): number {
   return 2 ** (Math.ceil(Math.log2(scale) * 4 - 1e-9) / 4);
 }
 

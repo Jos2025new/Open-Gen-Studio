@@ -20,7 +20,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 574 | 476 |
+| [types.ts](../src/engine/types.ts) | 573 | 476 |
 | [store.ts](../src/store/store.ts) | 389 | 504 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 190 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 143 | 1 |
@@ -28,7 +28,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [doc.ts](../src/engine/design/doc.ts) | 90 | 155 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 85 | 8 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 44 |
-| [id.ts](../src/lib/id.ts) | 78 | 0 |
+| [id.ts](../src/lib/id.ts) | 79 | 0 |
 | [media.ts](../src/lib/media.ts) | 70 | 97 |
 | [raster.ts](../src/engine/design/raster.ts) | 63 | 51 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 13 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 16 | 22 |
-| `src/components/designer` | 172 | 100 |
+| `src/components/designer` | 172 | 101 |
 | `src/components/gallery` | 14 | 14 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
@@ -57,7 +57,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 9 |
 | `src/components/studio` | 9 | 8 |
 | `src/components/ui` | 27 | 35 |
-| `src/engine` | 113 | 564 |
+| `src/engine` | 113 | 565 |
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 72 |
@@ -76,7 +76,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 46 | 579 |
 | `src/store` | 20 | 508 |
 
-319 de 995 módulos no tienen ningún test que los importe directamente.
+318 de 995 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -116,7 +116,6 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [tool.node.ts](../src/engine/nodecore/types/tool.node.ts)
 - [video.node.ts](../src/engine/nodecore/types/video.node.ts)
 - [commands.ts](../src/engine/nodes/commands.ts)
-- [storeWiring.ts](../src/engine/storeWiring.ts)
 - [canvasPng.worker.ts](../src/lib/canvasPng.worker.ts)
 - [designerBench.ts](../src/lib/designerBench.ts)
 - [designerBenchProfessionalRun.ts](../src/lib/designerBenchProfessionalRun.ts)

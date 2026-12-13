@@ -151,7 +151,7 @@ export function bindSelectionGlobalColor(doc: DesignDoc, picks: readonly ObjectP
 let gesture = 0;
 let lastEdit = { key: '', gesture: -1 };
 /** Ends the current colour gesture (pointer-up / commit); the next change starts a new undo step. */
-export function endColorGesture(): void { gesture++; }
+function endColorGesture(): void { gesture++; }
 if (typeof window !== 'undefined') {
   for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown'] as const) window.addEventListener(type, endColorGesture, true);
 }
