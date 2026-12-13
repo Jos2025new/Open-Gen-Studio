@@ -36,7 +36,8 @@ export function ContextMenuShell({ at, label, onClose, reclamp, children }: {
 
   return (
     <div ref={ref} className="stage-ctx-menu" role="menu" aria-label={label} style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ref.current) { e.preventDefault(); e.stopPropagation(); moveMenuFocus(ref.current, e.key === 'ArrowDown' ? 1 : -1); } }}>
+      // Every key pressed in the menu stays in it (arrows, Delete, Ctrl+Z never nudge, delete or undo on the board).
+      onKeyDown={(e) => { e.stopPropagation(); if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ref.current) { e.preventDefault(); moveMenuFocus(ref.current, e.key === 'ArrowDown' ? 1 : -1); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.preventDefault(); }}>
       <div className="menu">{children({ subLeft, run: (fn) => { fn(); onClose(); } })}</div>
     </div>
   );
