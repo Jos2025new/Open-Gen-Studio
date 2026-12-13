@@ -54,12 +54,13 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[], report?: 
   let cut = 0;
   for (const l of doc.layers) {
     if (l.type !== 'vector') continue;
-    const ids = set?.ids.filter((id) => set.owner.get(id) === l.id);
-    if (!ids?.length) continue;
+    const list = set?.ids.filter((id) => set.owner.get(id) === l.id);
+    if (!list?.length) continue;
+    const ids = new Set(list);
     const picked: string[] = [];
     let changed = false;
     const shapes = (l.shapes as VectorShape[]).flatMap((s) => {
-      if (!ids.includes(s.id)) return [s];
+      if (!ids.has(s.id)) return [s];
       const pieces = knifePieces(s, line, gap);
       if (!pieces) { if (explicit) picked.push(s.id); return [s]; }
       changed = true; cut++; picked.push(...pieces.map((q) => q.id));
