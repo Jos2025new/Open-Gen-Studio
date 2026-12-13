@@ -61,9 +61,6 @@ function cloneLayerShifted(layer: Layer, dx: number, dy: number): Layer {
 const safeLayerBox = (l: Layer): Box | null =>
   layerBox(l) ?? (l.type === 'vector' ? unionBox(l.shapes.map(shapeBox)) : null);
 
-/** Moving a page takes its objects along by default (Figma frames): the overlay and designer.page.move share it. */
-export const PAGE_MOVES_OBJECTS = true;
-
 /**
  * The part of a layer that lies fully inside a page, per OBJECT (Figma's frame children): the shapes and strokes of a
  * vector layer whose own box is inside; any other layer (image, painted, text, masked vector) whole when its box is.
@@ -172,7 +169,8 @@ export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): De
   return withPages(doc, pages, active);
 }
 
-export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, moveObjects = PAGE_MOVES_OBJECTS): DesignDoc {
+/** Moving a page takes the objects fully inside it along by default (Figma frames), as the page overlay does. */
+export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, moveObjects = true): DesignDoc {
   const pages = pagesOf(doc);
   const src = pages.find((p) => p.id === pageId);
   if (!src) return doc;
@@ -256,7 +254,7 @@ export function renamePageAction(sessionId: string, docId: string, pageId: strin
   mutateDoc(sessionId, docId, (doc) => renamePage(doc, pageId, name));
 }
 
-export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = PAGE_MOVES_OBJECTS): void {
+export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = true): void {
   mutateDoc(sessionId, docId, (doc) => movePage(doc, pageId, x, y, moveObjects));
 }
 
