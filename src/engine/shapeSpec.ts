@@ -59,6 +59,8 @@ export interface ShapeSpec extends ObjectMeta {
   clipBy?: string;
   /** This shape is a clip path: its outline cuts others and it is not painted itself. */
   isClip?: true;
+  /** When true on a clip shape, masks everything outside the clip outline instead of inside. */
+  clipInverted?: boolean;
   /** Even-odd fill rule (SVG fill-rule); absent = nonzero. */
   fillRule?: 'evenodd';
   /** Stroke alignment on closed shapes (rect, ellipse, closed path); absent = centered on the edge, as before. */

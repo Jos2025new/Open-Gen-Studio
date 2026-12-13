@@ -3,7 +3,7 @@ import { groupMembers, groupShapes } from './objectGroupTree';
 import { toast } from '../../store/store';
 import { getDoc, patchLayer } from './actions';
 import { objectPicks, onlyPick, setObjectPick } from './objectSelection';
-import { clipShapes, releaseClips, type ClipMode } from './clipGeometry';
+import { clipShapes, invertClips, releaseClips, type ClipMode } from './clipGeometry';
 
 /* Making and releasing clipping masks on the current pick (the data and its pure edits: clipGeometry.ts). One undo step each. */
 
@@ -30,17 +30,19 @@ export function clipRefusal(doc: DesignDoc | undefined, picks: ReturnType<typeof
   return null;
 }
 
-/** Make or release a clipping mask on the current pick. Returns the reason when nothing was done. */
-export function applyClipMask(sessionId: string, docId: string, mode: ClipMode | 'release'): string | null {
+/** Make, invert, or release a clipping mask on the current pick. Returns the reason when nothing was done. */
+export function applyClipMask(sessionId: string, docId: string, mode: ClipMode | 'release' | 'invert'): string | null {
   const doc = getDoc(sessionId, docId), why = clipRefusal(doc, objectPicks(docId));
   const pick = onlyPick(objectPicks(docId)), layer = doc?.layers.find((l) => l.id === pick?.layerId);
   let out: { shapes: VectorShape[]; picked: string[] } | string = why ?? 'Pick the shapes to clip first.';
-  if (!why && layer?.type === 'vector' && pick) out = mode === 'release' ? releaseClips(layer, pick.ids) : clipShapes(layer, pick.ids, mode);
-  if (typeof out === 'string') { toast(out, 'info', 5000); return out; }
+  if (!why && layer?.type === 'vector' && pick) {
+    out = mode === 'release' ? releaseClips(layer, pick.ids) : mode === 'invert' ? invertClips(layer, pick.ids) : clipShapes(layer, pick.ids, mode);
+  }
+  if (typeof out === 'string') { if (typeof window !== 'undefined') toast(out, 'info', 5000); return out; }
   // The clip and what it clips travel as one object group (Inkscape/Illustrator): they pick and move together. Release undoes only that group.
   let patch: Partial<VectorLayer> = { shapes: out.shapes };
   if (mode === 'release' && layer?.type === 'vector') patch = ungroupClips(layer, out.shapes);
-  else if (layer?.type === 'vector') {
+  else if (mode !== 'invert' && layer?.type === 'vector') {
     const clip = out.shapes.find((s) => s.isClip && !layer.shapes.find((o) => o.id === s.id)?.isClip);
     const g = clip && groupShapes({ ...layer, shapes: out.shapes }, [clip.id, ...out.picked], 'Clip group');
     if (g) patch = { shapes: g.layer.shapes, objectGroups: g.layer.objectGroups };

@@ -31,7 +31,11 @@ export function clipLookup(shapes: readonly VectorShape[]): Map<string, VectorSh
 
 /** The outline path data (page coordinates) and fill rule that clip a shape. */
 export function clipPathOf(clip: VectorShape): { d: string; rule: 'evenodd' | 'nonzero' } {
-  return { d: serializeSegs(outlineOf(clip)), rule: clip.fillRule === 'evenodd' ? 'evenodd' : 'nonzero' };
+  const d = serializeSegs(outlineOf(clip));
+  if (clip.clipInverted) {
+    return { d: `M-100000 -100000H100000V100000H-100000Z ${d}`, rule: 'evenodd' };
+  }
+  return { d, rule: clip.fillRule === 'evenodd' ? 'evenodd' : 'nonzero' };
 }
 
 const paths = new WeakMap<VectorShape, { p: Path2D; rule: 'evenodd' | 'nonzero' }>();
@@ -65,7 +69,7 @@ export function tidyClips(shapes: VectorShape[]): VectorShape[] {
   const ids = new Set(shapes.map((s) => s.id)), used = new Set(shapes.flatMap((s) => (s.clipBy && ids.has(s.clipBy) ? [s.clipBy] : [])));
   if (shapes.every((s) => (!s.clipBy || ids.has(s.clipBy)) && (!s.isClip || used.has(s.id)))) return shapes;
   return shapes.map((s) => {
-    const { clipBy, isClip, ...rest } = s;
+    const { clipBy, isClip, clipInverted: _ci, ...rest } = s;
     return (clipBy && !ids.has(clipBy)) || (isClip && !used.has(s.id)) ? rest as VectorShape : s;
   });
 }
@@ -75,9 +79,18 @@ export function releaseClips(layer: VectorLayer, ids: readonly string[]): { shap
   const set = new Set(ids), clips = new Set<string>();
   for (const s of layer.shapes) if (set.has(s.id)) { if (s.isClip) clips.add(s.id); if (s.clipBy) clips.add(s.clipBy); }
   if (!clips.size) return 'Nothing picked is clipped.';
-  const strip = ({ clipBy: _a, isClip: _b, ...rest }: VectorShape): VectorShape => rest;
+  const strip = ({ clipBy: _a, isClip: _b, clipInverted: _c, ...rest }: VectorShape): VectorShape => rest;
   const shapes = layer.shapes.map((s) => (s.isClip && clips.has(s.id)) || (s.clipBy && clips.has(s.clipBy)) ? strip(s) : s);
   return { shapes, picked: shapes.filter((s, i) => s !== layer.shapes[i]).map((s) => s.id) };
+}
+
+/** Pure: toggle inverse mask (`clipInverted`) on the clip(s) touched by `ids`. */
+export function invertClips(layer: VectorLayer, ids: readonly string[]): { shapes: VectorShape[]; picked: string[] } | string {
+  const set = new Set(ids), clips = new Set<string>();
+  for (const s of layer.shapes) if (set.has(s.id)) { if (s.isClip) clips.add(s.id); if (s.clipBy) clips.add(s.clipBy); }
+  if (!clips.size) return 'Nothing picked is clipped.';
+  const shapes = layer.shapes.map((s) => (s.isClip && clips.has(s.id) ? { ...s, clipInverted: !s.clipInverted } : s));
+  return { shapes, picked: [...ids] };
 }
 
 

@@ -14,13 +14,17 @@ import { uid } from '../../lib/id';
  * rules of the Shape Builder follow vectorcraft (crates/pathops/src/pathfinder.rs; MIT OR Apache-2.0).
  */
 
-export type BoolOp = 'union' | 'subtract' | 'intersect' | 'exclude' | 'divide';
+export type BoolOp = 'union' | 'subtract' | 'intersect' | 'exclude' | 'divide' | 'trim' | 'minusBack' | 'crop' | 'outline';
 export const BOOL_OPS: Array<{ op: BoolOp; label: string; key: string; tip: string }> = [
   { op: 'union', label: 'Union', key: 'U', tip: 'Merge the shapes into one' },
   { op: 'subtract', label: 'Subtract', key: 'S', tip: 'Cut the front shapes out of the back one' },
   { op: 'intersect', label: 'Intersect', key: 'I', tip: 'Keep only where all shapes overlap' },
   { op: 'exclude', label: 'Exclude', key: 'E', tip: 'Keep everything except where the shapes overlap' },
   { op: 'divide', label: 'Divide', key: '', tip: 'Every overlap region becomes its own shape' },
+  { op: 'trim', label: 'Trim', key: '', tip: 'Remove hidden overlapping parts of shapes behind' },
+  { op: 'minusBack', label: 'Minus Back', key: '', tip: 'Cut the back shapes out of the front-most one' },
+  { op: 'crop', label: 'Crop', key: '', tip: 'Clip all back shapes to the front-most shape outline' },
+  { op: 'outline', label: 'Outline', key: '', tip: 'Convert divided overlap regions into stroked outlines' },
 ];
 
 /** A closed outline in page coordinates: every subpath ends with Z. */
@@ -62,6 +66,46 @@ export function booleanShapes(op: BoolOp, shapes: VectorShape[]): { shapes: Vect
     const out = parts.filter((f) => f.segs.length).map((f) => restyle(fill[Math.max(...f.sources)], f.segs));
     return out.length ? { shapes: out, ignored: 0 } : 'Nothing to divide.';
   }
+  if (op === 'trim') {
+    const out: VectorShape[] = [];
+    for (let i = 0; i < areas.length; i++) {
+      const above = areas.slice(i + 1);
+      const piece = above.length ? booleanOp('difference', [areas[i]], above) : booleanOp('union', [areas[i]], []);
+      if (piece.length) out.push(restyle(fill[i], piece));
+    }
+    return out.length ? { shapes: out, ignored } : 'Nothing is left after trimming.';
+  }
+  if (op === 'minusBack') {
+    const frontIdx = areas.length - 1;
+    const segs = booleanOp('difference', [areas[frontIdx]], areas.slice(0, frontIdx));
+    if (!segs.length) return 'Nothing is left of the front shape.';
+    return { shapes: [restyle(fill[frontIdx], segs)], ignored };
+  }
+  if (op === 'crop') {
+    const cutter = areas[areas.length - 1];
+    const out: VectorShape[] = [];
+    for (let i = 0; i < areas.length - 1; i++) {
+      const piece = booleanOp('intersection', [areas[i]], [cutter]);
+      if (piece.length) out.push(restyle(fill[i], piece));
+    }
+    return out.length ? { shapes: out, ignored } : 'Nothing overlaps the cropping shape.';
+  }
+  if (op === 'outline') {
+    const parts = faces(areas, []);
+    if (!parts) return 'These shapes are too complex to outline.';
+    const out = parts.filter((f) => f.segs.length).map((f) => {
+      const src = fill[Math.max(...f.sources)];
+      const base = restyle(src, f.segs);
+      return {
+        ...base,
+        fill: null,
+        fillGradient: undefined,
+        stroke: src.stroke ?? src.fill ?? '#000000',
+        strokeWidth: Math.max(1, src.strokeWidth || 1),
+      };
+    });
+    return out.length ? { shapes: out, ignored } : 'Nothing to outline.';
+  }
   let segs: Seg[];
   if (op === 'union') segs = booleanOp('union', areas, []);
   else if (op === 'subtract') segs = booleanOp('difference', [areas[0]], areas.slice(1));
@@ -72,4 +116,46 @@ export function booleanShapes(op: BoolOp, shapes: VectorShape[]): { shapes: Vect
   }
   if (!segs.length) return op === 'intersect' ? 'These shapes do not overlap.' : 'Nothing is left of the result.';
   return { shapes: [restyle(fill[0], segs)], ignored };
+}
+
+/**
+ * Illustrator "Divide Objects Below": the top-most picked shape acts as a cookie cutter that slices every fillable
+ * shape below it in `allShapes` (into inside + outside pieces), removing the cutter itself.
+ */
+export function divideObjectsBelow(allShapes: readonly VectorShape[], cutterId: string): { shapes: VectorShape[]; createdIds: string[] } | string {
+  const cutterIdx = allShapes.findIndex((s) => s.id === cutterId);
+  if (cutterIdx < 0) return 'Pick a shape to divide objects below.';
+  const cutter = allShapes[cutterIdx];
+  if (!isFillable(cutter)) return 'The top shape must be a closed fillable shape.';
+  const cutterArea = areaOf(cutter);
+  const out: VectorShape[] = [];
+  const createdIds: string[] = [];
+  let cutAny = false;
+
+  for (let i = 0; i < allShapes.length; i++) {
+    if (i === cutterIdx) continue;
+    const s = allShapes[i];
+    if (i > cutterIdx || !isFillable(s) || s.isClip) {
+      out.push(s);
+      continue;
+    }
+    const targetArea = areaOf(s);
+    const inside = booleanOp('intersection', [targetArea], [cutterArea]);
+    const outside = booleanOp('difference', [targetArea], [cutterArea]);
+    if (!inside.length) {
+      out.push(s);
+      continue;
+    }
+    cutAny = true;
+    if (outside.length) {
+      const pOut = restyle(s, outside);
+      out.push(pOut);
+      createdIds.push(pOut.id);
+    }
+    const pIn = restyle(s, inside);
+    out.push(pIn);
+    createdIds.push(pIn.id);
+  }
+  if (!cutAny) return 'No shapes below overlap the selected shape.';
+  return { shapes: out, createdIds };
 }
