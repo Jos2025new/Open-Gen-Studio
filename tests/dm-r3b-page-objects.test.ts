@@ -49,4 +49,30 @@ describe('page move / duplicate act per object inside the page', () => {
     expect(vc.shapes[0].id).not.toBe(v.shapes[0].id);
     expect(vc.shapes[0].x).toBe(10 + page.x);
   });
+
+  const withShapes = (shapes: object[]) => {
+    const { docId, v } = seed();
+    useStore.setState((st) => ({ sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], docs: st.sessions[sid].docs.map((d) => ({ ...d, layers: [{ ...v, shapes } as VectorLayer] })) } } }));
+    return { docId, v };
+  };
+  const r = (id: string, x: number, extra: object = {}) => ({ id, type: 'rect', x, y: 10, w: 50, h: 50, fill: '#f00', stroke: null, strokeWidth: 0, radius: 0, ...extra });
+
+  it('a clipping group moves as one, only when all of it is inside the page (R4)', () => {
+    // Clip inside, one clipped shape outside: the group stays where it is (its look never changes).
+    let { docId } = withShapes([r('clip', 10, { isClip: true }), r('in', 20, { clipBy: 'clip' }), r('out', 900, { clipBy: 'clip' })]);
+    movePageAction(sid, docId, PAGE_1_ID, 0, 500);
+    expect((getDoc(sid, docId)!.layers[0] as VectorLayer).shapes.map((s) => s.y)).toEqual([10, 10, 10]);
+    ({ docId } = withShapes([r('clip', 10, { isClip: true }), r('in', 20, { clipBy: 'clip' }), r('loose', 900)]));
+    movePageAction(sid, docId, PAGE_1_ID, 0, 500);
+    expect((getDoc(sid, docId)!.layers[0] as VectorLayer).shapes.map((s) => s.y)).toEqual([510, 510, 10]);
+  });
+
+  it('duplicate with objects copies locked shapes too, still locked (R4)', () => {
+    const { docId } = withShapes([r('a', 10), r('lk', 100, { locked: true })]);
+    duplicatePageAction(sid, docId, PAGE_1_ID, true);
+    const copy = getDoc(sid, docId)!.layers[1] as VectorLayer;
+    expect(copy.shapes).toHaveLength(2);
+    expect(copy.shapes.map((s) => !!s.locked)).toEqual([false, true]);
+  });
 });
+

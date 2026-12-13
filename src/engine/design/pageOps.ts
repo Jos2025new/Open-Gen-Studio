@@ -1,5 +1,5 @@
 import { uid } from '../../lib/id';
-import type { DesignDoc, Layer, Page } from '../types';
+import type { DesignDoc, Layer, Page, VectorShape } from '../types';
 import { cloneLayer, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
 import { mutateDoc } from './docActions';
 import { copyLayerPixels } from './raster';
@@ -64,19 +64,24 @@ const safeLayerBox = (l: Layer): Box | null =>
 /**
  * The part of a layer that lies fully inside a page, per OBJECT (Figma's frame children): the shapes and strokes of a
  * vector layer whose own box is inside; any other layer (image, painted, text, masked vector) whole when its box is.
- * Null when nothing of it is inside; `whole` when all of it is. Locked shapes stay (they do not change on the canvas).
+ * Null when nothing of it is inside; `whole` when all of it is. A clipping group (the clip and the shapes it clips) is
+ * one object: it goes only when all of it is inside. Locked shapes stay when moving (they do not change on the
+ * canvas); `withLocked` takes them too (duplicating copies them, still locked, and edits nothing).
  */
-function insidePart(l: Layer, rect: Box): { whole: boolean; part: Layer } | null {
+function insidePart(l: Layer, rect: Box, withLocked = false): { whole: boolean; part: Layer } | null {
   if (l.type === 'fx') return null;
   if (l.type !== 'vector' || l.pixelMask) {
     const b = safeLayerBox(l);
     return b && boxInsideBox(b, rect) ? { whole: true, part: l } : null;
   }
   const inside = (b: Box | null) => Boolean(b && boxInsideBox(b, rect));
-  const keep = new Set(l.shapes.filter((s) => !s.locked && inside(shapeBox(s))).map((s) => s.id));
-  // A clipped shape takes its clipping path along.
-  for (const s of l.shapes) if (s.clipBy && keep.has(s.id)) keep.add(s.clipBy);
-  const shapes = l.shapes.filter((s) => keep.has(s.id));
+  const ok = (sh: VectorShape) => (withLocked || !sh.locked) && inside(shapeBox(sh));
+  const clips = new Set(l.shapes.filter((sh) => sh.isClip).map((sh) => sh.id));
+  const groupOf = (sh: VectorShape) => (clips.has(sh.id) ? sh.id : sh.clipBy && clips.has(sh.clipBy) ? sh.clipBy : undefined);
+  const groupOk = new Map<string, boolean>();
+  for (const sh of l.shapes) { const g = groupOf(sh); if (g) groupOk.set(g, (groupOk.get(g) ?? true) && ok(sh)); }
+  const keep = new Set(l.shapes.filter((sh) => { const g = groupOf(sh); return g ? groupOk.get(g) : ok(sh); }).map((sh) => sh.id));
+  const shapes = l.shapes.filter((sh) => keep.has(sh.id));
   const strokes = (l.strokes ?? []).filter((s) => inside(strokeBox(s)));
   if (!shapes.length && !strokes.length) return null;
   const whole = shapes.length === l.shapes.length && strokes.length === (l.strokes ?? []).length;
@@ -111,7 +116,7 @@ export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = fals
     const dy = page.y - src.y;
     const copies: Layer[] = [];
     for (const l of doc.layers) {
-      const at = insidePart(l, srcRect);
+      const at = insidePart(l, srcRect, true);
       if (at) copies.push(at.whole ? cloneLayerShifted(l, dx, dy) : { ...cloneLayerShifted(at.part, dx, dy), name: `${l.name} copy` });
     }
     if (copies.length) nextDoc = touch({ ...nextDoc, layers: [...nextDoc.layers, ...copies] });
