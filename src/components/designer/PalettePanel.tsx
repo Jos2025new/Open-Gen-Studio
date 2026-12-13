@@ -4,7 +4,7 @@ import {
   allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, moveColor, paletteToGpl, removePalette, savePalette, updatePalette, type Palette,
 } from '../../engine/design/palettes';
 import { applyColorMapToDocument, parsePaletteText, previewRecolorMap, type RecolorMapping } from '../../engine/design/paletteRecolor';
-import { addGlobalColor, bindShapeGlobalColor, bindTextGlobalColor, deleteGlobalColor, updateGlobalColor } from '../../engine/design/globalColors';
+import { addGlobalColor, bindSelectionGlobalColor, deleteGlobalColor, editGlobalColor, type GlobalBindPart } from '../../engine/design/globalColors';
 import { mutateDoc } from '../../engine/design/docActions';
 import { applyPaletteToAsset, extractFromAsset } from '../../engine/design/palettesAsset';
 import { objectPicks } from '../../engine/design/objectSelection';
@@ -166,23 +166,10 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
             value={gc.value}
             iconOnly
             opaque
-            onChange={(c) => mutateDoc(sessionId, doc.id, (d) => updateGlobalColor(d, gc.id, c))}
+            onChange={(c) => editGlobalColor(sessionId, doc.id, gc.id, c)}
           />
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gc.name}</span>
-          <Button size="sm" variant="ghost" onClick={() => {
-            const picks = objectPicks(doc.id);
-            mutateDoc(sessionId, doc.id, (d) => {
-              let next = d;
-              if (picks.length) {
-                for (const p of picks) for (const id of p.ids) next = bindShapeGlobalColor(next, p.layerId, id, 'fill', gc.id);
-              } else if (d.activeLayerId) {
-                next = bindTextGlobalColor(next, d.activeLayerId, gc.id);
-              }
-              return next;
-            });
-            onPick?.(gc.value);
-          }}>Bind</Button>
-          <Button size="sm" variant="ghost" aria-label={`Delete global color ${gc.name}`} onClick={() => mutateDoc(sessionId, doc.id, (d) => deleteGlobalColor(d, gc.id))}>×</Button>
+          <CardMenu label={`${gc.name} options`}>{(close) => <GlobalColorMenu gc={gc} sessionId={sessionId} doc={doc} close={close} onPick={onPick} />}</CardMenu>
         </div>
       ))}
     </div>
@@ -214,4 +201,20 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
       </div>
     )}
   </div>;
+}
+
+const BIND_PARTS: Array<{ part: GlobalBindPart; label: string }> = [
+  { part: 'fill', label: 'Bind fill of picked shapes' },
+  { part: 'stroke', label: 'Bind stroke of picked shapes' },
+  { part: 'text', label: 'Bind text color' },
+];
+
+/** A global colour's card menu (CardMenu, as the palettes'): bind the selection's fill, stroke or text; delete asks inline. */
+function GlobalColorMenu({ gc, sessionId, doc, close, onPick }: { gc: { id: string; name: string; value: string }; sessionId: string; doc: DesignDoc; close: () => void; onPick?: (c: string) => void }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) return <MenuConfirm text={`Delete global color "${gc.name}"? Bound objects keep their current color.`} action="Delete" onCancel={() => setAsking(false)} onConfirm={() => { close(); mutateDoc(sessionId, doc.id, (d) => deleteGlobalColor(d, gc.id)); }} />;
+  return <>
+    {BIND_PARTS.map((b) => <MenuItem key={b.part} label={b.label} onClick={() => { close(); mutateDoc(sessionId, doc.id, (d) => bindSelectionGlobalColor(d, objectPicks(doc.id), gc.id, b.part)); onPick?.(gc.value); }} />)}
+    <MenuItem label="Delete…" onClick={() => setAsking(true)} />
+  </>;
 }

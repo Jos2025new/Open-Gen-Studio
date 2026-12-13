@@ -37,7 +37,21 @@ export function shapeToPath<T extends ShapeSpec>(s: T): T {
   return { ...s, type: 'path' as const, d, box0: box, ...box, radius: 0, rx: undefined, ry: undefined, smooth: undefined } as T;
 }
 
+/**
+ * A live boolean's sources follow every transform of its outline (move, scale, turn, flip, skew), so Release
+ * gives back pieces where the outline now is. The one helper all shape transforms go through for this.
+ */
+export function carryLive<T extends ShapeSpec>(before: ShapeSpec, after: T, m: Mat): T {
+  const live = before.liveBoolean;
+  if (!live) return after;
+  return { ...after, liveBoolean: { ...live, sources: live.sources.map((src) => transformShape(src, m)) } };
+}
+
 export function transformShape<T extends ShapeSpec>(s: T, m: Mat): T {
+  return carryLive(s, transformOutline(s, m), m);
+}
+
+function transformOutline<T extends ShapeSpec>(s: T, m: Mat): T {
   const k = lengthScale(m);
   if (s.type !== 'path' && !s.rot && isAxisAligned(m)) {
     const [x0, y0] = apply(m, s.x, s.y), [x1, y1] = apply(m, s.x + s.w, s.y + s.h);

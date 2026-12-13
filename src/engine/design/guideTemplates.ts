@@ -65,7 +65,7 @@ export async function applyGuideSet(sessionId: string, docId: string, id: string
   if (!set || !getDoc(sessionId, docId) || guidesLocked()) return false;
   mutateDoc(sessionId, docId, (d) => {
     const kx = set.width > 0 ? d.width / set.width : 1, ky = set.height > 0 ? d.height / set.height : 1;
-    return { ...d, updatedAt: Date.now(), guides: { x: set.x.map((v) => v * kx), y: set.y.map((v) => v * ky) } };
+    return { ...d, updatedAt: Date.now(), guides: { x: set.x.map((v) => v * kx), y: set.y.map((v) => v * ky), ...(d.guides?.color ? { color: d.guides.color } : {}) } };
   });
   return true;
 }

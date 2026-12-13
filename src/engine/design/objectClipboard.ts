@@ -2,7 +2,7 @@ import type { DesignDoc, TextLayer, VectorLayer, VectorShape } from '../types';
 import { getDoc, mutateDoc } from './docActions';
 import { cloneLayer, freshShapeIds, newVectorLayer, shapeBox, translateLayer, unionBox, type Box } from './doc';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
-import { commitLayers } from './objectOps';
+import { toast } from '../../store/store';
 import { shapeSvg, n } from './export';
 import { allClosed, outlineOf } from './shapeBoolean';
 import { importSvg } from './svgImport';
@@ -237,32 +237,36 @@ export function copyStyle(sessionId: string, docId: string): boolean {
   return false;
 }
 
-/** Apply the remembered look (all of it, or one part) to every picked shape (or active text layer), one undo step. Returns how many changed. */
+/**
+ * Apply the remembered look (all of it, or one part), one undo step; returns how many changed. Shapes take the
+ * shape look; the text style goes to picked text layers, or to the active text layer only when nothing is picked
+ * (never to the active layer while shapes are picked). Nothing to paste onto is told, not silently ignored.
+ */
 export function pasteStyle(sessionId: string, docId: string, part: StylePart = 'all'): number {
   const doc = getDoc(sessionId, docId);
   if (!doc || !style) return 0;
-  if (style.textLook && (part === 'text' || part === 'all')) {
-    const active = doc.layers.find((l) => l.id === doc.activeLayerId);
-    if (active?.type === 'text' && !active.locked) {
-      const patch = structuredClone(style.textLook);
-      mutateDoc(sessionId, docId, (d) => ({
-        ...d,
-        layers: d.layers.map((l) => (l.id === active.id && l.type === 'text' ? { ...l, ...patch } : l)),
-      }));
-      return 1;
-    }
-    if (part === 'text') return 0;
+  const picks = objectPicks(docId), picked = picks.some((p) => p.ids.length);
+  const texts = !style.textLook || (part !== 'text' && part !== 'all') ? [] : (picked
+    ? doc.layers.filter((l) => l.type === 'text' && picks.some((p) => p.layerId === l.id && p.ids.includes(l.id)))
+    : doc.layers.filter((l) => l.id === doc.activeLayerId && l.type === 'text')).filter((l) => !l.locked);
+  const hit = style.look && part !== 'text' ? pickedVectorShapes(doc, picks).filter((x) => !x.layer.locked) : [];
+  if (!texts.length && !hit.length) {
+    toast(part === 'text' ? 'Pick a text layer to paste the text style onto.' : 'Pick shapes or a text layer to paste properties onto.', 'info', 3000);
+    return 0;
   }
-  if (!style.look || part === 'text') return 0;
-  const hit = pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked);
-  if (!hit.length) return 0;
-  const { look, givesFill: sourceFill } = style, ids = new Set(hit.map((x) => x.shape.id));
-  const layers = [...new Set(hit.map((x) => x.layer.id))].map((id) => {
-    const l = doc.layers.find((q) => q.id === id) as VectorLayer;
-    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, sourceFill, part) : s)) };
-  });
-  commitLayers(sessionId, docId, layers);
-  return hit.length;
+  const { look, givesFill: sourceFill } = style, ids = new Set(hit.map((x) => x.shape.id)), textIds = new Set(texts.map((l) => l.id));
+  const patch = style.textLook ? structuredClone(style.textLook) : {};
+  const shapeLayers = new Set(hit.map((x) => x.layer.id));
+  mutateDoc(sessionId, docId, (d) => ({
+    ...d,
+    updatedAt: Date.now(),
+    layers: d.layers.map((l) => {
+      if (l.type === 'text' && textIds.has(l.id)) return { ...l, ...patch };
+      if (l.type === 'vector' && shapeLayers.has(l.id) && look) return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, sourceFill, part) : s)) };
+      return l;
+    }),
+  }));
+  return hit.length + texts.length;
 }
 
 // ------------------------------------------------------------------ replace

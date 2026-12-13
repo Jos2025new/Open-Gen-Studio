@@ -40,7 +40,8 @@ export function removeGuide(sessionId: string, docId: string, axis: GuideAxis, i
 /** Remove every guide. Nothing happens while guides are locked. */
 export function clearGuides(sessionId: string, docId: string): void {
   if (!getDoc(sessionId, docId)?.guides || guidesLocked()) return;
-  mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: undefined }));
+  // The guide colour is a document setting, not a guide: it stays.
+  mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), guides: d.guides?.color ? { x: [], y: [], color: d.guides.color } : undefined }));
 }
 
 /** Tick spacing in page units for a zoom: about every 50–100 screen px, on 1/2/5 × 10ⁿ steps. */

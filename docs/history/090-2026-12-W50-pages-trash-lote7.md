@@ -65,3 +65,12 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 - **Miniaturas y Navigator:** usan la page activa y el marco de todas las pages. Antes salían vacías con la page 1 movida.
 - **Capas nuevas y selección de píxeles:** nacen en su page. Las máscaras llevan su origen (`PixelSelection.at`).
   - Pendiente: la exportación del área «selection» con máscara fuera de la page 1 (`exportJob.ts`, fuera de A).
+
+## 5. Ronda 3 B: correcciones a lo que la fila 17 y la 3 daban por hecho
+
+- **Booleana viva:** la fila 17 decía «mueve fuentes», pero solo `translateLayer` lo hacía. Flechas, arrastre, alinear, voltear y escalar devolvían las piezas a su sitio al liberar. Ahora todas pasan por `carryLive` (`affine.ts`). «Dividir objetos de debajo» respeta las guardas del lote 1.
+- **`doc.grid`:** con `visible:false` anulaba el imán del usuario. Ahora el interruptor del usuario decide y `doc.grid` solo da el tamaño.
+- **Interop SVG (fila 3):** las pages no aplicaban viewBox→page (mm, origen ≠ 0) y el artboard de Illustrator entraba también como objeto. El SVG multipágina no recortaba por page y la región de FX era `0,0,W×H`. Corregido, con tests de ida y vuelta.
+- **Mover o duplicar page con objetos:** actuaba por capa entera; ahora actúa por objeto.
+- **Colores globales:** un paso de deshacer por cada `onChange`; ahora uno por arrastre. «Bind» solo enlazaba el relleno; ahora también el trazo y el texto. Borrar pide confirmación inline.
+- **Guías y pegar propiedades:** el candado no cubría «Guides from selection» ni el color; Clear y aplicar plantilla perdían el color. La parte «text» actuaba sobre la capa activa con formas elegidas.

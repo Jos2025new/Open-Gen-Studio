@@ -253,7 +253,11 @@ export function scaleLayer(layer: Layer, sx: number, sy: number, ax: number, ay:
     return {
       ...layer,
       ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, transform: multiply(scaleAbout(sx, sy, ax, ay), layer.pixelMask.transform ?? [1, 0, 0, 1, 0, 0]) } } : {}),
-      shapes: layer.shapes.map((s: VectorShape) => (s.rot ? composeShape(s, scaleAbout(sx, sy, ax, ay)) : { ...s, x: fx(s.x), y: fy(s.y), w: s.w * sx, h: s.h * sy, strokeWidth: s.strokeWidth * k, ...scaleLook(s, sx, sy) })),
+      shapes: layer.shapes.map(function scaled<T extends ShapeSpec>(s: T): T {
+        const out = s.rot ? composeShape(s, scaleAbout(sx, sy, ax, ay)) : { ...s, x: fx(s.x), y: fy(s.y), w: s.w * sx, h: s.h * sy, strokeWidth: s.strokeWidth * k, ...scaleLook(s, sx, sy) };
+        // Live boolean sources scale with their outline, so Release keeps the current geometry.
+        return s.liveBoolean ? { ...out, liveBoolean: { ...s.liveBoolean, sources: s.liveBoolean.sources.map(scaled) } } : out;
+      }),
       ...(layer.strokes ? { strokes: layer.strokes.map((s) => scaleStroke(s, sx, sy, ax, ay)) } : {}),
     };
   }

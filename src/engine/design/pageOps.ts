@@ -7,6 +7,7 @@ import {
   activePageOf, boxInsideBox, DEFAULT_PAGE_GAP, findPage, PAGE_1_ID, pageBox, pagesOf, withPages,
 } from './pages';
 import { layerBox } from './render';
+import { strokeBox } from './strokes';
 
 export interface AddPageOptions {
   name?: string;
@@ -60,6 +61,36 @@ function cloneLayerShifted(layer: Layer, dx: number, dy: number): Layer {
 const safeLayerBox = (l: Layer): Box | null =>
   layerBox(l) ?? (l.type === 'vector' ? unionBox(l.shapes.map(shapeBox)) : null);
 
+/**
+ * The part of a layer that lies fully inside a page, per OBJECT (Figma's frame children): the shapes and strokes of a
+ * vector layer whose own box is inside; any other layer (image, painted, text, masked vector) whole when its box is.
+ * Null when nothing of it is inside; `whole` when all of it is. Locked shapes stay (they do not change on the canvas).
+ */
+function insidePart(l: Layer, rect: Box): { whole: boolean; part: Layer } | null {
+  if (l.type === 'fx') return null;
+  if (l.type !== 'vector' || l.pixelMask) {
+    const b = safeLayerBox(l);
+    return b && boxInsideBox(b, rect) ? { whole: true, part: l } : null;
+  }
+  const inside = (b: Box | null) => Boolean(b && boxInsideBox(b, rect));
+  const keep = new Set(l.shapes.filter((s) => !s.locked && inside(shapeBox(s))).map((s) => s.id));
+  // A clipped shape takes its clipping path along.
+  for (const s of l.shapes) if (s.clipBy && keep.has(s.id)) keep.add(s.clipBy);
+  const shapes = l.shapes.filter((s) => keep.has(s.id));
+  const strokes = (l.strokes ?? []).filter((s) => inside(strokeBox(s)));
+  if (!shapes.length && !strokes.length) return null;
+  const whole = shapes.length === l.shapes.length && strokes.length === (l.strokes ?? []).length;
+  return { whole, part: whole ? l : { ...l, shapes, ...(l.strokes ? { strokes } : {}) } };
+}
+
+/** A layer with the objects of `part` (same ids) moved by dx, dy. */
+function moveInside(l: Layer, part: Layer, dx: number, dy: number): Layer {
+  const moved = translateLayer(part, dx, dy);
+  if (moved.type !== 'vector' || l.type !== 'vector') return moved;
+  const by = new Map<string, unknown>([...moved.shapes.map((s) => [s.id, s] as const), ...(moved.strokes ?? []).map((s) => [s.id, s] as const)]);
+  return { ...l, shapes: l.shapes.map((s) => (by.get(s.id) as typeof s) ?? s), ...(l.strokes ? { strokes: l.strokes.map((s) => (by.get(s.id) as typeof s) ?? s) } : {}) };
+}
+
 export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = false): { doc: DesignDoc; page: Page } {
   const pages = pagesOf(doc);
   const src = findPage(doc, pageId);
@@ -80,9 +111,8 @@ export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = fals
     const dy = page.y - src.y;
     const copies: Layer[] = [];
     for (const l of doc.layers) {
-      if (l.type === 'fx') continue;
-      const b = safeLayerBox(l);
-      if (b && boxInsideBox(b, srcRect)) copies.push(cloneLayerShifted(l, dx, dy));
+      const at = insidePart(l, srcRect);
+      if (at) copies.push(at.whole ? cloneLayerShifted(l, dx, dy) : { ...cloneLayerShifted(at.part, dx, dy), name: `${l.name} copy` });
     }
     if (copies.length) nextDoc = touch({ ...nextDoc, layers: [...nextDoc.layers, ...copies] });
   }
@@ -139,7 +169,8 @@ export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): De
   return withPages(doc, pages, active);
 }
 
-export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, moveObjects = false): DesignDoc {
+/** Moving a page takes the objects fully inside it along by default (Figma frames), as the page overlay does. */
+export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, moveObjects = true): DesignDoc {
   const pages = pagesOf(doc);
   const src = pages.find((p) => p.id === pageId);
   if (!src) return doc;
@@ -153,9 +184,9 @@ export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, m
   if (moveObjects) {
     const srcRect = pageBox(src);
     const layers = nextDoc.layers.map((l) => {
-      if (l.type === 'fx' || l.locked) return l;
-      const b = layerBox(l);
-      return b && boxInsideBox(b, srcRect) ? translateLayer(l, dx, dy) : l;
+      if (l.locked) return l;
+      const at = insidePart(l, srcRect);
+      return at ? moveInside(l, at.part, dx, dy) : l;
     });
     nextDoc = touch({ ...nextDoc, layers });
   }
@@ -223,7 +254,7 @@ export function renamePageAction(sessionId: string, docId: string, pageId: strin
   mutateDoc(sessionId, docId, (doc) => renamePage(doc, pageId, name));
 }
 
-export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = false): void {
+export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = true): void {
   mutateDoc(sessionId, docId, (doc) => movePage(doc, pageId, x, y, moveObjects));
 }
 
