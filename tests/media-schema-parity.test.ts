@@ -26,9 +26,10 @@ async function sha256(value: unknown): Promise<string> {
 // and task/audit-fixes (aligned `designer.doc.*` `side` max to `MAX_SIDE = 8192`),
 // and task/designer-menus-b (shape/knife/palette/template/guide/grid commands).
 // and task/dm-agente (designer.object.pick/group/ungroup/restack, designer.guide.move).
+// and task/dm-r3c (26 parity commands: page.export, shape live/divide/invert, palette import/recolor, grids, global colors, placeholders, fade mask).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: 'a2a692da0d89c7994941871a9c5f7221f49506f15681d4d24eaba38b691d2833',
+  commands: '6d94f3f5ca26f2611fc9320f77e916134656bd483aaf4188813a7f0dd635ef14',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
