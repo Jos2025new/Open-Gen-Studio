@@ -9,6 +9,15 @@ import { canvasToBlob } from '../../lib/media';
 import { offBoard } from './boardKey';
 import { clearObjectClipboard, copyObjects, isHeldSvg, pasteObjects } from '../../engine/design/objectClipboard';
 
+/** Copy the picked shapes as objects (internal clipboard) and as SVG text: into the clipboard event when there is one, else with the clipboard API. False when no vector shape is picked. */
+export function copyPickedObjects(sessionId: string, docId: string, e?: ClipboardEvent): boolean {
+  const svg = copyObjects(sessionId, docId);
+  if (svg === null) return false;
+  if (e) { e.preventDefault(); e.clipboardData?.setData('text/plain', svg); } else void navigator.clipboard?.writeText(svg).catch(() => undefined);
+  toast('Object copied', 'success');
+  return true;
+}
+
 /**
  * Paste, copy and cut of images for a design, on the document. The full Designer registers it always; Studio's embedded
  * one passes `allowed` (focus inside the board), so the chat composer's clipboard is never taken. Returns the cleanup.
@@ -57,10 +66,7 @@ export function designerClipboard(
     const curDoc = resolveDoc();
     if (e.defaultPrevented || !allowed() || inField(e) || window.getSelection()?.toString() || !curDoc) return;
     // Picked shapes on a vector layer win over a leftover pixel selection: copy them as objects.
-    if (e.type === 'copy' && activeLayer(curDoc)?.type === 'vector') {
-      const objSvg = copyObjects(sessionId, curDoc.id);
-      if (objSvg !== null) { e.preventDefault(); e.clipboardData?.setData('text/plain', objSvg); toast('Object copied', 'success'); return; }
-    }
+    if (e.type === 'copy' && activeLayer(curDoc)?.type === 'vector' && copyPickedObjects(sessionId, curDoc.id, e)) return;
     // With a pixel selection: only the selected pixels of the active layer (Ctrl+X also erases them).
     const selAtCopy = getSelection(curDoc.id);
     if (selAtCopy) {
@@ -92,8 +98,7 @@ export function designerClipboard(
     }
     if (e.type === 'cut') return;
     // Picked shapes: copy them as objects (internal clipboard) and as SVG text.
-    const svg = copyObjects(sessionId, curDoc.id);
-    if (svg !== null) { e.preventDefault(); e.clipboardData?.setData('text/plain', svg); toast('Object copied', 'success'); return; }
+    if (copyPickedObjects(sessionId, curDoc.id, e)) return;
     const layer = activeLayer(curDoc);
     if (layer?.type !== 'raster') return;
     const buffer = getBuffer(layer.id);

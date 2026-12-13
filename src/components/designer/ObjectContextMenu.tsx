@@ -8,10 +8,11 @@ import { applyClipMask, clipRefusal } from '../../engine/design/clipMask';
 import { restackSelection } from '../../engine/design/stackOrderActions';
 import type { StackOp } from '../../engine/design/stackOrder';
 import { objectPicks, onlyPick, pickedCount } from '../../engine/design/objectSelection';
-import { copyObjects, copyStyle, hasCopiedStyle, hasObjectClipboard, pasteObjects, pasteStyle, pickedVectorShapes } from '../../engine/design/objectClipboard';
+import { copyStyle, hasCopiedStyle, hasObjectClipboard, pasteObjects, pasteStyle, pickedVectorShapes } from '../../engine/design/objectClipboard';
 import { replaceWithAsset, savePicksAsAsset } from '../../engine/design/objectMenuActions';
 import { objectGroupKey } from './objectGroupKeys';
 import { MenuSub } from './MenuSub';
+import { copyPickedObjects } from './designerClipboard';
 import { BOOL_ICONS } from './BooleanOps';
 
 const STACK: Array<{ op: StackOp; label: string; icon: LucideIcon }> = [
@@ -61,12 +62,7 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
       {grouped && <MenuItem icon={Ungroup} label="Ungroup" onClick={() => run(() => { objectGroupKey(sessionId, doc, true); })} />}
       {sep}
       <MenuSub icon={Copy} label="Copy" left={subLeft}>
-        <MenuItem icon={Copy} label="Copy object" onClick={() => run(() => {
-          const svg = copyObjects(sessionId, doc.id);
-          if (svg === null) return void toast('Pick vector shapes to copy.', 'info');
-          void navigator.clipboard?.writeText(svg).catch(() => undefined);
-          toast('Object copied', 'success');
-        })} />
+        <MenuItem icon={Copy} label="Copy object" onClick={() => run(() => { if (!copyPickedObjects(sessionId, doc.id)) toast('Pick vector shapes to copy.', 'info'); })} />
         <MenuItem icon={Copy} label="Paste object" disabled={!hasObjectClipboard()} onClick={() => run(() => { pasteObjects(sessionId, doc.id); })} />
         <MenuItem icon={ClipboardCopy} label="Copy properties" onClick={() => run(() => { if (copyStyle(sessionId, doc.id)) toast('Properties copied', 'success'); })} />
         <MenuItem icon={ClipboardCopy} label="Paste properties" disabled={!hasCopiedStyle() || locked} onClick={() => run(() => { pasteStyle(sessionId, doc.id); })} />
