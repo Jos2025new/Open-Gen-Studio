@@ -53,6 +53,25 @@ export const commands = [
     run: (on, args) => { placeGuide(on.session, on.doc, args.axis, args.at); return { index: (docOf(on).guides?.[args.axis].length ?? 1) - 1 }; },
   }),
   docCommand({
+    id: 'designer.guide.move',
+    title: 'Move guide',
+    description: 'Moves one ruler guide (the position in Guide properties) by axis and index (see designer.guide.list) to page px `to`. One undo step. Refused while guides are locked. Returns {index, to}.',
+    args: z.object({ axis, index: z.number().int().min(0), to: z.number().finite() }).strict(),
+    effect: 'write',
+    available: (ctx, args) => {
+      const t = hasTarget(ctx);
+      if (t !== true) return t;
+      if (locked()) return LOCKED;
+      return args?.axis && args.index !== undefined && args.index >= (docOf(ctx.on).guides?.[args.axis].length ?? 0) ? `No ${args.axis} guide at index ${args.index}.` : true;
+    },
+    run: (on, args) => {
+      mustUnlock();
+      if (args.index >= (docOf(on).guides?.[args.axis].length ?? 0)) throw new Error(`No ${args.axis} guide at index ${args.index}.`);
+      placeGuide(on.session, on.doc, args.axis, args.to, args.index);
+      return { index: args.index, to: docOf(on).guides?.[args.axis][args.index] };
+    },
+  }),
+  docCommand({
     id: 'designer.guide.remove',
     title: 'Remove guide',
     description: 'Removes one ruler guide by axis and index (see designer.guide.list). Refused while guides are locked.',

@@ -45,7 +45,7 @@ export const commands = [
   docCommand({
     id: 'designer.shape.boolean',
     title: 'Combine shapes',
-    description: `Combines shapes of ONE vector layer: ${BOOL_OPS.map((o) => `${o.op} (${o.tip})`).join('; ')}. The results replace the inputs and stay picked. Returns {picked} (ids of the resulting shapes).`,
+    description: `Combines shapes of ONE vector layer: ${BOOL_OPS.map((o) => `${o.op} (${o.tip})`).join('; ')}. Side effect: the result becomes the picked shapes (the global pick is replaced), so clip/copy/group commands that follow act on it. The results replace the inputs. Returns {picked} (ids of the resulting shapes).`,
     args: z.object({ shapes: ids, op: z.enum(BOOL_OPS.map((o) => o.op) as [string, ...string[]]) }).strict(),
     effect: 'write',
     available: shapesAvailable,
@@ -61,7 +61,7 @@ export const commands = [
   docCommand({
     id: 'designer.shape.build',
     title: 'Shape Builder',
-    description: 'Shape Builder on the given shapes (any vector layers): the overlapping regions are the faces. "merge" joins the regions under the given page points {x, y} into one new shape (colored by `color`: top or bottom shape under the first point, or current fill); "delete" removes them. Untouched parts of each shape stay. Returns {faces} (regions touched) and {picked}.',
+    description: 'Shape Builder on the given shapes (any vector layers): the overlapping regions are the faces. "merge" joins the regions under the given page points {x, y} into one new shape (colored by `color`: top or bottom shape under the first point, or current fill); "delete" removes them. Untouched parts of each shape stay. Side effect: the result becomes the picked shapes. Returns {faces} (regions touched) and {picked}.',
     args: z.object({
       shapes: ids,
       points: z.array(point).min(1).max(100),
@@ -85,7 +85,7 @@ export const commands = [
   docCommand({
     id: 'designer.knife.cut_shapes',
     title: 'Knife: cut shapes',
-    description: 'Cuts vector shapes along a polyline of page points {x, y} (at least 2). Cuts the given `shapes`, or every shape of the active vector layer when none are named. The pieces end up picked. Returns {cut} (shapes cut) and {picked}. Clipping masks are never cut ({skipped} says so); pieces of a clipped shape stay clipped.',
+    description: 'Cuts vector shapes along a polyline of page points {x, y} (at least 2). Cuts the given `shapes`, or every shape of the active vector layer when none are named. Side effect: the cut pieces become the picked shapes (the global pick is replaced; the given shapes are picked before cutting). Returns {cut} (shapes cut) and {picked}. Clipping masks are never cut ({skipped} says so); pieces of a clipped shape stay clipped.',
     args: z.object({ line: z.array(point).min(2).max(200), shapes: z.array(shapeId).min(1).max(500).optional() }).strict(),
     effect: 'write',
     available: shapesAvailable,
