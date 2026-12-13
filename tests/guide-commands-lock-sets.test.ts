@@ -39,7 +39,35 @@ describe('Lock guides stops the guide commands that remove or replace guides', (
 describe('guide templates scale to the page', () => {
   it('saved on 1000×1000 with guides at 500, applied to 2000×1000: x 1000, y 500', async () => {
     expect(await saveGuideSet(sid, { width: 1000, height: 1000, guides: { x: [500], y: [500] } }, 'Middle')).toBe(true);
-    expect(await applyGuideSet(sid, docId, 'Middle')).toBe(true);
+    const id = guideSetsOf().find((s) => s.name === 'Middle')!.id;
+    expect(await applyGuideSet(sid, docId, id)).toBe(true);
     expect(guides()).toEqual({ x: [1000], y: [500] });
+  });
+});
+
+describe('guide templates are named by id', () => {
+  it('list_sets gives ids; apply/remove take the id, or a name only when one set has it', async () => {
+    expect((await cmd('designer.guide.save_set', { name: 'Grid' })).ok).toBe(true);
+    // Saving the same name again (one match) versions that entry instead of adding one.
+    expect((await cmd('designer.guide.save_set', { name: 'Grid' })).ok).toBe(true);
+    expect(guideSetsOf()).toHaveLength(1);
+    // A second set with the same name (an entry renamed or copied in the Library).
+    const first = guideSetsOf()[0];
+    await saveGuideSet(sid, { width: 1000, height: 1000, guides: { x: [10], y: [] } }, 'Other');
+    const second = guideSetsOf().find((s) => s.name === 'Other')!;
+    useStore.setState((st) => ({ library: st.library.map((s) => (s.id === second.id ? { ...s, name: 'Grid' } : s)) }));
+    const list = await cmd('designer.guide.list_sets');
+    expect(list.ok && (list.results[0] as { sets: Array<{ id: string; name: string }> }).sets.map((s) => s.id).sort()).toEqual([first.id, second.id].sort());
+    // With two matches, a name is refused and asks for the id; saving under that name makes a new set, it does not pick one.
+    expect(errorOf(await cmd('designer.guide.apply_set', { name: 'Grid' }))).toMatch(/give its id/);
+    expect(errorOf(await cmd('designer.guide.remove_set', { name: 'Grid' }))).toMatch(/give its id/);
+    await saveGuideSet(sid, getDoc(sid, docId)!, 'Grid');
+    expect(guideSetsOf().filter((s) => s.name === 'Grid')).toHaveLength(3);
+    // By id it works.
+    expect((await cmd('designer.guide.apply_set', { id: second.id })).ok).toBe(true);
+    expect(guides()).toEqual({ x: [20], y: [] });
+    expect((await cmd('designer.guide.remove_set', { id: second.id })).ok).toBe(true);
+    expect(guideSetsOf().some((s) => s.id === second.id)).toBe(false);
+    expect(errorOf(await cmd('designer.guide.apply_set', { id: 'nope' }))).toMatch(/No guide set with id/);
   });
 });

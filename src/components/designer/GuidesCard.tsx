@@ -140,11 +140,11 @@ function GuideTemplates({ sessionId, doc }: { sessionId: string; doc: DesignDoc 
   const fail = (err: unknown) => toast((err as Error).message, 'error');
   return <>
     <GuideTemplateForm sessionId={sessionId} doc={doc} className="canvas-size-dims" label="Template" saveLabel="Save guides as template" onSaved={() => undefined} />
-    {sets.map((s) => asking === s.name
-      ? <MenuConfirm key={s.id} text={`Remove guide template "${s.name}" from the Library?`} action="Remove" onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); void removeGuideSet(s.name).catch(fail); }} />
+    {sets.map((s) => asking === s.id
+      ? <MenuConfirm key={s.id} text={`Remove guide template "${s.name}" from the Library?`} action="Remove" onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); void removeGuideSet(s.id).catch(fail); }} />
       : <div key={s.id} className="confirm-pop-actions">
-        <Button size="sm" variant="secondary" data-tip={s.description} onClick={() => void applyGuideSet(sessionId, doc.id, s.name).catch(fail)}>{s.name}</Button>
-        <Button size="sm" variant="ghost" aria-label={`Delete guide template ${s.name}`} onClick={() => setAsking(s.name)}>Delete</Button>
+        <Button size="sm" variant="secondary" data-tip={s.description} onClick={() => void applyGuideSet(sessionId, doc.id, s.id).catch(fail)}>{s.name}</Button>
+        <Button size="sm" variant="ghost" aria-label={`Delete guide template ${s.name}`} onClick={() => setAsking(s.id)}>Delete</Button>
       </div>)}
   </>;
 }

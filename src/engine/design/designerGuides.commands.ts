@@ -3,7 +3,7 @@ import { defineCommand } from '../commands/types';
 import { setUi, useStore } from '../../store/store';
 import { docCommand, docOf, hasTarget } from './commandKit';
 import { clearGuides, guideCount, guidesAroundPage, placeGuide, removeGuide } from './guides';
-import { applyGuideSet, guideSetsOf, guidesOfSet, removeGuideSet, saveGuideSet } from './guideTemplates';
+import { applyGuideSet, guideSetById, guideSetIdByName, guideSetsOf, guidesOfSet, removeGuideSet, saveGuideSet } from './guideTemplates';
 import { paintModeOf } from './paintMode';
 import { clampGrid, GRID_MAX, GRID_MIN, snapOptsFor } from './snap';
 
@@ -23,7 +23,17 @@ const LOCKED = 'Guides are locked: turn off Lock guides (Guides & rulers) first.
 const locked = () => !!useStore.getState().ui.lockGuides;
 const mustUnlock = () => { if (locked()) throw new Error(LOCKED); };
 
-const setThere = (name?: string) => (name && !guideSetsOf().some((s) => s.name === name) ? `No guide set "${name}".` : true);
+/** A guide set named by `id` (the Library entry id, see list_sets) or, when only one set has it, by `name`. */
+const setRef = z.object({ id: z.string().min(1).max(80).optional(), name: setName.optional() }).strict();
+/** The entry id of the set the args name, or the reason it cannot be found. */
+function setIdOf(args?: { id?: string; name?: string }): { id: string } | string {
+  if (args?.id) return guideSetById(args.id) ? { id: args.id } : `No guide set with id "${args.id}".`;
+  if (args?.name) return guideSetIdByName(args.name);
+  return 'Give the id of the guide set (see designer.guide.list_sets), or its name.';
+}
+/** For `available`: the reason when the named set is not there (nothing named yet: true, `run` asks for it). */
+const setThere = (args?: { id?: string; name?: string }): true | string => { if (!args?.id && !args?.name) return true; const r = setIdOf(args); return typeof r === 'string' ? r : true; };
+const mustSet = (args: { id?: string; name?: string }): string => { const r = setIdOf(args); if (typeof r === 'string') throw new Error(r); return r.id; };
 
 export const commands = [
   docCommand({
@@ -83,16 +93,16 @@ export const commands = [
   defineCommand({
     id: 'designer.guide.list_sets',
     title: 'List guide sets',
-    description: 'The saved guide sets (guide templates kept in the Library). Returns {sets: [{name, x, y}]}.',
+    description: 'The saved guide sets (guide templates kept in the Library). Returns {sets: [{id, name, x, y, width, height}]} (width/height: the page size they were saved on; applying scales them to the page).',
     args: none,
     effect: 'read',
     needs: [],
-    run: async () => ({ sets: await Promise.all(guideSetsOf().map(async (s) => ({ name: s.name, ...(await guidesOfSet(s.name) ?? { x: [], y: [] }) }))) }),
+    run: async () => ({ sets: await Promise.all(guideSetsOf().map(async (s) => ({ id: s.id, name: s.name, ...(await guidesOfSet(s.id) ?? { x: [], y: [] }) }))) }),
   }),
   docCommand({
     id: 'designer.guide.save_set',
     title: 'Save guide set',
-    description: 'Saves the guides of the document under a name (the same name replaces it). Returns {name}.',
+    description: 'Saves the guides of the document under a name (when exactly one set has that name, it saves a new version of it; else a new set). Returns {name}.',
     args: z.object({ name: setName }).strict(),
     effect: 'write',
     undo: false,
@@ -105,29 +115,29 @@ export const commands = [
   docCommand({
     id: 'designer.guide.apply_set',
     title: 'Apply guide set',
-    description: 'Replaces the document guides with a saved guide set. One undo step. Refused while guides are locked.',
-    args: z.object({ name: setName }).strict(),
+    description: 'Replaces the document guides with a saved guide set, scaled to the page. Name it by `id` (see list_sets) or by `name` when only one set has it. One undo step. Refused while guides are locked. Returns {applied} (the id).',
+    args: setRef,
     effect: 'write',
-    available: (ctx, args) => { const t = hasTarget(ctx); return t !== true ? t : locked() ? LOCKED : setThere(args?.name); },
+    available: (ctx, args) => { const t = hasTarget(ctx); return t !== true ? t : locked() ? LOCKED : setThere(args); },
     run: async (on, args) => {
       mustUnlock();
-      if (!(await applyGuideSet(on.session, on.doc, args.name))) throw new Error(setThere(args.name) === true ? 'The set could not be applied.' : String(setThere(args.name)));
-      return { applied: args.name };
+      const id = mustSet(args);
+      if (!(await applyGuideSet(on.session, on.doc, id))) throw new Error('The set could not be applied.');
+      return { applied: id };
     },
   }),
   defineCommand({
     id: 'designer.guide.remove_set',
     title: 'Remove guide set',
-    description: 'Deletes a saved guide set from the Library.',
-    args: z.object({ name: setName }).strict(),
+    description: 'Deletes a saved guide set from the Library. Name it by `id` (see list_sets) or by `name` when only one set has it. Returns {removed} (the id).',
+    args: setRef,
     effect: 'write',
     needs: [],
-    available: (_ctx, args) => setThere(args?.name),
+    available: (_ctx, args) => setThere(args),
     run: async (_ctx, args) => {
-      const why = setThere(args.name);
-      if (why !== true) throw new Error(why);
-      await removeGuideSet(args.name);
-      return { removed: args.name };
+      const id = mustSet(args);
+      await removeGuideSet(id);
+      return { removed: id };
     },
   }),
   docCommand({
