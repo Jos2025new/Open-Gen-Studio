@@ -1,5 +1,5 @@
 import { compactApprovalTickets } from '../engine/money/ticket';
-import type { Session, Subject } from '../engine/types';
+import type { DesignDoc, Session, Subject } from '../engine/types';
 import { keptDrafts } from './homeDrafts';
 import { sessionLoadHooks } from '../lib/sessionLoadHooks';
 import { restoreSnapGrid, sanitizeUi, type PersistedUi } from './persistUi';
@@ -62,8 +62,10 @@ export function legacySubjects(sessions: Record<string, Session>): Subject[] {
 
 /** Pages of every document (and trashed document) checked on load; a session with nothing to fix is kept as it is. */
 function withSanePages(s: Session): Session {
-  const docs = Array.isArray(s.docs) ? s.docs.map(sessionLoadHooks.sanitizeDoc) : s.docs;
-  const trashed = Array.isArray(s.trashedDocs) ? s.trashedDocs.map(sessionLoadHooks.sanitizeDoc) : s.trashedDocs;
+  // A null or garbage entry is skipped and left as it is, for the store's own guards.
+  const sane = (d: DesignDoc) => (d && typeof d === 'object' ? sessionLoadHooks.sanitizeDoc(d) : d);
+  const docs = Array.isArray(s.docs) ? s.docs.map(sane) : s.docs;
+  const trashed = Array.isArray(s.trashedDocs) ? s.trashedDocs.map(sane) : s.trashedDocs;
   const same = (a: unknown[] | undefined, b: unknown[] | undefined) => a === b || (!!a && !!b && a.every((x, i) => x === b[i]));
   return same(docs, s.docs) && same(trashed, s.trashedDocs) ? s : { ...s, docs, trashedDocs: trashed };
 }
