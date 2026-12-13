@@ -273,6 +273,13 @@ Técnico: [designer-menus](features/designer-menus.md); ver [[guias]].
 
 Técnico: [[designer-tecnico#Importar y exportar]].
 
+## Pages, papelera y herramientas avanzadas
+
+- **Pages (lienzo infinito):** pulsa `+` arriba a la derecha de la página para añadir una page (20 px a la derecha), o abre `… → Pages` para renombrar, duplicar (con o sin objetos), ajustar al contenido, cambiar fondo, activar **Clip view to pages**, ocultar páginas o pulsar **Edit pages** para mover/redimensionar páginas arrastrando en el lienzo. Los objetos pueden vivir fuera de cualquier página y cada cambio es un paso de `Ctrl+Z`. Exporta una página, todas o los objetos seleccionados desde la sección **Pages & Objects Export** del panel Exportar (compatible con `<inkscape:page>` y artboards de Illustrator en SVG).
+- **Papelera de documentos:** borrar un documento lo mueve a **Trash** en el selector de documentos (`DocumentPicker`), desde donde puedes restaurarlo intacto o vaciarlo con confirmación.
+- **Pathfinder y máscaras:** además de Union/Subtract/Intersect/Exclude/Divide, el menú suma **Trim**, **Minus Back**, **Crop**, **Outline**, **Divide objects below** (con una forma seleccionada) e **Invert clipping**.
+- **Paletas, recoloreo y cuadrículas:** en Palettes puedes importar archivos `.gpl`/`.json`/hex y previsualizar/ajustar el mapa de **Recolor** antes de aplicarlo; en *Guides & rulers* puedes añadir cuadrículas de columnas/filas, definir cuadrícula por documento, cambiar el color de guías y crear guías desde la selección.
+
 ## Atajos de teclado
 
 **Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler, Shift+M Shape Builder, Shift+K Knife. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.

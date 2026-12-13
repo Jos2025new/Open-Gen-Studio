@@ -20,20 +20,20 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 564 | 467 |
-| [store.ts](../src/store/store.ts) | 387 | 495 |
+| [types.ts](../src/engine/types.ts) | 566 | 467 |
+| [store.ts](../src/store/store.ts) | 388 | 495 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 190 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 141 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 143 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 111 | 119 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 85 | 8 |
-| [doc.ts](../src/engine/design/doc.ts) | 83 | 141 |
+| [doc.ts](../src/engine/design/doc.ts) | 84 | 141 |
 | [id.ts](../src/lib/id.ts) | 78 | 0 |
-| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 72 | 42 |
+| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 73 | 42 |
 | [media.ts](../src/lib/media.ts) | 68 | 94 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [raster.ts](../src/engine/design/raster.ts) | 59 | 50 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 51 | 3 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 52 | 3 |
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 46 | 15 |
 | [render.ts](../src/engine/design/render.ts) | 45 | 20 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 13 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 16 | 22 |
-| `src/components/designer` | 170 | 97 |
+| `src/components/designer` | 172 | 97 |
 | `src/components/gallery` | 14 | 14 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
@@ -76,7 +76,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 46 | 573 |
 | `src/store` | 20 | 499 |
 
-313 de 980 módulos no tienen ningún test que los importe directamente.
+315 de 982 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

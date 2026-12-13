@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import {
   allPalettes, applyPaletteToDocument, BUILTIN_PALETTES, extractFromDocument, extractFromLayer, moveColor, paletteToGpl, removePalette, savePalette, updatePalette, type Palette,
 } from '../../engine/design/palettes';
+import { applyColorMapToDocument, parsePaletteText, previewRecolorMap, type RecolorMapping } from '../../engine/design/paletteRecolor';
 import { applyPaletteToAsset, extractFromAsset } from '../../engine/design/palettesAsset';
 import { objectPicks } from '../../engine/design/objectSelection';
 import { newestImages } from '../../engine/design/newestImages';
@@ -110,7 +111,19 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
   };
   const show = (colors: string[], label: string) => { if (!colors.length) toast('No colors found.', 'info'); else setDraft({ colors, label }); };
   const apply = (n: number) => toast(n ? 'Palette applied.' : 'Nothing to recolor.', n ? 'success' : 'info');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [recolorRows, setRecolorRows] = useState<RecolorMapping[] | null>(null);
+  const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    const parsed = parsePaletteText(text, file.name);
+    if (!parsed.colors.length) { toast('No colors found in that file.', 'info'); return; }
+    setDraft({ label: parsed.name, colors: parsed.colors });
+  };
   return <div className="palette-panel" aria-label="Palettes">
+    <input ref={fileRef} type="file" accept=".gpl,.json,.txt,.css" hidden onChange={(e) => void importFile(e)} />
     {all.map((p) => <PaletteRow key={p.id} p={p} sessionId={sessionId} doc={doc} onPick={onPick} onApplied={apply} onEdit={() => setDraft({ colors: p.colors, label: p.name, editId: p.id })} />)}
     <span className="field-label">Palette from…</span>
     <div className="confirm-pop-actions">
@@ -130,5 +143,39 @@ export function PalettePanel({ sessionId, doc, current, onPick }: { sessionId: s
       <ApplyWith label="Image" disabled={!rasterId || busy} title={rasterId ? undefined : 'Select an image layer'} onApply={(p) => apply(applyPaletteToDocument(sessionId, doc.id, p.colors, [rasterId!]))} />
       <ApplyWith label="Asset" disabled={!assetId || busy} title="Adds a recolored copy to the Library" onApply={(p) => void guard(async () => { const id = await applyPaletteToAsset(assetId, p.colors); if (id) toast('Recolored copy added to the Library.', 'success'); })} />
     </div>
+    <div className="confirm-pop-actions">
+      <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>Import (.gpl / .json)</Button>
+      <ApplyWith label="Recolor preview…" disabled={busy} onApply={(p) => {
+        const rows = previewRecolorMap(doc, p.colors);
+        if (!rows.length) { toast('No vector/text colors found to recolor.', 'info'); return; }
+        setRecolorRows(rows);
+      }} />
+    </div>
+    {recolorRows && (
+      <div className="recolor-preview" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', padding: '0.4rem', borderRadius: '0.375rem', background: 'var(--surface-2, rgba(255,255,255,0.04))' }}>
+        <span className="field-label">Recolor preview ({recolorRows.length} colors)</span>
+        {recolorRows.map((row, idx) => (
+          <div key={row.from} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem' }}>
+            <span style={{ width: '1rem', height: '1rem', borderRadius: '0.2rem', background: row.from, border: '1px solid rgba(128,128,128,0.4)' }} />
+            <span>→</span>
+            <input
+              type="color"
+              aria-label={`Target color for ${row.from}`}
+              value={row.to}
+              onChange={(e) => setRecolorRows((prev) => prev ? prev.map((r, i) => (i === idx ? { ...r, to: e.target.value } : r)) : null)}
+            />
+            <span style={{ opacity: 0.7 }}>{row.from} ({row.count})</span>
+          </div>
+        ))}
+        <div className="confirm-pop-actions">
+          <Button size="sm" variant="ghost" onClick={() => setRecolorRows(null)}>Cancel</Button>
+          <Button size="sm" variant="primary" onClick={() => {
+            const n = applyColorMapToDocument(sessionId, doc.id, recolorRows);
+            toast(n ? `Recolored ${n} color${n === 1 ? '' : 's'}.` : 'No colors changed.', n ? 'success' : 'info');
+            setRecolorRows(null);
+          }}>Apply recolor</Button>
+        </div>
+      </div>
+    )}
   </div>;
 }

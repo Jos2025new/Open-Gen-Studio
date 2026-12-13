@@ -16,6 +16,7 @@ import { OptText } from './ExportFields';
 
 import { blankNotice, hasVisibleContent, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
 import { ExportMenu } from './ExportFields';
+import { PagesExportSection } from './PagesExportSection';
 import { InlineSelect, InlineToggle } from './InlineControls';
 import { Folder, X } from '../ui/icons';
 
@@ -242,6 +243,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
       </>} />
       {!invalid && <p className="opt-hint design-export-names" data-testid="export-names">{namesLine}</p>}
       {(folder || pinned.includes('folder')) && saveTo}
+      <PagesExportSection doc={doc} />
     </div></fieldset></div>
     <footer className="design-export-footer">
       {(invalid || error || previewError) && <p className="opt-hint" role="alert">{invalid || error || previewError}</p>}

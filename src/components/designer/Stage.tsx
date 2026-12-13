@@ -24,6 +24,7 @@ import { SampleLoupe } from './SampleLoupe';
 import { guideAt, type GuideAxis } from '../../engine/design/guides';
 import { GuideContextMenu } from './GuideContextMenu';
 import { DocPageActions } from './DocPageActions';
+import { PageEditOverlay } from './PageEditOverlay';
 import { activePageOf } from '../../engine/design/pages';
 import { getSelection } from '../../engine/design/pixelSelection';
 import { SelectCursor } from './SelectCursor';
@@ -43,6 +44,7 @@ export function Stage(props: StageProps) {
   const tool = useStore((s) => s.ui.tool);
   const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
+  const editingPages = useStore((s) => Boolean(s.ui.editingPages));
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
@@ -270,6 +272,7 @@ export function Stage(props: StageProps) {
         />
       ))}
       {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
+      {!props.board && !cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}

@@ -111,6 +111,7 @@ export function PagesStrip({ sessionId, doc, onFocusPage }: { sessionId: string;
   const active = activePageOf(doc);
   const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
+  const editingPages = useStore((s) => Boolean(s.ui.editingPages));
 
   const select = (pg: Page) => {
     selectPageAction(sessionId, doc.id, pg.id);
@@ -143,6 +144,16 @@ export function PagesStrip({ sessionId, doc, onFocusPage }: { sessionId: string;
         onClick={() => addPageAction(sessionId, doc.id)}
       >
         <Plus size={14} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={`icon-btn icon-btn-sm${editingPages ? ' is-active' : ''}`}
+        aria-label="Edit pages on canvas"
+        aria-pressed={editingPages}
+        data-tip={editingPages ? 'Finish moving/resizing pages' : 'Move / resize pages on canvas'}
+        onClick={() => setUi({ editingPages: !editingPages })}
+      >
+        <Maximize size={14} aria-hidden="true" />
       </button>
       <button
         type="button"

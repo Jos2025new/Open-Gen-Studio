@@ -4,7 +4,10 @@ import type { DesignDoc } from '../../engine/types';
 import { setUi, toast, useStore } from '../../store/store';
 import { MenuItem } from '../ui/primitives';
 import { applyBoolean } from '../../engine/design/shapeBuilder';
-import { BOOL_OPS, isFillable } from '../../engine/design/shapeBoolean';
+import { BOOL_OPS, divideObjectsBelow, isFillable } from '../../engine/design/shapeBoolean';
+import { guidesFromBox } from '../../engine/design/layoutGrid';
+import { mutateDoc } from '../../engine/design/docActions';
+import { shapeBox, unionBox } from '../../engine/design/doc';
 import { applyClipMask, clipRefusal } from '../../engine/design/clipMask';
 import { restackSelection } from '../../engine/design/stackOrderActions';
 import type { StackOp } from '../../engine/design/stackOrder';
@@ -24,7 +27,7 @@ import { BOOL_ICONS } from './BooleanOps';
 
 /** «Paste properties» parts (Figma's split); Ctrl+Alt+V pastes All. */
 const STYLE_PARTS: Array<{ part: StylePart; label: string }> = [
-  { part: 'all', label: 'All' }, { part: 'fill', label: 'Fill' }, { part: 'stroke', label: 'Stroke' }, { part: 'effects', label: 'Effects' },
+  { part: 'all', label: 'All' }, { part: 'fill', label: 'Fill' }, { part: 'stroke', label: 'Stroke' }, { part: 'effects', label: 'Effects' }, { part: 'text', label: 'Text' },
 ];
 const ALIGN: Array<{ to: AlignTo; label: string; icon: LucideIcon }> = [
   { to: 'left', label: 'Align left', icon: AlignStartVertical }, { to: 'center', label: 'Center horizontally', icon: AlignCenterVertical },
@@ -81,12 +84,29 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
         <MenuSub icon={Crop} label="Clipping" left={subLeft}>
           <MenuItem icon={Crop} label="Clip with object below" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'below'); })} />
           {many && <MenuItem icon={Crop} label="Clip with top object" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'top'); })} />}
+          {clipped && <MenuItem icon={Crop} label="Invert clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'invert'); })} />}
           {clipped && <MenuItem icon={Crop} label="Release clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'release'); })} />}
         </MenuSub>
       )}
-      {many && (
+      {(many || shapes.length === 1) && (
         <MenuSub icon={BoolUnion} label="Boolean" left={subLeft}>
-          {BOOL_OPS.map((b) => <MenuItem key={b.op} icon={BOOL_ICONS[b.op]} label={b.label} disabled={!canBool} onClick={() => run(() => { applyBoolean(sessionId, doc.id, b.op); })} />)}
+          {many && BOOL_OPS.map((b) => <MenuItem key={b.op} icon={BOOL_ICONS[b.op]} label={b.label} disabled={!canBool} onClick={() => run(() => { applyBoolean(sessionId, doc.id, b.op); })} />)}
+          {shapes.length === 1 && onlyPick(picks) && (
+            <MenuItem
+              icon={BoolUnion}
+              label="Divide objects below"
+              disabled={locked || !isFillable(shapes[0])}
+              onClick={() => run(() => {
+                const p = onlyPick(picks)!;
+                const layer = doc.layers.find((l) => l.id === p.layerId);
+                if (layer?.type !== 'vector') return;
+                const res = divideObjectsBelow(layer.shapes, p.ids[0]);
+                if (typeof res === 'string') { toast(res, 'info', 4000); return; }
+                patchLayer(sessionId, doc.id, layer.id, { shapes: res.shapes });
+                setObjectPicks(doc.id, [{ layerId: layer.id, ids: res.createdIds }]);
+              })}
+            />
+          )}
           <MenuItem icon={Shapes} label="Shape Builder" onClick={() => run(() => setUi({ tool: 'shapeBuilder' }))} />
         </MenuSub>
       )}
@@ -116,6 +136,14 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
         {ALIGN.map((a) => <MenuItem key={a.to} icon={a.icon} label={`${a.label} to ${many ? 'selection' : 'page'}`} onClick={() => run(() => alignPicks(sessionId, doc.id, doc, picks, a.to, many ? 'selection' : 'page'))} />)}
       </MenuSub>
       <MenuItem icon={MousePointerClick} label="Select same stroke cap and join" disabled={!looks.length} tip={looks.length ? undefined : 'The picked shapes have no stroke'} onClick={() => run(selectSame)} />
+      <MenuItem
+        icon={AlignStartVertical}
+        label="Guides from selection"
+        onClick={() => run(() => {
+          const box = unionBox(shapes.map(shapeBox));
+          if (box) { mutateDoc(sessionId, doc.id, (d) => guidesFromBox(d, box)); toast('Guides added from selection.', 'success'); }
+        })}
+      />
       {sep}
       <MenuItem icon={Lock} label="Lock object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { locked: true }); setObjectPicks(doc.id, null); })} />
       <MenuItem icon={EyeOff} label="Hide object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { hidden: true }); setObjectPicks(doc.id, null); })} />

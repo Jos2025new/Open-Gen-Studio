@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ChevronRight, Ruler } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { clearGuides, guideCount, guidesAroundPage, placeGuide, useGuidesLockTip, type GuideAxis } from '../../engine/design/guides';
+import { addLayoutGrid, DEFAULT_GUIDE_COLOR, removeLayoutGrid, setDocGrid, setGuideColor } from '../../engine/design/layoutGrid';
+import { mutateDoc } from '../../engine/design/docActions';
 import { TemplateMenuThumb } from '../gallery/EntryThumb';
 import { applyGuideSet, guideSetsOf, removeGuideSet, saveGuideSet } from '../../engine/design/guideTemplates';
 import { clampGrid, GRID_MAX, GRID_MIN } from '../../engine/design/snap';
@@ -177,6 +179,38 @@ export function GuidesCard({ sessionId, doc }: { sessionId: string; doc: DesignD
         <Button size="sm" variant="ghost" onClick={() => guidesAroundPage(sessionId, doc.id)}>Guides around page</Button>
         <Button size="sm" variant="ghost" disabled={!count || !!lockTip} data-tip={lockTip} onClick={() => clearGuides(sessionId, doc.id)}>Clear all guides</Button>
       </div>
+      <div className="canvas-size-dims">
+        <label>
+          Guide color
+          <input
+            type="color"
+            aria-label="Guide color"
+            value={doc.guides?.color || DEFAULT_GUIDE_COLOR}
+            onChange={(e) => mutateDoc(sessionId, doc.id, (d) => setGuideColor(d, e.target.value))}
+          />
+        </label>
+        <label>
+          Doc grid (px)
+          <input
+            type="number"
+            min={GRID_MIN}
+            max={GRID_MAX}
+            aria-label="Document grid size"
+            value={doc.grid?.size ?? DEFAULT_GRID}
+            onChange={(e) => mutateDoc(sessionId, doc.id, (d) => setDocGrid(d, { visible: true, size: clampGrid(+e.target.value) }))}
+          />
+        </label>
+      </div>
+      <div className="confirm-pop-actions">
+        <Button size="sm" variant="ghost" onClick={() => mutateDoc(sessionId, doc.id, (d) => addLayoutGrid(d, { kind: 'columns', count: 12, gutter: 16, margin: 32 }).doc)}>+ Columns (12)</Button>
+        <Button size="sm" variant="ghost" onClick={() => mutateDoc(sessionId, doc.id, (d) => addLayoutGrid(d, { kind: 'rows', count: 6, gutter: 16, margin: 32 }).doc)}>+ Rows (6)</Button>
+      </div>
+      {(doc.layoutGrids ?? []).map((g) => (
+        <div key={g.id} className="confirm-pop-actions" style={{ fontSize: '0.75rem', alignItems: 'center' }}>
+          <span>{`${g.kind === 'columns' ? 'Columns' : 'Rows'}: ${g.count} · gap ${g.gutter} · margin ${g.margin}`}</span>
+          <Button size="sm" variant="ghost" aria-label={`Remove ${g.kind} grid`} onClick={() => mutateDoc(sessionId, doc.id, (d) => removeLayoutGrid(d, g.id))}>Remove</Button>
+        </div>
+      ))}
       <GuideTemplates sessionId={sessionId} doc={doc} />
     </div>
   </div>;
