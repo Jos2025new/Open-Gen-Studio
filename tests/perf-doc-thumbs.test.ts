@@ -19,11 +19,11 @@ vi.stubGlobal('createImageBitmap', async (_b: Blob, o: { resizeWidth: number; re
 });
 
 import { renderDocThumb } from '../src/engine/design/docThumb';
-import { ensureBuffers, snapshotBuffers } from '../src/engine/design/raster';
+import { ensureBuffers, getRasterSurface, snapshotBuffers } from '../src/engine/design/raster';
 import { surfaceFor } from '../src/engine/design/thumbSurface';
 import type { DesignDoc } from '../src/engine/types';
 
-stats.probe = surfaceFor;
+stats.probe = (id) => surfaceFor(id, getRasterSurface);
 const mkDoc = (n: number): DesignDoc => ({
   id: `doc${n}`, name: `d${n}`, width: 2000, height: 2000, background: '#fff', activeLayerId: null, createdAt: 1, updatedAt: 1, paintMode: 'design',
   layers: Array.from({ length: 5 }, (_, i) => ({ id: `L${n}_${i}`, name: `l${i}`, type: 'raster', pxWidth: 2000, pxHeight: 2000, width: 2000, height: 2000, x: 0, y: 0, visible: true, opacity: 1 })),

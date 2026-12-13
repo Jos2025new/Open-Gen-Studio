@@ -7,7 +7,7 @@ import { extractPalette, remapPixels } from './palettes';
 /* Palettes of Library images. Applying one never touches the original: the recolored image is added as a copy (assetRevisions 'copy'). */
 
 /** The side the picture is looked at: the median cut keeps at most 6000 samples, so a 256 px side holds all it can use. */
-export const EXTRACT_SIDE = 256;
+const EXTRACT_SIDE = 256;
 /** `w`x`h` shrunk so its longer side is at most `max` (same size when already small). */
 export function reducedSize(w: number, h: number, max = EXTRACT_SIDE): { w: number; h: number } {
   const k = Math.min(1, max / Math.max(w, h, 1));

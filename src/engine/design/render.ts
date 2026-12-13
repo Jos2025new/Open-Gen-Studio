@@ -181,7 +181,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false
   if (l.transform && l.type !== 'vector') ctx.transform(...l.transform);
   if (l.type === 'raster') {
     // The stored box is drawn where it sits in the layer's full buffer (fw × fh pixels, scaled to the layer's size).
-    const surface = surfaceFor(l.id);
+    const surface = surfaceFor(l.id, getRasterSurface);
     if (surface && surface.canvas.width && surface.canvas.height) {
       const buf = surface.canvas, kx = l.width / surface.fw, ky = l.height / surface.fh;
       // Close up (each pixel 4 screen px or more), pixels show as squares, as in Photoshop, Krita or SAI.

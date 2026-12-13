@@ -1,4 +1,3 @@
-import { getRasterSurface } from './raster';
 import type { RasterSurface } from './rasterSurface';
 
 /*
@@ -7,7 +6,8 @@ import type { RasterSurface } from './rasterSurface';
  */
 let override: ((layerId: string) => RasterSurface | undefined) | null = null;
 
-export const surfaceFor = (layerId: string): RasterSurface | undefined => (override ? override(layerId) : getRasterSurface(layerId));
+/** The surface of a layer: the override's during a thumbnail draw, else `base` (raster.ts's getRasterSurface; passed in so this file stays a leaf). */
+export const surfaceFor = (layerId: string, base: (id: string) => RasterSurface | undefined): RasterSurface | undefined => (override ? override(layerId) : base(layerId));
 
 export function withSurfaces<T>(resolve: (layerId: string) => RasterSurface | undefined, draw: () => T): T {
   const before = override;

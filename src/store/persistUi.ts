@@ -1,6 +1,7 @@
 import type { UiState } from './store';
 import { PAGE_UNITS, type PageUnit } from '../engine/storeBindings';
-import { DEFAULT_GRID, type SnapGridByMode } from '../engine/design/snap';
+import { DEFAULT_GRID } from '../engine/storeBindings';
+import type { SnapGridByMode } from '../engine/design/snap';
 
 /** Canvas size card: the unit the page is shown in and the DPI used for mm/in. */
 export interface PageUiPrefs { /** Color popover sections left open (palette ids, 'document', 'brand'). */ colorSections?: unknown; pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number }

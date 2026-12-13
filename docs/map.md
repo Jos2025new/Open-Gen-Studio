@@ -30,8 +30,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [id.ts](../src/lib/id.ts) | 74 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 70 | 42 |
 | [media.ts](../src/lib/media.ts) | 67 | 94 |
-| [raster.ts](../src/engine/design/raster.ts) | 60 | 50 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
+| [raster.ts](../src/engine/design/raster.ts) | 59 | 50 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 51 | 3 |
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |

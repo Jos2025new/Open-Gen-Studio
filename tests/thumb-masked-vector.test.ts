@@ -48,7 +48,7 @@ describe('masked vector layer in a thumbnail', () => {
     vi.resetModules();
     const { renderDocThumb: fresh } = await import('../src/engine/design/docThumb');
     const { surfaceFor: fresher } = await import('../src/engine/design/thumbSurface');
-    probe.f = fresher;
+    probe.f = (id) => fresher(id, () => undefined);
     await fresh(doc);
     expect(seen).toEqual(['mask']);
   });

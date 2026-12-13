@@ -22,7 +22,7 @@ export function maskContains(layer: VectorLayer, x: number, y: number): boolean 
 /** Rasterize only the display cache; the layer retains every editable shape and pressure stroke. */
 export function drawMaskedVector(ctx: CanvasRenderingContext2D, layer: VectorLayer, paint: (ctx: CanvasRenderingContext2D) => void): void {
   const mask = layer.pixelMask!;
-  const s = surfaceFor(mask.id);
+  const s = surfaceFor(mask.id, getRasterSurface);
   if (!s || !s.canvas.width || !s.canvas.height) return;
   // The display cache is the stored box's size: the paint is shifted by the box's place (x0, y0).
   const pixels = s.canvas;

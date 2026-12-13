@@ -201,7 +201,6 @@ export const userPalettes = (library: readonly Subject[] = useStore.getState().l
     colors: Object.values(s.tokens ?? {}).flatMap((t) => (t.type === 'color' && typeof t.value === 'string' && parseHex(t.value) ? [toHex(parseHex(t.value)!)] : [])),
   }));
 export const allPalettes = (library?: readonly Subject[]): Palette[] => [...BUILTIN_PALETTES, ...userPalettes(library)];
-export const findPalette = (id: string | undefined, library?: readonly Subject[]): Palette | undefined => (id ? allPalettes(library).find((p) => p.id === id) : undefined);
 
 /** Valid colors as lowercase #rrggbb, each once, in their order. */
 const cleanColors = (colors: readonly string[]): string[] => [...new Set(colors.map(parseHex).filter((c): c is Rgb => c !== null).map(toHex))];

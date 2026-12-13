@@ -23,6 +23,8 @@ export const DEFAULT_STROKE_STYLE: StrokeStyle = {
 
 export type PageUnit = 'px' | 'mm' | 'in';
 export const PAGE_UNITS: PageUnit[] = ['px', 'mm', 'in'];
+/** The page grid's default spacing (page px); the grid limits and clamp live in design/snap.ts. */
+export const DEFAULT_GRID = 50;
 
 export interface DesignerTestInfo {
   selection: { layers: string[]; objects: unknown[] };

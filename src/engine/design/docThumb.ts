@@ -13,7 +13,7 @@ import { drawDoc } from './render';
    (raster.ts), writes nothing, and leaves a layer it cannot read blank. */
 
 const THUMB_SIDE = 192;
-export const THUMB_CACHE = 96;
+const THUMB_CACHE = 96;
 export const THUMB_JOBS = 2;
 /** A tile of the document being edited waits this long without a change before it is drawn again. */
 export const THUMB_QUIET_MS = 1500;
