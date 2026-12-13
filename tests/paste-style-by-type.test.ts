@@ -22,6 +22,8 @@ const shapes: VectorShape[] = [
   { ...base, id: 'ln', type: 'line', h: 0, fill: null, stroke: '#00f', strokeWidth: 6, dash: [4, 2] } as VectorShape,
   { ...base, id: 'r', type: 'rect', fill: '#f00', fillOpacity: 0.5, stroke: '#000', strokeWidth: 1 } as VectorShape,
   { ...base, id: 'e', type: 'ellipse', fill: '#0f0', stroke: null, strokeWidth: 0, blur: 3 } as VectorShape,
+  { ...base, id: 'op', type: 'path', d: 'M0 0 L50 50', box0: { x: 0, y: 0, w: 50, h: 50 }, fill: null, stroke: '#0a0', strokeWidth: 4 } as unknown as VectorShape,
+  { ...base, id: 'cp', type: 'path', d: 'M0 0 L50 0 L50 50 Z', box0: { x: 0, y: 0, w: 50, h: 50 }, fill: null, stroke: '#0a0', strokeWidth: 4 } as unknown as VectorShape,
 ];
 
 function run(from: string, to: string): VectorShape {
@@ -50,5 +52,13 @@ describe('paste properties by source type', () => {
   it('rectangle → ellipse: copies everything (and clears what the source lacks)', () => {
     const e = run('r', 'e');
     expect([e.fill, e.fillOpacity, e.stroke, e.strokeWidth, e.blur]).toEqual(['#f00', 0.5, '#000', 1, undefined]);
+  });
+  it('open path without fill → rectangle: like a line, the rectangle keeps its fill', () => {
+    const r = run('op', 'r');
+    expect([r.stroke, r.strokeWidth]).toEqual(['#0a0', 4]);
+    expect([r.fill, r.fillOpacity]).toEqual(['#f00', 0.5]);
+  });
+  it('closed path without fill → rectangle: its empty fill is copied', () => {
+    expect(run('cp', 'r').fill).toBeNull();
   });
 });

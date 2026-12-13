@@ -4,6 +4,7 @@ import { freshShapeIds, newVectorLayer, shapeBox, unionBox, type Box } from './d
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { commitLayers } from './objectOps';
 import { shapeSvg, n } from './export';
+import { allClosed, outlineOf } from './shapeBoolean';
 
 /*
  * Copy, paste and "copy properties" of picked vector shapes, plus the pure geometry the object menu needs (fit a
@@ -85,7 +86,7 @@ const STYLE_KEYS = [
 ] as const;
 export type ShapeStyle = Partial<Pick<VectorShape, (typeof STYLE_KEYS)[number]>>;
 
-let style: { look: ShapeStyle; from: VectorShape['type'] } | null = null;
+let style: { look: ShapeStyle; givesFill: boolean } | null = null;
 export const hasCopiedStyle = (): boolean => Boolean(style);
 export function clearCopiedStyle(): void { style = null; }
 
@@ -98,18 +99,23 @@ function styleOf(s: VectorShape): ShapeStyle {
 
 /** A line has no fill to take or give. */
 const LINE_NO_FILL = new Set<string>(['fill', 'fillGradient', 'fillOpacity', 'fillRule', 'fillToken', 'fillColor']);
-/** Can a shape of this type have this look field? */
-const admits = (type: VectorShape['type'], k: string): boolean => type !== 'line' || !LINE_NO_FILL.has(k);
+/** Has the shape a fill to give? Not a line, nor an open path without fill (its look says nothing about a fill). */
+function givesFill(s: VectorShape): boolean {
+  if (s.type === 'line') return false;
+  if (s.type !== 'path' || s.fillGradient || (s.fill && s.fill !== 'none' && s.fill !== 'transparent')) return true;
+  return allClosed(outlineOf(s));
+}
+const admits = (fill: boolean, k: string): boolean => fill || !LINE_NO_FILL.has(k);
 
 /**
- * Give a shape the look copied from a shape of type `from`: the fields `from` can have are replaced (cleared when the look
- * lacks them, so the target does not keep an older gradient or dash); fields `from` cannot have (a line's fill) stay as the
- * target had them, and fields the target cannot have are not given (a line takes no fill).
+ * Give a shape a copied look: the fields the source can have are replaced (cleared when the look lacks them, so the target
+ * does not keep an older gradient or dash); fill fields of a source with no fill to give (a line, an open path without fill)
+ * stay as the target had them, and a line target takes no fill.
  */
-function withStyle(s: VectorShape, look: ShapeStyle, from: VectorShape['type']): VectorShape {
+function withStyle(s: VectorShape, look: ShapeStyle, sourceFill: boolean): VectorShape {
   const next = { ...s } as Record<string, unknown>;
   for (const k of STYLE_KEYS) {
-    if (!admits(from, k) || !admits(s.type, k)) continue;
+    if (!admits(sourceFill, k) || !admits(s.type !== 'line', k)) continue;
     const v = (look as Record<string, unknown>)[k];
     if (v === undefined) delete next[k]; else next[k] = structuredClone(v);
   }
@@ -121,7 +127,7 @@ export function copyStyle(sessionId: string, docId: string): boolean {
   const doc = getDoc(sessionId, docId);
   const first = doc && pickedVectorShapes(doc, objectPicks(docId))[0];
   if (!first) return false;
-  style = { look: styleOf(first.shape), from: first.shape.type };
+  style = { look: styleOf(first.shape), givesFill: givesFill(first.shape) };
   return true;
 }
 
@@ -131,10 +137,10 @@ export function pasteStyle(sessionId: string, docId: string): number {
   if (!doc || !style) return 0;
   const hit = pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked);
   if (!hit.length) return 0;
-  const { look, from } = style, ids = new Set(hit.map((x) => x.shape.id));
+  const { look, givesFill: sourceFill } = style, ids = new Set(hit.map((x) => x.shape.id));
   const layers = [...new Set(hit.map((x) => x.layer.id))].map((id) => {
     const l = doc.layers.find((q) => q.id === id) as VectorLayer;
-    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, from) : s)) };
+    return { ...l, shapes: l.shapes.map((s) => (ids.has(s.id) ? withStyle(s, look, sourceFill) : s)) };
   });
   commitLayers(sessionId, docId, layers);
   return hit.length;
