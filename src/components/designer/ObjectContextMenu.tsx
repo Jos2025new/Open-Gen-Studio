@@ -78,119 +78,134 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
     setLayerPicks(doc.id, []);
     setObjectPicks(doc.id, refsToPicks(found));
   };
+  const singlePick = onlyPick(picks);
   const sep = <hr className="pc-menu-sep" />;
   return (
     <>
       <MenuSub icon={LayersIcon} label="Arrange" left={subLeft}>
         {STACK.map((s) => <MenuItem key={s.op} icon={s.icon} label={s.label} onClick={() => run(() => { restackSelection(sessionId, doc.id, s.op); })} />)}
       </MenuSub>
-      {(many || clipped || canClip || grouped) && sep}
-      {(many || clipped || canClip) && (
-        <MenuSub icon={Crop} label="Clipping" left={subLeft}>
-          <MenuItem icon={Crop} label="Clip with object below" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'below'); })} />
-          {many && <MenuItem icon={Crop} label="Clip with top object" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'top'); })} />}
-          {clipped && <MenuItem icon={Crop} label="Invert clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'invert'); })} />}
-          {clipped && <MenuItem icon={Crop} label="Release clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'release'); })} />}
+      <MenuSub icon={TrianglesCenterlineDashedVertical} label="Transform" left={subLeft} disabled={locked}>
+        <MenuItem icon={TrianglesCenterlineDashedVertical} label="Flip horizontal" onClick={() => run(() => turnPicks(sessionId, doc.id, doc, picks, 'flip-h'))} />
+        <MenuItem icon={TrianglesCenterlineDashedHorizontal} label="Flip vertical" onClick={() => run(() => turnPicks(sessionId, doc.id, doc, picks, 'flip-v'))} />
+        <MenuSub icon={AlignStartVertical} label="Align" left={subLeft}>
+          {ALIGN.map((a) => <MenuItem key={a.to} icon={a.icon} label={`${a.label} to ${many ? 'selection' : 'page'}`} onClick={() => run(() => alignPicks(sessionId, doc.id, doc, picks, a.to, many ? 'selection' : 'page'))} />)}
         </MenuSub>
-      )}
-      {(many || shapes.length === 1) && (
-        <MenuSub icon={BoolUnion} label="Boolean" left={subLeft}>
-          {many && BOOL_OPS.map((b) => <MenuItem key={b.op} icon={BOOL_ICONS[b.op]} label={b.label} disabled={!canBool} onClick={() => run(() => { applyBoolean(sessionId, doc.id, b.op); })} />)}
-          {shapes.length === 1 && onlyPick(picks) && (
-            <MenuItem
-              icon={BoolUnion}
-              label="Divide objects below"
-              disabled={locked || !isFillable(shapes[0])}
-              onClick={() => run(() => {
-                const p = onlyPick(picks)!;
-                const layer = doc.layers.find((l) => l.id === p.layerId);
-                if (layer?.type !== 'vector') return;
-                const res = divideObjectsBelow(layer.shapes, p.ids[0]);
-                if (typeof res === 'string') { toast(res, 'info', 4000); return; }
-                patchLayer(sessionId, doc.id, layer.id, { shapes: tidyClips(res.shapes) });
-                setObjectPicks(doc.id, [{ layerId: layer.id, ids: res.createdIds }]);
-              })}
-            />
-          )}
-          {many && (['union', 'subtract', 'intersect', 'exclude'] as LiveBoolOp[]).map((op) => (
-            <MenuItem
-              key={`live-${op}`}
-              icon={BOOL_ICONS[op]}
-              label={`Live ${op[0].toUpperCase()}${op.slice(1)}`}
-              disabled={!canBool}
-              onClick={() => run(() => {
-                const p = onlyPick(picks)!;
-                const layer = doc.layers.find((l) => l.id === p.layerId);
-                if (layer?.type !== 'vector') return;
-                const res = createLiveBoolean(op, shapes);
-                if (typeof res === 'string') { toast(res, 'info', 4000); return; }
-                const set = new Set(p.ids);
-                const idx = layer.shapes.findIndex((s) => set.has(s.id));
-                const next = layer.shapes.filter((s) => !set.has(s.id));
-                next.splice(Math.max(0, idx), 0, res);
-                patchLayer(sessionId, doc.id, layer.id, { shapes: tidyClips(next) });
-                setObjectPicks(doc.id, [{ layerId: layer.id, ids: [res.id] }]);
-              })}
-            />
-          ))}
-          {shapes.length === 1 && shapes[0].liveBoolean && onlyPick(picks) && (
-            <>
-              {(['union', 'subtract', 'intersect', 'exclude'] as LiveBoolOp[])
-                .filter((op) => op !== shapes[0].liveBoolean?.op)
-                .map((op) => (
+      </MenuSub>
+      {(many || clipped || canClip || shapes.length === 1) && (
+        <MenuSub icon={BoolUnion} label="Combine & Mask" left={subLeft}>
+          {(many || shapes.length === 1) && (
+            <MenuSub icon={BoolUnion} label="Boolean" left={subLeft}>
+              {many && BOOL_OPS.map((b) => <MenuItem key={b.op} icon={BOOL_ICONS[b.op]} label={b.label} disabled={!canBool} onClick={() => run(() => { applyBoolean(sessionId, doc.id, b.op); })} />)}
+              {shapes.length === 1 && singlePick && (
+                <MenuItem
+                  icon={BoolUnion}
+                  label="Divide objects below"
+                  disabled={locked || !isFillable(shapes[0])}
+                  onClick={() => run(() => {
+                    const layer = doc.layers.find((l) => l.id === singlePick.layerId);
+                    if (layer?.type !== 'vector') return;
+                    const res = divideObjectsBelow(layer.shapes, singlePick.ids[0]);
+                    if (typeof res === 'string') { toast(res, 'info', 4000); return; }
+                    patchLayer(sessionId, doc.id, layer.id, { shapes: tidyClips(res.shapes) });
+                    setObjectPicks(doc.id, [{ layerId: layer.id, ids: res.createdIds }]);
+                  })}
+                />
+              )}
+              {many && (['union', 'subtract', 'intersect', 'exclude'] as LiveBoolOp[]).map((op) => (
+                <MenuItem
+                  key={`live-${op}`}
+                  icon={BOOL_ICONS[op]}
+                  label={`Live ${op[0].toUpperCase()}${op.slice(1)}`}
+                  disabled={!canBool}
+                  onClick={() => run(() => {
+                    if (!singlePick) return;
+                    const layer = doc.layers.find((l) => l.id === singlePick.layerId);
+                    if (layer?.type !== 'vector') return;
+                    const res = createLiveBoolean(op, shapes);
+                    if (typeof res === 'string') { toast(res, 'info', 4000); return; }
+                    const set = new Set(singlePick.ids);
+                    const idx = layer.shapes.findIndex((s) => set.has(s.id));
+                    const next = layer.shapes.filter((s) => !set.has(s.id));
+                    next.splice(Math.max(0, idx), 0, res);
+                    patchLayer(sessionId, doc.id, layer.id, { shapes: tidyClips(next) });
+                    setObjectPicks(doc.id, [{ layerId: layer.id, ids: [res.id] }]);
+                  })}
+                />
+              ))}
+              {shapes.length === 1 && shapes[0].liveBoolean && singlePick && (
+                <>
+                  {(['union', 'subtract', 'intersect', 'exclude'] as LiveBoolOp[])
+                    .filter((op) => op !== shapes[0].liveBoolean?.op)
+                    .map((op) => (
+                      <MenuItem
+                        key={`switch-${op}`}
+                        icon={BOOL_ICONS[op]}
+                        label={`Switch live to ${op[0].toUpperCase()}${op.slice(1)}`}
+                        onClick={() => run(() => {
+                          const layer = doc.layers.find((l) => l.id === singlePick.layerId);
+                          if (layer?.type !== 'vector') return;
+                          const res = setLiveBooleanOp(shapes[0], op);
+                          if (typeof res === 'string') { toast(res, 'info', 4000); return; }
+                          patchLayer(sessionId, doc.id, layer.id, {
+                            shapes: layer.shapes.map((s) => (s.id === singlePick.ids[0] ? res : s)),
+                          });
+                        })}
+                      />
+                    ))}
                   <MenuItem
-                    key={`switch-${op}`}
-                    icon={BOOL_ICONS[op]}
-                    label={`Switch live to ${op[0].toUpperCase()}${op.slice(1)}`}
+                    icon={BoolUnion}
+                    label="Expand live boolean"
                     onClick={() => run(() => {
-                      const p = onlyPick(picks)!;
-                      const layer = doc.layers.find((l) => l.id === p.layerId);
+                      const layer = doc.layers.find((l) => l.id === singlePick.layerId);
                       if (layer?.type !== 'vector') return;
-                      const res = setLiveBooleanOp(shapes[0], op);
-                      if (typeof res === 'string') { toast(res, 'info', 4000); return; }
                       patchLayer(sessionId, doc.id, layer.id, {
-                        shapes: layer.shapes.map((s) => (s.id === p.ids[0] ? res : s)),
+                        shapes: layer.shapes.map((s) => (s.id === singlePick.ids[0] ? expandLiveBoolean(s) : s)),
                       });
                     })}
                   />
-                ))}
-              <MenuItem
-                icon={BoolUnion}
-                label="Expand live boolean"
-                onClick={() => run(() => {
-                  const p = onlyPick(picks)!;
-                  const layer = doc.layers.find((l) => l.id === p.layerId);
-                  if (layer?.type !== 'vector') return;
-                  patchLayer(sessionId, doc.id, layer.id, {
-                    shapes: layer.shapes.map((s) => (s.id === p.ids[0] ? expandLiveBoolean(s) : s)),
-                  });
-                })}
-              />
-              <MenuItem
-                icon={Ungroup}
-                label="Release live boolean"
-                onClick={() => run(() => {
-                  const p = onlyPick(picks)!;
-                  const layer = doc.layers.find((l) => l.id === p.layerId);
-                  if (layer?.type !== 'vector') return;
-                  const idx = layer.shapes.findIndex((s) => s.id === p.ids[0]);
-                  if (idx < 0) return;
-                  const released = releaseLiveBoolean(layer.shapes[idx]);
-                  const next = [...layer.shapes];
-                  next.splice(idx, 1, ...released);
-                  patchLayer(sessionId, doc.id, layer.id, { shapes: next });
-                  setObjectPicks(doc.id, [{ layerId: layer.id, ids: released.map((s) => s.id) }]);
-                })}
-              />
-            </>
+                  <MenuItem
+                    icon={Ungroup}
+                    label="Release live boolean"
+                    onClick={() => run(() => {
+                      const layer = doc.layers.find((l) => l.id === singlePick.layerId);
+                      if (layer?.type !== 'vector') return;
+                      const idx = layer.shapes.findIndex((s) => s.id === singlePick.ids[0]);
+                      if (idx < 0) return;
+                      const released = releaseLiveBoolean(layer.shapes[idx]);
+                      const next = [...layer.shapes];
+                      next.splice(idx, 1, ...released);
+                      patchLayer(sessionId, doc.id, layer.id, { shapes: next });
+                      setObjectPicks(doc.id, [{ layerId: layer.id, ids: released.map((s) => s.id) }]);
+                    })}
+                  />
+                </>
+              )}
+              <MenuItem icon={Shapes} label="Shape Builder" onClick={() => run(() => setUi({ tool: 'shapeBuilder' }))} />
+            </MenuSub>
           )}
-          <MenuItem icon={Shapes} label="Shape Builder" onClick={() => run(() => setUi({ tool: 'shapeBuilder' }))} />
+          {(many || clipped || canClip) && (
+            <MenuSub icon={Crop} label="Clipping" left={subLeft}>
+              <MenuItem icon={Crop} label="Clip with object below" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'below'); })} />
+              {many && <MenuItem icon={Crop} label="Clip with top object" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'top'); })} />}
+              {clipped && <MenuItem icon={Crop} label="Invert clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'invert'); })} />}
+              {clipped && <MenuItem icon={Crop} label="Release clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'release'); })} />}
+            </MenuSub>
+          )}
+          {layers.length === 1 && (
+            <MenuSub icon={Crop} label="Fade mask" left={subLeft} disabled={locked}>
+              {(['bottom', 'top', 'right', 'left'] as const).map((dir) => (
+                <MenuItem key={dir} icon={Crop} label={`Fade ${dir}`} onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS[dir])))} />
+              ))}
+              {layers[0].fadeMask && <MenuItem icon={Crop} label="Clear fade mask" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => clearLayerFadeMask(d, layers[0].id)))} />}
+            </MenuSub>
+          )}
         </MenuSub>
       )}
       {many && <MenuItem icon={Group} label="Group" onClick={() => run(() => { objectGroupKey(sessionId, doc, false); })} />}
       {grouped && <MenuItem icon={Ungroup} label="Ungroup" onClick={() => run(() => { objectGroupKey(sessionId, doc, true); })} />}
       {sep}
-      <MenuSub icon={Copy} label="Copy" left={subLeft}>
+      <MenuSub icon={Copy} label="Copy & Paste" left={subLeft}>
         <MenuItem icon={Copy} label="Copy object" onClick={() => run(() => { if (!copyPickedObjects(sessionId, doc.id)) toast('Pick vector shapes to copy.', 'info'); })} />
         <MenuItem icon={ImageIcon} label="Copy as PNG" onClick={() => run(() => { void copyPicksAsPng(sessionId, doc.id); })} />
         <MenuItem icon={Copy} label="Paste object" onClick={() => run(() => { void pasteFromSystemClipboard(sessionId, doc.id); })} />
@@ -199,49 +214,39 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
           {STYLE_PARTS.map((p) => <MenuItem key={p.part} icon={ClipboardCopy} label={p.label} onClick={() => run(() => { pasteStyle(sessionId, doc.id, p.part); })} />)}
         </MenuSub>
       </MenuSub>
-      <MenuSub icon={ImageIcon} label="Change object…" left={subLeft} disabled={locked || !recent.length}>
-        {recent.map((a) => <MenuItem key={a.id} icon={ImageIcon} label={a.name ?? a.id} onClick={() => run(() => { void replaceWithAsset(sessionId, doc.id, a.id); })} />)}
-        {images.more > 0 && <MenuItem icon={ImageIcon} label="More…" detail={`${images.more} more`} onClick={() => setMoreImages(true)} />}
-      </MenuSub>
-      <MenuItem icon={Library} label="Save to Assets" onClick={() => run(() => { void savePicksAsAsset(sessionId, doc.id); })} />
-      {sep}
-      <MenuSub icon={TrianglesCenterlineDashedVertical} label="Flip" left={subLeft} disabled={locked}>
-        <MenuItem icon={TrianglesCenterlineDashedVertical} label="Flip horizontal" onClick={() => run(() => turnPicks(sessionId, doc.id, doc, picks, 'flip-h'))} />
-        <MenuItem icon={TrianglesCenterlineDashedHorizontal} label="Flip vertical" onClick={() => run(() => turnPicks(sessionId, doc.id, doc, picks, 'flip-v'))} />
-      </MenuSub>
-      <MenuSub icon={AlignStartVertical} label="Align" left={subLeft} disabled={locked}>
-        {ALIGN.map((a) => <MenuItem key={a.to} icon={a.icon} label={`${a.label} to ${many ? 'selection' : 'page'}`} onClick={() => run(() => alignPicks(sessionId, doc.id, doc, picks, a.to, many ? 'selection' : 'page'))} />)}
-      </MenuSub>
-      <MenuItem icon={MousePointerClick} label="Select same stroke cap and join" disabled={!looks.length} tip={looks.length ? undefined : 'The picked shapes have no stroke'} onClick={() => run(selectSame)} />
-      <MenuItem
-        icon={AlignStartVertical}
-        label="Guides from selection"
-        onClick={() => run(() => {
-          const box = unionBox(shapes.map(shapeBox));
-          if (box && guidesLocked()) toast(GUIDES_LOCKED, 'error');
-          else if (box) { mutateDoc(sessionId, doc.id, (d) => guidesFromBox(d, box)); toast('Guides added from selection.', 'success'); }
-        })}
-      />
-      {shapes.length === 1 && onlyPick(picks) && (
-        <MenuSub icon={ImageIcon} label="Template placeholder" left={subLeft} disabled={locked}>
-          <MenuItem icon={ImageIcon} label="Mark as image placeholder" onClick={() => run(() => { const p = onlyPick(picks)!; mutateDoc(sessionId, doc.id, (d) => markPlaceholder(d, p.layerId, p.ids[0], 'image')); })} />
-          <MenuItem icon={ImageIcon} label="Mark as text placeholder" onClick={() => run(() => { const p = onlyPick(picks)!; mutateDoc(sessionId, doc.id, (d) => markPlaceholder(d, p.layerId, p.ids[0], 'text')); })} />
-          {shapes[0].placeholder && <MenuItem icon={ImageIcon} label="Clear placeholder" onClick={() => run(() => { const p = onlyPick(picks)!; mutateDoc(sessionId, doc.id, (d) => clearPlaceholder(d, p.layerId, p.ids[0])); })} />}
+      <MenuSub icon={Library} label="Assets & Template" left={subLeft}>
+        <MenuSub icon={ImageIcon} label="Change object…" left={subLeft} disabled={locked || !recent.length}>
+          {recent.map((a) => <MenuItem key={a.id} icon={ImageIcon} label={a.name ?? a.id} onClick={() => run(() => { void replaceWithAsset(sessionId, doc.id, a.id); })} />)}
+          {images.more > 0 && <MenuItem icon={ImageIcon} label="More…" detail={`${images.more} more`} onClick={() => setMoreImages(true)} />}
         </MenuSub>
-      )}
-      {layers.length === 1 && (
-        <MenuSub icon={Crop} label="Fade mask" left={subLeft} disabled={locked}>
-          {(['bottom', 'top', 'right', 'left'] as const).map((dir) => (
-            <MenuItem key={dir} icon={Crop} label={`Fade ${dir}`} onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => setLayerFadeMask(d, layers[0].id, FADE_MASK_PRESETS[dir])))} />
-          ))}
-          {layers[0].fadeMask && <MenuItem icon={Crop} label="Clear fade mask" onClick={() => run(() => mutateDoc(sessionId, doc.id, (d) => clearLayerFadeMask(d, layers[0].id)))} />}
-        </MenuSub>
-      )}
+        <MenuItem icon={Library} label="Save to Assets" onClick={() => run(() => { void savePicksAsAsset(sessionId, doc.id); })} />
+        {shapes.length === 1 && singlePick && (
+          <MenuSub icon={ImageIcon} label="Template placeholder" left={subLeft} disabled={locked}>
+            <MenuItem icon={ImageIcon} label="Mark as image placeholder" onClick={() => run(() => { mutateDoc(sessionId, doc.id, (d) => markPlaceholder(d, singlePick.layerId, singlePick.ids[0], 'image')); })} />
+            <MenuItem icon={ImageIcon} label="Mark as text placeholder" onClick={() => run(() => { mutateDoc(sessionId, doc.id, (d) => markPlaceholder(d, singlePick.layerId, singlePick.ids[0], 'text')); })} />
+            {shapes[0].placeholder && <MenuItem icon={ImageIcon} label="Clear placeholder" onClick={() => run(() => { mutateDoc(sessionId, doc.id, (d) => clearPlaceholder(d, singlePick.layerId, singlePick.ids[0])); })} />}
+          </MenuSub>
+        )}
+      </MenuSub>
+      <MenuSub icon={MousePointerClick} label="Select & Guides" left={subLeft}>
+        <MenuItem icon={MousePointerClick} label="Select same stroke cap and join" disabled={!looks.length} tip={looks.length ? undefined : 'The picked shapes have no stroke'} onClick={() => run(selectSame)} />
+        <MenuItem
+          icon={AlignStartVertical}
+          label="Guides from selection"
+          onClick={() => run(() => {
+            const box = unionBox(shapes.map(shapeBox));
+            if (box && guidesLocked()) toast(GUIDES_LOCKED, 'error');
+            else if (box) { mutateDoc(sessionId, doc.id, (d) => guidesFromBox(d, box)); toast('Guides added from selection.', 'success'); }
+          })}
+        />
+      </MenuSub>
       {sep}
-      <MenuItem icon={Lock} label="Lock object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { locked: true }); setObjectPicks(doc.id, null); })} />
-      <MenuItem icon={EyeOff} label="Hide object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { hidden: true }); setObjectPicks(doc.id, null); })} />
-      {layers.length > 0 && <MenuItem icon={allLocked ? Unlock : Lock} label={`${allLocked ? 'Unlock' : 'Lock'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { locked: !allLocked }); })} />}
-      {layers.length > 0 && <MenuItem icon={allHidden ? Eye : EyeOff} label={`${allHidden ? 'Show' : 'Hide'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { visible: allHidden }); })} />}
+      <MenuSub icon={Lock} label="Lock & Hide" left={subLeft}>
+        <MenuItem icon={Lock} label="Lock object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { locked: true }); setObjectPicks(doc.id, null); })} />
+        <MenuItem icon={EyeOff} label="Hide object" disabled={locked} onClick={() => run(() => { patchPickedShapes(sessionId, doc.id, doc, picks, { hidden: true }); setObjectPicks(doc.id, null); })} />
+        {layers.length > 0 && <MenuItem icon={allLocked ? Unlock : Lock} label={`${allLocked ? 'Unlock' : 'Lock'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { locked: !allLocked }); })} />}
+        {layers.length > 0 && <MenuItem icon={allHidden ? Eye : EyeOff} label={`${allHidden ? 'Show' : 'Hide'} ${layerWord}`} onClick={() => run(() => { for (const l of layers) patchLayer(sessionId, doc.id, l.id, { visible: allHidden }); })} />}
+      </MenuSub>
     </>
   );
 }

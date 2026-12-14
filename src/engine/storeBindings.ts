@@ -2,11 +2,11 @@ import type { DesignDoc, Graph, StrokeStyle, TextStyle } from './types';
 
 export const DEFAULT_TEXT_STYLE: TextStyle = {
   fontFamily: 'Inter',
-  fontSize: 96,
-  fontWeight: 700,
-  color: '#ffffff',
+  fontSize: 48,
+  fontWeight: 600,
+  color: '#141418',
   align: 'left',
-  lineHeight: 1.1,
+  lineHeight: 1.15,
   letterSpacing: 0,
 };
 

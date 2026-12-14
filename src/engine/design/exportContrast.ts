@@ -1,5 +1,6 @@
 import { createCanvas, ctx2d } from '../../lib/media';
 import type { DesignDoc } from '../types';
+import type { Box } from './doc';
 import { layerBox } from './render';
 
 const SAMPLE = 64;
@@ -9,6 +10,21 @@ const BLANK_SHARE = 0.995;
 /** Does the design have anything visible to export (a visible layer with content)? */
 export function hasVisibleContent(doc: DesignDoc): boolean {
   return doc.layers.some((l) => l.visible && l.type !== 'fx' && !!layerBox(l));
+}
+
+/** Does the given export box (e.g. the active page) overlap any visible layer content? */
+export function hasVisibleContentInBox(doc: DesignDoc, box: Box): boolean {
+  return doc.layers.some((l) => {
+    if (!l.visible || l.type === 'fx') return false;
+    const b = layerBox(l);
+    return !!b && b.x < box.x + box.w && b.x + b.w > box.x && b.y < box.y + box.h && b.y + b.h > box.y;
+  });
+}
+
+export function emptyPageNotice(pageName: string, otherPagesHaveContent: boolean): string {
+  return otherPagesHaveContent
+    ? `"${pageName}" is empty. Switch to a page with content or choose "All pages" below.`
+    : `"${pageName}" is empty. Add content before exporting.`;
 }
 
 export function parseColor(color: string | null | undefined): [number, number, number] | null {

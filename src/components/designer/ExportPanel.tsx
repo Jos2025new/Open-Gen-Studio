@@ -14,7 +14,8 @@ import { AreaTabs, BackgroundFields, ExportSize, OutputBar, PresetActions, Scale
 import { MainOptions, PinButton, usePinned } from './ExportFormatOptions';
 import { OptText } from './ExportFields';
 
-import { blankNotice, hasVisibleContent, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
+import { blankNotice, emptyPageNotice, hasVisibleContent, hasVisibleContentInBox, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
+import { activePageOf } from '../../engine/design/pages';
 import { ExportMenu } from './ExportFields';
 import { PagesExportSection } from './PagesExportSection';
 import { InlineSelect, InlineToggle } from './InlineControls';
@@ -45,7 +46,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   const [progress, setProgress] = useState<string>();
   const [error, setError] = useState<string>();
   const [status, setStatus] = useState<string>();
-  const [preview, setPreview] = useState<{ request: object; image?: HTMLCanvasElement; error?: string; blank?: boolean }>();
+  const [preview, setPreview] = useState<{ request: object; image?: HTMLCanvasElement; error?: string; blank?: boolean; emptyPage?: boolean }>();
   const running = useRef<AbortController | null>(null);
   const [delivery, setDelivery] = useState<{ request: object; kb: number; notices: string[] }>();
   const [folder, setFolder] = useState<FolderHandle>();
@@ -81,8 +82,10 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
     const timer = setTimeout(async () => {
       try {
         const image = await prepareDesignPreview(doc, settings, target, controller.signal);
-        const sample = hasVisibleContent(doc) ? samplePreview(image) : null;
-        if (!controller.signal.aborted) setPreview({ request, image, blank: !!sample && isNearUniform(sample, parseColor(pageColor)) });
+        const inBox = geometry ? hasVisibleContentInBox(doc, geometry.box) : hasVisibleContent(doc);
+        const emptyPage = settings.area === 'canvas' && !inBox;
+        const sample = inBox ? samplePreview(image) : null;
+        if (!controller.signal.aborted) setPreview({ request, image, emptyPage, blank: !emptyPage && !!sample && isNearUniform(sample, parseColor(pageColor)) });
       } catch (error) {
         if (!controller.signal.aborted) setPreview({ request, error: message(error) });
       }
@@ -195,6 +198,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   ];
   const prefixField = <OptText label="Prefix" value={settings.prefix ?? ''} maxLength={40} onChange={(v) => patch({ prefix: v || undefined })} />;
   const warnings = [
+    ...(preview?.request === request && preview.emptyPage ? [emptyPageNotice(activePageOf(doc).name, hasVisibleContent(doc))] : []),
     ...(preview?.request === request && preview.blank ? [blankNotice(pageColor)] : []),
     ...(delivered?.notices ?? []),
   ];
