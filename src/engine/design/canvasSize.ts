@@ -7,6 +7,8 @@ import { blurRegion, strokeReach } from './shapeLook';
 import { layerBox } from './render';
 import { shownLayer } from './objectGroupTree';
 import { setSelection } from './pixelSelection';
+import { activePageOf, hasMultiplePages } from './pages';
+import { resizePage } from './pageOps';
 import { solidPageFills, extendSolidPageFills } from './solidPageFill';
 
 /* Page size of a design: set it with an anchor, or trim it to what is drawn. Layers keep their pixels; they move so
@@ -43,6 +45,14 @@ export function resizeCanvas(sessionId: string, docId: string, width: number, he
   if (!doc) return 'No design.';
   const w = Math.round(width), h = Math.round(height);
   if (!(w >= 1 && h >= 1 && w <= MAX_SIDE && h <= MAX_SIDE)) return `Width and height go from 1 to ${MAX_SIDE} px.`;
+  if (hasMultiplePages(doc)) {
+    const ap = activePageOf(doc);
+    if (w === ap.width && h === ap.height) return null;
+    const { dx, dy } = anchorOffset(ap, { width: w, height: h }, anchor);
+    mutateDoc(sessionId, docId, (d) => resizePage(d, ap.id, w, h, ap.x - dx, ap.y - dy), opts);
+    setSelection(docId, null);
+    return null;
+  }
   if (w === doc.width && h === doc.height) return null;
   const { dx, dy } = anchorOffset(doc, { width: w, height: h }, anchor);
   resizeBy(sessionId, docId, w, h, dx, dy, opts);
