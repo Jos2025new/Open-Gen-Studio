@@ -15,7 +15,7 @@ import { MainOptions, PinButton, usePinned } from './ExportFormatOptions';
 import { OptText } from './ExportFields';
 
 import { blankNotice, emptyPageNotice, hasVisibleContent, hasVisibleContentInBox, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
-import { activePageOf } from '../../engine/design/pages';
+import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
 import { ExportMenu } from './ExportFields';
 import { PagesExportSection } from './PagesExportSection';
 import { InlineSelect, InlineToggle } from './InlineControls';
@@ -57,7 +57,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   const { settings } = draft;
   const target = useMemo(() => resolveExportTarget(doc, draft), [doc.id, draft, selectionVersion, objectPicks]);
   // Keep the thumbnail when only export metadata changes.
-  const request = useMemo(() => ({}), [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, settings, target, pixelVersion]);
+  const request = useMemo(() => ({}), [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion]);
   const { geometry, invalid } = useMemo(() => {
     try {
       validateExport(doc, settings, target);
@@ -198,7 +198,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   ];
   const prefixField = <OptText label="Prefix" value={settings.prefix ?? ''} maxLength={40} onChange={(v) => patch({ prefix: v || undefined })} />;
   const warnings = [
-    ...(preview?.request === request && preview.emptyPage ? [emptyPageNotice(activePageOf(doc).name, hasVisibleContent(doc))] : []),
+    ...(preview?.request === request && preview.emptyPage ? [emptyPageNotice(activePageOf(doc).name, hasMultiplePages(doc) && hasVisibleContent(doc))] : []),
     ...(preview?.request === request && preview.blank ? [blankNotice(pageColor)] : []),
     ...(delivered?.notices ?? []),
   ];

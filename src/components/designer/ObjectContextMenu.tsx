@@ -92,7 +92,7 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
           {ALIGN.map((a) => <MenuItem key={a.to} icon={a.icon} label={`${a.label} to ${many ? 'selection' : 'page'}`} onClick={() => run(() => alignPicks(sessionId, doc.id, doc, picks, a.to, many ? 'selection' : 'page'))} />)}
         </MenuSub>
       </MenuSub>
-      {(many || clipped || canClip || shapes.length === 1) && (
+      {(many || clipped || canClip || shapes.length === 1 || layers.length === 1) && (
         <MenuSub icon={BoolUnion} label="Combine & Mask" left={subLeft}>
           {(many || shapes.length === 1) && (
             <MenuSub icon={BoolUnion} label="Boolean" left={subLeft}>
@@ -185,7 +185,7 @@ export function ObjectMenuItems({ sessionId, doc, subLeft, run }: { sessionId: s
             </MenuSub>
           )}
           {(many || clipped || canClip) && (
-            <MenuSub icon={Crop} label="Clipping" left={subLeft}>
+            <MenuSub icon={Crop} label="Clipping" left={subLeft} disabled={!canClip && !clipped}>
               <MenuItem icon={Crop} label="Clip with object below" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'below'); })} />
               {many && <MenuItem icon={Crop} label="Clip with top object" disabled={!canClip} onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'top'); })} />}
               {clipped && <MenuItem icon={Crop} label="Invert clipping" onClick={() => run(() => { applyClipMask(sessionId, doc.id, 'invert'); })} />}

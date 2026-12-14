@@ -252,5 +252,5 @@
 .doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 0.25rem; }
 .doc-page-actions .icon-btn { width: 1.5rem; height: 1.5rem; background: var(--surface); border: 1px solid var(--border); }
 
-/* Floating pages strip at top-center of stage when a document has multiple pages. */
-.stage-pages-bar { position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 2rem); background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); border-radius: 0.625rem; backdrop-filter: blur(8px); }
+/* Floating pages strip at bottom-center of stage when a document has multiple pages (clears top tool-help/page-actions). */
+.stage-pages-bar { position: absolute; bottom: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 2rem); background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); border-radius: 0.625rem; box-shadow: 0 0.25rem 0.875rem rgba(0, 0, 0, 0.28); backdrop-filter: blur(8px); }

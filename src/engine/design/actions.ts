@@ -15,6 +15,7 @@ import { rebasePaintPixels } from './paintBounds';
 import { importedAssetColorPatch } from '../color/profiles';
 import { addDoc, getDoc, mutateDoc, sessionDocs } from './docActions';
 import { activePageOf, pageForBox } from './pages';
+import { readableTextColor } from './exportContrast';
 import { unionBox, type Box } from './doc';
 
 export { canvasToAsset } from './designAssets';
@@ -164,7 +165,8 @@ export function addEmptyLayer(sessionId: string, docId: string, type: Layer['typ
     layer = D.newVectorLayer(`Shapes ${n}`);
   } else {
     const ui = get().ui.text;
-    layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: ap.x + ap.width * 0.1, y: ap.y + ap.height * 0.1, width: 0 }, { ...ui, fontSize: Math.round(ap.width / 12) });
+    const color = readableTextColor(ui.color, ap.background);
+    layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: ap.x + ap.width * 0.1, y: ap.y + ap.height * 0.1, width: 0 }, { ...ui, color, fontSize: Math.round(ap.width / 12) });
   }
   mutateDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'above'));
   return layer.id;

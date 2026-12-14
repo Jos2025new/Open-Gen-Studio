@@ -1,23 +1,60 @@
 import { createCanvas, ctx2d } from '../../lib/media';
-import type { DesignDoc } from '../types';
-import type { Box } from './doc';
+import type { DesignDoc, VectorLayer } from '../types';
+import { shapeBox, type Box } from './doc';
+import { shownLayer } from './objectGroupTree';
 import { layerBox } from './render';
 
 const SAMPLE = 64;
 const TOLERANCE = 12;
 const BLANK_SHARE = 0.995;
+/** Effective luminance of the dark transparency checkerboard (#26262b / #303036). */
+const CHECKER_LUM = 43;
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function intersectBox(a: Box, b: Box): Box | null {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  const r = Math.min(a.x + a.w, b.x + b.w), bt = Math.min(a.y + a.h, b.y + b.h);
+  return r > x && bt > y ? { x, y, w: r - x, h: bt - y } : null;
+}
+
+function vectorHasVisibleInBox(layer: VectorLayer, box: Box): boolean {
+  const shapes = shownLayer(layer).shapes;
+  if (layer.pixelMask) {
+    const b = layerBox(layer);
+    return !!b && overlaps(b, box);
+  }
+  const byId = new Map(shapes.map((s) => [s.id, s]));
+  return shapes.some((s) => {
+    if (s.isClip) return false;
+    let b = shapeBox(s);
+    if (s.clipBy) {
+      const mask = byId.get(s.clipBy);
+      if (mask) {
+        const clipped = intersectBox(b, shapeBox(mask));
+        if (!clipped) return false;
+        b = clipped;
+      }
+    }
+    return overlaps(b, box);
+  });
+}
 
 /** Does the design have anything visible to export (a visible layer with content)? */
 export function hasVisibleContent(doc: DesignDoc): boolean {
-  return doc.layers.some((l) => l.visible && l.type !== 'fx' && !!layerBox(l));
+  return doc.layers.some((l) => l.visible && l.opacity > 0 && l.type !== 'fx' && (l.type !== 'text' || !!l.text.trim()) && !!layerBox(l));
 }
 
 /** Does the given export box (e.g. the active page) overlap any visible layer content? */
 export function hasVisibleContentInBox(doc: DesignDoc, box: Box): boolean {
   return doc.layers.some((l) => {
-    if (!l.visible || l.type === 'fx') return false;
+    if (!l.visible || l.opacity <= 0 || l.type === 'fx') return false;
+    if (l.type === 'text' && !l.text.trim()) return false;
+    if (l.type === 'vector') return vectorHasVisibleInBox(l, box);
     const b = layerBox(l);
-    return !!b && b.x < box.x + box.w && b.x + b.w > box.x && b.y < box.y + box.h && b.y + b.h > box.y;
+    return !!b && overlaps(b, box);
   });
 }
 
@@ -25,6 +62,17 @@ export function emptyPageNotice(pageName: string, otherPagesHaveContent: boolean
   return otherPagesHaveContent
     ? `"${pageName}" is empty. Switch to a page with content or choose "All pages" below.`
     : `"${pageName}" is empty. Add content before exporting.`;
+}
+
+/** Pick a readable text color against a page background (solid color or null dark checkerboard). */
+export function readableTextColor(fg: string, bg: string | null | undefined): string {
+  const fgRgb = parseColor(fg);
+  if (!fgRgb) return fg;
+  const fgLum = 0.299 * fgRgb[0] + 0.587 * fgRgb[1] + 0.114 * fgRgb[2];
+  const bgRgb = parseColor(bg);
+  const bgLum = bgRgb ? 0.299 * bgRgb[0] + 0.587 * bgRgb[1] + 0.114 * bgRgb[2] : CHECKER_LUM;
+  if (Math.abs(fgLum - bgLum) >= 90) return fg;
+  return bgLum > 128 ? '#141418' : '#f4f4f6';
 }
 
 export function parseColor(color: string | null | undefined): [number, number, number] | null {

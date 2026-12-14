@@ -4,7 +4,8 @@ import { cloneLayer } from './doc';
 import { addDoc, getDoc, newBlankDoc } from './docActions';
 import { copyLayerPixels, ensureBuffers } from './raster';
 import { uid } from '../../lib/id';
-import { exportDoc } from './render';
+import { activePageOf } from './pages';
+import { exportSinglePage } from './pagesExport';
 
 /*
  * Document-level creation behind the page icons on the stage (and the base of a future "Pages" feature): a new
@@ -42,12 +43,12 @@ export async function duplicateDoc(sessionId: string, docId: string): Promise<De
   return copy;
 }
 
-/** The flattened page as a PNG on the system clipboard. Rejects with a readable message when it cannot. */
+/** The flattened active page as a PNG on the system clipboard. Rejects with a readable message when it cannot. */
 export async function copyDocImage(sessionId: string, docId: string): Promise<void> {
   const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error('No document to copy.');
   if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('This browser cannot copy images to the clipboard.');
   await ensureBuffers(doc.layers);
-  const png = await exportDoc(doc, 'image/png');
-  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+  const { bytes } = await exportSinglePage(doc, activePageOf(doc).id, { format: 'png' });
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': bytes })]);
 }
