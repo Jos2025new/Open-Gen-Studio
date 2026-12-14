@@ -279,7 +279,7 @@ export function Stage(props: StageProps) {
       ))}
       {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
       {!props.board && !cameraActive && !editingPages && hasMultiplePages(doc) && (
-        <div className="stage-pages-bar" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="stage-pages-bar" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
           <PagesStrip sessionId={sessionId} doc={doc} />
         </div>
       )}

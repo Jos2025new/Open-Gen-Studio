@@ -114,11 +114,26 @@ function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRow
  * and "Clip view to pages" / "Hide pages" toggles.
  */
 export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId: string; doc: DesignDoc; onFocusPage?: (pg: Page) => void; onClose?: () => void }) {
+  const stripRef = useRef<HTMLDivElement>(null);
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
   const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
   const editingPages = useStore((s) => Boolean(s.ui.editingPages));
+
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.stopPropagation();
+      if (el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      el.scrollLeft += delta;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const select = (pg: Page) => {
     selectPageAction(sessionId, doc.id, pg.id);
@@ -127,17 +142,11 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
 
   return (
     <div
+      ref={stripRef}
       className="pages-strip"
       role="listbox"
       aria-label="Pages"
-      onWheel={(e) => {
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.currentTarget.scrollLeft += e.deltaY;
-        }
-      }}
-      style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.35rem', overflowX: 'auto' }}
+      style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.35rem', overflowX: 'auto', touchAction: 'pan-x' }}
     >
       {pages.map((pg) => (
         <PageChip
