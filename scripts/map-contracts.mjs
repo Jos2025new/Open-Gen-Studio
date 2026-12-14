@@ -64,7 +64,7 @@ export default [
     sides: [
       ['src/engine/design/drawingChoice.ts', 'export function applyDrawingChoice'],
       ['src/components/designer/StagePaintCommit.ts', 'export function drawingChoiceFirst'],
-      ['src/components/designer/tools/paint.tsx', 'if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY })) return;'],
+      ['src/components/designer/tools/paint.tsx', 'if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY }, p)) return;'],
       ['src/components/designer/DrawingChoice.tsx', "Don&apos;t show again"],
       ['src/engine/design/drawingChoice.ts', 'export function promptAnchor'],
       ['src/engine/notices.ts', "bringBack: 'Ask every time'"],

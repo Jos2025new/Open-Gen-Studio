@@ -107,8 +107,15 @@ export function commitStagePaintGesture(args: {
  * Drawing on a layer with editable strokes (ADR 0016): the stroke is refused before anything is recorded. Asks, or applies
  * the saved choice. True when the stroke was handled here (refused), so the caller stops.
  */
-export function drawingChoiceFirst(sessionId: string, docId: string, doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): boolean {
-  const candidate = paintCandidate(doc, erase);
+export function drawingChoiceFirst(
+  sessionId: string,
+  docId: string,
+  doc: DesignDoc,
+  erase: boolean,
+  at?: { x: number; y: number },
+  docAt?: { x: number; y: number },
+): boolean {
+  const candidate = paintCandidate(doc, erase, docAt ?? at);
   if (!candidate || paintModeOf(doc) !== 'drawing' || !hasEditableStrokes(candidate)) return false;
   if (justClosedChoice()) return true;
   const pref = drawingPreference();

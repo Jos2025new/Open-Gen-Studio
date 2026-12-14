@@ -165,7 +165,7 @@ export function addEmptyLayer(sessionId: string, docId: string, type: Layer['typ
     layer = D.newVectorLayer(`Shapes ${n}`);
   } else {
     const ui = get().ui.text;
-    const color = readableTextColor(ui.color, ap.background);
+    const color = get().ui.textColorCustom ? ui.color : readableTextColor(ui.color, ap.background);
     layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: ap.x + ap.width * 0.1, y: ap.y + ap.height * 0.1, width: 0 }, { ...ui, color, fontSize: Math.round(ap.width / 12) });
   }
   mutateDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'above'));
@@ -202,7 +202,7 @@ export function resolvePaintTarget(doc: DesignDoc, erase: boolean, at?: { x: num
     && at.y >= l.y && at.y <= l.y + l.height
   );
   if (erase) {
-    const erasable = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible;
+    const erasable = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
     if (erasable(act) && covers(act)) return act;
     if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => erasable(l) && covers(l)) ?? null;
     return null;

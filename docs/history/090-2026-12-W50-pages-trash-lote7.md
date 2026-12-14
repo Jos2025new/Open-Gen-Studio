@@ -143,4 +143,9 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
   - `pageOps.ts` / `designerPages.commands.ts`: `arrangePages` respeta el `gap` explícito en todos los layouts (`row`, `column`, `grid`, `spreads`) y mantiene los defaults espaciosos solo cuando se omite.
   - `stagePages.ts`: `drawPageShadow` usa `shadowBlur` en píxeles de dispositivo (`10 * dpr`, sin dividir por `zoom`) y base oscura `#26262b` en pages transparentes, eliminando el halo blanco difuso en el borde derecho de Page 1.
   - Test: `tests/ui5-block4.test.tsx` (3 casos).
-- **Evidencia visual en `dev:sandbox` (`127.0.0.1:5183`):** 7 capturas inspeccionadas en `capturas-designer-menus-20261214/ui5-after/` (`01-document-menu.png` a `07-eraser-page2.png`). Sin push ni fusión a `task/designer-menus` ni a `main`.
+- **Fix panel izquierdo en tablet (`59fc2e76`):** `sidebar-nav.css` fija `width: 13rem` en `.sidebar.is-wide` y `13.375rem` en `:root .sidebar.is-peek.is-wide` (evita aplastarse a `3rem` cuando falta `:root.sidebar-wide`), y `tablet-layout.css` aplica fondo sólido `var(--surface)` en `.sidebar.is-tablet-overlay::before`.
+- **Auditoría adversarial Hydrogen (21 tests en `tests/adversarial-ui5-hydrogen.test.ts` y `tests/adversarial-ui5-hydrogen-ui.test.tsx`):** 18 casos aguantaron a la primera y rompió 3 bugs reales, todos corregidos con RED→GREEN:
+  1. `resolvePaintTarget` (modo borrador) ahora exige `!isProtectedImage(l)` para no borrar imágenes protegidas en Page 1 ni en Page 2.
+  2. `drawingChoiceFirst` recibe las coordenadas de documento (`docAt`) y evalúa `paintCandidate(doc, erase, docAt ?? at)` sobre la page pulsada en vez de la capa activa de Page 1.
+  3. `addEmptyLayer(..., 'text')` respeta `ui.textColorCustom` igual que la herramienta Texto.
+- **Evidencia visual en `dev:sandbox` (`127.0.0.1:5183`):** 8 capturas inspeccionadas en `capturas-designer-menus-20261214/ui5-after/` (`01-document-menu.png` a `08-sidebar-tablet-900x800.png`). Sin push ni fusión a `task/designer-menus` ni a `main`.

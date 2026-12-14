@@ -34,7 +34,7 @@ function beginPaint(erase: boolean, { state, current, act, p, e }: PointerPress)
     }
     return;
   }
-  if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY })) return;
+  if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY }, p)) return;
   if (!prepareStagePaint(current, erase, p)) return;
   record(current);
   // Brush never touches protected images: it paints on its own layer covering the clicked page.
