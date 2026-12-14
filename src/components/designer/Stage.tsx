@@ -47,6 +47,7 @@ export function Stage(props: StageProps) {
   const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
   const editingPages = useStore((s) => Boolean(s.ui.editingPages));
+  const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
@@ -182,7 +183,7 @@ export function Stage(props: StageProps) {
     <div
       ref={wrapRef}
       className="stage"
-      style={{ cursor: cursorStyle }}
+      style={{ cursor: cursorStyle, ...(stageBg ? { background: stageBg } : {}) }}
       onWheel={onWheel}
       onContextMenu={(e) => {
         if (props.board || editingText || cropActive) return;

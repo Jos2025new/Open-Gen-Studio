@@ -113,6 +113,7 @@ export interface UiState extends PageUiPrefs {
   /** Infinite canvas page view toggles: clip rendering to page bounds, hide page outlines (both saved, see persistUi). */
   clipViewToPages?: boolean;
   hidePages?: boolean;
+  stageBg?: string | null;
   /** Drag/resize pages on stage: a mode like an open transform, so it is not saved (a reload never opens into it). */
   editingPages?: boolean;
   /** Gradient tool (the main color is the brush color). */

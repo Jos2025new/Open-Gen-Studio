@@ -14,9 +14,18 @@ import { InlineColor, InlineSelect } from './InlineControls';
 import { TransparentSwatch } from './DocBackgroundChoice';
 import { Popover, usePopover } from '../ui/Popover';
 
+const WORKSPACE_PRESETS: Array<{ label: string; color: string | null; swatch: string }> = [
+  { label: 'Theme default', color: null, swatch: 'var(--bg-canvas)' },
+  { label: 'Dark', color: '#18181b', swatch: '#18181b' },
+  { label: 'Slate', color: '#32343a', swatch: '#32343a' },
+  { label: 'Mid gray', color: '#6b7280', swatch: '#6b7280' },
+  { label: 'Light', color: '#e5e5e7', swatch: '#e5e5e7' },
+];
+
 /** Page size: width and height with an anchor (where the current page stays), or trim to what is drawn. `inline` shows the form without the popover (the toolbox card). */
 export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: string; doc: DesignDoc; inline?: boolean }) {
   const pop = usePopover();
+  const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const [w, setW] = useState(doc.width);
   const [h, setH] = useState(doc.height);
   const [lock, setLock] = useState(false);
@@ -102,6 +111,27 @@ export function CanvasSize({ sessionId, doc, inline = false }: { sessionId: stri
             mutateDoc(sessionId, doc.id, (d) => ({ ...d, background: next, backgroundToken: undefined }));
           }}
         />
+        <div className="workspace-bg-row" role="group" aria-label="Workspace background" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <InlineColor label="Workspace" opaque value={stageBg ?? '#131314'} onChange={(c) => setUi({ stageBg: c })} />
+          {WORKSPACE_PRESETS.map((p) => {
+            const on = (stageBg ?? null) === p.color;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                aria-label={`Workspace ${p.label}`}
+                aria-pressed={on}
+                data-tip={p.label}
+                onClick={() => setUi({ stageBg: p.color })}
+                style={{
+                  width: '1.25rem', height: '1.25rem', borderRadius: '0.25rem', padding: 0, cursor: 'pointer',
+                  background: p.swatch,
+                  border: on ? '2px solid var(--accent-ui, var(--accent))' : '1px solid var(--border-strong, rgba(255,255,255,0.2))',
+                }}
+              />
+            );
+          })}
+        </div>
         <label className="check-row"><input type="checkbox" checked={lock} onChange={(e) => { setLock(e.target.checked); if (e.target.checked && h) setRatio(w / h); }} />Keep ratio</label>
       </div>
       <span className="field-label">Anchor · where the current page stays</span>
