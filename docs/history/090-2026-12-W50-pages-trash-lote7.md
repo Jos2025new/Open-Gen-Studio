@@ -91,3 +91,23 @@ Continuación y cierre de [089](089-2026-12-W50-designer-menus.md) en el worktre
 - **SVG:** un rect «Artboard» solo es page en archivos de Illustrator y si es un marco liso; los de Figma o Sketch siguen siendo objetos.
 - **Comandos de formas:** rechazan capas ocultas, como la interfaz (`uneditablePicks` en `commandPicks.ts`).
 - **Menores:** color de guía sin paso vacío con las guías bloqueadas (`applyGuideColor`); sin `<clipPath id="page">` muerto; miniatura de la Library = page 1; un grupo de recorte se mueve entero o no se mueve; duplicar page copia las formas bloqueadas; `updateLayoutGrid` en `layoutGrid.ts`.
+
+## 8. Estado al cierre (2026-12-14) y pendiente para la próxima sesión
+- **Rama:** `task/designer-menus` @ d016d214 (rondas 3 y 4 incluidas), sin fusionar en main. La suite completa pasa entera: 889 archivos y 6329 tests. `check-all` 22/22.
+- **Capturas antes/después** (sandbox, main 62031500 frente a la rama): `../capturas-designer-menus-20261214/` (`antes/`, `despues/`, `lado-a-lado/`), fuera del repo.
+- **Fallos de interfaz** que muestran las capturas y no cubren los tests (pendientes):
+  1. El «…» sobre la page mezcla acciones de page y de documento: su «Delete» manda a la Papelera el documento entero. La tira de pages no se ve; queda dentro de «Pages (2)».
+     - Debe haber un menú de page (borrar page con undo, renombrar, duplicar, mover) separado del de documento.
+     - La tira debe estar visible sin ruido.
+  2. El texto nuevo nace blanco, 96 px y negrita: es invisible sobre fondo blanco. En main nace oscuro. Hay que recuperar un color por defecto legible.
+  3. Exportar con una page vacía activa enseña una vista previa en blanco con el aviso «white on a white page». Una page vacía debe decir que está vacía, o la exportación debe tomar la page con contenido.
+  4. El menú del objeto tiene unas 16 entradas y es demasiado alto. Hay que agruparlas en submenús siguiendo la regla «sin ruido visual».
+- **Menores:**
+  - Sombra blanca difusa en el borde derecho de la page 1.
+  - El selector de fondo de «Start a design» crea un lienzo transparente aunque marque blanco (ya pasa en main).
+  - La rueda del ratón sobre el popover de color lo cierra (también en main).
+- **Otros pendientes:**
+  - Marcadores de plantilla visibles y rellenables (lote 8: falta la decisión del usuario).
+  - «More…» como selector de la Library.
+  - FX en la vía infinita sin caché de teselas.
+- **Criterio del usuario ante cualquier ambigüedad:** lo más amigable, sin ruido visual y versátil para un profesional de Figma, Illustrator o Inkscape.
