@@ -38,19 +38,26 @@ export function pickedMasks(doc: DesignDoc, picks: readonly ObjectPick[]): numbe
 export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): BuilderSet | null {
   const explicit = picks.some((p) => p.ids.length);
   const active = doc.layers.find((l) => l.id === doc.activeLayerId);
-  const shapes: VectorShape[] = [], owner = new Map<string, string>();
-  let layerId = '';
-  for (const l of doc.layers) {
-    if (l.type !== 'vector' || !editable(l)) continue;
-    const ids = explicit ? picks.find((p) => p.layerId === l.id)?.ids : active?.id === l.id ? l.shapes.map((s) => s.id) : undefined;
-    const want = ids && new Set(ids);
-    // Clipping masks are never targets, picked or not (MASKS_LEFT_OUT).
-    const mine = want ? (l.shapes as VectorShape[]).filter((s) => want.has(s.id) && !s.isClip) : [];
-    if (!mine.length) continue;
-    layerId = l.id;
-    for (const s of mine) { shapes.push(s); owner.set(s.id, l.id); }
-  }
-  return shapes.length ? { layerId, ids: shapes.map((s) => s.id), shapes, owner, explicit } : null;
+  const collect = (allEditable: boolean): BuilderSet | null => {
+    const shapes: VectorShape[] = [], owner = new Map<string, string>();
+    let layerId = '';
+    for (const l of doc.layers) {
+      if (l.type !== 'vector' || !editable(l)) continue;
+      const ids = explicit
+        ? picks.find((p) => p.layerId === l.id)?.ids
+        : (allEditable || active?.id === l.id) ? l.shapes.map((s) => s.id) : undefined;
+      const want = ids && new Set(ids);
+      // Clipping masks are never targets, picked or not (MASKS_LEFT_OUT).
+      const mine = want ? (l.shapes as VectorShape[]).filter((s) => want.has(s.id) && !s.isClip) : [];
+      if (!mine.length) continue;
+      layerId = l.id;
+      for (const s of mine) { shapes.push(s); owner.set(s.id, l.id); }
+    }
+    return shapes.length ? { layerId, ids: shapes.map((s) => s.id), shapes, owner, explicit } : null;
+  };
+  const primary = collect(false);
+  if (explicit || (primary && primary.shapes.length >= 2)) return primary;
+  return collect(true) ?? primary;
 }
 
 /** The set for given ids (the ones a gesture started with), wherever they live now. */
