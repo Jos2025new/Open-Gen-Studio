@@ -54,6 +54,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter)) && !state.board;
   const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
+  const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
 
   // Pre-warm Before/After untouched source canvases in the background after a cold reload
@@ -86,7 +87,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ctx.translate(view.x, view.y);
     ctx.scale(view.zoom, view.zoom);
     // Paint every page paper (2-step shadow, fill or checkerboard) on the infinite canvas.
-    const pageOpts = { hidePages, dpr, off };
+    const pageOpts = { hidePages, dpr, off, stageBg };
     const viewport = viewportWorldBox(view, size, pad);
     drawPagePapers(ctx, doc, view, { ...pageOpts, viewport });
     // Retained page for legacy single-page docs; retained tiles on the infinite path otherwise (see stageNeedsInfinite).
@@ -296,5 +297,5 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
     if (!state.board && doc.layoutGrids?.length) drawLayoutGrids(ctx, doc, sx, sy, view.zoom);
     drawPageChrome(ctx, doc, view, pageOpts);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages]);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages, stageBg]);
 }

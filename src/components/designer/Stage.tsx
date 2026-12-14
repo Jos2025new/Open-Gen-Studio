@@ -80,11 +80,14 @@ export function Stage(props: StageProps) {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     if (descriptor.pan || spaceDown || e.button === 1) return beginPan(state, e);
     if (e.button !== 0) return;
-    const current = getDoc(sessionId, doc.id);
+    let current = getDoc(sessionId, doc.id);
     if (!current) return;
-    if (hasMultiplePages(current)) {
+    if (hasMultiplePages(current) && touchGestures.current.touchCount() < 2) {
       const hitPage = pageAtPoint(current, p.x, p.y);
-      if (hitPage && hitPage.id !== activePageOf(current).id) selectPageAction(sessionId, doc.id, hitPage.id);
+      if (hitPage && hitPage.id !== activePageOf(current).id) {
+        selectPageAction(sessionId, doc.id, hitPage.id);
+        current = getDoc(sessionId, doc.id) ?? current;
+      }
     }
 
     if (trySample(state, current, p, e)) return;
@@ -280,7 +283,7 @@ export function Stage(props: StageProps) {
       ))}
       {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
       {!props.board && !cameraActive && !editingPages && hasMultiplePages(doc) && (
-        <div className="stage-pages-bar" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+        <div className={`stage-pages-bar${rulers ? ' is-with-rulers' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
           <PagesStrip sessionId={sessionId} doc={doc} />
         </div>
       )}

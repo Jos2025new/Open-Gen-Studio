@@ -1,9 +1,11 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Plus, Save,
+  ArrowUpFromLine, ChevronDown, ChevronRight, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Trash,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { newBlankDoc } from '../../engine/design/actions';
+import { deleteDoc, newBlankDoc, renameDoc } from '../../engine/design/actions';
+import { duplicateDoc } from '../../engine/design/docPages';
+import { activePageOf } from '../../engine/design/pages';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { MAX_SIDE } from '../../engine/design/canvasSize';
 import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
@@ -11,19 +13,19 @@ import { assignDocProfile, setDocColorSetup } from '../../engine/color/docColor'
 import { listProfiles, profileSummaryOf, resolveDocColor } from '../../engine/color/profiles';
 import { useProofView } from '../../engine/color/proofStore';
 import type { ColorPrecision, ProfileId } from '../../engine/color/types';
-import { saveNow, setUi } from '../../store/store';
+import { saveNow, setUi, toast } from '../../store/store';
 import { saveStatus } from '../../store/saveStatus';
 import { AspectGlyph } from '../composer/MediaControls';
 import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
-import { MenuItem } from '../ui/primitives';
+import { Button, MenuItem } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
 import { SaveTemplateForm, TemplateItems } from './DocTemplates';
 
-type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | null;
+type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | null;
 
 const SHORT_PREC: Record<ColorPrecision, string> = {
   '8-bit': '8b',
@@ -50,6 +52,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
   const menuPop = usePopover();
   const triggerBtnRef = triggerRef ?? menuPop.ref;
   const [sub, setSub] = useState<DocSubPanel>(null);
+  const [docName, setDocName] = useState('');
   const [newProfile, setNewProfile] = useState<ProfileId>('builtin:srgb');
   const [newWidth, setNewWidth] = useState('1080');
   const [newHeight, setNewHeight] = useState('1080');
@@ -214,7 +217,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
               <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => openSub('page')}>
                 <Frame size={15} aria-hidden="true" />
                 <span>Page &amp; background</span>
-                <span className="topbar-menu-meta num">{doc.width}×{doc.height}</span>
+                <span className="topbar-menu-meta num">{activePageOf(doc).width}×{activePageOf(doc).height}</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
 
@@ -223,6 +226,20 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
                 <span>Color &amp; Soft-Proof</span>
                 <span className="topbar-menu-meta num">{colorMeta}</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
+              </button>
+
+              <hr className="pc-menu-sep" />
+              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => { setDocName(doc.name); openSub('rename'); }}>
+                <Pencil size={15} aria-hidden="true" />
+                <span>Rename document…</span>
+              </button>
+              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" disabled={busy} onClick={() => { closeAll(); void duplicateDoc(sessionId, doc.id).then(() => toast('Document duplicated.', 'success'), (e) => toast((e as Error).message, 'error')); }}>
+                <CopyPlus size={15} aria-hidden="true" />
+                <span>Duplicate document</span>
+              </button>
+              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status is-danger" disabled={busy} onClick={() => { closeAll(); deleteDoc(sessionId, doc.id); toast('Document moved to Trash.', 'info'); }}>
+                <Trash size={15} aria-hidden="true" />
+                <span>Delete document</span>
               </button>
             </>
           )}
@@ -289,10 +306,20 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
 
       {doc && (
         <Popover open={sub === 'page'} anchor={triggerBtnRef} onClose={closeAll} width={320} align="start" placement="bottom-start" label="Page & background">
-          <PopoverHeader title="Page & background" sub={`${doc.width} × ${doc.height} px`} onBack={backToMenu} backLabel="Back to Document menu" />
+          <PopoverHeader title="Page & background" sub={`${activePageOf(doc).width} × ${activePageOf(doc).height} px`} onBack={backToMenu} backLabel="Back to Document menu" />
           <div className="doc-subpanel-body">
             <CanvasSize key={doc.id} sessionId={sessionId} doc={doc} inline />
           </div>
+        </Popover>
+      )}
+
+      {doc && (
+        <Popover open={sub === 'rename'} anchor={triggerBtnRef} onClose={closeAll} width={280} align="start" placement="bottom-start" label="Rename document">
+          <PopoverHeader title="Rename document" onBack={backToMenu} backLabel="Back to Document menu" />
+          <form className="subject-new" style={{ padding: '0.5rem' }} onSubmit={(e) => { e.preventDefault(); if (docName.trim()) { renameDoc(sessionId, doc.id, docName.trim()); closeAll(); } }}>
+            <input autoFocus aria-label="Document name" value={docName} onChange={(e) => setDocName(e.target.value)} />
+            <Button size="sm" variant="primary" type="submit" disabled={!docName.trim()}>Rename</Button>
+          </form>
         </Popover>
       )}
 

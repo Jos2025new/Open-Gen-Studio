@@ -4,7 +4,7 @@ import { DEFAULT_GRID } from '../engine/storeBindings';
 import type { SnapGridByMode } from '../engine/design/snap';
 
 /** Canvas size card: the unit the page is shown in and the DPI used for mm/in. */
-export interface PageUiPrefs { /** Color popover sections left open (palette ids, 'document', 'brand'). */ colorSections?: unknown; pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number; clipViewToPages?: unknown; hidePages?: unknown }
+export interface PageUiPrefs { /** Color popover sections left open (palette ids, 'document', 'brand'). */ colorSections?: unknown; pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number; clipViewToPages?: unknown; hidePages?: unknown; stageBg?: unknown }
 
 /** Generations tiles: the slider's range and default (two columns in a typical panel). */
 export const TILE_MIN = 110;
@@ -32,9 +32,10 @@ export function sanitizeUi<T extends PageUiPrefs>(ui: T): T {
   const { palettes: _gone, ...rest } = ui as T & { palettes?: unknown };
   void _gone;
   const colorSections = Array.isArray(ui.colorSections) ? ui.colorSections.filter((x): x is string => typeof x === 'string') : undefined;
-  // Page view flags: booleans only (anything else is off).
+  // Page view flags: booleans only (anything else is off); stageBg accepts #RGB/#RRGGBB hex only.
   const clipViewToPages = ui.clipViewToPages === true ? true : undefined, hidePages = ui.hidePages === true ? true : undefined;
-  return { ...rest, colorSections, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, snapGrid, gridSize, tileSize: sanitizeTileSize(ui.tileSize), clipViewToPages, hidePages } as T;
+  const stageBg = typeof ui.stageBg === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(ui.stageBg.trim()) ? ui.stageBg.trim() : undefined;
+  return { ...rest, colorSections, pageUnit: unit, pageDpi: dpi, showGuides, lockGuides, snapGrid, gridSize, tileSize: sanitizeTileSize(ui.tileSize), clipViewToPages, hidePages, stageBg } as T;
 }
 
 /** A saved switch per mode: a record of booleans (anything else in it is dropped); the old single boolean means Design only. */
@@ -103,6 +104,7 @@ export type PersistedUi = Pick<
   | 'toolAsset'
   | 'clipViewToPages'
   | 'hidePages'
+  | 'stageBg'
 >;
 
 export function pickUi(ui: UiState): PersistedUi {
@@ -145,5 +147,6 @@ export function pickUi(ui: UiState): PersistedUi {
     toolAsset: ui.toolAsset,
     clipViewToPages: ui.clipViewToPages,
     hidePages: ui.hidePages,
+    stageBg: ui.stageBg,
   };
 }

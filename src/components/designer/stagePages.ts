@@ -1,6 +1,7 @@
 import type { DesignDoc, Page } from '../../engine/types';
 import type { Box } from '../../engine/design/doc';
 import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
+import { parseColor } from '../../engine/design/exportContrast';
 import { layerBox } from '../../engine/design/render';
 import { checkerTile } from './stageSprites';
 import { tok } from './stageTheme';
@@ -10,6 +11,7 @@ export interface StagePagesOpts {
   dpr: number;
   off: number;
   viewport?: Box;
+  stageBg?: string | null;
 }
 
 /** World-space rectangle visible inside the stage canvas (including its overscan padding). */
@@ -123,10 +125,12 @@ export function drawPageChrome(
   const pages = pagesOf(doc);
   if (pages.length <= 1) return;
   const activeId = activePageOf(doc).id;
-  const borderColor = tok('--border', 'rgba(128,128,128,0.28)');
-  const activeBorder = tok('--border-strong', 'rgba(255,255,255,0.28)');
-  const textColor = tok('--text-muted', '#888');
-  const activeText = tok('--text', '#e5e5e7');
+  const bgRgb = parseColor(opts.stageBg);
+  const lightPasteboard = !!bgRgb && (0.299 * bgRgb[0] + 0.587 * bgRgb[1] + 0.114 * bgRgb[2]) > 128;
+  const borderColor = lightPasteboard ? 'rgba(0,0,0,0.22)' : tok('--border', 'rgba(128,128,128,0.28)');
+  const activeBorder = lightPasteboard ? 'rgba(0,0,0,0.48)' : tok('--border-strong', 'rgba(255,255,255,0.28)');
+  const textColor = lightPasteboard ? '#52525b' : tok('--text-3', '#888');
+  const activeText = lightPasteboard ? '#18181b' : tok('--text', '#e5e5e7');
 
   ctx.save();
   ctx.setTransform(opts.dpr, 0, 0, opts.dpr, opts.off, opts.off);

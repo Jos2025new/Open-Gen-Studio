@@ -127,6 +127,7 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
     const el = stripRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
       e.stopPropagation();
       if (el.scrollWidth <= el.clientWidth) return;
       e.preventDefault();

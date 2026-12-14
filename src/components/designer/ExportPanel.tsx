@@ -164,7 +164,8 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
     && geometry.box.w !== geometry.box.h && geometry.box.w * 5 !== geometry.box.h * 4;
   const professional = isProfessionalFormat(settings.format);
   const rows = exportRows(settings);
-  const pageColor = settings.background !== undefined ? settings.background : doc.background ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
+  const activeBg = activePageOf(doc).background;
+  const pageColor = settings.background !== undefined ? settings.background : activeBg ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
   const paper = rows[0].format === 'pdf' ? pdfPage(settings.pdf) : undefined;
   const chosen = [...BUILTIN_EXPORTS, ...custom].find((p) => p.id === choice);
   const edited = !!chosen && !sameSettings(settings, chosen.settings);
@@ -224,7 +225,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
       <div className="design-export-summary">
         <ExportPreview transparent={pageColor === null} ratio={layout ? layout.pageWidth / layout.pageHeight : geometry ? geometry.width / geometry.height : 1} image={invalid ? undefined : image ?? lastImage} stale={!image} layout={layout} />
         <div className="design-export-facts">
-          {!professional && <BackgroundFields settings={settings} patch={patch} docBackground={doc.background ?? null} />}
+          {!professional && <BackgroundFields settings={settings} patch={patch} docBackground={activeBg ?? null} />}
           <span>{info || '—'}{delivered ? ` · ${delivered.kb.toLocaleString()} KB` : ''}</span>
         </div>
       </div>

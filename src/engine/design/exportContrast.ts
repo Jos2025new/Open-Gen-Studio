@@ -3,6 +3,7 @@ import type { DesignDoc, VectorLayer } from '../types';
 import { shapeBox, type Box } from './doc';
 import { shownLayer } from './objectGroupTree';
 import { layerBox } from './render';
+import { strokeBox } from './strokes';
 
 const SAMPLE = 64;
 const TOLERANCE = 12;
@@ -21,18 +22,18 @@ function intersectBox(a: Box, b: Box): Box | null {
 }
 
 function vectorHasVisibleInBox(layer: VectorLayer, box: Box): boolean {
-  const shapes = shownLayer(layer).shapes;
+  const shown = shownLayer(layer);
   if (layer.pixelMask) {
     const b = layerBox(layer);
     return !!b && overlaps(b, box);
   }
-  const byId = new Map(shapes.map((s) => [s.id, s]));
-  return shapes.some((s) => {
+  const byId = new Map(shown.shapes.map((s) => [s.id, s]));
+  const hasShape = shown.shapes.some((s) => {
     if (s.isClip) return false;
     let b = shapeBox(s);
     if (s.clipBy) {
       const mask = byId.get(s.clipBy);
-      if (mask) {
+      if (mask && !mask.clipInverted) {
         const clipped = intersectBox(b, shapeBox(mask));
         if (!clipped) return false;
         b = clipped;
@@ -40,11 +41,24 @@ function vectorHasVisibleInBox(layer: VectorLayer, box: Box): boolean {
     }
     return overlaps(b, box);
   });
+  if (hasShape) return true;
+  return (shown.strokes ?? []).some((st) => {
+    const b = strokeBox(st);
+    return !!b && overlaps(b, box);
+  });
 }
 
 /** Does the design have anything visible to export (a visible layer with content)? */
 export function hasVisibleContent(doc: DesignDoc): boolean {
-  return doc.layers.some((l) => l.visible && l.opacity > 0 && l.type !== 'fx' && (l.type !== 'text' || !!l.text.trim()) && !!layerBox(l));
+  return doc.layers.some((l) => {
+    if (!l.visible || l.opacity <= 0 || l.type === 'fx') return false;
+    if (l.type === 'text') return !!l.text.trim();
+    if (l.type === 'vector' && !l.pixelMask) {
+      const shown = shownLayer(l);
+      return shown.shapes.some((s) => !s.isClip) || (shown.strokes?.length ?? 0) > 0;
+    }
+    return !!layerBox(l);
+  });
 }
 
 /** Does the given export box (e.g. the active page) overlap any visible layer content? */

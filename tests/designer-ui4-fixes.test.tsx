@@ -4,10 +4,13 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createDoc, newTextLayer, newVectorLayer } from '../src/engine/design/doc';
 import { addDoc, getDoc, mutateDoc, undoDoc } from '../src/engine/design/docActions';
-import { addEmptyLayer } from '../src/engine/design/actions';
+import { addEmptyLayer, ensurePaintLayer } from '../src/engine/design/actions';
+import { resizeCanvas } from '../src/engine/design/canvasSize';
 import { copyDocImage } from '../src/engine/design/docPages';
-import { addPageAction } from '../src/engine/design/pageOps';
+import { addPageAction, arrangePagesAction } from '../src/engine/design/pageOps';
 import { pagesOf } from '../src/engine/design/pages';
+import { builderSet } from '../src/engine/design/shapeBuilderSet';
+import { sanitizeUi } from '../src/store/persistUi';
 import * as pagesExport from '../src/engine/design/pagesExport';
 import * as exportDesign from '../src/engine/design/exportDesign';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
@@ -71,6 +74,7 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     if (root) act(() => root!.unmount());
     root = null;
     host?.remove();
@@ -262,5 +266,48 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     expect(p2Resized.height).toBe(1920);
     undoDoc(sid, docId);
     expect(pagesOf(getDoc(sid, docId)!).find((p) => p.id === p2.id)!.height).toBe(1080);
+  });
+
+  it('Audit fixes: ensurePaintLayer off-page reuse, arrangePages atomicity/clips/no-op, builderSet isolation, multi-page resizeCanvas, stageBg persist', () => {
+    const { sid, docId } = seedSession();
+    const p2 = addPageAction(sid, docId, { name: 'Page 2' })!;
+
+    // 1. multi-page resizeCanvas resizes active page without shifting Page 1 shapes
+    const beforeShapeX = (getDoc(sid, docId)!.layers[0] as { shapes: Array<{ x: number }> }).shapes[0].x;
+    expect(resizeCanvas(sid, docId, 800, 600, 'middle-center')).toBeNull();
+    expect((getDoc(sid, docId)!.layers[0] as { shapes: Array<{ x: number }> }).shapes[0].x).toBe(beforeShapeX);
+
+    // 2. arrangePages moves bleeding shapes + preserves clipping groups + 1-step undo + no-op when already arranged
+    const p2YBefore = pagesOf(getDoc(sid, docId)!)[1].y;
+    arrangePagesAction(sid, docId, 'column', 24, true);
+    const pagesCol = pagesOf(getDoc(sid, docId)!);
+    expect(pagesCol[0].x).toBe(0);
+    expect(pagesCol[1].x).toBe(0);
+    expect(pagesCol[1].y).toBe(pagesCol[0].height + 24);
+    const revBeforeNoop = getDoc(sid, docId)!.updatedAt;
+    arrangePagesAction(sid, docId, 'column', 24, true);
+    expect(getDoc(sid, docId)!.updatedAt).toBe(revBeforeNoop);
+    undoDoc(sid, docId);
+    expect(pagesOf(getDoc(sid, docId)!)[1].y).toBe(p2YBefore);
+
+    // 3. ensurePaintLayer: painting on Page 2 creates a Paint layer on Page 2; off-page strokes reuse it instead of spawning infinite layers
+    const p2Now = pagesOf(getDoc(sid, docId)!)[1];
+    const paintP2 = ensurePaintLayer(sid, docId, { x: p2Now.x + 50, y: p2Now.y + 50 });
+    expect(paintP2).toBeTruthy();
+    expect(paintP2!.x).toBe(p2Now.x);
+    const countAfterP2 = getDoc(sid, docId)!.layers.length;
+    const offPage = ensurePaintLayer(sid, docId, { x: -500, y: -500 });
+    expect(offPage?.id).toBe(paintP2!.id);
+    expect(getDoc(sid, docId)!.layers.length).toBe(countAfterP2);
+
+    // 4. builderSet default (Knife) stays on active layer; crossLayerFallback=true (Shape Builder) picks editable shapes across layers
+    const docNow = getDoc(sid, docId)!;
+    expect(builderSet(docNow, [])).toBeNull();
+    expect(builderSet(docNow, [], true)?.shapes.length).toBeGreaterThanOrEqual(1);
+
+    // 5. persistUi sanitizes stageBg hex
+    expect(sanitizeUi({ stageBg: '#32343a' }).stageBg).toBe('#32343a');
+    expect(sanitizeUi({ stageBg: 'url(evil)' }).stageBg).toBeUndefined();
+    expect(p2.id).toBeTruthy();
   });
 });

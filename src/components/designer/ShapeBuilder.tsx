@@ -22,7 +22,7 @@ const COLORS: Array<[BuilderColor, string, string]> = [['top', 'Top shape', 'The
 
 export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: string; doc: DesignDoc }) {
   const picks = useObjectSelection((st) => st.byDoc[doc.id]);
-  const set = builderSet(doc, picks ?? []);
+  const set = builderSet(doc, picks ?? [], true);
   const model = set ? builderModel(set.shapes) : null;
   const got = model && model.shapes.length >= 2 ? set : null;
   const [color, setColor] = useState<BuilderColor>('top');

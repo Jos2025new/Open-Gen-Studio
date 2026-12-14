@@ -1,4 +1,6 @@
 import type { DesignDoc, VectorShape } from '../types';
+import { shapeBox } from './doc';
+import { activePageOf, hasMultiplePages, pageBox } from './pages';
 import { objectAt } from './objectOps';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { marqueeFind } from './marqueePick';
@@ -34,11 +36,17 @@ export function pickedMasks(doc: DesignDoc, picks: readonly ObjectPick[]): numbe
   return n;
 }
 
-/** The shapes the builder acts on for these picks (null when no editable vector layer has any). */
-export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): BuilderSet | null {
+/** The shapes the builder acts on for these picks (null when no editable vector layer has any). Pass `crossLayerFallback = true` (Shape Builder) to include all editable vector shapes on the active page/doc when nothing is picked and the active layer has < 2 shapes. */
+export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[], crossLayerFallback = false): BuilderSet | null {
   const explicit = picks.some((p) => p.ids.length);
   const active = doc.layers.find((l) => l.id === doc.activeLayerId);
-  const collect = (allEditable: boolean): BuilderSet | null => {
+  const pb = hasMultiplePages(doc) ? pageBox(activePageOf(doc)) : null;
+  const onActivePage = (s: VectorShape): boolean => {
+    if (!pb) return true;
+    const b = shapeBox(s);
+    return b.x < pb.x + pb.w && b.x + b.w > pb.x && b.y < pb.y + pb.h && b.y + b.h > pb.y;
+  };
+  const collect = (allEditable: boolean, pageOnly: boolean): BuilderSet | null => {
     const shapes: VectorShape[] = [], owner = new Map<string, string>();
     let layerId = '';
     for (const l of doc.layers) {
@@ -48,16 +56,20 @@ export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[]): Builde
         : (allEditable || active?.id === l.id) ? l.shapes.map((s) => s.id) : undefined;
       const want = ids && new Set(ids);
       // Clipping masks are never targets, picked or not (MASKS_LEFT_OUT).
-      const mine = want ? (l.shapes as VectorShape[]).filter((s) => want.has(s.id) && !s.isClip) : [];
+      const mine = want ? (l.shapes as VectorShape[]).filter((s) => want.has(s.id) && !s.isClip && (!pageOnly || onActivePage(s))) : [];
       if (!mine.length) continue;
       layerId = l.id;
       for (const s of mine) { shapes.push(s); owner.set(s.id, l.id); }
     }
     return shapes.length ? { layerId, ids: shapes.map((s) => s.id), shapes, owner, explicit } : null;
   };
-  const primary = collect(false);
-  if (explicit || (primary && primary.shapes.length >= 2)) return primary;
-  return collect(true) ?? primary;
+  const primary = collect(false, false);
+  if (!crossLayerFallback || explicit || (primary && primary.shapes.length >= 2)) return primary;
+  if (pb) {
+    const onPage = collect(true, true);
+    if (onPage && onPage.shapes.length >= 2) return onPage;
+  }
+  return collect(true, false);
 }
 
 /** The set for given ids (the ones a gesture started with), wherever they live now. */

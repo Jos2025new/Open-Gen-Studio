@@ -195,7 +195,8 @@ export function ensurePaintLayer(sessionId: string, docId: string, at?: { x: num
   if (!doc) return null;
   const act = D.activeLayer(doc);
   const paintable = (l: Layer | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
-  const covers = (l: RasterLayer): boolean => !at || (
+  const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
+  const covers = (l: RasterLayer): boolean => !hitPg || !at || (
     at.x >= l.x && at.x <= l.x + l.width
     && at.y >= l.y && at.y <= l.y + l.height
   );
@@ -206,14 +207,15 @@ export function ensurePaintLayer(sessionId: string, docId: string, at?: { x: num
     noticeSkippedLayer(sessionId, docId, act);
     return above;
   }
-  if (at) {
+  if (hitPg) {
     const existing = [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l));
     if (existing) {
       setActiveLayer(sessionId, docId, existing.id);
+      noticeSkippedLayer(sessionId, docId, act);
       return existing;
     }
   }
-  const ap = (at ? pageAtPoint(doc, at.x, at.y) : null) ?? activePageOf(doc);
+  const ap = hitPg ?? activePageOf(doc);
   const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1;
   const layer = D.newRasterLayer(`Paint ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
   setBuffer(layer.id, createCanvas(ap.width, ap.height));

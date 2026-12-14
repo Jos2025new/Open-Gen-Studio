@@ -2,6 +2,7 @@ import type { DesignDoc, Layer, RasterLayer, RasterStroke } from '../../engine/t
 import type { LiveStroke } from '../../engine/design/raster';
 import { commitEdit, getRasterSurface } from '../../engine/design/raster';
 import { activeLayer } from '../../engine/design/doc';
+import { pageAtPoint } from '../../engine/design/pages';
 import { isProtectedImage } from '../../engine/design/rules';
 import { endBrushStroke } from '../../engine/design/brushStroke';
 import { getDoc } from '../../engine/design/actions';
@@ -16,12 +17,20 @@ import { pixelsNotReady } from '../../engine/design/rasterMissing';
 import { lastPaintPoint, rememberPaintEnd } from '../../engine/design/paintLastPoint';
 import { activeRuler, beginRulerStroke } from '../../engine/design/strokeRuler';
 
-/** The raster layer a brush stroke would land on (the active one, or the one above it), or null. */
-export function paintCandidate(doc: DesignDoc, erase: boolean): RasterLayer | null {
+/** The raster layer a brush stroke would land on (matching ensurePaintLayer), or null. */
+export function paintCandidate(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): RasterLayer | null {
   const selected = activeLayer(doc);
+  if (erase) return selected?.type === 'raster' && !selected.locked && selected.visible ? selected : null;
   const paintable = (item: Layer | null | undefined): item is RasterLayer => !!item && item.type === 'raster' && !item.locked && item.visible && !isProtectedImage(item);
+  const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
+  const covers = (l: RasterLayer): boolean => !hitPg || !at || (
+    at.x >= l.x && at.x <= l.x + l.width && at.y >= l.y && at.y <= l.y + l.height
+  );
+  if (paintable(selected) && covers(selected)) return selected;
   const above = selected ? doc.layers[doc.layers.indexOf(selected) + 1] : undefined;
-  return erase ? selected?.type === 'raster' && !selected.locked && selected.visible ? selected : null : paintable(selected) ? selected : paintable(above) && !above.sourceAssetId ? above : null;
+  if (paintable(above) && !above.sourceAssetId && covers(above)) return above;
+  if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l)) ?? null;
+  return null;
 }
 
 /** Where a brush press paints from (`p0`) and where the stroke continues (`p1`): Shift+click is a straight line from the last stroke's end on this layer, unless a ruler is on. */
@@ -31,8 +40,8 @@ export function paintStart(doc: DesignDoc, layerId: string, erase: boolean, shif
   return { p0, p1: from ? p : p0 };
 }
 
-export function prepareStagePaint(doc: DesignDoc, erase: boolean): boolean {
-  const candidate = paintCandidate(doc, erase);
+export function prepareStagePaint(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): boolean {
+  const candidate = paintCandidate(doc, erase, at);
   if (candidate && (!getRasterSurface(candidate.id) || (!candidate.paintFlattened && candidate.paintBaseId && !getRasterSurface(candidate.paintBaseId)))) {
     toast(pixelsNotReady([candidate.id, candidate.paintBaseId]), 'error');
     return false;

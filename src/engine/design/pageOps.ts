@@ -1,7 +1,7 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, Layer, Page, VectorShape } from '../types';
 import { cloneLayer, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
-import { mutateDoc } from './docActions';
+import { getDoc, mutateDoc } from './docActions';
 import { copyLayerPixels } from './raster';
 import {
   activePageOf, boxInsideBox, DEFAULT_PAGE_GAP, findPage, PAGE_1_ID, pageBox, pagesOf, withPages,
@@ -213,10 +213,18 @@ export function fitPageToBox(doc: DesignDoc, pageId: string, box: Box | null, ma
 export function fitPageToContent(doc: DesignDoc, pageId: string, margin = 0): DesignDoc {
   const target = pagesOf(doc).find((p) => p.id === pageId);
   const pb = target ? pageBox(target) : null;
-  const boxes = doc.layers
-    .filter((l) => l.visible && l.type !== 'fx')
-    .map(layerBox)
-    .filter((b): b is Box => b != null && (!pb || (b.x < pb.x + pb.w && b.x + b.w > pb.x && b.y < pb.y + pb.h && b.y + b.h > pb.y)));
+  const hits = (b: Box | null): b is Box => b != null && (!pb || (b.x < pb.x + pb.w && b.x + b.w > pb.x && b.y < pb.y + pb.h && b.y + b.h > pb.y));
+  const boxes: Box[] = [];
+  for (const l of doc.layers) {
+    if (!l.visible || l.type === 'fx') continue;
+    if (l.type === 'vector' && !l.pixelMask) {
+      for (const s of l.shapes) { const b = shapeBox(s); if (hits(b)) boxes.push(b); }
+      for (const st of l.strokes ?? []) { const b = strokeBox(st); if (hits(b)) boxes.push(b); }
+    } else {
+      const b = layerBox(l);
+      if (hits(b)) boxes.push(b);
+    }
+  }
   return fitPageToBox(doc, pageId, unionBox(boxes), margin);
 }
 
@@ -352,23 +360,41 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
   }
 
   const deltas = new Map<string, { dx: number; dy: number }>();
+  let anyMoved = false;
   const nextPages = pages.map((pg) => {
     const t = targets.get(pg.id)!;
-    deltas.set(pg.id, { dx: t.x - pg.x, dy: t.y - pg.y });
+    const dx = t.x - pg.x, dy = t.y - pg.y;
+    if (dx !== 0 || dy !== 0) anyMoved = true;
+    deltas.set(pg.id, { dx, dy });
     return { ...pg, x: t.x, y: t.y };
   });
+  if (!anyMoved) return doc;
 
   let next = withPages(doc, nextPages, doc.activePageId);
   if (!moveObjects) return next;
 
   const layers = next.layers.map((l) => {
-    if (l.locked) return l;
+    if (l.locked || l.type === 'fx') return l;
     if (l.type === 'vector' && !l.pixelMask) {
+      // Keep each clipping group (mask + clipped shapes) assigned to the same owner page via its union box.
+      const clips = new Set(l.shapes.filter((sh) => sh.isClip).map((sh) => sh.id));
+      const groupKey = (sh: VectorShape) => (clips.has(sh.id) ? sh.id : sh.clipBy && clips.has(sh.clipBy) ? sh.clipBy : null);
+      const groupOwner = new Map<string, string | null>();
+      for (const cid of clips) {
+        const members = l.shapes.filter((sh) => groupKey(sh) === cid);
+        const allUnlocked = members.every((sh) => !sh.locked);
+        groupOwner.set(cid, allUnlocked ? (ownerPageOfBox(unionBox(members.map(shapeBox)), pages)?.id ?? null) : null);
+      }
+      const shapeOwner = (sh: VectorShape): string | null => {
+        const g = groupKey(sh);
+        if (g) return groupOwner.get(g) ?? null;
+        return sh.locked ? null : (ownerPageOfBox(shapeBox(sh), pages)?.id ?? null);
+      };
       let out: Layer = l;
       for (const pg of pages) {
         const d = deltas.get(pg.id);
         if (!d || (d.dx === 0 && d.dy === 0)) continue;
-        const shapes = l.shapes.filter((s) => !s.locked && ownerPageOfBox(shapeBox(s), pages)?.id === pg.id);
+        const shapes = l.shapes.filter((s) => shapeOwner(s) === pg.id);
         const strokes = (l.strokes ?? []).filter((st) => ownerPageOfBox(strokeBox(st), pages)?.id === pg.id);
         if (shapes.length || strokes.length) {
           out = moveInside(out, { ...l, shapes, ...(l.strokes ? { strokes } : {}) }, d.dx, d.dy);
@@ -385,5 +411,9 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
 }
 
 export function arrangePagesAction(sessionId: string, docId: string, kind: PageLayoutKind, gap = 24, moveObjects = true): void {
-  mutateDoc(sessionId, docId, (doc) => arrangePages(doc, kind, gap, moveObjects));
+  const cur = getDoc(sessionId, docId);
+  if (!cur) return;
+  const next = arrangePages(cur, kind, gap, moveObjects);
+  if (next === cur) return;
+  mutateDoc(sessionId, docId, () => next);
 }
