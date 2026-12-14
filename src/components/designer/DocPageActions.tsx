@@ -6,7 +6,7 @@ import { MAX_SIDE, resizeCanvas } from '../../engine/design/canvasSize';
 import { copyDocImage } from '../../engine/design/docPages';
 import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import {
-  addPageAction, deletePageAction, duplicatePageAction, fitPageAction,
+  addPageAction, countPageObjects, deletePageAction, duplicatePageAction, fitPageAction,
   renamePageAction, resizePageAction, setPageBackgroundAction,
 } from '../../engine/design/pageOps';
 import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
@@ -15,10 +15,11 @@ import type { View } from '../../engine/design/viewCoordinates';
 import { setUi, toast, useStore } from '../../store/store';
 import { AspectGlyph } from '../composer/MediaControls';
 import { TemplateMenuThumb } from '../gallery/EntryThumb';
+import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
 
-type Sub = 'menu' | 'rename' | 'size';
+type Sub = 'menu' | 'rename' | 'size' | 'tpl-confirm';
 const BTN = 24, GAP = 4;
 
 /**
@@ -34,6 +35,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const [hStr, setHStr] = useState('1080');
   const [unit, setUnit] = useState<PageUnit>('px');
   const [busy, setBusy] = useState(false);
+  const [pendingTpl, setPendingTpl] = useState<{ id: string; name: string; count: number } | null>(null);
 
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
@@ -43,7 +45,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const left = Math.min(Math.max(4, right - (BTN * 2 + GAP)), Math.max(4, size.w - (BTN * 2 + GAP) - 4));
   const top = Math.max(2, topY - BTN - 4);
   if (right < 0 || topY > size.h) return null;
-  const close = () => { pop.close(); setSub('menu'); };
+  const close = () => { pop.close(); setSub('menu'); setPendingTpl(null); };
   const run = (fn: () => void) => { fn(); close(); };
   const back = () => setSub('menu');
 
@@ -81,6 +83,17 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
     } finally {
       setBusy(false);
     }
+  };
+
+  const requestTemplate = (subjectId: string, tplName: string) => {
+    if (busy) return;
+    const count = countPageObjects(doc, active.id);
+    if (count > 0) {
+      setPendingTpl({ id: subjectId, name: tplName, count });
+      setSub('tpl-confirm');
+      return;
+    }
+    void applyTemplate(subjectId);
   };
 
   const templates = pop.open && sub === 'size' ? templatesOf(useStore.getState().library) : [];
@@ -158,10 +171,19 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
                 label={t.name}
                 right={<TemplateMenuThumb item={t} guides={false} />}
                 disabled={busy}
-                onClick={() => void applyTemplate(t.id)}
+                onClick={() => requestTemplate(t.id, t.name)}
               />
             ))}
           </>}
+        </>}
+        {sub === 'tpl-confirm' && pendingTpl && <>
+          <PopoverHeader title="Apply template" onBack={() => { setPendingTpl(null); setSub('size'); }} />
+          <MenuConfirm
+            text={`Replace ${pendingTpl.count} ${pendingTpl.count === 1 ? 'object' : 'objects'} on ${active.name} with “${pendingTpl.name}”? You can undo with Ctrl+Z.`}
+            action="Replace"
+            onCancel={() => { setPendingTpl(null); setSub('size'); }}
+            onConfirm={() => { const id = pendingTpl.id; setPendingTpl(null); void applyTemplate(id); }}
+          />
         </>}
       </Popover>
     </div>

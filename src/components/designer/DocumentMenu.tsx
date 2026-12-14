@@ -18,6 +18,7 @@ import { saveStatus } from '../../store/saveStatus';
 import { AspectGlyph } from '../composer/MediaControls';
 import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
+import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
@@ -25,7 +26,7 @@ import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
 import { DocBackgroundChoice } from './DocBackgroundChoice';
 import { SaveTemplateForm, TemplateItems } from './DocTemplates';
 
-type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | null;
+type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | 'delete' | null;
 
 const SHORT_PREC: Record<ColorPrecision, string> = {
   '8-bit': '8b',
@@ -237,7 +238,8 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
                 <CopyPlus size={15} aria-hidden="true" />
                 <span>Duplicate document</span>
               </button>
-              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status is-danger" disabled={busy} onClick={() => { closeAll(); deleteDoc(sessionId, doc.id); toast('Document moved to Trash.', 'info'); }}>
+              <hr className="pc-menu-sep" />
+              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status is-danger" disabled={busy} onClick={() => openSub('delete')}>
                 <Trash size={15} aria-hidden="true" />
                 <span>Delete document</span>
               </button>
@@ -320,6 +322,18 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
             <input autoFocus aria-label="Document name" value={docName} onChange={(e) => setDocName(e.target.value)} />
             <Button size="sm" variant="primary" type="submit" disabled={!docName.trim()}>Rename</Button>
           </form>
+        </Popover>
+      )}
+
+      {doc && (
+        <Popover open={sub === 'delete'} anchor={triggerBtnRef} onClose={closeAll} width={280} align="start" placement="bottom-start" label="Delete document">
+          <PopoverHeader title="Delete document" onBack={backToMenu} backLabel="Back to Document menu" />
+          <MenuConfirm
+            text={`Move “${doc.name}” to Trash? You can restore it from Trash.`}
+            action="Move to Trash"
+            onCancel={backToMenu}
+            onConfirm={() => { closeAll(); deleteDoc(sessionId, doc.id); toast('Document moved to Trash.', 'info'); }}
+          />
         </Popover>
       )}
 

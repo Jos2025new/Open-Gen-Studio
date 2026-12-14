@@ -58,8 +58,18 @@ function cloneLayerShifted(layer: Layer, dx: number, dy: number): Layer {
   return out;
 }
 
-const safeLayerBox = (l: Layer): Box | null =>
-  layerBox(l) ?? (l.type === 'vector' ? unionBox(l.shapes.map(shapeBox)) : null);
+export function safeLayerBox(l: Layer): Box | null {
+  try {
+    const b = layerBox(l);
+    if (b) return b;
+  } catch { /* headless jsdom without 2D canvas for text measurement */ }
+  if (l.type === 'vector') return unionBox(l.shapes.map(shapeBox));
+  if (l.type === 'text') {
+    const size = l.fontSize || 16;
+    return { x: l.x, y: l.y, w: Math.max(1, l.width || size * Math.max(1, l.text.length * 0.6)), h: Math.max(1, size * 1.2) };
+  }
+  return null;
+}
 
 /**
  * The part of a layer that lies fully inside a page, per OBJECT (Figma's frame children): the shapes and strokes of a
@@ -292,7 +302,7 @@ export function selectPageAction(sessionId: string, docId: string, pageId: strin
 export type PageLayoutKind = 'row' | 'spreads' | 'grid' | 'column';
 
 /** Largest-overlap owner page for a bounding box (tolerates slight bleed past the page edge without grouping). */
-function ownerPageOfBox(b: Box | null, pages: readonly Page[]): Page | null {
+export function ownerPageOfBox(b: Box | null, pages: readonly Page[]): Page | null {
   if (!b) return null;
   let best: Page | null = null;
   let bestArea = 0;
@@ -306,6 +316,63 @@ function ownerPageOfBox(b: Box | null, pages: readonly Page[]): Page | null {
     }
   }
   return best;
+}
+
+/** Assign each vector shape to its owner page, keeping clipping groups (mask + clipped shapes) together via union box. */
+export function vectorShapeOwnerMap(shapes: readonly VectorShape[], pages: readonly Page[]): Map<string, string | null> {
+  const clips = new Set(shapes.filter((sh) => sh.isClip).map((sh) => sh.id));
+  const groupKey = (sh: VectorShape) => (clips.has(sh.id) ? sh.id : sh.clipBy && clips.has(sh.clipBy) ? sh.clipBy : null);
+  const groupOwner = new Map<string, string | null>();
+  for (const cid of clips) {
+    const members = shapes.filter((sh) => groupKey(sh) === cid);
+    groupOwner.set(cid, ownerPageOfBox(unionBox(members.map(shapeBox)), pages)?.id ?? null);
+  }
+  const out = new Map<string, string | null>();
+  for (const sh of shapes) {
+    const g = groupKey(sh);
+    out.set(sh.id, g ? (groupOwner.get(g) ?? null) : (ownerPageOfBox(shapeBox(sh), pages)?.id ?? null));
+  }
+  return out;
+}
+
+/** Count user-visible objects owned by `pageId` (used for template replacement confirmation). */
+export function countPageObjects(doc: DesignDoc, pageId: string): number {
+  const pages = pagesOf(doc);
+  let count = 0;
+  for (const l of doc.layers) {
+    if (l.type === 'fx') continue;
+    if (l.type === 'vector' && !l.pixelMask) {
+      const owners = vectorShapeOwnerMap(l.shapes, pages);
+      for (const sh of l.shapes) if (owners.get(sh.id) === pageId) count++;
+      for (const st of l.strokes ?? []) if (ownerPageOfBox(strokeBox(st), pages)?.id === pageId) count++;
+      continue;
+    }
+    const b = safeLayerBox(l);
+    if (b && ownerPageOfBox(b, pages)?.id === pageId) count++;
+  }
+  return count;
+}
+
+/** Remove all objects owned by `pageId` while leaving other pages' content intact. */
+export function removePageObjects(doc: DesignDoc, pageId: string): DesignDoc {
+  const pages = pagesOf(doc);
+  const nextLayers: Layer[] = [];
+  for (const l of doc.layers) {
+    if (l.type === 'fx') { nextLayers.push(l); continue; }
+    if (l.type === 'vector' && !l.pixelMask) {
+      const owners = vectorShapeOwnerMap(l.shapes, pages);
+      const shapes = l.shapes.filter((sh) => owners.get(sh.id) !== pageId);
+      const strokes = (l.strokes ?? []).filter((st) => ownerPageOfBox(strokeBox(st), pages)?.id !== pageId);
+      if (shapes.length === 0 && strokes.length === 0 && (l.shapes.length > 0 || (l.strokes?.length ?? 0) > 0)) continue;
+      nextLayers.push({ ...l, shapes, ...(l.strokes ? { strokes } : {}) });
+      continue;
+    }
+    const b = safeLayerBox(l);
+    if (b && ownerPageOfBox(b, pages)?.id === pageId) continue;
+    nextLayers.push(l);
+  }
+  const activeLayerId = nextLayers.some((l) => l.id === doc.activeLayerId) ? doc.activeLayerId : (nextLayers.at(-1)?.id ?? null);
+  return { ...doc, layers: nextLayers, activeLayerId };
 }
 
 /** Re-arrange all pages cleanly in one atomic pass (no cross-page stealing), optionally moving each page's content with it. */
@@ -375,27 +442,15 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
   if (!moveObjects) return next;
 
   const layers = next.layers.map((l) => {
-    if (l.locked || l.type === 'fx') return l;
+    if (l.type === 'fx') return l;
     if (l.type === 'vector' && !l.pixelMask) {
-      // Keep each clipping group (mask + clipped shapes) assigned to the same owner page via its union box.
-      const clips = new Set(l.shapes.filter((sh) => sh.isClip).map((sh) => sh.id));
-      const groupKey = (sh: VectorShape) => (clips.has(sh.id) ? sh.id : sh.clipBy && clips.has(sh.clipBy) ? sh.clipBy : null);
-      const groupOwner = new Map<string, string | null>();
-      for (const cid of clips) {
-        const members = l.shapes.filter((sh) => groupKey(sh) === cid);
-        const allUnlocked = members.every((sh) => !sh.locked);
-        groupOwner.set(cid, allUnlocked ? (ownerPageOfBox(unionBox(members.map(shapeBox)), pages)?.id ?? null) : null);
-      }
-      const shapeOwner = (sh: VectorShape): string | null => {
-        const g = groupKey(sh);
-        if (g) return groupOwner.get(g) ?? null;
-        return sh.locked ? null : (ownerPageOfBox(shapeBox(sh), pages)?.id ?? null);
-      };
+      // Moving a page is layout, not editing: locked shapes and clipping groups move with their owner page.
+      const owners = vectorShapeOwnerMap(l.shapes, pages);
       let out: Layer = l;
       for (const pg of pages) {
         const d = deltas.get(pg.id);
         if (!d || (d.dx === 0 && d.dy === 0)) continue;
-        const shapes = l.shapes.filter((s) => shapeOwner(s) === pg.id);
+        const shapes = l.shapes.filter((s) => owners.get(s.id) === pg.id);
         const strokes = (l.strokes ?? []).filter((st) => ownerPageOfBox(strokeBox(st), pages)?.id === pg.id);
         if (shapes.length || strokes.length) {
           out = moveInside(out, { ...l, shapes, ...(l.strokes ? { strokes } : {}) }, d.dx, d.dy);
