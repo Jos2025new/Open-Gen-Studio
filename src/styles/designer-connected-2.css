@@ -258,4 +258,5 @@
 /* Slim single-row pages strip at top-left of stage: scrolls smoothly when 5+ pages exist. */
 .stage-pages-bar { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 8; display: flex; max-width: calc(100% - 1rem); overflow: hidden; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); border-radius: 0.5rem; backdrop-filter: blur(8px); }
 .stage-pages-bar.is-with-rulers { top: 1.5rem; left: 1.5rem; max-width: calc(100% - 2rem); }
-.stage-pages-bar .pages-strip { min-width: 0; width: 100%; scrollbar-width: thin; }
+.stage-pages-bar .pages-strip { min-width: 0; width: 100%; scrollbar-width: none; }
+.stage-pages-bar .pages-strip::-webkit-scrollbar { display: none; }

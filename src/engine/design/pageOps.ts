@@ -328,7 +328,8 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
     }
   } else if (kind === 'grid') {
     const cols = Math.max(2, Math.ceil(Math.sqrt(pages.length)));
-    const rowGap = Math.max(g, 32);
+    const colGap = Math.max(g, 32);
+    const rowGap = Math.max(g, 64);
     let y = 0;
     for (let i = 0; i < pages.length; i += cols) {
       const slice = pages.slice(i, i + cols);
@@ -336,14 +337,14 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
       let rowH = 0;
       for (const pg of slice) {
         targets.set(pg.id, { x, y });
-        x += pg.width + rowGap;
+        x += pg.width + colGap;
         rowH = Math.max(rowH, pg.height);
       }
       y += rowH + rowGap;
     }
   } else {
     const cover = pages[0];
-    const rowGap = Math.max(g * 2, 48);
+    const rowGap = Math.max(g * 2, 72);
     targets.set(cover.id, { x: cover.width, y: 0 });
     let y = cover.height + rowGap;
     for (let i = 1; i < pages.length; i += 2) {

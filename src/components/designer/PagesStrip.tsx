@@ -205,7 +205,7 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
               Move content with pages
             </label>
             {([['row', 'Side by side'], ['spreads', 'Magazine spreads'], ['grid', 'Grid'], ['column', 'Vertical stack']] as Array<[PageLayoutKind, string]>).map(([kind, label]) => (
-              <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind, 24, moveContent); arrangePop.close(); }} />
+              <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind, kind === 'row' ? 24 : 64, moveContent); arrangePop.close(); }} />
             ))}
           </div>
         </Popover>
