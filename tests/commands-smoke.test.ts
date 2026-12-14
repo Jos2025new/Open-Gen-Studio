@@ -56,6 +56,7 @@ function value(schema: Schema, ids: Fixture, key = '', root = schema): unknown {
     if (key === 'target') return ids.target;
     if (key === 'edge') return ids.edge;
     if (key === 'session') return ids.session;
+    if (key === 'color') return '#112233';
     return 'x'.repeat(Math.max(0, schema.minLength ?? 0));
   }
   if (schema.type === 'integer' || schema.type === 'number') return schema.minimum ?? (schema.exclusiveMinimum !== undefined ? schema.exclusiveMinimum + 1 : 0);

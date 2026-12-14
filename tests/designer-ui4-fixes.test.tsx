@@ -292,7 +292,7 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     // 2a. arrangePages('spreads') moves Page 1 cover to x = cover.width and carries bleeding shape + BOTH clip-group shapes together
     const p1Before = pagesOf(getDoc(sid, docId)!)[0];
     const p1YBefore = p1Before.y;
-    arrangePagesAction(sid, docId, 'spreads', 24, true);
+    arrangePagesAction(sid, docId, 'spreads', undefined, true);
     const pagesSpreads = pagesOf(getDoc(sid, docId)!);
     const coverDx = pagesSpreads[0].x - p1Before.x;
     expect(coverDx).toBe(p1Before.width);
@@ -304,7 +304,7 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
 
     // Repeating same arrange is a no-op (no duplicate undo step)
     const revBeforeNoop = getDoc(sid, docId)!.updatedAt;
-    arrangePagesAction(sid, docId, 'spreads', 24, true);
+    arrangePagesAction(sid, docId, 'spreads', undefined, true);
     expect(getDoc(sid, docId)!.updatedAt).toBe(revBeforeNoop);
 
     // 1-step undo restores Page 1 and all its shapes
@@ -315,7 +315,7 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     expect((restoredLayer.shapes[0] as { x: number }).x).toBe(-40);
 
     // 2b. arrangePages('grid', 24, false) moves page frames with >= 64px rowGap WITHOUT moving shapes
-    arrangePagesAction(sid, docId, 'grid', 24, false);
+    arrangePagesAction(sid, docId, 'grid', undefined, false);
     const pagesGrid = pagesOf(getDoc(sid, docId)!);
     expect(pagesGrid[2].y).toBeGreaterThanOrEqual(pagesGrid[0].height + 64);
     const unmovedLayer = getDoc(sid, docId)!.layers.find((l) => l.id === bleedLayer.id) as typeof bleedLayer;

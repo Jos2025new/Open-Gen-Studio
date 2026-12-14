@@ -65,7 +65,7 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
     redraw((n) => n + 1);
   };
 
-  const note = !model || model.shapes.length < 2 ? 'Shape Builder: draw two or more shapes on this page, then hover and click or drag across regions to merge or delete.'
+  const note = !model || model.shapes.length < 2 ? 'Shape Builder: draw or pick two or more shapes on this page, then hover and click or drag across regions to merge or delete.'
     : model.faces === null ? 'These shapes are too complex for the Shape Builder. Pick fewer or simpler shapes.' : null;
   const hint = 'Hover to preview a region · click or drag across regions to merge · Alt or Delete mode removes';
   const g = gesture.current, touched = g?.touched ?? [];
