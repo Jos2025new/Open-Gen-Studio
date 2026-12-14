@@ -27,9 +27,10 @@ async function sha256(value: unknown): Promise<string> {
 // and task/designer-menus-b (shape/knife/palette/template/guide/grid commands).
 // and task/dm-agente (designer.object.pick/group/ungroup/restack, designer.guide.move).
 // and task/dm-r3c (26 parity commands: page.export, shape live/divide/invert, palette import/recolor, grids, global colors, placeholders, fade mask).
+// and task/dm-ui4 (designer.page.arrange, designer.page.apply_template).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: '2424ec0fa6619421d5dcf7ddeabb5723b5c5b9bb93e436cf64ace2785a57d01f',
+  commands: '330a0a92a5d2da203e3d6239ab932eb57a643301db05194d0ef9055c09c0af43',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };

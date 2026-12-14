@@ -56,4 +56,17 @@ export default [
     ],
     tests: ['tests/designer-layout-grids.test.ts', 'tests/designer-lote8-global-colors.test.ts', 'tests/designer-parity-r3c.test.ts'],
   },
+  {
+    id: 'page-arrange-and-template-commands',
+    what: 'Ordenar pages (arrangePagesAction) y aplicar una plantilla de la Library a una page (applyTemplateToPage) comparten motor entre la UI (PagesStrip / DocPageActions) y los comandos del agente (designer.page.arrange, designer.page.apply_template).',
+    sides: [
+      ['src/engine/design/pageOps.ts', 'export function arrangePagesAction'],
+      ['src/engine/libraryTemplate.ts', 'export async function applyTemplateToPage'],
+      ['src/engine/design/designerPages.commands.ts', "id: 'designer.page.arrange'"],
+      ['src/engine/design/designerPages.commands.ts', "id: 'designer.page.apply_template'"],
+      ['src/components/designer/PagesStrip.tsx', 'arrangePagesAction('],
+      ['src/components/designer/DocPageActions.tsx', 'applyTemplateToPage('],
+    ],
+    tests: ['tests/designer-ui4-fixes.test.tsx', 'tests/designer-parity-r3c.test.ts'],
+  },
 ];
