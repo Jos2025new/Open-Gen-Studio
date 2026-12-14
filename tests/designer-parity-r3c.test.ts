@@ -13,7 +13,8 @@ import { addPage } from '../src/engine/design/pageOps';
 import { exportSinglePage } from '../src/engine/design/pagesExport';
 import { applyClipMask } from '../src/engine/design/clipMask';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
-import { setUi } from '../src/store/store';
+import { setUi, useStore } from '../src/store/store';
+import * as libraryVersions from '../src/engine/libraryVersions';
 import type { VectorLayer, VectorShape } from '../src/engine/types';
 
 vi.mock('../src/lib/externalCliTab', () => ({ getActiveExternalCliBinding: () => 'bind-1' }));
@@ -254,5 +255,21 @@ describe('placeholder and fade mask commands', () => {
     expect((await call('designer.fade_mask.clear', { layer: layerId })).ok).toBe(true);
     expect(doc().layers[0].fadeMask).toBeUndefined();
     expect((await call('designer.fade_mask.clear', { layer: layerId })).ok).toBe(false);
+  });
+
+  it('designer.page.arrange and designer.page.apply_template run through agent commands with availability checks', async () => {
+    expect(availability(command('designer.page.arrange')!, { on: on(), caller: 'agent' }, { kind: 'grid' })).toMatch(/two pages/i);
+    const p2 = (await call('designer.page.add', { name: 'Page 2' })).results[0] as { id: string };
+    expect((await call('designer.page.arrange', { kind: 'column', gap: 40, moveObjects: true })).ok).toBe(true);
+    expect(doc().pages![0].y).toBe(doc().height + 40);
+
+    expect(availability(command('designer.page.apply_template')!, { on: on(), caller: 'agent' }, { pageId: p2.id, subjectId: 'missing' })).toMatch(/No template/);
+    const tplDoc = { ...createDoc('Tpl', 300, 250, '#fff7ed'), layers: [{ ...newVectorLayer('TplBox'), shapes: [rect('t1', 10, 10, 50, 50, '#f97316')] }] };
+    useStore.setState({ library: [{ id: 'sub-tpl', name: 'Card', kind: 'moodboard', template: true, versionId: 'v-1' } as never] });
+    vi.spyOn(libraryVersions, 'readKitVersion').mockResolvedValue({ doc: tplDoc } as never);
+    vi.spyOn(libraryVersions, 'copyDocPixels').mockResolvedValue({ map: new Map() } as never);
+    expect((await call('designer.page.apply_template', { pageId: p2.id, subjectId: 'sub-tpl' })).ok).toBe(true);
+    expect(doc().layers.some((l) => l.name === 'TplBox')).toBe(true);
+    vi.restoreAllMocks();
   });
 });

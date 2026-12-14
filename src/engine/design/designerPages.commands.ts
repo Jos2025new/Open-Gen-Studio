@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { docCommand, docOf, hasTarget } from './commandKit';
 import { activePageOf, findPage, pagesOf } from './pages';
 import {
-  addPageAction, deletePageAction, duplicatePageAction, fitPageAction,
+  addPageAction, arrangePagesAction, deletePageAction, duplicatePageAction, fitPageAction,
   movePageAction, renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction,
 } from './pageOps';
+import { applyTemplateToPage, templatesOf } from '../libraryTemplate';
+import { useStore } from '../../store/store';
 
 /*
  * Infinite-canvas pages (Inkscape pages / Illustrator artboards) as commands (ADR 0030 parity).
@@ -189,6 +191,51 @@ export const commands = [
       if (!pagesOf(doc).some((p) => p.id === args.pageId)) throw new Error(`No page with id "${args.pageId}".`);
       selectPageAction(on.session, on.doc, args.pageId);
       return findPage(docOf(on), args.pageId);
+    },
+  }),
+  docCommand({
+    id: 'designer.page.arrange',
+    title: 'Arrange all pages',
+    description: 'Re-arranges all pages on the infinite canvas into a row, magazine spreads, grid, or vertical column, optionally moving each page\'s objects with it. One undo step.',
+    args: z.object({
+      kind: z.enum(['row', 'spreads', 'grid', 'column']),
+      gap: z.number().finite().min(0).max(2000).optional(),
+      moveObjects: z.boolean().optional(),
+    }).strict(),
+    effect: 'write',
+    available: (ctx) => {
+      const t = hasTarget(ctx);
+      if (t !== true) return t;
+      return pagesOf(docOf(ctx.on)).length > 1 ? true : 'Need at least two pages to arrange.';
+    },
+    run: (on, args) => {
+      const gap = args.gap ?? (args.kind === 'row' ? 24 : 64);
+      arrangePagesAction(on.session, on.doc, args.kind, gap, args.moveObjects ?? true);
+      const doc = docOf(on);
+      return { pages: pagesOf(doc), activePageId: activePageOf(doc).id };
+    },
+  }),
+  docCommand({
+    id: 'designer.page.apply_template',
+    title: 'Apply Library template to page',
+    description: 'Applies a saved Library template onto an existing page (resizes page, sets background, and places fresh-id template layers at the page origin). One undo step.',
+    args: z.object({
+      pageId: pageIdArg.optional(),
+      subjectId: z.string().min(1).max(120),
+    }).strict(),
+    effect: 'write',
+    available: (ctx, args) => {
+      const ok = pageAvailable(ctx, args);
+      if (ok !== true) return ok;
+      if (args?.subjectId && !templatesOf(useStore.getState().library).some((s) => s.id === args.subjectId)) {
+        return `No template with id "${args.subjectId}" in Library.`;
+      }
+      return true;
+    },
+    run: async (on, args) => {
+      const id = args.pageId ?? activePageOf(docOf(on)).id;
+      await applyTemplateToPage(on.session, on.doc, id, args.subjectId);
+      return findPage(docOf(on), id);
     },
   }),
 ];
