@@ -1,10 +1,11 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Trash,
+  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { deleteDoc, newBlankDoc, renameDoc } from '../../engine/design/actions';
-import { duplicateDoc } from '../../engine/design/docPages';
+import { copyDocImage, duplicateDoc, newArtboardLike } from '../../engine/design/docPages';
+import { requestInspectorFocus } from './inspectorBus';
 import { activePageOf } from '../../engine/design/pages';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { MAX_SIDE } from '../../engine/design/canvasSize';
@@ -148,6 +149,20 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
               <button
                 type="button"
                 role="menuitem"
+                className="pc-menu-item topbar-menu-status"
+                disabled={busy}
+                onClick={() => {
+                  closeAll();
+                  newArtboardLike(sessionId, doc.id);
+                }}
+              >
+                <Plus size={15} aria-hidden="true" />
+                <span>New document like this</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
                 className="pc-menu-item topbar-menu-status designer-doc-import"
                 disabled={busy}
                 onClick={() => {
@@ -229,10 +244,39 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
 
+              <button
+                type="button"
+                role="menuitem"
+                className="pc-menu-item topbar-menu-status"
+                onClick={() => {
+                  closeAll();
+                  requestInspectorFocus('transform', { mode: 'focus' });
+                }}
+              >
+                <Settings size={15} aria-hidden="true" />
+                <span>Properties</span>
+              </button>
+
               <hr className="pc-menu-sep" />
               <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => { setDocName(doc.name); openSub('rename'); }}>
                 <Pencil size={15} aria-hidden="true" />
                 <span>Rename document…</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="pc-menu-item topbar-menu-status"
+                disabled={busy}
+                onClick={() => {
+                  closeAll();
+                  void copyDocImage(sessionId, doc.id).then(
+                    () => toast('Document image copied.', 'success'),
+                    (e) => toast((e as Error).message || 'Could not copy image.', 'error'),
+                  );
+                }}
+              >
+                <Copy size={15} aria-hidden="true" />
+                <span>Copy document</span>
               </button>
               <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" disabled={busy} onClick={() => { closeAll(); void duplicateDoc(sessionId, doc.id).then(() => toast('Document duplicated.', 'success'), (e) => toast((e as Error).message, 'error')); }}>
                 <CopyPlus size={15} aria-hidden="true" />

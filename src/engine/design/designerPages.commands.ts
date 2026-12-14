@@ -6,7 +6,7 @@ import {
   movePageAction, renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction,
 } from './pageOps';
 import { applyTemplateToPage, templatesOf } from '../libraryTemplate';
-import { useStore } from '../../store/store';
+import { setUi, useStore } from '../../store/store';
 
 /*
  * Infinite-canvas pages (Inkscape pages / Illustrator artboards) as commands (ADR 0030 parity).
@@ -236,6 +236,21 @@ export const commands = [
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       await applyTemplateToPage(on.session, on.doc, id, args.subjectId);
       return findPage(docOf(on), id);
+    },
+  }),
+  docCommand({
+    id: 'designer.workspace.set_background',
+    title: 'Set workspace background',
+    description: 'Sets the Designer workspace background color behind the pages (#RGB or #RRGGBB hex) or null to restore the default dark surface.',
+    args: z.object({
+      color: z.string().trim().regex(/^#(?:[\da-f]{3}|[\da-f]{6})$/i, 'Use a #RGB or #RRGGBB hex color, or null for default.').nullable(),
+    }).strict(),
+    effect: 'write',
+    undo: false,
+    // check-commands: reads-active changes the workspace background UI preference (ui.stageBg); the document is the explicit target.
+    run: (_on, args) => {
+      setUi({ stageBg: args.color });
+      return { stageBg: useStore.getState().ui.stageBg ?? null };
     },
   }),
 ];
