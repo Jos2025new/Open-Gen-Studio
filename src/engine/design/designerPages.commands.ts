@@ -209,8 +209,7 @@ export const commands = [
       return pagesOf(docOf(ctx.on)).length > 1 ? true : 'Need at least two pages to arrange.';
     },
     run: (on, args) => {
-      const gap = args.gap ?? (args.kind === 'row' ? 24 : 64);
-      arrangePagesAction(on.session, on.doc, args.kind, gap, args.moveObjects ?? true);
+      arrangePagesAction(on.session, on.doc, args.kind, args.gap, args.moveObjects ?? true);
       const doc = docOf(on);
       return { pages: pagesOf(doc), activePageId: activePageOf(doc).id };
     },

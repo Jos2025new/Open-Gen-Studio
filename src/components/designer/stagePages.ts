@@ -59,25 +59,20 @@ export function clipToPagesPath(ctx: CanvasRenderingContext2D, doc: DesignDoc): 
   ctx.clip();
 }
 
-function drawPageShadow(ctx: CanvasRenderingContext2D, pg: Page, zoom: number): void {
-  // 2-step subtle drop shadow (ambient + contact), scaled inversely with zoom so it looks crisp at any zoom.
-  const z = Math.max(0.15, zoom);
+function drawPageShadow(ctx: CanvasRenderingContext2D, pg: Page, dpr: number): void {
+  // Subtle tight drop shadow in device pixels (Canvas2D shadowBlur is already screen-space, never divide by zoom).
+  // For transparent pages, use the dark checker base so no white fringe bleeds past the page edge.
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
-  ctx.shadowBlur = 18 / z;
+  ctx.shadowBlur = 10 * dpr;
   ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 6 / z;
-  ctx.fillStyle = pg.background ?? '#ffffff';
-  ctx.fillRect(pg.x, pg.y, pg.width, pg.height);
-
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.10)';
-  ctx.shadowBlur = 3 / z;
-  ctx.shadowOffsetY = 1 / z;
+  ctx.shadowOffsetY = 3 * dpr;
+  ctx.fillStyle = pg.background ?? '#26262b';
   ctx.fillRect(pg.x, pg.y, pg.width, pg.height);
   ctx.restore();
 }
 
-/** Paint every page's paper (with 2-step shadow, fill or checkerboard). Expects ctx in world space. */
+/** Paint every page's paper (with subtle contact shadow, fill or checkerboard). Expects ctx in world space. */
 export function drawPagePapers(
   ctx: CanvasRenderingContext2D,
   doc: DesignDoc,
@@ -91,7 +86,7 @@ export function drawPagePapers(
   const vp = opts.viewport;
   for (const pg of pages) {
     if (vp && (pg.x + pg.width < vp.x || pg.x > vp.x + vp.w || pg.y + pg.height < vp.y || pg.y > vp.y + vp.h)) continue;
-    drawPageShadow(ctx, pg, view.zoom);
+    drawPageShadow(ctx, pg, dpr);
     if (pg.background) {
       ctx.fillStyle = pg.background;
       ctx.fillRect(pg.x, pg.y, pg.width, pg.height);

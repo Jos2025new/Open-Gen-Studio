@@ -376,18 +376,20 @@ export function removePageObjects(doc: DesignDoc, pageId: string): DesignDoc {
 }
 
 /** Re-arrange all pages cleanly in one atomic pass (no cross-page stealing), optionally moving each page's content with it. */
-function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObjects = true): DesignDoc {
+function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number, moveObjects = true): DesignDoc {
   const pages = pagesOf(doc);
   if (pages.length <= 1) return doc;
-  const g = Math.max(0, Math.round(gap));
+  const customGap = gap !== undefined ? Math.max(0, Math.round(gap)) : null;
   const targets = new Map<string, { x: number; y: number }>();
   if (kind === 'row') {
+    const g = customGap ?? 24;
     let x = 0;
     for (const pg of pages) {
       targets.set(pg.id, { x, y: 0 });
       x += pg.width + g;
     }
   } else if (kind === 'column') {
+    const g = customGap ?? 64;
     let y = 0;
     for (const pg of pages) {
       targets.set(pg.id, { x: 0, y });
@@ -395,8 +397,8 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
     }
   } else if (kind === 'grid') {
     const cols = Math.max(2, Math.ceil(Math.sqrt(pages.length)));
-    const colGap = Math.max(g, 32);
-    const rowGap = Math.max(g, 64);
+    const colGap = customGap ?? 32;
+    const rowGap = customGap ?? 64;
     let y = 0;
     for (let i = 0; i < pages.length; i += cols) {
       const slice = pages.slice(i, i + cols);
@@ -411,7 +413,7 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
     }
   } else {
     const cover = pages[0];
-    const rowGap = Math.max(g * 2, 72);
+    const rowGap = customGap ?? 72;
     targets.set(cover.id, { x: cover.width, y: 0 });
     let y = cover.height + rowGap;
     for (let i = 1; i < pages.length; i += 2) {
@@ -466,7 +468,7 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24, moveObject
   return touch({ ...next, layers });
 }
 
-export function arrangePagesAction(sessionId: string, docId: string, kind: PageLayoutKind, gap = 24, moveObjects = true): void {
+export function arrangePagesAction(sessionId: string, docId: string, kind: PageLayoutKind, gap?: number, moveObjects = true): void {
   const cur = getDoc(sessionId, docId);
   if (!cur) return;
   const next = arrangePages(cur, kind, gap, moveObjects);

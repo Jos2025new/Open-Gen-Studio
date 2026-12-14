@@ -128,8 +128,8 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) return;
-      e.stopPropagation();
       if (el.scrollWidth <= el.clientWidth) return;
+      e.stopPropagation();
       e.preventDefault();
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       el.scrollLeft += delta;
