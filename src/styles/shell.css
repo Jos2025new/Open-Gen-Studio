@@ -8,7 +8,10 @@
 .brand-name, .wide-only { display: none; }
 .side-collapse { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 6px; color: var(--text-2); opacity: 0; transition: opacity .12s; }
 .brand:hover .side-collapse, .side-collapse:focus-visible { opacity: 1; }
-.sidebar.is-folded .brand:hover .brand-mark { opacity: 0; }
+.sidebar:not(.is-wide) .brand:hover .brand-mark,
+.sidebar:not(.is-wide) .brand:has(.side-collapse:focus-visible) .brand-mark,
+.sidebar.is-folded .brand:hover .brand-mark,
+.sidebar.is-folded .brand:has(.side-collapse:focus-visible) .brand-mark { opacity: 0; }
 .side-collapse:hover { color: var(--text); background: var(--surface-3); }
 .brand-mark { transition: opacity .12s; }
 :root.sidebar-wide { --sidebar-w: 13rem; }

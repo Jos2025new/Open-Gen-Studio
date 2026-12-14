@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CopyPlus, Ellipsis, Eye, EyeOff, Frame, Maximize, Pencil, Plus, Trash } from '../ui/icons';
 import type { DesignDoc, Page } from '../../engine/types';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
@@ -53,12 +53,18 @@ function PageItemMenu({ sessionId, doc, page, canDelete, onClose }: { sessionId:
 
 function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRowProps) {
   const pop = usePopover();
+  const chipRef = useRef<HTMLDivElement>(null);
   const aspect = Math.max(0.4, Math.min(2.2, page.width / Math.max(1, page.height)));
   const thumbH = 16;
   const thumbW = Math.max(10, Math.round(thumbH * aspect));
 
+  useEffect(() => {
+    if (active) chipRef.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+  }, [active]);
+
   return (
     <div
+      ref={chipRef}
       role="option"
       aria-selected={active}
       tabIndex={0}
@@ -70,10 +76,10 @@ function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRow
         else if ((e.key === 'Delete' || e.key === 'Backspace') && canDelete) { e.preventDefault(); deletePageAction(sessionId, doc.id, page.id); }
       }}
       style={{
-        display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.4rem',
+        display: 'inline-flex', alignItems: 'center', flexShrink: 0, gap: '0.35rem', padding: '0.2rem 0.4rem',
         borderRadius: '0.375rem', cursor: 'pointer', fontSize: '0.75rem',
-        background: active ? 'var(--accent-soft, rgba(96,165,250,0.16))' : 'var(--surface-2, rgba(255,255,255,0.04))',
-        border: `1px solid ${active ? 'var(--accent-ui, #60a5fa)' : 'var(--border, rgba(255,255,255,0.1))'}`,
+        background: active ? 'var(--surface-3, rgba(255,255,255,0.1))' : 'var(--surface-2, rgba(255,255,255,0.03))',
+        border: `1px solid ${active ? 'var(--border-strong, rgba(255,255,255,0.28))' : 'var(--border, rgba(255,255,255,0.08))'}`,
       }}
     >
       <span
@@ -124,6 +130,13 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
       className="pages-strip"
       role="listbox"
       aria-label="Pages"
+      onWheel={(e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.scrollLeft += e.deltaY;
+        }
+      }}
       style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.35rem', overflowX: 'auto' }}
     >
       {pages.map((pg) => (

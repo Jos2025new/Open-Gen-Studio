@@ -3,7 +3,7 @@ import type { Box } from '../../engine/design/doc';
 import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
 import { layerBox } from '../../engine/design/render';
 import { checkerTile } from './stageSprites';
-import { accentA, tok } from './stageTheme';
+import { tok } from './stageTheme';
 
 export interface StagePagesOpts {
   hidePages?: boolean;
@@ -123,9 +123,10 @@ export function drawPageChrome(
   const pages = pagesOf(doc);
   if (pages.length <= 1) return;
   const activeId = activePageOf(doc).id;
-  const borderColor = tok('--border', 'rgba(128,128,128,0.35)');
+  const borderColor = tok('--border', 'rgba(128,128,128,0.28)');
+  const activeBorder = tok('--border-strong', 'rgba(255,255,255,0.28)');
   const textColor = tok('--text-muted', '#888');
-  const activeColor = accentA(0.85);
+  const activeText = tok('--text', '#e5e5e7');
 
   ctx.save();
   ctx.setTransform(opts.dpr, 0, 0, opts.dpr, opts.off, opts.off);
@@ -137,10 +138,10 @@ export function drawPageChrome(
     const w = pg.width * view.zoom;
     const h = pg.height * view.zoom;
     const isActive = pg.id === activeId;
-    ctx.strokeStyle = isActive ? activeColor : borderColor;
-    ctx.lineWidth = isActive ? 1.5 : 1;
+    ctx.strokeStyle = isActive ? activeBorder : borderColor;
+    ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    ctx.fillStyle = isActive ? activeColor : textColor;
+    ctx.fillStyle = isActive ? activeText : textColor;
     ctx.fillText(pg.name, x, y - 4);
   }
   ctx.restore();

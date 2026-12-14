@@ -248,11 +248,13 @@
   padding: 0 0.25rem;
 }
 
-/* Page icons above the top-right corner of the page (Figma's frame label area): follow pan and zoom. */
-.doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 0.25rem; }
-.doc-page-actions .icon-btn { width: 1.5rem; height: 1.5rem; background: var(--surface); border: 1px solid var(--border); }
+/* Page icons above the top-right corner of the active page: discreet at rest, crisp on hover. */
+.doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 0.1875rem; }
+.doc-page-actions .icon-btn { width: 1.5rem; height: 1.5rem; background: transparent; border: 1px solid transparent; color: var(--text-3, var(--text-2)); opacity: 0.65; transition: opacity 0.12s, background 0.12s, border-color 0.12s, color 0.12s; }
+.doc-page-actions .icon-btn:hover,
+.doc-page-actions .icon-btn:focus-visible,
+.doc-page-actions .icon-btn[aria-expanded="true"] { opacity: 1; color: var(--text); background: var(--surface); border-color: var(--border); }
 
-/* Slim single-row pages strip at top-left of stage (never wraps into bulky multi-row boxes). */
-.stage-pages-bar { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 8; max-width: calc(100% - 1rem); background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); border-radius: 0.5rem; backdrop-filter: blur(8px); }
-.stage-pages-bar .pages-strip { scrollbar-width: none; }
-.stage-pages-bar .pages-strip::-webkit-scrollbar { display: none; }
+/* Slim single-row pages strip at top-left of stage: scrolls smoothly when 5+ pages exist. */
+.stage-pages-bar { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 8; display: flex; max-width: calc(100% - 1rem); overflow: hidden; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); border-radius: 0.5rem; backdrop-filter: blur(8px); }
+.stage-pages-bar .pages-strip { min-width: 0; width: 100%; scrollbar-width: thin; }
