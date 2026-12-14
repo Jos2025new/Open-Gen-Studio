@@ -37,6 +37,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const library = useStore((s) => s.library);
   const templates = templatesOf(library);
   const [sub, setSub] = useState<Sub>('menu');
+  const [moveContent, setMoveContent] = useState(true);
   const [name, setName] = useState('');
   const [wStr, setWStr] = useState('1080');
   const [hStr, setHStr] = useState('1080');
@@ -126,8 +127,12 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
         {sub === 'arrange' && <>
           <PopoverHeader title="Arrange all pages" onBack={back} />
           <div className="menu" role="menu">
+            <label className="check-row" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', borderBottom: '1px solid var(--border)' }}>
+              <input type="checkbox" checked={moveContent} onChange={(e) => setMoveContent(e.target.checked)} />
+              Move content with pages
+            </label>
             {ARRANGE_MODES.map((m) => (
-              <MenuItem key={m.kind} icon={LayoutGrid} label={m.label} detail={m.detail} onClick={() => run(() => arrangePagesAction(sessionId, doc.id, m.kind))} />
+              <MenuItem key={m.kind} icon={LayoutGrid} label={m.label} detail={m.detail} onClick={() => run(() => arrangePagesAction(sessionId, doc.id, m.kind, 24, moveContent))} />
             ))}
           </div>
         </>}

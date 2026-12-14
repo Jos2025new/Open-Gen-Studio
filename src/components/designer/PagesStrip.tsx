@@ -116,6 +116,7 @@ function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRow
 export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId: string; doc: DesignDoc; onFocusPage?: (pg: Page) => void; onClose?: () => void }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const arrangePop = usePopover();
+  const [moveContent, setMoveContent] = useState(true);
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
   const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
@@ -196,10 +197,14 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
         >
           <LayoutGrid size={14} aria-hidden="true" />
         </button>
-        <Popover open={arrangePop.open} anchor={arrangePop.ref} onClose={arrangePop.close} width={210} align="end" placement="bottom-start" label="Arrange pages">
+        <Popover open={arrangePop.open} anchor={arrangePop.ref} onClose={arrangePop.close} width={220} align="end" placement="bottom-start" label="Arrange pages">
           <div className="menu" role="menu">
+            <label className="check-row" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', borderBottom: '1px solid var(--border)' }}>
+              <input type="checkbox" checked={moveContent} onChange={(e) => setMoveContent(e.target.checked)} />
+              Move content with pages
+            </label>
             {([['row', 'Side by side'], ['spreads', 'Magazine spreads'], ['grid', 'Grid'], ['column', 'Vertical stack']] as Array<[PageLayoutKind, string]>).map(([kind, label]) => (
-              <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind); arrangePop.close(); }} />
+              <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind, 24, moveContent); arrangePop.close(); }} />
             ))}
           </div>
         </Popover>
