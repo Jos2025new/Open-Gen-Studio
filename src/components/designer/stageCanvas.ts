@@ -185,9 +185,12 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     if (editMarquee) drawEditMarquee(ctx, editMarquee, view);
     const sx = (x: number) => view.x + x * view.zoom;
     const sy = (y: number) => view.y + y * view.zoom;
-    ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
-    ctx.lineWidth = 1;
-    ctx.strokeRect(Math.round(sx(0)) + 0.5, Math.round(sy(0)) + 0.5, Math.round(doc.width * view.zoom), Math.round(doc.height * view.zoom));
+    if (!hasMultiplePages(doc)) {
+      const ap = activePageOf(doc);
+      ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(sx(ap.x)) + 0.5, Math.round(sy(ap.y)) + 0.5, Math.round(ap.width * view.zoom), Math.round(ap.height * view.zoom));
+    }
     if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom, size);
     // Ruler guides across the whole view (the one being dragged replaces its saved position).
     if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
