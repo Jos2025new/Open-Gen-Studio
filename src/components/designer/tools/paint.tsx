@@ -30,8 +30,8 @@ function beginPaint(erase: boolean, { state, current, act, p, e }: PointerPress)
   if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY })) return;
   if (!prepareStagePaint(current, erase)) return;
   record(current);
-  // Brush never touches protected images: it paints on its own layer.
-  const target = erase ? act : ensurePaintLayer(sessionId, doc.id);
+  // Brush never touches protected images: it paints on its own layer covering the clicked page.
+  const target = erase ? act : ensurePaintLayer(sessionId, doc.id, p);
   if (!target || target.type !== 'raster') return;
   if (!getRasterSurface(target.id) || (!target.paintFlattened && target.paintBaseId && !getRasterSurface(target.paintBaseId))) {
     toast(pixelsNotReady([target.id, target.paintBaseId]), 'error');

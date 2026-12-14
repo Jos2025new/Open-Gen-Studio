@@ -14,7 +14,7 @@ import { isProtectedImage, placementError } from './rules';
 import { rebasePaintPixels } from './paintBounds';
 import { importedAssetColorPatch } from '../color/profiles';
 import { addDoc, getDoc, mutateDoc, sessionDocs } from './docActions';
-import { activePageOf, pageForBox } from './pages';
+import { activePageOf, pageAtPoint, pageForBox } from './pages';
 import { readableTextColor } from './exportContrast';
 import { unionBox, type Box } from './doc';
 
@@ -190,19 +190,30 @@ export function noticeSkippedLayer(sessionId: string, docId: string, skipped: La
   });
 }
 
-export function ensurePaintLayer(sessionId: string, docId: string): RasterLayer | null {
+export function ensurePaintLayer(sessionId: string, docId: string, at?: { x: number; y: number }): RasterLayer | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return null;
   const act = D.activeLayer(doc);
   const paintable = (l: Layer | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
-  if (paintable(act ?? undefined)) return act as RasterLayer;
+  const covers = (l: RasterLayer): boolean => !at || (
+    at.x >= l.x && at.x <= l.x + l.width
+    && at.y >= l.y && at.y <= l.y + l.height
+  );
+  if (paintable(act ?? undefined) && covers(act as RasterLayer)) return act as RasterLayer;
   const above = act ? doc.layers[doc.layers.indexOf(act) + 1] : undefined;
-  if (paintable(above) && !above.sourceAssetId) {
+  if (paintable(above) && !above.sourceAssetId && covers(above)) {
     setActiveLayer(sessionId, docId, above.id);
     noticeSkippedLayer(sessionId, docId, act);
     return above;
   }
-  const ap = activePageOf(doc);
+  if (at) {
+    const existing = [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l));
+    if (existing) {
+      setActiveLayer(sessionId, docId, existing.id);
+      return existing;
+    }
+  }
+  const ap = (at ? pageAtPoint(doc, at.x, at.y) : null) ?? activePageOf(doc);
   const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1;
   const layer = D.newRasterLayer(`Paint ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
   setBuffer(layer.id, createCanvas(ap.width, ap.height));
