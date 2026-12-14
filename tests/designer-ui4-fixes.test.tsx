@@ -7,8 +7,10 @@ import { addDoc, getDoc, mutateDoc, undoDoc } from '../src/engine/design/docActi
 import { addEmptyLayer, ensurePaintLayer } from '../src/engine/design/actions';
 import { resizeCanvas } from '../src/engine/design/canvasSize';
 import { copyDocImage } from '../src/engine/design/docPages';
-import { addPageAction, arrangePagesAction } from '../src/engine/design/pageOps';
-import { pagesOf } from '../src/engine/design/pages';
+import { addPageAction, arrangePagesAction, selectPageAction } from '../src/engine/design/pageOps';
+import { activePageOf, pageAtPoint, pagesOf } from '../src/engine/design/pages';
+import * as libraryVersions from '../src/engine/libraryVersions';
+import { applyTemplateToPage } from '../src/engine/libraryTemplate';
 import { builderSet } from '../src/engine/design/shapeBuilderSet';
 import { sanitizeUi } from '../src/store/persistUi';
 import * as pagesExport from '../src/engine/design/pagesExport';
@@ -268,27 +270,63 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     expect(pagesOf(getDoc(sid, docId)!).find((p) => p.id === p2.id)!.height).toBe(1080);
   });
 
-  it('Audit fixes: ensurePaintLayer off-page reuse, arrangePages atomicity/clips/no-op, builderSet isolation, multi-page resizeCanvas, stageBg persist', () => {
+  it('Audit fixes: ensurePaintLayer off-page reuse, arrangePages atomicity/clips/bleed/no-op, builderSet isolation, multi-page resizeCanvas, stageBg persist', () => {
     const { sid, docId } = seedSession();
     const p2 = addPageAction(sid, docId, { name: 'Page 2' })!;
+    const p3 = addPageAction(sid, docId, { name: 'Page 3' })!;
+
+    // Add a bleeding shape on Page 1 (extends -40px past left edge) + a clipping group (mask + clipped shape) on Page 1
+    const bleedLayer = newVectorLayer('BleedAndClip', [
+      { type: 'rect', x: -40, y: 100, w: 300, h: 120, fill: '#22c55e', stroke: null, strokeWidth: 0, radius: 0 },
+      { type: 'rect', x: 500, y: 200, w: 200, h: 200, fill: '#000', stroke: null, strokeWidth: 0, radius: 0, isClip: true },
+      { type: 'rect', x: 520, y: 220, w: 400, h: 160, fill: '#eab308', stroke: null, strokeWidth: 0, radius: 0 },
+    ]);
+    bleedLayer.shapes[2].clipBy = bleedLayer.shapes[1].id;
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: [...d.layers, bleedLayer] }), { record: false });
 
     // 1. multi-page resizeCanvas resizes active page without shifting Page 1 shapes
     const beforeShapeX = (getDoc(sid, docId)!.layers[0] as { shapes: Array<{ x: number }> }).shapes[0].x;
     expect(resizeCanvas(sid, docId, 800, 600, 'middle-center')).toBeNull();
     expect((getDoc(sid, docId)!.layers[0] as { shapes: Array<{ x: number }> }).shapes[0].x).toBe(beforeShapeX);
 
-    // 2. arrangePages moves bleeding shapes + preserves clipping groups + 1-step undo + no-op when already arranged
-    const p2YBefore = pagesOf(getDoc(sid, docId)!)[1].y;
-    arrangePagesAction(sid, docId, 'column', 24, true);
-    const pagesCol = pagesOf(getDoc(sid, docId)!);
-    expect(pagesCol[0].x).toBe(0);
-    expect(pagesCol[1].x).toBe(0);
-    expect(pagesCol[1].y).toBe(pagesCol[0].height + 24);
+    // 2a. arrangePages('spreads') moves Page 1 cover to x = cover.width and carries bleeding shape + BOTH clip-group shapes together
+    const p1Before = pagesOf(getDoc(sid, docId)!)[0];
+    const p1YBefore = p1Before.y;
+    arrangePagesAction(sid, docId, 'spreads', 24, true);
+    const pagesSpreads = pagesOf(getDoc(sid, docId)!);
+    const coverDx = pagesSpreads[0].x - p1Before.x;
+    expect(coverDx).toBe(p1Before.width);
+    expect(pagesSpreads[1].y).toBeGreaterThanOrEqual(pagesSpreads[0].height + 72);
+    const movedLayer = getDoc(sid, docId)!.layers.find((l) => l.id === bleedLayer.id) as typeof bleedLayer;
+    expect((movedLayer.shapes[0] as { x: number }).x).toBe(-40 + coverDx);
+    expect((movedLayer.shapes[1] as { x: number }).x).toBe(500 + coverDx);
+    expect((movedLayer.shapes[2] as { x: number }).x).toBe(520 + coverDx);
+
+    // Repeating same arrange is a no-op (no duplicate undo step)
     const revBeforeNoop = getDoc(sid, docId)!.updatedAt;
-    arrangePagesAction(sid, docId, 'column', 24, true);
+    arrangePagesAction(sid, docId, 'spreads', 24, true);
     expect(getDoc(sid, docId)!.updatedAt).toBe(revBeforeNoop);
+
+    // 1-step undo restores Page 1 and all its shapes
     undoDoc(sid, docId);
-    expect(pagesOf(getDoc(sid, docId)!)[1].y).toBe(p2YBefore);
+    expect(pagesOf(getDoc(sid, docId)!)[0].x).toBe(p1Before.x);
+    expect(pagesOf(getDoc(sid, docId)!)[0].y).toBe(p1YBefore);
+    const restoredLayer = getDoc(sid, docId)!.layers.find((l) => l.id === bleedLayer.id) as typeof bleedLayer;
+    expect((restoredLayer.shapes[0] as { x: number }).x).toBe(-40);
+
+    // 2b. arrangePages('grid', 24, false) moves page frames with >= 64px rowGap WITHOUT moving shapes
+    arrangePagesAction(sid, docId, 'grid', 24, false);
+    const pagesGrid = pagesOf(getDoc(sid, docId)!);
+    expect(pagesGrid[2].y).toBeGreaterThanOrEqual(pagesGrid[0].height + 64);
+    const unmovedLayer = getDoc(sid, docId)!.layers.find((l) => l.id === bleedLayer.id) as typeof bleedLayer;
+    expect((unmovedLayer.shapes[0] as { x: number }).x).toBe(-40);
+    undoDoc(sid, docId);
+
+    // 2c. pageAtPoint + selectPageAction activates clicked page immediately without polluting undo
+    const hitP2 = pageAtPoint(getDoc(sid, docId)!, p2.x + 10, p2.y + 10);
+    expect(hitP2?.id).toBe(p2.id);
+    selectPageAction(sid, docId, hitP2!.id);
+    expect(activePageOf(getDoc(sid, docId)!).id).toBe(p2.id);
 
     // 3. ensurePaintLayer: painting on Page 2 creates a Paint layer on Page 2; off-page strokes reuse it instead of spawning infinite layers
     const p2Now = pagesOf(getDoc(sid, docId)!)[1];
@@ -308,6 +346,47 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     // 5. persistUi sanitizes stageBg hex
     expect(sanitizeUi({ stageBg: '#32343a' }).stageBg).toBe('#32343a');
     expect(sanitizeUi({ stageBg: 'url(evil)' }).stageBg).toBeUndefined();
-    expect(p2.id).toBeTruthy();
+    expect(p3.id).toBeTruthy();
+  });
+
+  it('applyTemplateToPage applied twice creates unique layer/shape IDs, drops dangling groupId, and offsets to target page', async () => {
+    const { sid, docId } = seedSession();
+    const p1 = pagesOf(getDoc(sid, docId)!)[0];
+    const p2 = addPageAction(sid, docId, { name: 'Page 2' })!;
+
+    const tplDoc = createDoc('Tpl', 800, 600, '#fef3c7');
+    const tplVec = newVectorLayer('TplShapes', [
+      { type: 'rect', x: 20, y: 30, w: 100, h: 80, fill: '#f97316', stroke: null, strokeWidth: 0, radius: 0 },
+    ]);
+    tplVec.groupId = 'stale-folder-id';
+    const tplTxt = newTextLayer('TplText', 'Badge', { x: 40, y: 50, width: 0 }, DEFAULT_TEXT_STYLE);
+    tplTxt.groupId = 'stale-folder-id';
+    tplDoc.layers = [tplVec, tplTxt];
+
+    useStore.setState({
+      library: [{ id: 'sub-tpl', name: 'Card', kind: 'moodboard', template: true, versionId: 'ver-tpl' } as never],
+    });
+    vi.spyOn(libraryVersions, 'readKitVersion').mockResolvedValue({ doc: tplDoc } as never);
+    vi.spyOn(libraryVersions, 'copyDocPixels').mockResolvedValue({ map: new Map() } as never);
+
+    await applyTemplateToPage(sid, docId, p1.id, 'sub-tpl');
+    await applyTemplateToPage(sid, docId, p2.id, 'sub-tpl');
+
+    const finalDoc = getDoc(sid, docId)!;
+    const layerIds = finalDoc.layers.map((l) => l.id);
+    expect(new Set(layerIds).size).toBe(layerIds.length);
+    const shapeIds = finalDoc.layers.flatMap((l) => (l.type === 'vector' ? l.shapes.map((s) => s.id) : []));
+    expect(new Set(shapeIds).size).toBe(shapeIds.length);
+    expect(finalDoc.layers.every((l) => l.groupId === undefined)).toBe(true);
+
+    // Second application landed at Page 2's origin (p2.x + 20)
+    const p2Vecs = finalDoc.layers.filter((l) => l.type === 'vector' && l.name === 'TplShapes');
+    expect(p2Vecs).toHaveLength(2);
+    const xs = p2Vecs.map((l) => (l.type === 'vector' ? (l.shapes[0] as { x: number }).x : -1)).sort((a, b) => a - b);
+    expect(xs).toEqual([p1.x + 20, p2.x + 20]);
+
+    // 1-step undo removes the Page 2 template application cleanly
+    undoDoc(sid, docId);
+    expect(getDoc(sid, docId)!.layers.filter((l) => l.name === 'TplShapes')).toHaveLength(1);
   });
 });
