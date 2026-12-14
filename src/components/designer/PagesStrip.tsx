@@ -124,7 +124,7 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
       className="pages-strip"
       role="listbox"
       aria-label="Pages"
-      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.5rem' }}
+      style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.35rem', overflowX: 'auto' }}
     >
       {pages.map((pg) => (
         <PageChip

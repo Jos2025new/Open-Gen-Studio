@@ -252,5 +252,7 @@
 .doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 0.25rem; }
 .doc-page-actions .icon-btn { width: 1.5rem; height: 1.5rem; background: var(--surface); border: 1px solid var(--border); }
 
-/* Floating pages strip at top-left of stage below tool-help (clears bottom dock, top tool-help & right inspector). */
-.stage-pages-bar { position: absolute; top: 6.5rem; left: 1rem; z-index: 8; max-width: calc(100% - 2rem); background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); border-radius: 0.625rem; box-shadow: 0 0.25rem 0.875rem rgba(0, 0, 0, 0.28); backdrop-filter: blur(8px); }
+/* Slim single-row pages strip at top-left of stage (never wraps into bulky multi-row boxes). */
+.stage-pages-bar { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 8; max-width: calc(100% - 1rem); background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); border-radius: 0.5rem; backdrop-filter: blur(8px); }
+.stage-pages-bar .pages-strip { scrollbar-width: none; }
+.stage-pages-bar .pages-strip::-webkit-scrollbar { display: none; }

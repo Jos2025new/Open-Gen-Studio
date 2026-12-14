@@ -1,5 +1,8 @@
 import { setDoc, useStore } from '../store/store';
-import { addDoc, getDoc } from './design/actions';
+import { addDoc, getDoc, mutateDoc } from './design/actions';
+import { translateLayer } from './design/doc';
+import { activePageOf, pagesOf } from './design/pages';
+import { resizePage, setPageBackground } from './design/pageOps';
 import { saveAsNew, copyDocPixels, readKitVersion, expectedRasterIds } from './libraryVersions';
 import { remapDoc, withCleanup } from './librarySnapshot';
 import { dropHistory } from './design/history';
@@ -35,5 +38,24 @@ export async function newDocFromTemplate(sessionId: string, subjectId: string): 
     addDoc(sessionId, doc);
     dropHistory(doc.id);
     return getDoc(sessionId, doc.id) ?? doc;
+  });
+}
+
+/** Apply a saved Library template onto an existing page: resizes the page, sets its background and places the template's layers at the page's origin (1 undo step). */
+export async function applyTemplateToPage(sessionId: string, docId: string, pageId: string, subjectId: string): Promise<void> {
+  const subject = useStore.getState().library.find((s) => s.id === subjectId);
+  if (!subject?.versionId) throw new Error('Template not found.');
+  const snap = await readKitVersion(subject.versionId);
+  if (!snap?.doc) throw new Error('This template has no saved document.');
+  await withCleanup(async (written) => {
+    const px = (await copyDocPixels(snap.doc!, null, expectedRasterIds(snap), written)).map;
+    const remapped = remapDoc(snap.doc!, px, { newDocId: true });
+    mutateDoc(sessionId, docId, (d) => {
+      const pg = pagesOf(d).find((p) => p.id === pageId) ?? activePageOf(d);
+      let next = resizePage(d, pg.id, remapped.width, remapped.height);
+      next = setPageBackground(next, pg.id, remapped.background);
+      const shifted = remapped.layers.map((l) => translateLayer(l, pg.x, pg.y));
+      return { ...next, layers: [...next.layers, ...shifted], activeLayerId: shifted.at(-1)?.id ?? next.activeLayerId };
+    });
   });
 }

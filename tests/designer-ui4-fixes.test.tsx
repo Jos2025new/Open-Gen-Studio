@@ -228,4 +228,39 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     expect(clippingBtn).toBeTruthy();
     expect(clippingBtn!.disabled).toBe(true);
   });
+
+  it('Page polish: Size/Preset submenu resizes active page (with undo) and Fit page ignores other pages', () => {
+    const { sid, docId } = seedSession();
+    const p2 = addPageAction(sid, docId, { name: 'Page 2' })!;
+    const doc = getDoc(sid, docId)!;
+
+    // Fit page to content on empty Page 2 must NOT move Page 2 onto Page 1's shape
+    const el = mount(createElement(DocPageActions, {
+      sessionId: sid, doc, view: { x: 100, y: 100, zoom: 0.5 }, size: { w: 1200, h: 800 },
+    }));
+    act(() => { el.querySelector<HTMLButtonElement>('button[aria-label="Page actions"]')!.click(); });
+    const fitBtn = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find((b) => /fit page to content/i.test(b.textContent ?? ''))!;
+    act(() => { fitBtn.click(); });
+    const p2AfterFit = pagesOf(getDoc(sid, docId)!).find((p) => p.id === p2.id)!;
+    expect(p2AfterFit.x).toBe(p2.x);
+    expect(p2AfterFit.y).toBe(p2.y);
+
+    // Customize page via Size, preset & template… -> apply a preset (1 undo step)
+    act(() => { el.querySelector<HTMLButtonElement>('button[aria-label="Page actions"]')!.click(); });
+    const sizeBtn = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find((b) => /size, preset/i.test(b.textContent ?? ''))!;
+    expect(sizeBtn).toBeTruthy();
+    act(() => { sizeBtn.click(); });
+    const storyBtn = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find((b) => /1080 × 1920/i.test(b.textContent ?? ''))!;
+    expect(storyBtn).toBeTruthy();
+    act(() => { storyBtn.click(); });
+
+    const p2Resized = pagesOf(getDoc(sid, docId)!).find((p) => p.id === p2.id)!;
+    expect(p2Resized.width).toBe(1080);
+    expect(p2Resized.height).toBe(1920);
+    undoDoc(sid, docId);
+    expect(pagesOf(getDoc(sid, docId)!).find((p) => p.id === p2.id)!.height).toBe(1080);
+  });
 });

@@ -211,10 +211,12 @@ export function fitPageToBox(doc: DesignDoc, pageId: string, box: Box | null, ma
 }
 
 export function fitPageToContent(doc: DesignDoc, pageId: string, margin = 0): DesignDoc {
+  const target = pagesOf(doc).find((p) => p.id === pageId);
+  const pb = target ? pageBox(target) : null;
   const boxes = doc.layers
     .filter((l) => l.visible && l.type !== 'fx')
     .map(layerBox)
-    .filter((b): b is Box => b != null);
+    .filter((b): b is Box => b != null && (!pb || (b.x < pb.x + pb.w && b.x + b.w > pb.x && b.y < pb.y + pb.h && b.y + b.h > pb.y)));
   return fitPageToBox(doc, pageId, unionBox(boxes), margin);
 }
 

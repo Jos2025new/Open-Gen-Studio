@@ -26,7 +26,8 @@ import { GuideContextMenu } from './GuideContextMenu';
 import { DocPageActions } from './DocPageActions';
 import { PageEditOverlay } from './PageEditOverlay';
 import { PagesStrip } from './PagesStrip';
-import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
+import { activePageOf, hasMultiplePages, pageAtPoint } from '../../engine/design/pages';
+import { selectPageAction } from '../../engine/design/pageOps';
 import { getSelection } from '../../engine/design/pixelSelection';
 import { SelectCursor } from './SelectCursor';
 import { markDown } from '../../engine/design/modifierGate';
@@ -80,6 +81,10 @@ export function Stage(props: StageProps) {
     if (e.button !== 0) return;
     const current = getDoc(sessionId, doc.id);
     if (!current) return;
+    if (hasMultiplePages(current)) {
+      const hitPage = pageAtPoint(current, p.x, p.y);
+      if (hitPage && hitPage.id !== activePageOf(current).id) selectPageAction(sessionId, doc.id, hitPage.id);
+    }
 
     if (trySample(state, current, p, e)) return;
     // Edit tool on a guide: drag it (back onto its ruler removes it).
