@@ -3,10 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createDoc, newTextLayer, newVectorLayer } from '../src/engine/design/doc';
-import { addDoc, getDoc, undoDoc } from '../src/engine/design/docActions';
+import { addDoc, getDoc, mutateDoc, undoDoc } from '../src/engine/design/docActions';
 import { addEmptyLayer } from '../src/engine/design/actions';
+import { copyDocImage } from '../src/engine/design/docPages';
 import { addPageAction } from '../src/engine/design/pageOps';
 import { pagesOf } from '../src/engine/design/pages';
+import * as pagesExport from '../src/engine/design/pagesExport';
+import * as exportDesign from '../src/engine/design/exportDesign';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { DEFAULT_TEXT_STYLE } from '../src/engine/storeBindings';
 import { hasVisibleContentInBox, emptyPageNotice, parseColor, readableTextColor } from '../src/engine/design/exportContrast';
@@ -74,11 +77,22 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     host = null;
   });
 
-  it('Bug 1: page "…" menu deletes active page with undo (never doc) and PagesStrip shows all pages', () => {
+  it('Bug 1: page "…" menu deletes active page with undo (never doc), copies active page, and PagesStrip shows all pages', async () => {
     const { sid, docId } = seedSession();
-    addPageAction(sid, docId, { name: 'Page 2' });
+    const p2 = addPageAction(sid, docId, { name: 'Page 2' })!;
     const doc = getDoc(sid, docId)!;
     expect(pagesOf(doc)).toHaveLength(2);
+
+    // Copy page as PNG must target active Page 2, not hardcoded Page 1
+    const singleSpy = vi.spyOn(pagesExport, 'exportSinglePage').mockResolvedValue({
+      name: 'Design-1-Page-2.png', mime: 'image/png', bytes: new Blob(['png'], { type: 'image/png' }), pageId: p2.id,
+    });
+    const writeClip = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('ClipboardItem', class { constructor(public items: Record<string, Blob>) {} });
+    Object.defineProperty(navigator, 'clipboard', { value: { write: writeClip }, configurable: true });
+    await copyDocImage(sid, docId);
+    expect(singleSpy).toHaveBeenCalledWith(expect.anything(), p2.id, { format: 'png' });
+    expect(writeClip).toHaveBeenCalledTimes(1);
 
     const el = mount(createElement('div', null,
       createElement(DocPageActions, {
@@ -145,11 +159,9 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     if (tLayer?.type === 'text') expect(tLayer.color).toBe('#f4f4f6');
   });
 
-  it('Bug 3: empty active page ignores clip-only/0-opacity/empty-text and ExportPanel renders empty notice', async () => {
+  it('Bug 3: empty active page ignores clip-only/0-opacity/empty-text and ExportPanel renders empty-page warning in DOM', async () => {
     const { sid, docId } = seedSession();
     const p2 = addPageAction(sid, docId, { name: 'Page 2' })!;
-    const doc = getDoc(sid, docId)!;
-    // Add a clip-only shape and a 0-opacity shape on Page 2 — neither paints anything visible
     const ghostVec = newVectorLayer('Ghosts', [
       { type: 'rect', x: p2.x + 50, y: 50, w: 100, h: 100, fill: '#000', stroke: null, strokeWidth: 0, radius: 0, isClip: true },
     ]);
@@ -158,25 +170,27 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     ]);
     zeroOp.opacity = 0;
     const blankTxt = newTextLayer('BlankTxt', '   ', { x: p2.x + 50, y: 50, width: 0 }, DEFAULT_TEXT_STYLE);
-    doc.layers = [...doc.layers, ghostVec, zeroOp, blankTxt];
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: [...d.layers, ghostVec, zeroOp, blankTxt] }));
+    const doc = getDoc(sid, docId)!;
 
     expect(hasVisibleContentInBox(doc, { x: 0, y: 0, w: 1080, h: 1080 })).toBe(true);
     expect(hasVisibleContentInBox(doc, { x: p2.x, y: p2.y, w: p2.width, h: p2.height })).toBe(false);
-    expect(emptyPageNotice(p2.name, true)).toMatch(/Page 2.*empty/i);
     expect(emptyPageNotice(p2.name, false)).not.toMatch(/All pages/i);
 
+    vi.spyOn(exportDesign, 'prepareDesignPreview').mockResolvedValue(document.createElement('canvas'));
     const el = mount(createElement(ExportPanel, { sessionId: sid, doc }));
-    await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    expect(el.textContent).toMatch(/"Page 2" is empty/i);
     expect(el.textContent).not.toMatch(/white on a white/i);
   });
 
-  it('Bug 4: ObjectMenuItems groups <= 9 top-level items, disables empty Clipping, keeps Fade mask for non-vector', () => {
+  it('Bug 4: ObjectMenuItems groups <= 9 top-level items, disables empty Clipping, and keeps Fade mask', () => {
     const { sid, docId, layerId, shapeId } = seedSession();
     const v2 = newVectorLayer('Shapes 2', [
       { type: 'rect', x: 350, y: 100, w: 120, h: 120, fill: '#ef4444', stroke: null, strokeWidth: 0, radius: 0 },
     ]);
+    mutateDoc(sid, docId, (d) => ({ ...d, layers: [...d.layers, v2] }));
     const doc = getDoc(sid, docId)!;
-    doc.layers = [...doc.layers, v2];
     setObjectPicks(docId, [{ layerId, ids: [shapeId] }]);
 
     const el = mount(createElement('div', { role: 'menu' },
@@ -188,15 +202,30 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     expect(topLevelItems.length).toBeLessThanOrEqual(9);
     expect(topLevelItems.length).toBeGreaterThanOrEqual(5);
 
-    // 2 shapes across 2 layers: Clipping submenu trigger must be disabled (no keyboard trap)
+    // Open Combine & Mask on 1-layer pick: Fade mask must be present
+    const combineBtn1 = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'))
+      .find((b) => /Combine & Mask/i.test(b.textContent ?? ''))!;
+    expect(combineBtn1).toBeTruthy();
+    act(() => { combineBtn1.click(); });
+    expect(el.textContent).toContain('Fade mask');
+
+    // 2 shapes across 2 layers (fresh mount): Clipping trigger inside Combine & Mask must be disabled (no keyboard trap)
+    act(() => { root!.unmount(); });
+    root = null;
+    host?.remove();
+    host = null;
     setObjectPicks(docId, [{ layerId, ids: [shapeId] }, { layerId: v2.id, ids: [v2.shapes[0].id] }]);
     const el2 = mount(createElement('div', { role: 'menu' },
       createElement(ObjectMenuItems, {
         sessionId: sid, doc, subLeft: false, run: (fn: () => void) => fn(),
       }),
     ));
-    const buttons = Array.from(el2.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
-    const combineBtn = buttons.find((b) => /Combine & Mask/i.test(b.textContent ?? ''));
-    expect(combineBtn).toBeTruthy();
+    const combineBtn2 = Array.from(el2.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'))
+      .find((b) => /Combine & Mask/i.test(b.textContent ?? ''))!;
+    act(() => { combineBtn2.click(); });
+    const clippingBtn = Array.from(el2.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'))
+      .find((b) => /Clipping/i.test(b.textContent ?? ''));
+    expect(clippingBtn).toBeTruthy();
+    expect(clippingBtn!.disabled).toBe(true);
   });
 });

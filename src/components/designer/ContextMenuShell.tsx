@@ -21,7 +21,7 @@ export function ContextMenuShell({ at, label, onClose, reclamp, children }: {
     const x = Math.min(Math.max(8, at.x), Math.max(8, window.innerWidth - r.width - 8));
     const y = Math.min(Math.max(8, at.y), Math.max(8, window.innerHeight - r.height - 8));
     setPos({ x, y });
-    setSubLeft(x + r.width + 360 > window.innerWidth && x > 360);
+    setSubLeft(x + r.width + 190 > window.innerWidth || (x + r.width + 360 > window.innerWidth && x > window.innerWidth - (x + r.width)));
   }, [at, reclamp]);
 
   useEffect(() => { if (ref.current) moveMenuFocus(ref.current, 1); }, []);
