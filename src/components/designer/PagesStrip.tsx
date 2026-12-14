@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { CopyPlus, Ellipsis, Eye, EyeOff, Frame, Maximize, Pencil, Plus, Trash } from '../ui/icons';
+import { CopyPlus, Ellipsis, Eye, EyeOff, Frame, LayoutGrid, Maximize, Pencil, Plus, Trash } from '../ui/icons';
 import type { DesignDoc, Page } from '../../engine/types';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import {
-  addPageAction, deletePageAction, duplicatePageAction, fitPageAction,
-  renamePageAction, selectPageAction, setPageBackgroundAction,
+  addPageAction, arrangePagesAction, deletePageAction, duplicatePageAction, fitPageAction,
+  renamePageAction, selectPageAction, setPageBackgroundAction, type PageLayoutKind,
 } from '../../engine/design/pageOps';
 import { setUi, useStore } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
@@ -115,6 +115,7 @@ function PageChip({ sessionId, doc, page, active, canDelete, onSelect }: PageRow
  */
 export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId: string; doc: DesignDoc; onFocusPage?: (pg: Page) => void; onClose?: () => void }) {
   const stripRef = useRef<HTMLDivElement>(null);
+  const arrangePop = usePopover();
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
   const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
@@ -182,6 +183,27 @@ export function PagesStrip({ sessionId, doc, onFocusPage, onClose }: { sessionId
       >
         <Maximize size={14} aria-hidden="true" />
       </button>
+      {pages.length > 1 && <>
+        <button
+          ref={arrangePop.ref}
+          type="button"
+          className="icon-btn icon-btn-sm"
+          aria-label="Arrange pages"
+          aria-haspopup="menu"
+          aria-expanded={arrangePop.open}
+          data-tip="Arrange all pages (row, spreads, grid, column)"
+          onClick={arrangePop.toggle}
+        >
+          <LayoutGrid size={14} aria-hidden="true" />
+        </button>
+        <Popover open={arrangePop.open} anchor={arrangePop.ref} onClose={arrangePop.close} width={210} align="end" placement="bottom-start" label="Arrange pages">
+          <div className="menu" role="menu">
+            {([['row', 'Side by side'], ['spreads', 'Magazine spreads'], ['grid', 'Grid'], ['column', 'Vertical stack']] as Array<[PageLayoutKind, string]>).map(([kind, label]) => (
+              <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind); arrangePop.close(); }} />
+            ))}
+          </div>
+        </Popover>
+      </>}
       <button
         type="button"
         className={`icon-btn icon-btn-sm${clipViewToPages ? ' is-active' : ''}`}

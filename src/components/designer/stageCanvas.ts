@@ -9,6 +9,7 @@ import { drawEditMarquee } from './StageEditMarquee';
 import { worldPoints } from '../../engine/design/strokes';
 import { drawTransformOverlay } from './stageSprites';
 import { clipToPagesPath, stageNeedsInfinite, drawPageChrome, drawPagePapers, viewportWorldBox } from './stagePages';
+import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
 import { outlinePicked } from './stageObjMove';
 import { paintGradient } from '../../engine/design/gradient';
 import { pickedIn } from '../../engine/design/objectSelection';
@@ -168,10 +169,13 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     // Gradient being dragged: drawn live over the page, as it will land.
     if (preview?.kind === 'gradient') paintGradient(ctx, doc, gradientSpec, preview.x0, preview.y0, preview.x1, preview.y1, getSelection(doc.id));
     drawSelect(ctx, doc, view, selDraft, modsHeld.current);
-    // The page edge, lighter than the workspace, so an empty or dark page still reads as a page.
-    ctx.strokeStyle = tok('--border-strong', '#55555e');
-    ctx.lineWidth = 1 / view.zoom;
-    ctx.strokeRect(0, 0, doc.width, doc.height);
+    // Single-page outline (multi-page docs draw every page's real frame in drawPageChrome, avoiding a ghost box at 0,0).
+    if (!hasMultiplePages(doc)) {
+      const ap = activePageOf(doc);
+      ctx.strokeStyle = tok('--border-strong', '#55555e');
+      ctx.lineWidth = 1 / view.zoom;
+      ctx.strokeRect(ap.x, ap.y, ap.width, ap.height);
+    }
     if (live) drawStroke(ctx, live);
     ctx.restore();
 

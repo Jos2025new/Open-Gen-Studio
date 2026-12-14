@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ClipboardCopy, CopyPlus, Ellipsis, Frame, LayoutTemplate, Maximize, Pencil, Plus, Trash } from '../ui/icons';
+import { ClipboardCopy, CopyPlus, Ellipsis, Frame, LayoutGrid, LayoutTemplate, Maximize, Pencil, Plus, Trash } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { MAX_SIDE } from '../../engine/design/canvasSize';
 import { copyDocImage } from '../../engine/design/docPages';
 import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import {
-  addPageAction, deletePageAction, duplicatePageAction, fitPageAction,
-  renamePageAction, resizePageAction, setPageBackgroundAction,
+  addPageAction, arrangePagesAction, deletePageAction, duplicatePageAction, fitPageAction,
+  renamePageAction, resizePageAction, setPageBackgroundAction, type PageLayoutKind,
 } from '../../engine/design/pageOps';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { applyTemplateToPage, templatesOf } from '../../engine/libraryTemplate';
@@ -18,7 +18,13 @@ import { TemplateMenuThumb } from '../gallery/EntryThumb';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
 
-type Sub = 'menu' | 'rename' | 'size';
+type Sub = 'menu' | 'rename' | 'size' | 'arrange';
+const ARRANGE_MODES: Array<{ kind: PageLayoutKind; label: string; detail: string }> = [
+  { kind: 'row', label: 'Side by side', detail: '1 row' },
+  { kind: 'spreads', label: 'Magazine spreads', detail: 'Cover + pairs' },
+  { kind: 'grid', label: 'Grid', detail: 'Rows & cols' },
+  { kind: 'column', label: 'Vertical stack', detail: '1 column' },
+];
 const BTN = 24, GAP = 4;
 
 /**
@@ -89,6 +95,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           <MenuItem icon={CopyPlus} label="Duplicate page" onClick={() => run(() => { duplicatePageAction(sessionId, doc.id, active.id, false); })} />
           <MenuItem icon={CopyPlus} label="Duplicate with objects" onClick={() => run(() => { duplicatePageAction(sessionId, doc.id, active.id, true); })} />
           <MenuItem icon={Maximize} label="Move / resize pages" onClick={() => run(() => { setUi({ editingPages: true }); })} />
+          {pages.length > 1 && <MenuItem icon={LayoutGrid} label="Arrange all pages…" onClick={() => setSub('arrange')} />}
           <MenuItem icon={Maximize} label="Fit page to content" onClick={() => run(() => { fitPageAction(sessionId, doc.id, active.id, null); })} />
           <MenuItem
             icon={Frame}
@@ -115,6 +122,14 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
             <input autoFocus aria-label="Page name" value={name} onChange={(e) => setName(e.target.value)} />
             <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Rename</Button>
           </form>
+        </>}
+        {sub === 'arrange' && <>
+          <PopoverHeader title="Arrange all pages" onBack={back} />
+          <div className="menu" role="menu">
+            {ARRANGE_MODES.map((m) => (
+              <MenuItem key={m.kind} icon={LayoutGrid} label={m.label} detail={m.detail} onClick={() => run(() => arrangePagesAction(sessionId, doc.id, m.kind))} />
+            ))}
+          </div>
         </>}
         {sub === 'size' && <>
           <PopoverHeader title={`Customize ${active.name}`} sub={`${active.width} × ${active.height} px`} onBack={back} />

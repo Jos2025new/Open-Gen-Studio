@@ -280,3 +280,65 @@ export function setPageBackgroundAction(sessionId: string, docId: string, pageId
 export function selectPageAction(sessionId: string, docId: string, pageId: string): void {
   mutateDoc(sessionId, docId, (doc) => selectPage(doc, pageId), { record: false });
 }
+
+export type PageLayoutKind = 'row' | 'spreads' | 'grid' | 'column';
+
+/** Re-arrange all pages cleanly (side-by-side row, magazine spreads, grid, or vertical stack), moving each page's objects with it. */
+function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap = 24): DesignDoc {
+  const pages = pagesOf(doc);
+  if (pages.length <= 1) return doc;
+  const g = Math.max(0, Math.round(gap));
+  const targets: Array<{ id: string; x: number; y: number }> = [];
+  if (kind === 'row') {
+    let x = 0;
+    for (const pg of pages) {
+      targets.push({ id: pg.id, x, y: 0 });
+      x += pg.width + g;
+    }
+  } else if (kind === 'column') {
+    let y = 0;
+    for (const pg of pages) {
+      targets.push({ id: pg.id, x: 0, y });
+      y += pg.height + g;
+    }
+  } else if (kind === 'grid') {
+    const cols = Math.max(2, Math.ceil(Math.sqrt(pages.length)));
+    const rowGap = Math.max(g, 32);
+    let y = 0;
+    for (let i = 0; i < pages.length; i += cols) {
+      const slice = pages.slice(i, i + cols);
+      let x = 0;
+      let rowH = 0;
+      for (const pg of slice) {
+        targets.push({ id: pg.id, x, y });
+        x += pg.width + rowGap;
+        rowH = Math.max(rowH, pg.height);
+      }
+      y += rowH + rowGap;
+    }
+  } else {
+    // Magazine spreads: cover (page 1) solo on top-right, then touching pairs (2-3, 4-5, ...) below.
+    const cover = pages[0];
+    const rowGap = Math.max(g * 2, 48);
+    targets.push({ id: cover.id, x: cover.width, y: 0 });
+    let y = cover.height + rowGap;
+    for (let i = 1; i < pages.length; i += 2) {
+      const left = pages[i];
+      const right = pages[i + 1];
+      targets.push({ id: left.id, x: 0, y });
+      let rowH = left.height;
+      if (right) {
+        targets.push({ id: right.id, x: left.width, y });
+        rowH = Math.max(rowH, right.height);
+      }
+      y += rowH + rowGap;
+    }
+  }
+  let next = doc;
+  for (const t of targets) next = movePage(next, t.id, t.x, t.y, true);
+  return next;
+}
+
+export function arrangePagesAction(sessionId: string, docId: string, kind: PageLayoutKind, gap = 24): void {
+  mutateDoc(sessionId, docId, (doc) => arrangePages(doc, kind, gap));
+}
