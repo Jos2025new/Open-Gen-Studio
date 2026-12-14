@@ -15,9 +15,9 @@ function beginText({ state, current, p }: PointerPress) {
     setEditingText(hit.id);
     return;
   }
-  // Pick a readable contrast when the text color matches the page paper (white, dark gray, or dark transparent checkerboard).
+  // Pick a readable contrast only for the untouched default text color; never override a color the user explicitly picked.
   const bg = (pageAtPoint(current, p.x, p.y) ?? activePageOf(current)).background;
-  const color = readableTextColor(textStyle.color, bg);
+  const color = useStore.getState().ui.textColorCustom ? textStyle.color : readableTextColor(textStyle.color, bg);
   const style = color === textStyle.color ? textStyle : { ...textStyle, color };
   // width 0 = auto width: the box follows the text as it is typed.
   const id = addTextLayer(sessionId, doc.id, 'Text', { x: p.x, y: p.y, width: 0 }, style);
@@ -28,7 +28,11 @@ function TextSettings({ compact }: ToolSettingsProps) {
   const text = useStore((s) => s.ui.text);
   return <>
     {!compact && <p className="opt-hint">For the next text you add. A selected text is changed in Properties.</p>}
-    <TextStyleFields value={text} compact={compact} onChange={(p) => setUi({ text: { ...text, ...p } })} />
+    <TextStyleFields
+      value={text}
+      compact={compact}
+      onChange={(p) => setUi({ text: { ...text, ...p }, ...(p.color !== undefined ? { textColorCustom: true } : {}) })}
+    />
   </>;
 }
 

@@ -5,8 +5,10 @@
 .edit-card .boolean-ops { margin-top: 0.25rem; }
 .shape-builder { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .shape-builder .sb-face { fill: url(#sb-hatch); stroke: var(--accent); stroke-width: 1.5; pointer-events: none; }
-.shape-builder .sb-face.is-touched { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+.shape-builder .sb-face.is-hover { stroke-width: 2; fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.shape-builder .sb-face.is-touched { fill: color-mix(in srgb, var(--accent) 26%, transparent); }
 .shape-builder .sb-face.is-delete { fill: url(#sb-hatch-del); stroke: var(--danger); }
+.shape-builder .sb-face.is-delete.is-hover { stroke-width: 2; fill: color-mix(in srgb, var(--danger) 16%, transparent); }
 .shape-builder .sb-face.is-delete.is-touched { fill: color-mix(in srgb, var(--danger) 24%, transparent); }
 .shape-builder line.sb-hatch { stroke: var(--accent); stroke-width: 1; opacity: .75; }
 .shape-builder line.sb-hatch-del { stroke: var(--danger); stroke-width: 1; opacity: .75; }

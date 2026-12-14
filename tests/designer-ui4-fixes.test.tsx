@@ -338,7 +338,8 @@ describe('4 UI bugs from 2026-12-14 captures (real UI paths + audit hardening)',
     expect(offPage?.id).toBe(paintP2!.id);
     expect(getDoc(sid, docId)!.layers.length).toBe(countAfterP2);
 
-    // 4. builderSet default (Knife) stays on active layer; crossLayerFallback=true (Shape Builder) picks editable shapes across layers
+    // 4. builderSet default (Knife) stays on active layer; crossLayerFallback=true (Shape Builder) picks editable shapes across layers on active page
+    selectPageAction(sid, docId, pagesOf(getDoc(sid, docId)!)[0].id);
     const docNow = getDoc(sid, docId)!;
     expect(builderSet(docNow, [])).toBeNull();
     expect(builderSet(docNow, [], true)?.shapes.length).toBeGreaterThanOrEqual(1);

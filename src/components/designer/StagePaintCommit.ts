@@ -1,11 +1,8 @@
-import type { DesignDoc, Layer, RasterLayer, RasterStroke } from '../../engine/types';
+import type { DesignDoc, RasterLayer, RasterStroke } from '../../engine/types';
 import type { LiveStroke } from '../../engine/design/raster';
 import { commitEdit, getRasterSurface } from '../../engine/design/raster';
-import { activeLayer } from '../../engine/design/doc';
-import { pageAtPoint } from '../../engine/design/pages';
-import { isProtectedImage } from '../../engine/design/rules';
 import { endBrushStroke } from '../../engine/design/brushStroke';
-import { getDoc } from '../../engine/design/actions';
+import { getDoc, resolvePaintTarget } from '../../engine/design/actions';
 import { consumeRasterPaintApproval, requestRasterPaintApproval, requiresRasterPaintApproval, shouldFlattenRasterPaint } from '../../engine/design/rasterLimit';
 import type { RasterPaintLimits } from '../../engine/design/rasterLimit';
 import { setObjectPick } from '../../engine/design/objectSelection';
@@ -17,20 +14,9 @@ import { pixelsNotReady } from '../../engine/design/rasterMissing';
 import { lastPaintPoint, rememberPaintEnd } from '../../engine/design/paintLastPoint';
 import { activeRuler, beginRulerStroke } from '../../engine/design/strokeRuler';
 
-/** The raster layer a brush stroke would land on (matching ensurePaintLayer), or null. */
+/** The raster layer a brush or eraser stroke would land on (delegates to resolvePaintTarget), or null. */
 export function paintCandidate(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): RasterLayer | null {
-  const selected = activeLayer(doc);
-  if (erase) return selected?.type === 'raster' && !selected.locked && selected.visible ? selected : null;
-  const paintable = (item: Layer | null | undefined): item is RasterLayer => !!item && item.type === 'raster' && !item.locked && item.visible && !isProtectedImage(item);
-  const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
-  const covers = (l: RasterLayer): boolean => !hitPg || !at || (
-    at.x >= l.x && at.x <= l.x + l.width && at.y >= l.y && at.y <= l.y + l.height
-  );
-  if (paintable(selected) && covers(selected)) return selected;
-  const above = selected ? doc.layers[doc.layers.indexOf(selected) + 1] : undefined;
-  if (paintable(above) && !above.sourceAssetId && covers(above)) return above;
-  if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l)) ?? null;
-  return null;
+  return resolvePaintTarget(doc, erase, at);
 }
 
 /** Where a brush press paints from (`p0`) and where the stroke continues (`p1`): Shift+click is a straight line from the last stroke's end on this layer, unless a ruler is on. */

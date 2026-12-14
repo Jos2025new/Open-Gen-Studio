@@ -1,7 +1,7 @@
 import { uid } from '../../lib/id';
 import { getAssetBlob } from '../../lib/idb';
 import { blobToCanvas, createCanvas, ctx2d, fetchBlob } from '../../lib/media';
-import type { Asset, Layer, LayerStep, RasterLayer, OpId, AdvancedValue, ShapeSpec, StrokeSpec, TextStyle } from '../types';
+import type { Asset, DesignDoc, Layer, LayerStep, RasterLayer, OpId, AdvancedValue, ShapeSpec, StrokeSpec, TextStyle } from '../types';
 import { setDoc, setUi, toast, useStore } from '../../store/store';
 import * as D from './doc';
 import { record } from './history';
@@ -190,30 +190,43 @@ export function noticeSkippedLayer(sessionId: string, docId: string, skipped: La
   });
 }
 
-export function ensurePaintLayer(sessionId: string, docId: string, at?: { x: number; y: number }): RasterLayer | null {
-  const doc = getDoc(sessionId, docId);
-  if (!doc) return null;
+/**
+ * Single source of truth for finding the raster layer a brush or eraser stroke lands on (used by StagePaintCommit and ensurePaintLayer).
+ * When `at` falls on a page, prefers a raster layer covering `at` on that page (so painting/erasing on Page 2 targets Page 2 instead of silently hitting Page 1).
+ */
+export function resolvePaintTarget(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): RasterLayer | null {
   const act = D.activeLayer(doc);
-  const paintable = (l: Layer | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
   const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
   const covers = (l: RasterLayer): boolean => !hitPg || !at || (
     at.x >= l.x && at.x <= l.x + l.width
     && at.y >= l.y && at.y <= l.y + l.height
   );
-  if (paintable(act ?? undefined) && covers(act as RasterLayer)) return act as RasterLayer;
-  const above = act ? doc.layers[doc.layers.indexOf(act) + 1] : undefined;
-  if (paintable(above) && !above.sourceAssetId && covers(above)) {
-    setActiveLayer(sessionId, docId, above.id);
-    noticeSkippedLayer(sessionId, docId, act);
-    return above;
+  if (erase) {
+    const erasable = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible;
+    if (erasable(act) && covers(act)) return act;
+    if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => erasable(l) && covers(l)) ?? null;
+    return null;
   }
-  if (hitPg) {
-    const existing = [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l));
-    if (existing) {
+  const paintable = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
+  if (paintable(act) && covers(act)) return act;
+  const above = act ? doc.layers[doc.layers.indexOf(act) + 1] : undefined;
+  if (paintable(above) && !above.sourceAssetId && covers(above)) return above;
+  if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l)) ?? null;
+  return null;
+}
+
+export function ensurePaintLayer(sessionId: string, docId: string, at?: { x: number; y: number }): RasterLayer | null {
+  const doc = getDoc(sessionId, docId);
+  if (!doc) return null;
+  const act = D.activeLayer(doc);
+  const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
+  const existing = resolvePaintTarget(doc, false, at);
+  if (existing) {
+    if (existing.id !== act?.id) {
       setActiveLayer(sessionId, docId, existing.id);
       noticeSkippedLayer(sessionId, docId, act);
-      return existing;
     }
+    return existing;
   }
   const ap = hitPg ?? activePageOf(doc);
   const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1;

@@ -132,6 +132,8 @@ export interface UiState extends PageUiPrefs {
   autoSelect?: boolean;
   shape: { fill: string | null; stroke: string | null; strokeWidth: number; radius: number; sides?: number; bend?: number; primParams?: { inner?: number; round?: number; a0?: number; a1?: number } } & Pick<ShapeSpec, 'fillToken' | 'strokeToken' | 'radiusToken' | 'fillOpacity' | 'strokeOpacity' | 'rx' | 'ry' | 'join' | 'cap' | 'miter' | 'dash' | 'dashOffset' | 'paintOrder'>;
   text: TextStyle;
+  /** True once the user explicitly chooses a text color (prevents auto-contrast from overriding their intentional choice). */
+  textColorCustom?: boolean;
   threadOpen: boolean;
   settingsOpen: boolean;
   focusComposer: number;

@@ -63,12 +63,14 @@ export function builderSet(doc: DesignDoc, picks: readonly ObjectPick[], crossLa
     }
     return shapes.length ? { layerId, ids: shapes.map((s) => s.id), shapes, owner, explicit } : null;
   };
-  const primary = collect(false, false);
-  if (!crossLayerFallback || explicit || (primary && primary.shapes.length >= 2)) return primary;
+  if (!crossLayerFallback || explicit) return collect(false, false);
   if (pb) {
-    const onPage = collect(true, true);
-    if (onPage && onPage.shapes.length >= 2) return onPage;
+    const activeOnPage = collect(false, true);
+    if (activeOnPage && activeOnPage.shapes.length >= 2) return activeOnPage;
+    return collect(true, true);
   }
+  const primary = collect(false, false);
+  if (primary && primary.shapes.length >= 2) return primary;
   return collect(true, false);
 }
 

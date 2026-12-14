@@ -317,6 +317,7 @@ export const DESIGNER_ACTIONS: Record<string, string> = {
   addEmptyLayer: 'designer.layer.add',
   noticeSkippedLayer: '- a notice for the person drawing, with a button',
   ensurePaintLayer: 'designer.layer.ensure_paint',
+  resolvePaintTarget: '- read-only target helper shared by ensurePaintLayer and StagePaintCommit',
   setActiveLayer: 'designer.layer.select',
   patchLayer: 'designer.layer.set',
   deleteLayer: 'designer.layer.delete',
