@@ -15,6 +15,7 @@
   }
   .sidebar.is-tablet-overlay::before {
     inset: 0;
+    background: var(--surface);
     box-shadow: var(--shadow-pop);
   }
   .sidebar.is-tablet-overlay .brand-name,
