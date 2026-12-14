@@ -75,7 +75,7 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
   useLayoutEffect(() => {
     setStageHost(ref.current?.closest('.stage') ?? null);
   }, []);
-  const hud = <>
+  const hud = <div className="shape-builder-hud">
     {!note && <div className="shape-builder-mode" role="group" aria-label="Shape Builder mode">
       {([['merge', 'Merge', 'Drag across regions to merge them into one shape'], ['delete', 'Delete', 'Drag across regions to delete them · hold Alt to flip the mode for a moment']] as const).map(([m, label, tip]) =>
         <button key={m} type="button" className={`opt sb-mode${(m === 'delete') === del ? ' is-on' : ''}${m === 'delete' ? ' is-delete' : ''}`} aria-pressed={(m === 'delete') === del} data-tip={tip} onClick={() => setDel(m === 'delete')}>{label}</button>)}
@@ -85,7 +85,7 @@ export function ShapeBuilder({ view, sessionId, doc }: { view: View; sessionId: 
       {COLORS.map(([c, label, tip]) => <button key={c} type="button" className={`opt sb-mode${c === color ? ' is-on' : ''}`} aria-pressed={c === color} data-tip={tip} onClick={() => setColor(c)}>{label}</button>)}
     </div>}
     <div className="stage-hint">{note ?? hint}</div>
-  </>;
+  </div>;
   return <>
     <svg ref={ref} className="stroke-ruler shape-knots shape-builder is-placing" aria-label="Shape Builder"
       onPointerDown={(e) => {
