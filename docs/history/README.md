@@ -90,6 +90,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [087: escala vectorial del Designer — repintar solo lo que cambia, banco por fases y auditoría externa «parcialmente» (2026-12-12)](087-2026-12-W50-escala-vectorial-render.md).
 - [088: guardado al soltar — el commit grande se construye fuera del hilo (2026-12-12)](088-2026-12-W50-guardado-fuera-del-hilo.md).
 - [089: Designer — menú del objeto, recorte, cuchillo, páginas, plantillas, paletas y miniaturas (2026-12-13)](089-2026-12-W50-designer-menus.md).
+- [090: Designer — pages infinitas, papelera, lotes 7–8 y rondas UI4–UI5 (2026-12-13/14)](090-2026-12-W50-pages-trash-lote7.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

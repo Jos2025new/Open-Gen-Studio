@@ -64,7 +64,7 @@ Herramienta de Shift+M con dos o más formas elegidas. Ocupa el lienzo mientras 
 - **Alt** (mantenido): en vez de unir, borra las regiones tocadas. Soltar Alt vuelve a unir.
 - **Esc** cancela el arrastre en curso.
 - **Límites:** con más de 64 áreas, o con demasiados vértices o regiones, no dibuja regiones y la barra dice «These shapes are too complex for the Shape Builder. Pick fewer or simpler shapes.» (`pathBoolean.ts:30-32`, `:328-351`).
-- Sin dos formas elegidas, la barra dice que hay que elegirlas con Edit y Shift-clic.
+- Sin selección previa, actúa sobre las formas editables de la page activa (resaltando la región en hover antes del clic); si hay menos de dos formas en la page, el aviso indica dibujar o elegir dos o más formas.
 
 ## Fix overlaps: arreglar un trazado que se cruza
 
@@ -89,7 +89,7 @@ Pruebas: `tests/fix-overlaps.test.ts` (id y estilo, un paso de deshacer, sin cru
 ## Límites conocidos
 
 - Solo una capa vectorial a la vez; no hay booleanas entre capas (pendiente en [pendientes-designer](../pendientes-designer.md), D40).
-- No hay Trim, Merge ni Crop del pathfinder (pendiente D39).
+- Pathfinder extra (`Trim`, `Minus back`, `Crop`, `Outline` y `Divide objects below`) ya vive en `shapeBoolean.ts` (Lote 7); `Merge` sigue pendiente (D39).
 - Las operaciones se aplican a formas, no a trazos Lineart (esos tienen sus herramientas en [nodos-modos](nodos-modos.md)).
 - Reconstrucción exacta: corregida (D43); falta prueba visual. Cuchillo y borrado por área siguen aproximados.
 

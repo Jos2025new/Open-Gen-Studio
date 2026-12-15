@@ -249,7 +249,7 @@ Técnico: [designer-menus](features/designer-menus.md).
 
 ## Páginas del documento
 
-Arriba a la derecha de la página hay dos iconos. `+` crea una mesa de trabajo nueva con el mismo tamaño (la base de las futuras páginas). `…` abre: `New`, `Transform`, `Rename`, `Save as Template`, `Extract color palette`, `Copy` (la imagen del documento al portapapeles), `Duplicate`, `Properties` y `Delete`, que pide confirmación en el mismo menú.
+Arriba a la derecha de la page activa hay dos iconos: `+` añade una page nueva y `…` abre el menú de page (`Rename`, `Size, preset & template…`, `Duplicate`, `Move / resize pages`, `Fit to content`, fondo transparente, `Copy page as PNG` y `Delete page` con deshacer). El menú `Document` de la barra superior agrupa las acciones del documento (`New document…`, `New document like this`, `Properties`, `Copy document`, `Duplicate` y `Delete document` con confirmación a la papelera).
 
 ## Plantillas y paletas
 
