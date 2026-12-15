@@ -10,11 +10,12 @@
     width: 13.375rem;
     height: calc(100dvh - 0.75rem);
     margin: 0;
-    z-index: 60;
+    z-index: 80;
     box-shadow: var(--shadow-pop);
   }
   .sidebar.is-tablet-overlay::before {
     inset: 0;
+    background: var(--surface);
     box-shadow: var(--shadow-pop);
   }
   .sidebar.is-tablet-overlay .brand-name,

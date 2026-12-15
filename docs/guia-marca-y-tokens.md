@@ -73,3 +73,5 @@ Si trabajas también con `.svg` abiertos a mano en Inkscape:
 | Sincronizar cambios pendientes | `library.item.sync` | Propagar logos, componentes y tokens en la sesión (útil en modo manual). |
 | Sincronizar carpeta Inkscape | `library.item.export_folder` | Escribir `brand-exports/<kit>/assets-<ver>/`, `tokens.json` y actualizar symlink `vigente/`. |
 | Tokens `{token}` al dibujar | `designer.layer.add_text`, `designer.layer.add_shapes` | Usar `"{nombre.token}"` en `color`, `fill`, `stroke`, `fontFamily`, `fontSize`, `radius`/`rx` y `width`/`w`. |
+
+> **Paletas guardadas (2026-12-13):** una paleta que extraes o guardas desde el Designer (`Color › Palette from…`) vive en la Library como paleta, no como kit de marca: nunca se elige sola como tu marca en uso, no activa la tarjeta «Link all» y no cambia los colores de las formas nuevas. En el selector de color, la sección `Brand` muestra los tokens de color del kit en uso; las paletas tienen cada una su sección aparte y ya no hay «paleta activa». Detalle en [designer-menus](features/designer-menus.md).

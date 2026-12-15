@@ -1,11 +1,15 @@
 import { normalizeObjectTree } from './objectTreeNormalize';
 import type { DesignDoc, VectorShape } from '../types';
-import { toast } from '../../store/store';
-import { getDoc, patchLayer } from './actions';
-import { objectPicks, onlyPick, setObjectPick } from './objectSelection';
+import { toast, useStore } from '../../store/store';
+import { getDoc } from './actions';
+import { mutateDoc } from './docActions';
+import { updateLayer } from './doc';
+import { builderSetOf, clipGroupConflict, MASK_FREED, MASKS_LEFT_OUT } from './shapeBuilderSet';
+import { tidyClips } from './clipGeometry';
+import { objectPicks, onlyPick, setObjectPicks } from './objectSelection';
 import { faces as planarFaces, flatten, mergeFaces } from './pathBoolean';
 import type { Pt, Seg } from './pathNodes';
-import { areaOf, booleanShapes, isFillable, restyle, type BoolOp } from './shapeBoolean';
+import { areaOf, booleanShapes, isFillable, outlineOf, restyle, type BoolOp } from './shapeBoolean';
 
 /*
  * Applying booleans and the Shape Builder to the document. Both read the shapes picked in one vector layer (picks that
@@ -23,26 +27,6 @@ export function pickedShapes(doc: DesignDoc, pick: { layerId: string; ids: strin
   return shapes.length >= 2 ? { layerId: layer.id, shapes } : null;
 }
 
-/**
- * Replace `inputs` by `results`: a result with an input's id takes that input's place, the new ones go at the place of
- * the top-most input, the rest of the layer stays. One undo step; the results end up picked.
- */
-function replaceShapes(sessionId: string, docId: string, layerId: string, inputs: VectorShape[], results: VectorShape[], alsoPicked: string[] = []): void {
-  const layer = getDoc(sessionId, docId)?.layers.find((l) => l.id === layerId);
-  if (layer?.type !== 'vector') return;
-  const gone = new Set(inputs.map((s) => s.id)), top = Math.max(...layer.shapes.map((s, i) => (gone.has(s.id) ? i : -1)));
-  // New pieces go where the top-most input was: at its place and in its group, as Inkscape and Illustrator leave a result.
-  const byId = new Map(results.map((r) => [r.id, r])), fresh = results.filter((r) => !gone.has(r.id)).map((r) => ({ ...r, groupId: layer.shapes[top]?.groupId }));
-  const shapes = layer.shapes.flatMap((s, i) => {
-    const same = gone.has(s.id) ? byId.get(s.id) : s;
-    return i === top ? [...(same ? [same] : []), ...fresh] : same ? [same] : [];
-  });
-  // Groups emptied by the operation go, and the tree stays whole (objectTreeNormalize.ts).
-  const next = normalizeObjectTree({ ...layer, shapes });
-  patchLayer(sessionId, docId, layerId, { shapes: next.shapes, objectGroups: next.objectGroups });
-  setObjectPick(docId, { layerId, ids: [...results.map((s) => s.id), ...alsoPicked] });
-}
-
 /** Why the picks cannot be combined: says what is wrong (locked or hidden layer, not vector, too few shapes). */
 function refusal(doc: DesignDoc | undefined, picks: readonly { layerId: string; ids: string[] }[]): string {
   if (picks.length > 1) return 'Combining works inside one layer: pick shapes of a single layer.';
@@ -57,12 +41,19 @@ function refusal(doc: DesignDoc | undefined, picks: readonly { layerId: string; 
 /** Run a boolean operation on the picked shapes. Returns the message shown to the user when nothing was done. */
 export function applyBoolean(sessionId: string, docId: string, op: BoolOp): string | null {
   const doc = getDoc(sessionId, docId);
-  const got = doc && pickedShapes(doc, onlyPick(objectPicks(docId)));
-  if (!got) { const why = refusal(doc, objectPicks(docId)); toast(why, 'info', 5000); return why; }
+  const all = doc && pickedShapes(doc, onlyPick(objectPicks(docId)));
+  if (!all) { const why = refusal(doc, objectPicks(docId)); toast(why, 'info', 5000); return why; }
+  // Clipping masks are never combined (MASKS_LEFT_OUT): they stay as they are.
+  const got = { ...all, shapes: all.shapes.filter((s) => !s.isClip) }, masks = all.shapes.length - got.shapes.length;
+  if (masks && got.shapes.length < 2) { toast(MASKS_LEFT_OUT, 'info', 5000); return MASKS_LEFT_OUT; }
+  const mixed = clipGroupConflict(got.shapes);
+  if (mixed) { toast(mixed, 'info', 5000); return mixed; }
   const out = booleanShapes(op, got.shapes);
   if (typeof out === 'string') { toast(out, 'info', 5000); return out; }
   // Ignored shapes (open paths with no fill) stay where they were.
-  replaceShapes(sessionId, docId, got.layerId, got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes);
+  const freed = replaceAcross(sessionId, docId, got.layerId, new Map(got.shapes.map((s) => [s.id, got.layerId])), got.shapes.filter((s) => op === 'divide' || isFillable(s)), out.shapes, []);
+  if (freed) toast(MASK_FREED, 'info', 5000);
+  if (masks) toast(MASKS_LEFT_OUT, 'info', 5000);
   if (out.ignored) toast(`${out.ignored} open path${out.ignored === 1 ? '' : 's'} without fill ${out.ignored === 1 ? 'was' : 'were'} left out.`, 'info', 5000);
   return null;
 }
@@ -72,21 +63,25 @@ export function applyBoolean(sessionId: string, docId: string, op: BoolOp): stri
 export interface BuilderModel {
   /** The fillable shapes the faces were computed from, back to front. */
   shapes: VectorShape[];
+  /** Open paths without fill: they cut the faces they cross, like Divide. */
+  cutters: Pt[][];
   /** null: too complex. */
   faces: Array<{ segs: Seg[]; sources: number[]; rings: Pt[][]; box: [number, number, number, number] }> | null;
 }
-let cached: BuilderModel | null = null;
+let cached: { key: VectorShape[]; model: BuilderModel } | null = null;
 
-/** The planar faces of the shapes, computed once while the very same shape objects are picked. */
+/** The planar faces of the shapes (open unfilled paths cut them), computed once while the very same shape objects are picked. */
 export function builderModel(picked: VectorShape[]): BuilderModel {
+  if (cached && cached.key.length === picked.length && cached.key.every((s, i) => s === picked[i])) return cached.model;
   const shapes = picked.filter(isFillable);
-  if (cached && cached.shapes.length === shapes.length && cached.shapes.every((s, i) => s === shapes[i])) return cached;
-  const found = shapes.length >= 2 ? planarFaces(shapes.map(areaOf)) : [];
-  cached = { shapes, faces: found && found.map((f) => {
+  const cutters = picked.filter((s) => !isFillable(s)).flatMap((s) => flatten(outlineOf(s), 0.25).filter((q) => !q.closed).map((q) => q.points));
+  const found = shapes.length >= 2 ? planarFaces(shapes.map(areaOf), cutters) : [];
+  const model: BuilderModel = { shapes, cutters, faces: found && found.map((f) => {
     const rings = flatten(f.segs, 0.25).map((r) => r.points), xs = rings.flat().map((q) => q[0]), ys = rings.flat().map((q) => q[1]);
     return { ...f, rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as [number, number, number, number] };
   }) };
-  return cached;
+  cached = { key: [...picked], model };
+  return model;
 }
 
 /** The face under a page point (even-odd over its outer contour and holes), or -1. */
@@ -102,15 +97,50 @@ export function faceAt(model: BuilderModel, p: Pt): number {
   }) ?? -1;
 }
 
+export type BuilderColor = 'top' | 'bottom' | 'current';
+
 /**
- * One builder gesture: `touched` faces are merged into one new shape (styled like the top-most shape covering face
- * `start`, else the first touched face) or deleted. Each original keeps its untouched faces (restyled like itself) and
- * disappears when none are left; originals the gesture did not reach stay exactly as they were.
+ * Replace shapes across layers in one undo step: a result with an input's id stays in that input's layer and place; new
+ * results go to the layer of the top-most input (at its place, in its group); inputs without a result disappear.
+ * Returns how many masks were left clipping nothing and became normal shapes (MASK_FREED).
  */
-export function applyBuilder(sessionId: string, docId: string, layerId: string, ids: string[], touched: number[], mode: 'merge' | 'delete', start = -1): boolean {
-  const doc = getDoc(sessionId, docId), layer = doc?.layers.find((l) => l.id === layerId);
-  if (layer?.type !== 'vector' || layer.locked || !touched.length) return false;
-  const model = builderModel((layer.shapes as VectorShape[]).filter((s) => ids.includes(s.id)));
+function replaceAcross(sessionId: string, docId: string, topLayer: string, owner: Map<string, string>, inputs: VectorShape[], results: VectorShape[], alsoPicked: string[]): number {
+  const gone = new Set(inputs.map((x) => x.id)), byId = new Map(results.map((r) => [r.id, r]));
+  let freed = 0;
+  mutateDoc(sessionId, docId, (d) => {
+    let next = d;
+    for (const lid of new Set(owner.values())) {
+      const layer = next.layers.find((l) => l.id === lid);
+      if (layer?.type !== 'vector') continue;
+      const top = Math.max(...layer.shapes.map((x, i) => (gone.has(x.id) ? i : -1)));
+      const fresh = lid === topLayer ? results.filter((r) => !gone.has(r.id)).map((r) => ({ ...r, groupId: layer.shapes[top]?.groupId })) : [];
+      const shapes = layer.shapes.flatMap((x, i) => {
+        const same = gone.has(x.id) ? byId.get(x.id) : x;
+        return i === top ? [...(same ? [same] : []), ...fresh] : same ? [same] : [];
+      });
+      // A clip whose clipped shapes are gone is a plain shape again (tidyClips), so no orphan mask is left.
+      const tidied = tidyClips(shapes);
+      freed += tidied.filter((x, i) => shapes[i].isClip && !x.isClip).length;
+      const tidy = normalizeObjectTree({ ...layer, shapes: tidied });
+      next = updateLayer(next, lid, { shapes: tidy.shapes, objectGroups: tidy.objectGroups });
+    }
+    return next;
+  });
+  setObjectPicks(docId, [{ layerId: topLayer, ids: [...results.map((r) => r.id), ...alsoPicked] }]);
+  return freed;
+}
+
+/**
+ * One builder gesture on the shapes `ids` (any vector layers): `touched` faces are merged into one new shape or deleted. The
+ * merged shape is styled by `color` (top-most / bottom-most shape covering the face where the drag began, or the current fill).
+ * Each original keeps its untouched faces (restyled like itself) and disappears when none are left; originals the gesture
+ * did not reach stay exactly as they were. The result goes to the layer of the top-most shape, one undo step. Shapes of
+ * different clipping groups are refused (`report.why`).
+ */
+export function applyBuilder(sessionId: string, docId: string, ids: string[], touched: number[], mode: 'merge' | 'delete', start = -1, color: BuilderColor = 'top', report?: { why?: string; freed?: number }): boolean {
+  const doc = getDoc(sessionId, docId), set = doc && builderSetOf(doc, ids);
+  if (!set || !touched.length) return false;
+  const model = builderModel(set.shapes);
   if (!model.faces) return false;
   const hit = new Set(touched.filter((i) => model.faces![i]));
   if (!hit.size) return false;
@@ -121,19 +151,30 @@ export function applyBuilder(sessionId: string, docId: string, layerId: string, 
   }
   const kept = (i: number) => model.faces!.filter((f, k) => f.sources.includes(i) && !hit.has(k));
   const reached = (i: number) => model.faces!.some((f, k) => f.sources.includes(i) && hit.has(k));
+  // The shapes the gesture reaches must share one clipping group (MIXED_CLIPS): else nothing changes and the reason comes back.
+  const mixed = clipGroupConflict(model.shapes.filter((_, i) => reached(i)), set.owner);
+  if (mixed) { if (report) report.why = mixed; return false; }
   const results: VectorShape[] = [];
   model.shapes.forEach((s, i) => {
     if (!reached(i)) { results.push(s); return; }
     const rest = kept(i);
+    // An original whose remaining faces are only slivers (mergeFaces drops them) disappears.
     const segs = rest.length ? mergeFaces(rest.map((f) => f.segs)) : [];
     if (segs.length) results.push(restyle(s, segs, s.id));
   });
   if (mode === 'merge') {
     const lead = hit.has(start) ? start : [...hit][0];
     const segs = mergeFaces([...hit].map((i) => model.faces![i].segs));
-    if (segs.length) results.push(restyle(model.shapes[Math.max(...model.faces![lead].sources)], segs));
+    const src = model.faces[lead].sources;
+    if (segs.length) {
+      const made = restyle(model.shapes[color === 'bottom' ? Math.min(...src) : Math.max(...src)], segs);
+      const ui = useStore.getState().ui, fill = ui.shape?.fill ?? ui.brush?.color;
+      results.push(color === 'current' && fill ? { ...made, fill, fillGradient: undefined, fillToken: undefined } as VectorShape : made);
+    }
   }
-  // The picks that were not part of the faces (open paths) stay picked too, so the tool keeps working on the same selection.
-  replaceShapes(sessionId, docId, layerId, model.shapes, results, ids.filter((id) => !model.shapes.some((s) => s.id === id)));
+  // Picks that were not part of the faces (open paths cutting them) stay picked and untouched.
+  const loose = set.shapes.filter((x) => !model.shapes.includes(x));
+  const freed = replaceAcross(sessionId, docId, set.layerId, set.owner, model.shapes, results, loose.map((x) => x.id));
+  if (report && freed) report.freed = freed;
   return true;
 }

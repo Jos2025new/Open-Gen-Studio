@@ -8,6 +8,7 @@ import { ColorPair } from './ColorPair';
 import { ColorPlane } from './ColorPlane';
 import { ColorChannels } from './ColorChannels';
 import { patchShape, usePickedShape } from './ShapeLookFields';
+import { PalettePanel } from './PalettePanel';
 
 export function ColorModule({ doc }: { doc: DesignDoc }) {
   const brush = useStore((s) => s.ui.brush);
@@ -95,6 +96,7 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
           onColorValueChange={(value, hex) => setColor(hex, value)} alpha={Math.round((opacity ?? 1) * 100)} onAlphaChange={setOpacity}
           workingProfile={doc.color?.workingProfile ?? 'builtin:srgb'} />
       </>}
+      <PalettePanel sessionId={sessionId} doc={doc} current={color} onPick={(hex) => { if (target === 'brush' || picked) setColor(hex); }} />
     </div>
   );
 }

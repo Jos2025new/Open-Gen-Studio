@@ -1,18 +1,20 @@
 ---
 type: inventario
 title: Menús contextuales y popovers
-description: Los clics derechos que existen en el Designer (solo dos) y la lista de popovers que abren los botones.
+description: Los clics derechos del Designer (objeto, página, regla o guía, y muestras de color) y la lista de popovers que abren los botones.
 tags: [designer, menus, popovers, contextual]
-updated: 2026-10-28
+updated: 2026-12-13
 related: [guias, selector-de-color, capas, barra-superior, lienzo-gestos]
 ---
 # Menús contextuales y popovers
 
-El Designer NO tiene un menú de clic derecho general: una búsqueda de `onContextMenu` en `components/designer`, `components/studio` y `components/ui` solo encuentra dos usos (`Stage.tsx:1336` y `InlineControls.tsx:61`). El resto de la página usa el menú nativo del navegador. Abajo van los dos, y a continuación todos los popovers abiertos por un botón, para que el reagrupado no pierda ninguno.
+Hasta 2026-10-28 el Designer no tenía menú de clic derecho general (solo dos usos de `onContextMenu`: la regla y las muestras guardadas); desde `task/designer-menus` el escenario abre el menú del objeto y el de reglas y guías (filas siguientes). Las líneas con `archivo:línea` de abajo son del 2026-10-28. El resto de la página usa el menú nativo del navegador. Abajo van los dos, y a continuación todos los popovers abiertos por un botón, para que el reagrupado no pierda ninguno.
 
 | Control | Dónde está hoy | Qué estado modifica | Cuándo aparece | Notas | Dónde quedaría en la propuesta | Estado | Mockup |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Clic derecho en una regla | Reglas del lienzo (`Stage.tsx:1336`) | `clearGuides`; aviso «Guides cleared» | Reglas visibles y hay guías | Sin menú: borra todas las guías al instante, sin confirmar | Igual que hoy | se conserva | no dibujado |
+| Clic derecho en un objeto | Escenario (`Stage.tsx`, `ObjectContextMenu.tsx`) | Orden, recorte, booleanas, grupo, portapapeles y Assets (ver [designer-menus](../features/designer-menus.md)) | Clic derecho sobre una forma | `Arrange`, `Clipping`, `Boolean`, `Group`/`Ungroup`, `Copy` (`Copy object`, `Copy as PNG`, `Paste object` = Ctrl+V desde el portapapeles del sistema, `Copy properties`, `Paste properties` › All/Fill/Stroke/Effects), `Change object…`, `Save to Assets`; el SVG copiado viaja como texto; caparazón `ContextMenuShell` | Igual que hoy | se conserva | no dibujado |
+| Clic derecho en una regla o una guía | Reglas y guías del lienzo (`GuideContextMenu.tsx`) | `Guide properties…`, `Save guides as template`, `Delete guide`, `Clear all guides` (2026-12-12; antes borraba todas las guías al instante) | Reglas visibles | `Clear all guides` queda desactivado sin guías | Igual que hoy | se conserva | no dibujado |
+| Iconos `+` y `…` de la página | Esquina superior derecha de la página (`DocPageActions.tsx`) | Nueva mesa de trabajo y acciones del documento | Hay documento | No es clic derecho; usa el mismo caparazón de menú | Igual que hoy | se conserva | no dibujado |
 | Clic derecho en una muestra guardada | Selector de color (`InlineControls.tsx:61`) | `removeSwatch` (la quita de `ui.swatches`) | Muestra guardada (no las recientes) | Sin menú ni confirmación; detalle en [[selector-de-color]] | Igual que hoy | se conserva | no dibujado |
 | Popover Snap | Barra Edit (`SnapControl.tsx:17`) | Casillas de snap ([[alinear-editar]]) | Tool = move | 220 px, `bottom-start` | Igual que hoy | se conserva | no dibujado |
 | Popover Transform | Barra Edit y Edit card (`ToolSettings.tsx:129`) | Espejo y giro ([[alinear-editar]]) | Con selección | 220 px | Igual que hoy | se conserva | no dibujado |

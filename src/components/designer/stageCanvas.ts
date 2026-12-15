@@ -1,4 +1,4 @@
-import { drawGuides } from './drawGuides';
+import { DEFAULT_GRID, drawGrid, drawGuides, drawLayoutGrids, GRID_SNAP_COLOR } from './drawGuides';
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { stageCanvasPadding } from '../../engine/design/viewCoordinates';
 import type { Layer } from '../../engine/types';
@@ -7,7 +7,9 @@ import { drawDoc, drawLayer, layerBox } from '../../engine/design/render';
 import { unionBox } from '../../engine/design/doc';
 import { drawEditMarquee } from './StageEditMarquee';
 import { worldPoints } from '../../engine/design/strokes';
-import { checkerTile, drawTransformOverlay } from './stageSprites';
+import { drawTransformOverlay } from './stageSprites';
+import { clipToPagesPath, stageNeedsInfinite, drawPageChrome, drawPagePapers, viewportWorldBox } from './stagePages';
+import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
 import { outlinePicked } from './stageObjMove';
 import { paintGradient } from '../../engine/design/gradient';
 import { pickedIn } from '../../engine/design/objectSelection';
@@ -45,7 +47,14 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   } = state;
   const { view: proofView, version: proofVersion } = useProofView(doc.id);
   const precision = usePrecisionStage(doc, rv, editingText);
+  const uiGrid = useStore((s) => (s.ui.showGrid && !state.board ? s.ui.gridSize ?? DEFAULT_GRID : 0));
+  const grid = !state.board && doc.grid
+    ? (doc.grid.visible === false ? 0 : doc.grid.size ?? DEFAULT_GRID)
+    : uiGrid;
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter)) && !state.board;
+  const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
+  const hidePages = useStore((s) => Boolean(s.ui.hidePages));
+  const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
 
   // Pre-warm Before/After untouched source canvases in the background after a cold reload
@@ -77,35 +86,18 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.zoom, view.zoom);
-    // Checkerboard shows transparency.
-    if (!doc.background) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, doc.width, doc.height);
-      ctx.clip();
-      // 12 px screen cells anchored at the page corner, as one repeated tile (one fill instead of a rect per cell,
-      // which grew with the square of the zoom). Drawn in screen space; the clip above still holds.
-      const pattern = ctx.createPattern(checkerTile(), 'repeat');
-      if (pattern) {
-        pattern.setTransform(new DOMMatrix().translate(view.x, view.y));
-        ctx.setTransform(dpr, 0, 0, dpr, off, off);
-        ctx.fillStyle = pattern;
-        ctx.fillRect(view.x, view.y, doc.width * view.zoom, doc.height * view.zoom);
-      }
-      ctx.restore();
-    }
+    // Paint every page paper (2-step shadow, fill or checkerboard) on the infinite canvas.
+    const pageOpts = { hidePages, dpr, off, stageBg };
+    const viewport = viewportWorldBox(view, size, pad);
+    drawPagePapers(ctx, doc, view, { ...pageOpts, viewport });
+    // Retained page for legacy single-page docs; retained tiles on the infinite path otherwise (see stageNeedsInfinite).
+    const useInfinite = stageNeedsInfinite(doc);
     const drawPage = (target: CanvasRenderingContext2D) => {
       if (beforeAfter) {
         // Render-only Before comparison: draw non-FX layers directly, substituting developed raster layers
         // with their untouched before-canvas without mutating raster buffers (no rv loop, no IDB write, no Undo).
         target.save();
-        target.beginPath();
-        target.rect(0, 0, doc.width, doc.height);
-        target.clip();
-        if (doc.background) {
-          target.fillStyle = doc.background;
-          target.fillRect(0, 0, doc.width, doc.height);
-        }
+        if (clipViewToPages) clipToPagesPath(target, doc);
         for (const layer of doc.layers) {
           if (!layer.visible || layer.opacity <= 0 || layer.type === 'fx' || layer.id === editingText) continue;
           if (layer.type === 'raster' && layer.develop) {
@@ -129,7 +121,12 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         target.drawImage(precision.frame.canvas, 0, 0);
         recordPrecisionRender(doc.id, precision.frame.backend);
       } else {
-        drawDoc(target, doc, { hideLayerId: editingText ?? undefined });
+        target.save();
+        if (clipViewToPages) clipToPagesPath(target, doc);
+        drawDoc(target, doc, useInfinite
+          ? { hideLayerId: editingText ?? undefined, unclipped: true, viewport }
+          : { hideLayerId: editingText ?? undefined });
+        target.restore();
         recordPrecisionRender(doc.id, 'canvas2d', precisionUsesLinear(resolveDocColor(doc).precision)
           ? precision.error ?? 'High-precision composition pending' : null);
       }
@@ -173,10 +170,13 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     // Gradient being dragged: drawn live over the page, as it will land.
     if (preview?.kind === 'gradient') paintGradient(ctx, doc, gradientSpec, preview.x0, preview.y0, preview.x1, preview.y1, getSelection(doc.id));
     drawSelect(ctx, doc, view, selDraft, modsHeld.current);
-    // The page edge, lighter than the workspace, so an empty or dark page still reads as a page.
-    ctx.strokeStyle = tok('--border-strong', '#55555e');
-    ctx.lineWidth = 1 / view.zoom;
-    ctx.strokeRect(0, 0, doc.width, doc.height);
+    // Single-page outline (multi-page docs draw every page's real frame in drawPageChrome, avoiding a ghost box at 0,0).
+    if (!hasMultiplePages(doc)) {
+      const ap = activePageOf(doc);
+      ctx.strokeStyle = tok('--border-strong', '#55555e');
+      ctx.lineWidth = 1 / view.zoom;
+      ctx.strokeRect(ap.x, ap.y, ap.width, ap.height);
+    }
     if (live) drawStroke(ctx, live);
     ctx.restore();
 
@@ -186,20 +186,24 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     if (editMarquee) drawEditMarquee(ctx, editMarquee, view);
     const sx = (x: number) => view.x + x * view.zoom;
     const sy = (y: number) => view.y + y * view.zoom;
-    ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
-    ctx.lineWidth = 1;
-    ctx.strokeRect(Math.round(sx(0)) + 0.5, Math.round(sy(0)) + 0.5, Math.round(doc.width * view.zoom), Math.round(doc.height * view.zoom));
+    if (!hasMultiplePages(doc)) {
+      const ap = activePageOf(doc);
+      ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(sx(ap.x)) + 0.5, Math.round(sy(ap.y)) + 0.5, Math.round(ap.width * view.zoom), Math.round(ap.height * view.zoom));
+    }
+    if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom, size);
     // Ruler guides across the whole view (the one being dragged replaces its saved position).
     if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
     // Snap guides: the line the moving layer sticks to, across the view.
     const g = guideLines;
     if (g.x != null || g.y != null) {
       ctx.save();
-      ctx.strokeStyle = '#ff4fd8';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 3]);
-      if (g.x != null) { ctx.beginPath(); ctx.moveTo(Math.round(sx(g.x)) + 0.5, -pad); ctx.lineTo(Math.round(sx(g.x)) + 0.5, size.h + pad); ctx.stroke(); }
-      if (g.y != null) { ctx.beginPath(); ctx.moveTo(-pad, Math.round(sy(g.y)) + 0.5); ctx.lineTo(size.w + pad, Math.round(sy(g.y)) + 0.5); ctx.stroke(); }
+      // A grid line is drawn in teal, apart from guides, page edges and layer alignments (magenta).
+      if (g.x != null) { ctx.strokeStyle = g.grid?.x ? GRID_SNAP_COLOR : '#ff4fd8'; ctx.beginPath(); ctx.moveTo(Math.round(sx(g.x)) + 0.5, -pad); ctx.lineTo(Math.round(sx(g.x)) + 0.5, size.h + pad); ctx.stroke(); }
+      if (g.y != null) { ctx.strokeStyle = g.grid?.y ? GRID_SNAP_COLOR : '#ff4fd8'; ctx.beginPath(); ctx.moveTo(-pad, Math.round(sy(g.y)) + 0.5); ctx.lineTo(size.w + pad, Math.round(sy(g.y)) + 0.5); ctx.stroke(); }
       ctx.restore();
     }
     // Several layers picked: each one's box (dashed) and the box around all of them.
@@ -291,5 +295,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
       ctx.restore();
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion]);
+    if (!state.board && doc.layoutGrids?.length) drawLayoutGrids(ctx, doc, sx, sy, view.zoom);
+    drawPageChrome(ctx, doc, view, pageOpts);
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages, stageBg]);
 }

@@ -11,6 +11,7 @@ import { floodMask } from './fill';
 import { invert } from './matrix';
 import { record } from './history';
 import { pixelsNotReady } from './rasterMissing';
+import { activePageOf, pageAtPoint, pagesBounds } from './pages';
 
 /*
  * Pixel selection of a design (rectangle or lasso): a polygon in page coordinates, optionally inverted. It lives in
@@ -29,6 +30,24 @@ export interface PixelSelection {
   mask?: HTMLCanvasElement;
   box?: { x: number; y: number; w: number; h: number } | null;
   edge?: HTMLCanvasElement;
+  /** World position of the mask's (and the edge's) pixel (0, 0); absent = (0, 0), page 1 of a legacy document. */
+  at?: { x: number; y: number };
+}
+
+type Frame = { x: number; y: number; w: number; h: number };
+/**
+ * The frame selection masks are drawn in: every page, in whole pixels. A legacy document (page 1 at (0,0)) gets
+ * 0,0,W×H, as before; pages elsewhere (a moved page 1, pages 2+) are inside it, so a selection there has pixels.
+ */
+export function selectionFrame(doc: Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages'>): Frame {
+  const b = pagesBounds(doc), x = Math.floor(b.x), y = Math.floor(b.y);
+  return { x, y, w: Math.max(1, Math.ceil(b.x + b.w) - x), h: Math.max(1, Math.ceil(b.y + b.h) - y) };
+}
+/** World position of selectionMask(doc, sel)'s pixel (0, 0). */
+export function maskAt(doc: Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages'>, sel: PixelSelection): { x: number; y: number } {
+  if (sel.mask) return sel.at ?? { x: 0, y: 0 };
+  const f = selectionFrame(doc);
+  return { x: f.x, y: f.y };
 }
 
 export type SelectCombine = 'replace' | 'add' | 'subtract' | 'intersect';
@@ -57,8 +76,10 @@ export function useSelectionVersion(): number {
   return useSyncExternalStore((fn) => (listeners.add(fn), () => listeners.delete(fn)), () => version);
 }
 
+/** Select the whole active page (page 1 of a legacy document). */
 export function selectAll(doc: DesignDoc): void {
-  setSelection(doc.id, { points: [[0, 0], [doc.width, 0], [doc.width, doc.height], [0, doc.height]] });
+  const p = activePageOf(doc);
+  setSelection(doc.id, { points: [[p.x, p.y], [p.x + p.width, p.y], [p.x + p.width, p.y + p.height], [p.x, p.y + p.height]] });
 }
 
 export function invertSelection(doc: DesignDoc): void {
@@ -71,7 +92,7 @@ export function invertSelection(doc: DesignDoc): void {
     c.fillRect(0, 0, out.width, out.height);
     c.globalCompositeOperation = 'destination-out';
     c.drawImage(sel.mask, 0, 0);
-    return setSelection(doc.id, maskSelection(out));
+    return setSelection(doc.id, maskSelection(out, sel.at));
   }
   setSelection(doc.id, { ...sel, inverted: !sel.inverted });
 }
@@ -83,7 +104,7 @@ export function invertSelection(doc: DesignDoc): void {
 export function growSelection(doc: DesignDoc, px: number): void {
   const sel = getSelection(doc.id);
   if (!sel || !Math.round(Math.abs(px))) return;
-  setSelection(doc.id, maskSelection(growMask(selectionMask(doc, sel), px)));
+  setSelection(doc.id, maskSelection(growMask(selectionMask(doc, sel), px), maskAt(doc, sel)));
 }
 
 /** A mask `px` wider on every side (narrower when negative). */
@@ -107,18 +128,23 @@ function growMask(mask: HTMLCanvasElement, px: number): HTMLCanvasElement {
   return px > 0 ? grown(mask) : flip(grown(flip(mask)));
 }
 
-const masks = new WeakMap<PixelSelection, HTMLCanvasElement>();
-/** The selection as a page-sized mask (alpha = selected), whatever its kind. Cached per selection. */
-export function selectionMask(doc: Pick<DesignDoc, 'width' | 'height'>, sel: PixelSelection): HTMLCanvasElement {
+const masks = new WeakMap<PixelSelection, { key: string; canvas: HTMLCanvasElement }>();
+/**
+ * The selection as a mask (alpha = selected), whatever its kind; its pixel (0, 0) is at maskAt(doc, sel). A polygon
+ * is drawn in selectionFrame (every page). Cached per selection and frame.
+ */
+export function selectionMask(doc: Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages'>, sel: PixelSelection): HTMLCanvasElement {
   if (sel.mask) return sel.mask;
+  const f = selectionFrame(doc), key = `${f.x},${f.y},${f.w},${f.h}`;
   const hit = masks.get(sel);
-  if (hit) return hit;
-  const out = createCanvas(Math.round(doc.width), Math.round(doc.height));
+  if (hit?.key === key) return hit.canvas;
+  const out = createCanvas(f.w, f.h);
   const c = ctx2d(out);
+  if (f.x || f.y) c.translate(-f.x, -f.y);
   selectionPath(c, doc, sel);
   c.fillStyle = '#fff';
   c.fill('evenodd');
-  masks.set(sel, out);
+  masks.set(sel, { key, canvas: out });
   return out;
 }
 
@@ -130,12 +156,13 @@ export function selectionClipFor(doc: DesignDoc, layer: RasterLayer): HTMLCanvas
   const c = ctx2d(out);
   c.setTransform(layer.pxWidth / layer.width, 0, 0, layer.pxHeight / layer.height, (-layer.x * layer.pxWidth) / layer.width, (-layer.y * layer.pxHeight) / layer.height);
   if (layer.transform) c.transform(...invert(layer.transform));
-  c.drawImage(selectionMask(doc, sel), 0, 0);
+  const at = maskAt(doc, sel);
+  c.drawImage(selectionMask(doc, sel), at.x, at.y);
   return out;
 }
 
 /** A mask selection with its bounds and outline (pixels selected next to unselected ones, drawn as dashes). */
-export function maskSelection(mask: HTMLCanvasElement): PixelSelection | null {
+export function maskSelection(mask: HTMLCanvasElement, at?: { x: number; y: number }): PixelSelection | null {
   const w = mask.width, h = mask.height;
   const a = ctx2d(mask).getImageData(0, 0, w, h).data;
   const on = (i: number) => a[i * 4 + 3] > 127;
@@ -155,7 +182,8 @@ export function maskSelection(mask: HTMLCanvasElement): PixelSelection | null {
   }
   if (x1 < 0) return null;
   ec.putImageData(img, 0, 0);
-  return { points: [], mask, box: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, edge };
+  const ox = at?.x ?? 0, oy = at?.y ?? 0;
+  return { points: [], mask, box: { x: x0 + ox, y: y0 + oy, w: x1 - x0 + 1, h: y1 - y0 + 1 }, edge, ...(ox || oy ? { at: { x: ox, y: oy } } : {}) };
 }
 
 /** `next` combined with the current selection: replaced, added to it, cut out of it, or kept only where both overlap. */
@@ -163,12 +191,13 @@ export function combineSelection(doc: DesignDoc, next: PixelSelection | null, mo
   const cur = getSelection(doc.id);
   if (mode === 'replace' || !cur) return setSelection(doc.id, mode === 'subtract' ? cur : next);
   if (!next) return mode === 'intersect' ? setSelection(doc.id, null) : undefined;
-  const out = createCanvas(Math.round(doc.width), Math.round(doc.height));
+  // Both drawn in the frame of every page, each at its own position.
+  const f = selectionFrame(doc), out = createCanvas(f.w, f.h), a = maskAt(doc, cur), b = maskAt(doc, next);
   const c = ctx2d(out);
-  c.drawImage(selectionMask(doc, cur), 0, 0);
+  c.drawImage(selectionMask(doc, cur), a.x - f.x, a.y - f.y);
   c.globalCompositeOperation = mode === 'add' ? 'source-over' : mode === 'intersect' ? 'destination-in' : 'destination-out';
-  c.drawImage(selectionMask(doc, next), 0, 0);
-  setSelection(doc.id, maskSelection(out));
+  c.drawImage(selectionMask(doc, next), b.x - f.x, b.y - f.y);
+  setSelection(doc.id, maskSelection(out, { x: f.x, y: f.y }));
 }
 
 export interface WandOptions { threshold?: number; expand?: number; smooth?: number; sample?: 'layer' | 'all' }
@@ -177,8 +206,11 @@ export interface WandOptions { threshold?: number; expand?: number; smooth?: num
  * from the active layer alone or from everything visible. Returns the selection, or why not.
  */
 export function wandSelection(doc: DesignDoc, x: number, y: number, o: WandOptions): PixelSelection | null | string {
-  const w = Math.round(doc.width), h = Math.round(doc.height);
-  x = Math.floor(x); y = Math.floor(y);
+  // The page under the click: a legacy document's page 1 at (0,0) samples exactly as before.
+  const page = pageAtPoint(doc, x, y);
+  if (!page) return null;
+  const px = Math.round(page.x), py = Math.round(page.y), w = Math.round(page.width), h = Math.round(page.height), moved = px !== 0 || py !== 0;
+  x = Math.floor(x) - px; y = Math.floor(y) - py;
   if (x < 0 || y < 0 || x >= w || y >= h) return null;
   const only = o.sample === 'layer' ? activeLayer(doc) : null;
   if (o.sample === 'layer' && !only) return 'Select a layer first, or sample all layers.';
@@ -187,7 +219,9 @@ export function wandSelection(doc: DesignDoc, x: number, y: number, o: WandOptio
   if (missing.length) return pixelsNotReady(missing.map((l) => l.id));
   const sample = createCanvas(w, h);
   const sc = ctx2d(sample);
-  if (only) drawLayer(sc, { ...only, visible: true }); else drawDoc(sc, doc, { origin: 'selection' });
+  if (moved) sc.translate(-px, -py);
+  if (only) drawLayer(sc, { ...only, visible: true });
+  else drawDoc(sc, doc, moved ? { origin: 'selection', unclipped: true, viewport: { x: px, y: py, w, h } } : { origin: 'selection' });
   const region = floodMask(sc.getImageData(0, 0, w, h).data, w, h, x, y, Math.max(0, Math.min(255, o.threshold ?? 24)), 0);
   const picked = createCanvas(w, h);
   const pc = ctx2d(picked);
@@ -205,7 +239,7 @@ export function wandSelection(doc: DesignDoc, x: number, y: number, o: WandOptio
     mc.drawImage(hard, 0, 0);
     mc.filter = 'none';
   }
-  return maskSelection(mask);
+  return maskSelection(mask, moved ? { x: px, y: py } : undefined);
 }
 
 /** Rectangle from two corners, as a polygon. */
@@ -221,13 +255,14 @@ export function selectionPath(ctx: CanvasRenderingContext2D, doc: Pick<DesignDoc
   ctx.closePath();
 }
 
-/** Bounding box of the selected area, clamped to the page (whole page when inverted). */
-export function selectionBox(doc: Pick<DesignDoc, 'width' | 'height'>, sel: PixelSelection): { x: number; y: number; w: number; h: number } | null {
+/** Bounding box of the selected area, clamped to the pages (all of them when inverted; page 1 of a legacy doc). */
+export function selectionBox(doc: Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages'>, sel: PixelSelection): { x: number; y: number; w: number; h: number } | null {
   if (sel.mask) return sel.box ?? null;
-  if (sel.inverted) return { x: 0, y: 0, w: doc.width, h: doc.height };
+  const f = selectionFrame(doc);
+  if (sel.inverted) return f;
   const xs = sel.points.map((p) => p[0]), ys = sel.points.map((p) => p[1]);
-  const x = Math.max(0, Math.floor(Math.min(...xs))), y = Math.max(0, Math.floor(Math.min(...ys)));
-  const x1 = Math.min(doc.width, Math.ceil(Math.max(...xs))), y1 = Math.min(doc.height, Math.ceil(Math.max(...ys)));
+  const x = Math.max(f.x, Math.floor(Math.min(...xs))), y = Math.max(f.y, Math.floor(Math.min(...ys)));
+  const x1 = Math.min(f.x + f.w, Math.ceil(Math.max(...xs))), y1 = Math.min(f.y + f.h, Math.ceil(Math.max(...ys)));
   return x1 > x && y1 > y ? { x, y, w: x1 - x, h: y1 - y } : null;
 }
 
@@ -242,15 +277,17 @@ export function editableRaster(doc: DesignDoc): RasterLayer | string {
   return l;
 }
 
-/** The layer's pixels drawn on a page-sized canvas, clipped to the selection. */
+/** The layer's pixels drawn on a canvas the size of the selection's mask (at maskAt), clipped to the selection. */
 function selectedPixels(doc: DesignDoc, layer: RasterLayer, sel: PixelSelection): HTMLCanvasElement {
-  const out = createCanvas(Math.round(doc.width), Math.round(doc.height));
+  const mask = selectionMask(doc, sel), at = maskAt(doc, sel);
+  const out = createCanvas(mask.width, mask.height);
   const ctx = ctx2d(out);
+  if (at.x || at.y) ctx.translate(-at.x, -at.y);
   if (layer.transform) ctx.transform(...layer.transform);
   ctx.drawImage(getBuffer(layer.id)!, layer.x, layer.y, layer.width, layer.height);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(selectionMask(doc, sel), 0, 0);
+  ctx.drawImage(mask, 0, 0);
   return out;
 }
 
@@ -272,7 +309,8 @@ export function clearSelected(sessionId: string, doc: DesignDoc): string | null 
   // A rotated image: page coordinates go back through its transform first.
   if (layer.transform) ctx.transform(...invert(layer.transform));
   ctx.globalCompositeOperation = 'destination-out';
-  ctx.drawImage(selectionMask(doc, sel), 0, 0);
+  const at = maskAt(doc, sel);
+  ctx.drawImage(selectionMask(doc, sel), at.x, at.y);
   record(doc);
   setBuffer(layer.id, out);
   setDoc(sessionId, doc.id, (d) => ({ ...d, updatedAt: Date.now(), layers: d.layers.map((l) => (l.id === layer.id && l.type === 'raster' ? { ...l, paintBaseId: undefined, paintStrokes: undefined, rev: l.rev + 1 } : l)) }));
@@ -281,9 +319,9 @@ export function clearSelected(sessionId: string, doc: DesignDoc): string | null 
   return null;
 }
 
-/** A new page-sized raster layer above the active one, from a canvas. */
-function addPixelLayer(sessionId: string, doc: DesignDoc, name: string, canvas: HTMLCanvasElement, opacity = 1): void {
-  const layer = { ...newRasterLayer(name, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: canvas.width, height: canvas.height }), opacity };
+/** A new raster layer above the active one, from a canvas whose pixel (0, 0) is at world `at` (1 px = 1 unit). */
+function addPixelLayer(sessionId: string, doc: DesignDoc, name: string, canvas: HTMLCanvasElement, at: { x: number; y: number }, opacity = 1): void {
+  const layer = { ...newRasterLayer(name, { x: at.x, y: at.y, width: canvas.width, height: canvas.height }, { width: canvas.width, height: canvas.height }), opacity };
   record(doc);
   setBuffer(layer.id, canvas);
   setDoc(sessionId, doc.id, (d) => insertLayer(d, layer, 'above'));
@@ -303,7 +341,7 @@ export function selectionToLayer(sessionId: string, doc: DesignDoc): string | nu
   }
   if (!l || l.type !== 'raster') return 'Select a raster layer.';
   if (!getRasterSurface(l.id)) return pixelsNotReady([l.id]);
-  addPixelLayer(sessionId, doc, `${l.name} · selection`, selectedPixels(doc, l, sel));
+  addPixelLayer(sessionId, doc, `${l.name} · selection`, selectedPixels(doc, l, sel), maskAt(doc, sel));
   return null;
 }
 
@@ -311,13 +349,13 @@ export function selectionToLayer(sessionId: string, doc: DesignDoc): string | nu
 export function fillSelection(sessionId: string, doc: DesignDoc, color: string, opacity: number): string | null {
   const sel = getSelection(doc.id);
   if (!sel) return 'Nothing is selected.';
-  const out = createCanvas(Math.round(doc.width), Math.round(doc.height));
+  const mask = selectionMask(doc, sel), out = createCanvas(mask.width, mask.height);
   const ctx = ctx2d(out);
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(selectionMask(doc, sel), 0, 0);
-  addPixelLayer(sessionId, doc, 'Fill', out, opacity);
+  ctx.drawImage(mask, 0, 0);
+  addPixelLayer(sessionId, doc, 'Fill', out, maskAt(doc, sel), opacity);
   return null;
 }
 
@@ -330,8 +368,8 @@ export function selectedCrop(doc: DesignDoc): HTMLCanvasElement | string {
   if (!getRasterSurface(l.id)) return pixelsNotReady([l.id]);
   const box = selectionBox(doc, sel);
   if (!box) return 'The selection is outside the page.';
-  const page = selectedPixels(doc, l, sel);
+  const page = selectedPixels(doc, l, sel), at = maskAt(doc, sel);
   const out = createCanvas(box.w, box.h);
-  ctx2d(out).drawImage(page, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+  ctx2d(out).drawImage(page, box.x - at.x, box.y - at.y, box.w, box.h, 0, 0, box.w, box.h);
   return out;
 }

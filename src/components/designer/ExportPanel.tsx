@@ -14,8 +14,10 @@ import { AreaTabs, BackgroundFields, ExportSize, OutputBar, PresetActions, Scale
 import { MainOptions, PinButton, usePinned } from './ExportFormatOptions';
 import { OptText } from './ExportFields';
 
-import { blankNotice, hasVisibleContent, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
+import { blankNotice, emptyPageNotice, hasVisibleContent, hasVisibleContentInBox, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
+import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
 import { ExportMenu } from './ExportFields';
+import { PagesExportSection } from './PagesExportSection';
 import { InlineSelect, InlineToggle } from './InlineControls';
 import { Folder, X } from '../ui/icons';
 
@@ -44,7 +46,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   const [progress, setProgress] = useState<string>();
   const [error, setError] = useState<string>();
   const [status, setStatus] = useState<string>();
-  const [preview, setPreview] = useState<{ request: object; image?: HTMLCanvasElement; error?: string; blank?: boolean }>();
+  const [preview, setPreview] = useState<{ request: object; image?: HTMLCanvasElement; error?: string; blank?: boolean; emptyPage?: boolean }>();
   const running = useRef<AbortController | null>(null);
   const [delivery, setDelivery] = useState<{ request: object; kb: number; notices: string[] }>();
   const [folder, setFolder] = useState<FolderHandle>();
@@ -55,7 +57,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   const { settings } = draft;
   const target = useMemo(() => resolveExportTarget(doc, draft), [doc.id, draft, selectionVersion, objectPicks]);
   // Keep the thumbnail when only export metadata changes.
-  const request = useMemo(() => ({}), [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, settings, target, pixelVersion]);
+  const request = useMemo(() => ({}), [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion]);
   const { geometry, invalid } = useMemo(() => {
     try {
       validateExport(doc, settings, target);
@@ -80,8 +82,10 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
     const timer = setTimeout(async () => {
       try {
         const image = await prepareDesignPreview(doc, settings, target, controller.signal);
-        const sample = hasVisibleContent(doc) ? samplePreview(image) : null;
-        if (!controller.signal.aborted) setPreview({ request, image, blank: !!sample && isNearUniform(sample, parseColor(pageColor)) });
+        const inBox = geometry ? hasVisibleContentInBox(doc, geometry.box) : hasVisibleContent(doc);
+        const emptyPage = settings.area === 'canvas' && !inBox;
+        const sample = inBox ? samplePreview(image) : null;
+        if (!controller.signal.aborted) setPreview({ request, image, emptyPage, blank: !emptyPage && !!sample && isNearUniform(sample, parseColor(pageColor)) });
       } catch (error) {
         if (!controller.signal.aborted) setPreview({ request, error: message(error) });
       }
@@ -160,7 +164,8 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
     && geometry.box.w !== geometry.box.h && geometry.box.w * 5 !== geometry.box.h * 4;
   const professional = isProfessionalFormat(settings.format);
   const rows = exportRows(settings);
-  const pageColor = settings.background !== undefined ? settings.background : doc.background ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
+  const activeBg = activePageOf(doc).background;
+  const pageColor = settings.background !== undefined ? settings.background : activeBg ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
   const paper = rows[0].format === 'pdf' ? pdfPage(settings.pdf) : undefined;
   const chosen = [...BUILTIN_EXPORTS, ...custom].find((p) => p.id === choice);
   const edited = !!chosen && !sameSettings(settings, chosen.settings);
@@ -194,6 +199,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   ];
   const prefixField = <OptText label="Prefix" value={settings.prefix ?? ''} maxLength={40} onChange={(v) => patch({ prefix: v || undefined })} />;
   const warnings = [
+    ...(preview?.request === request && preview.emptyPage ? [emptyPageNotice(activePageOf(doc).name, hasMultiplePages(doc) && hasVisibleContent(doc))] : []),
     ...(preview?.request === request && preview.blank ? [blankNotice(pageColor)] : []),
     ...(delivered?.notices ?? []),
   ];
@@ -219,7 +225,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
       <div className="design-export-summary">
         <ExportPreview transparent={pageColor === null} ratio={layout ? layout.pageWidth / layout.pageHeight : geometry ? geometry.width / geometry.height : 1} image={invalid ? undefined : image ?? lastImage} stale={!image} layout={layout} />
         <div className="design-export-facts">
-          {!professional && <BackgroundFields settings={settings} patch={patch} docBackground={doc.background ?? null} />}
+          {!professional && <BackgroundFields settings={settings} patch={patch} docBackground={activeBg ?? null} />}
           <span>{info || '—'}{delivered ? ` · ${delivered.kb.toLocaleString()} KB` : ''}</span>
         </div>
       </div>
@@ -242,6 +248,7 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
       </>} />
       {!invalid && <p className="opt-hint design-export-names" data-testid="export-names">{namesLine}</p>}
       {(folder || pinned.includes('folder')) && saveTo}
+      <PagesExportSection doc={doc} />
     </div></fieldset></div>
     <footer className="design-export-footer">
       {(invalid || error || previewError) && <p className="opt-hint" role="alert">{invalid || error || previewError}</p>}

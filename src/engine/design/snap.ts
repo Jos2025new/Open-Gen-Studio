@@ -1,4 +1,6 @@
 import { paintModeOf } from './paintMode';
+import { DEFAULT_GRID } from '../storeBindings';
+import { pagesOf } from './pages';
 import type { DesignDoc, Layer } from '../types';
 import { layerBox } from './render';
 
@@ -20,6 +22,8 @@ export function snapOptsFor(doc: Pick<DesignDoc, 'paintMode' | 'layers'>, byMode
 
 /** The switches saved for each mode. Missing newer switches preserve their original on behavior. */
 export type SnapByMode = { drawing?: Partial<SnapOptions>; design?: Partial<SnapOptions> };
+/** The Snap to grid switch of each mode, as it is saved (persistUi.ts). */
+export type SnapGridByMode = { drawing?: boolean; design?: boolean };
 
 /** How close (screen px) an edge or center must come to a target to snap: Inkscape's default object tolerance. */
 export const SNAP_PX = 10;
@@ -34,17 +38,27 @@ export interface SnapOptions {
   guides?: boolean;
   equalSpacing?: boolean;
   nodes?: boolean;
+  /** Snap to a page grid of this spacing (page px); missing or 0 means off. */
+  grid?: number;
 }
+/** Grid spacing limits (page px); a typed value outside them or not a number is clamped. */
+export const GRID_MIN = 1, GRID_MAX = 2000;
+export { DEFAULT_GRID };
+/** Grid lines closer than this on screen are not drawn (and not snapped to). */
+export const MIN_GRID_PX = 4;
+export const clampGrid = (v: number): number => (Number.isFinite(v) ? Math.min(GRID_MAX, Math.max(GRID_MIN, Math.round(v))) : DEFAULT_GRID);
 export const SNAP_DEFAULT: SnapOptions = { on: true, page: true, layers: true, guides: true, equalSpacing: true, nodes: true };
 
 type Box = { x: number; y: number; w: number; h: number };
 
 /** The lines a moving box can stick to. */
-export function snapTargets(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides'>, movingId: string, opts: SnapOptions): { xs: number[]; ys: number[] } {
+export function snapTargets(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides' | 'background' | 'page1' | 'pages'>, movingId: string, opts: SnapOptions): { xs: number[]; ys: number[] } {
   const xs: number[] = [], ys: number[] = [];
   if (opts.page) {
-    xs.push(0, doc.width / 2, doc.width);
-    ys.push(0, doc.height / 2, doc.height);
+    for (const pg of pagesOf(doc)) {
+      xs.push(pg.x, pg.x + pg.width / 2, pg.x + pg.width);
+      ys.push(pg.y, pg.y + pg.height / 2, pg.y + pg.height);
+    }
   }
   if (opts.guides !== false) {
     xs.push(...(doc.guides?.x ?? []));

@@ -36,6 +36,7 @@ Los atajos de booleanas son Ctrl+Alt+letra (`designerKeys.ts:47`). Los tips de c
 - **Sin resultado**, la app no cambia nada y muestra el motivo: «These shapes do not overlap.» (Intersect sin solape), «Nothing is left of the result.», «Nothing to divide.» o «These shapes are too complex to divide.».
 - **Lugar en la pila:** el resultado ocupa el sitio de la forma más alta de las elegidas; el resto de la capa no cambia. Queda elegido.
 - **Un paso de deshacer** por operación.
+- **Recortes (2026-12-13):** todas las piezas de una forma recortada conservan su `clipBy` (`restyle`); una máscara (`isClip`) nunca entra en la operación (Booleanas, Shape Builder y Cuchillo): si se eligió, se omite y un toast da el motivo (`MASKS_LEFT_OUT`, `shapeBuilderSet.ts`); los comandos lo devuelven como error o `skipped`. Formas de grupos de recorte distintos (otro `clipBy`, o recortada y sin recortar) no se combinan: no cambia nada y se da el motivo (`MIXED_CLIPS`). Tras reemplazar, `tidyClips` deja como forma normal la máscara que ya no recorta nada.
 
 ## Reconstrucción exacta de curvas (`exactRebuild.ts`)
 
@@ -54,6 +55,8 @@ Pruebas: `tests/fix-overlaps.test.ts` («curved segments stay the original curve
 
 ## Shape Builder (`ShapeBuilder.tsx`, `shapeBuilder.ts`)
 
+> Actualización 2026-12-13 (`task/designer-menus`): el Shape Builder tiene entrada propia en la caja, se elige dentro de la herramienta, trabaja con formas de varias capas (`shapeBuilderSet.ts`), corta caminos abiertos, elige por caja, une o borra, toma el color de arriba, de abajo o el actual y descarta fragmentos finos; las booleanas también salen del menú del objeto y tienen comando (`designer.shape.boolean`, `designer.shape.build`). Las booleanas siguen limitadas a una capa (D40). Ver [designer-menus](../features/designer-menus.md). Lo que sigue es el estado del 2026-11-01.
+
 Herramienta de Shift+M con dos o más formas elegidas. Ocupa el lienzo mientras está activa, así que el escenario no recibe sus punteros (la rueda pasa al lienzo).
 
 - **Al pasar el puntero** se resaltan las regiones que forman las formas (con trama); las regiones se calculan una vez por conjunto de formas.
@@ -61,7 +64,7 @@ Herramienta de Shift+M con dos o más formas elegidas. Ocupa el lienzo mientras 
 - **Alt** (mantenido): en vez de unir, borra las regiones tocadas. Soltar Alt vuelve a unir.
 - **Esc** cancela el arrastre en curso.
 - **Límites:** con más de 64 áreas, o con demasiados vértices o regiones, no dibuja regiones y la barra dice «These shapes are too complex for the Shape Builder. Pick fewer or simpler shapes.» (`pathBoolean.ts:30-32`, `:328-351`).
-- Sin dos formas elegidas, la barra dice que hay que elegirlas con Edit y Shift-clic.
+- Sin selección previa, actúa sobre las formas editables de la page activa (resaltando la región en hover antes del clic); si hay menos de dos formas en la page, el aviso indica dibujar o elegir dos o más formas.
 
 ## Fix overlaps: arreglar un trazado que se cruza
 
@@ -86,7 +89,7 @@ Pruebas: `tests/fix-overlaps.test.ts` (id y estilo, un paso de deshacer, sin cru
 ## Límites conocidos
 
 - Solo una capa vectorial a la vez; no hay booleanas entre capas (pendiente en [pendientes-designer](../pendientes-designer.md), D40).
-- No hay Trim, Merge ni Crop del pathfinder (pendiente D39).
+- Pathfinder extra (`Trim`, `Minus back`, `Crop`, `Outline` y `Divide objects below`) ya vive en `shapeBoolean.ts` (Lote 7); `Merge` sigue pendiente (D39).
 - Las operaciones se aplican a formas, no a trazos Lineart (esos tienen sus herramientas en [nodos-modos](nodos-modos.md)).
 - Reconstrucción exacta: corregida (D43); falta prueba visual. Cuchillo y borrado por área siguen aproximados.
 

@@ -36,7 +36,8 @@ export interface RasterItem extends Common {
 }
 export interface EmptyLayerItem { kind: 'empty-layer'; place: Place }
 export type Item = ShapeItem | RasterItem | EmptyLayerItem;
-export interface Walked { width: number; height: number; items: Item[]; warnings: string[] }
+/** `toPage`: user units → page, the matrix every shape went through (pages use it too: pagesSvg.ts). */
+export interface Walked { width: number; height: number; items: Item[]; warnings: string[]; toPage: Mat }
 
 interface Wrap { tag: string; attrs: Array<[string, string]> }
 /** `filter` and `carry` come from the <g data-ogs="shape"> around one shape (how this app writes a shape with definitions): they are that shape's. */
@@ -101,6 +102,12 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
     const clip = m ? ids.get(m[1]) : undefined;
     if (!clip || lc(clip) !== 'clippath' || clip.getAttribute('clipPathUnits') === 'objectBoundingBox' || clip.getAttribute('transform')) return null;
     const kids = Array.from(clip.children).filter(DRAWN), r = kids[0];
+    // This app's multi-page export cuts with one rect per page (export.ts, clip id "page"): the pages come back as
+    // pages (pagesSvg.ts), so the clip is read as their joint box and cuts nothing here.
+    if (m?.[1] === 'page' && kids.length > 1 && kids.every((k) => lc(k) === 'rect' && !k.getAttribute('transform'))) {
+      const num = (k: Element, a: string, ref: number) => parseLength(k.getAttribute(a), ref) ?? 0;
+      return unionOf(kids.map((k) => mapBox(ctm, { x: num(k, 'x', vw), y: num(k, 'y', vh), w: num(k, 'width', vw), h: num(k, 'height', vh) })));
+    }
     if (kids.length !== 1 || r.getAttribute('transform') || Math.abs(ctm[1]) > 1e-9 || Math.abs(ctm[2]) > 1e-9) return null;
     if (lc(r) === 'rect') {
       const num = (k: string, ref: number) => parseLength(r.getAttribute(k), ref) ?? 0;
@@ -304,5 +311,5 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
   const page: Place = { id: 0, name: null, parent: null, hidden: rootStyle.display === 'none', locked: root.getAttribute('sodipodi:insensitive') === 'true', opacity: parseOpacity(rootStyle.opacity), blend: 'normal' };
   const start: Ctx = { style: rootStyle, ctm: base, chain: [rootWrap], place: page, groups: [], depth: 0, uses: new Set() };
   walkChildren(root, start, items);
-  return { width, height, items, warnings };
+  return { width, height, items, warnings, toPage: base };
 }

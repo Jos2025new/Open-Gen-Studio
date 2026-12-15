@@ -29,7 +29,7 @@ Cada sesión tiene tres lienzos. Pasas de uno a otro sin perder nada, y el agent
 | --- | --- |
 | **Chat** | Conversar con el agente. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
 | **Node** | Ver el trabajo como un flujo de tarjetas conectadas: cambiar un ajuste, volver a ejecutar un paso, ramificar. Cada nodo guarda sus propios ajustes. |
-| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. |
+| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. Clic derecho sobre un objeto para ordenar, combinar (booleanas), recortar con máscaras, copiar o guardarlo; cuchillo, Shape Builder, plantillas y paletas guardadas en la Library. |
 
 Puedes pedirle al agente que se mueva por ti: «llévalo a nodos», «mándalo al Designer», «vuelve al chat». Los resultados viajan contigo y no se generan de nuevo.
 
@@ -206,7 +206,10 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Shift / Alt (selection) | Held at the press they set the Mode: Shift adds, Alt subtracts, Shift+Alt intersects. Pressed while dragging: Shift square or circle, Alt from the centre |
 | Alt (scaling) | Scale from the center, without snapping |
 | Enter / Esc / Backspace (polygon selection) | Close the polygon / throw it away / remove the last point |
-| Ctrl+A / Ctrl+D | Select all pixels / deselect |
+| Ctrl+A / Ctrl+Shift+A or Esc | Select all pixels / deselect |
+| Ctrl+D | Duplicate the picked shapes (again: repeats the move of the last copy); none picked: the active layer |
+| Ctrl+Shift+V | Paste the copied shapes in place |
+| Ctrl+Alt+V | Paste all the copied properties on the picked shapes |
 | Ctrl+Shift+I | Invert the selection |
 | Ctrl+J | Selected pixels to a new layer |
 | Ctrl+G | Group the picked shapes (from several layers: they gather in the topmost one's layer), or the selected layers into a folder |
@@ -215,13 +218,15 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Shift+R | Show or hide rulers |
 | C | Toggle Live crop on the canvas |
 | \ | Toggle Before / After compare on a developed photo layer |
-| Shift+M | Shape Builder: drag across regions of the picked shapes to merge them (Delete mode or Alt removes them, Esc cancels) |
+| Shift+M | Shape Builder: drag across regions of the picked shapes (any layers; none picked = the active layer) to merge them; Shift-click adds a shape, a box on empty space picks; Delete mode or Alt removes, Esc cancels |
+| Shift+K | Knife: drag a line across objects to cut them (picked ones, else the active layer); Shift = straight line; Cut the document in its settings splits the page |
+| Ctrl+7 / Ctrl+Alt+7 | Make a clipping mask of the picked shapes (the top one clips) / release it |
 | Ctrl+Alt+U / S / I / E | Union, Subtract, Intersect, Exclude the picked shapes (on macOS the browser takes Cmd+Alt+I/U for DevTools: use the buttons) |
 | Delete (with a selection) | Erase the selected pixels |
 | Mod + Z | Undo |
 | Mod + Shift + Z | Redo |
 | Delete | Delete the active layer |
-| Mod + C / V | Copy a layer's pixels, paste images |
+| Mod + C / V | Copy shapes (as SVG text) or a layer's pixels; paste images, or SVG from any app as shapes |
 | Alt (while moving) | Move without snapping |
 | Alt + drag (Lineart) | Bend a stroke |
 | Double-click (Edit) | Edit a shape's handles or a path's nodes; Esc to finish |

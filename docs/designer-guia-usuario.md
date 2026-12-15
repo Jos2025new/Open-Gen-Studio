@@ -14,6 +14,7 @@ Guía para quien usa el Designer, sin rutas de código. Los nombres de botones y
 - [[#Selección]]
 - [[#Efectos]]
 - [[#Tamaño del lienzo]]
+- [[#Menú del objeto y recorte]], [[#Cuchillo y Shape Builder]], [[#Páginas del documento]], [[#Plantillas y paletas]], [[#Reglas, guías y cuadrícula]]
 - [[#Exportar y guardar en Library]]
 - [[#Atajos de teclado]]
 - [[#Consejos]]
@@ -197,7 +198,7 @@ Hay tres selecciones distintas:
 
 1. **Capas**: con Ctrl-clic o Shift-clic en la lista. Edit en modo `Layer` actúa sobre ellas.
 2. **Objetos** dentro de una capa: con Edit en modo `Object`, clic o marquesina sobre trazos y formas.
-3. **Píxeles**: con Select pixels. Se puede invertir (Ctrl+Shift+I), seleccionar todo (Ctrl+A), quitar (Ctrl+D) y pasar a capa (Ctrl+J). Deshacer y rehacer devuelven también la selección que había.
+3. **Píxeles**: con Select pixels. Se puede invertir (Ctrl+Shift+I), seleccionar todo (Ctrl+A), quitar (Ctrl+Shift+A o Esc) y pasar a capa (Ctrl+J). Deshacer y rehacer devuelven también la selección que había.
 
 Seleccionar nunca guarda ni cambia el diseño por sí solo. Delete borra lo que corresponda: el nodo elegido, los píxeles seleccionados o los objetos elegidos.
 
@@ -219,6 +220,50 @@ El botón `Canvas size` de la barra superior (muestra el tamaño actual) abre un
 
 Técnico: [[designer-tecnico#Límites de recursos]]; [[designer-tecnico-2#Popovers]].
 
+## Menú del objeto y recorte
+
+**Qué hace**: el clic derecho sobre una forma abre un menú con lo que se hace con un objeto. **Cuándo usarlo**: ordenar, combinar, recortar y reutilizar formas sin buscar el botón. Para varias formas, elígelas antes con Edit y Shift+clic.
+
+- `Arrange`: `Bring to front`, `Bring forward`, `Send backward` y `Send to back`.
+- `Clipping` (con 2 o más objetos): `Clip with object below` usa el objeto de abajo como máscara del elegido, `Clip with top object` usa el de arriba, `Release clipping` lo suelta. La máscara no se pinta; solo recorta. Sale igual al exportar a SVG.
+- `Boolean` (2 o más formas de la misma capa): `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, más `Shape Builder`. Si eliges formas de capas distintas, el menú lo avisa.
+- `Group` y `Ungroup`.
+- `Copy` abre `Copy object`, `Copy as PNG`, `Paste object`, `Copy properties` y `Paste properties` (`All`, `Fill`, `Stroke`, `Effects`: el desenfoque).
+
+**Portapapeles.** Manda el del sistema, como en Illustrator e Inkscape. Copiar un objeto deja su SVG como texto: un editor de texto o un programa que acepte SVG pegado lo recibe así. `Copy as PNG` deja una imagen con el trazo y el desenfoque enteros. Ctrl+V (o `Paste object`) pega lo que haya: una imagen como capa, un SVG de OGS o de otra app como formas editables, y otro texto no hace nada. La copia cae 12 px desplazada si el original se ve, o en el centro de la vista si no; Ctrl+Shift+V pega en el mismo sitio. Ctrl+D duplica las formas elegidas y, si mueves la copia, el siguiente Ctrl+D repite ese desplazamiento; sin formas elegidas duplica la capa activa. Ctrl+Alt+V pega todas las propiedades copiadas.
+- `Change object…` sustituye la forma por una imagen de Assets: primero las de la sesión, de la más nueva a la más vieja; `More…` muestra el resto. `Save to Assets` guarda lo elegido en la Library.
+- `Flip`: `Flip horizontal` y `Flip vertical`. `Align`: izquierda, centro, derecha, arriba, medio y abajo, respecto a la página (un objeto) o a la selección (varios).
+- `Select same stroke cap and join` elige todas las formas con el mismo remate y unión de trazo.
+- `Lock object` y `Hide object` bloquean u ocultan lo elegido; `Lock layer` y `Hide layer` hacen lo mismo con su capa.
+- Atajos: Ctrl+7 crea la máscara de recorte (la forma de arriba recorta) y Ctrl+Alt+7 la suelta. La barra que aparece al elegir 2 o más formas ofrece también `Clip` en su flecha.
+- Teclado: el menú se abre con el foco en la primera entrada; ↑ y ↓ se mueven, Enter ejecuta, → abre un submenú y ← lo cierra.
+
+Al editar nodos, un clic en espacio vacío termina la edición; arrastrar sigue haciendo marquesina. Con Shift o Ctrl pulsado, el clic no sale de la edición.
+
+Técnico: [designer-menus](features/designer-menus.md).
+
+## Cuchillo y Shape Builder
+
+- `Knife` (Shift+K): arrastra una línea sobre los objetos elegidos (si no hay, sobre la capa activa) y los corta en un solo paso; Shift fuerza línea recta. Con `Cut the document` la línea parte la página en dos documentos. `Gap` deja un hueco entre las piezas (el mismo valor que el modo Cut de la edición de nodos).
+- `Shape Builder` (Shift+M): con las formas elegidas (de una o varias capas), arrastra sobre las zonas para unirlas (`Merge`) o borrarlas (`Delete`; Alt invierte el modo un momento); una caja sobre espacio vacío elige formas. Sin formas elegidas, trabaja con las de la capa activa. El color sale del objeto de arriba, el de abajo o el color actual. No deja fragmentos finos sueltos. Escape sale.
+
+## Páginas del documento
+
+Arriba a la derecha de la page activa hay dos iconos: `+` añade una page nueva y `…` abre el menú de page (`Rename`, `Size, preset & template…`, `Duplicate`, `Move / resize pages`, `Fit to content`, fondo transparente, `Copy page as PNG` y `Delete page` con deshacer). El menú `Document` de la barra superior agrupa las acciones del documento (`New document…`, `New document like this`, `Properties`, `Copy document`, `Duplicate` y `Delete document` con confirmación a la papelera).
+
+## Plantillas y paletas
+
+- `Save as Template` guarda el documento en la Library; `New > From template` abre una copia (cada plantilla muestra su miniatura y su tamaño de página, también en la lista de plantillas de guías). Las guías también se guardan como plantilla (`Save guides as template`, en el menú de reglas y guías o en `Guides & rulers`) y se aplican a otro documento.
+- Selector de color: bajo `Hex` aparecen secciones plegables: `Document colors` (los colores que ya usa el documento, sin repetir), `Brand` (los tokens de tu kit de marca, si hay uno en uso) y una sección por paleta, incorporada o guardada. Las secciones abiertas se recuerdan. Ya no hay «paleta activa».
+- Paletas: en `Color` aparecen todas, cada una con su menú `…`: `Apply to document`, `Apply to layer`, `Apply to selection` (solo las formas elegidas), `Edit`, `Rename`, `Delete` (pide confirmación) y `Export` (archivo `.gpl` de GIMP, Inkscape y Krita). `Edit` abre la paleta: `Add current color`, `Eyedropper` (si el navegador lo tiene), clic derecho para quitar un color y arrastrar para reordenar; `Save changes` la sobrescribe. `Palette from…` la extrae de una imagen, un asset o el documento y la guardas con nombre (guardar no cambia nada más). Los botones de `Apply palette to…` abren la lista de paletas para elegir cuál aplicar. Una paleta guardada **no es una marca**: no sustituye a tu kit de marca ni cambia los colores de las formas nuevas.
+- En la Library, los filtros `Templates` y `Palettes` los listan. Cada tarjeta muestra su contenido: la página, las líneas de guía o las bandas de color. Su menú `⋮` actúa: una paleta, `Apply to document` y `Edit`; una plantilla de documento, `New from template`; una plantilla de guías, `Apply to document` (las dos `Apply` piden un diseño abierto en el Designer). `Remove` la borra.
+
+## Reglas, guías y cuadrícula
+
+Clic derecho sobre una regla o una guía: `Guide properties…`, `Save guides as template`, `Delete guide` (sobre una guía) y `Clear all guides`. En `Guides & rulers`: `Show grid`, `Grid spacing (px)` y `Snap to grid` (encenderlo enciende también Snap).
+
+Técnico: [designer-menus](features/designer-menus.md); ver [[guias]].
+
 ## Exportar y guardar en Library
 
 - `Save to Library`: elige `Image` para guardar un PNG con `Save`, o `Editable` para guardar el documento con sus capas. Si el documento ya está enlazado, el panel abre en `Editable`. Al guardar un documento enlazado, las capas que borraste salen también de la entrada; la versión anterior queda en `Versions`.
@@ -228,11 +273,18 @@ Técnico: [[designer-tecnico#Límites de recursos]]; [[designer-tecnico-2#Popove
 
 Técnico: [[designer-tecnico#Importar y exportar]].
 
+## Pages, papelera y herramientas avanzadas
+
+- **Pages (lienzo infinito):** pulsa `+` arriba a la derecha de la página para añadir una page (20 px a la derecha), o abre `… → Pages` para renombrar, duplicar (con o sin objetos), ajustar al contenido, cambiar fondo, activar **Clip view to pages**, ocultar páginas o pulsar **Edit pages** para mover/redimensionar páginas arrastrando en el lienzo. Los objetos pueden vivir fuera de cualquier página y cada cambio es un paso de `Ctrl+Z`. Exporta una página, todas o los objetos seleccionados desde la sección **Pages & Objects Export** del panel Exportar (compatible con `<inkscape:page>` y artboards de Illustrator en SVG).
+- **Papelera de documentos:** borrar un documento lo mueve a **Trash** en el selector de documentos (`DocumentPicker`), desde donde puedes restaurarlo intacto o vaciarlo con confirmación.
+- **Pathfinder y máscaras:** además de Union/Subtract/Intersect/Exclude/Divide, el menú suma **Trim**, **Minus Back**, **Crop**, **Outline**, **Divide objects below** (con una forma seleccionada) e **Invert clipping**.
+- **Paletas, recoloreo y cuadrículas:** en Palettes puedes importar archivos `.gpl`/`.json`/hex y previsualizar/ajustar el mapa de **Recolor** antes de aplicarlo; en *Guides & rulers* puedes añadir cuadrículas de columnas/filas, definir cuadrícula por documento, cambiar el color de guías y crear guías desde la selección.
+
 ## Atajos de teclado
 
-**Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.
+**Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler, Shift+M Shape Builder, Shift+K Knife. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.
 
-**Generales**: Ctrl+S guardar, Ctrl+Z deshacer, Ctrl+Shift+Z o Ctrl+Y rehacer, Shift+R reglas y guías, Ctrl+G agrupar capas, Ctrl+E fusionar hacia abajo, Ctrl+A / Ctrl+D / Ctrl+Shift+I / Ctrl+J para la selección de píxeles, flechas para mover (Shift: 10 px). Espacio mantenido desplaza la vista. Alt-clic con Brush o Fill toma un color. Los atajos no actúan mientras escribes en un campo.
+**Generales**: Ctrl+S guardar, Ctrl+Z deshacer, Ctrl+Shift+Z o Ctrl+Y rehacer, Shift+R reglas y guías, Ctrl+G agrupar capas, Ctrl+E fusionar hacia abajo, Ctrl+A / Ctrl+Shift+A o Esc / Ctrl+Shift+I / Ctrl+J para la selección de píxeles, Ctrl+D duplicar, Ctrl+Shift+V pegar en el sitio, Ctrl+Alt+V pegar propiedades, flechas para mover (Shift: 10 px). Espacio mantenido desplaza la vista. Alt-clic con Brush o Fill toma un color. Los atajos no actúan mientras escribes en un campo.
 
 **Nodos de un camino**: Shift+C / S / Y cambian el tipo de nodo; Shift+L / U vuelven rectos o curvos los segmentos; Shift+J y Alt+J unen; Shift+B rompe; Delete borra el nodo.
 

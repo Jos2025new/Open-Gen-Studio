@@ -23,10 +23,15 @@ async function sha256(value: unknown): Promise<string> {
 // updated after task/brand-easy (`library.item.auto_link`), task/color-profesional
 // (new color/proof/develop/pdfx4 commands + expanded EXPORT_FORMATS in `export_design`),
 // and task/ux-f1 (`designer.doc.crop`, `designer.develop.enable/auto/reset`, `studio.audio.trim_wav`),
-// and task/audit-fixes (aligned `designer.doc.*` `side` max to `MAX_SIDE = 8192`).
+// and task/audit-fixes (aligned `designer.doc.*` `side` max to `MAX_SIDE = 8192`),
+// and task/designer-menus-b (shape/knife/palette/template/guide/grid commands).
+// and task/dm-agente (designer.object.pick/group/ungroup/restack, designer.guide.move).
+// and task/dm-r3c (26 parity commands: page.export, shape live/divide/invert, palette import/recolor, grids, global colors, placeholders, fade mask).
+// and task/dm-ui4 (designer.page.arrange, designer.page.apply_template).
+// and task/dm-ui5 (designer.workspace.set_background, plus replace/addExtraPages on designer.page.apply_template).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: '74df2c2143d49e35a6dea401f2cbb299ad42f0ff41c8ec500ff2ec96c863af02',
+  commands: '19322f5768e48686711e5f3ce307c51f23e70c36056eeeb1d5ca30874ded6347',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };

@@ -1,10 +1,20 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [085](docs/history/085-2026-12-W50-audit-fixes-pdfx4-zip-tokens.md) (`v0.5.0`, 2026-12-10).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [089](docs/history/089-2026-12-W50-designer-menus.md) (`v0.5.0`, 2026-12-13).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## v0.5.0 — Diciembre 2026
+
+### Designer: menú del objeto, recorte, cuchillo, plantillas y paletas (2026-12-13, `task/designer-menus`) · [089](docs/history/089-2026-12-W50-designer-menus.md)
+- **Menú de clic derecho sobre cada objeto:** ordenar (al frente, al fondo), combinar con `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, agrupar, copiar y pegar el objeto o solo sus propiedades, cambiarlo por una imagen reciente y guardarlo en Assets, sin buscar el botón.
+- **Máscaras de recorte:** recorta una forma con la de abajo o con la de arriba, y suéltala cuando quieras; el recorte sale igual al exportar a SVG.
+- **Cuchillo (Shift+K) y Shape Builder renovado (Shift+M):** corta varios objetos de una pasada, o parte el documento en dos. El Shape Builder trabaja con formas de varias capas, elige por caja, une o borra zonas y toma el color de arriba, de abajo o el actual, sin dejar fragmentos finos.
+- **Páginas del documento:** dos iconos sobre la página; `+` crea una mesa de trabajo nueva y `…` ofrece renombrar, duplicar, copiar como imagen, guardar como plantilla, extraer la paleta de colores o borrar.
+- **Plantillas y paletas en la Library:** guarda documentos y guías como plantillas y empieza un diseño desde ellas; extrae una paleta de una imagen, un asset o el documento, y aplícala a otra imagen o al documento. Seis paletas incluidas. Filtros `Templates` y `Palettes`.
+- **Reglas, guías y cuadrícula:** clic derecho sobre una regla o guía (propiedades, guardar como plantilla, borrar), y cuadrícula con espaciado y ajuste.
+- **Miniaturas reales en la Library:** tus diseños, plantillas y paletas se reconocen de un vistazo; las cifras de las tarjetas ya no se cortan.
+- **Todo también para el agente:** 36 comandos nuevos, para que el agente haga lo mismo que tú con las mismas reglas.
 
 ### Auditoría Core + Visual: PDF/X-4 real, ZIP en `store-v2`, tokens y breakpoints (2026-12-10) · [085](docs/history/085-2026-12-W50-audit-fixes-pdfx4-zip-tokens.md)
 - **PDF/X-4 completo:** las formas `path` (curvas, `evenodd`, escala `box0` y rotación) salen como vectores PDF reales y las capas `fx` (`layer` y `below`) se rasterizan al DPI objetivo respetando sangrado y preservando capas vectoriales/K-only superiores, con reporte en `preflight`.

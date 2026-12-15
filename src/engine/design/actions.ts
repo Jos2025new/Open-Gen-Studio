@@ -1,24 +1,28 @@
 import { uid } from '../../lib/id';
 import { getAssetBlob } from '../../lib/idb';
 import { blobToCanvas, createCanvas, ctx2d, fetchBlob } from '../../lib/media';
-import type { Asset, Layer, LayerStep, RasterLayer, OpId, AdvancedValue, ShapeSpec, StrokeSpec, TextStyle } from '../types';
+import type { Asset, DesignDoc, Layer, LayerStep, RasterLayer, OpId, AdvancedValue, ShapeSpec, StrokeSpec, TextStyle } from '../types';
 import { setDoc, setUi, toast, useStore } from '../../store/store';
 import * as D from './doc';
 import { record } from './history';
 import { storeDesignAsset } from './designAssets';
-import { withPaintBase, copyBuffer, ensureBuffers, getBuffer, setBuffer } from './raster';
+import { withPaintBase, copyLayerPixels, ensureBuffers, getBuffer, setBuffer } from './raster';
 import { composeRaster } from './rasterCompose';
 import { DEFAULT_STROKE_STYLE, newStroke } from './strokes';
-import { drawDoc } from './render';
+import { drawDoc, layerBox } from './render';
 import { isProtectedImage, placementError } from './rules';
 import { rebasePaintPixels } from './paintBounds';
 import { importedAssetColorPatch } from '../color/profiles';
 import { addDoc, getDoc, mutateDoc, sessionDocs } from './docActions';
+import { activePageOf, pageAtPoint, pageForBox } from './pages';
+import { readableTextColor } from './exportContrast';
+import { unionBox, type Box } from './doc';
 
 export { canvasToAsset } from './designAssets';
 export { fxSummary } from '../fx/fxCommands';
 export {
   sessionDocs, activeDoc, getDoc, mutateDoc, addDoc, selectDoc, newBlankDoc, ensureDoc, renameDoc, deleteDoc,
+  trashedDocs, restoreTrashedDoc, purgeTrashedDoc, emptyDocTrash,
   undoDoc, redoDoc, prunePicks, exportDocFile, saveDocToGallery,
 } from './docActions';
 
@@ -148,19 +152,21 @@ export function addEmptyLayer(sessionId: string, docId: string, type: Layer['typ
   if (!doc) return null;
   let layer: Layer;
   const n = doc.layers.length + 1;
+  const ap = activePageOf(doc);
   if (type === 'raster') {
-    layer = D.newRasterLayer(`Layer ${n}`, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
+    layer = D.newRasterLayer(`Layer ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
     setBuffer(layer.id, (() => {
       const c = document.createElement('canvas');
-      c.width = doc.width;
-      c.height = doc.height;
+      c.width = ap.width;
+      c.height = ap.height;
       return c;
     })());
   } else if (type === 'vector') {
     layer = D.newVectorLayer(`Shapes ${n}`);
   } else {
     const ui = get().ui.text;
-    layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: doc.width * 0.1, y: doc.height * 0.1, width: 0 }, { ...ui, fontSize: Math.round(doc.width / 12) });
+    const color = get().ui.textColorCustom ? ui.color : readableTextColor(ui.color, ap.background);
+    layer = D.newTextLayer(`Text ${n}`, 'Your text', { x: ap.x + ap.width * 0.1, y: ap.y + ap.height * 0.1, width: 0 }, { ...ui, color, fontSize: Math.round(ap.width / 12) });
   }
   mutateDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'above'));
   return layer.id;
@@ -184,21 +190,47 @@ export function noticeSkippedLayer(sessionId: string, docId: string, skipped: La
   });
 }
 
-export function ensurePaintLayer(sessionId: string, docId: string): RasterLayer | null {
+/**
+ * Single source of truth for finding the raster layer a brush or eraser stroke lands on (used by StagePaintCommit and ensurePaintLayer).
+ * When `at` falls on a page, prefers a raster layer covering `at` on that page (so painting/erasing on Page 2 targets Page 2 instead of silently hitting Page 1).
+ */
+export function resolvePaintTarget(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): RasterLayer | null {
+  const act = D.activeLayer(doc);
+  const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
+  const editableRaster = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
+  const covers = (l: RasterLayer): boolean => !hitPg || !at || (
+    at.x >= l.x && at.x <= l.x + l.width
+    && at.y >= l.y && at.y <= l.y + l.height
+  );
+  if (erase) {
+    if (editableRaster(act) && covers(act)) return act;
+    if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => editableRaster(l) && covers(l)) ?? null;
+    return null;
+  }
+  if (editableRaster(act) && covers(act)) return act;
+  const above = act ? doc.layers[doc.layers.indexOf(act) + 1] : undefined;
+  if (editableRaster(above) && !above.sourceAssetId && covers(above)) return above;
+  if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => editableRaster(l) && !l.sourceAssetId && covers(l)) ?? null;
+  return null;
+}
+
+export function ensurePaintLayer(sessionId: string, docId: string, at?: { x: number; y: number }): RasterLayer | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return null;
   const act = D.activeLayer(doc);
-  const paintable = (l: Layer | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
-  if (paintable(act ?? undefined)) return act as RasterLayer;
-  const above = act ? doc.layers[doc.layers.indexOf(act) + 1] : undefined;
-  if (paintable(above) && !above.sourceAssetId) {
-    setActiveLayer(sessionId, docId, above.id);
-    noticeSkippedLayer(sessionId, docId, act);
-    return above;
+  const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
+  const existing = resolvePaintTarget(doc, false, at);
+  if (existing) {
+    if (existing.id !== act?.id) {
+      setActiveLayer(sessionId, docId, existing.id);
+      noticeSkippedLayer(sessionId, docId, act);
+    }
+    return existing;
   }
+  const ap = hitPg ?? activePageOf(doc);
   const n = doc.layers.filter((l) => l.type === 'raster' && !l.sourceAssetId).length + 1;
-  const layer = D.newRasterLayer(`Paint ${n}`, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
-  setBuffer(layer.id, createCanvas(doc.width, doc.height));
+  const layer = D.newRasterLayer(`Paint ${n}`, { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
+  setBuffer(layer.id, createCanvas(ap.width, ap.height));
   setDoc(sessionId, docId, (d) => D.insertLayer(d, layer, 'above'));
   noticeSkippedLayer(sessionId, docId, act);
   return layer;
@@ -240,12 +272,17 @@ export async function flattenLayers(sessionId: string, docId: string, ids: strin
   if (layers.some((l) => l.locked)) { toast('Unlock the layers first.', 'error'); return null; }
   await ensureBuffers(layers);
   const [base, ...rest] = layers;
-  const c = createCanvas(doc.width, doc.height);
+  // On the page the layers are on (page 1 at (0,0) for a legacy doc: drawn as before), with that page's size.
+  const paged = !!(doc.pages?.length || doc.page1?.x || doc.page1?.y);
+  const pg = paged ? pageForBox(doc, unionBox(layers.map(layerBox).filter((b): b is Box => !!b))) : activePageOf(doc);
+  const legacy = pg.x === 0 && pg.y === 0 && pg.width === doc.width && pg.height === doc.height;
+  const c = createCanvas(pg.width, pg.height), cc = ctx2d(c);
+  if (!legacy) cc.translate(-pg.x, -pg.y);
   // D20: drawn as they show, so a hidden layer adds nothing and the result is visible when any part was; all hidden
   // (rasterizing a hidden layer): drawn whole and kept hidden.
   const shown = layers.some((l) => l.visible);
-  drawDoc(ctx2d(c), { ...doc, background: null, layers: [{ ...base, visible: shown ? base.visible : true, blend: 'normal' } as Layer, ...rest.map((l) => (shown ? l : { ...l, visible: true }))] }, { resolution: 'document' });
-  const out: RasterLayer = { ...D.newRasterLayer(name ?? base.name, { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height }), opacity: 1, blend: base.blend, visible: shown, groupId: base.groupId };
+  drawDoc(cc, { ...doc, background: null, layers: [{ ...base, visible: shown ? base.visible : true, blend: 'normal' } as Layer, ...rest.map((l) => (shown ? l : { ...l, visible: true }))] }, legacy ? { resolution: 'document' } : { resolution: 'document', unclipped: true, viewport: { x: pg.x, y: pg.y, w: pg.width, h: pg.height } });
+  const out: RasterLayer = { ...D.newRasterLayer(name ?? base.name, { x: pg.x, y: pg.y, width: pg.width, height: pg.height }, { width: pg.width, height: pg.height }), opacity: 1, blend: base.blend, visible: shown, groupId: base.groupId };
   out.merged = layers.flatMap((l) => (l.type === 'raster' ? [l.id, ...(l.merged ?? [])] : [l.id]));
   setBuffer(out.id, c);
   const gone = new Set(layers.map((l) => l.id));
@@ -270,8 +307,7 @@ export function duplicateLayer(sessionId: string, docId: string, layerId: string
   const l = doc?.layers.find((x) => x.id === layerId);
   if (!doc || !l) return;
   const copy = D.cloneLayer(l);
-  if (l.type === 'raster') copyBuffer(l.id, copy.id);
-  if (l.type === 'vector' && l.pixelMask && copy.type === 'vector' && copy.pixelMask) copyBuffer(l.pixelMask.id, copy.pixelMask.id);
+  copyLayerPixels(l, copy);
   mutateDoc(sessionId, docId, (d) => ({ ...D.insertLayer({ ...d, activeLayerId: layerId }, copy, 'above') }));
 }
 
@@ -374,17 +410,19 @@ function toStroke(s: StrokeSpec) {
 function paintStrokesLayer(sessionId: string, docId: string, strokes: StrokeSpec[], name: string): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return null;
+  // On the active page (page 1 at (0,0) for a legacy doc); the agent's points are world points, made layer-local.
+  const ap = activePageOf(doc);
   const c = document.createElement('canvas');
-  c.width = doc.width;
-  c.height = doc.height;
-  let layer = D.newRasterLayer(name || 'Painting', { x: 0, y: 0, width: doc.width, height: doc.height }, { width: doc.width, height: doc.height });
+  c.width = ap.width;
+  c.height = ap.height;
+  let layer = D.newRasterLayer(name || 'Painting', { x: ap.x, y: ap.y, width: ap.width, height: ap.height }, { width: ap.width, height: ap.height });
   setBuffer(layer.id, c);
   layer = withPaintBase(layer);
   layer.paintStrokes = strokes.map((s) => ({
     id: uid('rst'), x: 0, y: 0, color: s.color, opacity: 1, erase: false,
     segments: s.points.map((p, i) => {
       const a = s.points[Math.max(0, i - 1)];
-      return [a[0], a[1], p[0], p[1], s.size * (s.pressure ? 0.4 + p[2] * 1.2 : 1)] as [number, number, number, number, number];
+      return [a[0] - ap.x, a[1] - ap.y, p[0] - ap.x, p[1] - ap.y, s.size * (s.pressure ? 0.4 + p[2] * 1.2 : 1)] as [number, number, number, number, number];
     }),
   }));
   composeRaster(layer);

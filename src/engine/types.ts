@@ -1,5 +1,6 @@
 import type { DesignDoc } from './design/docType';
-export type { DesignDoc } from './design/docType';
+export type { DesignDoc, DocGrid, FadeMask, GlobalColor, LayoutGrid, Page } from './design/docType';
+import type { FadeMask } from './design/docType';
 
 /* Shared store, engine, agent and UI types. */
 
@@ -427,6 +428,8 @@ export interface LayerBase extends ObjectDepth {
    * flips), like an SVG transform. Absent = none. Vector content and painted strokes have it baked into their points.
    */
   transform?: [number, number, number, number, number, number];
+  /** Optional soft gradient opacity mask (Lote 8). */
+  fadeMask?: FadeMask;
   visible: boolean;
   locked: boolean;
   opacity: number;
@@ -684,6 +687,8 @@ export interface Session {
   feed: FeedItem[];
   graph: Graph;
   docs: DesignDoc[];
+  /** Soft-deleted documents awaiting restore or permanent deletion. */
+  trashedDocs?: DesignDoc[];
   activeDocId: string | null;
   /** Every agent's thread by agent node id (see agent/threads.ts). */
   agents: Record<string, AgentState>;

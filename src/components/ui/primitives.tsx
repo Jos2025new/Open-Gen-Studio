@@ -134,6 +134,7 @@ export function MenuItem({
   onClick,
   tip,
   tipDelay,
+  role = 'menuitem',
 }: {
   icon?: LucideIcon;
   label: ReactNode;
@@ -145,9 +146,11 @@ export function MenuItem({
   onClick?: () => void;
   tip?: string;
   tipDelay?: number;
+  /** `option` inside a listbox (a value picker), `menuitem` inside a menu. */
+  role?: 'menuitem' | 'option';
 }) {
   return (
-    <button type="button" className={`menu-item ${active ? 'is-active' : ''} ${danger ? 'is-danger' : ''}`} disabled={disabled} onClick={onClick} data-tip={tip} data-tip-delay={tipDelay}>
+    <button type="button" role={role} aria-selected={role === 'option' ? Boolean(active) : undefined} className={`menu-item ${active ? 'is-active' : ''} ${danger ? 'is-danger' : ''}`} disabled={disabled} onClick={onClick} data-tip={tip} data-tip-delay={tipDelay}>
       {Icon ? <Icon size={15} strokeWidth={1.8} className="menu-icon" /> : null}
       <span className="menu-text">
         <span className="menu-label">{label}</span>

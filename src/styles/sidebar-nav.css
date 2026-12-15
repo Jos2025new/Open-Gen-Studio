@@ -53,9 +53,10 @@
 html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 
 /* Unified left-aligned row layout (icon left, text right) whenever the sidebar is wide — desktop, tablet and mobile. */
-.sidebar.is-wide { align-items: stretch; padding: 0 0.625rem 0.75rem; }
+.sidebar.is-wide { width: 13rem; align-items: stretch; padding: 0 0.625rem 0.75rem; }
 .sidebar.is-wide .brand { justify-content: flex-start; padding: 0 0.25rem; }
 .sidebar.is-wide .brand-name { display: block; font-size: var(--fs-s); font-weight: 600; white-space: nowrap; }
+.sidebar.is-wide .side-collapse { position: static; margin: 0 0 0 auto; width: 1.625rem; height: 1.625rem; opacity: 1; }
 .sidebar.is-wide .side-btn {
   height: 2.125rem;
   flex-direction: row;
@@ -74,7 +75,7 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
    bar floating over the workspace in the chosen width (icons or wide); the layout keeps the folded width, so nothing
    moves. Leaving hides it after a short pause; clicking the icon pins it. Same frame as the pinned bar, popover shadow. */
 :root .sidebar.is-peek { position: absolute; z-index: 60; top: 0; left: 0; width: 3.375rem; height: calc(100dvh - 0.375rem); margin: 0; padding-top: 0.375rem; padding-left: 0.6875rem; animation: side-peek-in .16s ease-out; }
-:root.sidebar-wide .sidebar.is-peek { width: 13.375rem; padding-left: 1rem; }
+:root.sidebar-wide .sidebar.is-peek, :root .sidebar.is-peek.is-wide { width: 13.375rem; padding-left: 1rem; }
 /* The frame reaches the top, so the logo row sits inside it and nothing in the top bar shows through beside it. */
 .sidebar.is-peek::before { top: 0.375rem; left: 0.375rem; right: 0; box-shadow: var(--shadow-pop); }
 @keyframes side-peek-in { from { opacity: 0; transform: translateX(-0.625rem); } to { opacity: 1; transform: none; } }
@@ -85,4 +86,5 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
   :root.sidebar-folded .sidebar.is-folded { width: 3rem; padding: 0 0.25rem; }
   :root.sidebar-folded .topbar { padding-left: 3.25rem; }
   .sidebar.is-folded .side-collapse { opacity: 1; }
+  .sidebar.is-folded .brand-mark { opacity: 0; }
 }

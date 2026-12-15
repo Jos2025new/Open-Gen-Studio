@@ -37,7 +37,9 @@ El manejador es `designerKey` (`designerKeys.ts:31`), registrado en la ventana p
 | Inicio / RePág / AvPág / Fin | Tecla (misma rama) y botones de la barra contextual (`StackOrder.tsx`) | `restackSelection`: al frente, adelante, atrás, al fondo | Edit con algo elegido: objetos dentro de su capa; capas en modo Layer | Listada | — | implementado 2026-11-10 | sandbox: botones vistos, Inicio y Fin |
 | Ctrl+E | Tecla (`designerKeys.ts:51`) | `mergeDown` | Hay capa activa | NO aparece en Settings → Shortcuts (sí en el menú More de capas) | Igual que hoy | se conserva | no dibujado |
 | Ctrl+A | Tecla (`designerKeys.ts:55`) | `selectAll` | Hay documento | Listada | Igual que hoy | se conserva | no dibujado |
-| Ctrl+D | Tecla (misma rama) | `setSelection(doc.id, null)` | Hay documento | Listada | Igual que hoy | se conserva | no dibujado |
+| Ctrl+D | Tecla (`designerKeys.ts`) | `duplicateObjects` (repite el último desplazamiento); sin formas, `duplicateLayer` | Hay documento | Listada | Cambia: antes deseleccionaba | se conserva | no dibujado |
+| Ctrl+Shift+A / Esc | Tecla (`designerKeys.ts`) | `setSelection(doc.id, null)`; Ctrl+Shift+A suelta también las formas | Hay documento (Esc: con selección) | Listada | Nuevo | se conserva | no dibujado |
+| Ctrl+Shift+V / Ctrl+Alt+V | `designerClipboard.ts` / `designerKeys.ts` | Pegar en el sitio / pegar todas las propiedades | Hay documento | Listada | Nuevo | se conserva | no dibujado |
 | Ctrl+Shift+I | Tecla (misma rama) | `invertSelection` | Hay documento | Listada | Igual que hoy | se conserva | no dibujado |
 | Ctrl+J | Tecla (misma rama) | `selectionToLayer` | Con selección de píxeles | Listada | Igual que hoy | se conserva | no dibujado |
 | Delete / Backspace con un nodo elegido | Tecla (`designerKeys.ts:63`) | `deletePickedNode` (Ctrl: une en recta) | Editando un path | Listada («Delete / Ctrl+Delete (nodes)») | Igual que hoy | se conserva | no dibujado |

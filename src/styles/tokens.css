@@ -29,6 +29,9 @@
   --danger-soft: rgba(242, 139, 130, 0.14);
   --warn: #fdd663;
   --ok: #81c995;
+  /* High-contrast canvas selection/overlay blue (stays legible over white paper regardless of theme accent). */
+  --canvas-pick: #2563eb;
+  --canvas-pick-fill: rgba(37, 99, 235, 0.24);
 
   /* Port / media type hues, muted. */
   --type-text: #c3c3cb;

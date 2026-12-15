@@ -11,6 +11,8 @@ import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
 import { cropCanvas, MAX_SIDE } from './canvasSize';
 import { inspectDocColor } from '../color/docColor';
+import { applyClipMask, clipRefusal } from './clipMask';
+import { objectPicks } from './objectSelection';
 
 /* The Designer's documents as commands (ADR 0030). Each wraps the action the interface already calls. */
 
@@ -35,6 +37,13 @@ const hasGroup = (ctx: Parameters<typeof hasTarget>[0], args?: { group?: string 
   const t = hasTarget(ctx);
   if (t !== true || !args?.group) return t;
   return liveGroups(docOf(ctx.on)).some((g) => g.id === args.group) ? true : `No group "${args.group}" in this document.`;
+};
+
+const clipAvailable = (ctx: Parameters<typeof hasTarget>[0]) => { const t = hasTarget(ctx); return t !== true ? t : (clipRefusal(docOf(ctx.on), objectPicks(ctx.on.doc ?? '')) ?? true); };
+const clipRun = (on: { session: string; doc: string }, mode: 'below' | 'top' | 'release') => {
+  const why = applyClipMask(on.session, on.doc, mode);
+  if (why) throw new Error(why);
+  return { mode };
 };
 
 export const commands = [
@@ -132,12 +141,34 @@ export const commands = [
   }),
   docCommand({
     id: 'designer.doc.delete',
-    title: 'Delete document',
-    description: 'Deletes the document, its pixels and its undo history. It cannot be undone.',
+    title: 'Move document to Trash',
+    description: 'Moves the document to Trash (preserving pixels). Use designer.doc.restore to recover it.',
     args: none,
     effect: 'delete',
     undo: false,
     run: (on) => A.deleteDoc(on.session, on.doc),
+  }),
+  defineCommand({
+    id: 'designer.doc.trash_list',
+    title: 'List trashed documents',
+    description: 'Lists soft-deleted documents in the session Trash (id, name, trashedAt) that can be restored.',
+    needs: ['session'],
+    args: none,
+    effect: 'read',
+    run: (ctx) => A.trashedDocs(ctx.on.session!).map((d) => ({ id: d.id, name: d.name, trashedAt: d.trashedAt })),
+  }),
+  defineCommand({
+    id: 'designer.doc.restore',
+    title: 'Restore document from Trash',
+    description: 'Restores a soft-deleted document from the session Trash by id and selects it.',
+    needs: ['session'],
+    args: z.object({ doc: z.string().min(1).max(80) }).strict(),
+    effect: 'write',
+    run: (ctx, args) => {
+      const restored = A.restoreTrashedDoc(ctx.on.session!, args.doc);
+      if (!restored) throw new Error(`No trashed document with id "${args.doc}".`);
+      return { id: restored.id, name: restored.name };
+    },
   }),
   docCommand({
     id: 'designer.doc.undo',
@@ -226,9 +257,36 @@ export const commands = [
     available: hasGroup,
     run: (on, args) => ungroup(on.session, on.doc, args.group),
   }),
+  docCommand({
+    id: 'designer.clip.below',
+    title: 'Clip with object below',
+    description: 'Shows the picked shapes only inside the outline of the shape directly below them (Inkscape Object > Clip).',
+    args: none,
+    effect: 'write',
+    available: clipAvailable,
+    run: (on) => clipRun(on, 'below'),
+  }),
+  docCommand({
+    id: 'designer.clip.top',
+    title: 'Clip with top object',
+    description: 'The top-most picked shape becomes the clip path of the other picked shapes (Illustrator Make Clipping Mask).',
+    args: none,
+    effect: 'write',
+    available: clipAvailable,
+    run: (on) => clipRun(on, 'top'),
+  }),
+  docCommand({
+    id: 'designer.clip.release',
+    title: 'Release clipping',
+    description: 'Releases the clipping of the picked shapes: they show whole again and the clip shape is a normal shape.',
+    args: none,
+    effect: 'write',
+    available: clipAvailable,
+    run: (on) => clipRun(on, 'release'),
+  }),
 ];
 
-export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup'] as const;
+export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;
 
 /**
  * Every exported action of `actions.ts`: the command that runs it, or (after "-") why it is not one. A test keeps
@@ -245,6 +303,10 @@ export const DESIGNER_ACTIONS: Record<string, string> = {
   ensureDoc: 'designer.doc.ensure',
   renameDoc: 'designer.doc.rename',
   deleteDoc: 'designer.doc.delete',
+  trashedDocs: 'designer.doc.trash_list',
+  restoreTrashedDoc: 'designer.doc.restore',
+  purgeTrashedDoc: '- Trash UI permanent delete (requires explicit user confirmation)',
+  emptyDocTrash: '- Trash UI empty trash (requires explicit user confirmation)',
   assetCanvas: '- returns a canvas, not data',
   placeAsset: 'designer.layer.place_asset',
   placeAssetCanvas: '- places an already decoded canvas for a Library board',
@@ -255,6 +317,7 @@ export const DESIGNER_ACTIONS: Record<string, string> = {
   addEmptyLayer: 'designer.layer.add',
   noticeSkippedLayer: '- a notice for the person drawing, with a button',
   ensurePaintLayer: 'designer.layer.ensure_paint',
+  resolvePaintTarget: '- read-only target helper shared by ensurePaintLayer and StagePaintCommit',
   setActiveLayer: 'designer.layer.select',
   patchLayer: 'designer.layer.set',
   deleteLayer: 'designer.layer.delete',

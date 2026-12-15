@@ -29,6 +29,10 @@ const NZ = FillRule.NonZero;
 const SLIVER = 4;
 /** Knife strip width (px) and the closing distance mergeFaces uses to bridge it. */
 const KNIFE_W = 0.05;
+/** Same thin-piece rule as the current faces/mergeFaces (the reference differs only by lacking the AABB prefilter). */
+const THIN_W = 0.5;
+const thinMin = THIN_W * SCALE;
+const perimeter = (p: Path64) => { let l = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; l += Math.hypot(a.x - b.x, a.y - b.y); } return l; };
 export const MAX_FACE_AREAS = 64;
 const MAX_FACE_VERTS = 20000;
 const MAX_FACES = 400;
@@ -91,7 +95,7 @@ const normalizeAll = (areas: Area[], tol: number, tg?: Tagger): Paths64 => {
 };
 
 /** Connected pieces of a PolyTree: each outer with its holes; islands inside holes are pieces of their own. */
-function components(tree: PolyTree64, min: number): Comp[] {
+function components(tree: PolyTree64, min: number, thin = false): Comp[] {
   const out: Comp[] = [];
   const walk = (node: PolyTree64 | ReturnType<PolyTree64['child']>) => {
     for (let i = 0; i < node.count; i++) {
@@ -99,7 +103,7 @@ function components(tree: PolyTree64, min: number): Comp[] {
       if (c.isHole) { walk(c); continue; }
       const outer = c.poly;
       if (!outer || outer.length < 3) { walk(c); continue; }
-      const big = Math.abs(pathArea(outer)) >= min;
+      const big = Math.abs(pathArea(outer)) >= min && (!thin || (2 * Math.abs(pathArea(outer))) / (perimeter(outer) || 1) >= thinMin);
       const comp: Comp = [pathArea(outer) < 0 ? [...outer].reverse() : outer];
       for (let j = 0; j < c.count; j++) {
         const h = c.child(j), hp = h.poly;
@@ -113,12 +117,12 @@ function components(tree: PolyTree64, min: number): Comp[] {
   return out;
 }
 
-function pieces(op: Op, subject: Paths64, clip: Paths64, min: number, tg?: Tagger): Comp[] {
+function pieces(op: Op, subject: Paths64, clip: Paths64, min: number, tg?: Tagger, thin = false): Comp[] {
   if (!subject.length && !clip.length) return [];
-  if (tg) return components(runTree(tg, CT[op], subject, clip, NZ), min);
+  if (tg) return components(runTree(tg, CT[op], subject, clip, NZ), min, thin);
   const tree = new PolyTree64();
   booleanOpWithPolyTree(CT[op], subject.length ? subject : null, clip.length ? clip : null, tree, NZ);
-  return components(tree, min);
+  return components(tree, min, thin);
 }
 
 /** Refit a piece: outer + holes -> a few cubics (lines where it is straight). */
@@ -449,10 +453,10 @@ export function faces(areas: Area[], cutters: Pt[][] = [], o?: BooleanOptions): 
       if (!b.length) continue;
       const next: typeof list = [];
       for (const f of list) {
-        for (const comp of pieces('intersection', f.comp, b, min)) next.push({ comp, src: [...f.src, i] });
-        for (const comp of pieces('difference', f.comp, b, min)) next.push({ comp, src: f.src });
+        for (const comp of pieces('intersection', f.comp, b, min, undefined, true)) next.push({ comp, src: [...f.src, i] });
+        for (const comp of pieces('difference', f.comp, b, min, undefined, true)) next.push({ comp, src: f.src });
       }
-      for (const comp of covered.length ? pieces('difference', b, covered, min) : pieces('union', b, [], min)) next.push({ comp, src: [i] });
+      for (const comp of covered.length ? pieces('difference', b, covered, min, undefined, true) : pieces('union', b, [], min, undefined, true)) next.push({ comp, src: [i] });
       covered = covered.length ? union([...covered, ...b], NZ) : b;
       list = next;
       if (list.length > MAX_FACES) return null;
@@ -460,7 +464,7 @@ export function faces(areas: Area[], cutters: Pt[][] = [], o?: BooleanOptions): 
     for (const c of cutters ?? []) {
       const strip = stripPaths(c);
       if (!strip.length) continue;
-      list = list.flatMap((f) => { const parts = pieces('difference', f.comp, strip, min); return parts.length > 1 ? parts.map((comp) => ({ comp, src: f.src })) : [f]; });
+      list = list.flatMap((f) => { const parts = pieces('difference', f.comp, strip, min, undefined, true); return parts.length > 1 ? parts.map((comp) => ({ comp, src: f.src })) : [f]; });
       if (list.length > MAX_FACES) return null;
     }
     return list.map((f) => { const segs = fitComp(f.comp, fitTol); facePolys.set(segs, f.comp); return { segs, sources: f.src }; });
@@ -480,6 +484,6 @@ export function mergeFaces(parts: Seg[][], o?: BooleanOptions): Seg[] {
     const united = union(paths, NZ);
     const d = (KNIFE_W * 0.75) * SCALE;
     const closed = inflatePaths(inflatePaths(united, d, JoinType.Miter, EndType.Polygon, 4), -d, JoinType.Miter, EndType.Polygon, 4);
-    return pieces('union', closed.length ? closed : united, [], minArea(tol)).flatMap((c) => fitComp(c, fitTol));
+    return pieces('union', closed.length ? closed : united, [], minArea(tol), undefined, true).flatMap((c) => fitComp(c, fitTol));
   } catch { return []; }
 }

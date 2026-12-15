@@ -1,4 +1,4 @@
-import { drawMaskedVector, maskContains, maskBounds } from './vectorMask';
+import { drawMaskedVector, maskBounds } from './vectorMask';
 import { apply, invert, mapBox } from './matrix';
 import { pathTransform } from './path';
 import { canvasToBlob, createCanvas, ctx2d } from '../../lib/media';
@@ -9,13 +9,13 @@ import { BLUR_MARGIN, blurRegion, cornerRadii, rectBox, strokeAlignOf, strokeSha
 import { drawShapeMarkers } from './markers';
 import { gradientStyle } from './gradientPaint';
 import { bufferVersion, cloneCanvas, getBuffer, getRasterSurface, paintingLive, rasterBufferIds, redrawSoon } from './raster';
-import { bufferAlpha } from './hitAlpha';
-import { vectorLayerHit } from './objectHit';
+import { surfaceFor } from './thumbSurface';
 import { cachedBelow, keepBelow } from './belowFxCache';
 import type { FxLayer } from '../fx/types';
 import { drawStroke } from './brushTextures';
 import { strokeBox } from './strokes';
 import { shownLayer } from './objectGroupTree';
+import { clipDrawer } from './clipGeometry';
 import { cachedPath2D, shapesIn, vectorShapesChange, visibleArea } from './vectorScene';
 import { hasGroupLook, paintShapeTree } from './groupPaint';
 import { rasterPaintedBox } from './rasterBounds';
@@ -27,27 +27,11 @@ import { mixFx } from '../fx/canvas';
 import { frameShown, span, takeCanvasCount, traceStatus } from '../../lib/trace';
 
 import { beginRender, type RenderOrigin, type RenderTrace } from '../../lib/renderTrace';
+import { GCO } from './renderBlend';
+import { hitTestPixelWith, hitTestWith } from './renderHit';
+import { drawDocInfinite } from './renderInfinite';
 
 /* One renderer for both the editor view and exports, so what you see is what you export. */
-
-const GCO: Record<BlendMode, GlobalCompositeOperation> = {
-  normal: 'source-over',
-  multiply: 'multiply',
-  screen: 'screen',
-  overlay: 'overlay',
-  darken: 'darken',
-  lighten: 'lighten',
-  'color-dodge': 'color-dodge',
-  'color-burn': 'color-burn',
-  'soft-light': 'soft-light',
-  'hard-light': 'hard-light',
-  difference: 'difference',
-  exclusion: 'exclusion',
-  hue: 'hue',
-  saturation: 'saturation',
-  color: 'color',
-  luminosity: 'luminosity',
-};
 
 // Every blend the canvas and CSS mix-blend-mode share (the SVG export writes the same names): the one list of them.
 export const BLEND_MODES = Object.keys(GCO) as BlendMode[];
@@ -179,7 +163,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false
   if (l.transform && l.type !== 'vector') ctx.transform(...l.transform);
   if (l.type === 'raster') {
     // The stored box is drawn where it sits in the layer's full buffer (fw × fh pixels, scaled to the layer's size).
-    const surface = getRasterSurface(l.id);
+    const surface = surfaceFor(l.id, getRasterSurface);
     if (surface && surface.canvas.width && surface.canvas.height) {
       const buf = surface.canvas, kx = l.width / surface.fw, ky = l.height / surface.fh;
       // Close up (each pixel 4 screen px or more), pixels show as squares, as in Photoshop, Krita or SAI.
@@ -191,7 +175,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false
       end();
     }
   } else if (l.type === 'vector') {
-    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, drawShape, (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => drawShape(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
+    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l), draw = clipDrawer(l.shapes, drawShape); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, draw, (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => draw(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
     // Opacity and blend belong to the layer as a whole, as SVG groups them (W3C Compositing): with more than one
     // paint operation (two shapes, or one with fill and stroke) they are composed first and blended once. One
     // operation, full opacity and Normal stay direct. A pixel mask already composes the layer.
@@ -239,7 +223,12 @@ function drawGrouped(ctx: CanvasRenderingContext2D, l: VectorLayer, paint: (c: C
 }
 
 /** Draw the document in doc coordinates (caller sets the transform). */
-export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number } = {}): void {
+export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number; unclipped?: boolean; viewport?: Box } = {}): void {
+  if (opts.unclipped) {
+    const tiles = !!(ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas');
+    drawDocInfinite(ctx, doc, { drawLayer, layerBox }, { hideLayerId: opts.hideLayerId, viewport: opts.viewport, tiles });
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, doc.width, doc.height);
@@ -467,46 +456,10 @@ export async function rasterLayerBlob(l: Layer): Promise<Blob | null> {
   return canvasToBlob(buf, 'image/png');
 }
 
-/** Topmost visible layer whose box contains the point. */
-/**
- * The topmost visible layer with something drawn exactly at (x, y): raster layers by their pixels (alpha), others
- * by their box. Big transparent layers (a paint layer the size of the page) no longer catch every click.
- */
 export function hitTestPixel(doc: DesignDoc, x: number, y: number): Layer | null {
-  for (let i = doc.layers.length - 1; i >= 0; i--) {
-    const l = doc.layers[i];
-    if (!l.visible) continue;
-    const b = layerBox(l);
-    if (!b || x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) continue;
-    if (l.type === 'vector') {
-      if (!maskContains(l, x, y)) continue;
-      // One of its own shapes or strokes, on what it draws (objectHit.ts).
-      if (vectorLayerHit(l, x, y)) return l;
-      continue;
-    }
-    if (l.type !== 'raster') return l;
-    const surface = getRasterSurface(l.id);
-    if (!surface) continue;
-    const [lx, ly] = toLayerSpace(l, x, y);
-    // Full-buffer pixel, then the same neighbourhood in the stored box (pixels outside the box are empty).
-    const px = Math.floor(((lx - l.x) / l.width) * surface.fw), py = Math.floor(((ly - l.y) / l.height) * surface.fh);
-    if (px < 0 || py < 0 || px >= surface.fw || py >= surface.fh) continue;
-    const buf = surface.canvas, bx = px - surface.x0, by = py - surface.y0;
-    // A small neighbourhood, so thin strokes can be picked.
-    const r = Math.max(1, Math.round(surface.fw / Math.max(1, l.width) * 3));
-    const x0 = Math.max(0, bx - r), y0 = Math.max(0, by - r);
-    const alpha = bufferAlpha(l.id, buf), x1 = Math.min(buf.width, x0 + r * 2 + 1), y1 = Math.min(buf.height, y0 + r * 2 + 1);
-    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (alpha[yy * buf.width + xx] > 16) return l;
-  }
-  return null;
+  return hitTestPixelWith(doc, x, y, { layerBox, toLayerSpace });
 }
 
 export function hitTest(doc: DesignDoc, x: number, y: number): Layer | null {
-  for (let i = doc.layers.length - 1; i >= 0; i--) {
-    const l = doc.layers[i];
-    if (!l.visible) continue;
-    const b = layerBox(l);
-    if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return l;
-  }
-  return null;
+  return hitTestWith(doc, x, y, layerBox);
 }

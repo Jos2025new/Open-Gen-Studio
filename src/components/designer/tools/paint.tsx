@@ -4,7 +4,8 @@ import { beginLiveStroke, withPaintBase, beginEdit, getRasterSurface } from '../
 import { addBrushSegment, brushSegment, newBrushStroke, penPressure } from '../../../engine/design/brushStroke';
 import { rulerPoint, setRuler } from '../../../engine/design/strokeRuler';
 import { record, unrecord } from '../../../engine/design/history';
-import { ensurePaintLayer, getDoc } from '../../../engine/design/actions';
+import { ensurePaintLayer, getDoc, resolvePaintTarget, setActiveLayer } from '../../../engine/design/actions';
+import { pageAtPoint } from '../../../engine/design/pages';
 import { setDoc, toast, useStore } from '../../../store/store';
 import { selectionClipFor } from '../../../engine/design/pixelSelection';
 import { commitStagePaintGesture, drawingChoiceFirst, paintStart, pixelsNotReady, prepareStagePaint } from '../StagePaintCommit';
@@ -23,15 +24,27 @@ function paintSegment({ drag, brush, doc }: StageState, layer: Layer, a: { x: nu
 
 function beginPaint(erase: boolean, { state, current, act, p, e }: PointerPress) {
   const { sessionId, doc, blocked, drag, brush } = state;
-  if (erase && (blocked || !act || act.type !== 'raster')) {
-    toast(blocked ?? 'Select a raster layer to erase.', 'error');
+  const eraseTarget = erase ? resolvePaintTarget(current, true, p) : null;
+  if (erase && !eraseTarget) {
+    const hitPg = pageAtPoint(current, p.x, p.y);
+    const actCoversHit = act?.type === 'raster'
+      && p.x >= act.x && p.x <= act.x + act.width
+      && p.y >= act.y && p.y <= act.y + act.height;
+    if (hitPg && (!actCoversHit || !blocked)) {
+      toast(`No raster layer to erase on ${hitPg.name}.`, 'info');
+    } else {
+      toast(blocked ?? 'Select a raster layer to erase.', 'error');
+    }
     return;
   }
-  if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY })) return;
-  if (!prepareStagePaint(current, erase)) return;
+  if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY }, p)) return;
+  if (!prepareStagePaint(current, erase, p)) return;
   record(current);
-  // Brush never touches protected images: it paints on its own layer.
-  const target = erase ? act : ensurePaintLayer(sessionId, doc.id);
+  // Brush never touches protected images: it paints on its own layer covering the clicked page.
+  if (erase && eraseTarget && eraseTarget.id !== act?.id) {
+    setActiveLayer(sessionId, doc.id, eraseTarget.id);
+  }
+  const target = erase ? eraseTarget : ensurePaintLayer(sessionId, doc.id, p);
   if (!target || target.type !== 'raster') return;
   if (!getRasterSurface(target.id) || (!target.paintFlattened && target.paintBaseId && !getRasterSurface(target.paintBaseId))) {
     toast(pixelsNotReady([target.id, target.paintBaseId]), 'error');

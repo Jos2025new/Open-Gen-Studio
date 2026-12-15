@@ -1,4 +1,6 @@
 import { allFinite, finiteDoc } from './exportFinite';
+import { hasMultiplePages, pagesBounds, pagesOf } from './pages';
+import { pagesNamedViewSvg } from './pagesSvg';
 import { shapesSvgTree, shownLayer } from './objectGroupTree';
 import { MARK_LENGTH_MM, MARK_OFFSET_MM, PX_PER_MM, pageLayout, type PdfPage, type PrintOptions, type SvgOptions } from './exportSettings';
 import { pathTransform } from './path';
@@ -20,6 +22,7 @@ import { fxPlan } from '../fx/plan';
 import { fxFilter } from '../fx/svg';
 import { FX_DEFS } from '../fx/defs';
 import type { FxLayer } from '../fx/types';
+import { clipLookup, clipOf, clipPathOf } from './clipGeometry';
 
 /*
  * Vector export. Each layer stays an editable object: shapes as SVG shapes, text as <text> (editable when the
@@ -103,6 +106,19 @@ function alignedBody(s: VectorShape): string {
   const def = inside ? `<clipPath id="${id}">${geo}</clipPath>` : `<mask id="${id}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/>${geo}</mask>`;
   const stroked = `<g ${inside ? 'clip-path' : 'mask'}="url(#${id})">${strokeEl}</g>`;
   return `<g data-ogs="stroke-${inside ? 'inside' : 'outside'}"><defs>${def}</defs>${s.paintOrder === 'stroke' ? stroked + fillEl : fillEl + stroked}</g>`;
+}
+
+/** A clip shape writes nothing itself; shapes it clips are wrapped in a <g clip-path> with its outline as <clipPath> (clipMask.ts). */
+export function clippedSvg(shapes: readonly VectorShape[], one: (s: VectorShape) => string): (s: VectorShape) => string {
+  const by = clipLookup(shapes);
+  if (!by) return one;
+  return (s) => {
+    if (s.isClip) return '';
+    const clip = clipOf(by, s);
+    if (!clip) return one(s);
+    const id = `clip-${xmlEscape(clip.id)}-${xmlEscape(s.id)}`, { d, rule } = clipPathOf(clip);
+    return `<g data-ogs="clip" clip-path="url(#${id})"><defs><clipPath id="${id}"><path d="${xmlEscape(d)}" clip-rule="${rule}"/></clipPath></defs>${one(s)}</g>`;
+  };
 }
 
 function shapeBody(s: VectorShape): string {
@@ -195,12 +211,22 @@ export async function docToSvg(doc: DesignDoc, deps: SvgDeps, viewport?: SvgView
 
 async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | undefined, build: SvgBuildOptions): Promise<string> {
   const title = build.metadata !== false;
-  const { width, height, box } = viewport ?? { width: doc.width, height: doc.height, box: { x: 0, y: 0, w: doc.width, h: doc.height } };
+  const multiPage = hasMultiplePages(doc) && !viewport;
+  const multiBounds = multiPage ? pagesBounds(doc) : null;
+  const { width, height, box } = viewport ?? (multiBounds
+    ? { width: multiBounds.w, height: multiBounds.h, box: multiBounds }
+    : { width: doc.width, height: doc.height, box: { x: 0, y: 0, w: doc.width, h: doc.height } });
   const body: string[] = [], defs: string[] = [], skipped = new Set<string>(), unread: string[] = [];
-  if (doc.background) body.push(`<rect width="${doc.width}" height="${doc.height}" fill="${xmlEscape(doc.background)}"/>`);
+  if (multiPage) {
+    for (const pg of pagesOf(doc)) {
+      if (pg.background) body.push(`<rect x="${pg.x}" y="${pg.y}" width="${pg.width}" height="${pg.height}" fill="${xmlEscape(pg.background)}"/>`);
+    }
+  } else if (doc.background) {
+    body.push(`<rect width="${doc.width}" height="${doc.height}" fill="${xmlEscape(doc.background)}"/>`);
+  }
   // FX (ADR 0011): the same plan as the canvas. 'below' wraps everything before it, 'layer' wraps its target's content.
   const filtered = (content: string, fx: FxLayer, asLayer: boolean): string => {
-    const id = `fx-${xmlEscape(fx.id)}`, f = noFilters ? { markup: '', skipped: noSvg(fx) } : fxFilter(fx, id, doc.width, doc.height);
+    const id = `fx-${xmlEscape(fx.id)}`, f = noFilters ? { markup: '', skipped: noSvg(fx) } : fxFilter(fx, id, box.w, box.h, box.x, box.y);
     f.skipped.forEach((label) => skipped.add(label));
     const layerAttrs = asLayer ? ` id="${xmlEscape(fx.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(fx.name)}"` : '';
     if (!f.markup) return asLayer ? `<g${layerAttrs}>${content}</g>` : content;
@@ -268,7 +294,7 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     } else if (l.type === 'vector') {
       // Pressure strokes become their filled outline: an editable path, not the original gesture.
       const strokes = await Promise.all((l.strokes ?? []).map((s) => strokeSvg(s)));
-      inner = shapesSvgTree(keepHidden ? l : shownLayer(l), shapeOrPicture, xmlEscape) + strokes.join('');
+      inner = shapesSvgTree(keepHidden ? l : shownLayer(l), clippedSvg(l.shapes, shapeOrPicture), xmlEscape) + strokes.join('');
       if (l.pixelMask) {
         const mask = l.pixelMask, href = await deps.rasterHref(mask);
         // Without its mask the layer would show what the mask hides: left out, and said.
@@ -294,7 +320,20 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     if (!pic && l.transform && l.type !== 'vector') inner = `<g transform="matrix(${l.transform.map(n).join(' ')})">${inner}</g>`;
     // Its FX act on the content in page space, before the layer's own opacity and blend (as on the canvas).
     if (!pic && step.t === 'clip') inner = step.fx.reduce((acc, fx) => filtered(acc, fx, false), inner);
-    body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}>${inner}</g>`);
+    let fadeAttr = '';
+    if (l.fadeMask) {
+      const fid = xmlEscape(l.id);
+      const fm = l.fadeMask;
+      defs.push(
+        `<linearGradient id="fg-${fid}" x1="${n(fm.x0)}" y1="${n(fm.y0)}" x2="${n(fm.x1)}" y2="${n(fm.y1)}">`
+        + `<stop offset="0" stop-color="#ffffff" stop-opacity="${n(fm.fromOpacity)}"/>`
+        + `<stop offset="1" stop-color="#ffffff" stop-opacity="${n(fm.toOpacity)}"/>`
+        + `</linearGradient>`
+        + `<mask id="fm-${fid}" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#fg-${fid})"/></mask>`,
+      );
+      fadeAttr = ` mask="url(#fm-${fid})"`;
+    }
+    body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}${fadeAttr}>${inner}</g>`);
   }
   closeFolder();
   if (pictured.length) deps.notice?.(`${kind} has no equivalent for ${noFilters ? 'blur and effects' : 'an effect'}, so these are pictures in this file: ${pictured.join('; ')}.`);
@@ -305,9 +344,11 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="${width}" height="${height}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">`,
     ...(title ? [`<title>${xmlEscape(doc.name)}</title>`] : []),
-    // Content outside the page is cut, as in the editor.
-    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>${defs.join('')}</defs>`,
-    `<g clip-path="url(#page)">${body.join('')}</g>`,
+    ...(multiPage ? [pagesNamedViewSvg(doc, xmlEscape)] : []),
+    // One page: content outside it is cut, as in the editor. Multi-page saves no page clip (nothing would use it).
+    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}${multiPage ? '' : `<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>`}${defs.join('')}</defs>`,
+    // A multi-page document saves everything, off-page objects included, as Inkscape does; one page alone is clipped.
+    multiPage ? `<g>${body.join('')}</g>` : `<g clip-path="url(#page)">${body.join('')}</g>`,
     '</svg>',
   ].join('\n');
 }

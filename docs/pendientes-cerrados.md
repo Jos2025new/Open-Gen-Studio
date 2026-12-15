@@ -4,6 +4,13 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `task/designer-menus` (2026-12-13; HEAD `d66d2fa3`; detalle en [089](history/089-2026-12-W50-designer-menus.md))
+
+- **Menús del Designer sin hacer** (el Designer no tenía clic derecho general, ver [menus-contextuales](designer-controles/menus-contextuales.md)): menú del objeto (`90515c2a`), menú de reglas y guías (`b65820ef`) e iconos de página (`de0b2524`). Evidencia: `tests/object-menu.test.ts`, `tests/guide-at.test.ts`, `tests/doc-pages.test.ts`, tres tests adversariales; capturas antes/después y pasada de usuario nuevo.
+- **D36 (resto) · Shape Builder:** rehecho y con formas de varias capas (`55919609`, `tests/shape-builder-set.test.ts`); queda D40 para las booleanas entre capas.
+- **Recorte, cuchillo, plantillas, paletas y miniaturas de la Library** (`da8fa112`, `55919609`, `fa5432ce`, `4cd13039`, `cc6b9d0a`, `815ef8ed`): funciones nuevas con comando del agente (`255a8e17`, ADR 0030).
+- **Salir de la edición de nodos con un clic en espacio vacío** (`bbf19511`, `tests/node-edit-exit.test.ts`).
+
 ## Cerrado en `task/guardado-rapido` (2026-12-12; fusión `c643bfb9`; detalle en [088](history/088-2026-12-W50-guardado-fuera-del-hilo.md))
 
 - **Guardado al soltar con 10k objetos** (nota 19 de [render-estado](render-estado.md)): IndexedDB y el cuerpo del commit al disco en un worker, texto reutilizado por objeto y auditoría KISS/YAGNI. Medido en la app: bloqueo al soltar 484-508 ms → 0 ms.

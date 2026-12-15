@@ -139,6 +139,15 @@ export function dropIndex(n: number, from: number, slot: number): number | null 
   return to === from ? null : n - 1 - to;
 }
 
+/** Copies of shapes with new ids; `clipBy` follows the new id of its clip shape (a clip outside the copy is dropped). */
+export function freshShapeIds(shapes: readonly VectorShape[], extra?: (s: VectorShape) => Partial<VectorShape>): VectorShape[] {
+  const ids = new Map(shapes.map((s) => [s.id, uid('shp')]));
+  return shapes.map((s) => {
+    const { clipBy, ...rest } = s;
+    return { ...rest, ...(extra?.(s) ?? {}), id: ids.get(s.id)!, ...(clipBy && ids.has(clipBy) ? { clipBy: ids.get(clipBy) } : {}) } as VectorShape;
+  });
+}
+
 export function cloneLayer(layer: Layer): Layer {
   const id = uid('lyr');
   if (layer.type === 'vector') {
@@ -146,15 +155,53 @@ export function cloneLayer(layer: Layer): Layer {
     const gids = new Map((layer.objectGroups ?? []).map((g) => [g.id, uid('og')]));
     if (gids.size) layer = { ...layer, objectGroups: layer.objectGroups!.map((g) => ({ ...g, id: gids.get(g.id)!, parentId: g.parentId && gids.get(g.parentId) })), shapes: layer.shapes.map((s) => (s.groupId ? { ...s, groupId: gids.get(s.groupId) } : s)) };
   }
-  if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: layer.shapes.map((s) => ({ ...s, id: uid('shp') })), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
+  if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: freshShapeIds(layer.shapes), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
   return { ...layer, id, name: `${layer.name} copy` };
+}
+
+function shiftGrad<T extends { x1?: number; y1?: number; x2?: number; y2?: number } | undefined>(g: T, dx: number, dy: number): T {
+  if (!g) return g;
+  return {
+    ...g,
+    ...(g.x1 !== undefined ? { x1: g.x1 + dx } : {}),
+    ...(g.y1 !== undefined ? { y1: g.y1 + dy } : {}),
+    ...(g.x2 !== undefined ? { x2: g.x2 + dx } : {}),
+    ...(g.y2 !== undefined ? { y2: g.y2 + dy } : {}),
+  };
 }
 
 export function translateLayer(layer: Layer, dx: number, dy: number): Layer {
   if (layer.type === 'fx') return layer;
   // A rotated image or text moves its transform, so it moves on the page however it is turned.
   if (layer.transform && layer.type !== 'vector') return { ...layer, transform: multiply(translation(dx, dy), layer.transform) };
-  if (layer.type === 'vector') return { ...layer, ...(layer.pixelMask ? { pixelMask: translateLayer(layer.pixelMask, dx, dy) as RasterLayer } : {}), shapes: layer.shapes.map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })), ...(layer.strokes ? { strokes: layer.strokes.map((s) => translateStroke(s, dx, dy)) } : {}) };
+  if (layer.type === 'vector') {
+    return {
+      ...layer,
+      ...(layer.pixelMask ? { pixelMask: translateLayer(layer.pixelMask, dx, dy) as RasterLayer } : {}),
+      shapes: layer.shapes.map((s) => ({
+        ...s,
+        x: s.x + dx,
+        y: s.y + dy,
+        ...(s.fillGradient ? { fillGradient: shiftGrad(s.fillGradient, dx, dy) } : {}),
+        ...(s.strokeGradient ? { strokeGradient: shiftGrad(s.strokeGradient, dx, dy) } : {}),
+        ...(s.liveBoolean
+          ? {
+              liveBoolean: {
+                ...s.liveBoolean,
+                sources: s.liveBoolean.sources.map((src) => ({
+                  ...src,
+                  x: src.x + dx,
+                  y: src.y + dy,
+                  ...(src.fillGradient ? { fillGradient: shiftGrad(src.fillGradient, dx, dy) } : {}),
+                  ...(src.strokeGradient ? { strokeGradient: shiftGrad(src.strokeGradient, dx, dy) } : {}),
+                })),
+              },
+            }
+          : {}),
+      })),
+      ...(layer.strokes ? { strokes: layer.strokes.map((s) => translateStroke(s, dx, dy)) } : {}),
+    };
+  }
   return { ...layer, x: layer.x + dx, y: layer.y + dy };
 }
 
@@ -171,6 +218,17 @@ export function shapeBox(s: ShapeSpec): Box {
   const y = Math.min(s.y, s.y + s.h);
   const pad = s.type === 'line' ? Math.max(4, s.strokeWidth / 2) : 0;
   return { x: x - pad, y: y - pad, w: Math.abs(s.w) + pad * 2, h: Math.abs(s.h) + pad * 2 };
+}
+
+/** The box of what a shape paints: its box plus the stroke that falls outside (half; all of it with Outside; × the miter limit with miter joins), the markers and the blur's reach (3σ). Export and «Copy as PNG» crop to it. */
+export function paintBox(s: ShapeSpec): Box {
+  const b = shapeBox(s);
+  const stroked = s.type !== 'line' && (Boolean(s.stroke && s.stroke !== 'none') || Boolean(s.strokeGradient)) && s.strokeWidth > 0;
+  // A miter join can reach miterLimit × half the width past a corner; a marker is three stroke widths long (markers.ts).
+  const half = s.strokeAlign === 'outside' ? s.strokeWidth : s.strokeAlign === 'inside' ? 0 : s.strokeWidth / 2;
+  const marked = (s.markerStart && s.markerStart !== 'none') || (s.markerEnd && s.markerEnd !== 'none');
+  const pad = (stroked ? (s.join === 'miter' ? half * (s.miter ?? 4) : half) : 0) + (marked ? 3 * s.strokeWidth : 0) + 3 * Math.max(0, s.blur ?? 0);
+  return pad ? { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 } : b;
 }
 
 export function unionBox(boxes: Box[]): Box | null {
@@ -195,7 +253,11 @@ export function scaleLayer(layer: Layer, sx: number, sy: number, ax: number, ay:
     return {
       ...layer,
       ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, transform: multiply(scaleAbout(sx, sy, ax, ay), layer.pixelMask.transform ?? [1, 0, 0, 1, 0, 0]) } } : {}),
-      shapes: layer.shapes.map((s: VectorShape) => (s.rot ? composeShape(s, scaleAbout(sx, sy, ax, ay)) : { ...s, x: fx(s.x), y: fy(s.y), w: s.w * sx, h: s.h * sy, strokeWidth: s.strokeWidth * k, ...scaleLook(s, sx, sy) })),
+      shapes: layer.shapes.map(function scaled<T extends ShapeSpec>(s: T): T {
+        const out = s.rot ? composeShape(s, scaleAbout(sx, sy, ax, ay)) : { ...s, x: fx(s.x), y: fy(s.y), w: s.w * sx, h: s.h * sy, strokeWidth: s.strokeWidth * k, ...scaleLook(s, sx, sy) };
+        // Live boolean sources scale with their outline, so Release keeps the current geometry.
+        return s.liveBoolean ? { ...out, liveBoolean: { ...s.liveBoolean, sources: s.liveBoolean.sources.map(scaled) } } : out;
+      }),
       ...(layer.strokes ? { strokes: layer.strokes.map((s) => scaleStroke(s, sx, sy, ax, ay)) } : {}),
     };
   }

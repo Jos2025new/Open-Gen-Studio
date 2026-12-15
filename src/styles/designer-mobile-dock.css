@@ -64,4 +64,13 @@
     width: calc(100vw - 1rem);
     max-width: calc(100vw - 1rem);
   }
+  .ws-designer .tool-dock-variants.is-quick {
+    max-width: calc(100vw - 1rem);
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .ws-designer .tool-dock-variants.is-quick::-webkit-scrollbar {
+    display: none;
+  }
 }

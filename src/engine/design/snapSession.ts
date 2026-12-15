@@ -1,20 +1,23 @@
 import type { DesignDoc, Layer } from '../types';
 import { hasCameraTransform, screenToDocument, type View } from './viewCoordinates';
-import { equalSpacing, snapBox, snapNow, snapTolerance, type Measure, type SnapOptions } from './snap';
+import { equalSpacing, snapBox, snapNow, snapTolerance, MIN_GRID_PX, type Measure, type SnapOptions } from './snap';
 import { layerBox } from './render';
+import { pagesBounds, pagesOf } from './pages';
+import { layoutGridBands } from './layoutGrid';
 
 /*
  * One snapping session per drag (Inkscape's SnapManager::setup and its candidate search, snap.cpp:696-992): the lines
- * to stick to are collected once, when the drag starts, and only for what is on screen (capped at MAX_LINES). Each
+ * to stick to are collected once, when the drag starts, and only for what is on screen (capped at MAX_LINES; the grid
+ * is not listed: its nearest line to each edge is `round(v / g) * g`, found on each move, so the whole visible edge snaps). Each
  * move scores their alignment coordinates; bounded visible candidates avoid rebuilding geometry on every drag move.
  */
 
 export const MAX_LINES = 200;
-type Line = { v: number; lo: number; hi: number; source: 'page' | 'guide' | 'layer'; box?: Box };
+type Line = { v: number; lo: number; hi: number; source: 'page' | 'guide' | 'grid' | 'layer'; box?: Box };
 type Box = { x: number; y: number; w: number; h: number };
 type ActiveSnap = { kind: 'line'; line: Line } | { kind: 'spacing'; measures: Measure[] };
 export interface AlignmentGuide { a: [number, number]; b: [number, number] }
-export interface SessionStep { dx: number; dy: number; gx?: number; gy?: number; measures?: Measure[]; alignments?: AlignmentGuide[]; viewGuides?: { x?: number; y?: number } }
+export interface SessionStep { dx: number; dy: number; gx?: number; gy?: number; measures?: Measure[]; alignments?: AlignmentGuide[]; viewGuides?: { x?: number; y?: number }; /** The axes whose view guide is a grid line (drawn apart from guides and page edges). */ grid?: { x?: true; y?: true } }
 
 export class SnapSession {
   private xs: Line[] = [];
@@ -22,18 +25,38 @@ export class SnapSession {
   private last: { x: number; y: number; t: number } | null = null;
   private lastMove = 0;
   private boxes: Box[] = [];
+  private grid: { g: number; x0: number; x1: number; y0: number; y1: number } | null = null;
   private activeX: ActiveSnap | null = null;
   private activeY: ActiveSnap | null = null;
 
-  constructor(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides'>, movingId: string, private opts: SnapOptions, private zoom: number, view: { x0: number; y0: number; x1: number; y1: number }) {
+  constructor(doc: Pick<DesignDoc, 'width' | 'height' | 'layers' | 'guides'> & Partial<Pick<DesignDoc, 'background' | 'page1' | 'pages' | 'grid' | 'layoutGrids'>>, movingId: string, private opts: SnapOptions, private zoom: number, view: { x0: number; y0: number; x1: number; y1: number }) {
     const always = { lo: -Infinity, hi: Infinity };
+    const pages = pagesOf({ background: null, ...doc });
     if (opts.page) {
-      for (const v of [0, doc.width / 2, doc.width]) this.xs.push({ v, ...always, source: 'page' });
-      for (const v of [0, doc.height / 2, doc.height]) this.ys.push({ v, ...always, source: 'page' });
+      for (const pg of pages) {
+        for (const v of [pg.x, pg.x + pg.width / 2, pg.x + pg.width]) this.xs.push({ v, ...always, source: 'page' });
+        for (const v of [pg.y, pg.y + pg.height / 2, pg.y + pg.height]) this.ys.push({ v, ...always, source: 'page' });
+      }
     }
     if (opts.guides !== false) {
       for (const v of doc.guides?.x ?? []) this.xs.push({ v, ...always, source: 'guide' });
       for (const v of doc.guides?.y ?? []) this.ys.push({ v, ...always, source: 'guide' });
+      for (const lg of (doc.layoutGrids ?? []).filter((g) => g.visible !== false)) {
+        for (const pg of pages) {
+          for (const band of layoutGridBands(lg, pg)) {
+            if (lg.kind === 'columns') { this.xs.push({ v: band.x, ...always, source: 'guide' }, { v: band.x + band.w, ...always, source: 'guide' }); }
+            else { this.ys.push({ v: band.y, ...always, source: 'guide' }, { v: band.y + band.h, ...always, source: 'guide' }); }
+          }
+        }
+      }
+    }
+    // Only when the lines are far enough apart on screen to aim at (the same 4 px floor as the drawn grid).
+    // The user's snap-to-grid toggle (opts.grid > 0) decides; doc.grid only supplies the size. Its `visible: false`
+    // hides the drawn grid, not the snap the user turned on.
+    const gridStep = opts.grid ? (doc.grid?.size && doc.grid.size > 0 ? doc.grid.size : opts.grid) : 0;
+    if (gridStep > 0 && gridStep * zoom >= MIN_GRID_PX) {
+      const b = pagesBounds({ background: null, ...doc });
+      this.grid = { g: gridStep, x0: Math.max(b.x, view.x0), x1: Math.min(b.x + b.w, view.x1), y0: Math.max(b.y, view.y0), y1: Math.min(b.y + b.h, view.y1) };
     }
     if (opts.layers) {
       const seen: Array<{ b: Box; d: number }> = [];
@@ -57,9 +80,21 @@ export class SnapSession {
     }
   }
 
-  /** Every line of the session, without bands (for handles that snap a single coordinate). */
-  targets(): { xs: number[]; ys: number[] } {
-    return { xs: this.xs.map((l) => l.v), ys: this.ys.map((l) => l.v) };
+  /** The grid line nearest to each of `vs` on an axis, when it falls on the visible part of the page (no list, no cap). */
+  private gridLines(axis: 'x' | 'y', vs: number[]): Line[] {
+    const gr = this.grid;
+    if (!gr) return [];
+    const lo = axis === 'x' ? gr.x0 : gr.y0, hi = axis === 'x' ? gr.x1 : gr.y1, out: Line[] = [];
+    for (const v of vs) {
+      const at = Math.round(v / gr.g) * gr.g;
+      if (at >= lo && at <= hi && !out.some((l) => l.v === at)) out.push({ v: at, lo: -Infinity, hi: Infinity, source: 'grid' });
+    }
+    return out;
+  }
+
+  /** Every line of the session, without bands (for handles that snap a single coordinate); with `near`, the grid line nearest to that point too. */
+  targets(near?: { x: number; y: number }): { xs: number[]; ys: number[] } {
+    return { xs: [...this.xs.map((l) => l.v), ...this.gridLines('x', near ? [near.x] : []).map((l) => l.v)], ys: [...this.ys.map((l) => l.v), ...this.gridLines('y', near ? [near.y] : []).map((l) => l.v)] };
   }
 
   /**
@@ -108,7 +143,8 @@ export class SnapSession {
         }
       }
       if (!ready) continue;
-      if (applyLine(allLines)) continue;
+      const anchors = axis === 'x' ? [box.x, box.x + box.w / 2, box.x + box.w] : [box.y, box.y + box.h / 2, box.y + box.h];
+      if (applyLine(this.grid ? [...allLines, ...this.gridLines(axis, anchors)] : allLines)) continue;
       const sp = this.opts.equalSpacing !== false ? equalSpacing(box, this.boxes, tol, axis) : null;
       if (sp) {
         if (axis === 'x') { r.dx = sp.d; spacingX = sp.measures; nextX = { kind: 'spacing', measures: sp.measures }; }
@@ -158,13 +194,13 @@ export class SnapSession {
       const target = layerWinner(xLines, r.gx);
       const guide = target && makeGuide('x', r.gx, target);
       if (target) { if (guide) alignments.push(guide); }
-      else viewGuides.x = r.gx;
+      else { viewGuides.x = r.gx; if (xLines.find((l) => l.v === r.gx)?.source === 'grid') (r.grid ??= {}).x = true; }
     }
     if (r.gy != null) {
       const target = layerWinner(yLines, r.gy);
       const guide = target && makeGuide('y', r.gy, target);
       if (target) { if (guide) alignments.push(guide); }
-      else viewGuides.y = r.gy;
+      else { viewGuides.y = r.gy; if (yLines.find((l) => l.v === r.gy)?.source === 'grid') (r.grid ??= {}).y = true; }
     }
     if (alignments.length) r.alignments = alignments;
     if (viewGuides.x != null || viewGuides.y != null) r.viewGuides = viewGuides;

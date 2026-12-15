@@ -12,7 +12,7 @@ export function SelectionActions({ sessionId, doc }: { sessionId: string; doc: D
   const cur = () => getDoc(sessionId, doc.id)!;
   const run = (fn: () => string | null) => { const err = fn(); if (err) toast(err, 'error'); };
   return <>
-    <button type="button" className="opt" onClick={() => { record(cur()); setSelection(doc.id, null); }} data-tip="Removes the selection · Ctrl+D">Deselect</button>
+    <button type="button" className="opt" onClick={() => { record(cur()); setSelection(doc.id, null); }} data-tip="Removes the selection · Ctrl+Shift+A or Esc">Deselect</button>
     <button type="button" className="opt" onClick={() => { record(cur()); growSelection(cur(), -GROW_STEP); }} data-tip={`Shrinks the selection ${GROW_STEP} px on every side`}>Shrink</button>
     <button type="button" className="opt" onClick={() => { record(cur()); growSelection(cur(), GROW_STEP); }} data-tip={`Grows the selection ${GROW_STEP} px on every side`}>Grow</button>
     <button type="button" className="opt" onClick={() => run(() => fillSelection(sessionId, cur(), brush.color, brush.opacity))} data-tip="Fills the selection with the brush color, on a new layer">Fill</button>

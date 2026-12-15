@@ -124,3 +124,5 @@ GPT 6.1 contrastó cada fila con Inkscape en `21f4270`, y GPT 6 Luna revisó el 
 ### Commit 1 implementado: selección y atajos
 
 Clic y Shift+clic, rectángulo con sus modificadores, arrastre del grupo desde la geometría inicial, Ctrl+A, flechas y Esc en dos pasos. Supr se consume aun sin nodos elegidos; los campos conservan sus teclas. Las flechas respetan el giro de la forma. Deshacer/rehacer conserva la selección en movimientos; si cambia el número de nodos, limpia los índices para evitar elegir otro nodo por accidente, también desde los botones de la barra. La selección es temporal, sin cambios al formato del documento. Pruebas: `tests/path-nodes.test.ts` y `tests-e2e/node-selection.spec.ts`. Recta/curva, unir y romper siguen pendientes.
+
+> **Salir de la edición de nodos (2026-12-13, `task/designer-menus`):** un clic sin arrastre en espacio vacío termina la edición de nodos (camino y multicamino); arrastrar sigue siendo marquesina (`nodeEditExit.ts`, test `tests/node-edit-exit.test.ts`).

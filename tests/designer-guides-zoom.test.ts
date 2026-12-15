@@ -11,7 +11,7 @@ import { ZoomPill } from '../src/components/designer/ZoomPill';
 import { zoom as zoomTool } from '../src/components/designer/tools/zoom';
 import { addDoc } from '../src/engine/design/actions';
 import { createDoc } from '../src/engine/design/doc';
-import { useStore } from '../src/store/store';
+import { setUi, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -97,7 +97,7 @@ describe('ZoomPill, GuidesMenuButton, NavigatorModule guides footer & TransformM
 
       const popSel = '.popover[aria-label="Guides & rulers"]';
       const switches = [...document.body.querySelectorAll<HTMLButtonElement>(`${popSel} [role="switch"]`)];
-      expect(switches.map((s) => s.textContent)).toEqual(['Show rulers', 'Show guides', 'Lock guides', 'Snap to guides']);
+      expect(switches.map((s) => s.textContent)).toEqual(['Show rulers', 'Show guides', 'Lock guides', 'Snap to guides', 'Show grid', 'Snap to grid']);
 
       act(() => switches[0].click());
       expect(useStore.getState().ui.rulers).toBe(true);
@@ -115,8 +115,12 @@ describe('ZoomPill, GuidesMenuButton, NavigatorModule guides footer & TransformM
       renderLive();
       expect(document.body.querySelector(`${popSel} .pop-sub`)?.textContent).toBe('4 guides');
 
-      const clearBtn = [...document.body.querySelectorAll<HTMLButtonElement>(`${popSel} button`)].find((b) => b.textContent === 'Clear all')!;
-      act(() => clearBtn.click());
+      const clearBtn = () => [...document.body.querySelectorAll<HTMLButtonElement>(`${popSel} button`)].find((b) => b.textContent === 'Clear all')!;
+      // Guides are locked above: Clear all is off and says why; unlocked, it clears.
+      expect(clearBtn().disabled).toBe(true);
+      expect(clearBtn().getAttribute('data-tip')).toBe('Guides are locked');
+      act(() => setUi({ lockGuides: false }));
+      act(() => clearBtn().click());
       renderLive();
       expect(document.body.querySelector(`${popSel} .pop-sub`)).toBeNull();
 

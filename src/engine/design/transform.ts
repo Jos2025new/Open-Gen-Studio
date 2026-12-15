@@ -1,5 +1,6 @@
 import { bakeStroke } from './strokes';
 import { composeShape } from './shapeTransform';
+import { carryLive } from './affine';
 import { apply, multiply, rotateAbout, scaleAbout } from './matrix';
 import type { Mat } from './matrix';
 import { mapPathShape } from './path';
@@ -53,9 +54,13 @@ export function turnVector(layer: VectorLayer, turn: Turn): VectorLayer {
         : turn === 'rotate-180' ? [2 * cx - x, 2 * cy - y]
           : turn === 'rotate-cw' ? [cx - (y - cy), cy + (x - cx)] : [cx + (y - cy), cy - (x - cx)];
   const withPaths = (l: VectorLayer): VectorLayer => ({ ...l, shapes: l.shapes.map((s, i) => (layer.shapes[i]?.type === 'path' && !layer.shapes[i].rot ? mapPathShape(layer.shapes[i], pointFn) : s)) });
-  if (turn === 'flip-h') return withPaths(D.scaleLayer(layer, -1, 1, cx, cy) as VectorLayer);
-  if (turn === 'flip-v') return withPaths(D.scaleLayer(layer, 1, -1, cx, cy) as VectorLayer);
-  if (turn === 'rotate-180') return withPaths(D.scaleLayer(layer, -1, -1, cx, cy) as VectorLayer);
+  // Live boolean sources turn with their outline (affine.ts carryLive).
+  const turnM = turn === 'flip-h' ? scaleAbout(-1, 1, cx, cy) : turn === 'flip-v' ? scaleAbout(1, -1, cx, cy) : turn === 'rotate-180' ? scaleAbout(-1, -1, cx, cy)
+    : rotateAbout(turn === 'rotate-cw' ? Math.PI / 2 : -Math.PI / 2, cx, cy);
+  const live = (l: VectorLayer): VectorLayer => ({ ...l, shapes: l.shapes.map((s, i) => carryLive(layer.shapes[i], s, turnM)) });
+  if (turn === 'flip-h') return live(withPaths(D.scaleLayer(layer, -1, 1, cx, cy) as VectorLayer));
+  if (turn === 'flip-v') return live(withPaths(D.scaleLayer(layer, 1, -1, cx, cy) as VectorLayer));
+  if (turn === 'rotate-180') return live(withPaths(D.scaleLayer(layer, -1, -1, cx, cy) as VectorLayer));
   const cw = turn === 'rotate-cw';
   const rot = (x: number, y: number): [number, number] => (cw ? [cx - (y - cy), cy + (x - cx)] : [cx + (y - cy), cy - (x - cx)]);
   const shapes = layer.shapes.map((s): VectorShape => {
@@ -74,7 +79,7 @@ export function turnVector(layer: VectorLayer, turn: Turn): VectorLayer {
     return { ...s, x: mx - s.h / 2, y: my - s.w / 2, w: s.h, h: s.w, rx: s.ry, ry: s.rx };
   });
   const strokes = layer.strokes?.map(bakeStroke).map((st) => ({ ...st, points: st.points.map(([x, y, p]) => [...rot(x, y), p] as [number, number, number]) }));
-  return { ...layer, shapes, ...(strokes ? { strokes } : {}), ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, transform: multiply(rotateAbout(cw ? Math.PI / 2 : -Math.PI / 2, cx, cy), layer.pixelMask.transform ?? [1, 0, 0, 1, 0, 0]) } } : {}) };
+  return { ...live({ ...layer, shapes }), ...(strokes ? { strokes } : {}), ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, transform: multiply(rotateAbout(cw ? Math.PI / 2 : -Math.PI / 2, cx, cy), layer.pixelMask.transform ?? [1, 0, 0, 1, 0, 0]) } } : {}) };
 }
 
 /**

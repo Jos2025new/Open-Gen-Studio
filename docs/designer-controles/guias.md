@@ -8,6 +8,8 @@ related: [toolbox-dock, regla, alinear-editar, lienzo-gestos, atajos, menus-cont
 ---
 # Guías y reglas de página (Layout › Guides)
 
+> Actualización 2026-12-13 (`task/designer-menus`): el clic derecho sobre una regla ya no borra todas las guías: abre un menú (`Guide properties…`, `Save guides as template`, `Delete guide`, `Clear all guides`). La tarjeta gana `Show grid`, `Grid spacing` y `Snap to grid`, y las guías guardadas como plantilla viven en la Library. Ver [designer-menus](../features/designer-menus.md). La tabla es del 2026-10-28.
+
 Las guías pertenecen al documento (`doc.guides` {x, y}); lo que se ve y se bloquea es de la interfaz (`ui.rulers`, `ui.showGuides`, `ui.lockGuides`, persistentes, `store.ts:153`). La tarjeta se abre con la variante Guides de Layout (`ToolDock.tsx:136`).
 
 | Control | Dónde está hoy | Qué estado modifica | Cuándo aparece | Notas | Dónde quedaría en la propuesta | Estado | Mockup |

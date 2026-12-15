@@ -1,5 +1,6 @@
 import { allVectorObjects, maskBounds, maskContains } from './vectorMask';
 import { vectorObjectHit } from './objectHit';
+import { tidyClips } from './clipGeometry';
 import { pickable, shownLayer } from './objectGroupTree';
 import type { DesignDoc, Layer, RasterLayer, VectorLayer } from '../types';
 import { setDoc, toast, useStore } from '../../store/store';
@@ -7,13 +8,15 @@ import { record } from './history';
 import { shapeBox, translateLayer } from './doc';
 import { looksUnchanged, noChangeNote } from './symmetry';
 import { shiftStroke, strokeBox } from './strokes';
+import { pageBox, pageForBox } from './pages';
 import { moveRasterStroke, rasterStrokeBox } from './rasterStrokes';
 import {composeRaster} from './rasterCompose';
 import { alignBoxDelta, distributeBoxes, turnVector, unionBoxes, type AlignTo, type Box, type RelativeTo, type Turn } from './transform';
 export { distributeBoxes };
 import { pixelsNotReady } from './rasterMissing';
 import { hitTestPixel, layerBox } from './render';
-import { apply, IDENTITY, invert, multiply, rotateAbout, scaleAbout, type Mat } from './matrix';
+import { apply, IDENTITY, invert, multiply, rotateAbout, scaleAbout, translation, type Mat } from './matrix';
+import { carryLive } from './affine';
 
 /*
  * Edit in Objects mode: the operations act on the objects picked inside the active layer (objectSelection.ts), and
@@ -106,7 +109,7 @@ export function translateObjects(layer: Layer, ids: string[], dx: number, dy: nu
   if (layer.type === 'vector' && layer.pixelMask && allVectorObjects(layer, ids)) return translateLayer(layer, dx, dy);
   if (layer.type === 'vector') return {
     ...layer,
-    shapes: layer.shapes.map((s) => (ids.includes(s.id) ? { ...s, x: s.x + dx, y: s.y + dy } : s)),
+    shapes: layer.shapes.map((s) => (ids.includes(s.id) ? carryLive(s, { ...s, x: s.x + dx, y: s.y + dy }, translation(dx, dy)) : s)),
     ...(layer.strokes ? { strokes: layer.strokes.map((s) => (ids.includes(s.id) ? shiftStroke(s, dx, dy) : s)) } : {}),
   };
   return layer;
@@ -164,14 +167,15 @@ export function alignObjectDeltas(doc: Pick<DesignDoc, 'width' | 'height'>, laye
 }
 
 /** The same for boxes that may come from several layers (the ids must be unique among them). */
-export function alignBoxes(doc: Pick<DesignDoc, 'width' | 'height'>, objs: Array<{ id: string; box: Box }>, to: AlignTo, rel: RelativeTo, asGroup = false): Map<string, { dx: number; dy: number }> {
+export function alignBoxes(doc: Pick<DesignDoc, 'width' | 'height'> & Partial<Pick<DesignDoc, 'background' | 'page1' | 'pages' | 'activePageId'>>, objs: Array<{ id: string; box: Box }>, to: AlignTo, rel: RelativeTo, asGroup = false): Map<string, { dx: number; dy: number }> {
   const out = new Map<string, { dx: number; dy: number }>();
   if (!objs.length) return out;
   const boxes = objs.map((o) => o.box);
   const biggest = () => [...objs].sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)[0];
   const smallest = () => [...objs].sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
   const anchor = rel === 'first' ? objs[0] : rel === 'last' ? objs[objs.length - 1] : rel === 'biggest' ? biggest() : rel === 'smallest' ? smallest() : null;
-  const ref: Box | null = rel === 'page' ? { x: 0, y: 0, w: doc.width, h: doc.height }
+  const ref: Box | null = rel === 'page'
+    ? pageBox(pageForBox({ background: null, ...doc }, unionBoxes(boxes)))
     : anchor?.box ?? unionBoxes(boxes);
   if (!ref) return out;
   if (asGroup && rel === 'selection') return out;
@@ -267,6 +271,6 @@ export function withoutObjects(l: Layer, ids: readonly string[]): Layer {
   return l.type === 'raster'
     ? { ...l, paintStrokes: (l.paintStrokes ?? []).filter((s) => !gone.has(s.id)) }
     : l.type === 'vector'
-      ? { ...l, shapes: l.shapes.filter((s) => !gone.has(s.id)), ...(l.strokes ? { strokes: l.strokes.filter((s) => !gone.has(s.id)) } : {}) }
+      ? { ...l, shapes: tidyClips(l.shapes.filter((s) => !gone.has(s.id))), ...(l.strokes ? { strokes: l.strokes.filter((s) => !gone.has(s.id)) } : {}) }
       : l;
 }

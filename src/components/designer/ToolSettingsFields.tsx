@@ -149,7 +149,7 @@ export function SelectOps({ sessionId, doc, compact = false }: { sessionId: stri
   if (compact) return <div className="tool-settings" role="toolbar" aria-label="Selection settings">
     {shapeField}
     {/* What finishes a selection stays at hand, also in the quick strip. */}
-    <button type="button" className="opt" disabled={!sel} onClick={() => { record(cur()); setSelection(doc.id, null); }} data-tip="Ctrl+D">Deselect</button>
+    <button type="button" className="opt" disabled={!sel} onClick={() => { record(cur()); setSelection(doc.id, null); }} data-tip="Ctrl+Shift+A · Esc">Deselect</button>
     <button type="button" className="opt" disabled={!sel} onClick={() => run(() => selectionToLayer(sessionId, cur()))} data-tip="Ctrl+J · copies the selected pixels of the active layer to a new layer">To layer</button>
   </div>;
   return <div className="tool-settings" role="toolbar" aria-label="Selection settings">

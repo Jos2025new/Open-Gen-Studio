@@ -1,5 +1,5 @@
 import type { DesignDoc } from '../../engine/types';
-import { getSelection, selectionPath } from '../../engine/design/pixelSelection';
+import { getSelection, selectionFrame, selectionPath } from '../../engine/design/pixelSelection';
 import type { Mods } from '../../engine/design/modifierGate';
 import { polygonVertices } from './selectPolygon';
 
@@ -22,7 +22,8 @@ export function drawSelect(ctx: CanvasRenderingContext2D, doc: DesignDoc, view: 
   if (!useDraft && sel && 'edge' in sel && sel.edge) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sel.edge, 0, 0);
+    const at = 'at' in sel && sel.at ? sel.at : { x: 0, y: 0 };
+    ctx.drawImage(sel.edge, at.x, at.y);
     ctx.restore();
   }
   if (sel && sel.points.length > 1) {
@@ -30,7 +31,8 @@ export function drawSelect(ctx: CanvasRenderingContext2D, doc: DesignDoc, view: 
     // Inverted: the page edge is part of the outline too, so it reads as "everything but this".
     if ('inverted' in sel && sel.inverted) {
       ctx.beginPath();
-      ctx.rect(0, 0, doc.width, doc.height);
+      const f = selectionFrame(doc);
+      ctx.rect(f.x, f.y, f.w, f.h);
       sel.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
     } else selectionPath(ctx, doc, { points: sel.points });

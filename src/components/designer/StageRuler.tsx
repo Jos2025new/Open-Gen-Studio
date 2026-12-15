@@ -5,7 +5,7 @@ import type { View } from '../../engine/design/viewCoordinates';
 import { RULER, tok } from './stageTheme';
 
 /** A ruler along the top or left edge of the stage: page units, ticks that follow the zoom. Drag from it to make a guide. */
-export function Ruler({ side, view, size, guides, ...handlers }: { side: 'top' | 'left'; view: View; size: { w: number; h: number }; guides?: DesignDoc['guides'] } & Pick<React.HTMLAttributes<HTMLCanvasElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onContextMenu'>) {
+export function Ruler({ side, view, size, guides, pageOrigin = 0, ...handlers }: { side: 'top' | 'left'; view: View; size: { w: number; h: number }; guides?: DesignDoc['guides']; pageOrigin?: number } & Pick<React.HTMLAttributes<HTMLCanvasElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onContextMenu'>) {
   const ref = useRef<HTMLCanvasElement>(null);
   const len = side === 'top' ? size.w : size.h;
   useEffect(() => {
@@ -23,7 +23,8 @@ export function Ruler({ side, view, size, guides, ...handlers }: { side: 'top' |
     ctx.strokeStyle = tok('--border-strong', '#55555e');
     ctx.font = '9px system-ui, sans-serif';
     const step = rulerStep(view.zoom);
-    const origin = side === 'top' ? view.x : view.y;
+    const worldOrigin = side === 'top' ? view.x : view.y;
+    const origin = worldOrigin + pageOrigin * view.zoom;
     const first = Math.floor(-origin / view.zoom / step) * step;
     ctx.beginPath();
     for (let v = first; origin + v * view.zoom < len; v += step / 5) {
@@ -39,14 +40,14 @@ export function Ruler({ side, view, size, guides, ...handlers }: { side: 'top' |
       }
     }
     ctx.stroke();
-    // Guide marks on the ruler.
+    // Guide marks on the ruler (guides stay global in world coordinates).
     ctx.fillStyle = '#2fb8ff';
     for (const g of (side === 'top' ? guides?.x : guides?.y) ?? []) {
-      const at = origin + g * view.zoom;
+      const at = worldOrigin + g * view.zoom;
       if (side === 'top') ctx.fillRect(at - 1, RULER - 5, 3, 5);
       else ctx.fillRect(RULER - 5, at - 1, 5, 3);
     }
-  }, [side, len, view, guides]);
+  }, [side, len, view, guides, pageOrigin]);
   const style: React.CSSProperties = side === 'top'
     ? { position: 'absolute', left: 0, top: 0, width: len, height: RULER, cursor: 'row-resize' }
     : { position: 'absolute', left: 0, top: 0, width: RULER, height: len, cursor: 'col-resize' };

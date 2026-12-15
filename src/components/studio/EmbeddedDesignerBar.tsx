@@ -21,8 +21,8 @@ const DOCK_TOOLS: ReadonlySet<DesignTool> = new Set([...EMBEDDED_TOOLS].filter((
 function useToolPaint(tool: DesignTool) {
   const ui = useStore((s) => s.ui);
   if (tool === 'text') return {
-    color: ui.text.color, token: tokenOf(ui.text, 'color'), onColor: (c: string, t?: TokenRef, p?: TokenRef) => setUi({ text: { ...ui.text, ...tokenPatch('color', c, t, p) } }),
-    size: { label: 'Size', unit: 'px', min: 1, max: 500, value: ui.text.fontSize, set: (fontSize: number) => setUi({ text: { ...ui.text, fontSize } }) },
+    color: ui.text.color, token: tokenOf(ui.text, 'color'), onColor: (c: string, t?: TokenRef, p?: TokenRef) => setUi({ text: { ...useStore.getState().ui.text, ...tokenPatch('color', c, t, p) }, textColorCustom: true }),
+    size: { label: 'Size', unit: 'px', min: 1, max: 500, value: ui.text.fontSize, set: (fontSize: number) => setUi({ text: { ...useStore.getState().ui.text, fontSize } }) },
   };
   if (SHAPE_TOOLS.includes(tool)) return {
     color: ui.shape.fill ?? '#d4f25a', token: tokenOf(ui.shape, 'fill'), onColor: (c: string, t?: TokenRef, p?: TokenRef) => setUi({ shape: { ...ui.shape, ...tokenPatch('fill', c, t, p) } }),

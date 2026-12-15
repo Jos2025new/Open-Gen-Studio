@@ -61,7 +61,7 @@ export function opPrimitives(op: FxOp, src: string, out: string): string | null 
 export interface SvgFilter { markup: string | null; skipped: string[] }
 
 /** The <filter> of one FX layer over the page region (as the canvas composes it), and the ops SVG cannot hold. */
-export function fxFilter(fx: FxLayer, id: string, width: number, height: number): SvgFilter {
+export function fxFilter(fx: FxLayer, id: string, width: number, height: number, x = 0, y = 0): SvgFilter {
   const parts: string[] = [], skipped: string[] = [];
   let prev = 'SourceGraphic';
   fx.ops.filter((o) => o.enabled).forEach((op, i) => {
@@ -71,5 +71,5 @@ export function fxFilter(fx: FxLayer, id: string, width: number, height: number)
     prev = out;
   });
   if (!parts.length) return { markup: null, skipped };
-  return { markup: `<filter id="${id}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}" color-interpolation-filters="sRGB">${parts.join('')}</filter>`, skipped };
+  return { markup: `<filter id="${id}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="${x}" y="${y}" width="${width}" height="${height}" color-interpolation-filters="sRGB">${parts.join('')}</filter>`, skipped };
 }

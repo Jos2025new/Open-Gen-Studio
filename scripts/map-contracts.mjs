@@ -8,6 +8,7 @@ import nodeContracts from './map-contracts-nodes.mjs';
 import sg from './map-contracts-saveguard.mjs';
 import keyContracts from './map-contracts-keys.mjs';
 import commandContracts from './map-contracts-commands.mjs';
+import pageContracts from './map-contracts-pages.mjs';
 
 import externalCli from './map-external-cli.mjs';
 import colorManagement from './map-color.mjs';
@@ -22,6 +23,7 @@ export default [
   ...sg,
   ...keyContracts,
   ...commandContracts,
+  ...pageContracts,
   {
     id: 'snap-controls',
     what: 'Snap por modo; alinea cajas con objetivos visibles y compara huecos entre ejes.',
@@ -62,7 +64,7 @@ export default [
     sides: [
       ['src/engine/design/drawingChoice.ts', 'export function applyDrawingChoice'],
       ['src/components/designer/StagePaintCommit.ts', 'export function drawingChoiceFirst'],
-      ['src/components/designer/tools/paint.tsx', 'if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY })) return;'],
+      ['src/components/designer/tools/paint.tsx', 'if (drawingChoiceFirst(sessionId, doc.id, current, erase, { x: e.clientX, y: e.clientY }, p)) return;'],
       ['src/components/designer/DrawingChoice.tsx', "Don&apos;t show again"],
       ['src/engine/design/drawingChoice.ts', 'export function promptAnchor'],
       ['src/engine/notices.ts', "bringBack: 'Ask every time'"],
@@ -386,6 +388,7 @@ export default [
       ['src/engine/design/pixelSelection.ts', "origin: 'selection'"],
       ['src/engine/agent/canvasView.ts', "origin: 'agent-view'"],
       ['src/components/designer/DocumentPicker.tsx', "origin: 'thumbnail'"],
+      ['src/engine/design/docThumb.ts', "origin: 'thumbnail'"],
       ['scripts/trace-report.mjs', 'function timeInFrame'],
       ['docs/depuracion.md', 'renderId'],
     ],
@@ -504,7 +507,7 @@ export default [
     sides: [
       ['src/engine/types.ts', 'paintFlattened?: boolean;'],
       ['src/engine/design/rasterLimit.ts', 'export const DEFAULT_PAINT_STROKE_LIMIT = 64;'],
-      ['src/components/designer/tools/paint.tsx', 'prepareStagePaint(current, erase)'],
+      ['src/components/designer/tools/paint.tsx', 'prepareStagePaint(current, erase, p)'],
       ['src/components/designer/StagePaintCommit.ts', 'shouldFlattenRasterPaint({ ...layer, paintStrokes: nextStrokes }'],
       ['src/components/designer/LayersModule.tsx', '<RasterLimitControls sessionId={sessionId}'],
       ['docs/raster-limit.md', '64 trazos o 8192 segmentos.'],

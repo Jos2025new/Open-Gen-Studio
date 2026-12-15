@@ -1,10 +1,8 @@
-import type { DesignDoc, Layer, RasterLayer, RasterStroke } from '../../engine/types';
+import type { DesignDoc, RasterLayer, RasterStroke } from '../../engine/types';
 import type { LiveStroke } from '../../engine/design/raster';
 import { commitEdit, getRasterSurface } from '../../engine/design/raster';
-import { activeLayer } from '../../engine/design/doc';
-import { isProtectedImage } from '../../engine/design/rules';
 import { endBrushStroke } from '../../engine/design/brushStroke';
-import { getDoc } from '../../engine/design/actions';
+import { getDoc, resolvePaintTarget } from '../../engine/design/actions';
 import { consumeRasterPaintApproval, requestRasterPaintApproval, requiresRasterPaintApproval, shouldFlattenRasterPaint } from '../../engine/design/rasterLimit';
 import type { RasterPaintLimits } from '../../engine/design/rasterLimit';
 import { setObjectPick } from '../../engine/design/objectSelection';
@@ -16,12 +14,9 @@ import { pixelsNotReady } from '../../engine/design/rasterMissing';
 import { lastPaintPoint, rememberPaintEnd } from '../../engine/design/paintLastPoint';
 import { activeRuler, beginRulerStroke } from '../../engine/design/strokeRuler';
 
-/** The raster layer a brush stroke would land on (the active one, or the one above it), or null. */
-export function paintCandidate(doc: DesignDoc, erase: boolean): RasterLayer | null {
-  const selected = activeLayer(doc);
-  const paintable = (item: Layer | null | undefined): item is RasterLayer => !!item && item.type === 'raster' && !item.locked && item.visible && !isProtectedImage(item);
-  const above = selected ? doc.layers[doc.layers.indexOf(selected) + 1] : undefined;
-  return erase ? selected?.type === 'raster' && !selected.locked && selected.visible ? selected : null : paintable(selected) ? selected : paintable(above) && !above.sourceAssetId ? above : null;
+/** The raster layer a brush or eraser stroke would land on (delegates to resolvePaintTarget), or null. */
+export function paintCandidate(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): RasterLayer | null {
+  return resolvePaintTarget(doc, erase, at);
 }
 
 /** Where a brush press paints from (`p0`) and where the stroke continues (`p1`): Shift+click is a straight line from the last stroke's end on this layer, unless a ruler is on. */
@@ -31,8 +26,8 @@ export function paintStart(doc: DesignDoc, layerId: string, erase: boolean, shif
   return { p0, p1: from ? p : p0 };
 }
 
-export function prepareStagePaint(doc: DesignDoc, erase: boolean): boolean {
-  const candidate = paintCandidate(doc, erase);
+export function prepareStagePaint(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): boolean {
+  const candidate = paintCandidate(doc, erase, at);
   if (candidate && (!getRasterSurface(candidate.id) || (!candidate.paintFlattened && candidate.paintBaseId && !getRasterSurface(candidate.paintBaseId)))) {
     toast(pixelsNotReady([candidate.id, candidate.paintBaseId]), 'error');
     return false;
@@ -112,8 +107,15 @@ export function commitStagePaintGesture(args: {
  * Drawing on a layer with editable strokes (ADR 0016): the stroke is refused before anything is recorded. Asks, or applies
  * the saved choice. True when the stroke was handled here (refused), so the caller stops.
  */
-export function drawingChoiceFirst(sessionId: string, docId: string, doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): boolean {
-  const candidate = paintCandidate(doc, erase);
+export function drawingChoiceFirst(
+  sessionId: string,
+  docId: string,
+  doc: DesignDoc,
+  erase: boolean,
+  at?: { x: number; y: number },
+  docAt?: { x: number; y: number },
+): boolean {
+  const candidate = paintCandidate(doc, erase, docAt ?? at);
   if (!candidate || paintModeOf(doc) !== 'drawing' || !hasEditableStrokes(candidate)) return false;
   if (justClosedChoice()) return true;
   const pref = drawingPreference();

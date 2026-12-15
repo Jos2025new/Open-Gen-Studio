@@ -21,7 +21,13 @@ import { canRedo, canUndo } from '../../engine/design/history';
 import { createTouchGestureTracker } from './touchGestures';
 import { setUi, toast, useStore } from '../../store/store';
 import { SampleLoupe } from './SampleLoupe';
-import { clearGuides, type GuideAxis } from '../../engine/design/guides';
+import { guideAt, type GuideAxis } from '../../engine/design/guides';
+import { GuideContextMenu } from './GuideContextMenu';
+import { DocPageActions } from './DocPageActions';
+import { PageEditOverlay } from './PageEditOverlay';
+import { PagesStrip } from './PagesStrip';
+import { activePageOf, hasMultiplePages, pageAtPoint } from '../../engine/design/pages';
+import { selectPageAction } from '../../engine/design/pageOps';
 import { getSelection } from '../../engine/design/pixelSelection';
 import { SelectCursor } from './SelectCursor';
 import { markDown } from '../../engine/design/modifierGate';
@@ -32,6 +38,7 @@ import { getDesignerTool, moveGesture, releaseGesture } from './tools/registry';
 import { beginPan } from './tools/hand';
 import { trySample } from './tools/eyedropper';
 import { Ruler } from './StageRuler';
+import { pickUnderPointer } from './stageContextPick';
 import { CropOverlay } from './CropOverlay';
 
 /** `board`: Studio's embedded Designer: the box whose focus gates the keys, and the room the fit leaves at the bottom. */
@@ -39,6 +46,8 @@ export function Stage(props: StageProps) {
   const tool = useStore((s) => s.ui.tool);
   const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
+  const editingPages = useStore((s) => Boolean(s.ui.editingPages));
+  const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
@@ -71,8 +80,15 @@ export function Stage(props: StageProps) {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     if (descriptor.pan || spaceDown || e.button === 1) return beginPan(state, e);
     if (e.button !== 0) return;
-    const current = getDoc(sessionId, doc.id);
+    let current = getDoc(sessionId, doc.id);
     if (!current) return;
+    if (hasMultiplePages(current) && touchGestures.current.touchCount() < 2) {
+      const hitPage = pageAtPoint(current, p.x, p.y);
+      if (hitPage && hitPage.id !== activePageOf(current).id) {
+        selectPageAction(sessionId, doc.id, hitPage.id);
+        current = getDoc(sessionId, doc.id) ?? current;
+      }
+    }
 
     if (trySample(state, current, p, e)) return;
     // Edit tool on a guide: drag it (back onto its ruler removes it).
@@ -162,19 +178,23 @@ export function Stage(props: StageProps) {
     ? { transform: `rotate(${normalizeAngle(view.rotate)}deg) scale(${view.flipX ? -1 : 1}, ${view.flipY ? -1 : 1})` }
     : undefined;
 
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
-  useEffect(() => { setCtxMenu(null); }, [doc.id, active?.id]);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; object?: boolean } | null>(null);
+  const [guideMenu, setGuideMenu] = useState<{ x: number; y: number; guide: { axis: GuideAxis; index: number } | null } | null>(null);
+  useEffect(() => { setCtxMenu(null); setGuideMenu(null); }, [doc.id, active?.id]);
 
   return (
     <div
       ref={wrapRef}
       className="stage"
-      style={{ cursor: cursorStyle }}
+      style={{ cursor: cursorStyle, ...(stageBg ? { background: stageBg } : {}) }}
       onWheel={onWheel}
       onContextMenu={(e) => {
-        if (props.board || editingText || cropActive || !active) return;
+        if (props.board || editingText || cropActive) return;
+        const g = guidesShown && !cameraActive ? guideAt(doc.guides, toDoc(e.clientX, e.clientY), view.zoom) : null;
+        if (g) { e.preventDefault(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: g }); return; }
+        if (!active) return;
         e.preventDefault();
-        setCtxMenu({ x: e.clientX, y: e.clientY });
+        setCtxMenu({ x: e.clientX, y: e.clientY, object: pickUnderPointer(doc, toDoc(e.clientX, e.clientY)) });
       }}
       onPointerDown={(e) => { if (e.target === wrapRef.current) onPointerDown(e); }}
       onPointerMove={(e) => { if (e.target === wrapRef.current) onPointerMove(e); }}
@@ -247,7 +267,7 @@ export function Stage(props: StageProps) {
         />
       )}
       {rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
-        <Ruler key={side} side={side} view={view} size={size} guides={doc.guides}
+        <Ruler key={side} side={side} view={view} size={size} guides={doc.guides} pageOrigin={side === 'top' ? activePageOf(doc).x : activePageOf(doc).y}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -258,20 +278,29 @@ export function Stage(props: StageProps) {
             setGuidePreview({ axis, at: drag.current.at });
           }}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (doc.guides && (doc.guides.x.length || doc.guides.y.length)) { clearGuides(sessionId, doc.id); toast('Guides cleared', 'info'); } }}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: null }); }}
         />
       ))}
+      {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
+      {!props.board && !cameraActive && !editingPages && hasMultiplePages(doc) && (
+        <div className={`stage-pages-bar${rulers ? ' is-with-rulers' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
+          <PagesStrip sessionId={sessionId} doc={doc} />
+        </div>
+      )}
+      {!props.board && !cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}
         handleMode={handleMode} canShowObjects={!getSelection(doc.id) && drag.current?.kind !== 'xform' && !editLayers} active={active} /> : null}
       {blocked && descriptor.showBlockReason ? <div className="stage-hint">{blocked}</div> : null}
+      {guideMenu && !props.board && <GuideContextMenu sessionId={sessionId} doc={doc} at={guideMenu} guide={guideMenu.guide} onClose={() => setGuideMenu(null)} />}
       {ctxMenu && active && !props.board && (
         <StageContextMenu
           sessionId={sessionId}
           doc={doc}
           layer={active}
           at={ctxMenu}
+          object={ctxMenu.object}
           onClose={() => setCtxMenu(null)}
         />
       )}

@@ -2,11 +2,11 @@ import type { DesignDoc, Graph, StrokeStyle, TextStyle } from './types';
 
 export const DEFAULT_TEXT_STYLE: TextStyle = {
   fontFamily: 'Inter',
-  fontSize: 96,
-  fontWeight: 700,
-  color: '#ffffff',
+  fontSize: 48,
+  fontWeight: 600,
+  color: '#141418',
   align: 'left',
-  lineHeight: 1.1,
+  lineHeight: 1.15,
   letterSpacing: 0,
 };
 
@@ -23,6 +23,8 @@ export const DEFAULT_STROKE_STYLE: StrokeStyle = {
 
 export type PageUnit = 'px' | 'mm' | 'in';
 export const PAGE_UNITS: PageUnit[] = ['px', 'mm', 'in'];
+/** The page grid's default spacing (page px); the grid limits and clamp live in design/snap.ts. */
+export const DEFAULT_GRID = 50;
 
 export interface DesignerTestInfo {
   selection: { layers: string[]; objects: unknown[] };

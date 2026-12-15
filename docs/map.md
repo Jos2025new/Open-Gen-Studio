@@ -20,24 +20,24 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 531 | 446 |
-| [store.ts](../src/store/store.ts) | 365 | 468 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 182 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 132 | 0 |
-| [actions.ts](../src/engine/design/actions.ts) | 104 | 98 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 82 | 8 |
-| [id.ts](../src/lib/id.ts) | 72 | 0 |
-| [doc.ts](../src/engine/design/doc.ts) | 71 | 117 |
-| [media.ts](../src/lib/media.ts) | 63 | 90 |
+| [types.ts](../src/engine/types.ts) | 573 | 482 |
+| [store.ts](../src/store/store.ts) | 390 | 512 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 190 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 143 | 1 |
+| [actions.ts](../src/engine/design/actions.ts) | 112 | 126 |
+| [doc.ts](../src/engine/design/doc.ts) | 93 | 164 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 85 | 8 |
+| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 45 |
+| [id.ts](../src/lib/id.ts) | 79 | 0 |
+| [media.ts](../src/lib/media.ts) | 70 | 98 |
+| [raster.ts](../src/engine/design/raster.ts) | 64 | 52 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
-| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 56 | 32 |
-| [raster.ts](../src/engine/design/raster.ts) | 56 | 48 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 53 | 3 |
 | [index.ts](../src/engine/params/index.ts) | 51 | 21 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 50 | 3 |
-| [libraryTypes.ts](../src/engine/libraryTypes.ts) | 46 | 15 |
+| [libraryTypes.ts](../src/engine/libraryTypes.ts) | 47 | 15 |
+| [render.ts](../src/engine/design/render.ts) | 45 | 21 |
 | [actions.ts](../src/engine/actions.ts) | 41 | 44 |
-| [render.ts](../src/engine/design/render.ts) | 41 | 18 |
 | [graph.ts](../src/engine/flow/graph.ts) | 40 | 35 |
 | [format.ts](../src/lib/format.ts) | 40 | 1 |
 
@@ -49,21 +49,21 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 13 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 16 | 22 |
-| `src/components/designer` | 156 | 92 |
-| `src/components/gallery` | 12 | 13 |
+| `src/components/designer` | 172 | 108 |
+| `src/components/gallery` | 14 | 14 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
 | `src/components/shell` | 39 | 41 |
 | `src/components/space` | 10 | 9 |
 | `src/components/studio` | 9 | 8 |
-| `src/components/ui` | 26 | 33 |
-| `src/engine` | 111 | 530 |
+| `src/components/ui` | 27 | 35 |
+| `src/engine` | 113 | 572 |
 | `src/engine/agent` | 67 | 189 |
 | `src/engine/color` | 23 | 25 |
-| `src/engine/commands` | 7 | 68 |
-| `src/engine/design` | 183 | 296 |
+| `src/engine/commands` | 7 | 75 |
+| `src/engine/design` | 225 | 357 |
 | `src/engine/flow` | 23 | 123 |
-| `src/engine/fx` | 8 | 12 |
+| `src/engine/fx` | 8 | 13 |
 | `src/engine/gpu` | 6 | 1 |
 | `src/engine/guides` | 1 | 1 |
 | `src/engine/money` | 4 | 12 |
@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 101 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 45 | 556 |
-| `src/store` | 20 | 471 |
+| `src/lib` | 46 | 581 |
+| `src/store` | 20 | 516 |
 
-290 de 931 módulos no tienen ningún test que los importe directamente.
+314 de 995 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -84,11 +84,25 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [CreateSpace.tsx](../src/components/space/CreateSpace.tsx)
 - [ToolsSpace.tsx](../src/components/space/ToolsSpace.tsx)
 - [color.commands.ts](../src/engine/design/color.commands.ts)
+- [commandPicks.ts](../src/engine/design/commandPicks.ts)
 - [compositor.commands.ts](../src/engine/design/compositor.commands.ts)
+- [designerGlobalColors.commands.ts](../src/engine/design/designerGlobalColors.commands.ts)
+- [designerGrids.commands.ts](../src/engine/design/designerGrids.commands.ts)
+- [designerGuides.commands.ts](../src/engine/design/designerGuides.commands.ts)
+- [designerMarks.commands.ts](../src/engine/design/designerMarks.commands.ts)
+- [designerPages.commands.ts](../src/engine/design/designerPages.commands.ts)
+- [designerPagesExport.commands.ts](../src/engine/design/designerPagesExport.commands.ts)
+- [designerPalettes.commands.ts](../src/engine/design/designerPalettes.commands.ts)
+- [designerRecolor.commands.ts](../src/engine/design/designerRecolor.commands.ts)
+- [designerShapeOps.commands.ts](../src/engine/design/designerShapeOps.commands.ts)
+- [designerTemplates.commands.ts](../src/engine/design/designerTemplates.commands.ts)
+- [designerTools.commands.ts](../src/engine/design/designerTools.commands.ts)
 - [develop.commands.ts](../src/engine/design/develop.commands.ts)
 - [developUpload.ts](../src/engine/design/developUpload.ts)
 - [exportArtifact.commands.ts](../src/engine/design/exportArtifact.commands.ts)
 - [exportArtifacts.ts](../src/engine/design/exportArtifacts.ts)
+- [objectMenu.commands.ts](../src/engine/design/objectMenu.commands.ts)
+- [objectOps.commands.ts](../src/engine/design/objectOps.commands.ts)
 - [paint.commands.ts](../src/engine/design/paint.commands.ts)
 - [pdfx4.commands.ts](../src/engine/design/pdfx4.commands.ts)
 - [proof.commands.ts](../src/engine/design/proof.commands.ts)
@@ -102,7 +116,6 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [tool.node.ts](../src/engine/nodecore/types/tool.node.ts)
 - [video.node.ts](../src/engine/nodecore/types/video.node.ts)
 - [commands.ts](../src/engine/nodes/commands.ts)
-- [storeWiring.ts](../src/engine/storeWiring.ts)
 - [canvasPng.worker.ts](../src/lib/canvasPng.worker.ts)
 - [designerBench.ts](../src/lib/designerBench.ts)
 - [designerBenchProfessionalRun.ts](../src/lib/designerBenchProfessionalRun.ts)

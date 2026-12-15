@@ -470,3 +470,11 @@ export function copyBuffer(fromId: string, toId: string): void {
   if (!src) return;
   setBuffer(toId, cloneCanvas(src));
 }
+
+/** Copy the pixels of a layer to its fresh clone `to` (raster pixels, or the pixel mask of a vector layer), with a paint base of its own: copies never share paint base buffers. */
+export function copyLayerPixels(from: Layer, to: Layer): void {
+  const [a, b] = from.type === 'raster' && to.type === 'raster' ? [from, to] : from.type === 'vector' && to.type === 'vector' && from.pixelMask && to.pixelMask ? [from.pixelMask, to.pixelMask] : [];
+  if (!a || !b) return;
+  copyBuffer(a.id, b.id);
+  if (a.paintBaseId && buffers.has(a.paintBaseId)) { b.paintBaseId = uid('rbase'); copyBuffer(a.paintBaseId, b.paintBaseId); }
+}

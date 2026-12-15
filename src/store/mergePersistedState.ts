@@ -1,7 +1,8 @@
 import { compactApprovalTickets } from '../engine/money/ticket';
-import type { Session, Subject } from '../engine/types';
+import type { DesignDoc, Session, Subject } from '../engine/types';
 import { keptDrafts } from './homeDrafts';
-import { sanitizeUi, type PersistedUi } from './persistUi';
+import { sessionLoadHooks } from '../lib/sessionLoadHooks';
+import { restoreSnapGrid, sanitizeUi, type PersistedUi } from './persistUi';
 import type { AppState } from './store';
 import type { ComposerState, Settings } from './storeTypes';
 
@@ -19,11 +20,11 @@ export function mergePersistedState(
   const p = (persisted ?? {}) as Partial<Persisted>;
   const restored = p.sessions && Object.keys(p.sessions).length ? p.sessions : current.sessions;
   // A reload interrupts agent calls; nodes saved at an older descriptor version are migrated.
-  const sessions = Object.fromEntries(Object.entries(restored).map(([id, s]) => [id, loadedSession(s)]));
+  const sessions = Object.fromEntries(Object.entries(restored).map(([id, s]) => [id, loadedSession(withSanePages(s))]));
   const activeSessionId = p.activeSessionId && sessions[p.activeSessionId] && !sessions[p.activeSessionId].hidden ? p.activeSessionId : Object.keys(sessions).find((id) => !sessions[id].hidden) ?? Object.keys(sessions)[0];
   const assets = p.assets ?? {};
   const generations = p.generations ?? {};
-  const ui = sanitizeUi({ ...current.ui, ...p.ui, homeDrafts: keptDrafts(p.ui?.homeDrafts, sessions) });
+  const ui = restoreSnapGrid(sanitizeUi({ ...current.ui, ...p.ui, homeDrafts: keptDrafts(p.ui?.homeDrafts, sessions) }));
   // Home and a Space never show together; a missing tool input is dropped.
   if (ui.home && ui.space) ui.home = false;
   if (ui.toolAsset && !assets[ui.toolAsset]) ui.toolAsset = undefined;
@@ -57,4 +58,14 @@ export function legacySubjects(sessions: Record<string, Session>): Subject[] {
     for (const x of s.subjects ?? []) if (!out.some((y) => y.name.toLowerCase() === x.name.toLowerCase())) out.push(x);
   }
   return out;
+}
+
+/** Pages of every document (and trashed document) checked on load; a session with nothing to fix is kept as it is. */
+function withSanePages(s: Session): Session {
+  // A null or garbage entry is skipped and left as it is, for the store's own guards.
+  const sane = (d: DesignDoc) => (d && typeof d === 'object' ? sessionLoadHooks.sanitizeDoc(d) : d);
+  const docs = Array.isArray(s.docs) ? s.docs.map(sane) : s.docs;
+  const trashed = Array.isArray(s.trashedDocs) ? s.trashedDocs.map(sane) : s.trashedDocs;
+  const same = (a: unknown[] | undefined, b: unknown[] | undefined) => a === b || (!!a && !!b && a.every((x, i) => x === b[i]));
+  return same(docs, s.docs) && same(trashed, s.trashedDocs) ? s : { ...s, docs, trashedDocs: trashed };
 }

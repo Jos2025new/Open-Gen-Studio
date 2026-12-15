@@ -117,7 +117,7 @@ async function commitVersion(
 
 export async function createItem(opts: {
   name: string; kind: KitKind; space: LibrarySpace; by: KitActor; sessionId?: string;
-  description?: string; from?: string[]; graph?: Graph; kits?: string[]; tokens?: KitTokens; draft?: boolean; open?: boolean;
+  description?: string; from?: string[]; graph?: Graph; kits?: string[]; tokens?: KitTokens; draft?: boolean; open?: boolean; palette?: boolean; template?: Subject['template'];
 }): Promise<{ subject: Subject; doc?: DesignDoc }> {
   const name = opts.name.trim();
   if (!name) throw new Error('Item name is required.');
@@ -127,7 +127,7 @@ export async function createItem(opts: {
   const checkAssetIds = validateContent(opts.kind, id, { graph, kits, tokens, checkAssets: true, newKitIds: kits });
   const draft = opts.draft ?? (opts.space === 'studio' && Boolean(session)), at = Date.now();
   const origin = { space: opts.space, by: opts.by, at, ...(session ? { sessionId: session.id, sessionTitle: session.title } : {}), ...(opts.from?.length ? { from: [...opts.from] } : {}) };
-  const base: Subject = { id, name, kind: opts.kind, refAssetIds: [], ...optionalFields({ description, graph, kits, tokens }), draft, origin };
+  const base: Subject = { id, name, kind: opts.kind, refAssetIds: [], ...optionalFields({ description, graph, kits, tokens }), ...(opts.palette ? { palette: true } : {}), ...(opts.template ? { template: opts.template } : {}), draft, origin };
   return withCleanup(async (written) => {
     try {
       const subject = draft
@@ -242,7 +242,7 @@ export function saveItem(opts: {
         docRev = prevSnap.docRev ?? cur.docRev ?? uid('drev');
       }
       const at = Date.now(), targetEntry: Subject = opts.mode === 'copy'
-        ? { id: targetId, name: copyName(opts.name?.trim() || cur.name), kind, refAssetIds: [], ...(cur.sections ? { sections: cur.sections } : {}), ...(cur.fonts ? { fonts: cur.fonts } : {}), copiedFrom: cur.id, draft: opts.by === 'user' ? false : Boolean(cur.draft), origin: { space: opts.space, by: opts.by, at, ...(session ? { sessionId: session.id, sessionTitle: session.title } : {}) } }
+        ? { id: targetId, name: copyName(opts.name?.trim() || cur.name), kind, refAssetIds: [], ...(cur.sections ? { sections: cur.sections } : {}), ...(cur.fonts ? { fonts: cur.fonts } : {}), ...(cur.palette ? { palette: true } : {}), ...(cur.template ? { template: cur.template } : {}), copiedFrom: cur.id, draft: opts.by === 'user' ? false : Boolean(cur.draft), origin: { space: opts.space, by: opts.by, at, ...(session ? { sessionId: session.id, sessionTitle: session.title } : {}) } }
         : cur;
       const saved = await commitVersion(targetEntry, {
         mode: opts.mode === 'copy' ? 'create' : 'append', at, by: opts.by, space: opts.space, label: opts.label,
@@ -260,9 +260,9 @@ export function saveItem(opts: {
 }
 
 /** A design of its own becomes a new entry and stays linked to it. */
-export async function saveAsNew(o: { sessionId: string; docId: string; name: string; kind: KitKind; space: LibrarySpace; by: KitActor; description?: string; label?: string }): Promise<Subject> {
-  const { kind, space, by, sessionId, docId, name, description } = o;
-  const { subject } = await createItem({ name, kind, space, by, sessionId, description, draft: by === 'user' || space === 'studio', open: false });
+export async function saveAsNew(o: { sessionId: string; docId: string; name: string; kind: KitKind; space: LibrarySpace; by: KitActor; description?: string; label?: string; template?: Subject['template'] }): Promise<Subject> {
+  const { kind, space, by, sessionId, docId, name, description, template } = o;
+  const { subject } = await createItem({ name, kind, space, by, sessionId, description, template, draft: by === 'user' || space === 'studio', open: false });
   try {
     const saved = await saveItem({ subjectId: subject.id, mode: 'overwrite', space, by, sessionId, docId, name, label: o.label });
     setDoc(sessionId, docId, (d) => ({ ...d, name: saved.name, library: { subjectId: saved.id, versionId: saved.versionId!, ...(saved.docRev ? { docRev: saved.docRev } : {}), ...(space === 'studio' ? { view: 'studio' as const } : {}) } }));

@@ -135,7 +135,7 @@ describe('Shape Builder', () => {
   it('merging two faces gives one contour; what is left stays as the remaining part of its original', () => {
     const { sid, doc, shapesNow } = setup([c1, c2]);
     const model = builderModel([c1, c2]), at = (p: Pt) => faceAt(model, p);
-    expect(applyBuilder(sid, doc.id, doc.layers[0].id, ['c1', 'c2'], [at([60, 100]), at([125, 100])], 'merge', at([60, 100]))).toBe(true);
+    expect(applyBuilder(sid, doc.id, ['c1', 'c2'], [at([60, 100]), at([125, 100])], 'merge', at([60, 100]))).toBe(true);
     const now = shapesNow();
     expect(now).toHaveLength(2);
     const merged = now.find((s) => s.id !== 'c2')!, rest = now.find((s) => s.id === 'c2')!;
@@ -149,13 +149,13 @@ describe('Shape Builder', () => {
   it('the style comes from the top-most shape under the drag start', () => {
     const { sid, doc, shapesNow } = setup([c1, c2]);
     const model = builderModel([c1, c2]), lens = faceAt(model, [125, 100]);
-    applyBuilder(sid, doc.id, doc.layers[0].id, ['c1', 'c2'], [lens], 'merge', lens);
+    applyBuilder(sid, doc.id, ['c1', 'c2'], [lens], 'merge', lens);
     expect(shapesNow().find((s) => s.id !== 'c1' && s.id !== 'c2')!.fill).toBe('#ff0');
   });
   it('Alt deletes the touched faces and keeps the rest as the originals', () => {
     const { sid, doc, shapesNow } = setup([c1, c2]);
     const model = builderModel([c1, c2]), lens = faceAt(model, [125, 100]);
-    applyBuilder(sid, doc.id, doc.layers[0].id, ['c1', 'c2'], [lens], 'delete');
+    applyBuilder(sid, doc.id, ['c1', 'c2'], [lens], 'delete');
     expect(shapesNow()).toHaveLength(2);
     near(shapesNow().reduce((s, x) => s + area(x), 0), 2 * Math.PI * 2500 - 2 * area(ok(booleanShapes('intersect', [c1, c2])).shapes[0]), 0.03);
     expect(shapesNow().every((s) => s.fill === '#0f0' || s.fill === '#ff0')).toBe(true);
@@ -263,7 +263,7 @@ describe('review fixes: refusals, gradients, builder edge cases', () => {
     page(u).forEach((v, i) => expect(v).toBeCloseTo([0, 0, 150, 0][i], 4));
     const { sid, doc, shapesNow } = setup([ga, gb]);
     const model = builderModel([ga, gb]);
-    applyBuilder(sid, doc.id, doc.layers[0].id, ['ga', 'gb'], [faceAt(model, [30, 40])], 'delete');
+    applyBuilder(sid, doc.id, ['ga', 'gb'], [faceAt(model, [30, 40])], 'delete');
     const left = shapesNow().find((s) => s.id === 'ga')!;
     page(left).forEach((v, i) => expect(v).toBeCloseTo([0, 0, 150, 0][i], 4));
   });
@@ -271,14 +271,14 @@ describe('review fixes: refusals, gradients, builder edge cases', () => {
     const { sid, doc, shapesNow } = setup([A, rect('far', 300, 300, 50, 50, '#0f0')]);
     const model = builderModel([A, rect('far', 300, 300, 50, 50, '#0f0')]);
     const before = shapesNow();
-    expect(applyBuilder(sid, doc.id, doc.layers[0].id, ['a', 'far'], [faceAt(model, [10, 10])], 'merge')).toBe(false);
+    expect(applyBuilder(sid, doc.id, ['a', 'far'], [faceAt(model, [10, 10])], 'merge')).toBe(false);
     expect(shapesNow()).toBe(before);
   });
   it('after a merge the rest of the selection stays picked; after undo the pick holds no missing id', () => {
     const c1 = disc('c1', 100, 100, 50, '#0f0'), c2 = disc('c2', 150, 100, 50, '#ff0'), line = { ...base, id: 'ln', type: 'path', d: 'M0 0 L10 10', x: 0, y: 0, w: 10, h: 10, stroke: '#000', strokeWidth: 1 } as unknown as VectorShape;
     const { sid, doc, shapesNow } = setup([c1, c2, line]);
     const model = builderModel([c1, c2]);
-    applyBuilder(sid, doc.id, doc.layers[0].id, ['c1', 'c2', 'ln'], [faceAt(model, [60, 100]), faceAt(model, [125, 100])], 'merge');
+    applyBuilder(sid, doc.id, ['c1', 'c2', 'ln'], [faceAt(model, [60, 100]), faceAt(model, [125, 100])], 'merge');
     const ids = useObjectSelection.getState().byDoc[doc.id]![0].ids, have = shapesNow().map((s) => s.id);
     expect(ids).toEqual(expect.arrayContaining(['ln', 'c2']));
     expect(ids.every((id) => have.includes(id))).toBe(true);

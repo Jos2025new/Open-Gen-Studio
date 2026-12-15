@@ -9,7 +9,7 @@ import type { BrushPreset, BrushUi } from '../engine/design/brushPresets';
 import type { SelectCombine } from '../engine/design/pixelSelection';
 import type { DesignTool } from '../engine/design/rules';
 import type { SelectShape } from '../engine/design/selectShape';
-import type { SnapByMode } from '../engine/design/snap';
+import type { SnapByMode, SnapGridByMode } from '../engine/design/snap';
 import type { RulerKind, StrokeRuler } from '../engine/design/strokeRuler';
 import { sessionLoadHooks } from '../lib/sessionLoadHooks';
 import { mergePersistedState, type Persisted } from './mergePersistedState';
@@ -83,15 +83,21 @@ export interface UiState extends PageUiPrefs {
   brushPresets?: BrushPreset[];
   /** Designer colors: recent and saved. */
   swatches?: { recent: string[]; saved: string[] };
+  /** Color popover: the swatch sections the user left open (document, brand, a palette id). A UI preference only. */
+  colorSections?: string[];
   /** Select shape. */
   selectShape?: SelectShape;
   /** Toolbox: last variant per family. */
   lastVariant?: Record<string, string>;
   /** Knife gap px; Fix overlaps mode. */
-  cutGap?: number; fixMode?: 'fill' | 'cut';
+  cutGap?: number; /** Knife «Cut the document» (not saved: persistUi.ts lists what is). */ knifeDocument?: boolean; fixMode?: 'fill' | 'cut';
   /** Magic wand, like the bucket: color tolerance, grow, soft edge; how it combines; what it samples. */
   wand?: { threshold: number; expand: number; smooth: number; mode: SelectCombine; sample: 'layer' | 'all' };
   rulers?: boolean; showGuides?: boolean; lockGuides?: boolean;
+  /** Page grid (Guides & rulers card): drawn when showGrid; spacing in page px. Snapping to it lives in snapByMode.grid. */
+  showGrid?: boolean; gridSize?: number;
+  /** The Snap to grid switch, saved so it survives a reload (snapByMode itself is not saved; mergePersistedState restores it). */
+  snapGrid?: SnapGridByMode;
   /** Stroke ruler (SAI 2): the guide the brush follows, and the kind the Ruler tool places next (strokeRuler.ts). */
   strokeRuler?: StrokeRuler | null;
   strokeRulerKind?: RulerKind;
@@ -104,6 +110,12 @@ export interface UiState extends PageUiPrefs {
   /** Ephemeral Designer canvas overlays: Before/After develop compare and interactive Live Crop. */
   designerBeforeAfter?: boolean;
   designerCropActive?: boolean;
+  /** Infinite canvas page view toggles: clip rendering to page bounds, hide page outlines (both saved, see persistUi). */
+  clipViewToPages?: boolean;
+  hidePages?: boolean;
+  stageBg?: string | null;
+  /** Drag/resize pages on stage: a mode like an open transform, so it is not saved (a reload never opens into it). */
+  editingPages?: boolean;
   /** Gradient tool (the main color is the brush color). */
   gradient?: { shape: 'linear' | 'radial'; mode: 'two' | 'fade'; color2: string; reverse?: boolean; opacity: number };
   /** Style of new Lineart strokes (editable afterwards per layer). */
@@ -120,6 +132,8 @@ export interface UiState extends PageUiPrefs {
   autoSelect?: boolean;
   shape: { fill: string | null; stroke: string | null; strokeWidth: number; radius: number; sides?: number; bend?: number; primParams?: { inner?: number; round?: number; a0?: number; a1?: number } } & Pick<ShapeSpec, 'fillToken' | 'strokeToken' | 'radiusToken' | 'fillOpacity' | 'strokeOpacity' | 'rx' | 'ry' | 'join' | 'cap' | 'miter' | 'dash' | 'dashOffset' | 'paintOrder'>;
   text: TextStyle;
+  /** True once the user explicitly chooses a text color (prevents auto-contrast from overriding their intentional choice). */
+  textColorCustom?: boolean;
   threadOpen: boolean;
   settingsOpen: boolean;
   focusComposer: number;

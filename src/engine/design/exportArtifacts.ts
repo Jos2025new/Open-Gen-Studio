@@ -46,7 +46,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 /** Stages raw bytes onto the sandbox CLI bridge under an opaque `exp_*` ID (reused by T6, T7 PDF/X-4, and T8). */
-async function stageRawExportArtifact(
+export async function stageRawExportArtifact(
   bytes: Uint8Array,
   filename: string,
   mime: string,
