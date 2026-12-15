@@ -106,3 +106,8 @@ De la [auditoría del Designer](../../ogs-designer-audit-2026-10-22.md) (HEAD `6
 - **D62 · bajo · 2026-12-13 · Parpadeo al guardar una plantilla de guías:** la lista de documentos se repinta un instante (`guideTemplates.ts`).
 - **D63 · bajo · 2026-12-13 · La miniatura de un diseño carga las capas al entrar en pantalla:** coste en listas largas; cacheado por documento (`docThumb.ts`). Medir con muchos diseños antes de tocarlo.
 - **D64 · bajo · 2026-12-13 · Copiar la imagen del documento sin comando del agente:** `Copy` del menú `…` exige un gesto del usuario (portapapeles); no tiene `designer.*`.
+- **D65 · medio · 2026-12-15 · PDF/X-4 multipágina (`src/engine/design/pdfx4.ts`):** `pdfx4.ts` aún usa `doc.width`/`doc.height` de Página 1 (P1-2 de la auditoría de 3 lentes en [091](history/091-2026-12-W50-designer-kiss-p0.md)). Tratar en tarea acotada propia.
+- **D66 · bajo · 2026-12-15 · Carreras estrechas en acciones async (`objectMenuActions.ts`, `actions.ts`):** `openHistoryGroup` cruzando `await placeAsset` (P0-3) y validaciones post-`await` en `flattenLayers`/`placeAboveLayer` (P1-7).
+- **D67 · bajo · 2026-12-15 · Edición de nodos y máscaras (`pathPieces.ts`, `selectModeActions.ts`):** piezas derivadas que pueden heredar `isClip` sin `tidyClips` (P1-4).
+- **D68 · bajo · 2026-12-15 · Exportar selección con máscara (`pagesExport.ts`):** `buildObjectsExportDoc` puede omitir la forma `clipBy` al exportar solo objetos elegidos (P1-5).
+- **D69 · bajo · 2026-12-15 · Saneado de dimensiones corruptas en `sanitizePages` (`pages.ts`):** no aplica clamp a `doc.width`/`doc.height` si el estado persistido viene corrupto (P1-11).

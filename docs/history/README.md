@@ -91,7 +91,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [088: guardado al soltar — el commit grande se construye fuera del hilo (2026-12-12)](088-2026-12-W50-guardado-fuera-del-hilo.md).
 - [089: Designer — menú del objeto, recorte, cuchillo, páginas, plantillas, paletas y miniaturas (2026-12-13)](089-2026-12-W50-designer-menus.md).
 - [090: Designer — pages infinitas, papelera, lotes 7–8 y rondas UI4–UI5 (2026-12-13/14)](090-2026-12-W50-pages-trash-lote7.md).
-- [091: Designer — blindaje KISS P0/P1 multipágina (proyección única, pixelMask, FX infinito y contratos de motor, 2026-12-14)](091-2026-12-W50-designer-kiss-p0.md).
+- [091: Designer — blindaje KISS P0/P1 multipágina y 3 lentes (proyección SVG/ráster, liveStroke, pixelMask, FX infinito, groupAcross, translateShape y contratos, 2026-12-14/15)](091-2026-12-W50-designer-kiss-p0.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

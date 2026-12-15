@@ -44,6 +44,13 @@ Tres agentes Hydrogen auditaron en paralelo las invariantes de estado, el ciclo 
 - **Falso positivo descartado (`P1-6`):** `FxLayer` no tiene propiedad `targetId` (apunta por posición en la pila y `scope: 'layer' | 'below'`), por lo que `copyOf` no tenía fuga ni remapeo faltante.
 - **Diferidos a tareas acotadas:** `P1-2` (PDF/X-4 multipágina en `pdfx4.ts`), `P0-3`/`P1-7` (ventanas estrechas de carrera en `openHistoryGroup`/`flattenLayers`/`placeAboveLayer`), `P1-4` (`pathPieces` + `tidyClips`), `P1-5` (`buildObjectsExportDoc` con máscara `clipBy`) y `P1-11` (`sanitizePages` clamp de dimensiones corruptas).
 
-## 4. Pruebas y verificación
-- **Suite hostil multipágina (`tests/designer-multipage-hostile.test.ts`, 14 casos RED → GREEN):** cubre los 11 casos originales + 3 casos de la pasada de 3 lentes (`cropCanvas`/`trimToContent`/`cutDocument` multipágina, `groupAcrossLayers` con `tidyClips`, `copyObjects`/`pasteObjects` con `translateShape` y `newArtboardLike` en Página 2).
-- **Verificación:** `node scripts/map.mjs --write`, `node scripts/check-all.mjs` **22/22 PASS**; suites Vitest en verde; captura visual en `dev:sandbox` (`127.0.0.1:5183`) guardada en `../capturas-designer-menus-20261214/kiss-p0-after/`.
+## 4. Impacto (UX, GUI y Development)
+- **UX:** elimina la congelación silenciosa del guardado IDB al desmontar en medio de un trazo (`P0-1`), corrige exportaciones PNG/JPG/WebP/SVG y vistas previas en blanco en Página 2 (`P0`/`P1-1`), evita corrupción multipágina en `Crop`/`Trim`/`Knife` (`P0-2`), conserva degradados/booleanas al copiar/pegar (`P1-10`), alinea `New artboard like` con la página activa (`P1-12`) y evita descargas cruzadas o editor de texto fantasma (`P1-8`, `P1-9`).
+- **GUI:** contorno único en documentos de 1 página, soft-proof/gamut sobre todas las páginas y FX sin cortes al borde del viewport en la primera pasada (`964df5f9`); sin cambios de diseño/layout en la segunda pasada (`ada6d3ea`).
+- **Development:** `translateShape` única en `doc.ts`, `tidyClips` en `groupAcross.ts` y 14 tests de regresión en `tests/designer-multipage-hostile.test.ts`. Pendientes diferidos registrados como **D65–D69** en [pendientes-designer.md](../pendientes-designer.md).
+
+## 5. Pruebas, commits y límites de evidencia
+- **Commits en `task/designer-kiss-p0`:** `964df5f9` (pasada KISS P0/P1), `cba56bb1` (doc `091` + `map.md`), `ada6d3ea` (reparaciones 3 lentes + doc usuario/feature).
+- **Suite hostil multipágina (`tests/designer-multipage-hostile.test.ts`, 14/14 PASS):** cubre los 11 casos originales + 3 casos de la pasada de 3 lentes (`cropCanvas`/`trimToContent`/`cutDocument` multipágina, `groupAcrossLayers` con `tidyClips`, `copyObjects`/`pasteObjects` con `translateShape` y `newArtboardLike` en Página 2).
+- **Verificación automatizada:** `node scripts/map.mjs --write`, `node scripts/check-all.mjs` **22/22 PASS**; 6 suites focalizadas (`52/52` PASS) en la pasada `ada6d3ea` (y 13 suites `67/67` PASS en `964df5f9`).
+- **Límite de verificación visual (explícito):** en `964df5f9` se verificó en `dev:sandbox` (`127.0.0.1:5183`) el contorno único en 1 página (`../capturas-designer-menus-20261214/kiss-p0-after/01-stage-single-outline.png`, solo *después*, sin captura de *antes*). En `ada6d3ea` no se realizó recorrido visual en navegador ni capturas adicionales.
