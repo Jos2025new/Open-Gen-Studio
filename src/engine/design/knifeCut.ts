@@ -67,6 +67,7 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[], report?: 
       return pieces;
     });
     if (changed) { layers.set(l.id, tidyClips(shapes)); now.push({ layerId: l.id, ids: picked }); }
+    else if (explicit && picked.length) { now.push({ layerId: l.id, ids: picked }); }
   }
   if (!cut) return 0;
   mutateDoc(sessionId, docId, (d) => [...layers].reduce((acc, [id, shapes]) => updateLayer(acc, id, { shapes }), d));

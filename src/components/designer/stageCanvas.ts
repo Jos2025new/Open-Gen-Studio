@@ -9,7 +9,7 @@ import { drawEditMarquee } from './StageEditMarquee';
 import { worldPoints } from '../../engine/design/strokes';
 import { drawTransformOverlay } from './stageSprites';
 import { clipToPagesPath, stageNeedsInfinite, drawPageChrome, drawPagePapers, viewportWorldBox } from './stagePages';
-import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
+import { activePageOf, hasMultiplePages, pagesBounds } from '../../engine/design/pages';
 import { outlinePicked } from './stageObjMove';
 import { paintGradient } from '../../engine/design/gradient';
 import { pickedIn } from '../../engine/design/objectSelection';
@@ -144,10 +144,11 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         sctx.scale(view.zoom, view.zoom);
         drawPage(sctx);
         sctx.restore();
-        const x0 = Math.max(0, Math.floor(off + view.x * dpr));
-        const y0 = Math.max(0, Math.floor(off + view.y * dpr));
-        const x1 = Math.min(scratch.width, Math.ceil(off + (view.x + doc.width * view.zoom) * dpr));
-        const y1 = Math.min(scratch.height, Math.ceil(off + (view.y + doc.height * view.zoom) * dpr));
+        const pb = pagesBounds(doc);
+        const x0 = Math.max(0, Math.floor(off + (view.x + pb.x * view.zoom) * dpr));
+        const y0 = Math.max(0, Math.floor(off + (view.y + pb.y * view.zoom) * dpr));
+        const x1 = Math.min(scratch.width, Math.ceil(off + (view.x + (pb.x + pb.w) * view.zoom) * dpr));
+        const y1 = Math.min(scratch.height, Math.ceil(off + (view.y + (pb.y + pb.h) * view.zoom) * dpr));
         if (x1 > x0 && y1 > y0) {
           const img = sctx.getImageData(x0, y0, x1 - x0, y1 - y0);
           applyProofLutRgba8(img.data, proofLut, {
@@ -186,12 +187,6 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     if (editMarquee) drawEditMarquee(ctx, editMarquee, view);
     const sx = (x: number) => view.x + x * view.zoom;
     const sy = (y: number) => view.y + y * view.zoom;
-    if (!hasMultiplePages(doc)) {
-      const ap = activePageOf(doc);
-      ctx.strokeStyle = tok('--border', 'rgba(255,255,255,0.08)');
-      ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(sx(ap.x)) + 0.5, Math.round(sy(ap.y)) + 0.5, Math.round(ap.width * view.zoom), Math.round(ap.height * view.zoom));
-    }
     if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom, size);
     // Ruler guides across the whole view (the one being dragged replaces its saved position).
     if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);

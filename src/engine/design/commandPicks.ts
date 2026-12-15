@@ -18,12 +18,19 @@ export function picksOf(doc: DesignDoc, shapes: readonly string[]): { picks: Obj
   return { picks, missing: shapes.find((id) => !found.has(id)) };
 }
 
-/** Why the picks cannot be edited (a locked or hidden layer, as the interface refuses), or undefined. */
+/** Why the picks cannot be edited (a locked or hidden layer or shape, as the interface refuses), or undefined. */
 export function uneditablePicks(doc: DesignDoc, picks: readonly ObjectPick[]): string | undefined {
   for (const p of picks) {
     const l = doc.layers.find((x) => x.id === p.layerId);
     if (l?.locked) return `The layer "${l.name}" is locked.`;
     if (l && l.visible === false) return `The layer "${l.name}" is hidden.`;
+    if (l?.type === 'vector') {
+      for (const id of p.ids) {
+        const s = l.shapes.find((sh) => sh.id === id);
+        if (s?.locked) return `The shape "${s.name || s.id}" is locked.`;
+        if (s?.hidden) return `The shape "${s.name || s.id}" is hidden.`;
+      }
+    }
   }
   return undefined;
 }

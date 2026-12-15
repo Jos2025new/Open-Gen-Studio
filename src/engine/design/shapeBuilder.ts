@@ -126,7 +126,14 @@ function replaceAcross(sessionId: string, docId: string, topLayer: string, owner
     }
     return next;
   });
-  setObjectPicks(docId, [{ layerId: topLayer, ids: [...results.map((r) => r.id), ...alsoPicked] }]);
+  const byLayer = new Map<string, string[]>();
+  for (const id of [...results.map((r) => r.id), ...alsoPicked]) {
+    const lid = owner.get(id) ?? topLayer;
+    const list = byLayer.get(lid);
+    if (list) list.push(id);
+    else byLayer.set(lid, [id]);
+  }
+  setObjectPicks(docId, [...byLayer].map(([layerId, ids]) => ({ layerId, ids })));
   return freed;
 }
 

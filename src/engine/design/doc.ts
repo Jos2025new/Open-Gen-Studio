@@ -148,14 +148,14 @@ export function freshShapeIds(shapes: readonly VectorShape[], extra?: (s: Vector
   });
 }
 
-export function cloneLayer(layer: Layer): Layer {
+export function cloneLayer(layer: Layer, opts?: { keepPixelIds?: boolean }): Layer {
   const id = uid('lyr');
   if (layer.type === 'vector') {
     // Object groups get new ids too, so a copy never shares <g id> with its source.
     const gids = new Map((layer.objectGroups ?? []).map((g) => [g.id, uid('og')]));
     if (gids.size) layer = { ...layer, objectGroups: layer.objectGroups!.map((g) => ({ ...g, id: gids.get(g.id)!, parentId: g.parentId && gids.get(g.parentId) })), shapes: layer.shapes.map((s) => (s.groupId ? { ...s, groupId: gids.get(s.groupId) } : s)) };
   }
-  if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: freshShapeIds(layer.shapes), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
+  if (layer.type === 'vector') return { ...layer, id, name: `${layer.name} copy`, ...(layer.pixelMask ? { pixelMask: opts?.keepPixelIds ? { ...layer.pixelMask } : { ...layer.pixelMask, id: uid('mask') } } : {}), shapes: freshShapeIds(layer.shapes), ...(layer.strokes ? { strokes: layer.strokes.map((s) => ({ ...s, id: uid('stk') })) } : {}) };
   return { ...layer, id, name: `${layer.name} copy` };
 }
 

@@ -1,6 +1,7 @@
 import type { DesignDoc, Layer, VectorShape } from '../types';
 import { getDoc, mutateDoc } from './docActions';
 import type { ObjectPick } from './objectSelection';
+import { pagesOf, withPages } from './pages';
 import { nearest } from './palettes';
 
 export interface ParsedPalette {
@@ -100,11 +101,16 @@ function collectLayerColors(layer: Layer, counts: Map<string, number>, pickedIds
   };
   if (layer.type === 'vector') {
     for (const s of layer.shapes) {
+      if (s.locked || s.hidden) continue;
       if (pickedIds && !pickedIds.has(s.id)) continue;
       add(s.fill);
       add(s.stroke);
       for (const stop of s.fillGradient?.stops ?? []) add(stop.color);
       for (const stop of s.strokeGradient?.stops ?? []) add(stop.color);
+    }
+    for (const st of layer.strokes ?? []) {
+      if (pickedIds && !pickedIds.has(st.id)) continue;
+      add(st.color);
     }
   } else if (layer.type === 'text') {
     add(layer.color);
@@ -122,9 +128,12 @@ export function previewRecolorMap(
   const counts = new Map<string, number>();
   const pickByLayer = picks?.length ? new Map(picks.map((p) => [p.layerId, new Set(p.ids)])) : null;
   const layerSet = layerIds?.length ? new Set(layerIds) : null;
-  if (!pickByLayer && !layerSet && doc.background) {
-    const bg = normalizeHex(doc.background);
-    if (bg) counts.set(bg, (counts.get(bg) ?? 0) + 1);
+  if (!pickByLayer && !layerSet) {
+    for (const pg of pagesOf(doc)) {
+      if (!pg.background) continue;
+      const bg = normalizeHex(pg.background);
+      if (bg) counts.set(bg, (counts.get(bg) ?? 0) + 1);
+    }
   }
   for (const l of doc.layers) {
     if (l.locked || !l.visible) continue;
@@ -191,8 +200,16 @@ export function applyColorMapToDocument(
   const layerSet = layerIds?.length ? new Set(layerIds) : null;
   const compute = (doc: DesignDoc): { doc: DesignDoc; changed: number } => {
     let count = 0;
-    const bgRes = !pickByLayer && !layerSet ? remapColor(doc.background, map) : { value: doc.background, changed: false };
-    if (bgRes.changed) count++;
+    const pages = pagesOf(doc);
+    let pageBgChanged = false;
+    const nextPages = !pickByLayer && !layerSet ? pages.map((pg) => {
+      const r = remapColor(pg.background, map);
+      if (!r.changed) return pg;
+      count++;
+      pageBgChanged = true;
+      return { ...pg, background: r.value ?? null };
+    }) : pages;
+    const p1BgChanged = pageBgChanged && nextPages[0].background !== pages[0].background;
     const layers = doc.layers.map((l) => {
       if (l.locked || !l.visible) return l;
       if (pickByLayer && !pickByLayer.has(l.id)) return l;
@@ -201,12 +218,21 @@ export function applyColorMapToDocument(
         const ids = pickByLayer?.get(l.id);
         let layerChanged = false;
         const shapes = l.shapes.map((s) => {
+          if (s.locked || s.hidden) return s;
           if (ids && !ids.has(s.id)) return s;
           const r = remapShape(s, map);
           if (r.count) { count += r.count; layerChanged = true; }
           return r.shape;
         });
-        return layerChanged ? { ...l, shapes } : l;
+        const strokes = l.strokes?.map((st) => {
+          if (ids && !ids.has(st.id)) return st;
+          const r = remapColor(st.color, map);
+          if (!r.changed) return st;
+          count++;
+          layerChanged = true;
+          return { ...st, color: r.value! };
+        });
+        return layerChanged ? { ...l, shapes, ...(strokes ? { strokes } : {}) } : l;
       }
       if (l.type === 'text') {
         const r = remapColor(l.color, map);
@@ -214,8 +240,10 @@ export function applyColorMapToDocument(
       }
       return l;
     });
+    if (!count) return { doc, changed: 0 };
+    const withBg = pageBgChanged ? withPages(doc, nextPages, doc.activePageId) : doc;
     return {
-      doc: count ? { ...doc, background: bgRes.value ?? null, ...(bgRes.changed ? { backgroundToken: undefined } : {}), layers, updatedAt: Date.now() } : doc,
+      doc: { ...withBg, ...(p1BgChanged ? { backgroundToken: undefined } : {}), layers, updatedAt: Date.now() },
       changed: count,
     };
   };
