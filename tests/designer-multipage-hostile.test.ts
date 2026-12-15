@@ -21,7 +21,11 @@ import { layerOfShapes } from '../src/engine/design/commandPicks';
 import { bindSelectionGlobalColor, updateGlobalColor } from '../src/engine/design/globalColors';
 import { applyColorMapToDocument, previewRecolorMap } from '../src/engine/design/paletteRecolor';
 import { SnapSession } from '../src/engine/design/snapSession';
-import { knifeCut } from '../src/engine/design/knifeCut';
+import { knifeCut, cutDocument } from '../src/engine/design/knifeCut';
+import { cropCanvas, trimToContent } from '../src/engine/design/canvasSize';
+import { groupAcrossLayers } from '../src/engine/design/groupAcross';
+import { copyObjects, pasteObjects } from '../src/engine/design/objectClipboard';
+import { newArtboardLike } from '../src/engine/design/docPages';
 import { command, invoke } from '../src/engine/commands';
 import { blobDb } from '../src/lib/idb';
 import { setUi } from '../src/store/store';
@@ -324,5 +328,56 @@ describe('Hostile multi-page fixture & Opus KISS P0/P1 invariants', () => {
     const doc = hostileMultiPageDoc();
     const b = pagesBounds(doc);
     expect(b).toEqual({ x: 100, y: 50, w: 1300, h: 400 });
+  });
+
+  it('12. cropCanvas, trimToContent and cutDocument refuse multi-page documents instead of corrupting page coordinates', async () => {
+    const doc = newBlankDoc(sid, { label: 'MultiGuard', width: 400, height: 300 });
+    addPageAction(sid, doc.id, { x: 450, y: 0, width: 400, height: 300 });
+    expect(cropCanvas(sid, doc.id, { x: 10, y: 10, width: 100, height: 100 })).toMatch(/single-page/i);
+    expect(trimToContent(sid, doc.id)).toMatch(/multi-page/i);
+    expect(await cutDocument(sid, doc.id, 'x', 200)).toMatch(/single-page/i);
+  });
+
+  it('13. groupAcrossLayers tidies dangling clipBy/isClip when moving clipped shapes across layers', () => {
+    const l1 = newVectorLayer('L1');
+    l1.shapes = [
+      rect('clip1', 0, 0, 100, 100, '#000', { isClip: true }),
+      rect('child1', 10, 10, 50, 50, '#f00', { clipBy: 'clip1' }),
+    ];
+    const l2 = newVectorLayer('L2');
+    l2.shapes = [rect('other', 200, 0, 50, 50, '#0f0')];
+    const doc = { ...createDoc('GClip', 400, 400, '#fff'), layers: [l1, l2], activeLayerId: l2.id };
+    const res = groupAcrossLayers(doc, [{ layerId: l1.id, ids: ['child1'] }, { layerId: l2.id, ids: ['other'] }], 'Group');
+    expect(res && 'doc' in res).toBe(true);
+    if (res && 'doc' in res) {
+      const nextL1 = res.doc.layers.find((l) => l.id === l1.id) as VectorLayer;
+      const nextL2 = res.doc.layers.find((l) => l.id === l2.id) as VectorLayer;
+      expect(nextL1.shapes[0].isClip).toBeFalsy();
+      expect(nextL2.shapes.find((s) => s.id === 'child1')?.clipBy).toBeUndefined();
+    }
+  });
+
+  it('14. copyObjects/pasteObjects shifts fillGradient and liveBoolean.sources via translateShape, and newArtboardLike uses activePageOf', () => {
+    const doc = newBlankDoc(sid, { label: 'ClipShift', width: 400, height: 300 });
+    const p2 = addPageAction(sid, doc.id, { x: 500, y: 0, width: 700, height: 500, background: '#123456' })!;
+    const a = rect('la', 10, 10, 50, 50, '#f00', { fillGradient: { kind: 'linear', x1: 10, y1: 10, x2: 60, y2: 10, stops: [{ offset: 0, color: '#f00', alpha: 1 }, { offset: 1, color: '#00f', alpha: 1 }] } });
+    const b = rect('lb', 30, 10, 50, 50, '#0f0');
+    const lb = createLiveBoolean('union', [a, b]) as VectorShape;
+    const vl = newVectorLayer('V');
+    vl.shapes = [{ ...lb, fillGradient: a.fillGradient }];
+    mutateDoc(sid, doc.id, (d) => ({ ...d, layers: [vl], activeLayerId: vl.id, activePageId: p2.id }));
+
+    setObjectPicks(doc.id, [{ layerId: vl.id, ids: [lb.id] }]);
+    expect(copyObjects(sid, doc.id)).toBeTruthy();
+    const pastedIds = pasteObjects(sid, doc.id);
+    expect(pastedIds?.length).toBe(1);
+    const pasted = (getDoc(sid, doc.id)!.layers[0] as VectorLayer).shapes.find((s) => s.id === pastedIds![0])!;
+    expect((pasted.fillGradient as { x1: number }).x1).toBe(22); // shifted by PASTE_NUDGE (+12)
+    expect(pasted.liveBoolean?.sources[0].x).toBe(22); // shifted by PASTE_NUDGE (+12)
+
+    const created = newArtboardLike(sid, doc.id)!;
+    expect(created.width).toBe(700);
+    expect(created.height).toBe(500);
+    expect(created.background).toBe('#123456');
   });
 });

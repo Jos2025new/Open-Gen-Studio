@@ -6,6 +6,7 @@ import { ExportError, exportError } from './exportErrors';
 import { checkExportSize } from './exportLimits';
 import { DEFAULT_JPEG_QUALITY } from './exportSettings';
 import { drawDoc } from './render';
+import { hasMultiplePages } from './pages';
 
 let coldDevelopRestorer: ((doc: DesignDoc) => Promise<void>) | null = null;
 /** Registered by developEngine so cold 8-bit exports rebuild developed layers without creating an import cycle. */
@@ -68,7 +69,8 @@ export function drawExport(doc: DesignDoc, type: RasterMime = 'image/png', optio
       ctx.clip();
       ctx.setTransform(scale, 0, 0, scale, offsetX - box.x * scale, offsetY - box.y * scale);
       options.clip?.(ctx);
-      drawDoc(ctx, doc, { origin: 'export', resolution: 'document', exportScale });
+      const needsUnclipped = hasMultiplePages(doc) || box.x !== 0 || box.y !== 0 || box.w !== doc.width || box.h !== doc.height;
+      drawDoc(ctx, doc, { origin: 'export', resolution: 'document', exportScale, ...(needsUnclipped ? { unclipped: true, viewport: box } : {}) });
       if (options.mask) {
         ctx.globalCompositeOperation = 'destination-in';
         const mb = options.maskBox ?? { x: 0, y: 0, w: doc.width, h: doc.height };

@@ -38,8 +38,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 47 | 15 |
 | [render.ts](../src/engine/design/render.ts) | 45 | 22 |
 | [actions.ts](../src/engine/actions.ts) | 41 | 44 |
+| [pages.ts](../src/engine/design/pages.ts) | 41 | 17 |
 | [graph.ts](../src/engine/flow/graph.ts) | 40 | 35 |
-| [format.ts](../src/lib/format.ts) | 40 | 1 |
 
 ## Por área
 

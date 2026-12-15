@@ -1,10 +1,16 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [089](docs/history/089-2026-12-W50-designer-menus.md) (`v0.5.0`, 2026-12-13).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [091](docs/history/091-2026-12-W50-designer-kiss-p0.md) (`v0.5.0`, 2026-12-15).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## v0.5.0 — Diciembre 2026
+
+### Designer: blindaje multipágina, estabilidad y contratos de edición (2026-12-15, `task/designer-kiss-p0`) · [091](docs/history/091-2026-12-W50-designer-kiss-p0.md)
+- **Exportación e importación multipágina fiel:** exportar Página 2 (o cualquier mesa desplazada) a SVG, PNG, JPG, WebP o vista previa ya no sale en blanco ni recortado a Página 1; importar SVG multipágina (Inkscape/artboards) conserva textos, imágenes y filtros de las páginas 2..N; `New artboard like` toma las dimensiones y fondo de la página activa.
+- **Efectos, soft-proof y lienzo infinito:** los FX (`blur`, sombras, glow) ya no se cortan al borde del viewport al hacer pan y el soft-proof/gamut cubre todas las páginas; se eliminó el doble contorno en documentos de 1 página.
+- **Protección de objetos bloqueados, guías y máscaras:** `Lock guides` bloquea mover o borrar guías existentes (manteniendo crear nuevas); recolorear y vincular colores globales respetan formas bloqueadas u ocultas, mientras actualizar un color global sigue actualizando sus instancias; las plantillas con máscara de píxeles, las booleanas vivas con recorte, agrupar entre capas y copiar/pegar objetos con degradados o booleanas conservan su integridad sin huérfanos.
+- **Estabilidad de edición:** salir del Designer en medio de un trazo o editar texto al borrar/ocultar la capa ya no congela el guardado automático ni deja controles colgados; las herramientas de recorte/cuchillo de lienzo de 1 página protegen documentos multipágina con un aviso claro.
 
 ### Designer: menú del objeto, recorte, cuchillo, plantillas y paletas (2026-12-13, `task/designer-menus`) · [089](docs/history/089-2026-12-W50-designer-menus.md)
 - **Menú de clic derecho sobre cada objeto:** ordenar (al frente, al fondo), combinar con `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, agrupar, copiar y pegar el objeto o solo sus propiedades, cambiarlo por una imagen reciente y guardarlo en Assets, sin buscar el botón.

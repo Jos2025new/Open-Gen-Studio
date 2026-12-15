@@ -170,6 +170,30 @@ function shiftGrad<T extends { x1?: number; y1?: number; x2?: number; y2?: numbe
   };
 }
 
+export function translateShape(s: VectorShape, dx: number, dy: number): VectorShape {
+  return {
+    ...s,
+    x: s.x + dx,
+    y: s.y + dy,
+    ...(s.fillGradient ? { fillGradient: shiftGrad(s.fillGradient, dx, dy) } : {}),
+    ...(s.strokeGradient ? { strokeGradient: shiftGrad(s.strokeGradient, dx, dy) } : {}),
+    ...(s.liveBoolean
+      ? {
+          liveBoolean: {
+            ...s.liveBoolean,
+            sources: s.liveBoolean.sources.map((src) => ({
+              ...src,
+              x: src.x + dx,
+              y: src.y + dy,
+              ...(src.fillGradient ? { fillGradient: shiftGrad(src.fillGradient, dx, dy) } : {}),
+              ...(src.strokeGradient ? { strokeGradient: shiftGrad(src.strokeGradient, dx, dy) } : {}),
+            })),
+          },
+        }
+      : {}),
+  };
+}
+
 export function translateLayer(layer: Layer, dx: number, dy: number): Layer {
   if (layer.type === 'fx') return layer;
   // A rotated image or text moves its transform, so it moves on the page however it is turned.
@@ -178,27 +202,7 @@ export function translateLayer(layer: Layer, dx: number, dy: number): Layer {
     return {
       ...layer,
       ...(layer.pixelMask ? { pixelMask: translateLayer(layer.pixelMask, dx, dy) as RasterLayer } : {}),
-      shapes: layer.shapes.map((s) => ({
-        ...s,
-        x: s.x + dx,
-        y: s.y + dy,
-        ...(s.fillGradient ? { fillGradient: shiftGrad(s.fillGradient, dx, dy) } : {}),
-        ...(s.strokeGradient ? { strokeGradient: shiftGrad(s.strokeGradient, dx, dy) } : {}),
-        ...(s.liveBoolean
-          ? {
-              liveBoolean: {
-                ...s.liveBoolean,
-                sources: s.liveBoolean.sources.map((src) => ({
-                  ...src,
-                  x: src.x + dx,
-                  y: src.y + dy,
-                  ...(src.fillGradient ? { fillGradient: shiftGrad(src.fillGradient, dx, dy) } : {}),
-                  ...(src.strokeGradient ? { strokeGradient: shiftGrad(src.strokeGradient, dx, dy) } : {}),
-                })),
-              },
-            }
-          : {}),
-      })),
+      shapes: layer.shapes.map((s) => translateShape(s, dx, dy)),
       ...(layer.strokes ? { strokes: layer.strokes.map((s) => translateStroke(s, dx, dy)) } : {}),
     };
   }

@@ -101,6 +101,7 @@ export function trimToContent(
 ): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
+  if (hasMultiplePages(doc)) return 'Use Fit page to content on multi-page documents.';
   const m = precomputed && precomputed.doc === doc && precomputed.rasterKey === trimRasterKey(doc)
     ? precomputed.box
     : measureTrimBox(doc);
@@ -119,6 +120,7 @@ export function cropCanvas(
 ): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
+  if (hasMultiplePages(doc)) return 'Crop canvas is only available on single-page documents; resize or edit individual pages instead.';
   if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) || rect.width <= 0 || rect.height <= 0 || rect.x >= doc.width || rect.y >= doc.height || rect.x + rect.width <= 0 || rect.y + rect.height <= 0) return 'Crop does not intersect the canvas.';
   const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
   const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));

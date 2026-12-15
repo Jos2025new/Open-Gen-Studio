@@ -1,5 +1,6 @@
 import type { DesignDoc, ObjectGroup, VectorLayer, VectorShape } from '../types';
 import type { ObjectPick } from './objectSelection';
+import { tidyClips } from './clipGeometry';
 import { groupMembers, groupShapes, liveObjectGroups } from './objectGroupTree';
 import { fxTarget } from '../fx/plan';
 
@@ -66,7 +67,7 @@ export function groupAcrossLayers(doc: DesignDoc, picks: readonly ObjectPick[], 
   const all = parts.flatMap((p) => [...p.ids]);
   let merged: VectorLayer = {
     ...home,
-    shapes: [...below.flatMap((p) => p.shapes), ...home.shapes],
+    shapes: tidyClips([...below.flatMap((p) => p.shapes), ...home.shapes]),
     objectGroups: [...(home.objectGroups ?? []), ...below.flatMap((p) => p.groups)],
   };
   for (const k of looks) {
@@ -76,7 +77,7 @@ export function groupAcrossLayers(doc: DesignDoc, picks: readonly ObjectPick[], 
   const grouped = groupShapes(merged, all, name);
   if (!grouped) return null;
   const sources = new Map(below.map((p) => {
-    const shapes = p.layer.shapes.filter((s) => !p.ids.has(s.id));
+    const shapes = tidyClips(p.layer.shapes.filter((s) => !p.ids.has(s.id)));
     const groups = liveObjectGroups({ ...p.layer, shapes });
     return [p.layer.id, { ...p.layer, shapes, objectGroups: groups.length ? groups : undefined } as VectorLayer];
   }));

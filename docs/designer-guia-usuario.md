@@ -260,7 +260,7 @@ Arriba a la derecha de la page activa hay dos iconos: `+` añade una page nueva 
 
 ## Reglas, guías y cuadrícula
 
-Clic derecho sobre una regla o una guía: `Guide properties…`, `Save guides as template`, `Delete guide` (sobre una guía) y `Clear all guides`. En `Guides & rulers`: `Show grid`, `Grid spacing (px)` y `Snap to grid` (encenderlo enciende también Snap).
+Clic derecho sobre una regla o guía: `Guide properties…`, `Save guides as template`, `Delete guide` y `Clear all guides`. `Lock guides` bloquea mover/borrar (permite crear). En `Guides & rulers`: `Show grid`, `Grid spacing (px)` y `Snap to grid` (activa Snap). Las formas bloqueadas/ocultas no cambian al recolorear o vincular colores globales (actualizar un color ya vinculado sí las actualiza).
 
 Técnico: [designer-menus](features/designer-menus.md); ver [[guias]].
 
