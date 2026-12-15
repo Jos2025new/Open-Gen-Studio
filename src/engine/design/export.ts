@@ -225,7 +225,10 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     }
   } else {
     const bg = viewport && 'background' in viewport && viewport.background !== undefined ? viewport.background : ap.background;
-    if (bg) body.push(`<rect x="${n(box.x)}" y="${n(box.y)}" width="${n(box.w)}" height="${n(box.h)}" fill="${xmlEscape(bg)}"/>`);
+    if (bg) {
+      const pos = box.x || box.y ? `x="${n(box.x)}" y="${n(box.y)}" ` : '';
+      body.push(`<rect ${pos}width="${n(box.w)}" height="${n(box.h)}" fill="${xmlEscape(bg)}"/>`);
+    }
   }
   // FX (ADR 0011): the same plan as the canvas. 'below' wraps everything before it, 'layer' wraps its target's content.
   const filtered = (content: string, fx: FxLayer, asLayer: boolean): string => {
