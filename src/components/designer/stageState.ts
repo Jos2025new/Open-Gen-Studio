@@ -13,6 +13,7 @@ import { endLiveStroke } from '../../engine/design/rasterLive';
 import { dragGroups, moveGroups, pickedTargets } from './stageObjMove';
 import { toolBlockReason, type DesignTool } from '../../engine/design/rules';
 import { setDoc, useStore } from '../../store/store';
+import { getDoc } from '../../engine/design/docActions';
 import { secondaryOf } from '../../engine/design/colorPair';
 import type { SampleLoupeHandle } from './SampleLoupe';
 import type { GuideAxis } from '../../engine/design/guides';
@@ -63,9 +64,10 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   // Clear editingText if the text layer disappears, becomes hidden/locked, or the document changes.
   useEffect(() => {
     if (!editingText) return;
-    const l = doc.layers.find((x) => x.id === editingText);
+    const liveDoc = getDoc(sessionId, doc.id) ?? doc;
+    const l = liveDoc.layers.find((x) => x.id === editingText);
     if (!l || l.type !== 'text' || !l.visible || l.locked) setEditingText(null);
-  }, [doc.id, doc.layers, editingText]);
+  }, [sessionId, doc.id, doc.layers, editingText]);
   // Bumped on every brush move: the stroke is painted into the layer's buffer, and this redraws it live.
   const [paintFrame, setPaintFrame] = useState(0);
   const paintRaf = useRef<number | null>(null);
