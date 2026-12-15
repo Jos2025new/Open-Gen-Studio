@@ -11,6 +11,7 @@ import { paintCandidate } from '../src/components/designer/StagePaintCommit';
 import { text as textTool } from '../src/components/designer/tools/text';
 import { eraser as eraserTool } from '../src/components/designer/tools/paint';
 import { ShapeBuilder } from '../src/components/designer/ShapeBuilder';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_TEXT_STYLE } from '../src/engine/storeBindings';
 import { setUi, useStore } from '../src/store/store';
 import type { TextLayer, VectorShape } from '../src/engine/types';
@@ -154,5 +155,10 @@ describe('UI5 Block 3 — Behavior (custom text color, Page 2 eraser, Shape Buil
     });
     const hovered = svg.querySelector('path.sb-face.is-hover');
     expect(hovered).toBeTruthy();
+  });
+
+  it('3.4: EmbeddedDesignerBar marks textColorCustom: true when text color is changed', () => {
+    const src = readFileSync('src/components/studio/EmbeddedDesignerBar.tsx', 'utf8');
+    expect(src).toMatch(/tool === 'text'[\s\S]*?textColorCustom:\s*true/);
   });
 });

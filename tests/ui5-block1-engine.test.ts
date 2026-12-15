@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetStore } from './library-kits-final-fixtures';
 import { getDoc, mutateDoc, newBlankDoc, undoDoc } from '../src/engine/design/actions';
 import { newVectorLayer } from '../src/engine/design/doc';
-import { addPageAction, arrangePagesAction } from '../src/engine/design/pageOps';
+import { addPageAction, arrangePagesAction, movePageAction } from '../src/engine/design/pageOps';
 import { pagesOf } from '../src/engine/design/pages';
 import { applyTemplateToPage, saveDocAsTemplate } from '../src/engine/libraryTemplate';
 import type { VectorLayer, VectorShape } from '../src/engine/types';
@@ -120,5 +120,27 @@ describe('UI5 Block 1 — Engine data safety (arrange locked + template replace/
     expect(purple).toBeDefined();
     expect(purple!.x).toBeGreaterThanOrEqual(extraPage.x);
     expect(purple!.x).toBeLessThan(extraPage.x + extraPage.width);
+  });
+
+  it('movePageAction moves locked layers and locked shapes along with their page', () => {
+    const doc = newBlankDoc(sid, { label: 'MoveLock', width: 400, height: 400 });
+    const p1 = pagesOf(doc)[0];
+
+    const v1 = newVectorLayer('Unlocked with locked shape');
+    v1.shapes = [makeRect('ls1', 40, 50, 80, 60, '#22aa66', true)];
+    const v2 = newVectorLayer('Locked layer');
+    v2.locked = true;
+    v2.shapes = [makeRect('ls2', 150, 100, 70, 50, '#cc4422', false)];
+    mutateDoc(sid, doc.id, (d) => ({ ...d, layers: [...d.layers, v1, v2], activeLayerId: v1.id }));
+
+    movePageAction(sid, doc.id, p1.id, 100, 200, true);
+
+    const after = getDoc(sid, doc.id)!;
+    const afterV1 = after.layers.find((l) => l.id === v1.id) as VectorLayer;
+    const afterV2 = after.layers.find((l) => l.id === v2.id) as VectorLayer;
+    expect(afterV1.shapes[0].x).toBe(140);
+    expect(afterV1.shapes[0].y).toBe(250);
+    expect(afterV2.shapes[0].x).toBe(250);
+    expect(afterV2.shapes[0].y).toBe(300);
   });
 });

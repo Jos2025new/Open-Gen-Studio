@@ -198,9 +198,9 @@ export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, m
   let nextDoc = withPages(doc, nextPages, doc.activePageId);
   if (moveObjects) {
     const srcRect = pageBox(src);
+    // Moving a page is layout, not editing: locked layers and locked shapes move along with their page (matching arrangePages).
     const layers = nextDoc.layers.map((l) => {
-      if (l.locked) return l;
-      const at = insidePart(l, srcRect);
+      const at = insidePart(l, srcRect, true);
       return at ? moveInside(l, at.part, dx, dy) : l;
     });
     nextDoc = touch({ ...nextDoc, layers });
