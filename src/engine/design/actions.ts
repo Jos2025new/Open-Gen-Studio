@@ -197,21 +197,20 @@ export function noticeSkippedLayer(sessionId: string, docId: string, skipped: La
 export function resolvePaintTarget(doc: DesignDoc, erase: boolean, at?: { x: number; y: number }): RasterLayer | null {
   const act = D.activeLayer(doc);
   const hitPg = at ? pageAtPoint(doc, at.x, at.y) : null;
+  const editableRaster = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
   const covers = (l: RasterLayer): boolean => !hitPg || !at || (
     at.x >= l.x && at.x <= l.x + l.width
     && at.y >= l.y && at.y <= l.y + l.height
   );
   if (erase) {
-    const erasable = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
-    if (erasable(act) && covers(act)) return act;
-    if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => erasable(l) && covers(l)) ?? null;
+    if (editableRaster(act) && covers(act)) return act;
+    if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => editableRaster(l) && covers(l)) ?? null;
     return null;
   }
-  const paintable = (l: Layer | null | undefined): l is RasterLayer => !!l && l.type === 'raster' && !l.locked && l.visible && !isProtectedImage(l);
-  if (paintable(act) && covers(act)) return act;
+  if (editableRaster(act) && covers(act)) return act;
   const above = act ? doc.layers[doc.layers.indexOf(act) + 1] : undefined;
-  if (paintable(above) && !above.sourceAssetId && covers(above)) return above;
-  if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => paintable(l) && !l.sourceAssetId && covers(l)) ?? null;
+  if (editableRaster(above) && !above.sourceAssetId && covers(above)) return above;
+  if (hitPg) return [...doc.layers].reverse().find((l): l is RasterLayer => editableRaster(l) && !l.sourceAssetId && covers(l)) ?? null;
   return null;
 }
 

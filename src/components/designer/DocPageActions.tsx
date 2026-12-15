@@ -87,14 +87,22 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
 
   const requestTemplate = async (subjectId: string, tplName: string) => {
     if (busy) return;
-    const count = countPageObjects(doc, active.id);
-    const tplPages = await inspectTemplatePages(subjectId);
-    if (count > 0 || tplPages > 1) {
-      setPendingTpl({ id: subjectId, name: tplName, count, tplPages });
-      setSub('tpl-confirm');
-      return;
+    setBusy(true);
+    try {
+      const count = countPageObjects(doc, active.id);
+      const tplPages = await inspectTemplatePages(subjectId);
+      if (count > 0 || tplPages > 1) {
+        setPendingTpl({ id: subjectId, name: tplName, count, tplPages });
+        setSub('tpl-confirm');
+        return;
+      }
+      await applyTemplateToPage(sessionId, doc.id, active.id, subjectId, { addExtraPages: false });
+      close();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
     }
-    void applyTemplate(subjectId, { addExtraPages: false });
   };
 
   const templates = pop.open && sub === 'size' ? templatesOf(useStore.getState().library) : [];

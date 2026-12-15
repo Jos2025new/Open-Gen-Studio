@@ -217,10 +217,12 @@ export const commands = [
   docCommand({
     id: 'designer.page.apply_template',
     title: 'Apply Library template to page',
-    description: 'Applies a saved Library template onto an existing page (resizes page, sets background, and places fresh-id template layers at the page origin). One undo step.',
+    description: 'Applies a saved Library template onto an existing page (resizes page, sets background, replaces or keeps existing page objects, and optionally appends extra template pages). One undo step.',
     args: z.object({
       pageId: pageIdArg.optional(),
       subjectId: z.string().min(1).max(120),
+      replace: z.boolean().optional(),
+      addExtraPages: z.boolean().optional(),
     }).strict(),
     effect: 'write',
     available: (ctx, args) => {
@@ -233,7 +235,10 @@ export const commands = [
     },
     run: async (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
-      await applyTemplateToPage(on.session, on.doc, id, args.subjectId);
+      await applyTemplateToPage(on.session, on.doc, id, args.subjectId, {
+        replace: args.replace,
+        addExtraPages: args.addExtraPages,
+      });
       return findPage(docOf(on), id);
     },
   }),

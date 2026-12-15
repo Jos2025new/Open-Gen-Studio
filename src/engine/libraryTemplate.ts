@@ -2,14 +2,12 @@ import { setDoc, useStore } from '../store/store';
 import { addDoc, getDoc, mutateDoc } from './design/actions';
 import { cloneLayer, translateLayer } from './design/doc';
 import { activePageOf, DEFAULT_PAGE_GAP, pagesOf } from './design/pages';
-import {
-  addPage, ownerPageOfBox, removePageObjects, resizePage, safeLayerBox, setPageBackground, vectorShapeOwnerMap,
-} from './design/pageOps';
-import { strokeBox } from './design/strokes';
+import { addPage, partitionLayersByPage, removePageObjects, resizePage, setPageBackground } from './design/pageOps';
+import { rasterBufferIds } from './design/raster';
 import { saveAsNew, copyDocPixels, readKitVersion, expectedRasterIds } from './libraryVersions';
 import { remapDoc, withCleanup } from './librarySnapshot';
 import { dropHistory } from './design/history';
-import type { DesignDoc, Layer, Page, Subject } from './types';
+import type { DesignDoc, Layer, Subject } from './types';
 
 /* Document templates: Library entries (moodboard kind) flagged `template`. They reuse the Library save path;
    "From template" copies the saved document into a NEW one (new ids, new pixel blobs) and leaves the entry untouched. */
@@ -49,31 +47,6 @@ export async function newDocFromTemplate(sessionId: string, subjectId: string): 
   });
 }
 
-function partitionTemplateLayers(layers: readonly Layer[], srcPages: readonly Page[]): Map<string, Layer[]> {
-  const byPage = new Map<string, Layer[]>(srcPages.map((p) => [p.id, []]));
-  const firstId = srcPages[0].id;
-  if (srcPages.length <= 1) {
-    byPage.set(firstId, [...layers]);
-    return byPage;
-  }
-  for (const l of layers) {
-    if (l.type === 'vector' && !l.pixelMask) {
-      const owners = vectorShapeOwnerMap(l.shapes, srcPages);
-      for (const pg of srcPages) {
-        const shapes = l.shapes.filter((sh) => (owners.get(sh.id) ?? firstId) === pg.id);
-        const strokes = (l.strokes ?? []).filter((st) => (ownerPageOfBox(strokeBox(st), srcPages)?.id ?? firstId) === pg.id);
-        if (shapes.length || strokes.length) {
-          byPage.get(pg.id)!.push({ ...l, shapes, ...(l.strokes ? { strokes } : {}) });
-        }
-      }
-      continue;
-    }
-    const owner = ownerPageOfBox(safeLayerBox(l), srcPages)?.id ?? firstId;
-    byPage.get(owner)!.push(l);
-  }
-  return byPage;
-}
-
 /** Number of pages saved inside a Library template (1 when single-page or unreadable). */
 export async function inspectTemplatePages(subjectId: string): Promise<number> {
   try {
@@ -109,12 +82,22 @@ export async function applyTemplateToPage(
   const replace = opts.replace ?? true;
   const addExtraPages = opts.addExtraPages ?? true;
   await withCleanup(async (written) => {
-    const px = (await copyDocPixels(snap.doc!, null, expectedRasterIds(snap), written)).map;
+    const srcDoc = snap.doc!;
+    const rawPages = pagesOf(srcDoc);
+    // When applying page 1 only from a multi-page template, drop layers of pages 2..N before copying pixels so no orphan raster blobs are written to IDB.
+    const copyDoc = !addExtraPages && rawPages.length > 1
+      ? { ...srcDoc, layers: partitionLayersByPage(srcDoc.layers, rawPages, rawPages[0].id).get(rawPages[0].id) ?? [] }
+      : srcDoc;
+    const keepRasterIds = new Set(rasterBufferIds(copyDoc.layers));
+    const expected = new Set([...expectedRasterIds(snap)].filter((id) => keepRasterIds.has(id)));
+    const px = (await copyDocPixels(copyDoc, null, expected, written)).map;
     if (!getDoc(sessionId, docId)) throw new Error('Document no longer exists.');
-    const remapped = remapDoc(snap.doc!, px, { newDocId: true });
+    const remapped = remapDoc(copyDoc, px, { newDocId: true });
     const srcPages = pagesOf(remapped);
     const srcP1 = srcPages[0];
-    const partitioned = partitionTemplateLayers(remapped.layers, srcPages);
+    const partitioned = srcPages.length <= 1
+      ? new Map([[srcP1.id, [...remapped.layers]]])
+      : partitionLayersByPage(remapped.layers, srcPages, srcP1.id);
     const freshLayer = (l: Layer, dx: number, dy: number): Layer => {
       // Raster layers already received fresh pixel-mapped IDs from remapDoc; clone non-raster layers for fresh IDs & shape IDs and drop dangling folder refs.
       const base = l.type === 'raster' ? { ...l, groupId: undefined } : { ...cloneLayer(l), name: l.name, groupId: undefined };
