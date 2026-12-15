@@ -139,7 +139,15 @@ export function bindSelectionGlobalColor(doc: DesignDoc, picks: readonly ObjectP
     for (const id of ids) if (editable(id)) next = bindTextGlobalColor(next, id, colorId);
     return next;
   }
-  for (const p of picks) if (editable(p.layerId)) for (const id of p.ids) next = bindShapeGlobalColor(next, p.layerId, id, part, colorId);
+  for (const p of picks) {
+    const layer = doc.layers.find((l) => l.id === p.layerId);
+    if (!layer || layer.locked || layer.visible === false || layer.type !== 'vector') continue;
+    for (const id of p.ids) {
+      const sh = layer.shapes.find((s) => s.id === id);
+      if (!sh || sh.locked || sh.hidden) continue;
+      next = bindShapeGlobalColor(next, p.layerId, id, part, colorId);
+    }
+  }
   return next;
 }
 

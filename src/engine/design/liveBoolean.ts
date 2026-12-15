@@ -34,6 +34,8 @@ function recomputeLiveBoolean(shape: VectorShape): VectorShape | string {
     id: shape.id,
     name: shape.name,
     groupId: shape.groupId,
+    ...(shape.clipBy !== undefined ? { clipBy: shape.clipBy } : {}),
+    ...(shape.clipInverted !== undefined ? { clipInverted: shape.clipInverted } : {}),
     liveBoolean: live,
   };
 }
@@ -64,5 +66,10 @@ export function expandLiveBoolean(shape: VectorShape): VectorShape {
 /** Release a live boolean back into its original editable source shapes. */
 export function releaseLiveBoolean(shape: VectorShape): VectorShape[] {
   if (!shape.liveBoolean) return [shape];
-  return shape.liveBoolean.sources.map((s) => ({ ...(s as VectorShape), groupId: shape.groupId }));
+  return shape.liveBoolean.sources.map((s) => ({
+    ...(s as VectorShape),
+    groupId: shape.groupId,
+    ...(shape.clipBy !== undefined ? { clipBy: shape.clipBy } : {}),
+    ...(shape.clipInverted !== undefined ? { clipInverted: shape.clipInverted } : {}),
+  }));
 }

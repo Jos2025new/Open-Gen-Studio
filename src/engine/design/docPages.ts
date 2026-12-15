@@ -16,7 +16,8 @@ import { exportSinglePage } from './pagesExport';
 export function newArtboardLike(sessionId: string, docId: string): DesignDoc | null {
   const from = getDoc(sessionId, docId);
   if (!from) return null;
-  const doc = newBlankDoc(sessionId, { label: 'Design', width: from.width, height: from.height, background: from.background });
+  const ap = activePageOf(from);
+  const doc = newBlankDoc(sessionId, { label: 'Design', width: ap.width, height: ap.height, background: ap.background });
   const same = { ...(from.backgroundToken ? { backgroundToken: from.backgroundToken } : {}), ...(from.paintMode ? { paintMode: from.paintMode } : {}) };
   setDoc(sessionId, doc.id, (d) => ({ ...d, ...same }));
   return getDoc(sessionId, doc.id) ?? doc;
@@ -39,6 +40,7 @@ export async function duplicateDoc(sessionId: string, docId: string): Promise<De
   const from = getDoc(sessionId, docId);
   if (!from) return null;
   const copy = await copyOf(from, `${from.name} copy`);
+  if (!getDoc(sessionId, docId)) return null;
   addDoc(sessionId, copy);
   return copy;
 }

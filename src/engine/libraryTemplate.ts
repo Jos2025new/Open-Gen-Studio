@@ -99,8 +99,8 @@ export async function applyTemplateToPage(
       ? new Map([[srcP1.id, [...remapped.layers]]])
       : partitionLayersByPage(remapped.layers, srcPages, srcP1.id);
     const freshLayer = (l: Layer, dx: number, dy: number): Layer => {
-      // Raster layers already received fresh pixel-mapped IDs from remapDoc; clone non-raster layers for fresh IDs & shape IDs and drop dangling folder refs.
-      const base = l.type === 'raster' ? { ...l, groupId: undefined } : { ...cloneLayer(l), name: l.name, groupId: undefined };
+      // Raster layers and vector pixelMasks already received fresh pixel-mapped IDs from remapDoc; clone non-raster layers for fresh IDs & shape IDs while keeping remapped pixelMask IDs.
+      const base = l.type === 'raster' ? { ...l, groupId: undefined } : { ...cloneLayer(l, { keepPixelIds: true }), name: l.name, groupId: undefined };
       return translateLayer(base, dx, dy);
     };
     mutateDoc(sessionId, docId, (d) => {

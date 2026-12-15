@@ -7,8 +7,25 @@ import type { Box } from './doc';
 import { layerPaintMargin, padBox } from './retainedPage';
 import { drawLayerWithFadeMask } from './gradientMask';
 import { drawTiled } from './infiniteTiles';
+import { pagesOf } from './pages';
+import type { FxLayer } from '../fx/types';
 
 const FX_MAX_PX = 16_000_000;
+
+function fxPadOf(fxs: readonly FxLayer[]): number {
+  let pad = 0;
+  for (const fx of fxs) {
+    for (const op of fx.ops) {
+      if (op.enabled === false) continue;
+      const p = op.params ?? {};
+      const r = Number(p.amount ?? p.blur ?? p.radius ?? p.size ?? 0);
+      const dx = Math.abs(Number(p.x ?? p.dx ?? 0));
+      const dy = Math.abs(Number(p.y ?? p.dy ?? 0));
+      if (Number.isFinite(r) && r > 0) pad = Math.max(pad, Math.ceil(r * 3) + Math.ceil(Math.max(dx, dy)));
+    }
+  }
+  return pad;
+}
 
 function clipBoxToViewport(box: Box, vp: Box | undefined): Box | null {
   if (!vp) return box;
@@ -61,28 +78,44 @@ export function drawDocInfinite(
     return;
   }
 
-  // Viewport composition for documents with FX: memory is O(viewport) regardless of page count or zoom.
+  // Viewport composition for documents with FX: memory is O(viewport) capped by FX_MAX_PX regardless of page count or zoom.
   const m = ctx.getTransform();
   const scale = Math.max(0.05, Math.hypot(m.a, m.b) || 1);
-  const cw = Math.max(1, ctx.canvas?.width || Math.ceil((vp?.w ?? doc.width) * scale));
-  const ch = Math.max(1, ctx.canvas?.height || Math.ceil((vp?.h ?? doc.height) * scale));
+  const rawW = Math.max(1, ctx.canvas?.width || Math.ceil((vp?.w ?? doc.width) * scale));
+  const rawH = Math.max(1, ctx.canvas?.height || Math.ceil((vp?.h ?? doc.height) * scale));
+  const accRatio = rawW * rawH > FX_MAX_PX ? Math.sqrt(FX_MAX_PX / (rawW * rawH)) : 1;
+  const cw = Math.max(1, Math.round(rawW * accRatio));
+  const ch = Math.max(1, Math.round(rawH * accRatio));
   let acc = createCanvas(cw, ch);
   const at = (c: HTMLCanvasElement) => {
     const x = ctx2d(c);
-    x.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+    x.setTransform(m.a * accRatio, m.b * accRatio, m.c * accRatio, m.d * accRatio, m.e * accRatio, m.f * accRatio);
     return x;
   };
+  // When a 'below' FX exists, seed acc with each page's paper background so the filter operates on real paper instead of empty alpha.
+  if (steps.some((s) => s.t === 'below')) {
+    const ax = at(acc);
+    for (const pg of pagesOf(doc)) {
+      if (!pg.background) continue;
+      if (vp && !boxesOverlap({ x: pg.x, y: pg.y, w: pg.width, h: pg.height }, vp)) continue;
+      ax.fillStyle = pg.background;
+      ax.fillRect(pg.x, pg.y, pg.width, pg.height);
+    }
+  }
   for (const s of steps) {
     if (s.t === 'draw') {
       if (visibleInVp(s.layer)) paintOne(at(acc), s.layer);
     } else if (s.t === 'below') {
-      acc = mixFx(acc, s.fx, { scale, clip: false });
+      acc = mixFx(acc, s.fx, { scale: scale * accRatio, clip: false });
     } else {
-      if (!visibleInVp(s.layer)) continue;
+      const margin = Math.max(layerPaintMargin(s.layer), fxPadOf(s.fx));
       const rawBox = deps.layerBox(s.layer);
-      const box = rawBox ? clipBoxToViewport(rawBox, vp) : null;
+      const paddedRaw = rawBox ? padBox(rawBox, margin) : null;
+      const vpPad = vp ? (padBox(vp, margin) ?? undefined) : undefined;
+      if (vpPad && paddedRaw && !boxesOverlap(paddedRaw, vpPad)) continue;
+      const box = paddedRaw ? clipBoxToViewport(paddedRaw, vpPad) : null;
       if (!box) continue;
-      const fxScale = Math.min(scale, Math.sqrt(FX_MAX_PX / Math.max(1, box.w * box.h)));
+      const fxScale = Math.min(scale * accRatio, Math.sqrt(FX_MAX_PX / Math.max(1, box.w * box.h)));
       const ix = Math.floor(box.x * fxScale);
       const iy = Math.floor(box.y * fxScale);
       const iw = Math.max(1, Math.ceil((box.x + box.w) * fxScale) - ix);
@@ -95,7 +128,7 @@ export function drawDocInfinite(
       for (const fx of s.fx) own = mixFx(own, fx, { scale: fxScale, clip: true, region });
       const x = ctx2d(acc);
       x.save();
-      x.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+      x.setTransform(m.a * accRatio, m.b * accRatio, m.c * accRatio, m.d * accRatio, m.e * accRatio, m.f * accRatio);
       x.globalAlpha = s.layer.opacity;
       x.globalCompositeOperation = GCO[s.layer.blend] ?? 'source-over';
       x.drawImage(own, ix / fxScale, iy / fxScale, iw / fxScale, ih / fxScale);
@@ -104,6 +137,6 @@ export function drawDocInfinite(
   }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(acc, 0, 0);
+  ctx.drawImage(acc, 0, 0, rawW, rawH);
   ctx.restore();
 }

@@ -15,6 +15,8 @@ export function guideCount(doc: Pick<DesignDoc, 'guides'> | null | undefined): n
 export function placeGuide(sessionId: string, docId: string, axis: GuideAxis, at: number, index?: number): void {
   const doc = getDoc(sessionId, docId);
   if (!doc) return;
+  // Moving an existing guide is blocked while guides are locked (creating a new guide remains allowed, as in Illustrator/Inkscape).
+  if (index != null && guidesLocked()) return;
   const g = doc.guides ?? { x: [], y: [] };
   const list = [...g[axis]];
   const v = Math.round(at * 10) / 10;

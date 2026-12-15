@@ -1,6 +1,6 @@
 import type { DesignDoc, TextLayer, VectorLayer, VectorShape } from '../types';
 import { getDoc, mutateDoc } from './docActions';
-import { cloneLayer, freshShapeIds, newVectorLayer, shapeBox, translateLayer, unionBox, type Box } from './doc';
+import { cloneLayer, freshShapeIds, newVectorLayer, shapeBox, translateLayer, translateShape, unionBox, type Box } from './doc';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { toast } from '../../store/store';
 import { shapeSvg, n } from './export';
@@ -33,7 +33,7 @@ export function picksBox(shapes: readonly VectorShape[]): Box | null {
 function shapesToSvg(shapes: readonly VectorShape[]): string | null {
   const box = picksBox(shapes);
   if (!box) return null;
-  const moved = shapes.map((s) => ({ ...s, x: s.x - box.x, y: s.y - box.y }) as VectorShape);
+  const moved = shapes.map((s) => translateShape(s, -box.x, -box.y));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(box.w)}" height="${n(box.h)}" viewBox="0 0 ${n(box.w)} ${n(box.h)}">${moved.map((s) => shapeSvg(s)).join('')}</svg>`;
 }
 
@@ -66,7 +66,7 @@ const centerOn = (box: Box, view: Box): [number, number] => [view.x + view.w / 2
 function insertShapes(sessionId: string, docId: string, shapes: readonly VectorShape[], dx: number, dy: number): string[] | null {
   const doc = getDoc(sessionId, docId);
   if (!doc || !shapes.length) return null;
-  const copies = freshShapeIds(shapes.map((x) => structuredClone(x)), (x) => ({ groupId: undefined, x: x.x + dx, y: x.y + dy })); // groups are not kept: each paste starts loose
+  const copies = freshShapeIds(shapes.map((x) => translateShape(structuredClone(x), dx, dy)), () => ({ groupId: undefined })); // groups are not kept: each paste starts loose
   const active = doc.layers.find((l) => l.id === doc.activeLayerId);
   const into = active?.type === 'vector' && !active.locked && active.visible ? active.id : null;
   const layer = into ? null : newVectorLayer('Pasted shapes');

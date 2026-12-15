@@ -98,8 +98,21 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     pending = [];
   };
 
+  // Multi-page SVGs (Inkscape 1.2+, Illustrator artboards) place pages 2..N outside Page 1's viewBox:
+  // union all page rects with walked bounds so RasterItems on secondary pages are never clipped away.
+  const rasterPage = (() => {
+    let minX = 0, minY = 0, maxX = walked.width, maxY = walked.height;
+    for (const pg of svgPagesRaw) {
+      minX = Math.min(minX, pg.x);
+      minY = Math.min(minY, pg.y);
+      maxX = Math.max(maxX, pg.x + pg.width);
+      maxY = Math.max(maxY, pg.y + pg.height);
+    }
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  })();
+
   const rasters = new Map<RasterItem, Awaited<ReturnType<Rasterizer>>>();
-  for (const item of walked.items) if (item.kind === 'raster') rasters.set(item, await rasterizer(item, walked));
+  for (const item of walked.items) if (item.kind === 'raster') rasters.set(item, await rasterizer(item, rasterPage));
 
   for (const item of walked.items) {
     if (item.kind === 'empty-layer') {

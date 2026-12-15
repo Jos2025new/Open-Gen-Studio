@@ -4,6 +4,7 @@ import { toast, useStore } from '../../store/store';
 import { updateLayer } from './doc';
 import { addDoc, getDoc, mutateDoc } from './docActions';
 import { copyOf } from './docPages';
+import { hasMultiplePages } from './pages';
 import { cropCanvas } from './canvasSize';
 import { objectPicks, setObjectPicks, type ObjectPick } from './objectSelection';
 import { builderSet, MASKS_LEFT_OUT, pickedMasks } from './shapeBuilderSet';
@@ -67,6 +68,7 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[], report?: 
       return pieces;
     });
     if (changed) { layers.set(l.id, tidyClips(shapes)); now.push({ layerId: l.id, ids: picked }); }
+    else if (explicit && picked.length) { now.push({ layerId: l.id, ids: picked }); }
   }
   if (!cut) return 0;
   mutateDoc(sessionId, docId, (d) => [...layers].reduce((acc, [id, shapes]) => updateLayer(acc, id, { shapes }), d));
@@ -83,6 +85,7 @@ export function knifeCut(sessionId: string, docId: string, line: Pt[], report?: 
 export async function cutDocument(sessionId: string, docId: string, axis: 'x' | 'y', at: number): Promise<string | null> {
   const doc = getDoc(sessionId, docId);
   if (!doc) return 'No design.';
+  if (hasMultiplePages(doc)) return 'Cut the document is only available on single-page documents.';
   const size = axis === 'x' ? doc.width : doc.height, k = Math.round(at);
   if (!(k >= 1 && k <= size - 1)) return 'The line must cross the page to split it.';
   const parts = axis === 'x'

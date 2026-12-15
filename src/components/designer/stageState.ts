@@ -9,6 +9,7 @@ import { stageWheel } from './wheelZoom';
 import { fitView, fitWidthView, useKeepCenter } from './fitView';
 import { layerSelection, pickedLayers, useLayerSelection } from '../../engine/design/selection';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
+import { endLiveStroke } from '../../engine/design/rasterLive';
 import { dragGroups, moveGroups, pickedTargets } from './stageObjMove';
 import { toolBlockReason, type DesignTool } from '../../engine/design/rules';
 import { setDoc, useStore } from '../../store/store';
@@ -59,6 +60,12 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   const [guideLines, setGuideLines] = useState<GuideLines>({});
   const showGuides = (g: GuideLines) => setGuideLines((cur) => sameGuides(cur, g) ? cur : g);
   const [editingText, setEditingText] = useState<string | null>(null);
+  // Clear editingText if the text layer disappears, becomes hidden/locked, or the document changes.
+  useEffect(() => {
+    if (!editingText) return;
+    const l = doc.layers.find((x) => x.id === editingText);
+    if (!l || l.type !== 'text' || !l.visible || l.locked) setEditingText(null);
+  }, [doc.id, doc.layers, editingText]);
   // Bumped on every brush move: the stroke is painted into the layer's buffer, and this redraws it live.
   const [paintFrame, setPaintFrame] = useState(0);
   const paintRaf = useRef<number | null>(null);
@@ -284,6 +291,15 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     const next = new Map(d.bases.map((b) => [b.layer.id, transformLayer(b.layer, b.ids, m, b.buffers, persist)] as const));
     setDoc(sessionId, doc.id, (dd) => ({ ...dd, updatedAt: Date.now(), layers: dd.layers.map((l) => { const n = next.get(l.id); return n ? (n.type === 'raster' ? { ...n, rev: n.rev + 1 } : n) : l; }) }));
   };
+
+  // Release liveStroke and cancel any pending animation frames if Stage unmounts mid-gesture (prevents freezing IDB persistence).
+  useEffect(() => () => {
+    endLiveStroke();
+    if (paintRaf.current != null) cancelAnimationFrame(paintRaf.current);
+    if (liveRaf.current != null) cancelAnimationFrame(liveRaf.current);
+    if (xformRaf.current != null) cancelAnimationFrame(xformRaf.current);
+    if (rasterMoveFrame.current != null) cancelAnimationFrame(rasterMoveFrame.current);
+  }, []);
 
   return {
     sessionId, doc, board, selectedCurve, setSelectedCurve, insideRef, wrapRef, canvasRef, size, view, setView,

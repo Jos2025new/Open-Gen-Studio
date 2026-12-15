@@ -1,5 +1,5 @@
 import { allFinite, finiteDoc } from './exportFinite';
-import { hasMultiplePages, pagesBounds, pagesOf } from './pages';
+import { activePageOf, hasMultiplePages, pagesBounds, pagesOf } from './pages';
 import { pagesNamedViewSvg } from './pagesSvg';
 import { shapesSvgTree, shownLayer } from './objectGroupTree';
 import { MARK_LENGTH_MM, MARK_OFFSET_MM, PX_PER_MM, pageLayout, type PdfPage, type PrintOptions, type SvgOptions } from './exportSettings';
@@ -168,6 +168,7 @@ export interface SvgViewport {
   width: number;
   height: number;
   box: { x: number; y: number; w: number; h: number };
+  background?: string | null;
 }
 
 const TEXT_ATTRS = new Set(['version', 'id', 'class', 'href', 'xlink:href', 'inkscape:label', 'font-family', 'aria-label', 'xml:space', 'encoding']);
@@ -213,16 +214,18 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
   const title = build.metadata !== false;
   const multiPage = hasMultiplePages(doc) && !viewport;
   const multiBounds = multiPage ? pagesBounds(doc) : null;
+  const ap = activePageOf(doc);
   const { width, height, box } = viewport ?? (multiBounds
     ? { width: multiBounds.w, height: multiBounds.h, box: multiBounds }
-    : { width: doc.width, height: doc.height, box: { x: 0, y: 0, w: doc.width, h: doc.height } });
+    : { width: ap.width, height: ap.height, box: { x: ap.x, y: ap.y, w: ap.width, h: ap.height } });
   const body: string[] = [], defs: string[] = [], skipped = new Set<string>(), unread: string[] = [];
   if (multiPage) {
     for (const pg of pagesOf(doc)) {
-      if (pg.background) body.push(`<rect x="${pg.x}" y="${pg.y}" width="${pg.width}" height="${pg.height}" fill="${xmlEscape(pg.background)}"/>`);
+      if (pg.background) body.push(`<rect x="${n(pg.x)}" y="${n(pg.y)}" width="${n(pg.width)}" height="${n(pg.height)}" fill="${xmlEscape(pg.background)}"/>`);
     }
-  } else if (doc.background) {
-    body.push(`<rect width="${doc.width}" height="${doc.height}" fill="${xmlEscape(doc.background)}"/>`);
+  } else {
+    const bg = viewport && 'background' in viewport && viewport.background !== undefined ? viewport.background : ap.background;
+    if (bg) body.push(`<rect x="${n(box.x)}" y="${n(box.y)}" width="${n(box.w)}" height="${n(box.h)}" fill="${xmlEscape(bg)}"/>`);
   }
   // FX (ADR 0011): the same plan as the canvas. 'below' wraps everything before it, 'layer' wraps its target's content.
   const filtered = (content: string, fx: FxLayer, asLayer: boolean): string => {
@@ -345,8 +348,8 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="${width}" height="${height}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">`,
     ...(title ? [`<title>${xmlEscape(doc.name)}</title>`] : []),
     ...(multiPage ? [pagesNamedViewSvg(doc, xmlEscape)] : []),
-    // One page: content outside it is cut, as in the editor. Multi-page saves no page clip (nothing would use it).
-    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}${multiPage ? '' : `<clipPath id="page"><rect width="${doc.width}" height="${doc.height}"/></clipPath>`}${defs.join('')}</defs>`,
+    // One page (or explicit viewport): clip to the exported box, never hardcoded to (0, 0, doc.width, doc.height). Multi-page saves no page clip.
+    `<defs>${build.fontFaces ? `<style>${build.fontFaces}</style>` : ''}${multiPage ? '' : `<clipPath id="page"><rect x="${n(box.x)}" y="${n(box.y)}" width="${n(box.w)}" height="${n(box.h)}"/></clipPath>`}${defs.join('')}</defs>`,
     // A multi-page document saves everything, off-page objects included, as Inkscape does; one page alone is clipped.
     multiPage ? `<g>${body.join('')}</g>` : `<g clip-path="url(#page)">${body.join('')}</g>`,
     '</svg>',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { buildObjectsExportDoc, exportAllPages, exportSinglePage } from '../../engine/design/pagesExport';
@@ -25,33 +25,43 @@ export function PagesExportSection({ doc }: { doc: DesignDoc }) {
   const [format, setFormat] = useState<PageFormat>('png');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const activeRun = useRef<string | null>(null);
+  useEffect(() => {
+    activeRun.current = doc.id;
+    return () => { activeRun.current = null; };
+  }, [doc.id]);
 
   const hasPicks = Boolean(picks?.length);
   const selectedPageId = pages.some((p) => p.id === pageId) ? pageId : active.id;
 
   async function runExport() {
     if (busy) return;
+    const runDocId = doc.id;
     setBusy(true);
     setNote(null);
     try {
       if (scope === 'all') {
         const files = await exportAllPages(doc, { withBackground: withBg, format });
+        if (activeRun.current !== runDocId) return;
         const packed = await exportDownloadFile(`${doc.name}-pages`, files);
+        if (activeRun.current !== runDocId) return;
         setNote(`Downloaded ${deliverDesignExport(packed)} (${files.length} pages).`);
       } else if (scope === 'objects') {
         if (!picks?.length) { setNote('Pick objects on the canvas first.'); return; }
         const built = buildObjectsExportDoc(doc, picks, withBg ? active.background : null);
         if (!built) { setNote('No visible objects selected.'); return; }
         const file = await exportSinglePage(built.doc, undefined, { withBackground: withBg, format });
+        if (activeRun.current !== runDocId) return;
         setNote(`Downloaded ${deliverDesignExport(file)}.`);
       } else {
         const file = await exportSinglePage(doc, selectedPageId, { withBackground: withBg, format });
+        if (activeRun.current !== runDocId) return;
         setNote(`Downloaded ${deliverDesignExport(file)}.`);
       }
     } catch (err) {
-      setNote((err as Error).message || 'Export failed.');
+      if (activeRun.current === runDocId) setNote((err as Error).message || 'Export failed.');
     } finally {
-      setBusy(false);
+      if (activeRun.current === runDocId) setBusy(false);
     }
   }
 

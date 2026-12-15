@@ -43,6 +43,7 @@ export class SnapSession {
       for (const v of doc.guides?.y ?? []) this.ys.push({ v, ...always, source: 'guide' });
       for (const lg of (doc.layoutGrids ?? []).filter((g) => g.visible !== false)) {
         for (const pg of pages) {
+          if (pg.x + pg.width < view.x0 || pg.x > view.x1 || pg.y + pg.height < view.y0 || pg.y > view.y1) continue;
           for (const band of layoutGridBands(lg, pg)) {
             if (lg.kind === 'columns') { this.xs.push({ v: band.x, ...always, source: 'guide' }, { v: band.x + band.w, ...always, source: 'guide' }); }
             else { this.ys.push({ v: band.y, ...always, source: 'guide' }, { v: band.y + band.h, ...always, source: 'guide' }); }
@@ -69,10 +70,12 @@ export class SnapSession {
         if (b.x + b.w < view.x0 || b.x > view.x1 || b.y + b.h < view.y0 || b.y > view.y1) continue;
         seen.push({ b, d: Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) });
       }
-      // Nearest to the view centre first, so the cap keeps what the user is most likely to aim at.
+      // Nearest to the view centre first; layer lines have their own cap so multi-page layoutGrids never starve layer snapping.
       seen.sort((a, c) => a.d - c.d);
+      let layerLines = 0;
       for (const { b } of seen) {
-        if (this.xs.length + this.ys.length + 6 > 2 * MAX_LINES) break; // a layer adds six lines
+        if (layerLines + 6 > 2 * MAX_LINES) break; // a layer adds six lines
+        layerLines += 6;
         this.boxes.push(b);
         for (const v of [b.x, b.x + b.w / 2, b.x + b.w]) this.xs.push({ v, lo: b.y, hi: b.y + b.h, source: 'layer', box: b });
         for (const v of [b.y, b.y + b.h / 2, b.y + b.h]) this.ys.push({ v, lo: b.x, hi: b.x + b.w, source: 'layer', box: b });

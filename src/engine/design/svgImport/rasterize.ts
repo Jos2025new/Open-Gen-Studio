@@ -9,7 +9,7 @@ import type { Box, RasterItem } from './structure';
  */
 
 export interface Rasterized { box: Box; canvas: HTMLCanvasElement; engine: 'resvg' | 'browser' }
-export type Rasterizer = (item: RasterItem, page: { width: number; height: number }) => Promise<Rasterized | null>;
+export type Rasterizer = (item: RasterItem, page: RasterPageBounds) => Promise<Rasterized | null>;
 
 const MAX_PIXELS = 16_000_000;
 type ResvgModule = typeof import('@resvg/resvg-wasm');
@@ -31,15 +31,24 @@ export function loadResvg(): Promise<ResvgModule | null> {
   return resvg;
 }
 
-const clip = (b: Box, page: { width: number; height: number }): Box | null => {
-  const x = Math.max(0, Math.floor(b.x)), y = Math.max(0, Math.floor(b.y));
-  const w = Math.min(page.width, Math.ceil(b.x + b.w)) - x, h = Math.min(page.height, Math.ceil(b.y + b.h)) - y;
+export interface RasterPageBounds {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+}
+
+const clip = (b: Box, page: RasterPageBounds): Box | null => {
+  const px = page.x ?? 0, py = page.y ?? 0;
+  const x = Math.max(px, Math.floor(b.x)), y = Math.max(py, Math.floor(b.y));
+  const w = Math.min(px + page.width, Math.ceil(b.x + b.w)) - x, h = Math.min(py + page.height, Math.ceil(b.y + b.h)) - y;
   return w > 0 && h > 0 ? { x, y, w, h } : null;
 };
 const scaleFor = (b: Box) => Math.min(1, Math.sqrt(MAX_PIXELS / (b.w * b.h)));
 
-export async function rasterizeWithResvg(item: RasterItem, page: { width: number; height: number }, mod: ResvgModule): Promise<Rasterized | null> {
-  const probe = new mod.Resvg(item.svgFor({ x: 0, y: 0, w: page.width, h: page.height }, 1));
+export async function rasterizeWithResvg(item: RasterItem, page: RasterPageBounds, mod: ResvgModule): Promise<Rasterized | null> {
+  const px = page.x ?? 0, py = page.y ?? 0;
+  const probe = new mod.Resvg(item.svgFor({ x: px, y: py, w: page.width, h: page.height }, 1));
   const bb = probe.getBBox();
   probe.free();
   const box = clip(bb ? { x: bb.x - 1, y: bb.y - 1, w: bb.width + 2, h: bb.height + 2 } : item.hint, page);
@@ -57,7 +66,7 @@ export async function rasterizeWithResvg(item: RasterItem, page: { width: number
   return { box, canvas, engine: 'resvg' };
 }
 
-async function withBrowser(item: RasterItem, page: { width: number; height: number }): Promise<Rasterized | null> {
+async function withBrowser(item: RasterItem, page: RasterPageBounds): Promise<Rasterized | null> {
   // Text has no geometry to measure: look in its estimated box, grown, then trim to what was drawn.
   const grow = item.text ? Math.max(12, item.hint.h, item.hint.w * 0.5) : 2;
   const box = clip({ x: item.hint.x - grow, y: item.hint.y - grow, w: item.hint.w + 2 * grow, h: item.hint.h + 2 * grow }, page);

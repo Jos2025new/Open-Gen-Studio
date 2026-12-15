@@ -181,7 +181,8 @@ function uniqueNames<T extends { name: string }>(files: T[]): T[] {
 
 function rasterLayout(doc: DesignDoc, settings: ExportSettings, target: ExportTarget, signal?: AbortSignal) {
   const geometry = exportGeometry(doc, settings, target);
-  const background = settings.background === undefined ? geometry.doc.background : settings.background;
+  const pageBg = activePageOf(geometry.doc).background;
+  const background = settings.background === undefined ? pageBg : settings.background;
   const renderDoc = background === geometry.doc.background ? geometry.doc : { ...geometry.doc, background };
   const selection = settings.area === 'selection' ? target.selection : undefined;
   const options: RasterExport = {
