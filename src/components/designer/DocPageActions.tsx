@@ -10,7 +10,7 @@ import {
   renamePageAction, resizePageAction, setPageBackgroundAction,
 } from '../../engine/design/pageOps';
 import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
-import { applyTemplateToPage, templatesOf } from '../../engine/libraryTemplate';
+import { applyTemplateToPage, inspectTemplatePages, templatesOf, type ApplyTemplateOptions } from '../../engine/libraryTemplate';
 import type { View } from '../../engine/design/viewCoordinates';
 import { setUi, toast, useStore } from '../../store/store';
 import { AspectGlyph } from '../composer/MediaControls';
@@ -35,7 +35,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const [hStr, setHStr] = useState('1080');
   const [unit, setUnit] = useState<PageUnit>('px');
   const [busy, setBusy] = useState(false);
-  const [pendingTpl, setPendingTpl] = useState<{ id: string; name: string; count: number } | null>(null);
+  const [pendingTpl, setPendingTpl] = useState<{ id: string; name: string; count: number; tplPages: number } | null>(null);
 
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
@@ -72,11 +72,11 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
     if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) resizeActive(w, h);
   };
 
-  const applyTemplate = async (subjectId: string) => {
+  const applyTemplate = async (subjectId: string, opts?: ApplyTemplateOptions) => {
     if (busy) return;
     setBusy(true);
     try {
-      await applyTemplateToPage(sessionId, doc.id, active.id, subjectId);
+      await applyTemplateToPage(sessionId, doc.id, active.id, subjectId, opts);
       close();
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -85,15 +85,16 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
     }
   };
 
-  const requestTemplate = (subjectId: string, tplName: string) => {
+  const requestTemplate = async (subjectId: string, tplName: string) => {
     if (busy) return;
     const count = countPageObjects(doc, active.id);
-    if (count > 0) {
-      setPendingTpl({ id: subjectId, name: tplName, count });
+    const tplPages = await inspectTemplatePages(subjectId);
+    if (count > 0 || tplPages > 1) {
+      setPendingTpl({ id: subjectId, name: tplName, count, tplPages });
       setSub('tpl-confirm');
       return;
     }
-    void applyTemplate(subjectId);
+    void applyTemplate(subjectId, { addExtraPages: false });
   };
 
   const templates = pop.open && sub === 'size' ? templatesOf(useStore.getState().library) : [];
@@ -171,19 +172,34 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
                 label={t.name}
                 right={<TemplateMenuThumb item={t} guides={false} />}
                 disabled={busy}
-                onClick={() => requestTemplate(t.id, t.name)}
+                onClick={() => void requestTemplate(t.id, t.name)}
               />
             ))}
           </>}
         </>}
         {sub === 'tpl-confirm' && pendingTpl && <>
           <PopoverHeader title="Apply template" onBack={() => { setPendingTpl(null); setSub('size'); }} />
-          <MenuConfirm
-            text={`Replace ${pendingTpl.count} ${pendingTpl.count === 1 ? 'object' : 'objects'} on ${active.name} with “${pendingTpl.name}”? You can undo with Ctrl+Z.`}
-            action="Replace"
-            onCancel={() => { setPendingTpl(null); setSub('size'); }}
-            onConfirm={() => { const id = pendingTpl.id; setPendingTpl(null); void applyTemplate(id); }}
-          />
+          {pendingTpl.tplPages > 1 ? (
+            <div className="confirm">
+              <p>
+                {pendingTpl.count > 0
+                  ? `Replace ${pendingTpl.count} ${pendingTpl.count === 1 ? 'object' : 'objects'} on ${active.name} with “${pendingTpl.name}”? This template has ${pendingTpl.tplPages} pages (you can undo with Ctrl+Z).`
+                  : `“${pendingTpl.name}” has ${pendingTpl.tplPages} pages. Apply only page 1 to ${active.name}, or add the extra pages as new pages?`}
+              </p>
+              <div className="spend-actions">
+                <Button variant="ghost" onClick={() => { setPendingTpl(null); setSub('size'); }}>Cancel</Button>
+                <Button variant="ghost" onClick={() => { const id = pendingTpl.id; setPendingTpl(null); void applyTemplate(id, { addExtraPages: false }); }}>Page 1 only</Button>
+                <Button variant="primary" onClick={() => { const id = pendingTpl.id; setPendingTpl(null); void applyTemplate(id, { addExtraPages: true }); }}>Add as new pages</Button>
+              </div>
+            </div>
+          ) : (
+            <MenuConfirm
+              text={`Replace ${pendingTpl.count} ${pendingTpl.count === 1 ? 'object' : 'objects'} on ${active.name} with “${pendingTpl.name}”? You can undo with Ctrl+Z.`}
+              action="Replace"
+              onCancel={() => { setPendingTpl(null); setSub('size'); }}
+              onConfirm={() => { const id = pendingTpl.id; setPendingTpl(null); void applyTemplate(id, { addExtraPages: false }); }}
+            />
+          )}
         </>}
       </Popover>
     </div>

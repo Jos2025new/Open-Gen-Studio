@@ -109,7 +109,7 @@ describe('Hydrogen Adversarial QA — UI5 React UI, Tools, Canvas & Sidebar CSS'
       mount(createElement(DocPageActions, { sessionId: sid, doc: getDoc(sid, doc1.id)!, view: { x: 0, y: 0, zoom: 1 }, size: { w: 800, h: 600 } }));
       act(() => { findBtn(/Page actions/i).click(); });
       act(() => { findBtn(/Size, preset & template/i).click(); });
-      act(() => { findBtn(/Hero Card/i).click(); });
+      await act(async () => { findBtn(/Hero Card/i).click(); await Promise.resolve(); });
       expect(document.body.textContent).toMatch(/Replace 1 object on Page 1 with “Hero Card”/i);
 
       act(() => { findBtn(/^Cancel$/i).click(); });
@@ -124,7 +124,7 @@ describe('Hydrogen Adversarial QA — UI5 React UI, Tools, Canvas & Sidebar CSS'
       mutateDoc(sid, doc2.id, (d) => ({ ...d, layers: [l2], activeLayerId: l2.id }));
 
       mount(createElement(DocPageActions, { sessionId: sid, doc: getDoc(sid, doc2.id)!, view: { x: 0, y: 0, zoom: 1 }, size: { w: 800, h: 600 } }));
-      act(() => { findBtn(/Hero Card/i).click(); });
+      await act(async () => { findBtn(/Hero Card/i).click(); await Promise.resolve(); });
       expect(document.body.textContent).toMatch(/Replace 2 objects on Page 1 with “Hero Card”/i);
 
       // Empty page -> applies immediately with NO confirmation dialog
@@ -134,13 +134,39 @@ describe('Hydrogen Adversarial QA — UI5 React UI, Tools, Canvas & Sidebar CSS'
       act(() => { findBtn(/^Cancel$/i).click(); }); // back to size panel
       await act(async () => {
         findBtn(/Hero Card/i).click();
-        await Promise.resolve();
-        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 20));
       });
       expect(document.body.textContent).not.toMatch(/Replace \d+ object/i);
       const applied = getDoc(sid, emptyDoc.id)!;
       expect(applied.width).toBe(500);
       expect(applied.layers.some((l) => l.type === 'vector' && l.shapes.some((s) => s.fill === '#2266ff'))).toBe(true);
+    });
+
+    it('multi-page template asks confirmation even on empty page with "Page 1 only" and "Add as new pages"', async () => {
+      const tplDoc = createDoc('Brochure', 500, 500, '#ffffff');
+      tplDoc.pages = [{ id: 'tpl-p2', name: 'Page 2', x: 520, y: 0, width: 500, height: 500, background: '#ffffff' }];
+      useStore.setState({
+        library: [{ id: 'tpl-multi', name: 'Brochure 2P', kind: 'moodboard', template: true, versionId: 'v-multi', description: '', createdAt: Date.now(), updatedAt: Date.now() } as never],
+      });
+      vi.spyOn(libraryVersions, 'readKitVersion').mockResolvedValue({ doc: tplDoc } as never);
+      vi.spyOn(libraryVersions, 'copyDocPixels').mockResolvedValue({ map: new Map() } as never);
+
+      const doc = createDoc('Blank', 400, 400, '#ffffff');
+      addDoc(sid, doc);
+      mount(createElement(DocPageActions, { sessionId: sid, doc: getDoc(sid, doc.id)!, view: { x: 0, y: 0, zoom: 1 }, size: { w: 800, h: 600 } }));
+
+      act(() => { findBtn(/Page actions/i).click(); });
+      act(() => { findBtn(/Size, preset & template/i).click(); });
+      await act(async () => { findBtn(/Brochure 2P/i).click(); await Promise.resolve(); });
+
+      expect(document.body.textContent).toMatch(/has 2 pages/i);
+      expect(findBtn(/Page 1 only/i)).toBeTruthy();
+      expect(findBtn(/Add as new pages/i)).toBeTruthy();
+
+      // Choosing "Page 1 only" keeps 1 page (never silently adds page 2)
+      await act(async () => { findBtn(/Page 1 only/i).click(); await new Promise((r) => setTimeout(r, 20)); });
+      expect(getDoc(sid, doc.id)!.pages ?? []).toHaveLength(0);
+      expect(getDoc(sid, doc.id)!.width).toBe(500);
     });
   });
 
@@ -407,7 +433,9 @@ describe('Hydrogen Adversarial QA — UI5 React UI, Tools, Canvas & Sidebar CSS'
       const tabletCss = readFileSync('src/styles/tablet-layout.css', 'utf8');
 
       expect(navCss).toMatch(/\.sidebar\.is-wide\s*\{[^}]*width:\s*13rem;/);
+      expect(navCss).toMatch(/\.sidebar\.is-wide\s+\.side-collapse\s*\{[^}]*position:\s*static;/);
       expect(navCss).toMatch(/:root\s+\.sidebar\.is-peek\.is-wide\s*\{[^}]*width:\s*13\.375rem;/);
+      expect(tabletCss).toMatch(/\.sidebar\.is-tablet-overlay\s*\{[^}]*z-index:\s*80;/);
       expect(tabletCss).toMatch(/\.sidebar\.is-tablet-overlay::before\s*\{[^}]*background:\s*var\(--surface\);/);
     });
   });

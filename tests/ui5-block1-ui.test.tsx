@@ -126,7 +126,7 @@ describe('UI5 Block 1 — UI confirmations (DocumentMenu Delete + DocPageActions
 
     act(() => { findBtn(/Page actions/i).click(); });
     act(() => { findBtn(/Size, preset & template/i).click(); });
-    act(() => { findBtn(/Hero Card/i).click(); });
+    await act(async () => { findBtn(/Hero Card/i).click(); await Promise.resolve(); });
 
     // Confirmation mentions 2 objects and does not replace yet
     expect(document.body.textContent).toMatch(/Replace 2 objects/i);
@@ -138,7 +138,7 @@ describe('UI5 Block 1 — UI confirmations (DocumentMenu Delete + DocPageActions
     expect(getDoc(sid, doc.id)!.layers.flatMap((l) => (l.type === 'vector' ? l.shapes : []))).toHaveLength(2);
 
     // Click again and confirm Replace -> replaces with template
-    act(() => { findBtn(/Hero Card/i).click(); });
+    await act(async () => { findBtn(/Hero Card/i).click(); await Promise.resolve(); });
     await act(async () => {
       findBtn(/^Replace$/i).click();
       await new Promise((r) => setTimeout(r, 30));

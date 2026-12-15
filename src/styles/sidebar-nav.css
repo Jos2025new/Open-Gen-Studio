@@ -56,6 +56,7 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 .sidebar.is-wide { width: 13rem; align-items: stretch; padding: 0 0.625rem 0.75rem; }
 .sidebar.is-wide .brand { justify-content: flex-start; padding: 0 0.25rem; }
 .sidebar.is-wide .brand-name { display: block; font-size: var(--fs-s); font-weight: 600; white-space: nowrap; }
+.sidebar.is-wide .side-collapse { position: static; margin: 0 0 0 auto; width: 1.625rem; height: 1.625rem; opacity: 1; }
 .sidebar.is-wide .side-btn {
   height: 2.125rem;
   flex-direction: row;

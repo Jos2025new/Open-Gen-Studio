@@ -27,7 +27,7 @@ function beginPaint(erase: boolean, { state, current, act, p, e }: PointerPress)
   const eraseTarget = erase ? resolvePaintTarget(current, true, p) : null;
   if (erase && !eraseTarget) {
     const hitPg = pageAtPoint(current, p.x, p.y);
-    if (hitPg && act?.type === 'raster' && !blocked) {
+    if (hitPg && (!act || act.type !== 'raster' || !blocked)) {
       toast(`No raster layer to erase on ${hitPg.name}.`, 'info');
     } else {
       toast(blocked ?? 'Select a raster layer to erase.', 'error');

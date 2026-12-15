@@ -74,6 +74,16 @@ function partitionTemplateLayers(layers: readonly Layer[], srcPages: readonly Pa
   return byPage;
 }
 
+/** Number of pages saved inside a Library template (1 when single-page or unreadable). */
+export async function inspectTemplatePages(subjectId: string): Promise<number> {
+  try {
+    const { snap } = await loadTemplateSnap(subjectId);
+    return pagesOf(snap.doc!).length;
+  } catch {
+    return 1;
+  }
+}
+
 export interface ApplyTemplateOptions {
   /** Replace existing objects on the target page instead of stacking (default: true). */
   replace?: boolean;
