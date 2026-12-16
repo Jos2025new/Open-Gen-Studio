@@ -380,4 +380,25 @@ describe('Hostile multi-page fixture & Opus KISS P0/P1 invariants', () => {
     expect(created.height).toBe(500);
     expect(created.background).toBe('#123456');
   });
+
+  it('15. exportPlan on active Page 2 respects explicit transparent (null) and custom background overrides', async () => {
+    const doc = hostileMultiPageDoc();
+    const deps = { rasterHref: async () => null, layout: layoutText, ascent: textAscent };
+
+    const transparentFiles = await exportPlan(doc, {
+      preset: 'custom', format: 'svg', area: 'canvas', size: 1, quality: 0.92,
+      background: null, suffix: '', prefix: '',
+    } as never, {}, deps);
+    const transparentSvg = await transparentFiles[0].bytes.text();
+    expect(transparentSvg).not.toContain('#f5f0e6');
+    expect(transparentSvg).toContain('#ee3344');
+
+    const customFiles = await exportPlan(doc, {
+      preset: 'custom', format: 'svg', area: 'canvas', size: 1, quality: 0.92,
+      background: '#112233', suffix: '', prefix: '',
+    } as never, {}, deps);
+    const customSvg = await customFiles[0].bytes.text();
+    expect(customSvg).toContain('#112233');
+    expect(customSvg).not.toContain('#f5f0e6');
+  });
 });

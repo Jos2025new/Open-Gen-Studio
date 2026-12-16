@@ -69,10 +69,10 @@ Trabajo de Designer sin proveedores de pago ni `data/`. Del almacén solo toca `
 
 ## Pendiente
 
-- Las guías se ven débiles en miniaturas pequeñas (D60).
-- «1080×1080» se recorta con puntos suspensivos al pasar el ratón por una tarjeta estrecha (D61).
-- Guardar una plantilla de guías hace parpadear la lista de documentos (D62).
-- La miniatura de un diseño carga los píxeles de sus capas al entrar en pantalla (D63).
+- Las guías se ven débiles en miniaturas pequeñas (D71).
+- «1080×1080» se recorta con puntos suspensivos al pasar el ratón por una tarjeta estrecha (D72).
+- Guardar una plantilla de guías hace parpadear la lista de documentos (D73).
+- La miniatura de un diseño carga los píxeles de sus capas al entrar en pantalla (D74).
 - Copiar la imagen del documento al portapapeles no tiene comando (exige un gesto del usuario).
 - Las booleanas siguen limitadas a una capa (D40); Trim, Merge y Crop siguen sin hacer (D39).
 - Fusión a `main`: pendiente de la decisión del usuario; la rama queda lista con `npm test` en verde.
