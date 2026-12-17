@@ -10,6 +10,33 @@
 }
 
 @media (max-width: 767px) {
+  /* 0. Lock mobile viewport height so MobileHubBar is never clipped at the bottom. */
+  html,
+  body,
+  #root,
+  .app {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .main {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .home {
+    height: 100%;
+    overflow-y: auto;
+  }
+
   /* 1. TopBar, folded sidebar trigger & SessionSwitcher alignment (beats topbar-groups.css & pointer:coarse --control-h). */
   :root .app .topbar,
   :root.sidebar-folded .app .topbar {
@@ -181,13 +208,16 @@
     z-index: 40;
   }
 
-  .mobile-hub-btn,
-  .mobile-hub-btn:hover,
-  .mobile-hub-btn:active,
-  .mobile-hub-btn:focus,
-  .mobile-hub-btn.is-active {
+  :root .mobile-hub-bar .mobile-hub-btn,
+  :root .mobile-hub-bar .mobile-hub-btn:hover,
+  :root .mobile-hub-bar .mobile-hub-btn:active,
+  :root .mobile-hub-bar .mobile-hub-btn:focus,
+  :root .mobile-hub-bar .mobile-hub-btn:focus-visible,
+  :root .mobile-hub-bar .mobile-hub-btn.is-active {
     background: transparent;
+    border: 0;
     box-shadow: none;
+    outline: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -358,7 +388,7 @@
   .space-mobile-sheet-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: 90;
     background: var(--overlay);
     display: flex;
     align-items: flex-end;
@@ -366,9 +396,12 @@
   }
 
   .space-mobile-sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 95;
     width: 100%;
-    height: 78dvh;
-    max-height: 78dvh;
+    height: 80dvh;
+    max-height: 80dvh;
     border-radius: var(--r-l) var(--r-l) 0 0;
     background: var(--surface);
     border-top: 1px solid var(--border);
@@ -418,6 +451,8 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--bg-canvas);
     display: flex;
     flex-direction: column;
   }
@@ -426,6 +461,32 @@
   .space-mobile-sheet-body > .gallery {
     flex: 1;
     min-height: 0;
+  }
+
+  .space-mobile-sheet-body .space-board-title {
+    display: none;
+  }
+
+  /* 9. Mobile GalleryPanel (Home -> Library & Space sheet): hide desktop sort strip/table headers and keep controls in one row. */
+  .gallery .pc-sort-strip,
+  .gallery .pc-list-head {
+    display: none;
+  }
+
+  .gallery .gallery-controls .pc-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: var(--sp-1);
+  }
+
+  .gallery .gallery-controls .pc-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gallery .gallery-controls .pc-grp {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
   }
 
   /* 5. Mobile drawer width: 78% of viewport (75-80%), overriding desktop 13rem/13.375rem specificity. */

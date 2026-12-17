@@ -4,7 +4,7 @@ import { usePref } from '../ui/hooks';
 import { IconButton } from '../ui/primitives';
 import { setUi, useStore } from '../../store/store';
 import { useViewportTier } from '../../lib/breakpoints';
-import { PanelEmbed } from '../shell/panelEmbed';
+import { PanelCompact } from '../shell/panelEmbed';
 import { TopbarActions } from '../shell/TopBar';
 import { GalleryPanel } from '../gallery/GalleryPanel';
 import { CREATE, TOOLS_MAIN, openCreate, openLibrary } from '../shell/navModel';
@@ -64,7 +64,7 @@ export function SpaceFrame({ label, panel, board }: { label: string; panel: Reac
                 <IconButton icon={X} label="Close" size="sm" onClick={() => setSheet(null)} />
               </div>
               <div className="space-mobile-sheet-body">
-                {sheet === 'generations' ? board : <PanelEmbed.Provider value><GalleryPanel /></PanelEmbed.Provider>}
+                {sheet === 'generations' ? board : <PanelCompact.Provider value><GalleryPanel /></PanelCompact.Provider>}
               </div>
             </div>
           </div>
@@ -106,7 +106,7 @@ export function SpaceHead({ title }: { title: string }) {
               type="button"
               className={`space-gen-pill ${sheet === 'generations' ? 'is-active' : ''}`}
               data-space-gen-pill
-              onClick={() => setSheet(sheet === 'generations' ? null : 'generations')}
+              onClick={(e) => { e.currentTarget.blur(); setSheet(sheet === 'generations' ? null : 'generations'); }}
             >
               <span>Generations</span>
               {running > 0 ? <span className="space-gen-badge num" aria-label={`${running} running`}>{running}</span> : null}
@@ -116,7 +116,7 @@ export function SpaceHead({ title }: { title: string }) {
               label="Library"
               size="sm"
               active={sheet === 'library'}
-              onClick={() => setSheet(sheet === 'library' ? null : 'library')}
+              onClick={(e) => { e.currentTarget.blur(); setSheet(sheet === 'library' ? null : 'library'); }}
             />
           </div>
         </TopbarActions>
