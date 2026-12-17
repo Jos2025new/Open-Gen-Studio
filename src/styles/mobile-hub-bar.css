@@ -489,8 +489,19 @@
     gap: 0.125rem;
   }
 
-  .gallery .gallery-controls .pc-left,
-  .gallery .gallery-controls .pc-right {
+  .gallery .gallery-controls .pc-left {
+    order: 1;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .gallery .gallery-controls .pc-bar > .pc-right {
+    display: contents;
+  }
+
+  .gallery .gallery-controls .pc-flags {
+    order: 2;
+    margin-left: auto;
     flex-wrap: nowrap;
     flex-shrink: 0;
   }
@@ -576,23 +587,12 @@
   }
 
   :root .app .home .home-tabs {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 0.125rem 0;
-  }
-
-  :root .app .home .home-tabs::-webkit-scrollbar {
     display: none;
   }
 
-  :root .app .home .home-tab {
-    height: 2.125rem;
-    min-height: 2.125rem;
-    white-space: nowrap;
-    flex-shrink: 0;
+  :root .app .home .home-inner {
+    padding-top: 0.25rem;
+    gap: 0.75rem;
   }
 
   /* 7. Mobile Studio root: full-area SessionsPanel list + clean Studio TopBar title. */
