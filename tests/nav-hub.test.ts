@@ -15,6 +15,8 @@ import { SpaceFrame, SpaceHead } from '../src/components/space/SpaceFrame';
 import { StudioMobileTabs } from '../src/components/studio/StudioMobileTabs';
 import { StudioBoard } from '../src/components/studio/StudioBoard';
 import { SessionSwitcherBody } from '../src/components/shell/SessionSwitcher';
+import { GalleryPanel } from '../src/components/gallery/GalleryPanel';
+import { SessionsPanel } from '../src/components/shell/SessionsPanel';
 import { setStudioBoard } from '../src/lib/studioBoard';
 import { setUi, useStore } from '../src/store/store';
 import type { Generation } from '../src/engine/types';
@@ -194,5 +196,50 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     act(() => { document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click(); });
     expect([...host.querySelectorAll<HTMLButtonElement>('.switch-manage-btn')].map((b) => b.textContent)).toEqual(['Archive', 'Delete', 'Done']);
     vi.unstubAllGlobals();
+  });
+
+  it('GalleryPanel renders iOS-style BrowserHeader, floating Gallery/Collections dock, and Collections drill-down', () => {
+    act(() => root.render(createElement(GalleryPanel)));
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Library');
+    expect(host.querySelector('.browser-float-dock')).not.toBeNull();
+    expect(host.querySelector('.browser-select-pill')?.textContent).toBe('Select');
+
+    // Toggle Search bar from BrowserHeader
+    act(() => { host.querySelector<HTMLButtonElement>('.browser-head [aria-label="Search"]')?.click(); });
+    expect(host.querySelector('.browser-search input[aria-label="Search library"]')).not.toBeNull();
+
+    // Switch to Collections via floating dock
+    const colsBtn = [...host.querySelectorAll<HTMLButtonElement>('.browser-float-dock button')].find((b) => b.textContent === 'Collections');
+    expect(colsBtn).toBeTruthy();
+    act(() => { colsBtn!.click(); });
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Collections');
+    expect(host.querySelector('.lib-collections')).not.toBeNull();
+
+    // Drill into Media Types -> Images and return via Back button
+    const imgRow = [...host.querySelectorAll<HTMLButtonElement>('.lib-col-row')].find((b) => b.textContent?.includes('Images'));
+    expect(imgRow).toBeTruthy();
+    act(() => { imgRow!.click(); });
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Images');
+    const backBtn = host.querySelector<HTMLButtonElement>('.browser-back-btn[aria-label="Collections"]');
+    expect(backBtn).not.toBeNull();
+    act(() => { backBtn!.click(); });
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Collections');
+  });
+
+  it('SessionsPanel renders unified BrowserHeader, Search bar, and Select/Done toggle', () => {
+    act(() => root.render(createElement(SessionsPanel)));
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.browser-head [aria-label="New session"]')).not.toBeNull();
+    expect(host.querySelector('.browser-head [aria-label="Filter and sort"]')).not.toBeNull();
+
+    const selectBtn = host.querySelector<HTMLButtonElement>('.browser-select-pill');
+    expect(selectBtn?.textContent).toBe('Select');
+    act(() => { selectBtn!.click(); });
+    expect(host.querySelector('.browser-select-pill')?.textContent).toBe('Done');
+    act(() => { host.querySelector<HTMLButtonElement>('.browser-select-pill')!.click(); });
+    expect(host.querySelector('.browser-select-pill')?.textContent).toBe('Select');
+
+    act(() => { host.querySelector<HTMLButtonElement>('.browser-head [aria-label="Search"]')?.click(); });
+    expect(host.querySelector('.browser-search input[aria-label="Search sessions (mobile)"]')).not.toBeNull();
   });
 });

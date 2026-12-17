@@ -11,7 +11,8 @@ import { visibleSessions } from '../../store/spaceSession';
 import { setSessionsArchived } from '../../store/sessionArchive';
 import { setUserHidden } from '../../store/userHidden';
 import { usePref } from '../ui/hooks';
-import { GridSizeSlider, GroupCheck, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, SourceSelect, asItemView, type RailItem } from '../ui/PanelControls';
+import { GridSizeSlider, GroupCheck, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, SourceSelect, ToggleRow, asItemView, type RailItem } from '../ui/PanelControls';
+import { BrowserHeader, BrowserSearchBar, BrowserSelectBar } from '../ui/BrowserChrome';
 import { ListHeader, widthVars, type ColumnWidths } from '../gallery/ListColumns';
 import { CANVAS, QUICK_MODES, RunningNote, SESSION_HEADS, SessionRow, sessionCanvases, sessionStats, sessionMode, type QuickMode, type SessionSortKey } from './SessionRow';
 import './SessionsLayout.css';
@@ -55,7 +56,10 @@ export function SessionsPanel() {
   const [cols, setCols] = useState(3);
   const [canvas, setCanvas] = useState<CanvasFilter>('all');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const selecting = selected.size > 0;
+  const [selectingMode, setSelectingMode] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const selecting = selectingMode || selected.size > 0;
+  const headerNewPop = usePopover();
   const bulkDel = usePopover();
   const newPop = usePopover();
   const { expanded, embedded } = usePanelExpanded();
@@ -109,7 +113,7 @@ export function SessionsPanel() {
     else next.add(id);
     return next;
   });
-  const stopSelecting = () => setSelected(new Set());
+  const stopSelecting = () => { setSelectingMode(false); setSelected(new Set()); };
   const picked = list.filter((x) => selected.has(x.id));
   const allHidden = picked.length > 0 && picked.every((x) => x.userHidden);
   const allPinned = picked.length > 0 && picked.every((x) => x.pinned);
@@ -130,10 +134,91 @@ export function SessionsPanel() {
   </>;
   const empties = list.filter(isEmpty);
 
+  const anyFilter = canvas !== 'all' || quickMode !== 'all' || pinnedOnly || showHidden || shelf === 'archived';
+  const clearAllFilters = () => { setCanvas('all'); setQuickMode('all'); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); setSelected(new Set()); };
+
   return (
     <div role="region" aria-label="Sessions" className={`sessions layout-${layout}`}>
+      <BrowserHeader
+        title={shelf === 'archived' ? 'Archived' : 'Sessions'}
+        subtitle={`${list.length} session${list.length === 1 ? '' : 's'}`}
+        actions={
+          <>
+            <button ref={headerNewPop.ref} type="button" className="browser-icon-pill" aria-label="New session" aria-expanded={headerNewPop.open} onClick={headerNewPop.toggle}>
+              <Plus size={16} />
+            </button>
+            <Popover open={headerNewPop.open} anchor={headerNewPop.ref} onClose={headerNewPop.close} width={220} label="New session">
+              <div className="new-session-menu">
+                {(['chat', 'node', 'designer'] as const).map((w) => {
+                  const Icon = CANVAS[w].icon;
+                  return (
+                    <button key={w} type="button" onClick={() => { headerNewPop.close(); newSession(); setUi({ panel: null, workspace: w, home: false, space: undefined }); }}>
+                      <Icon size={14} /> {CANVAS[w].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </Popover>
+          </>
+        }
+        filterActive={anyFilter}
+        filterContent={(close) => (
+          <>
+            <div className="sv-row">
+              <span className="sv-label">Source</span>
+              <div className="pc-flags">
+                {SOURCES.map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" className={`canvas-tab${canvas === id ? ' is-on' : ''}`} aria-pressed={canvas === id} onClick={() => { setCanvas(id); setSelected(new Set()); }}>
+                    <Icon size={13} /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="sv-row">
+              <span className="sv-label">Mode</span>
+              <div className="pc-flags">
+                <button type="button" className={`canvas-tab${quickMode === 'all' ? ' is-on' : ''}`} aria-pressed={quickMode === 'all'} onClick={() => { setQuickMode('all'); setSelected(new Set()); }}>All</button>
+                {QUICK_MODES.map(({ id, label, icon: Icon }) => (
+                  <IconButton key={id} icon={Icon} label={label} size="sm" active={quickMode === id} aria-pressed={quickMode === id} onClick={() => { setQuickMode(quickMode === id ? 'all' : id); setSelected(new Set()); }} />
+                ))}
+              </div>
+            </div>
+            <div className="sv-row"><span className="sv-label">Layout</span><LayoutSegmented value={layout} onChange={setLayout} tiles /></div>
+            <div className="sv-row"><span className="sv-label">Sort</span><SortSegmented sort={sort} onChange={setSort} /></div>
+            <div className="sv-row">
+              <span className="sv-label">Date means</span>
+              <Segmented value={basis} size="sm" onChange={setBasis} options={[{ value: 'updated', label: 'Last activity' }, { value: 'created', label: 'Created' }]} />
+            </div>
+            {layout === 'card' ? <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div> : null}
+            <ToggleRow label="Pinned only" checked={pinnedOnly} onChange={setPinnedOnly} />
+            <ToggleRow label="Show hidden" count={hiddenCount} checked={showHidden} onChange={(v) => { setShowHidden(v); clear(); }} />
+            <ToggleRow label="Archived" count={archivedCount} checked={shelf === 'archived'} onChange={(v) => { setShelf(v ? 'archived' : 'recent'); clear(); }} />
+            {empties.length ? (
+              <button type="button" className="sv-action" onClick={() => { setSelected(new Set(empties.map((x) => x.id))); close(); }}>
+                Select the {empties.length} empty session{empties.length === 1 ? '' : 's'}
+              </button>
+            ) : null}
+            <Button size="sm" variant="ghost" disabled={!anyFilter} onClick={clearAllFilters}>Clear filters</Button>
+          </>
+        )}
+        selecting={selecting}
+        onToggleSelect={() => { if (selecting) stopSelecting(); else setSelectingMode(true); }}
+        searchOpen={searchOpen}
+        onToggleSearch={() => setSearchOpen((v) => !v)}
+        expanded={expanded}
+        onExpand={embedded ? undefined : () => setUi({ panelExpanded: !expanded })}
+        onClose={embedded ? undefined : () => setUi({ panel: null })}
+      />
+      <BrowserSearchBar
+        open={searchOpen}
+        value={q}
+        onChange={setQ}
+        placeholder="Search sessions"
+        inputLabel="Search sessions (mobile)"
+        onClose={() => setSearchOpen(false)}
+      />
       <div className="sessions-controls">
-        <div className="sessions-filter-bar pc-bar">
+        <div className="sessions-filter-bar pc-bar browser-desktop-controls">
         <div className="pc-grp pc-left">
           <Button ref={newPop.ref} size="sm" variant="secondary" icon={Plus} onClick={newPop.toggle}>
             New
@@ -222,21 +307,27 @@ export function SessionsPanel() {
         ))}
         {!list.length ? <div className="empty-block">No sessions match.</div> : null}
       </div>
-      {selecting ? (
-        <div className="session-bar">
-          <span className="num">{selected.size} selected</span>
-          <button type="button" className="sb-link" onClick={() => setSelected(new Set(list.map((x) => x.id)))}>Select all</button>
-          <span className="spacer" />
-          <IconButton icon={allHidden ? Eye : EyeOff} label={allHidden ? 'Unhide' : 'Hide'} size="sm" onClick={() => { setUserHidden('session', picked.map((x) => x.id), !allHidden); stopSelecting(); }} />
-          <IconButton icon={allPinned ? PinOff : Pin} label={allPinned ? 'Unpin' : 'Pin'} size="sm" onClick={() => picked.forEach((x) => { if (x.pinned === allPinned) togglePinSession(x.id); })} />
-          <IconButton icon={shelf === 'archived' ? ArchiveRestore : Archive} label={shelf === 'archived' ? 'Restore selected' : 'Archive selected'} size="sm" onClick={() => { setSessionsArchived(picked.map((x) => x.id), shelf === 'recent'); stopSelecting(); }} />
-          <IconButton ref={bulkDel.ref} icon={Trash} label="Delete" size="sm" tone="danger" onClick={bulkDel.toggle} />
-          <IconButton icon={X} label="Cancel selection" size="sm" onClick={stopSelecting} />
-          <Popover open={bulkDel.open} anchor={bulkDel.ref} onClose={bulkDel.close} width={300} label="Delete sessions">
-            <DeleteSessionsConfirm ids={picked.map((x) => x.id)} onCancel={bulkDel.close} onDone={() => { bulkDel.close(); stopSelecting(); }} />
-          </Popover>
-        </div>
-      ) : null}
+      <BrowserSelectBar
+        className="session-bar"
+        selectedCount={selected.size}
+        left={
+          <>
+            <button type="button" className="sb-link" onClick={() => setSelected(new Set(list.map((x) => x.id)))}>Select all</button>
+            <Button size="sm" variant="ghost" onClick={stopSelecting}>Done</Button>
+          </>
+        }
+        right={
+          <>
+            <IconButton icon={allHidden ? Eye : EyeOff} label={allHidden ? 'Unhide' : 'Hide'} size="sm" onClick={() => { setUserHidden('session', picked.map((x) => x.id), !allHidden); stopSelecting(); }} />
+            <IconButton icon={allPinned ? PinOff : Pin} label={allPinned ? 'Unpin' : 'Pin'} size="sm" onClick={() => picked.forEach((x) => { if (x.pinned === allPinned) togglePinSession(x.id); })} />
+            <IconButton icon={shelf === 'archived' ? ArchiveRestore : Archive} label={shelf === 'archived' ? 'Restore selected' : 'Archive selected'} size="sm" onClick={() => { setSessionsArchived(picked.map((x) => x.id), shelf === 'recent'); stopSelecting(); }} />
+            <IconButton ref={bulkDel.ref} icon={Trash} label="Delete" size="sm" tone="danger" onClick={bulkDel.toggle} />
+            <Popover open={bulkDel.open} anchor={bulkDel.ref} onClose={bulkDel.close} width={300} label="Delete sessions">
+              <DeleteSessionsConfirm ids={picked.map((x) => x.id)} onCancel={bulkDel.close} onDone={() => { bulkDel.close(); stopSelecting(); }} />
+            </Popover>
+          </>
+        }
+      />
       </div>
       </div>
     </div>

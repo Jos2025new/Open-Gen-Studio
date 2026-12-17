@@ -1,58 +1,50 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Box, ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, LayoutTemplate, Maximize2, MessageSquare,
-  Minimize2, Palette, Pencil, PenTool, Plus, Shapes, Sparkles, Tag, Trash, Type, UserRound, Workflow, X, type LucideIcon,
+  ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, LayoutTemplate, Maximize2, MessageSquare,
+  Minimize2, Palette, Pencil, PenTool, Plus, Sparkles, Trash, Type, Workflow, X,
 } from '../ui/icons';
 import { isDesignDoc } from '../../engine/design/doc';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
 import { setUserHidden } from '../../store/userHidden';
-import { deleteSubject, SUBJECT_KINDS } from '../../engine/actions';
+import { SUBJECT_KINDS } from '../../engine/actions';
 import { isKit, KIT_KINDS, KIT_KIND_LIST, type KitKind, type KitVersionRef } from '../../engine/libraryTypes';
-import { kitColors } from '../../engine/activeKit';
-import { thumbChoice } from '../../engine/libraryThumb';
-import { Swatches, TemplateThumb } from './EntryThumb';
 import { selectVisualStyle } from '../../engine/activeStyle';
-import { isVisualStyle, styleColors } from '../../engine/styleSpec';
+import { isVisualStyle } from '../../engine/styleSpec';
 import { StyleDetailView, StyleForm } from '../composer/StyleEditor';
 import '../composer/StyleChip.css';
-import { kitUsedBy, subjectAssetIds } from '../../engine/libraryGraph';
-import { createItem, deleteItem, libraryToDesigner, libraryToStudio, readKitVersion, restoreItemVersion, saveItem } from '../../engine/libraryVersions';
+import { kitUsedBy } from '../../engine/libraryGraph';
+import { createItem, deleteItem, readKitVersion, restoreItemVersion, saveItem } from '../../engine/libraryVersions';
 import { insertComponent } from '../../engine/libraryHelpers';
-import { kitImageAssetIds, libraryToNodes } from '../../engine/flow/fromLibrary';
-import { focusNodes } from '../../engine/flow/selection';
 import { KIT_META, newKitName, useNewKit } from './newKit';
 import { KitTokens } from './KitTokens';
 import { KitPage } from './KitPage';
 import { hasSections } from '../../engine/librarySections';
-import { setStudioBoard } from '../../lib/studioBoard';
 import { formatDateTime } from '../../lib/format';
 import { Button, IconButton } from '../ui/primitives';
-import { AssetMedia } from '../ui/AssetMedia';
-import type { Asset, Subject, SubjectKind, Workspace } from '../../engine/types';
+import type { Subject, SubjectKind } from '../../engine/types';
 import { usePanelExpanded } from '../shell/panelEmbed';
 import { usePref } from '../ui/hooks';
-import { CardActions, Figures } from './GalleryTiles';
-import { SearchToggle, CardMenu, GridSizeSlider, LayoutSegmented, MenuConfirm, MenuItem, PanelPopover, SortSegmented, SourceSelect, ToggleRow, asItemView, useTapReveal, type ItemView, type RailItem, type SortState } from '../ui/PanelControls';
+import { SearchToggle, CardMenu, GridSizeSlider, LayoutSegmented, MenuConfirm, MenuItem, PanelPopover, SortSegmented, SourceSelect, ToggleRow, asItemView, type ItemView, type RailItem, type SortState } from '../ui/PanelControls';
 import { JustifiedGrid } from '../ui/JustifiedGrid';
 import { rowHeightFor } from '../../lib/justifiedRows';
 import { FontTile, UploadFonts, useFontUses } from './FontTile';
-import { GeneratedAssets } from './GeneratedAssets';
+import { GeneratedAssets, type GeneratedFilterSeed } from './GeneratedAssets';
+import { LibraryCollectionsView, LibraryFloatDock } from './LibraryCollections';
+import { BrowserHeader } from '../ui/BrowserChrome';
 import { LibraryTypeActions } from './LibraryTypeActions';
 import { DesignsAssets } from './DesignsAssets';
+import { LibraryTile, SUBJECT_ICONS, canOpenNodes, coverOf, entryRatio, goSpace, openKitIn, spaceOf, type OpenSpace, type OpenStyle } from './LibraryTile';
 import { visibleSessions } from '../../store/spaceSession';
 import './GalleryLayout.css';
 
 type LibraryKind = SubjectKind | KitKind | 'font';
 /** Templates and Palettes are views over Library entries flagged `template` / `palette` (libraryTemplate.ts, design/palettes.ts). */
 type Category = 'all' | 'designs' | 'templates' | 'palettes' | LibraryKind;
-type OpenSpace = 'studio' | 'designer' | 'nodes';
-const SUBJECT_ICONS: Record<SubjectKind, LucideIcon> = { character: UserRound, object: Shapes, product: Tag, location: Box, style: Palette };
 /** All shows everything; each category shows the saved library items of that kind. */
 const ORDER: SubjectKind[] = ['character', 'location', 'product', 'object', 'style'];
 const isKitKind = (k: string): k is KitKind => Object.prototype.hasOwnProperty.call(KIT_KINDS, k);
 const itemKind = (x: Subject): LibraryKind => (isKit(x) ? (x.kind as KitKind) : ((x.kind as SubjectKind | 'font' | undefined) ?? 'character'));
 const inCategory = (x: Subject, k: Category): boolean => (k === 'templates' ? Boolean(x.template) : k === 'palettes' ? Boolean(x.palette) : itemKind(x) === k);
-const spaceOf = (w: Workspace): OpenSpace => (w === 'chat' ? 'studio' : w === 'node' ? 'nodes' : 'designer');
 const SOURCES: RailItem<Category>[] = [
   { id: 'all', label: 'All', icon: Grid2X2 },
   { id: 'designs', label: 'Designs', icon: Frame },
@@ -62,33 +54,18 @@ const SOURCES: RailItem<Category>[] = [
   ...KIT_KIND_LIST.map((k) => ({ id: k, label: KIT_META[k].label, icon: KIT_META[k].icon })),
   { id: 'font', label: 'Fonts', icon: Type },
 ];
-function coverOf(item: Subject, assets: Record<string, Asset>): string | undefined {
-  if (!isKit(item)) return item.frontalAssetId ?? item.refAssetIds[0] ?? item.videoAssetId;
-  const last = item.versions?.at(-1);
-  const ver = last?.id === item.versionId ? last : item.versions?.find((v) => v.id === item.versionId) ?? last;
-  const gAssets = (item.graph?.nodes ?? []).map((n) => (n.data.kind === 'asset' ? n.data.assetId ?? undefined : undefined));
-  const hasImage = (id?: string): id is string => Boolean(id && assets[id]?.kind === 'image');
-  return [item.frontalAssetId, ...gAssets, ...(ver?.assetIds ?? [])].find(hasImage) ?? subjectAssetIds(item).find(hasImage);
-}
-const entryRatio = (item: Subject, assets: Record<string, Asset>): number => { const a = assets[coverOf(item, assets) ?? '']; return a && a.width > 0 && a.height > 0 ? a.width / a.height : 1; };
-const canOpenNodes = (item: Subject, assets: Record<string, Asset>) => Boolean(item.graph?.nodes.length || kitImageAssetIds(item, assets).length);
-function goSpace(space: OpenSpace) {
-  if (space === 'studio') setStudioBoard({ open: true, view: 'designer' });
-  setUi({ workspace: space === 'studio' ? 'chat' : space === 'nodes' ? 'node' : 'designer', home: false, space: undefined, omni: false, panel: null });
-}
-async function openKitIn(sessionId: string, id: string, space: OpenSpace) {
-  const added = space === 'nodes' ? libraryToNodes(sessionId, id).added : [];
-  if (space !== 'nodes') await (space === 'studio' ? libraryToStudio : libraryToDesigner)(sessionId, id);
-  goSpace(space);
-  focusNodes(sessionId, added.map((n) => n.id));
-}
 
 /** Assets: every generation and upload, and the library of saved characters, locations, products, objects, styles and kits. */
 export function GalleryPanel() {
   const { expanded, embedded } = usePanelExpanded();
   const [category, setCategory] = useState<Category>('all'), asked = useStore((st) => st.ui.libraryCategory as Category | undefined), askedKit = useStore((st) => st.ui.libraryKitId);
+  const [tab, setTab] = useState<'gallery' | 'collections'>('gallery');
+  const [fromCollections, setFromCollections] = useState(false);
+  const [collectionTitle, setCollectionTitle] = useState('Library');
+  const [filterSeed, setFilterSeed] = useState<GeneratedFilterSeed | undefined>(undefined);
+  const [searchOpen, setSearchOpen] = useState(false);
   // Opened on a category from outside (Brand with no entries): taken once.
-  useEffect(() => { if (asked) { setCategory(asked); setUi({ libraryCategory: undefined }); } }, [asked]);
+  useEffect(() => { if (asked) { setCategory(asked); setTab('gallery'); setFromCollections(false); setUi({ libraryCategory: undefined }); } }, [asked]);
   useEffect(() => {
     setUi({ activeLibraryCategory: category });
     return () => setUi({ activeLibraryCategory: undefined });
@@ -149,20 +126,79 @@ export function GalleryPanel() {
         onBack={() => { setCategory(page.kind as KitKind); setOpenKit(null); }} onOpen={(s) => (hasSections(s) ? setOpenKit(s.id) : inSpace(s, spaceOf(workspace) === 'nodes' && !canOpenNodes(s, assets) ? 'designer' : spaceOf(workspace)))} onDesign={() => inSpace(page, 'designer')} />
     </div>;
   }
+  const countForCategory = (id: string) => (id === 'designs' ? designsCount : counts(id as Category));
+  const onExpand = embedded ? undefined : () => setUi({ panelExpanded: !expanded });
+  const onClose = embedded ? undefined : () => setUi({ panel: null });
+  const openGalleryTab = () => { setTab('gallery'); setFromCollections(false); setCategory('all'); setFilterSeed(undefined); };
+  const openCollectionsTab = () => { setTab('collections'); setFromCollections(false); setOpenKit(null); setOpenStyle(null); };
+  const desktopTabs = (
+    <div className="browser-seg browser-desktop-seg" role="tablist" aria-label="Library view">
+      <button type="button" role="tab" aria-selected={tab === 'gallery'} className={tab === 'gallery' ? 'is-on' : ''} onClick={openGalleryTab}>Gallery</button>
+      <button type="button" role="tab" aria-selected={tab === 'collections'} className={tab === 'collections' ? 'is-on' : ''} onClick={openCollectionsTab}>Collections</button>
+    </div>
+  );
+  const backToCollections = fromCollections ? () => { setTab('collections'); setFromCollections(false); setCategory('all'); setFilterSeed(undefined); } : undefined;
   return (
     <div className="gallery" role="region" aria-label="Library">
-      {category === 'all'
-        ? <GeneratedAssets showEntry={(x, v, cells) => ({ ratio: entryRatio(x, assets), node: x.kind === 'font' ? <FontTile item={x} uses={uses.get(x.name) ?? []} view={v} cells={cells} /> : <LibraryTile item={x} view={v} cells={cells} onOpenKit={setOpenKit} onOpenStyle={setOpenStyle} /> })} source={source} chrome={chrome} view={view} setView={setStored} cols={cols} setCols={setCols} />
-        : category === 'designs'
-          ? <DesignsAssets source={source} chrome={chrome} view={view} setView={setStored} cols={cols} setCols={setCols} />
-          : <LibraryAssets onOpenKit={setOpenKit} onOpenStyle={setOpenStyle} source={source} chrome={chrome} kind={category} uses={uses} view={view} setView={setStored} cols={cols} setCols={setCols} />}
+      {tab === 'collections' ? (
+        <LibraryCollectionsView
+          sources={SOURCES}
+          countForCategory={countForCategory}
+          leftExtra={desktopTabs}
+          expanded={expanded}
+          onExpand={onExpand}
+          onClose={onClose}
+          onSelectCategory={(id) => { setCategory(id as Category); setFromCollections(true); setTab('gallery'); setCollectionTitle(SOURCES.find((s) => s.id === id)?.label ?? 'Library'); }}
+          onSelectMediaKind={(kind) => { setCategory('all'); setFromCollections(true); setTab('gallery'); setCollectionTitle(kind === 'image' ? 'Images' : kind === 'video' ? 'Videos' : kind === 'audio' ? 'Audio' : kind === 'model3d' ? '3D' : 'Text'); setFilterSeed({ key: Date.now(), kind }); }}
+          onSelectUtility={(u) => { setCategory('all'); setFromCollections(true); setTab('gallery'); setCollectionTitle(u === 'favorites' ? 'Favorites' : u === 'hidden' ? 'Hidden' : 'Archived'); setFilterSeed({ key: Date.now(), favOnly: u === 'favorites', showHidden: u === 'hidden', showArchived: u === 'archived' }); }}
+        />
+      ) : category === 'all' ? (
+        <GeneratedAssets
+          showEntry={(x, v, cells) => ({ ratio: entryRatio(x, assets), node: x.kind === 'font' ? <FontTile item={x} uses={uses.get(x.name) ?? []} view={v} cells={cells} /> : <LibraryTile item={x} view={v} cells={cells} onOpenKit={setOpenKit} onOpenStyle={setOpenStyle} kitMenu={(it, close) => <KitMenuBody item={it} close={close} />} /> })}
+          source={source}
+          chrome={chrome}
+          view={view}
+          setView={setStored}
+          cols={cols}
+          setCols={setCols}
+          title={fromCollections ? collectionTitle : 'Library'}
+          onBack={backToCollections}
+          backLabel="Collections"
+          leftExtra={desktopTabs}
+          filterSeed={filterSeed}
+          searchOpen={searchOpen}
+          onToggleSearch={() => setSearchOpen((v) => !v)}
+          onExpand={onExpand}
+          onClose={onClose}
+        />
+      ) : (
+        <>
+          <BrowserHeader
+            title={SOURCES.find((s) => s.id === category)?.label ?? 'Library'}
+            onBack={backToCollections}
+            backLabel="Collections"
+            leftExtra={desktopTabs}
+            expanded={expanded}
+            onExpand={onExpand}
+            onClose={onClose}
+          />
+          {category === 'designs'
+            ? <DesignsAssets source={source} chrome={null} view={view} setView={setStored} cols={cols} setCols={setCols} />
+            : <LibraryAssets onOpenKit={setOpenKit} onOpenStyle={setOpenStyle} source={source} chrome={null} kind={category} uses={uses} view={view} setView={setStored} cols={cols} setCols={setCols} />}
+        </>
+      )}
+      <LibraryFloatDock
+        tab={tab}
+        searchOpen={searchOpen}
+        onGallery={openGalleryTab}
+        onCollections={openCollectionsTab}
+        onSearch={() => { if (tab === 'collections') { setTab('gallery'); setCategory('all'); } setSearchOpen((v) => !v); }}
+      />
     </div>
   );
 }
 
 const otherFonts = (library: readonly Subject[], uses: ReturnType<typeof useFontUses>): Subject[] => [...new Set([...uses.keys(), ...library.flatMap((s) => (s.fonts ?? []).map((f) => f.family))])].filter((f) => !library.some((s) => s.kind === 'font' && s.name === f)).map((f) => ({ id: `font:${f}`, name: f, kind: 'font', refAssetIds: [] }));
-
-type OpenStyle = (next: 'new' | { id: string; edit?: boolean } | null) => void;
 
 function LibraryAssets({ onOpenKit, onOpenStyle, source, chrome, kind, uses, view, setView, cols, setCols }: {
   onOpenKit: (id: string) => void; onOpenStyle: OpenStyle; source: ReactNode; chrome: ReactNode; kind: Exclude<Category, 'all' | 'designs'>; uses: ReturnType<typeof useFontUses>; view: ItemView; setView: (v: ItemView) => void; cols: number; setCols: (c: number) => void;
@@ -185,7 +221,7 @@ function LibraryAssets({ onOpenKit, onOpenStyle, source, chrome, kind, uses, vie
       : kind === 'palettes' ? 'Save a palette from the Designer Color panel.'
         : kind === 'style' ? 'No saved styles yet. Click New or ask the agent to remember a style from your images.'
     : kitKind || kind === 'font' ? 'No saved items yet.' : 'Save a result with Send to → Save to Library, or let the agent create references. Mention them as @Name in any prompt.';
-  const tile = (x: Subject) => (x.kind === 'font' ? <FontTile key={x.id} item={x} uses={uses.get(x.name) ?? []} view={view} /> : <LibraryTile key={x.id} item={x} view={view} onOpenKit={onOpenKit} onOpenStyle={onOpenStyle} />);
+  const tile = (x: Subject) => (x.kind === 'font' ? <FontTile key={x.id} item={x} uses={uses.get(x.name) ?? []} view={view} /> : <LibraryTile key={x.id} item={x} view={view} onOpenKit={onOpenKit} onOpenStyle={onOpenStyle} kitMenu={(it, close) => <KitMenuBody item={it} close={close} />} />);
   const gridItems = list.map((x) => ({ id: x.id, ratio: entryRatio(x, assets), node: tile(x) }));
   return (
     <>
@@ -294,64 +330,4 @@ function KitMenuBody({ item, close }: { item: Subject; close: () => void }) {
     <MenuItem icon={item.userHidden ? Eye : EyeOff} onClick={() => { setUserHidden('subject', [item.id], !item.userHidden); close(); }}>{item.userHidden ? 'Unhide' : 'Hide'}</MenuItem>
     <MenuItem icon={Trash} tone="danger" onClick={() => setSub('remove')}>{`Remove ${item.name}`}</MenuItem>
   </>;
-}
-
-function LibraryTile({ item, view, cells, onOpenKit, onOpenStyle }: { item: Subject; view: ItemView; /** Its columns in a list that has them. */ cells?: ReactNode; onOpenKit: (id: string) => void; onOpenStyle: OpenStyle }) {
-  const assets = useStore((s) => s.assets), sessionId = useStore((s) => s.activeSessionId), workspace = useStore((s) => s.ui.workspace);
-  const usingStyle = useStore((s) => s.composer.styleId === item.id);
-  const kit = isKit(item), isStyle = !kit && isVisualStyle(item), cover = coverOf(item, assets), title = kit || isStyle ? item.name : `@${item.name}`;
-  const open = () => {
-    if (hasSections(item)) onOpenKit(item.id);
-    else if (kit) {
-      const sp = spaceOf(workspace);
-      void openKitIn(sessionId, item.id, sp === 'nodes' && !canOpenNodes(item, assets) ? 'designer' : sp).catch((e) => toast((e as Error).message, 'error'));
-    } else if (isStyle) onOpenStyle({ id: item.id });
-    else if (cover) setUi({ lightbox: { assetIds: [cover, ...item.refAssetIds], index: 0 } });
-  };
-  const tap = useTapReveal(open), [confirming, setConfirming] = useState(false);
-  const kindLabel = kit ? KIT_META[item.kind as KitKind].singular : SUBJECT_KINDS.find((k) => k.value === (item.kind ?? 'character'))?.label;
-  const KindIcon = kit ? KIT_META[item.kind as KitKind].icon : SUBJECT_ICONS[(item.kind as SubjectKind | undefined) ?? 'character'];
-  const hiddenMark = item.userHidden ? <span className="pc-hidden-badge" title="Hidden"><EyeOff size={12} /></span> : null;
-  const subRemoveText = `Remove ${title} from the library? Its images stay in Generated.`;
-  const menu = <CardMenu label={`More actions for ${title}`} className="pc-hover">{(close) => kit ? <KitMenuBody item={item} close={close} />
-    : confirming ? <MenuConfirm text={subRemoveText} action="Remove" onCancel={() => setConfirming(false)} onConfirm={() => { deleteSubject(item.id); close(); }} />
-      : <>
-        {isStyle ? <>
-          <MenuItem icon={Sparkles} selected={usingStyle} onClick={() => { selectVisualStyle(usingStyle ? null : item.id); close(); }}>Use style</MenuItem>
-          <MenuItem icon={Pencil} onClick={() => { onOpenStyle({ id: item.id, edit: true }); close(); }}>Edit style</MenuItem>
-        </> : null}
-        <MenuItem icon={item.userHidden ? Eye : EyeOff} onClick={() => { setUserHidden('subject', [item.id], !item.userHidden); close(); }}>{item.userHidden ? 'Unhide' : 'Hide'}</MenuItem>
-        <MenuItem icon={Trash} tone="danger" onClick={() => setConfirming(true)}>{`Remove ${title} from the library`}</MenuItem>
-      </>}</CardMenu>;
-  const openButton = (className?: string) => (
-    <Button size="sm" variant="secondary" className={className} disabled={!kit && !isStyle && !cover} onClick={(e) => { e.stopPropagation(); open(); }}>Open</Button>
-  );
-  const choice = kit ? thumbChoice(item) : { kind: 'cover' as const }, own = choice.kind !== 'cover';
-  const glyphStyle = !cover && !own && (kit || isStyle || view === 'card') && view !== 'tile' ? { display: 'grid', placeItems: 'center', color: 'var(--text-3)' } : undefined;
-  // With no image to tell it by, its name shows without the pointer over it, and its colors.
-  const colors = !cover ? (kit ? kitColors(item).slice(0, 8) : isStyle ? styleColors(item).slice(0, 8) : []) : [];
-  const thumb = choice.kind === 'swatches' ? <Swatches colors={choice.colors} /> : own ? <TemplateThumb item={item} guides={choice.kind === 'guides'} /> : cover ? <AssetMedia assetId={cover} hoverPlay={view !== 'list'} /> : view === 'card' ? <span className="glyph-named">{colors.length ? <span className="glyph-colors">{colors.map((c) => <i key={c} style={{ background: c }} />)}</span> : <KindIcon size={24} />}<small>{title}</small></span> : kit || isStyle ? <KindIcon size={view === 'list' ? 16 : 24} /> : null;
-  if (view === 'list') {
-    return <div className={`g-tile lib-tile pc-row${item.userHidden ? ' is-hidden-item' : ''}`}>
-      <button type="button" className="g-open pc-thumb" style={glyphStyle} aria-label={`Open ${title}`} onClick={open}>{thumb}</button>
-      <span className="pc-text"><span className="pc-info-title">{title}</span><span className="pc-info-sub">{item.description || kindLabel}</span></span>
-      {hiddenMark}{cells}<span className="pc-tools">{openButton('pc-go')}{menu}</span>
-    </div>;
-  }
-  const figures = <Figures items={kit
-    ? [...(item.graph?.nodes.length ? [[String(item.graph.nodes.length), 'Items'] as [string, string]] : []), [String(item.versions?.length ?? 0), 'Versions']]
-    : [[String(item.refAssetIds.length), 'References'], [item.videoAssetId ? '1' : '0', 'Videos'], [kindLabel ?? '', 'Kind']]} />;
-  const openCls = `g-open pc-open${!cover && !own && kit ? ' pc-glyph-cover' : ''}`;
-  return (
-    <div className={`g-tile lib-tile pc-card ${view === 'tile' ? 'pc-tile' : 'pc-fade'}${item.userHidden ? ' is-hidden-item' : ''}${tap.armed ? ' is-armed' : ''}`}>
-      <button type="button" className={openCls} style={glyphStyle} aria-label={`Open ${title}`} onPointerDown={tap.onPointerDown} onClick={tap.onClick}>{thumb}</button>
-      {hiddenMark}
-      <div className={`pc-info${view === 'card' ? ' pc-hover' : ''}`}>
-        <span className="pc-info-title">{title}</span>
-        {item.description ? <span className="pc-info-sub">{item.description}</span> : null}
-        {figures}
-        <CardActions main={openButton()}>{menu}</CardActions>
-      </div>
-    </div>
-  );
 }
