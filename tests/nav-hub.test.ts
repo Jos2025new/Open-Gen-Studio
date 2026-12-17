@@ -121,7 +121,7 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
   it('uses rem units, safe-area-inset-bottom, and calm-frame tokens in mobile-hub-bar.css', () => {
     const css = readFileSync('src/styles/mobile-hub-bar.css', 'utf8');
     expect(css).toContain('env(safe-area-inset-bottom');
-    expect(css).toContain('var(--bar-bg)');
+    expect(css).toContain('var(--bg-canvas)');
     expect(css).toContain('var(--active-bg)');
     expect(css).toContain('var(--active-text)');
     expect(css).not.toMatch(/\b(?!767px\b|1px\b)\d+px\b/);
