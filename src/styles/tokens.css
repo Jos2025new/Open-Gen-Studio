@@ -196,3 +196,19 @@
 
 /* Native dropdown options: some systems (Linux GTK) draw them light despite color-scheme; force the dark ones. */
 select option, select optgroup { background-color: var(--surface, #141417); color: var(--text, #f8f8fa); }
+
+/* Mobile profile tokens (source of truth for <= 767px). */
+@media (max-width: 767px) {
+  :root {
+    --m-pad-x: 1rem;
+    --m-topbar-h: 3.5rem;
+    --m-control-h: 2.25rem;
+    --m-row-h: 2.5rem;
+    --m-group-gap: 1rem;
+    --m-bar-h: 3.5rem;
+    --fs-xs: 0.75rem;
+    --fs-s: 0.8125rem;
+    --fs-m: 0.9375rem;
+    --fs-l: 1.0625rem;
+  }
+}
