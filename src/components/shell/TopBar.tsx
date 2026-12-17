@@ -66,9 +66,11 @@ function BackToWorkspace({ workspace, title }: { workspace: string; title: strin
 export function TopBar({
   slotRef,
   onBackToHub,
+  studioHubOpen = false,
 }: {
   slotRef: (el: HTMLDivElement | null) => void;
   onBackToHub?: () => void;
+  studioHubOpen?: boolean;
 }) {
   const sessionId = useStore((s) => s.activeSessionId);
   const title = useStore((s) => s.sessions[s.activeSessionId]?.title ?? '');
@@ -146,7 +148,7 @@ export function TopBar({
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
-        {!home && !space && !omni && workspace === 'chat' && onBackToHub && (
+        {!home && !space && !omni && workspace === 'chat' && !studioHubOpen && onBackToHub && (
           <button
             type="button"
             className="topbar-hub-back"
@@ -159,7 +161,8 @@ export function TopBar({
         )}
         {home && hasSession && <BackToWorkspace workspace={workspace} title={title} />}
         {home && !narrow && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
-        {!home && <>
+        {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
+        {!home && !(studioHubOpen && narrow) && <>
           {editing ? (
             <input
               ref={inputRef}

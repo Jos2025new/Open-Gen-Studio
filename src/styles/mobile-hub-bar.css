@@ -310,4 +310,22 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
+
+  /* 7. Mobile Studio root: full-area SessionsPanel list + clean Studio TopBar title. */
+  .topbar-studio-title {
+    font-size: var(--fs-m);
+    font-weight: 600;
+    color: var(--text);
+    padding: 0 var(--sp-2);
+  }
+
+  .studio-sessions-hub {
+    position: absolute;
+    inset: 0;
+    z-index: 22;
+    width: 100%;
+    max-width: 100%;
+    border-right: 0;
+    box-shadow: none;
+  }
 }

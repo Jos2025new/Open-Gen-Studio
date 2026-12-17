@@ -7,7 +7,13 @@ import { CREATE, SPACES, openCreate, openHome, openLibrary, openSpace } from './
  * Minimalist 4-pillar bottom navigation bar shown on mobile viewports (<= 767px):
  * Home | Studio | Create | Library (with live running generations badge).
  */
-export function MobileHubBar() {
+export function MobileHubBar({
+  studioHubOpen = false,
+  onOpenStudio,
+}: {
+  studioHubOpen?: boolean;
+  onOpenStudio?: () => void;
+} = {}) {
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => !!s.ui.home);
   const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
@@ -19,7 +25,7 @@ export function MobileHubBar() {
   const isLibrary = (home && homeTab === 'gallery') || panel === 'gallery';
   const isHome = home && !isLibrary;
   const isCreate = !home && (space === 'create' || space === 'tools');
-  const isStudio = !home && !space && !omni && !isLibrary && workspace === 'chat';
+  const isStudio = !home && !space && !omni && !isLibrary && (studioHubOpen || workspace === 'chat');
 
   const StudioIcon = SPACES[0].icon;
 
@@ -48,7 +54,7 @@ export function MobileHubBar() {
         className={`mobile-hub-btn ${isStudio ? 'is-active' : ''}`}
         data-mobile-hub-tab="studio"
         aria-current={isStudio ? 'page' : undefined}
-        onClick={() => openSpace(SPACES[0])}
+        onClick={() => (onOpenStudio ? onOpenStudio() : openSpace(SPACES[0]))}
       >
         <span className="mobile-hub-icon"><StudioIcon size={18} strokeWidth={1.7} /></span>
         <span className="mobile-hub-label">Studio</span>

@@ -14,6 +14,7 @@ import { TopBar } from '../src/components/shell/TopBar';
 import { SpaceHead } from '../src/components/space/SpaceFrame';
 import { StudioMobileTabs } from '../src/components/studio/StudioMobileTabs';
 import { StudioBoard } from '../src/components/studio/StudioBoard';
+import { SessionsPanel } from '../src/components/shell/SessionsPanel';
 import { setStudioBoard } from '../src/lib/studioBoard';
 import { setUi, useStore } from '../src/store/store';
 import type { Generation } from '../src/engine/types';
@@ -124,5 +125,24 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
     expect(css).toContain('var(--active-bg)');
     expect(css).toContain('var(--active-text)');
     expect(css).not.toMatch(/\b(?!767px\b|1px\b)\d+px\b/);
+  });
+
+  it('shows Studio title in TopBar when studioHubOpen on mobile and defaults SessionsPanel to list with onOpenSession', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    setUi({ home: false, workspace: 'chat', space: undefined, omni: false });
+    act(() => root.render(createElement(TopBar, { slotRef: () => {}, studioHubOpen: true, onBackToHub: undefined })));
+    expect(host.querySelector('.topbar-studio-title')?.textContent).toBe('Studio');
+    expect(host.querySelector('[data-topbar-hub-back]')).toBeNull();
+    expect(host.querySelector('.session-title-btn')).toBeNull();
+
+    const onOpenSession = vi.fn();
+    act(() => root.render(createElement(SessionsPanel, { defaultView: 'list', onOpenSession })));
+    expect(host.querySelector('.session-list.pc-cols')).not.toBeNull();
+    const row = host.querySelector<HTMLElement>('.session-main');
+    if (row) {
+      act(() => { row.click(); });
+      expect(onOpenSession).toHaveBeenCalledTimes(1);
+    }
+    vi.unstubAllGlobals();
   });
 });

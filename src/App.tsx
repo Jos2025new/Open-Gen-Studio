@@ -26,7 +26,9 @@ import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
-import { openHome, openLibrary } from './components/shell/navModel';
+import { PanelEmbed } from './components/shell/panelEmbed';
+import { SessionsPanel } from './components/shell/SessionsPanel';
+import { SPACES, openHome, openLibrary, openSpace } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -45,7 +47,8 @@ export function App() {
   const board = useStudioBoard();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [mobileStudioTab, setMobileStudioTab] = useState<StudioMobileTab>('chat');
-  const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library'>('home');
+  const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library' | 'studio'>('home');
+  const [studioHubOpen, setStudioHubOpen] = useState(false);
   const prevBoardOpen = useRef(board.open);
   useEffect(() => {
     if (!board.open) setMobileStudioTab('chat');
@@ -57,11 +60,14 @@ export function App() {
     if (home) setPrevHubRoute(homeTab === 'gallery' ? 'library' : 'home');
     else if (space === 'create') setPrevHubRoute('create');
     else if (space === 'tools') setPrevHubRoute('tools');
-  }, [home, homeTab, space]);
+    if (home || space || omni || workspace !== 'chat') setStudioHubOpen(false);
+  }, [home, homeTab, space, omni, workspace]);
 
   const inStudio = !home && !space && !omni && workspace === 'chat';
+  const inStudioSession = inStudio && !studioHubOpen;
   const handleBackToHub = () => {
-    if (prevHubRoute === 'library') openLibrary();
+    if (prevHubRoute === 'studio') setStudioHubOpen(true);
+    else if (prevHubRoute === 'library') openLibrary();
     else if (prevHubRoute === 'create') setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
     else if (prevHubRoute === 'tools') setUi({ workspace: 'chat', home: false, space: 'tools', panel: null });
     else openHome();
@@ -105,10 +111,10 @@ export function App() {
 
   return (
     <TopbarSlotContext.Provider value={slot}>
-      <div className={`app ${inStudio ? 'is-mobile-studio-drill' : ''}`}>
+      <div className={`app ${inStudioSession ? 'is-mobile-studio-drill' : ''}`}>
         <Sidebar />
         <main className="main">
-          <TopBar slotRef={setSlot} onBackToHub={inStudio ? handleBackToHub : undefined} />
+          <TopBar slotRef={setSlot} onBackToHub={inStudioSession ? handleBackToHub : undefined} studioHubOpen={studioHubOpen} />
           <SaveGuardBanner />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliApprovalCard />}
           <div className={`workspace ws-${omni ? 'node' : workspace} ${home ? 'is-home' : ''} ${space && !home ? 'is-space' : ''} ${omni ? 'is-omni' : ''} ${!omni && workspace === 'chat' && board.open ? `has-studio-board studio-mobile-${mobileStudioTab}` : ''}`} style={!omni && workspace === 'chat' ? ({ ['--studio-w' as string]: `${board.open ? board.width : 0}px` }) : undefined}>
@@ -117,12 +123,18 @@ export function App() {
               <Composer />
               {workspace === 'chat' ? <StudioBoard /> : null}
             </>}
-            {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : null}
+            {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
+              <PanelEmbed.Provider value>
+                <div className="side-panel is-expanded studio-sessions-hub">
+                  <SessionsPanel defaultView="list" onOpenSession={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }} />
+                </div>
+              </PanelEmbed.Provider>
+            ) : null}
           </div>
-          {inStudio ? (
+          {inStudioSession ? (
             <StudioMobileTabs tab={mobileStudioTab} running={running} onChange={handleMobileStudioTab} />
           ) : (
-            <MobileHubBar />
+            <MobileHubBar studioHubOpen={studioHubOpen} onOpenStudio={() => { openSpace(SPACES[0]); setStudioHubOpen(true); }} />
           )}
         </main>
         <SidePanel />
