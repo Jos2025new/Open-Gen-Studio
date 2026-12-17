@@ -30,9 +30,10 @@ async function sha256(value: unknown): Promise<string> {
 // and task/dm-ui4 (designer.page.arrange, designer.page.apply_template).
 // and task/dm-ui5 (designer.workspace.set_background, plus replace/addExtraPages on designer.page.apply_template).
 // and task/visual-styles-rescue (`library.style.{save,use,list}` and `Subject.styleSpec`).
+// and task/b4-export (multi-page options on `pdfx4.commands.ts`, D76).
 const BEFORE_HASHES = {
   tools: 'd2c6e16f4d66c149b973f65343e9cbed06773f4dd624e2ab6e156e12fd823a2d',
-  commands: '4bb279aa38f104c2579abdbcf176c5d0cbfdfda8bd124731c786e01856a4a2e1',
+  commands: '4ceb0dfad880fb2ef98967632c9c21dd99918999707904f3eff6c16902f8c7a4',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
