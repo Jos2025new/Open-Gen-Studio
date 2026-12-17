@@ -77,10 +77,12 @@ export function TopBar({
   const hasSession = useStore((s) => Boolean(s.sessions[s.activeSessionId]));
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => s.ui.home);
+  const homeTab = useStore((s) => s.ui.homeTab);
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
   const narrow = useViewportTier() === 'mobile';
   const inSpace = space === 'create' || space === 'tools';
+  const inMobileLibrary = narrow && Boolean(home) && homeTab === 'gallery';
   const hideSessionChrome = inSpace && !home;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
@@ -161,7 +163,7 @@ export function TopBar({
             <ArrowLeft size={16} />
           </button>
         )}
-        {home && hasSession && <BackToWorkspace workspace={workspace} title={title} />}
+        {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} title={title} />}
         {home && !narrow && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
         {!home && !(studioHubOpen && narrow) && !hideSessionChrome && <>
@@ -191,7 +193,7 @@ export function TopBar({
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        {!(narrow && hideSessionChrome) && (
+        {!(narrow && (hideSessionChrome || inMobileLibrary)) && (
           <TopBarRightMenu
           open={menuPop.open}
           subPanel={subPanel}

@@ -409,11 +409,12 @@
 
   .browser-float-dock {
     position: fixed;
+    top: auto;
     left: var(--m-pad-x, 1rem);
     right: var(--m-pad-x, 1rem);
-    bottom: calc(var(--m-bar-h, 3.75rem) + 0.75rem + env(safe-area-inset-bottom, 0rem));
-    z-index: 35;
-    display: flex;
+    bottom: calc(var(--m-bar-h, 3.5rem) + 0.75rem + env(safe-area-inset-bottom, 0rem));
+    z-index: 55;
+    display: flex !important;
     align-items: center;
     justify-content: center;
     gap: var(--sp-2);
@@ -421,10 +422,11 @@
   }
 
   .space-mobile-sheet .browser-float-dock {
-    position: sticky;
+    position: sticky !important;
     bottom: 0.75rem;
     left: auto;
     right: auto;
+    z-index: 5;
     margin: auto var(--m-pad-x, 1rem) 0.75rem;
   }
 
