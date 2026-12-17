@@ -37,7 +37,7 @@ export function DeleteSessionsConfirm({ ids, onCancel, onDone }: { ids: string[]
   );
 }
 
-export function SessionsPanel({ defaultView, onOpenSession }: { defaultView?: 'card' | 'list'; onOpenSession?: () => void }) {
+export function SessionsPanel() {
   const sessions = useStore((s) => s.sessions);
   const activeId = useStore((s) => s.activeSessionId);
   const assets = useStore((s) => s.assets);
@@ -50,7 +50,7 @@ export function SessionsPanel({ defaultView, onOpenSession }: { defaultView?: 'c
   const [showHidden, setShowHidden] = useState(false);
   const [shelf, setShelf] = useState<'recent' | 'archived'>('recent');
   const [quickMode, setQuickMode] = useState<QuickMode>('all');
-  const [storedView, setLayout] = usePref<string>(defaultView ? 'ogs.studioSessionsView' : 'ogs.sessionsView', defaultView ?? 'card');
+  const [storedView, setLayout] = usePref<string>('ogs.sessionsView', 'card');
   const layout = asItemView(storedView);
   const [cols, setCols] = useState(3);
   const [canvas, setCanvas] = useState<CanvasFilter>('all');
@@ -150,7 +150,6 @@ export function SessionsPanel({ defaultView, onOpenSession }: { defaultView?: 'c
                       newPop.close();
                       newSession();
                       setUi({ panel: null, workspace: w, home: false, space: undefined });
-                      onOpenSession?.();
                     }}
                   >
                     <Icon size={14} /> {CANVAS[w].label}
@@ -216,7 +215,7 @@ export function SessionsPanel({ defaultView, onOpenSession }: { defaultView?: 'c
             {/* Grid cards are vertical, so they take one column more than the slider says: the same area, narrower and taller. */}
             <div className={`session-list${layout === 'list' ? ' pc-cols' : ''}`} style={{ ['--cols' as string]: layout === 'card' ? cols + 1 : cols }}>
               {g.items.map((s) => (
-                <SessionRow key={s.id} session={s} active={s.id === activeId} stats={stats.get(s.id)} view={layout} basis={basis} selecting={selecting} selected={selected.has(s.id)} onToggle={() => toggle(s.id)} onOpen={onOpenSession} />
+                <SessionRow key={s.id} session={s} active={s.id === activeId} stats={stats.get(s.id)} view={layout} basis={basis} selecting={selecting} selected={selected.has(s.id)} onToggle={() => toggle(s.id)} />
               ))}
             </div>
           </section>

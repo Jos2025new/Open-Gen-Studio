@@ -108,7 +108,7 @@ export type SessionSortKey = 'name' | 'mode' | 'gens' | 'nodes' | 'designs' | 's
 
 
 /** A session as an image-first card (cover fills it; details on hover, focus or first tap) or as a compact row. */
-export function SessionRow({ session, active, stats, selecting, selected, view, basis, onToggle, onOpen }: { session: Session; active: boolean; stats?: Stats; selecting: boolean; selected: boolean; view: ItemView; basis: 'updated' | 'created'; onToggle?: () => void; onOpen?: () => void }) {
+export function SessionRow({ session, active, stats, selecting, selected, view, basis, onToggle }: { session: Session; active: boolean; stats?: Stats; selecting: boolean; selected: boolean; view: ItemView; basis: 'updated' | 'created'; onToggle?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(session.title);
   const [confirming, setConfirming] = useState(false);
@@ -126,7 +126,6 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
     if (session.archived) setSessionsArchived([session.id], false);
     selectSession(session.id);
     setUi({ panel: null, home: false, space: undefined });
-    onOpen?.();
   };
   const tap = useTapReveal(open);
   const rename = () => { if (selecting) return; setDraft(session.title); setEditing(true); };

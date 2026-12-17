@@ -14,7 +14,7 @@ import { TopBar } from '../src/components/shell/TopBar';
 import { SpaceHead } from '../src/components/space/SpaceFrame';
 import { StudioMobileTabs } from '../src/components/studio/StudioMobileTabs';
 import { StudioBoard } from '../src/components/studio/StudioBoard';
-import { SessionsPanel } from '../src/components/shell/SessionsPanel';
+import { SessionSwitcherBody } from '../src/components/shell/SessionSwitcher';
 import { setStudioBoard } from '../src/lib/studioBoard';
 import { setUi, useStore } from '../src/store/store';
 import type { Generation } from '../src/engine/types';
@@ -127,7 +127,7 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
     expect(css).not.toMatch(/\b(?!767px\b|1px\b)\d+px\b/);
   });
 
-  it('shows Studio title in TopBar when studioHubOpen on mobile and defaults SessionsPanel to list with onOpenSession', () => {
+  it('shows Studio title in TopBar when studioHubOpen on mobile and reuses SessionSwitcherBody with onAfterPick', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
     setUi({ home: false, workspace: 'chat', space: undefined, omni: false });
     act(() => root.render(createElement(TopBar, { slotRef: () => {}, studioHubOpen: true, onBackToHub: undefined })));
@@ -135,13 +135,19 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
     expect(host.querySelector('[data-topbar-hub-back]')).toBeNull();
     expect(host.querySelector('.session-title-btn')).toBeNull();
 
-    const onOpenSession = vi.fn();
-    act(() => root.render(createElement(SessionsPanel, { defaultView: 'list', onOpenSession })));
-    expect(host.querySelector('.session-list.pc-cols')).not.toBeNull();
-    const row = host.querySelector<HTMLElement>('.session-main');
+    const onAfterPick = vi.fn();
+    const activeId = useStore.getState().activeSessionId;
+    act(() => root.render(createElement(SessionSwitcherBody, { activeId, autoFocusSearch: false, className: 'studio-sessions-body', onAfterPick })));
+    expect(host.querySelector('.studio-sessions-body .switch-top')).not.toBeNull();
+    expect(host.querySelector('.studio-sessions-body .switch-search-wrap')).not.toBeNull();
+    expect(host.querySelector('.studio-sessions-body .ml-foot-main')?.textContent).toContain('All sessions');
+    const row = host.querySelector<HTMLButtonElement>('.switch-row');
     if (row) {
       act(() => { row.click(); });
-      expect(onOpenSession).toHaveBeenCalledTimes(1);
+      expect(onAfterPick).toHaveBeenCalledTimes(1);
+    } else {
+      act(() => { host.querySelector<HTMLButtonElement>('.switch-new-btn')!.click(); });
+      expect(onAfterPick).toHaveBeenCalledTimes(1);
     }
     vi.unstubAllGlobals();
   });

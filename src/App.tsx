@@ -26,8 +26,7 @@ import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
-import { PanelEmbed } from './components/shell/panelEmbed';
-import { SessionsPanel } from './components/shell/SessionsPanel';
+import { SessionSwitcherBody } from './components/shell/SessionSwitcher';
 import { SPACES, openHome, openLibrary, openSpace } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
@@ -38,6 +37,7 @@ import './store/writerHandoff';
 
 export function App() {
   const hydrated = useStore((s) => s.hydrated);
+  const activeSessionId = useStore((s) => s.activeSessionId);
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => !!s.ui.home);
   const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
@@ -124,11 +124,14 @@ export function App() {
               {workspace === 'chat' ? <StudioBoard /> : null}
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
-              <PanelEmbed.Provider value>
-                <div className="side-panel is-expanded studio-sessions-hub">
-                  <SessionsPanel defaultView="list" onOpenSession={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }} />
-                </div>
-              </PanelEmbed.Provider>
+              <div className="side-panel is-expanded studio-sessions-hub">
+                <SessionSwitcherBody
+                  activeId={activeSessionId}
+                  autoFocusSearch={false}
+                  className="studio-sessions-body"
+                  onAfterPick={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }}
+                />
+              </div>
             ) : null}
           </div>
           {inStudioSession ? (

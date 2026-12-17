@@ -327,5 +327,27 @@
     max-width: 100%;
     border-right: 0;
     box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+
+  .studio-sessions-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--sp-3);
+    max-width: 100%;
+  }
+
+  .studio-sessions-body .switch-list {
+    flex: 1;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .studio-sessions-body .switch-row {
+    min-height: 2.75rem;
   }
 }
