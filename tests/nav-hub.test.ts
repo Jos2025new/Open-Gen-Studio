@@ -167,6 +167,16 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
       act(() => { host.querySelector<HTMLButtonElement>('.switch-new-btn')!.click(); });
       expect(onAfterPick).toHaveBeenCalledTimes(1);
     }
+
+    act(() => root.render(createElement(SessionSwitcherBody, { activeId, autoFocusSearch: false, className: 'studio-sessions-body', manageMode: true })));
+    const manageBtn = host.querySelector<HTMLButtonElement>('.switch-manage-btn');
+    expect(manageBtn?.textContent).toBe('Manage');
+    expect(host.querySelector('.switch-new-btn')).toBeNull();
+    act(() => { manageBtn!.click(); });
+    const menuItems = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) => b.textContent);
+    expect(menuItems).toEqual(['Select sessions', 'View archived']);
+    act(() => { document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click(); });
+    expect([...host.querySelectorAll<HTMLButtonElement>('.switch-manage-btn')].map((b) => b.textContent)).toEqual(['Archive', 'Delete', 'Done']);
     vi.unstubAllGlobals();
   });
 });

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Check, CheckSquare, ChevronDown, Pin, Plus, Search, Trash } from '../ui/icons';
+import { Archive, ArchiveRestore, Check, CheckSquare, ChevronDown, Pin, Plus, Search, Trash } from '../ui/icons';
 import { newSession, selectSession, setUi, useStore } from '../../store/store';
+import { setSessionsArchived } from '../../store/sessionArchive';
 import { formatRelative } from '../../lib/format';
 import { Popover, usePopover } from '../ui/Popover';
 import { Button, IconButton } from '../ui/primitives';
@@ -14,19 +15,26 @@ export function SessionSwitcherBody({
   onAfterPick,
   autoFocusSearch = true,
   className = '',
+  manageMode = false,
 }: {
   activeId: string;
   onAfterPick?: () => void;
   autoFocusSearch?: boolean;
   className?: string;
+  manageMode?: boolean;
 }) {
   const sessions = useStore((s) => s.sessions);
   const del = usePopover();
+  const managePop = usePopover();
   const [q, setQ] = useState('');
   const [selecting, setSelecting] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const matches = useSessionMatcher(q);
-  const allVisible = useMemo(() => visibleSessions(sessions).filter((s) => !s.archived), [sessions]);
+  const allVisible = useMemo(
+    () => visibleSessions(sessions).filter((s) => Boolean(s.archived) === (manageMode ? showArchived : false)),
+    [sessions, manageMode, showArchived],
+  );
   const list = useMemo(
     () => allVisible.filter(matches).sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : b.updatedAt - a.updatedAt)),
     [allVisible, matches],
@@ -49,10 +57,45 @@ export function SessionSwitcherBody({
   return (
     <div className={className}>
       <div className="switch-top">
-        <span className="switch-heading">Sessions</span>
+        <span className="switch-heading">{manageMode && showArchived ? 'Archived' : 'Sessions'}</span>
         <div className="switch-top-actions">
-          <IconButton icon={CheckSquare} label={selecting ? 'Stop selecting' : 'Select several'} size="sm" active={selecting} aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} />
-          <Button size="sm" variant="ghost" icon={Plus} className="switch-new-btn" onClick={() => go(() => newSession())}>New</Button>
+          {manageMode ? (
+            selecting ? (
+              <div className="switch-manage-actions">
+                <button type="button" className="switch-manage-btn" disabled={!picked.length} onClick={() => { setSessionsArchived(picked, !showArchived); stopSelecting(); }}>
+                  {showArchived ? 'Restore' : 'Archive'}
+                </button>
+                <button ref={del.ref} type="button" className="switch-manage-btn is-danger" disabled={!picked.length} onClick={del.toggle}>
+                  Delete
+                </button>
+                <button type="button" className="switch-manage-btn is-done" onClick={stopSelecting}>
+                  Done
+                </button>
+              </div>
+            ) : (
+              <>
+                <button ref={managePop.ref} type="button" className="switch-manage-btn" aria-haspopup="menu" aria-expanded={managePop.open} onClick={managePop.toggle}>
+                  Manage
+                </button>
+                <Popover open={managePop.open} anchor={managePop.ref} onClose={managePop.close} width={200} align="end" placement="bottom-start" label="Manage sessions">
+                  <div className="pc-menu" role="menu">
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { managePop.close(); setSelecting(true); }}>
+                      <CheckSquare size={14} /><span>Select sessions</span>
+                    </button>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { managePop.close(); setShowArchived((v) => !v); stopSelecting(); }}>
+                      {showArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                      <span>{showArchived ? 'View recent' : 'View archived'}</span>
+                    </button>
+                  </div>
+                </Popover>
+              </>
+            )
+          ) : (
+            <>
+              <IconButton icon={CheckSquare} label={selecting ? 'Stop selecting' : 'Select several'} size="sm" active={selecting} aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} />
+              <Button size="sm" variant="ghost" icon={Plus} className="switch-new-btn" onClick={() => go(() => newSession())}>New</Button>
+            </>
+          )}
         </div>
       </div>
       <div className="switch-search-wrap">

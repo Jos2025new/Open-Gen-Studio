@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { newSession, setUi, useStore } from './store/store';
-import { MessageSquare, PenTool, Workflow } from './components/ui/icons';
+import { MessageSquare, Network, PenTool, Plus, Workflow } from './components/ui/icons';
+import { Popover, usePopover } from './components/ui/Popover';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { ensureSchema, loadCatalogs, loadLlmCatalog } from './engine/catalog';
 import { adoptRemoteAssets } from './engine/assetIO';
@@ -28,7 +29,7 @@ import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
 import { SessionSwitcherBody } from './components/shell/SessionSwitcher';
-import { SPACES, newCanvas, newDesign, openHome, openLibrary, openSpace } from './components/shell/navModel';
+import { SPACES, newCanvas, newDesign, openHome, openLibrary, openOmni, openSpace } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -50,6 +51,7 @@ export function App() {
   const [mobileStudioTab, setMobileStudioTab] = useState<StudioMobileTab>('chat');
   const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library' | 'studio'>('home');
   const [studioHubOpen, setStudioHubOpen] = useState(false);
+  const fabNewPop = usePopover();
   const prevBoardOpen = useRef(board.open);
   useEffect(() => {
     if (!board.open) setMobileStudioTab('chat');
@@ -154,8 +156,36 @@ export function App() {
                   activeId={activeSessionId}
                   autoFocusSearch={false}
                   className="studio-sessions-body"
+                  manageMode
                   onAfterPick={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }}
                 />
+                <button
+                  ref={fabNewPop.ref}
+                  type="button"
+                  className="studio-hub-fab"
+                  aria-haspopup="menu"
+                  aria-expanded={fabNewPop.open}
+                  onClick={fabNewPop.toggle}
+                >
+                  <Plus size={16} strokeWidth={2.2} />
+                  <span>New</span>
+                </button>
+                <Popover open={fabNewPop.open} anchor={fabNewPop.ref} onClose={fabNewPop.close} placement="top-start" align="end" width={200} label="New">
+                  <div className="pc-menu" role="menu">
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); newSession(); setPrevHubRoute('studio'); setStudioHubOpen(false); }}>
+                      <MessageSquare size={15} /><span>Chat</span>
+                    </button>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHubOpen(false); newCanvas(); }}>
+                      <Workflow size={15} /><span>Canvas</span>
+                    </button>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHubOpen(false); newDesign(); }}>
+                      <PenTool size={15} /><span>Designer</span>
+                    </button>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHubOpen(false); openOmni(); }}>
+                      <Network size={15} /><span>Omnicanvas</span>
+                    </button>
+                  </div>
+                </Popover>
               </div>
             ) : null}
           </div>
