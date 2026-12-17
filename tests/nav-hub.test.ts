@@ -39,18 +39,14 @@ afterEach(() => {
   useStore.setState({ ui: initialUi, generations: {} });
 });
 
-describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
-  it('renders Home, Studio, Create, Library in order and navigates cleanly', () => {
-    setUi({ home: true, homeTab: 'home', space: undefined, omni: false, panel: null });
+describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
+  it('renders Studio, Create, Library in order (without Home) and navigates cleanly', () => {
+    setUi({ home: false, workspace: 'chat', space: undefined, omni: false, panel: null });
     act(() => root.render(createElement(MobileHubBar)));
 
     const tabs = [...host.querySelectorAll<HTMLButtonElement>('[data-mobile-hub-tab]')].map((b) => b.dataset.mobileHubTab);
-    expect(tabs).toEqual(['home', 'studio', 'create', 'library']);
-    expect(host.querySelector('[data-mobile-hub-tab="home"]')?.classList.contains('is-active')).toBe(true);
-
-    act(() => host.querySelector<HTMLButtonElement>('[data-mobile-hub-tab="studio"]')!.click());
-    expect(useStore.getState().ui).toMatchObject({ home: false, workspace: 'chat', space: undefined });
-    expect(useStore.getState().composer.mode).toBe('agent');
+    expect(tabs).toEqual(['studio', 'create', 'library']);
+    expect(host.querySelector('[data-mobile-hub-tab="home"]')).toBeNull();
     expect(host.querySelector('[data-mobile-hub-tab="studio"]')?.classList.contains('is-active')).toBe(true);
 
     act(() => host.querySelector<HTMLButtonElement>('[data-mobile-hub-tab="create"]')!.click());

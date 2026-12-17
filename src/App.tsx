@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { setUi, useStore } from './store/store';
+import { newSession, setUi, useStore } from './store/store';
+import { MessageSquare, PenTool, Workflow } from './components/ui/icons';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { ensureSchema, loadCatalogs, loadLlmCatalog } from './engine/catalog';
 import { adoptRemoteAssets } from './engine/assetIO';
@@ -27,7 +28,7 @@ import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
 import { SessionSwitcherBody } from './components/shell/SessionSwitcher';
-import { SPACES, openHome, openLibrary, openSpace } from './components/shell/navModel';
+import { SPACES, newCanvas, newDesign, openHome, openLibrary, openSpace } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -125,6 +126,30 @@ export function App() {
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
               <div className="studio-sessions-hub">
+                <div className="studio-hub-tabs" role="tablist" aria-label="Studio sections">
+                  <button type="button" role="tab" aria-selected className="studio-hub-tab is-active">Recents</button>
+                  <button type="button" role="tab" aria-selected={false} className="studio-hub-tab" disabled>
+                    <span>Projects</span>
+                    <span className="studio-hub-soon">Soon</span>
+                  </button>
+                </div>
+                <div className="studio-hub-new" aria-label="New">
+                  <span className="studio-hub-new-label">New</span>
+                  <div className="studio-hub-new-grid">
+                    <button type="button" className="studio-hub-new-btn" onClick={() => { newSession(); setPrevHubRoute('studio'); setStudioHubOpen(false); }}>
+                      <MessageSquare size={18} strokeWidth={1.7} />
+                      <span>Chat</span>
+                    </button>
+                    <button type="button" className="studio-hub-new-btn" onClick={() => { setStudioHubOpen(false); newCanvas(); }}>
+                      <Workflow size={18} strokeWidth={1.7} />
+                      <span>Canvas</span>
+                    </button>
+                    <button type="button" className="studio-hub-new-btn" onClick={() => { setStudioHubOpen(false); newDesign(); }}>
+                      <PenTool size={18} strokeWidth={1.7} />
+                      <span>Designer</span>
+                    </button>
+                  </div>
+                </div>
                 <SessionSwitcherBody
                   activeId={activeSessionId}
                   autoFocusSearch={false}

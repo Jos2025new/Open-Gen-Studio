@@ -22,7 +22,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 576 | 485 |
 | [store.ts](../src/store/store.ts) | 395 | 515 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 193 | 1 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 194 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 145 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 112 | 127 |
 | [doc.ts](../src/engine/design/doc.ts) | 94 | 165 |

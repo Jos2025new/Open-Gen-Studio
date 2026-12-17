@@ -1,11 +1,10 @@
 import { Images, Sparkles } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
-import { HomeIcon } from './Sidebar';
-import { CREATE, SPACES, openCreate, openHome, openLibrary, openSpace } from './navModel';
+import { CREATE, SPACES, openCreate, openLibrary, openSpace } from './navModel';
 
 /**
- * Minimalist 4-pillar bottom navigation bar shown on mobile viewports (<= 767px):
- * Home | Studio | Create | Library (with live running generations badge).
+ * Minimalist 3-pillar bottom navigation bar shown on mobile viewports (<= 767px):
+ * Studio | Create | Library (with live running generations badge).
  */
 export function MobileHubBar({
   studioHubOpen = false,
@@ -23,7 +22,6 @@ export function MobileHubBar({
   const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
 
   const isLibrary = (home && homeTab === 'gallery') || panel === 'gallery';
-  const isHome = home && !isLibrary;
   const isCreate = !home && (space === 'create' || space === 'tools');
   const isStudio = !home && !space && !omni && !isLibrary && (studioHubOpen || workspace === 'chat');
 
@@ -39,16 +37,6 @@ export function MobileHubBar({
 
   return (
     <nav className="mobile-hub-bar" aria-label="Primary navigation" data-mobile-hub-bar>
-      <button
-        type="button"
-        className={`mobile-hub-btn ${isHome ? 'is-active' : ''}`}
-        data-mobile-hub-tab="home"
-        aria-current={isHome ? 'page' : undefined}
-        onClick={openHome}
-      >
-        <span className="mobile-hub-icon"><HomeIcon size={18} /></span>
-        <span className="mobile-hub-label">Home</span>
-      </button>
       <button
         type="button"
         className={`mobile-hub-btn ${isStudio ? 'is-active' : ''}`}
