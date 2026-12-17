@@ -85,7 +85,7 @@ export function BrowserHeader({
         {onToggleSearch ? (
           <button
             type="button"
-            className={`browser-icon-pill ${searchOpen ? 'is-active' : ''}`}
+            className={`browser-icon-pill browser-search-btn ${searchOpen ? 'is-active' : ''}`}
             aria-label="Search"
             aria-pressed={Boolean(searchOpen)}
             onClick={onToggleSearch}

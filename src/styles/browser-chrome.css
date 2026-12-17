@@ -192,7 +192,7 @@
 .browser-seg {
   display: inline-flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: 0.1875rem;
   padding: 0.1875rem;
   border-radius: var(--r-full);
   border: 1px solid var(--bar-line);
@@ -201,6 +201,7 @@
   backdrop-filter: blur(0.75rem);
 }
 
+.browser-seg button,
 .browser-seg-btn {
   height: 2rem;
   padding: 0 0.875rem;
@@ -209,8 +210,12 @@
   font-size: var(--fs-s);
   font-weight: 500;
   white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
+.browser-seg button.is-on,
+.browser-seg button.is-active,
+.browser-seg button[aria-selected="true"],
 .browser-seg-btn.is-active {
   background: var(--active-bg);
   color: var(--active-text);
@@ -237,7 +242,7 @@
   gap: var(--sp-2);
 }
 
-.lib-col-title {
+.lib-col-heading {
   margin: 0;
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -391,21 +396,36 @@
   .browser-expand-btn,
   .browser-desktop-seg,
   .browser-desktop-controls,
+  .gallery .browser-head .browser-search-btn,
   .gallery .pc-sort-strip,
   .sessions .pc-sort-strip {
     display: none !important;
   }
 
+  .gallery .gallery-scroll,
+  .gallery .lib-collections {
+    padding-bottom: 4.5rem;
+  }
+
   .browser-float-dock {
-    position: sticky;
-    bottom: 0.75rem;
-    z-index: 20;
+    position: fixed;
+    left: var(--m-pad-x, 1rem);
+    right: var(--m-pad-x, 1rem);
+    bottom: calc(var(--m-bar-h, 3.75rem) + 0.75rem + env(safe-area-inset-bottom, 0rem));
+    z-index: 35;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--sp-2);
-    margin: auto var(--m-pad-x, 1rem) 0.75rem;
     pointer-events: none;
+  }
+
+  .space-mobile-sheet .browser-float-dock {
+    position: sticky;
+    bottom: 0.75rem;
+    left: auto;
+    right: auto;
+    margin: auto var(--m-pad-x, 1rem) 0.75rem;
   }
 
   .browser-float-dock > * {
@@ -423,7 +443,8 @@
 }
 
 @media (max-width: 480px) {
-  .sessions.layout-card .session-list {
-    grid-template-columns: 1fr;
+  :root .sessions.layout-card .session-list,
+  :root .sessions .session-list:not(.pc-cols) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
