@@ -56,6 +56,7 @@ export function SessionsPanel() {
   const [storedView, setLayout] = usePref<string>('ogs.sessionsView', 'card');
   const layout = asItemView(storedView);
   const [cols, setCols] = useState(3);
+  const [mobileCols, setMobileCols] = usePref<number>('ogs.sessionsMobileCols', 1);
   const [canvas, setCanvas] = useState<CanvasFilter>('all');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [selectingMode, setSelectingMode] = useState(false);
@@ -64,6 +65,7 @@ export function SessionsPanel() {
   const [fromBrowse, setFromBrowse] = useState(false);
   const [browseTitle, setBrowseTitle] = useState('Sessions');
   const narrow = useViewportTier() === 'mobile';
+  const effectiveCols = narrow ? Math.min(Math.max(mobileCols, 1), 2) : cols;
   const selecting = selectingMode || selected.size > 0;
   const headerNewPop = usePopover();
   const bulkDel = usePopover();
@@ -154,7 +156,7 @@ export function SessionsPanel() {
   const backToBrowse = fromBrowse ? () => { openBrowseTab(); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); } : undefined;
 
   return (
-    <div role="region" aria-label="Sessions" className={`sessions layout-${layout}`}>
+    <div role="region" aria-label="Sessions" className={`sessions layout-${layout}${selecting ? ' is-selecting' : ''}`}>
       <BrowserHeader
         title={tab === 'browse' ? 'Browse' : fromBrowse ? browseTitle : shelf === 'archived' ? 'Archived' : 'Sessions'}
         subtitle={tab === 'browse' ? undefined : `${list.length} session${list.length === 1 ? '' : 's'}`}
@@ -208,7 +210,16 @@ export function SessionsPanel() {
               <span className="sv-label">Date means</span>
               <Segmented value={basis} size="sm" onChange={setBasis} options={[{ value: 'updated', label: 'Last activity' }, { value: 'created', label: 'Created' }]} />
             </div>
-            {layout === 'card' ? <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div> : null}
+            {layout === 'card' ? (
+              narrow ? (
+                <div className="sv-row">
+                  <span className="sv-label">Columns</span>
+                  <Segmented value={String(effectiveCols)} size="sm" onChange={(v) => setMobileCols(Number(v))} options={[{ value: '1', label: '1 col' }, { value: '2', label: '2 cols' }]} />
+                </div>
+              ) : (
+                <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div>
+              )
+            ) : null}
             <ToggleRow label="Favorites only" checked={pinnedOnly} onChange={setPinnedOnly} />
             <ToggleRow label="Show hidden" count={hiddenCount} checked={showHidden} onChange={(v) => { setShowHidden(v); clear(); }} />
             <ToggleRow label="Archived" count={archivedCount} checked={shelf === 'archived'} onChange={(v) => { setShelf(v ? 'archived' : 'recent'); clear(); }} />
@@ -283,7 +294,16 @@ export function SessionsPanel() {
                 <span className="sv-label">Date means</span>
                 <Segmented value={basis} size="sm" onChange={setBasis} options={[{ value: 'updated', label: 'Last activity' }, { value: 'created', label: 'Created' }]} />
               </div>
-              {layout === 'card' ? <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div> : null}
+              {layout === 'card' ? (
+              narrow ? (
+                <div className="sv-row">
+                  <span className="sv-label">Columns</span>
+                  <Segmented value={String(effectiveCols)} size="sm" onChange={(v) => setMobileCols(Number(v))} options={[{ value: '1', label: '1 col' }, { value: '2', label: '2 cols' }]} />
+                </div>
+              ) : (
+                <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div>
+              )
+            ) : null}
               {empties.length ? (
                 <button type="button" className="sv-action" onClick={() => { setSelected(new Set(empties.map((x) => x.id))); close(); }}>
                   Select the {empties.length} empty session{empties.length === 1 ? '' : 's'}
@@ -329,7 +349,11 @@ export function SessionsPanel() {
               </h4>
             ) : null}
             {/* Grid cards are vertical, so they take one column more than the slider says: the same area, narrower and taller. */}
-            <div className={`session-list${layout === 'list' ? ' pc-cols' : ''}`} style={{ ['--cols' as string]: layout === 'card' ? cols + 1 : cols }}>
+            <div
+              className={`session-list${layout === 'list' ? ' pc-cols' : ''}`}
+              data-m-cols={narrow ? effectiveCols : undefined}
+              style={{ ['--cols' as string]: layout === 'card' ? (narrow ? effectiveCols : cols + 1) : effectiveCols }}
+            >
               {g.items.map((s) => (
                 <SessionRow key={s.id} session={s} active={s.id === activeId} stats={stats.get(s.id)} view={layout} basis={basis} selecting={selecting} selected={selected.has(s.id)} onToggle={() => toggle(s.id)} />
               ))}

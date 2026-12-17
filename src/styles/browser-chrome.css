@@ -472,6 +472,21 @@
     pointer-events: auto;
   }
 
+  .side-panel.panel-sessions,
+  .side-panel.panel-gallery {
+    border-left: 0;
+    border-right: 0;
+  }
+
+  .sessions:not(.is-selecting) .pc-check,
+  .sessions:not(.is-selecting) .group-check {
+    display: none;
+  }
+
+  .sessions.is-selecting .pc-card .pc-info {
+    padding-top: 2.25rem;
+  }
+
   .browser-float-dock .browser-icon-pill {
     width: 2.5rem;
     height: 2.5rem;
@@ -488,6 +503,22 @@
   }
 
   :root .sessions.layout-card .session-list {
-    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  }
+
+  .sessions .session-list[data-m-cols="2"] .pc-card {
+    min-height: 7.5rem;
+    padding: 0.75rem;
+  }
+
+  .sessions .session-list[data-m-cols="2"] .pc-stats,
+  .sessions .session-list[data-m-cols="2"] .pc-card-actions > .btn {
+    display: none;
+  }
+
+  .sessions .session-list[data-m-cols="1"] .pc-card,
+  .sessions.layout-tile .pc-card {
+    min-height: auto;
+    padding: 0.875rem 1rem;
   }
 }
