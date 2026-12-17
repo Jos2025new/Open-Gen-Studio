@@ -33,6 +33,7 @@ export function PagesExportSection({ doc }: { doc: DesignDoc }) {
 
   const hasPicks = Boolean(picks?.length);
   const selectedPageId = pages.some((p) => p.id === pageId) ? pageId : active.id;
+  if (pages.length <= 1 && !hasPicks) return null;
 
   async function runExport() {
     if (busy) return;
@@ -66,7 +67,7 @@ export function PagesExportSection({ doc }: { doc: DesignDoc }) {
   }
 
   return (
-    <div className="pages-export-section" style={{ borderTop: '1px solid var(--border, rgba(255,255,255,0.1))', paddingTop: '0.5rem', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+    <div className="pages-export-section">
       <span className="field-label design-export-title">Pages &amp; Objects Export ({pages.length} {pages.length === 1 ? 'page' : 'pages'})</span>
       <InlineSelect
         label="Target"

@@ -2,6 +2,7 @@ import { parse as parseFont } from 'opentype.js';
 import type { BlendMode, DesignDoc, Layer, RasterLayer, TextLayer, VectorLayer } from '../types';
 import type { GradientPaint } from '../shapeSpec';
 import { getBuffer } from '../design/raster';
+import { activePageOf, hasMultiplePages, pagesOf } from '../design/pages';
 import { layerBox } from '../design/render';
 import { isSlanted, woffToSfnt } from '../design/exportText';
 import { loadBundledFont } from '../design/exportFontFiles';
@@ -37,6 +38,10 @@ export interface PdfX4Options {
   rasterizeFx?: (req: FxRasterRequest) => Promise<FxRasterResult> | FxRasterResult;
   /** Optional font override for callers that provide a specific face. */
   fontBytes?: Uint8Array | null;
+  /** Optional page id to export (defaults to activePageOf(doc) when allPages is not set). */
+  pageId?: string;
+  /** Export every page in pagesOf(doc) as a multi-page PDF/X-4 document. */
+  allPages?: boolean;
 }
 
 export interface PdfX4Result {
@@ -218,276 +223,301 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     : null;
   const csRgbId = workingIccId !== null ? writer.addObj(`[/ICCBased ${workingIccId} 0 R]`) : null;
 
-  const trimW = doc.width * PX_TO_PT;
-  const trimH = doc.height * PX_TO_PT;
   const bleedPt = Math.max(0, opts.bleedMm ?? 3) * MM_TO_PT;
   const marginPt = opts.cropMarks ? bleedPt + 12 : bleedPt;
-  const mediaW = trimW + marginPt * 2;
-  const mediaH = trimH + marginPt * 2;
-
-  const extGStates = new Map<string, number>();
-  const gsByKey = new Map<string, string>();
-  const shadings = new Map<string, number>();
-  const xObjects = new Map<string, number>();
-  let gsSeq = 0, shSeq = 0, xoSeq = 0;
-
-  const ensureGs = (ca: number, CA: number, bm: BlendMode): string => {
-    const key = `${pdfNum(ca)}:${pdfNum(CA)}:${bm}`;
-    const existing = gsByKey.get(key);
-    if (existing) return existing;
-    const name = `GS${++gsSeq}`;
-    const id = writer.addObj(`<< /Type /ExtGState /ca ${pdfNum(ca)} /CA ${pdfNum(CA)} /BM /${PDF_BLEND[bm]} >>`);
-    extGStates.set(name, id);
-    gsByKey.set(key, name);
-    return name;
-  };
-
-  const addGradientShading = async (grad: GradientPaint, pageH: number): Promise<string> => {
-    const first = grad.stops[0];
-    const last = grad.stops[grad.stops.length - 1] ?? first;
-    const c0 = await resolvePdfColor(first.color, first.colorValue, colorCtx);
-    const c1 = await resolvePdfColor(last.color, last.colorValue, colorCtx);
-    const useCmyk = c0.space === 'cmyk' || c1.space === 'cmyk' || colorCtx.mode === 'cmyk';
-    const v0 = useCmyk && c0.space !== 'cmyk' ? (await resolvePdfColor(first.color, first.colorValue, { ...colorCtx, mode: 'cmyk' })).values : c0.values;
-    const v1 = useCmyk && c1.space !== 'cmyk' ? (await resolvePdfColor(last.color, last.colorValue, { ...colorCtx, mode: 'cmyk' })).values : c1.values;
-    const fnId = writer.addObj(`<< /FunctionType 2 /Domain [0 1] /C0 [${v0.map(pdfNum).join(' ')}] /C1 [${v1.map(pdfNum).join(' ')}] /N 1 >>`);
-    const csRef = useCmyk ? '/DeviceCMYK' : `${csRgbId} 0 R`;
-    const coords = grad.kind === 'radial'
-      ? `[${pdfNum(grad.x1)} ${pdfNum(pageH - grad.y1)} 0 ${pdfNum(grad.x1)} ${pdfNum(pageH - grad.y1)} ${pdfNum(Math.hypot(grad.x2 - grad.x1, grad.y2 - grad.y1))}]`
-      : `[${pdfNum(grad.x1)} ${pdfNum(pageH - grad.y1)} ${pdfNum(grad.x2)} ${pdfNum(pageH - grad.y2)}]`;
-    const shId = writer.addObj(
-      `<< /ShadingType ${grad.kind === 'radial' ? 3 : 2} /ColorSpace ${csRef} /Coords ${coords} /Function ${fnId} 0 R /Extend [true true] >>`,
-    );
-    const name = `SH${++shSeq}`;
-    shadings.set(name, shId);
-    return name;
-  };
-
-  const addRgbaImage = async (raw: { width: number; height: number; data: Uint8Array } | null): Promise<string | null> => {
-    if (!raw || raw.width <= 0 || raw.height <= 0) return null;
-    const pxCount = raw.width * raw.height;
-    const rgbF = new Float32Array(pxCount * 3);
-    const alpha = new Uint8Array(pxCount);
-    let hasAlpha = false;
-    for (let i = 0; i < pxCount; i++) {
-      rgbF[i * 3] = raw.data[i * 4] / 255;
-      rgbF[i * 3 + 1] = raw.data[i * 4 + 1] / 255;
-      rgbF[i * 3 + 2] = raw.data[i * 4 + 2] / 255;
-      const a = raw.data[i * 4 + 3];
-      alpha[i] = a;
-      if (a < 255) hasAlpha = true;
-    }
-    const smaskId = hasAlpha
-      ? writer.addStream({ Type: '/XObject', Subtype: '/Image', Width: String(raw.width), Height: String(raw.height), ColorSpace: '/DeviceGray', BitsPerComponent: '8' }, alpha, true)
-      : null;
-
-    let imgBytes: Uint8Array;
-    let colorSpace: string;
-    if (colorCtx.mode === 'cmyk') {
-      const cmykPct = await rgbFloatToCmykFloat(rgbF, workingBytes, destCmykBytes, colorCtx.intent, colorCtx.bpc);
-      imgBytes = new Uint8Array(pxCount * 4);
-      for (let i = 0; i < imgBytes.length; i++) imgBytes[i] = Math.max(0, Math.min(255, Math.round((cmykPct[i] / 100) * 255)));
-      colorSpace = '/DeviceCMYK';
-    } else {
-      imgBytes = new Uint8Array(pxCount * 3);
-      for (let i = 0; i < pxCount; i++) {
-        imgBytes[i * 3] = raw.data[i * 4];
-        imgBytes[i * 3 + 1] = raw.data[i * 4 + 1];
-        imgBytes[i * 3 + 2] = raw.data[i * 4 + 2];
-      }
-      colorSpace = `${csRgbId} 0 R`;
-    }
-    const imgId = writer.addStream({
-      Type: '/XObject',
-      Subtype: '/Image',
-      Width: String(raw.width),
-      Height: String(raw.height),
-      ColorSpace: colorSpace,
-      BitsPerComponent: '8',
-      ...(smaskId ? { SMask: `${smaskId} 0 R` } : {}),
-    }, imgBytes, true);
-    const name = `IM${++xoSeq}`;
-    xObjects.set(name, imgId);
-    return name;
-  };
-
-  const addRasterImage = (layer: RasterLayer): Promise<string | null> => addRgbaImage(readRasterRgba(layer, opts.rasterRgba));
-
-  const renderLayerOps = async (layer: Layer): Promise<string> => {
-    if (!layer.visible || layer.opacity <= 0 || layer.type === 'fx') return '';
-    const inner: string[] = [];
-    if (layer.type === 'vector') {
-      for (const s of (layer as VectorLayer).shapes) {
-        inner.push('q');
-        const fillOp = s.fillRule === 'evenodd' ? 'f*' : 'f';
-        const clipOp = s.fillRule === 'evenodd' ? 'W* n' : 'W n';
-        const pathOps = shapePathOps(s, doc.height);
-        if (s.fillGradient?.stops?.length) {
-          const avgAlpha = s.fillGradient.stops.reduce((a, st) => a + st.alpha * parseCssColor01(st.color)[3], 0) / s.fillGradient.stops.length;
-          if (avgAlpha > 0) {
-            inner.push('q');
-            if (avgAlpha < 1) inner.push(`/${ensureGs(avgAlpha, 1, 'normal')} gs`);
-            const shName = await addGradientShading(s.fillGradient, doc.height);
-            inner.push(`${pathOps} ${clipOp} /${shName} sh`);
-            inner.push('Q');
-          }
-        } else if (s.fill && s.fill !== 'none') {
-          const c = await resolvePdfColor(s.fill, s.fillColor, colorCtx);
-          const fillAlpha = (s.fillOpacity ?? 1) * c.alpha;
-          if (fillAlpha > 0) {
-            if (fillAlpha < 1) inner.push(`/${ensureGs(fillAlpha, 1, 'normal')} gs`);
-            inner.push(`${paintOp(c, false)}\n${pathOps} ${fillOp}`);
-          }
-        }
-        if (s.stroke && s.stroke !== 'none' && s.strokeWidth > 0) {
-          const c = await resolvePdfColor(s.stroke, s.strokeColor, colorCtx);
-          const strokeAlpha = (s.strokeOpacity ?? 1) * c.alpha;
-          if (strokeAlpha > 0) {
-            if (strokeAlpha < 1) inner.push(`/${ensureGs(1, strokeAlpha, 'normal')} gs`);
-            const style = strokeStyleOps(s);
-            inner.push(`${pdfNum(s.strokeWidth)} w${style ? ` ${style}` : ''}\n${paintOp(c, true)}\n${pathOps} S`);
-          }
-        }
-        inner.push('Q');
-      }
-    } else if (layer.type === 'text') {
-      const c = await resolvePdfColor(layer.color, layer.colorValue, colorCtx);
-      const textAlpha = (layer.colorOpacity ?? 1) * c.alpha;
-      if (textAlpha > 0) {
-        inner.push('q');
-        if (textAlpha < 1) {
-          inner.push(`/${ensureGs(textAlpha, 1, 'normal')} gs`);
-        }
-        const fontBytes = opts.fontBytes ?? await loadBundledFont(layer.fontFamily, layer.fontWeight);
-        inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, doc.height, fontBytes)}`);
-        inner.push('Q');
-      }
-    } else if (layer.type === 'raster') {
-      const imgName = await addRasterImage(layer);
-      if (imgName) {
-        const y = doc.height - layer.y - layer.height;
-        inner.push(`q ${pdfNum(layer.width)} 0 0 ${pdfNum(layer.height)} ${pdfNum(layer.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
-      }
-    }
-    const content = inner.join('\n');
-    if (!content) return '';
-    if (layer.opacity < 1 || layer.blend !== 'normal') {
-      // Isolated transparency group Form XObject (/Group /S /Transparency /I true) per PDF/X-4.
-      const resParts: string[] = [];
-      if (csRgbId !== null) resParts.push(`/ColorSpace << /CSrgb ${csRgbId} 0 R >>`);
-      if (extGStates.size) resParts.push(`/ExtGState << ${[...extGStates].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
-      if (shadings.size) resParts.push(`/Shading << ${[...shadings].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
-      if (xObjects.size) resParts.push(`/XObject << ${[...xObjects].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
-      const formId = writer.addStream({
-        Type: '/XObject',
-        Subtype: '/Form',
-        FormType: '1',
-        Matrix: '[1 0 0 1 0 0]',
-        BBox: `[0 0 ${pdfNum(doc.width)} ${pdfNum(doc.height)}]`,
-        Group: `<< /Type /Group /S /Transparency /CS ${colorCtx.mode === 'cmyk' ? '/DeviceCMYK' : `${csRgbId} 0 R`} /I true >>`,
-        Resources: `<< ${resParts.join(' ')} >>`,
-      }, new TextEncoder().encode(content), true);
-      const fmName = `FM${++xoSeq}`;
-      xObjects.set(fmName, formId);
-      const gsName = ensureGs(layer.opacity, layer.opacity, layer.blend);
-      return `q /${gsName} gs /${fmName} Do Q`;
-    }
-    return content;
-  };
-
   const targetDpi = opts.dpi ?? 300;
   const bleedPx = bleedPt / PX_TO_PT;
   const fxRasterizer = opts.rasterizeFx ?? browserRasterizeFx;
   const extraWarnings: string[] = [];
 
-  const pageOps: string[] = [];
-  // Translate to TrimBox origin and scale px -> pt.
-  const pageOriginOp = `q 1 0 0 1 ${pdfNum(marginPt)} ${pdfNum(marginPt)} cm ${pdfNum(PX_TO_PT)} 0 0 ${pdfNum(PX_TO_PT)} 0 0 cm`;
-  pageOps.push(pageOriginOp);
-  if (doc.background) {
-    const bgColor = await resolvePdfColor(doc.background, undefined, colorCtx);
-    if (bgColor.alpha > 0) {
-      const bgRect = `${paintOp(bgColor, false)} ${pdfNum(-bleedPx)} ${pdfNum(-bleedPx)} ${pdfNum(doc.width + bleedPx * 2)} ${pdfNum(doc.height + bleedPx * 2)} re f`;
-      if (bgColor.alpha < 1) {
-        pageOps.push(`q /${ensureGs(bgColor.alpha, 1, 'normal')} gs ${bgRect} Q`);
+  const allDocPages = pagesOf(doc);
+  const targetPages = opts.allPages
+    ? allDocPages
+    : opts.pageId
+      ? [allDocPages.find((p) => p.id === opts.pageId) ?? activePageOf(doc)]
+      : [activePageOf(doc)];
+  const multi = hasMultiplePages(doc);
+  const steps = fxPlan(doc.layers);
+  const pagesId = writer.alloc();
+  const pageIds: number[] = [];
+
+  for (const page of targetPages) {
+    const trimW = page.width * PX_TO_PT;
+    const trimH = page.height * PX_TO_PT;
+    const mediaW = trimW + marginPt * 2;
+    const mediaH = trimH + marginPt * 2;
+    const pageH = page.height;
+    const hasOffset = page.x !== 0 || page.y !== 0;
+
+    const extGStates = new Map<string, number>();
+    const gsByKey = new Map<string, string>();
+    const shadings = new Map<string, number>();
+    const xObjects = new Map<string, number>();
+    let gsSeq = 0, shSeq = 0, xoSeq = 0;
+
+    const ensureGs = (ca: number, CA: number, bm: BlendMode): string => {
+      const key = `${pdfNum(ca)}:${pdfNum(CA)}:${bm}`;
+      const existing = gsByKey.get(key);
+      if (existing) return existing;
+      const name = `GS${++gsSeq}`;
+      const id = writer.addObj(`<< /Type /ExtGState /ca ${pdfNum(ca)} /CA ${pdfNum(CA)} /BM /${PDF_BLEND[bm]} >>`);
+      extGStates.set(name, id);
+      gsByKey.set(key, name);
+      return name;
+    };
+
+    const addGradientShading = async (grad: GradientPaint, h: number): Promise<string> => {
+      const first = grad.stops[0];
+      const last = grad.stops[grad.stops.length - 1] ?? first;
+      const c0 = await resolvePdfColor(first.color, first.colorValue, colorCtx);
+      const c1 = await resolvePdfColor(last.color, last.colorValue, colorCtx);
+      const useCmyk = c0.space === 'cmyk' || c1.space === 'cmyk' || colorCtx.mode === 'cmyk';
+      const v0 = useCmyk && c0.space !== 'cmyk' ? (await resolvePdfColor(first.color, first.colorValue, { ...colorCtx, mode: 'cmyk' })).values : c0.values;
+      const v1 = useCmyk && c1.space !== 'cmyk' ? (await resolvePdfColor(last.color, last.colorValue, { ...colorCtx, mode: 'cmyk' })).values : c1.values;
+      const fnId = writer.addObj(`<< /FunctionType 2 /Domain [0 1] /C0 [${v0.map(pdfNum).join(' ')}] /C1 [${v1.map(pdfNum).join(' ')}] /N 1 >>`);
+      const csRef = useCmyk ? '/DeviceCMYK' : `${csRgbId} 0 R`;
+      const coords = grad.kind === 'radial'
+        ? `[${pdfNum(grad.x1)} ${pdfNum(h - grad.y1)} 0 ${pdfNum(grad.x1)} ${pdfNum(h - grad.y1)} ${pdfNum(Math.hypot(grad.x2 - grad.x1, grad.y2 - grad.y1))}]`
+        : `[${pdfNum(grad.x1)} ${pdfNum(h - grad.y1)} ${pdfNum(grad.x2)} ${pdfNum(h - grad.y2)}]`;
+      const shId = writer.addObj(
+        `<< /ShadingType ${grad.kind === 'radial' ? 3 : 2} /ColorSpace ${csRef} /Coords ${coords} /Function ${fnId} 0 R /Extend [true true] >>`,
+      );
+      const name = `SH${++shSeq}`;
+      shadings.set(name, shId);
+      return name;
+    };
+
+    const addRgbaImage = async (raw: { width: number; height: number; data: Uint8Array } | null): Promise<string | null> => {
+      if (!raw || raw.width <= 0 || raw.height <= 0) return null;
+      const pxCount = raw.width * raw.height;
+      const rgbF = new Float32Array(pxCount * 3);
+      const alpha = new Uint8Array(pxCount);
+      let hasAlpha = false;
+      for (let i = 0; i < pxCount; i++) {
+        rgbF[i * 3] = raw.data[i * 4] / 255;
+        rgbF[i * 3 + 1] = raw.data[i * 4 + 1] / 255;
+        rgbF[i * 3 + 2] = raw.data[i * 4 + 2] / 255;
+        const a = raw.data[i * 4 + 3];
+        alpha[i] = a;
+        if (a < 255) hasAlpha = true;
+      }
+      const smaskId = hasAlpha
+        ? writer.addStream({ Type: '/XObject', Subtype: '/Image', Width: String(raw.width), Height: String(raw.height), ColorSpace: '/DeviceGray', BitsPerComponent: '8' }, alpha, true)
+        : null;
+
+      let imgBytes: Uint8Array;
+      let colorSpace: string;
+      if (colorCtx.mode === 'cmyk') {
+        const cmykPct = await rgbFloatToCmykFloat(rgbF, workingBytes, destCmykBytes, colorCtx.intent, colorCtx.bpc);
+        imgBytes = new Uint8Array(pxCount * 4);
+        for (let i = 0; i < imgBytes.length; i++) imgBytes[i] = Math.max(0, Math.min(255, Math.round((cmykPct[i] / 100) * 255)));
+        colorSpace = '/DeviceCMYK';
       } else {
-        pageOps.push(bgRect);
+        imgBytes = new Uint8Array(pxCount * 3);
+        for (let i = 0; i < pxCount; i++) {
+          imgBytes[i * 3] = raw.data[i * 4];
+          imgBytes[i * 3 + 1] = raw.data[i * 4 + 1];
+          imgBytes[i * 3 + 2] = raw.data[i * 4 + 2];
+        }
+        colorSpace = `${csRgbId} 0 R`;
+      }
+      const imgId = writer.addStream({
+        Type: '/XObject',
+        Subtype: '/Image',
+        Width: String(raw.width),
+        Height: String(raw.height),
+        ColorSpace: colorSpace,
+        BitsPerComponent: '8',
+        ...(smaskId ? { SMask: `${smaskId} 0 R` } : {}),
+      }, imgBytes, true);
+      const name = `IM${++xoSeq}`;
+      xObjects.set(name, imgId);
+      return name;
+    };
+
+    const addRasterImage = (layer: RasterLayer): Promise<string | null> => addRgbaImage(readRasterRgba(layer, opts.rasterRgba));
+
+    const renderLayerOps = async (layer: Layer): Promise<string> => {
+      if (!layer.visible || layer.opacity <= 0 || layer.type === 'fx') return '';
+      const inner: string[] = [];
+      if (layer.type === 'vector') {
+        for (const s of (layer as VectorLayer).shapes) {
+          inner.push('q');
+          const fillOp = s.fillRule === 'evenodd' ? 'f*' : 'f';
+          const clipOp = s.fillRule === 'evenodd' ? 'W* n' : 'W n';
+          const pathOps = shapePathOps(s, pageH);
+          if (s.fillGradient?.stops?.length) {
+            const avgAlpha = s.fillGradient.stops.reduce((a, st) => a + st.alpha * parseCssColor01(st.color)[3], 0) / s.fillGradient.stops.length;
+            if (avgAlpha > 0) {
+              inner.push('q');
+              if (avgAlpha < 1) inner.push(`/${ensureGs(avgAlpha, 1, 'normal')} gs`);
+              const shName = await addGradientShading(s.fillGradient, pageH);
+              inner.push(`${pathOps} ${clipOp} /${shName} sh`);
+              inner.push('Q');
+            }
+          } else if (s.fill && s.fill !== 'none') {
+            const c = await resolvePdfColor(s.fill, s.fillColor, colorCtx);
+            const fillAlpha = (s.fillOpacity ?? 1) * c.alpha;
+            if (fillAlpha > 0) {
+              if (fillAlpha < 1) inner.push(`/${ensureGs(fillAlpha, 1, 'normal')} gs`);
+              inner.push(`${paintOp(c, false)}\n${pathOps} ${fillOp}`);
+            }
+          }
+          if (s.stroke && s.stroke !== 'none' && s.strokeWidth > 0) {
+            const c = await resolvePdfColor(s.stroke, s.strokeColor, colorCtx);
+            const strokeAlpha = (s.strokeOpacity ?? 1) * c.alpha;
+            if (strokeAlpha > 0) {
+              if (strokeAlpha < 1) inner.push(`/${ensureGs(1, strokeAlpha, 'normal')} gs`);
+              const style = strokeStyleOps(s);
+              inner.push(`${pdfNum(s.strokeWidth)} w${style ? ` ${style}` : ''}\n${paintOp(c, true)}\n${pathOps} S`);
+            }
+          }
+          inner.push('Q');
+        }
+      } else if (layer.type === 'text') {
+        const c = await resolvePdfColor(layer.color, layer.colorValue, colorCtx);
+        const textAlpha = (layer.colorOpacity ?? 1) * c.alpha;
+        if (textAlpha > 0) {
+          inner.push('q');
+          if (textAlpha < 1) {
+            inner.push(`/${ensureGs(textAlpha, 1, 'normal')} gs`);
+          }
+          const fontBytes = opts.fontBytes ?? await loadBundledFont(layer.fontFamily, layer.fontWeight);
+          inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, pageH, fontBytes)}`);
+          inner.push('Q');
+        }
+      } else if (layer.type === 'raster') {
+        const imgName = await addRasterImage(layer);
+        if (imgName) {
+          const y = pageH - layer.y - layer.height;
+          inner.push(`q ${pdfNum(layer.width)} 0 0 ${pdfNum(layer.height)} ${pdfNum(layer.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
+        }
+      }
+      const content = inner.join('\n');
+      if (!content) return '';
+      if (layer.opacity < 1 || layer.blend !== 'normal') {
+        // Isolated transparency group Form XObject (/Group /S /Transparency /I true) per PDF/X-4.
+        const resParts: string[] = [];
+        if (csRgbId !== null) resParts.push(`/ColorSpace << /CSrgb ${csRgbId} 0 R >>`);
+        if (extGStates.size) resParts.push(`/ExtGState << ${[...extGStates].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
+        if (shadings.size) resParts.push(`/Shading << ${[...shadings].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
+        if (xObjects.size) resParts.push(`/XObject << ${[...xObjects].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
+        const formId = writer.addStream({
+          Type: '/XObject',
+          Subtype: '/Form',
+          FormType: '1',
+          Matrix: '[1 0 0 1 0 0]',
+          BBox: `[${pdfNum(page.x - bleedPx)} ${pdfNum(-page.y - bleedPx)} ${pdfNum(page.x + page.width + bleedPx)} ${pdfNum(pageH - page.y + bleedPx)}]`,
+          Group: `<< /Type /Group /S /Transparency /CS ${colorCtx.mode === 'cmyk' ? '/DeviceCMYK' : `${csRgbId} 0 R`} /I true >>`,
+          Resources: `<< ${resParts.join(' ')} >>`,
+        }, new TextEncoder().encode(content), true);
+        const fmName = `FM${++xoSeq}`;
+        xObjects.set(fmName, formId);
+        const gsName = ensureGs(layer.opacity, layer.opacity, layer.blend);
+        return `q /${gsName} gs /${fmName} Do Q`;
+      }
+      return content;
+    };
+
+    const pageOps: string[] = [];
+    // Translate to TrimBox origin and scale px -> pt.
+    const pageOriginOp = `q 1 0 0 1 ${pdfNum(marginPt)} ${pdfNum(marginPt)} cm ${pdfNum(PX_TO_PT)} 0 0 ${pdfNum(PX_TO_PT)} 0 0 cm`;
+    const pageClipOp = multi || hasOffset
+      ? `${pdfNum(-bleedPx)} ${pdfNum(-bleedPx)} ${pdfNum(page.width + bleedPx * 2)} ${pdfNum(pageH + bleedPx * 2)} re W n`
+      : '';
+    const worldShiftOp = hasOffset ? `1 0 0 1 ${pdfNum(-page.x)} ${pdfNum(page.y)} cm` : '';
+    const pushPageHeader = () => {
+      pageOps.push(pageOriginOp);
+      if (pageClipOp) pageOps.push(pageClipOp);
+    };
+    pushPageHeader();
+    if (page.background) {
+      const bgColor = await resolvePdfColor(page.background, undefined, colorCtx);
+      if (bgColor.alpha > 0) {
+        const bgRect = `${paintOp(bgColor, false)} ${pdfNum(-bleedPx)} ${pdfNum(-bleedPx)} ${pdfNum(page.width + bleedPx * 2)} ${pdfNum(pageH + bleedPx * 2)} re f`;
+        if (bgColor.alpha < 1) {
+          pageOps.push(`q /${ensureGs(bgColor.alpha, 1, 'normal')} gs ${bgRect} Q`);
+        } else {
+          pageOps.push(bgRect);
+        }
       }
     }
-  }
-  const steps = fxPlan(doc.layers);
-  for (const step of steps) {
-    if (step.t === 'draw') {
-      const ops = await renderLayerOps(step.layer);
-      if (ops) pageOps.push(ops);
-    } else if (step.t === 'clip') {
-      const base = layerBox(step.layer) ?? { x: 0, y: 0, w: doc.width, h: doc.height };
-      const pad = Math.max(fxRasterMargin(step.fx), bleedPx);
-      const box = { x: base.x - pad, y: base.y - pad, w: Math.max(1, base.w + pad * 2), h: Math.max(1, base.h + pad * 2) };
-      const { scale, effectiveDpi } = clampFxScale(box.w, box.h, targetDpi);
-      const raw = await fxRasterizer({ kind: 'layer', doc, layers: [step.layer, ...step.fx], fx: step.fx, box, scale });
-      const imgName = await addRgbaImage(raw);
-      if (imgName) {
-        const y = doc.height - box.y - box.h;
-        pageOps.push(`q ${pdfNum(box.w)} 0 0 ${pdfNum(box.h)} ${pdfNum(box.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
-        const cmykNote = layerHasDirectCmyk(step.layer) ? ' (direct CMYK color converted through sRGB)' : '';
-        extraWarnings.push(`FX layer(s) [${step.fx.map((f) => f.name).join(', ')}] on "${step.layer.name}" rasterized at ${effectiveDpi} DPI${cmykNote}.`);
-      } else {
+    if (worldShiftOp) pageOps.push(worldShiftOp);
+    for (const step of steps) {
+      if (step.t === 'draw') {
         const ops = await renderLayerOps(step.layer);
         if (ops) pageOps.push(ops);
-        extraWarnings.push(`FX layer(s) [${step.fx.map((f) => f.name).join(', ')}] on "${step.layer.name}" could not be rasterized in this environment.`);
-      }
-    } else if (step.t === 'below') {
-      const fxIdx = doc.layers.findIndex((l) => l.id === step.fx.id);
-      const stack = doc.layers.slice(0, fxIdx + 1);
-      const box = { x: -bleedPx, y: -bleedPx, w: doc.width + bleedPx * 2, h: doc.height + bleedPx * 2 };
-      const { scale, effectiveDpi } = clampFxScale(box.w, box.h, targetDpi);
-      const raw = await fxRasterizer({ kind: 'below', doc, layers: stack, fx: [step.fx], box, scale });
-      const imgName = await addRgbaImage(raw);
-      if (imgName) {
-        const y = doc.height - box.y - box.h;
-        pageOps.length = 0;
-        pageOps.push(pageOriginOp, `q ${pdfNum(box.w)} 0 0 ${pdfNum(box.h)} ${pdfNum(box.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
-        const hadCmyk = stack.some(layerHasDirectCmyk);
-        const cmykNote = hadCmyk ? ' (lower layers with direct CMYK color converted through sRGB)' : '';
-        extraWarnings.push(`FX below layer "${step.fx.name}" flattened lower stack at ${effectiveDpi} DPI${cmykNote}.`);
-      } else {
-        extraWarnings.push(`FX below layer "${step.fx.name}" could not be rasterized in this environment.`);
+      } else if (step.t === 'clip') {
+        const base = layerBox(step.layer) ?? { x: page.x, y: page.y, w: page.width, h: pageH };
+        const pad = Math.max(fxRasterMargin(step.fx), bleedPx);
+        const box = { x: base.x - pad, y: base.y - pad, w: Math.max(1, base.w + pad * 2), h: Math.max(1, base.h + pad * 2) };
+        const { scale, effectiveDpi } = clampFxScale(box.w, box.h, targetDpi);
+        const raw = await fxRasterizer({ kind: 'layer', doc, layers: [step.layer, ...step.fx], fx: step.fx, box, scale, pageBackground: page.background });
+        const imgName = await addRgbaImage(raw);
+        if (imgName) {
+          const y = pageH - box.y - box.h;
+          pageOps.push(`q ${pdfNum(box.w)} 0 0 ${pdfNum(box.h)} ${pdfNum(box.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
+          const cmykNote = layerHasDirectCmyk(step.layer) ? ' (direct CMYK color converted through sRGB)' : '';
+          extraWarnings.push(`FX layer(s) [${step.fx.map((f) => f.name).join(', ')}] on "${step.layer.name}" rasterized at ${effectiveDpi} DPI${cmykNote}.`);
+        } else {
+          const ops = await renderLayerOps(step.layer);
+          if (ops) pageOps.push(ops);
+          extraWarnings.push(`FX layer(s) [${step.fx.map((f) => f.name).join(', ')}] on "${step.layer.name}" could not be rasterized in this environment.`);
+        }
+      } else if (step.t === 'below') {
+        const fxIdx = doc.layers.findIndex((l) => l.id === step.fx.id);
+        const stack = doc.layers.slice(0, fxIdx + 1);
+        const box = { x: page.x - bleedPx, y: page.y - bleedPx, w: page.width + bleedPx * 2, h: pageH + bleedPx * 2 };
+        const { scale, effectiveDpi } = clampFxScale(box.w, box.h, targetDpi);
+        const raw = await fxRasterizer({ kind: 'below', doc, layers: stack, fx: [step.fx], box, scale, pageBackground: page.background });
+        const imgName = await addRgbaImage(raw);
+        if (imgName) {
+          const y = pageH - box.y - box.h;
+          pageOps.length = 0;
+          pushPageHeader();
+          if (worldShiftOp) pageOps.push(worldShiftOp);
+          pageOps.push(`q ${pdfNum(box.w)} 0 0 ${pdfNum(box.h)} ${pdfNum(box.x)} ${pdfNum(y)} cm /${imgName} Do Q`);
+          const hadCmyk = stack.some(layerHasDirectCmyk);
+          const cmykNote = hadCmyk ? ' (lower layers with direct CMYK color converted through sRGB)' : '';
+          extraWarnings.push(`FX below layer "${step.fx.name}" flattened lower stack at ${effectiveDpi} DPI${cmykNote}.`);
+        } else {
+          extraWarnings.push(`FX below layer "${step.fx.name}" could not be rasterized in this environment.`);
+        }
       }
     }
+    pageOps.push('Q');
+
+    if (opts.cropMarks) {
+      const x0 = marginPt, y0 = marginPt, x1 = marginPt + trimW, y1 = marginPt + trimH;
+      const off = Math.max(4, bleedPt + 2), len = 8;
+      pageOps.push(
+        `q 0.5 w 1 1 1 1 K`,
+        `${pdfNum(x0 - off - len)} ${pdfNum(y0)} m ${pdfNum(x0 - off)} ${pdfNum(y0)} l ${pdfNum(x0)} ${pdfNum(y0 - off - len)} m ${pdfNum(x0)} ${pdfNum(y0 - off)} l`,
+        `${pdfNum(x1 + off)} ${pdfNum(y0)} m ${pdfNum(x1 + off + len)} ${pdfNum(y0)} l ${pdfNum(x1)} ${pdfNum(y0 - off - len)} m ${pdfNum(x1)} ${pdfNum(y0 - off)} l`,
+        `${pdfNum(x0 - off - len)} ${pdfNum(y1)} m ${pdfNum(x0 - off)} ${pdfNum(y1)} l ${pdfNum(x0)} ${pdfNum(y1 + off)} m ${pdfNum(x0)} ${pdfNum(y1 + off + len)} l`,
+        `${pdfNum(x1 + off)} ${pdfNum(y1)} m ${pdfNum(x1 + off + len)} ${pdfNum(y1)} l ${pdfNum(x1)} ${pdfNum(y1 + off)} m ${pdfNum(x1)} ${pdfNum(y1 + off + len)} l S Q`,
+      );
+    }
+
+    const contentId = writer.addStream({}, new TextEncoder().encode(pageOps.join('\n')), true);
+    const resEntries: string[] = [];
+    if (csRgbId !== null) resEntries.push(`/ColorSpace << /CSrgb ${csRgbId} 0 R >>`);
+    if (extGStates.size) resEntries.push(`/ExtGState << ${[...extGStates].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
+    if (shadings.size) resEntries.push(`/Shading << ${[...shadings].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
+    if (xObjects.size) resEntries.push(`/XObject << ${[...xObjects].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
+
+    const pageId = writer.addObj([
+      `<< /Type /Page /Parent ${pagesId} 0 R`,
+      `/MediaBox [0 0 ${pdfNum(mediaW)} ${pdfNum(mediaH)}]`,
+      `/BleedBox [${pdfNum(marginPt - bleedPt)} ${pdfNum(marginPt - bleedPt)} ${pdfNum(marginPt + trimW + bleedPt)} ${pdfNum(marginPt + trimH + bleedPt)}]`,
+      `/TrimBox [${pdfNum(marginPt)} ${pdfNum(marginPt)} ${pdfNum(marginPt + trimW)} ${pdfNum(marginPt + trimH)}]`,
+      `/Group << /Type /Group /S /Transparency /CS ${colorCtx.mode === 'cmyk' ? '/DeviceCMYK' : `${csRgbId} 0 R`} >>`,
+      `/Resources << ${resEntries.join(' ')} >>`,
+      `/Contents ${contentId} 0 R >>`,
+    ].join(' '));
+    pageIds.push(pageId);
   }
-  pageOps.push('Q');
-
-  if (opts.cropMarks) {
-    const x0 = marginPt, y0 = marginPt, x1 = marginPt + trimW, y1 = marginPt + trimH;
-    const off = Math.max(4, bleedPt + 2), len = 8;
-    pageOps.push(
-      `q 0.5 w 1 1 1 1 K`,
-      `${pdfNum(x0 - off - len)} ${pdfNum(y0)} m ${pdfNum(x0 - off)} ${pdfNum(y0)} l ${pdfNum(x0)} ${pdfNum(y0 - off - len)} m ${pdfNum(x0)} ${pdfNum(y0 - off)} l`,
-      `${pdfNum(x1 + off)} ${pdfNum(y0)} m ${pdfNum(x1 + off + len)} ${pdfNum(y0)} l ${pdfNum(x1)} ${pdfNum(y0 - off - len)} m ${pdfNum(x1)} ${pdfNum(y0 - off)} l`,
-      `${pdfNum(x0 - off - len)} ${pdfNum(y1)} m ${pdfNum(x0 - off)} ${pdfNum(y1)} l ${pdfNum(x0)} ${pdfNum(y1 + off)} m ${pdfNum(x0)} ${pdfNum(y1 + off + len)} l`,
-      `${pdfNum(x1 + off)} ${pdfNum(y1)} m ${pdfNum(x1 + off + len)} ${pdfNum(y1)} l ${pdfNum(x1)} ${pdfNum(y1 + off)} m ${pdfNum(x1)} ${pdfNum(y1 + off + len)} l S Q`,
-    );
-  }
-
-  const contentId = writer.addStream({}, new TextEncoder().encode(pageOps.join('\n')), true);
-  const resEntries: string[] = [];
-  if (csRgbId !== null) resEntries.push(`/ColorSpace << /CSrgb ${csRgbId} 0 R >>`);
-  if (extGStates.size) resEntries.push(`/ExtGState << ${[...extGStates].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
-  if (shadings.size) resEntries.push(`/Shading << ${[...shadings].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
-  if (xObjects.size) resEntries.push(`/XObject << ${[...xObjects].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
-
-  const pagesId = writer.alloc();
-  const pageId = writer.addObj([
-    `<< /Type /Page /Parent ${pagesId} 0 R`,
-    `/MediaBox [0 0 ${pdfNum(mediaW)} ${pdfNum(mediaH)}]`,
-    `/BleedBox [${pdfNum(marginPt - bleedPt)} ${pdfNum(marginPt - bleedPt)} ${pdfNum(marginPt + trimW + bleedPt)} ${pdfNum(marginPt + trimH + bleedPt)}]`,
-    `/TrimBox [${pdfNum(marginPt)} ${pdfNum(marginPt)} ${pdfNum(marginPt + trimW)} ${pdfNum(marginPt + trimH)}]`,
-    `/Group << /Type /Group /S /Transparency /CS ${colorCtx.mode === 'cmyk' ? '/DeviceCMYK' : `${csRgbId} 0 R`} >>`,
-    `/Resources << ${resEntries.join(' ')} >>`,
-    `/Contents ${contentId} 0 R >>`,
-  ].join(' '));
-  writer.setObj(pagesId, `<< /Type /Pages /Kids [${pageId} 0 R] /Count 1 >>`);
+  writer.setObj(pagesId, `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);
 
   const destName = profileSummaryOf(destCmykProfile)?.name ?? destCmykProfile;
   const outputIntentId = writer.addObj(
@@ -503,7 +533,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     `<< /Type /Catalog /Pages ${pagesId} 0 R /Metadata ${metadataId} 0 R /OutputIntents [${outputIntentId} 0 R] >>`,
   );
 
-  const idSeed = `${doc.id}:${doc.updatedAt}:${opts.colorMode}:${destCmykProfile}`;
+  const idSeed = `${doc.id}:${doc.updatedAt}:${opts.colorMode}:${destCmykProfile}:${targetPages.map((p) => p.id).join(',')}`;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(idSeed));
   const idHex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 

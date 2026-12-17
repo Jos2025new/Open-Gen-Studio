@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExportPanel } from '../src/components/designer/ExportPanel';
 import { createDoc, newTextLayer, newVectorLayer } from '../src/engine/design/doc';
+import { addPage } from '../src/engine/design/pageOps';
 import { hasVisibleContent, isNearUniform, parseColor } from '../src/engine/design/exportContrast';
 import { BUILTIN_EXPORTS, DEFAULT_EXPORT } from '../src/engine/design/exportSettings';
 import { setSettings, useStore } from '../src/store/store';
@@ -270,5 +271,29 @@ describe('export panel', () => {
     click(byText('Delete preset'));
     click([...document.querySelectorAll('button')].filter((b) => b.textContent === 'Delete preset').at(-1));
     expect(useStore.getState().settings.designExportPresets).toHaveLength(0);
+  });
+
+  it('hides PagesExportSection on single-page docs without picks, and exposes multi-page context + PDF/X-4 page scope (B4)', () => {
+    mount();
+    expect(document.querySelector('.pages-export-section')).toBeNull();
+
+    const added = addPage(base, { name: 'Page 2', x: 300, y: 0, width: 300, height: 500, background: '#f0f0f0' });
+    const multiDoc = { ...added.doc, activePageId: added.page.id };
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount(multiDoc as never);
+
+    const section = document.querySelector('.pages-export-section') as HTMLElement | null;
+    expect(section).not.toBeNull();
+    expect(section?.getAttribute('style')).toBeNull();
+    expect(text()).toContain('Page 2 · 300 × 500 px');
+
+    choose('Format', 'PDF/X-4');
+    expect(text()).toContain('Page 2 · native size · single file');
+    expect(field('PDF pages')?.textContent).toContain('Active page (Page 2)');
+
+    choose('PDF pages', 'All pages (2)');
+    expect(text()).toContain('All 2 pages · native sizes · single PDF/X-4');
+    expect(text()).toContain('2 pages · native sizes');
   });
 });

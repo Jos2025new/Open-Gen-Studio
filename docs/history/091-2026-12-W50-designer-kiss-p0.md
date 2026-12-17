@@ -47,7 +47,7 @@ Tres agentes Hydrogen auditaron en paralelo las invariantes de estado, el ciclo 
 ## 4. Impacto (UX, GUI y Development)
 - **UX:** elimina la congelación silenciosa del guardado IDB al desmontar en medio de un trazo (`P0-1`), corrige exportaciones PNG/JPG/WebP/SVG y vistas previas en blanco en Página 2 (`P0`/`P1-1`), evita corrupción multipágina en `Crop`/`Trim`/`Knife` (`P0-2`), conserva degradados/booleanas al copiar/pegar (`P1-10`), alinea `New artboard like` con la página activa (`P1-12`) y evita descargas cruzadas o editor de texto fantasma (`P1-8`, `P1-9`).
 - **GUI:** contorno único en documentos de 1 página, soft-proof/gamut sobre todas las páginas y FX sin cortes al borde del viewport en la primera pasada (`964df5f9`); sin cambios de diseño/layout en la segunda pasada (`ada6d3ea`).
-- **Development:** `translateShape` única en `doc.ts`, `tidyClips` en `groupAcross.ts` y 14 tests de regresión en `tests/designer-multipage-hostile.test.ts`. Pendientes diferidos registrados como **D65–D69** en [pendientes-designer.md](../pendientes-designer.md).
+- **Development:** `translateShape` única en `doc.ts`, `tidyClips` en `groupAcross.ts` y 14 tests de regresión en `tests/designer-multipage-hostile.test.ts`. Pendientes diferidos registrados como **D76–D80** (renumerados desde D65–D69 por colisión) en [pendientes-designer.md](../pendientes-designer.md).
 
 ## 5. Pruebas, commits y límites de evidencia
 - **Commits en `task/designer-kiss-p0`:** `964df5f9` (pasada KISS P0/P1), `cba56bb1` (doc `091` + `map.md`), `ada6d3ea` (reparaciones 3 lentes + doc usuario/feature), `43818052` (doc impacto + D65–D69), `44791195` (fix `editingText` contra store vivo en `stageState.ts`), `3ce1a218` (fix `<rect>` fondo en origen `(0, 0)` en `export.ts`).

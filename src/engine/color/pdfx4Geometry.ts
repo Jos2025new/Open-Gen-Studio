@@ -22,6 +22,7 @@ export interface FxRasterRequest {
   fx: FxLayer[];
   box: FxRasterBox;
   scale: number;
+  pageBackground?: string | null;
 }
 
 export type FxRasterResult = { width: number; height: number; data: Uint8Array } | null;
@@ -161,10 +162,10 @@ export function browserRasterizeFx(req: FxRasterRequest): FxRasterResult {
   ctx.translate(-req.box.x, -req.box.y);
   const subDoc: DesignDoc = {
     ...req.doc,
-    background: req.kind === 'below' ? req.doc.background : null,
+    background: req.kind === 'below' ? (req.pageBackground !== undefined ? req.pageBackground : req.doc.background) : null,
     layers: req.layers,
   };
-  drawDoc(ctx, subDoc, { resolution: 'document', exportScale: req.scale });
+  drawDoc(ctx, subDoc, { resolution: 'document', exportScale: req.scale, unclipped: true, viewport: req.box });
   ctx.restore();
   const img = ctx.getImageData(0, 0, width, height);
   return { width, height, data: new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.byteLength) };

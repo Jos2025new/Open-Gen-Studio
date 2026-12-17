@@ -179,11 +179,18 @@ function uniqueNames<T extends { name: string }>(files: T[]): T[] {
   });
 }
 
+function withActivePageBackground(doc: DesignDoc, background: string | null): DesignDoc {
+  const active = activePageOf(doc);
+  if (active.background === background && doc.background === background) return doc;
+  const pages = doc.pages?.map((p) => (p.id === active.id ? { ...p, background } : p));
+  return { ...doc, background, ...(pages ? { pages } : {}) };
+}
+
 function rasterLayout(doc: DesignDoc, settings: ExportSettings, target: ExportTarget, signal?: AbortSignal) {
   const geometry = exportGeometry(doc, settings, target);
   const pageBg = activePageOf(geometry.doc).background;
   const background = settings.background === undefined ? pageBg : settings.background;
-  const renderDoc = background === geometry.doc.background ? geometry.doc : { ...geometry.doc, background };
+  const renderDoc = withActivePageBackground(geometry.doc, background);
   const selection = settings.area === 'selection' ? target.selection : undefined;
   const options: RasterExport = {
     ...geometry, signal, mask: selection?.mask ?? ('mask' in geometry ? geometry.mask : undefined),
@@ -230,7 +237,10 @@ async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: Ex
     let data: Uint8Array; let mime: string;
     if (format === 'pdfx4') {
       const { exportDocToPdfX4 } = await import('../color/pdfx4');
-      const result = await exportDocToPdfX4(doc, { colorMode: settings.pdfxColorMode ?? 'managed' });
+      const result = await exportDocToPdfX4(doc, {
+        colorMode: settings.pdfxColorMode ?? 'managed',
+        allPages: settings.pdfxPages === 'all',
+      });
       if (!result.preflight.ok) throw new ExportError('PDF/X-4 structural preflight failed.');
       data = result.pdf; mime = 'application/pdf';
     } else {

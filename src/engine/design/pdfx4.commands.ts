@@ -53,6 +53,8 @@ export const commands = [
       destination_profile: profileRef.optional(),
       bleed_mm: z.number().min(0).max(25).optional(),
       crop_marks: z.boolean().optional(),
+      all_pages: z.boolean().optional(),
+      page_id: z.string().trim().min(1).max(120).optional(),
       filename: z.string().trim().min(1).max(120).optional(),
     }).strict(),
     effect: 'write',
@@ -64,6 +66,8 @@ export const commands = [
         destinationProfile: args.destination_profile as ProfileId | undefined,
         bleedMm: args.bleed_mm,
         cropMarks: args.crop_marks,
+        allPages: args.all_pages,
+        pageId: args.page_id,
       });
       const filename = args.filename ? (args.filename.endsWith('.pdf') ? args.filename : `${args.filename}.pdf`) : res.filename;
       const preflightFilename = filename.replace(/\.pdf$/i, '.preflight.json');

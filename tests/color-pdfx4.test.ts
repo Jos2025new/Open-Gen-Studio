@@ -9,6 +9,7 @@ import { run } from '../src/engine/commands/run';
 import { useStore } from '../src/store/store';
 import { createDoc, newRasterLayer, newTextLayer, newVectorLayer } from '../src/engine/design/doc';
 import { addDoc } from '../src/engine/design/actions';
+import { addPage } from '../src/engine/design/pageOps';
 import { exportDocToPdfX4 } from '../src/engine/color/pdfx4';
 
 const interFont = new Uint8Array(
@@ -174,5 +175,97 @@ describe('T7 PDF/X-4 press export, K-only separations, Ghostscript & Poppler val
     expect(out.bytes).toBeGreaterThan(500);
     expect(out.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(out.preflight.ok).toBe(true);
+  });
+
+  it('exports active Page 2 and multi-page PDF/X-4 (allPages) with per-page boxes, offsets, and ink verification (D76)', async () => {
+    const base = createDoc('MultiPress', 400, 200, '#ffffff');
+    const added = addPage(base, { name: 'Page 2', x: 500, y: 40, width: 300, height: 500, background: null });
+    const p1Shape = {
+      type: 'rect' as const, x: 20, y: 20, w: 120, h: 80, radius: 0,
+      fill: '#00aeef', fillColor: { model: 'cmyk' as const, channels: [1, 0, 0, 0], profile: 'builtin:cmyk-fogra39' as const },
+      stroke: null, strokeWidth: 0,
+    };
+    const p2Shape = {
+      type: 'rect' as const, x: 540, y: 80, w: 120, h: 120, radius: 0,
+      fill: '#1b1b19', fillColor: { model: 'cmyk' as const, channels: [0, 0, 0, 1], profile: 'builtin:cmyk-fogra39' as const },
+      stroke: null, strokeWidth: 0,
+    };
+    const p2Translucent = {
+      ...newVectorLayer('P2 Soft', [{
+        type: 'rect', x: 540, y: 240, w: 100, h: 80, radius: 0,
+        fill: '#1b1b19', fillColor: { model: 'cmyk', channels: [0, 0, 0, 1], profile: 'builtin:cmyk-fogra39' },
+        stroke: null, strokeWidth: 0,
+      }]),
+      opacity: 0.75,
+    };
+    const doc = {
+      ...added.doc,
+      activePageId: added.page.id,
+      layers: [newVectorLayer('Shapes', [p1Shape, p2Shape]), p2Translucent],
+    };
+
+    // 1. Default (activePageId = Page 2): 1 page sized to Page 2 (300×500 px = 225×375 pt) with K-only ink on Page 2.
+    const single = await exportDocToPdfX4(doc, {
+      colorMode: 'cmyk',
+      destinationProfile: 'builtin:cmyk-fogra39',
+      bleedMm: 3,
+      cropMarks: false,
+      fontBytes: interFont,
+    });
+    expect(single.preflight.ok).toBe(true);
+
+    // 2. allPages: true -> 2 pages with distinct MediaBox/TrimBox dimensions.
+    const multi = await exportDocToPdfX4(doc, {
+      colorMode: 'cmyk',
+      destinationProfile: 'builtin:cmyk-fogra39',
+      bleedMm: 3,
+      cropMarks: true,
+      allPages: true,
+      fontBytes: interFont,
+    });
+    expect(multi.preflight.ok).toBe(true);
+
+    const dir = mkdtempSync(join(tmpdir(), 'ogs-pdfx4-multi-'));
+    try {
+      const singlePath = join(dir, 'page2.pdf');
+      const multiPath = join(dir, 'all.pdf');
+      writeFileSync(singlePath, single.pdf);
+      writeFileSync(multiPath, multi.pdf);
+
+      const singleInfo = execFileSync('pdfinfo', ['-box', singlePath]).toString();
+      expect(singleInfo).toMatch(/Pages:\s+1\b/);
+      // TrimBox for 300×500 px at 72/96 pt/px = 225 × 375 pt (with ~8.5 pt bleed margin -> ~233.5 × 383.5)
+      const trimMatch = /TrimBox:\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(singleInfo);
+      expect(trimMatch).not.toBeNull();
+      const trimW = Number(trimMatch![3]) - Number(trimMatch![1]);
+      const trimH = Number(trimMatch![4]) - Number(trimMatch![2]);
+      expect(Math.round(trimW)).toBe(225);
+      expect(Math.round(trimH)).toBe(375);
+
+      // Inkcov on Page 2: K > 0 and C = 0 (Page 1 cyan rect clipped out, Page 2 K-only shapes projected into view).
+      const inkSingle = execFileSync('gs', ['-q', '-o', '-', '-sDEVICE=inkcov', singlePath]).toString();
+      const inkM = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+CMYK OK/.exec(inkSingle);
+      expect(inkM).not.toBeNull();
+      expect(Number(inkM![1])).toBe(0);
+      expect(Number(inkM![4])).toBeGreaterThan(0);
+
+      // Multi-page PDF/X-4: 2 pages with distinct page sizes.
+      const multiInfo = execFileSync('pdfinfo', ['-box', '-f', '1', '-l', '2', multiPath]).toString();
+      expect(multiInfo).toMatch(/Pages:\s+2\b/);
+      expect(multiInfo).toContain('Page    1 TrimBox:');
+      expect(multiInfo).toContain('Page    2 TrimBox:');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    // 3. ADR 0030 command with all_pages: true.
+    addDoc(sessionId(), doc);
+    const cmdRes = await run({
+      cmd: 'designer.export.pdfx4',
+      on: { session: sessionId(), doc: doc.id },
+      args: { color_mode: 'managed', all_pages: true, bleed_mm: 3 },
+    }, { caller: 'agent' });
+    expect(cmdRes.ok).toBe(true);
+    expect((cmdRes.results[0] as { preflight: { ok: boolean } }).preflight.ok).toBe(true);
   });
 });

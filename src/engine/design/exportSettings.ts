@@ -63,6 +63,7 @@ export interface ExportSettings {
   format: ExportFormat;
   renderMode?: 'master' | 'rendered';
   pdfxColorMode?: 'managed' | 'cmyk';
+  pdfxPages?: 'active' | 'all';
   area: ExportArea;
   size: number | 'width' | 'long-side';
   pixels?: number;

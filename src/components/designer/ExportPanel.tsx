@@ -15,7 +15,7 @@ import { MainOptions, PinButton, usePinned } from './ExportFormatOptions';
 import { OptText } from './ExportFields';
 
 import { blankNotice, emptyPageNotice, hasVisibleContent, hasVisibleContentInBox, isNearUniform, parseColor, samplePreview } from '../../engine/design/exportContrast';
-import { activePageOf, hasMultiplePages } from '../../engine/design/pages';
+import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
 import { ExportMenu } from './ExportFields';
 import { PagesExportSection } from './PagesExportSection';
 import { InlineSelect, InlineToggle } from './InlineControls';
@@ -164,7 +164,11 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
     && geometry.box.w !== geometry.box.h && geometry.box.w * 5 !== geometry.box.h * 4;
   const professional = isProfessionalFormat(settings.format);
   const rows = exportRows(settings);
-  const activeBg = activePageOf(doc).background;
+  const pages = pagesOf(doc);
+  const multiPage = pages.length > 1;
+  const activePage = activePageOf(doc);
+  const activeBg = activePage.background;
+  const pdfxAll = settings.format === 'pdfx4' && multiPage && settings.pdfxPages === 'all';
   const pageColor = settings.background !== undefined ? settings.background : activeBg ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
   const paper = rows[0].format === 'pdf' ? pdfPage(settings.pdf) : undefined;
   const chosen = [...BUILTIN_EXPORTS, ...custom].find((p) => p.id === choice);
@@ -174,8 +178,13 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
   const [short, long] = paper ? PDF_PAPERS[paper.paper].mm : [0, 0];
   const trimMm = paper ? (paper.orientation === 'portrait' ? [short, long] : [long, short]) : [0, 0];
   const paperName = paper ? `${PDF_PAPERS[paper.paper].label} ${paper.orientation}` : '';
-  const info = paper ? `${paperName}${settings.print ? ' trim' : ''} · ${cm(trimMm[0])} × ${cm(trimMm[1])} cm${settings.print ? ` + ${settings.print.bleedMm} mm bleed` : ''}`
-    : geometry ? `${geometry.width} × ${geometry.height} px${rows.length > 1 ? ` · ${rows.length} files` : ''}` : '';
+  const info = pdfxAll
+    ? `${pages.length} pages · native sizes`
+    : paper
+      ? `${paperName}${settings.print ? ' trim' : ''} · ${cm(trimMm[0])} × ${cm(trimMm[1])} cm${settings.print ? ` + ${settings.print.bleedMm} mm bleed` : ''}`
+      : geometry
+        ? `${multiPage && settings.area === 'canvas' ? `${activePage.name} · ` : ''}${geometry.width} × ${geometry.height} px${rows.length > 1 ? ` · ${rows.length} files` : ''}`
+        : '';
   const hasText = doc.layers.some((l) => l.type === 'text' && l.visible);
   const pinned = usePinned();
   const showPrefix = rows.length > 1 || !!settings.prefix || pinned.includes('prefix');
@@ -211,11 +220,11 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
         const preset = [...BUILTIN_EXPORTS, ...custom].find((p) => p.id === id);
         apply(preset?.settings ?? { ...settings, preset: undefined, fitInstagram: undefined }, id);
       }} /></div>
-      {professional ? <p className="opt-hint">Full canvas · native size · single file</p> : <AreaTabs settings={settings} patch={patch} picked={!!objectPicks?.length} pixels={!!getSelection(doc.id)} />}
+      {professional ? <p className="opt-hint">{pdfxAll ? `All ${pages.length} pages · native sizes · single PDF/X-4` : multiPage ? `${activePage.name} · native size · single file` : 'Full canvas · native size · single file'}</p> : <AreaTabs settings={settings} patch={patch} picked={!!objectPicks?.length} pixels={!!getSelection(doc.id)} />}
       {settings.area !== 'canvas' && settings.area !== 'content' && draft.target !== currentExportTarget(doc, settings) && <button type="button" className="opt opt-pick design-export-add" onClick={() => patch({ area: settings.area })}>
         <span className="opt-label">Use current {settings.area === 'layer' ? 'layer' : settings.area === 'objects' ? 'objects' : 'selection'}</span>
       </button>}
-      <span className="field-label design-export-title">{paper ? 'Page' : 'Size'}</span>
+      {!professional && <span className="field-label design-export-title">{paper ? 'Page' : 'Size'}</span>}
       {!professional && geometry && !paper && !settings.outputs?.length && <ExportSize patch={patch} geometry={geometry} />}
       <MainOptions settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText} only={['paper', 'orientation', 'print']} />
       {!professional && <ScaleRows settings={settings} patch={patch} />}
@@ -234,7 +243,8 @@ export function ExportPanel({ sessionId, doc, onBack }: { sessionId: string; doc
       {!professional && <MainOptions settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText} only={false} />}
       {professional && <p className="opt-hint">{settings.format === 'tiff-cmyk' ? 'CMYK 8-bit · FOGRA39 · alpha removed' : settings.format === 'pdfx4' ? 'PDF/X-4 · FOGRA39 output intent · 3 mm bleed' : `Working profile: ${profileSummaryOf(doc.color?.workingProfile ?? 'builtin:srgb', doc.color?.profileDeps)?.name ?? 'sRGB'} · ${settings.format.startsWith('exr') ? 'linear RGB' : 'rendered RGB'}`}</p>}
       {professional && settings.format.startsWith('exr') && <InlineSelect label="EXR output" value={settings.renderMode ?? 'master'} options={[{ value: 'master', label: 'Scene-linear master' }, { value: 'rendered', label: 'Rendered view' }]} onChange={(renderMode) => patch({ renderMode })} />}
-      {settings.format === 'pdfx4' && <InlineSelect label="PDF color" value={settings.pdfxColorMode ?? 'managed'} options={[{ value: 'managed', label: 'Managed RGB and CMYK' }, { value: 'cmyk', label: 'Convert RGB to CMYK' }]} onChange={(pdfxColorMode) => patch({ pdfxColorMode })} />}
+      {settings.format === 'pdfx4' && <div className="brush-row"><InlineSelect label="PDF color" value={settings.pdfxColorMode ?? 'managed'} options={[{ value: 'managed', label: 'Managed RGB and CMYK' }, { value: 'cmyk', label: 'Convert RGB to CMYK' }]} onChange={(pdfxColorMode) => patch({ pdfxColorMode })} /></div>}
+      {settings.format === 'pdfx4' && multiPage && <div className="brush-row"><InlineSelect label="PDF pages" value={settings.pdfxPages ?? 'active'} options={[{ value: 'active', label: `Active page (${activePage.name})` }, { value: 'all', label: `All pages (${pages.length})` }]} onChange={(pdfxPages) => patch({ pdfxPages })} /></div>}
       {showPrefix && <div className="brush-row">{prefixField}</div>}
       <OutputBar settings={settings} baseline={chosen?.settings ?? DEFAULT_EXPORT} patch={patch} hasText={hasText}
         name={<OptText label="Name" value={filename} placeholder={doc.name} onChange={(v) => { setFilename(v); setStatus(undefined); }} />} gear={<>
