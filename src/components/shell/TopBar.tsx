@@ -9,6 +9,7 @@ import type { RemoteProviderId, Workspace } from '../../engine/types';
 import { StudioReopen } from '../studio/StudioReopen';
 import { getLeftSlot, subscribeLeftSlot, setHomeTabsSlot } from './topbarSlot';
 import { saveStatus } from '../../store/saveStatus';
+import { useViewportTier } from '../../lib/breakpoints';
 import { TopBarRightMenu, type RightSubPanel } from './TopBarHub';
 
 const WORKSPACES: Array<{ id: Workspace; label: string; icon: LucideIcon; hint: string }> = [
@@ -49,11 +50,15 @@ export function TopbarActions({ children, side = 'right' }: { children: ReactNod
 
 /** On Home: the place the user came from (Home is an overlay, so the workspace and session are still there). */
 function BackToWorkspace({ workspace, title }: { workspace: string; title: string }) {
-  const label = `${WORKSPACES.find((w) => w.id === workspace)?.label ?? ''} · ${title || 'Untitled'}`;
-  const short = label.length > 28 ? `${label.slice(0, 27)}…` : label;
+  const wsLabel = WORKSPACES.find((w) => w.id === workspace)?.label ?? '';
+  const sessionTitle = title || 'Untitled';
+  const label = `${wsLabel} · ${sessionTitle}`;
+  const maxTitle = Math.max(8, 28 - wsLabel.length - 3);
+  const shortTitle = sessionTitle.length > maxTitle ? `${sessionTitle.slice(0, maxTitle - 1)}…` : sessionTitle;
   return (
     <button type="button" className="topbar-back" aria-label={`Back to ${label}`} title={`Back to ${label}`} onClick={() => setUi({ home: false })}>
-      <ArrowLeft size={14} /><span>{short}</span>
+      <ArrowLeft size={14} />
+      <span>{wsLabel}<span className="topbar-back-title"> · {shortTitle}</span></span>
     </button>
   );
 }
@@ -72,6 +77,7 @@ export function TopBar({
   const home = useStore((s) => s.ui.home);
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
+  const narrow = useViewportTier() === 'mobile';
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -152,7 +158,7 @@ export function TopBar({
           </button>
         )}
         {home && hasSession && <BackToWorkspace workspace={workspace} title={title} />}
-        {home && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
+        {home && !narrow && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && <>
           {editing ? (
             <input
