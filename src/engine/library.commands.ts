@@ -6,7 +6,9 @@ import { resolveSendPlan, sendFingerprint, stable } from './sendInputs';
 import { useStore } from '../store/store';
 import * as A from './actions';
 import { formatLibraryItemIndex, shortText } from './libraryGraph';
+import { listVisualStyles, saveVisualStyle, selectVisualStyle } from './activeStyle';
 import { isKit, KIT_KIND_LIST, TOKEN_TYPES } from './libraryTypes';
+import { isVisualStyle, STYLE_FONT_KINDS } from './styleSpec';
 import { addToSection, replaceSectionAsset } from './librarySections';
 import { autoLinkDocToBrand } from './brandAutoLink';
 import { placeLinkedAsset, syncBrandExportFolder, syncBrandInSession } from './brandSync';
@@ -36,7 +38,10 @@ const graphGroup = z.object({ id, title: z.string(), nodeIds: z.array(id), paren
 const graph = z.object({ nodes: z.array(graphNode), edges: z.array(graphEdge), groups: z.array(graphGroup).optional() }).strict();
 const tokens = z.record(z.string(), z.object({ type: z.enum(TOKEN_TYPES), value: tokVal, description: z.string().optional(), modes: z.record(z.string(), tokVal).optional() }).strict());
 const capture = z.object({ camera: z.string(), tone: z.string(), light: z.string(), texture: z.string(), imperfect: z.array(z.string()).optional() }).strict();
-const subject = z.object({ id, name, kind: kind.optional(), description: z.string().optional(), frontalAssetId: id.optional(), refAssetIds: z.array(id), videoAssetId: id.optional(), voiceId: z.string().optional(), capture: capture.optional() }).strict();
+const styleColor = z.object({ hex: z.string().min(1), pct: z.number().min(0).max(100), role: z.string().optional() }).strict();
+const styleFont = z.object({ name, kind: z.enum(STYLE_FONT_KINDS), role: z.string().optional() }).strict();
+const styleSpec = z.object({ colors: z.array(styleColor).optional(), fonts: z.array(styleFont).optional() }).strict();
+const subject = z.object({ id, name, kind: kind.optional(), description: z.string().optional(), frontalAssetId: id.optional(), refAssetIds: z.array(id), videoAssetId: id.optional(), voiceId: z.string().optional(), capture: capture.optional(), styleSpec: styleSpec.optional() }).strict();
 const imageAvailable = (asset?: string) => !asset || useStore.getState().assets[asset]?.kind === 'image' ? true : `No image asset "${asset}".`;
 const subjectAvailable = (s?: string) => !s || useStore.getState().library.some((x) => x.id === s) ? true : `No subject "${s}".`;
 const itemAvailable = (itemId?: string) => !itemId || useStore.getState().library.some((x) => x.id === itemId && isKit(x)) ? true : `No Library item "${itemId}".`;
@@ -78,5 +83,28 @@ export const commands = [
   defineCommand({ id: 'library.item.sync', title: 'Sync brand updates to designs', description: 'Propagates updated linked logos, component instances and tokens from Library kits to designs in the session.', args: z.object({ doc: id.optional(), includeTokens: z.boolean().optional() }).strict(), effect: 'write', needs: ['session'], available: (ctx) => sessionAvailable(ctx.on.session), run: (ctx, args) => syncBrandInSession(ctx.on.session!, { docId: args.doc, includeTokens: args.includeTokens ?? true, recordNotice: true }) }),
   defineCommand({ id: 'library.item.export_folder', title: 'Sync Inkscape brand folder', description: 'Writes the kit assets and tokens.json to local brand-exports/<kit>/ and points vigente/ to the current version.', args: z.object({ id }).strict(), effect: 'write', available: (_ctx, args) => itemAvailable(args?.id), run: (_ctx, args) => syncBrandExportFolder(args.id) }),
   defineCommand({ id: 'library.item.auto_link', title: 'Auto-link design to brand kit', description: 'Links matching colors, fonts, sizes, radii, widths and logos of the open Designer document to a brand kit in one undo step.', args: z.object({ id: id.optional() }).strict(), effect: 'write', needs: ['session', 'doc'], history: (on) => `designer:${on.doc}`, available: (ctx, args) => { const s = sessionAvailable(ctx.on.session); if (s !== true) return s; if (!getDoc(ctx.on.session!, ctx.on.doc ?? '')) return 'That document is not in this session.'; return args?.id ? itemAvailable(args.id) : true; }, run: (ctx, args) => autoLinkDocToBrand(ctx.on.session!, ctx.on.doc!, args.id) }),
+  defineCommand({
+    id: 'library.style.save',
+    title: 'Save visual style',
+    description: 'Saves a visual style (colors with combination %, exact or descriptive fonts, description, main image and reference images) in Library → Style and activates it in the Studio Style bar by default.',
+    args: z.object({ id: id.optional(), name, description: z.string().optional(), mainAssetId: id.nullable().optional(), refAssetIds: z.array(id).optional(), colors: z.array(styleColor).optional(), fonts: z.array(styleFont).optional(), activate: z.boolean().optional(), replace: z.boolean().optional() }).strict(),
+    effect: 'write',
+    available: (_ctx, args) => {
+      if (args?.mainAssetId) { const ok = imageAvailable(args.mainAssetId); if (ok !== true) return ok; }
+      for (const r of args?.refAssetIds ?? []) { const ok = imageAvailable(r); if (ok !== true) return ok; }
+      return true;
+    },
+    run: (_ctx, args) => saveVisualStyle(args),
+  }),
+  defineCommand({
+    id: 'library.style.use',
+    title: 'Use saved visual style',
+    description: 'Activates a saved visual style by id in the Studio Style bar (or clears the active style when id is null).',
+    args: z.object({ id: id.nullable() }).strict(),
+    effect: 'write',
+    available: (_ctx, args) => !args?.id || useStore.getState().library.some((x) => x.id === args.id && isVisualStyle(x) && !isKit(x)) ? true : `No style "${args.id}".`,
+    run: (_ctx, args) => ({ activeStyleId: selectVisualStyle(args.id)?.id ?? null }),
+  }),
+  defineCommand({ id: 'library.style.list', title: 'List saved visual styles', args: z.object({}).strict(), effect: 'read', run: () => listVisualStyles() }),
 ];
-export const LIBRARY_ACTIONS = { saveSubject: 'library.subject.save', deleteSubject: 'library.subject.delete', libraryItem: 'library.subject.get', subjectFromAsset: 'library.subject.from_asset', saveSheetViews: 'library.subject.from_sheet', subjectFromAttachments: 'library.subject.from_attachments', createRecraftStyle: 'library.style.create', createSubjectVoice: 'library.voice.create', createItem: 'library.item.create', saveItem: 'library.item.save', openItem: 'library.item.open', restoreItemVersion: 'library.item.restore', deleteItem: 'library.item.delete', readItem: 'library.item.read', listItems: 'library.item.list', insertComponent: 'library.item.insert', addToSection: 'library.item.add', fontList: 'library.font.list', placeLinkedAsset: 'library.item.place_asset', replaceSectionAsset: 'library.item.replace_asset', syncBrandInSession: 'library.item.sync', syncBrandExportFolder: 'library.item.export_folder', autoLinkDocToBrand: 'library.item.auto_link' } as const;
+export const LIBRARY_ACTIONS = { saveSubject: 'library.subject.save', deleteSubject: 'library.subject.delete', libraryItem: 'library.subject.get', subjectFromAsset: 'library.subject.from_asset', saveSheetViews: 'library.subject.from_sheet', subjectFromAttachments: 'library.subject.from_attachments', createRecraftStyle: 'library.style.create', createSubjectVoice: 'library.voice.create', createItem: 'library.item.create', saveItem: 'library.item.save', openItem: 'library.item.open', restoreItemVersion: 'library.item.restore', deleteItem: 'library.item.delete', readItem: 'library.item.read', listItems: 'library.item.list', insertComponent: 'library.item.insert', addToSection: 'library.item.add', fontList: 'library.font.list', placeLinkedAsset: 'library.item.place_asset', replaceSectionAsset: 'library.item.replace_asset', syncBrandInSession: 'library.item.sync', syncBrandExportFolder: 'library.item.export_folder', autoLinkDocToBrand: 'library.item.auto_link', saveVisualStyle: 'library.style.save', selectVisualStyle: 'library.style.use', listVisualStyles: 'library.style.list' } as const;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowUp, CircleAlert, CircleStop, Info, TriangleAlert, X } from '../ui/icons';
 import { dismissAlert, useAlerts } from '../../engine/alerts';
 import { useStore } from '../../store/store';
@@ -6,6 +6,7 @@ import { AgentControls } from './AgentControls';
 import { AgentModelControls } from './AgentModelControls';
 import { MediaControls, ModelChip } from './MediaControls';
 import { ScrollRail } from './ScrollRail';
+import { StyleStripContent, StyleTabButton } from './StyleChip';
 
 export function AgentSend({ busy, canSend, submit, stop }: { busy: boolean; canSend: boolean; submit: () => void; stop: () => void }) {
   return busy ? (
@@ -19,11 +20,24 @@ export function AgentSend({ busy, canSend, submit, stop }: { busy: boolean; canS
 export function ComposerStrip({ target, chatNodeId }: { /** What a generation lands on, when the workspace has a choice. */ target?: ReactNode; /** The chat this composer belongs to: its recipient is the agent whose model it shows. */ chatNodeId?: string }) {
   const mode = useStore((s) => s.composer.mode);
   const workspace = useStore((s) => s.ui.workspace);
+  const [styleTab, setStyleTab] = useState(false);
   const agent = mode === 'agent', designer = workspace === 'designer';
+  const supportsStyle = agent || mode === 'image' || mode === 'video';
+  const showStyleOnly = supportsStyle && styleTab;
   return <div className="composer-strip" aria-label="Mode settings" role="group">
     <ScrollRail backLabel="Previous settings" onLabel="More settings">
-      {agent ? <AgentControls showMode={!designer} activeOnly={false} /> : <MediaControls kind={mode} showModel={false} />}
-      {target}
+      {showStyleOnly ? (
+        <>
+          <StyleTabButton open onToggle={() => setStyleTab(false)} />
+          <StyleStripContent />
+        </>
+      ) : (
+        <>
+          {agent ? <AgentControls showMode={!designer} activeOnly={false} /> : <MediaControls kind={mode} showModel={false} />}
+          {supportsStyle ? <StyleTabButton open={false} onToggle={() => setStyleTab(true)} /> : null}
+          {target}
+        </>
+      )}
     </ScrollRail>
     <div className="composer-strip-end">
       {agent ? (designer ? null : <AgentModelControls chatNodeId={chatNodeId} />) : <ModelChip kind={mode} />}

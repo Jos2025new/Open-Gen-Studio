@@ -63,7 +63,7 @@ export interface RealismCtx {
 export function withRealism(prompt: string, mode: Realism = 'balanced', modelId = '', shot?: string, ctx: RealismCtx = {}): string {
   const text = prompt.trim();
   if (!text || mode === 'none' || text.startsWith('{') || /= style reference only/.test(text)) return prompt;
-  if (NOT_PHOTO.test(text) && !ASKS_PHOTO.test(text)) return prompt;
+  if ((NOT_PHOTO.test(text) || /\bVisual style(?:\s*\([^)]*\))?:/i.test(text)) && !ASKS_PHOTO.test(text)) return prompt;
   const policy = REALISM_POLICY.find((x) => x.match.test(modelId))?.policy;
   if (policy === 'none') return prompt;
   const reg = register(mode);

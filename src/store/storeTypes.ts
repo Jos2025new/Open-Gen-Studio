@@ -42,6 +42,8 @@ export interface ComposerState {
   skillId: string | null;
   /** Library entry (moodboard, design system or brand kit) the agent works with. */
   kitId?: string | null;
+  /** Library visual style (kind 'style') active in Studio and remembered by the agent, independent of Brand. */
+  styleId?: string | null;
   workflowId: string | null;
   text: string;
   image: { modelRef: string; settings: GenSettings };

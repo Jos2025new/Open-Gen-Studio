@@ -10,6 +10,7 @@ import { VIEWABLE_MEDIA_KINDS, type LlmMessage, type PlanFeedItem, type Question
 import { appendFeed, autoTitleSession, removeFeedItem, setComposer, updateFeedItem } from '../../store/store';
 import { buildContext } from './context';
 import { activeKit, activeKitImages, loadActiveKit } from '../activeKit';
+import { activeStyleImages } from '../activeStyle';
 import { activeDoc } from '../design/actions';
 import { fontById, keepInSession } from '../fontFiles';
 import { agentSeesImages, attachmentParts, stripImages, trimReferenceResults, userMessage } from './attachments';
@@ -160,8 +161,8 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   const ctx = buildContext(session(sessionId), contextOpts(sessionId, to.id, workspace, attachments));
   const parts = await visibleAttachments(sessionId, workspace, attachments, runId, to.id);
   if (stop.aborted) return;
-  // The picked Library entry is seen, not only listed.
-  const kitImages = activeKitImages().filter((id) => !attachments.includes(id));
+  // The picked Library entry and active visual style are seen, not only listed.
+  const kitImages = [...new Set([...activeKitImages(), ...activeStyleImages()])].filter((id) => !attachments.includes(id));
   if (kitImages.length && agentSeesImages(sessionId, to.id)) {
     parts.push(...await attachmentParts(kitImages));
     if (stop.aborted) return;
