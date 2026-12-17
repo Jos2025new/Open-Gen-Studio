@@ -856,7 +856,9 @@
 
   .app:has(.home .panel-gallery) .gallery .browser-head {
     padding-left: 3.25rem;
+    padding-right: var(--m-pad-x, 1rem);
     min-height: var(--m-topbar-h, 3.5rem);
+    box-sizing: border-box;
   }
 
   .workspace.ws-chat:has(.chat-empty) {

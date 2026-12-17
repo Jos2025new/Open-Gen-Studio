@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Archive, EyeOff, Folder, Search, Star } from '../ui/icons';
+import { Archive, Clock, EyeOff, Folder, Search, Star } from '../ui/icons';
 import { isListed } from '../../lib/assetFilter';
 import { setUi, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
@@ -129,8 +129,8 @@ export function SessionsFloatDock({
   return (
     <div className="browser-float-dock sessions-float-dock" role="navigation" aria-label="Sessions sections">
       <div className="browser-seg">
-        <button type="button" className={tab === 'recents' ? 'is-on' : ''} aria-pressed={tab === 'recents'} onClick={onRecents}>Recents</button>
-        <button type="button" className={tab === 'browse' ? 'is-on' : ''} aria-pressed={tab === 'browse'} onClick={onBrowse}>Browse</button>
+        <button type="button" className={tab === 'recents' ? 'is-on' : ''} aria-pressed={tab === 'recents'} onClick={onRecents}><Clock size={16} />Recents</button>
+        <button type="button" className={tab === 'browse' ? 'is-on' : ''} aria-pressed={tab === 'browse'} onClick={onBrowse}><Folder size={16} />Browse</button>
       </div>
       <button
         type="button"
@@ -139,7 +139,7 @@ export function SessionsFloatDock({
         aria-pressed={searchOpen}
         onClick={onSearch}
       >
-        <Search size={16} />
+        <Search size={20} />
       </button>
     </div>
   );

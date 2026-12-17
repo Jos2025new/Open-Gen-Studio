@@ -1,6 +1,6 @@
 import { useContext, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, AudioLines, Box, EyeOff, Film, Image, MessageSquare, Search, Star, type LucideIcon } from '../ui/icons';
+import { Archive, AudioLines, Box, EyeOff, Film, Image, Images, LayoutGrid, MessageSquare, Search, Star, type LucideIcon } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
 import { useViewportTier } from '../../lib/breakpoints';
 import { useStore } from '../../store/store';
@@ -172,8 +172,8 @@ export function LibraryFloatDock({
   const dock = (
     <div className="browser-float-dock" role="navigation" aria-label="Library sections">
       <div className="browser-seg">
-        <button type="button" className={tab === 'gallery' ? 'is-on' : ''} aria-pressed={tab === 'gallery'} onClick={onGallery}>Gallery</button>
-        <button type="button" className={tab === 'collections' ? 'is-on' : ''} aria-pressed={tab === 'collections'} onClick={onCollections}>Collections</button>
+        <button type="button" className={tab === 'gallery' ? 'is-on' : ''} aria-pressed={tab === 'gallery'} onClick={onGallery}><Images size={16} />Gallery</button>
+        <button type="button" className={tab === 'collections' ? 'is-on' : ''} aria-pressed={tab === 'collections'} onClick={onCollections}><LayoutGrid size={16} />Collections</button>
       </div>
       <button
         type="button"
@@ -182,7 +182,7 @@ export function LibraryFloatDock({
         aria-pressed={searchOpen}
         onClick={onSearch}
       >
-        <Search size={16} />
+        <Search size={20} />
       </button>
     </div>
   );
