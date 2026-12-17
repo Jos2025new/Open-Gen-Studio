@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Library, X } from '../ui/icons';
 import { usePref } from '../ui/hooks';
 import { IconButton } from '../ui/primitives';
@@ -52,12 +53,12 @@ export function SpaceFrame({ label, panel, board }: { label: string; panel: Reac
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDrag(width); }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); save(clamp(width + (e.key === 'ArrowRight' ? 16 : -16))); } }} />
         {board}
-        {narrow && sheet !== null ? (
+        {narrow && sheet !== null ? createPortal(
           <div className="space-mobile-sheet-backdrop" onClick={() => setSheet(null)}>
             <div className="space-mobile-sheet" role="dialog" aria-label={sheet === 'generations' ? 'Generations' : 'Library'} onClick={(e) => e.stopPropagation()}>
               <div className="space-mobile-sheet-handle" aria-hidden="true" />
               <div className="space-mobile-sheet-head">
-                <span className="space-mobile-sheet-title">{sheet === 'generations' ? 'Generations' : 'Library'}</span>
+                {sheet === 'generations' ? <span className="space-mobile-sheet-title">Generations</span> : null}
                 {sheet === 'library' ? (
                   <button type="button" className="space-mobile-sheet-open" onClick={() => { setSheet(null); openLibrary(); }}>Open full</button>
                 ) : null}
@@ -67,7 +68,8 @@ export function SpaceFrame({ label, panel, board }: { label: string; panel: Reac
                 {sheet === 'generations' ? board : <PanelCompact.Provider value><GalleryPanel /></PanelCompact.Provider>}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body,
         ) : null}
       </div>
     </SpaceSheetContext.Provider>
@@ -111,13 +113,14 @@ export function SpaceHead({ title }: { title: string }) {
               <span>Generations</span>
               {running > 0 ? <span className="space-gen-badge num" aria-label={`${running} running`}>{running}</span> : null}
             </button>
-            <IconButton
-              icon={Library}
-              label="Library"
-              size="sm"
-              active={sheet === 'library'}
+            <button
+              type="button"
+              className={`space-lib-btn ${sheet === 'library' ? 'is-active' : ''}`}
+              aria-label="Library"
               onClick={(e) => { e.currentTarget.blur(); setSheet(sheet === 'library' ? null : 'library'); }}
-            />
+            >
+              <Library size={16} strokeWidth={1.7} />
+            </button>
           </div>
         </TopbarActions>
       </>

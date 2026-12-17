@@ -130,13 +130,13 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
     act(() => host.querySelector<HTMLButtonElement>('[data-space-mode="create"]')!.click());
     expect(useStore.getState().ui.space).toBe('create');
 
-    expect(host.querySelector('.space-mobile-sheet')).toBeNull();
+    expect(document.body.querySelector('.space-mobile-sheet')).toBeNull();
     act(() => { host.querySelector<HTMLButtonElement>('[data-space-gen-pill]')!.click(); });
-    expect(host.querySelector('.space-mobile-sheet')?.getAttribute('aria-label')).toBe('Generations');
+    expect(document.body.querySelector('.space-mobile-sheet')?.getAttribute('aria-label')).toBe('Generations');
     act(() => { host.querySelector<HTMLButtonElement>('.space-head-actions [aria-label="Library"]')!.click(); });
-    expect(host.querySelector('.space-mobile-sheet')?.getAttribute('aria-label')).toBe('Library');
-    act(() => { host.querySelector<HTMLButtonElement>('.space-mobile-sheet-head [aria-label="Close"]')!.click(); });
-    expect(host.querySelector('.space-mobile-sheet')).toBeNull();
+    expect(document.body.querySelector('.space-mobile-sheet')?.getAttribute('aria-label')).toBe('Library');
+    act(() => { document.body.querySelector<HTMLButtonElement>('.space-mobile-sheet-head [aria-label="Close"]')!.click(); });
+    expect(document.body.querySelector('.space-mobile-sheet')).toBeNull();
     vi.unstubAllGlobals();
   });
 

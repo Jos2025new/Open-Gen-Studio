@@ -317,11 +317,22 @@
     margin-left: auto;
   }
 
-  .space-head-actions .icon-btn {
+  .space-head-actions .icon-btn,
+  .space-head-actions .space-lib-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 2.25rem;
     height: 2.25rem;
     min-width: 2.25rem;
     min-height: 2.25rem;
+    border-radius: var(--r-s);
+    color: var(--text-2);
+  }
+
+  .space-head-actions .space-lib-btn.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
   }
 
   .space-gen-pill {
@@ -388,7 +399,7 @@
   .space-mobile-sheet-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 90;
+    z-index: 120;
     background: var(--overlay);
     display: flex;
     align-items: flex-end;
@@ -398,12 +409,12 @@
   .space-mobile-sheet {
     position: fixed;
     inset: auto 0 0 0;
-    z-index: 95;
+    z-index: 125;
     width: 100%;
     height: 80dvh;
     max-height: 80dvh;
     border-radius: var(--r-l) var(--r-l) 0 0;
-    background: var(--surface);
+    background: var(--bg-canvas);
     border-top: 1px solid var(--border);
     box-shadow: var(--shadow-pop);
     display: flex;
@@ -424,9 +435,10 @@
   .space-mobile-sheet-head {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--sp-2);
-    padding: var(--sp-1) var(--sp-3) var(--sp-2);
-    border-bottom: 1px solid var(--border);
+    padding: 0.25rem 1rem 0;
+    border-bottom: 0;
     flex-shrink: 0;
   }
 
@@ -455,6 +467,11 @@
     background: var(--bg-canvas);
     display: flex;
     flex-direction: column;
+  }
+
+  .space-mobile-sheet-body .gallery,
+  .space-mobile-sheet-body .gallery-controls {
+    background: transparent;
   }
 
   .space-mobile-sheet-body > .space-board,
