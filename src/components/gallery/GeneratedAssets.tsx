@@ -10,6 +10,7 @@ import { uidTime } from '../../lib/id';
 import { formatRelative, groupByDate } from '../../lib/format';
 import type { Asset, MediaKind, Subject } from '../../engine/types';
 import { usePanelExpanded } from '../shell/panelEmbed';
+import { useViewportTier } from '../../lib/breakpoints';
 import { PlaceModeFilter, matchesMode, matchesPlace, type ModeFilter, type PlaceFilter } from '../ui/PlaceModeFilter';
 import { MODE_LABEL, PLACE_LABEL } from '../../engine/placeTypes';
 import { JustifiedGrid } from '../ui/JustifiedGrid';
@@ -76,6 +77,7 @@ export function GeneratedAssets({
   const assets = useStore((s) => s.assets);
   const generations = useStore((s) => s.generations);
   const { expanded, embedded } = usePanelExpanded();
+  const narrow = useViewportTier() === 'mobile';
   const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const [q, setQ] = useState('');
   const [localSearchOpen, setLocalSearchOpen] = useState(false);
@@ -227,7 +229,7 @@ export function GeneratedAssets({
           else setSelectingMode(true);
         }}
         searchOpen={isSearchOpen}
-        onToggleSearch={handleToggleSearch}
+        onToggleSearch={narrow ? undefined : handleToggleSearch}
         expanded={expanded}
         onExpand={onExpand}
         onClose={onClose}

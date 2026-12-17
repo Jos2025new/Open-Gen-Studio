@@ -855,6 +855,30 @@
     align-items: stretch;
   }
 
+  .chat-empty {
+    padding-bottom: 10rem;
+  }
+
+  :root .app .workspace.ws-chat .composer-dock,
+  :root .app .workspace.ws-chat:has(.chat-empty) .composer-dock,
+  :root .app .workspace.ws-chat.has-studio-board .composer-dock,
+  :root .app .workspace.ws-chat.has-studio-board:has(.chat-empty) .composer-dock {
+    position: absolute;
+    left: var(--m-pad-x, 1rem);
+    right: var(--m-pad-x, 1rem);
+    bottom: 0.75rem;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    transform: none;
+  }
+
+  :root .app .workspace.ws-chat .composer-dock .composer {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+
   .chat-welcome,
   .chat-empty .suggestions {
     width: 100%;

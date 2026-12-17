@@ -1,7 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
+import { useContext, useMemo, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Archive, AudioLines, Box, EyeOff, Film, Image, MessageSquare, Search, Star, type LucideIcon } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
+import { useViewportTier } from '../../lib/breakpoints';
 import { useStore } from '../../store/store';
+import { PanelCompact } from '../shell/panelEmbed';
 import { BrowserHeader } from '../ui/BrowserChrome';
 
 export interface CollectionSource {
@@ -164,7 +167,9 @@ export function LibraryFloatDock({
   onCollections: () => void;
   onSearch: () => void;
 }) {
-  return (
+  const narrow = useViewportTier() === 'mobile';
+  const compact = useContext(PanelCompact);
+  const dock = (
     <div className="browser-float-dock" role="navigation" aria-label="Library sections">
       <div className="browser-seg">
         <button type="button" className={tab === 'gallery' ? 'is-on' : ''} aria-pressed={tab === 'gallery'} onClick={onGallery}>Gallery</button>
@@ -181,4 +186,5 @@ export function LibraryFloatDock({
       </button>
     </div>
   );
+  return narrow && !compact ? createPortal(dock, document.body) : dock;
 }
