@@ -7,6 +7,8 @@ import { Button, IconButton, Segmented } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import type { Session, Workspace } from '../../engine/types';
 import { usePanelExpanded } from './panelEmbed';
+import { useViewportTier } from '../../lib/breakpoints';
+import { SessionsBrowse, SessionsFloatDock } from './SessionsBrowse';
 import { visibleSessions } from '../../store/spaceSession';
 import { setSessionsArchived } from '../../store/sessionArchive';
 import { setUserHidden } from '../../store/userHidden';
@@ -58,6 +60,10 @@ export function SessionsPanel() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [selectingMode, setSelectingMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [tab, setTab] = useState<'recents' | 'browse'>('recents');
+  const [fromBrowse, setFromBrowse] = useState(false);
+  const [browseTitle, setBrowseTitle] = useState('Sessions');
+  const narrow = useViewportTier() === 'mobile';
   const selecting = selectingMode || selected.size > 0;
   const headerNewPop = usePopover();
   const bulkDel = usePopover();
@@ -136,12 +142,25 @@ export function SessionsPanel() {
 
   const anyFilter = canvas !== 'all' || quickMode !== 'all' || pinnedOnly || showHidden || shelf === 'archived';
   const clearAllFilters = () => { setCanvas('all'); setQuickMode('all'); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); setSelected(new Set()); };
+  const pinnedCount = useMemo(() => visibleSessions(sessions).filter((s) => s.pinned && !s.archived && (showHidden || !s.userHidden)).length, [sessions, showHidden]);
+  const openRecentsTab = () => { setTab('recents'); setFromBrowse(false); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); };
+  const openBrowseTab = () => { setTab('browse'); setFromBrowse(false); stopSelecting(); };
+  const desktopTabs = (
+    <div className="browser-seg browser-desktop-seg" role="tablist" aria-label="Sessions view">
+      <button type="button" role="tab" aria-selected={tab === 'recents'} className={tab === 'recents' ? 'is-on' : ''} onClick={openRecentsTab}>Recents</button>
+      <button type="button" role="tab" aria-selected={tab === 'browse'} className={tab === 'browse' ? 'is-on' : ''} onClick={openBrowseTab}>Browse</button>
+    </div>
+  );
+  const backToBrowse = fromBrowse ? () => { openBrowseTab(); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); } : undefined;
 
   return (
     <div role="region" aria-label="Sessions" className={`sessions layout-${layout}`}>
       <BrowserHeader
-        title={shelf === 'archived' ? 'Archived' : 'Sessions'}
-        subtitle={`${list.length} session${list.length === 1 ? '' : 's'}`}
+        title={tab === 'browse' ? 'Browse' : fromBrowse ? browseTitle : shelf === 'archived' ? 'Archived' : 'Sessions'}
+        subtitle={tab === 'browse' ? undefined : `${list.length} session${list.length === 1 ? '' : 's'}`}
+        onBack={backToBrowse}
+        backLabel="Browse"
+        leftExtra={desktopTabs}
         actions={
           <>
             <button ref={headerNewPop.ref} type="button" className="browser-icon-pill" aria-label="New session" aria-expanded={headerNewPop.open} onClick={headerNewPop.toggle}>
@@ -166,7 +185,7 @@ export function SessionsPanel() {
           <>
             <div className="sv-row">
               <span className="sv-label">Source</span>
-              <div className="pc-flags">
+              <div className="pc-flags browser-filter-wrap">
                 {SOURCES.map(({ id, label, icon: Icon }) => (
                   <button key={id} type="button" className={`canvas-tab${canvas === id ? ' is-on' : ''}`} aria-pressed={canvas === id} onClick={() => { setCanvas(id); setSelected(new Set()); }}>
                     <Icon size={13} /> {label}
@@ -190,7 +209,7 @@ export function SessionsPanel() {
               <Segmented value={basis} size="sm" onChange={setBasis} options={[{ value: 'updated', label: 'Last activity' }, { value: 'created', label: 'Created' }]} />
             </div>
             {layout === 'card' ? <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div> : null}
-            <ToggleRow label="Pinned only" checked={pinnedOnly} onChange={setPinnedOnly} />
+            <ToggleRow label="Favorites only" checked={pinnedOnly} onChange={setPinnedOnly} />
             <ToggleRow label="Show hidden" count={hiddenCount} checked={showHidden} onChange={(v) => { setShowHidden(v); clear(); }} />
             <ToggleRow label="Archived" count={archivedCount} checked={shelf === 'archived'} onChange={(v) => { setShelf(v ? 'archived' : 'recent'); clear(); }} />
             {empties.length ? (
@@ -201,10 +220,10 @@ export function SessionsPanel() {
             <Button size="sm" variant="ghost" disabled={!anyFilter} onClick={clearAllFilters}>Clear filters</Button>
           </>
         )}
-        selecting={selecting}
-        onToggleSelect={() => { if (selecting) stopSelecting(); else setSelectingMode(true); }}
+        selecting={tab === 'recents' ? selecting : undefined}
+        onToggleSelect={tab === 'recents' ? () => { if (selecting) stopSelecting(); else setSelectingMode(true); } : undefined}
         searchOpen={searchOpen}
-        onToggleSearch={() => setSearchOpen((v) => !v)}
+        onToggleSearch={narrow ? undefined : () => setSearchOpen((v) => !v)}
         expanded={expanded}
         onExpand={embedded ? undefined : () => setUi({ panelExpanded: !expanded })}
         onClose={embedded ? undefined : () => setUi({ panel: null })}
@@ -217,6 +236,18 @@ export function SessionsPanel() {
         inputLabel="Search sessions (mobile)"
         onClose={() => setSearchOpen(false)}
       />
+      {tab === 'browse' ? (
+        <SessionsBrowse
+          pinnedCount={pinnedCount}
+          archivedCount={archivedCount}
+          hiddenCount={hiddenCount}
+          onOpenFavorites={() => { setTab('recents'); setFromBrowse(true); setBrowseTitle('Favorites'); setPinnedOnly(true); setShowHidden(false); setShelf('recent'); }}
+          onOpenArchived={() => { setTab('recents'); setFromBrowse(true); setBrowseTitle('Archived'); setShelf('archived'); setPinnedOnly(false); setShowHidden(false); }}
+          onOpenHidden={() => { setTab('recents'); setFromBrowse(true); setBrowseTitle('Hidden'); setShowHidden(true); setPinnedOnly(false); setShelf('recent'); }}
+          onSelectSessions={() => { setTab('recents'); setFromBrowse(false); setSelectingMode(true); }}
+        />
+      ) : (
+      <>
       <div className="sessions-controls">
         <div className="sessions-filter-bar pc-bar browser-desktop-controls">
         <div className="pc-grp pc-left">
@@ -330,6 +361,15 @@ export function SessionsPanel() {
       />
       </div>
       </div>
+      </>
+      )}
+      <SessionsFloatDock
+        tab={tab}
+        searchOpen={searchOpen}
+        onRecents={openRecentsTab}
+        onBrowse={openBrowseTab}
+        onSearch={() => { if (tab === 'browse') setTab('recents'); setSearchOpen((v) => !v); }}
+      />
     </div>
   );
 }

@@ -241,5 +241,20 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
 
     act(() => { host.querySelector<HTMLButtonElement>('.browser-head [aria-label="Search"]')?.click(); });
     expect(host.querySelector('.browser-search input[aria-label="Search sessions (mobile)"]')).not.toBeNull();
+
+    // Switch to Browse via SessionsFloatDock, drill into Favorites, and return via Back
+    const browseBtn = [...host.querySelectorAll<HTMLButtonElement>('.sessions-float-dock button')].find((b) => b.textContent === 'Browse');
+    expect(browseBtn).toBeTruthy();
+    act(() => { browseBtn!.click(); });
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Browse');
+    expect(host.querySelector('.lib-col-card.is-disabled')?.textContent).toContain('Projects');
+    const favBtn = [...host.querySelectorAll<HTMLButtonElement>('.lib-col-card')].find((b) => b.textContent?.includes('Favorites'));
+    expect(favBtn).toBeTruthy();
+    act(() => { favBtn!.click(); });
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Favorites');
+    const backBtn = host.querySelector<HTMLButtonElement>('.browser-back-btn[aria-label="Browse"]');
+    expect(backBtn).not.toBeNull();
+    act(() => { backBtn!.click(); });
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Browse');
   });
 });
