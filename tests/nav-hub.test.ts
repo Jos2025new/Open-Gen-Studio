@@ -10,8 +10,8 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { MobileHubBar } from '../src/components/shell/MobileHubBar';
-import { TopBar } from '../src/components/shell/TopBar';
-import { SpaceHead } from '../src/components/space/SpaceFrame';
+import { TopBar, TopbarSlotContext } from '../src/components/shell/TopBar';
+import { SpaceFrame, SpaceHead } from '../src/components/space/SpaceFrame';
 import { StudioMobileTabs } from '../src/components/studio/StudioMobileTabs';
 import { StudioBoard } from '../src/components/studio/StudioBoard';
 import { SessionSwitcherBody } from '../src/components/shell/SessionSwitcher';
@@ -109,13 +109,35 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
     expect(useStore.getState().ui.workspace).toBe('designer');
   });
 
-  it('switches between Create and Tools inside SpaceHead', () => {
+  it('switches between Create and Tools inside SpaceHead and opens Generations/Library sheets from TopBar portals on mobile', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
     setUi({ home: false, workspace: 'chat', space: 'create' });
-    act(() => root.render(createElement(SpaceHead, { title: 'Create' })));
+    act(() => root.render(createElement(
+      TopbarSlotContext.Provider,
+      { value: null },
+      createElement(TopBar, { slotRef: () => {} }),
+      createElement(SpaceFrame, {
+        label: 'Create Media',
+        panel: createElement(SpaceHead, { title: 'Create' }),
+        board: createElement('div', { className: 'space-board' }, 'Board content'),
+      }),
+    )));
+    expect(host.querySelector('.session-title-btn')).toBeNull();
+    expect(host.querySelector('.topbar-more-btn')).toBeNull();
+    expect(host.querySelector('.space-panel-head')).toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('[data-space-mode="tools"]')!.click());
     expect(useStore.getState().ui.space).toBe('tools');
     act(() => host.querySelector<HTMLButtonElement>('[data-space-mode="create"]')!.click());
     expect(useStore.getState().ui.space).toBe('create');
+
+    expect(host.querySelector('.space-mobile-sheet')).toBeNull();
+    act(() => { host.querySelector<HTMLButtonElement>('[data-space-gen-pill]')!.click(); });
+    expect(host.querySelector('.space-mobile-sheet')?.getAttribute('aria-label')).toBe('Generations');
+    act(() => { host.querySelector<HTMLButtonElement>('.space-head-actions [aria-label="Library"]')!.click(); });
+    expect(host.querySelector('.space-mobile-sheet')?.getAttribute('aria-label')).toBe('Library');
+    act(() => { host.querySelector<HTMLButtonElement>('.space-mobile-sheet-head [aria-label="Close"]')!.click(); });
+    expect(host.querySelector('.space-mobile-sheet')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('uses rem units, safe-area-inset-bottom, and calm-frame tokens in mobile-hub-bar.css', () => {

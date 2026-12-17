@@ -80,6 +80,8 @@ export function TopBar({
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
   const narrow = useViewportTier() === 'mobile';
+  const inSpace = space === 'create' || space === 'tools';
+  const hideSessionChrome = narrow && inSpace && !home;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -162,7 +164,7 @@ export function TopBar({
         {home && hasSession && <BackToWorkspace workspace={workspace} title={title} />}
         {home && !narrow && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
-        {!home && !(studioHubOpen && narrow) && <>
+        {!home && !(studioHubOpen && narrow) && !hideSessionChrome && <>
           {editing ? (
             <input
               ref={inputRef}
@@ -189,7 +191,8 @@ export function TopBar({
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        <TopBarRightMenu
+        {!hideSessionChrome && (
+          <TopBarRightMenu
           open={menuPop.open}
           subPanel={subPanel}
           onToggle={() => {
@@ -213,8 +216,9 @@ export function TopBar({
           connectedCount={connected.length}
           shownProviders={shownProviders}
           onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
-        />
-        {!home && workspace === 'chat' ? <StudioReopen /> : null}
+          />
+        )}
+        {!hideSessionChrome && !home && workspace === 'chat' ? <StudioReopen /> : null}
         <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />
       </div>
     </header>
