@@ -89,6 +89,22 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(onChange).toHaveBeenCalledWith('board');
   });
 
+  it('hides SessionSwitcher and StudioReopen on desktop in Create/Tools while keeping TopBarRightMenu and SpaceHead switcher', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    setUi({ home: false, workspace: 'chat', space: 'create', omni: false });
+    act(() => root.render(createElement(
+      'div',
+      null,
+      createElement(TopBar, { slotRef: () => {} }),
+      createElement(SpaceHead, { title: 'Create' }),
+    )));
+    expect(host.querySelector('.session-title-btn')).toBeNull();
+    expect(host.querySelector('.studio-reopen-btn')).toBeNull();
+    expect(host.querySelector('.topbar-more-btn')).not.toBeNull();
+    expect(host.querySelector('.space-panel-head .space-mode-switch')).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it('renders Full Canvas / Full Designer pill in StudioBoard for nodes and designer views', () => {
     setStudioBoard({ open: true, view: 'nodes' });
     act(() => root.render(createElement(StudioBoard)));

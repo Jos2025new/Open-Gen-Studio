@@ -93,15 +93,16 @@ export function SpaceHead({ title }: { title: string }) {
     if (space === 'tools') return;
     setUi({ workspace: 'chat', home: false, space: 'tools', toolOp: toolOp ?? TOOLS_MAIN[0].id, panel: null });
   };
+  const modeSwitch = (
+    <div className="space-mode-switch" role="group" aria-label="Create or Tools">
+      <button type="button" aria-pressed={space === 'create'} className={`space-mode-btn ${space === 'create' ? 'is-active' : ''}`} data-space-mode="create" onClick={toCreate}>Create</button>
+      <button type="button" aria-pressed={space === 'tools'} className={`space-mode-btn ${space === 'tools' ? 'is-active' : ''}`} data-space-mode="tools" onClick={toTools}>Tools</button>
+    </div>
+  );
   if (narrow) {
     return (
       <>
-        <TopbarActions side="start">
-          <div className="space-mode-switch" role="group" aria-label="Create or Tools">
-            <button type="button" aria-pressed={space === 'create'} className={`space-mode-btn ${space === 'create' ? 'is-active' : ''}`} data-space-mode="create" onClick={toCreate}>Create</button>
-            <button type="button" aria-pressed={space === 'tools'} className={`space-mode-btn ${space === 'tools' ? 'is-active' : ''}`} data-space-mode="tools" onClick={toTools}>Tools</button>
-          </div>
-        </TopbarActions>
+        <TopbarActions side="start">{modeSwitch}</TopbarActions>
         <TopbarActions side="right">
           <div className="space-head-actions">
             <button
@@ -126,8 +127,8 @@ export function SpaceHead({ title }: { title: string }) {
       </>
     );
   }
-  return <header className="space-panel-head">
-    <h2 className="space-panel-title">{title}</h2>
+  return <header className="space-panel-head" aria-label={title}>
+    {modeSwitch}
     <IconButton icon={Library} label="Library" size="sm" onClick={openLibrary} />
   </header>;
 }

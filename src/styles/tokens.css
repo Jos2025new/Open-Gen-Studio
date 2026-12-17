@@ -1,6 +1,10 @@
 :root {
   --text-scale: 1;
   color-scheme: dark;
+  --shell-pad-x: 0.75rem;
+  --shell-topbar-h: var(--topbar-h);
+  --shell-row-h: 2.125rem;
+  --shell-group-gap: 0.75rem;
 
   /* Surfaces: near-black neutrals, one step apart. */
   --bg: #1e1f20;
@@ -200,11 +204,15 @@ select option, select optgroup { background-color: var(--surface, #141417); colo
 /* Mobile profile tokens (source of truth for <= 767px). */
 @media (max-width: 767px) {
   :root {
-    --m-pad-x: 1rem;
-    --m-topbar-h: 3.5rem;
+    --shell-pad-x: 1rem;
+    --shell-topbar-h: 3.5rem;
+    --shell-row-h: 2.5rem;
+    --shell-group-gap: 1rem;
+    --m-pad-x: var(--shell-pad-x);
+    --m-topbar-h: var(--shell-topbar-h);
     --m-control-h: 2.25rem;
-    --m-row-h: 2.5rem;
-    --m-group-gap: 1rem;
+    --m-row-h: var(--shell-row-h);
+    --m-group-gap: var(--shell-group-gap);
     --m-bar-h: 3.5rem;
     --fs-xs: 0.75rem;
     --fs-s: 0.8125rem;

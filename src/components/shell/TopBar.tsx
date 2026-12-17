@@ -81,7 +81,7 @@ export function TopBar({
   const omni = useStore((s) => !!s.ui.omni);
   const narrow = useViewportTier() === 'mobile';
   const inSpace = space === 'create' || space === 'tools';
-  const hideSessionChrome = narrow && inSpace && !home;
+  const hideSessionChrome = inSpace && !home;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -191,7 +191,7 @@ export function TopBar({
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        {!hideSessionChrome && (
+        {!(narrow && hideSessionChrome) && (
           <TopBarRightMenu
           open={menuPop.open}
           subPanel={subPanel}

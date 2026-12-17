@@ -3,10 +3,35 @@
 .mobile-hub-bar,
 .studio-mobile-tabs,
 .topbar-hub-back,
-.space-mode-switch,
 .space-gen-pill,
 .studio-sessions-hub {
   display: none;
+}
+
+/* Create | Tools switcher shared across desktop SpaceHead and mobile TopBar. */
+.space-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  height: 2rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface);
+}
+
+.space-mode-btn {
+  height: 100%;
+  padding: 0 0.75rem;
+  border-radius: var(--r-full);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 500;
+}
+
+.space-mode-btn.is-active {
+  background: var(--active-bg);
+  color: var(--active-text);
 }
 
 @media (max-width: 767px) {
@@ -285,28 +310,12 @@
 
   /* Create | Tools switcher inside TopBar on mobile. */
   .space-mode-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.125rem;
-    height: 2.25rem;
-    padding: 0.1875rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-full);
-    background: var(--surface);
+    height: var(--m-control-h);
   }
 
   .space-mode-btn {
-    height: 100%;
     padding: 0 0.625rem;
-    border-radius: var(--r-full);
-    color: var(--text-2);
     font-size: 0.8125rem;
-    font-weight: 500;
-  }
-
-  .space-mode-btn.is-active {
-    background: var(--active-bg);
-    color: var(--active-text);
   }
 
   /* 8. Space mobile: single TopBar row + full-height SpacePanel + Generations/Library bottom sheet. */
@@ -886,5 +895,10 @@
   .composer-end {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  .composer-strip-rail:has(+ .composer-strip-nudge) {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
   }
 }

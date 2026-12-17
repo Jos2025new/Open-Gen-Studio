@@ -59,13 +59,36 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 .sidebar.is-wide .brand-name { display: block; font-size: var(--fs-s); font-weight: 600; white-space: nowrap; }
 .sidebar.is-wide .side-collapse { position: static; margin: 0 0 0 auto; width: 1.625rem; height: 1.625rem; opacity: 1; }
 .sidebar.is-wide .side-btn {
-  height: 2.125rem;
+  height: var(--shell-row-h, 2.125rem);
   flex-direction: row;
   justify-content: flex-start;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 var(--sp-2);
+  padding: 0 var(--shell-pad-x, 0.75rem);
+  border-radius: var(--r-full);
   text-align: left;
+}
+.sidebar.is-wide .nav-item.is-row {
+  height: var(--shell-row-h, 2.125rem);
+  border-radius: var(--r-full);
+  padding: 0 var(--shell-pad-x, 0.75rem);
+}
+.sidebar.is-wide .side-btn.side-new {
+  background: var(--surface-2);
+  border-color: transparent;
+  border-radius: var(--r-full);
+  font-weight: 500;
+}
+.sidebar.is-wide .side-group,
+.sidebar.is-wide .nav-list {
+  gap: 0.125rem;
+}
+.sidebar.is-wide .nav-sep {
+  display: none;
+}
+.sidebar.is-wide .nav-section,
+.sidebar.is-wide .side-scroll > .nav-list {
+  margin-top: var(--shell-group-gap, 0.75rem);
 }
 .sidebar.is-wide .side-label,
 .sidebar.is-wide .wide-only { display: inline; font-size: var(--fs-m); }

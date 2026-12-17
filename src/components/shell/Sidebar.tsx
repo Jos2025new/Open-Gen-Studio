@@ -178,10 +178,10 @@ export function Sidebar() {
           <Plus size={18} strokeWidth={2} />
           <span className="side-label wide-only">New session</span>
         </button>
-        <HomeButton home={home} onNavigate={closeOverlay} />
       </div>
       <div className="side-scroll"><SidebarNav wide={showWide} mobile={narrow} onNavigate={closeOverlay} /></div>
       <div className="side-group side-footer">
+        <HomeButton home={home} onNavigate={closeOverlay} />
         {!showWide && (
           <button
             type="button"
