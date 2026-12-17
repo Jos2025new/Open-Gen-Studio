@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from './store/store';
+import { setUi, useStore } from './store/store';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { ensureSchema, loadCatalogs, loadLlmCatalog } from './engine/catalog';
 import { adoptRemoteAssets } from './engine/assetIO';
@@ -24,8 +24,9 @@ import { TooltipLayer } from './components/ui/TooltipLayer';
 import { HomeView } from './components/shell/HomeView';
 import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
-import { type StudioMobileTab } from './components/studio/StudioMobileTabs';
+import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
+import { openHome, openLibrary } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -37,17 +38,34 @@ export function App() {
   const hydrated = useStore((s) => s.hydrated);
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => !!s.ui.home);
+  const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
+  const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const board = useStudioBoard();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [mobileStudioTab, setMobileStudioTab] = useState<StudioMobileTab>('chat');
+  const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library'>('home');
   const prevBoardOpen = useRef(board.open);
   useEffect(() => {
     if (!board.open) setMobileStudioTab('chat');
     else if (!prevBoardOpen.current && window.innerWidth <= MOBILE_MAX) setMobileStudioTab('board');
     prevBoardOpen.current = board.open;
   }, [board.open]);
+
+  useEffect(() => {
+    if (home) setPrevHubRoute(homeTab === 'gallery' ? 'library' : 'home');
+    else if (space === 'create') setPrevHubRoute('create');
+    else if (space === 'tools') setPrevHubRoute('tools');
+  }, [home, homeTab, space]);
+
+  const inStudio = !home && !space && !omni && workspace === 'chat';
+  const handleBackToHub = () => {
+    if (prevHubRoute === 'library') openLibrary();
+    else if (prevHubRoute === 'create') setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
+    else if (prevHubRoute === 'tools') setUi({ workspace: 'chat', home: false, space: 'tools', panel: null });
+    else openHome();
+  };
 
 
   useEffect(() => {
@@ -90,7 +108,7 @@ export function App() {
       <div className="app">
         <Sidebar />
         <main className="main">
-          <TopBar slotRef={setSlot} mobileStudioTab={mobileStudioTab} onMobileStudioTabChange={handleMobileStudioTab} />
+          <TopBar slotRef={setSlot} onBackToHub={inStudio ? handleBackToHub : undefined} />
           <SaveGuardBanner />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliApprovalCard />}
           <div className={`workspace ws-${omni ? 'node' : workspace} ${home ? 'is-home' : ''} ${space && !home ? 'is-space' : ''} ${omni ? 'is-omni' : ''} ${!omni && workspace === 'chat' && board.open ? `has-studio-board studio-mobile-${mobileStudioTab}` : ''}`} style={!omni && workspace === 'chat' ? ({ ['--studio-w' as string]: `${board.open ? board.width : 0}px` }) : undefined}>
@@ -101,7 +119,11 @@ export function App() {
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : null}
           </div>
-          <MobileHubBar />
+          {inStudio ? (
+            <StudioMobileTabs tab={mobileStudioTab} running={running} onChange={handleMobileStudioTab} />
+          ) : (
+            <MobileHubBar />
+          )}
         </main>
         <SidePanel />
         <Lightbox />

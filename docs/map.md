@@ -55,7 +55,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/omni` | 6 | 6 |
 | `src/components/shell` | 40 | 42 |
 | `src/components/space` | 10 | 10 |
-| `src/components/studio` | 9 | 8 |
+| `src/components/studio` | 9 | 9 |
 | `src/components/ui` | 27 | 36 |
 | `src/engine` | 115 | 575 |
 | `src/engine/agent` | 67 | 190 |

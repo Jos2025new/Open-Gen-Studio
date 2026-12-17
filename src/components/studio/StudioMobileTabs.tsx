@@ -1,20 +1,22 @@
-import { LayoutGrid, MessageSquare } from '../ui/icons';
+import { MessageSquare, PanelRight } from '../ui/icons';
 
 export type StudioMobileTab = 'chat' | 'board';
 
 /**
- * Top switcher shown on narrow viewports (<= 767px) when Studio's board is open,
- * letting the user view either Chat or Board at 100% width instead of crushing the Composer.
+ * Bottom 2-tab switcher shown on narrow viewports (<= 767px) inside Studio,
+ * letting the user switch between Chat and Board at 100% width with a live running badge.
  */
 export function StudioMobileTabs({
   tab,
+  running = 0,
   onChange,
 }: {
   tab: StudioMobileTab;
+  running?: number;
   onChange: (next: StudioMobileTab) => void;
 }) {
   return (
-    <div className="studio-mobile-tabs" role="tablist" aria-label="Studio mobile view">
+    <nav className="studio-mobile-tabs" role="tablist" aria-label="Studio mobile view">
       <button
         type="button"
         role="tab"
@@ -23,7 +25,7 @@ export function StudioMobileTabs({
         data-studio-mobile-tab="chat"
         onClick={() => onChange('chat')}
       >
-        <MessageSquare size={15} />
+        <MessageSquare size={18} strokeWidth={1.7} />
         <span>Chat</span>
       </button>
       <button
@@ -34,9 +36,10 @@ export function StudioMobileTabs({
         data-studio-mobile-tab="board"
         onClick={() => onChange('board')}
       >
-        <LayoutGrid size={15} />
+        <PanelRight size={18} strokeWidth={1.7} />
         <span>Board</span>
+        {running > 0 ? <span className="studio-mobile-badge num" aria-label={`${running} running`}>{running}</span> : null}
       </button>
-    </div>
+    </nav>
   );
 }

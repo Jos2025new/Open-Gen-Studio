@@ -1,9 +1,8 @@
 /* Proposal 3: Hub Rail 4-pillar mobile bottom bar, TopBar Studio toggle, and Space mode switcher. Tokens + rem only. */
 
-.mobile-hub-bar {
-  display: none;
-}
-
+.mobile-hub-bar,
+.studio-mobile-tabs,
+.topbar-hub-back,
 .space-mode-switch {
   display: none;
 }
@@ -12,6 +11,15 @@
   .mobile-hub-bar {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .studio-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-hub-bar,
+  .studio-mobile-tabs {
     align-items: center;
     gap: var(--sp-1);
     padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + env(safe-area-inset-bottom, 0rem));
@@ -23,7 +31,8 @@
     z-index: 40;
   }
 
-  .mobile-hub-btn {
+  .mobile-hub-btn,
+  .studio-mobile-tab {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -32,14 +41,17 @@
     gap: 0.1875rem;
     height: 2.75rem;
     padding: 0 var(--sp-1);
+    border: 0;
     border-radius: var(--r-m);
+    background: transparent;
     color: var(--text-2);
     font-size: var(--fs-xs);
     font-weight: 500;
     min-width: 0;
   }
 
-  .mobile-hub-btn.is-active {
+  .mobile-hub-btn.is-active,
+  .studio-mobile-tab.is-active {
     background: var(--active-bg);
     color: var(--active-text);
   }
@@ -52,7 +64,8 @@
     line-height: 1.1;
   }
 
-  .mobile-hub-badge {
+  .mobile-hub-badge,
+  .studio-mobile-badge {
     position: absolute;
     top: 0.1875rem;
     right: calc(50% - 1.125rem);
@@ -70,37 +83,21 @@
     line-height: 1;
   }
 
-  /* Compact segmented Studio toggle (Chat | Board) inside TopBar right side on mobile. */
-  .topbar-right .studio-mobile-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.125rem;
-    padding: 0.1875rem;
-    height: 2rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-full);
-    background: var(--bar-bg);
-    flex-shrink: 0;
-  }
-
-  .topbar-right .studio-mobile-tab {
+  /* Compact back arrow in TopBar left when inside Studio on mobile. */
+  .topbar-hub-back {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
-    height: 100%;
-    padding: 0 0.5rem;
-    border: 0;
-    border-radius: var(--r-full);
-    background: transparent;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--r-s);
     color: var(--text-2);
-    font-size: var(--fs-xs);
-    font-weight: 500;
+    flex-shrink: 0;
   }
 
-  .topbar-right .studio-mobile-tab.is-active {
-    background: var(--active-bg);
-    color: var(--active-text);
+  .topbar-hub-back:hover {
+    color: var(--text);
+    background: var(--surface-2);
   }
 
   /* Create | Tools switcher inside SpaceHead on mobile. */

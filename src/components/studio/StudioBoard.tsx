@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
-import { X } from '../ui/icons';
+import { ArrowRight, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
+import { SPACES, openSpace } from '../shell/navModel';
 import { SpaceBoard } from '../space/SpaceBoard';
 import { EmbeddedNodeCanvas } from '../node/NodeWorkspace';
 import { EmbeddedDesigner } from './EmbeddedDesigner';
@@ -45,7 +46,19 @@ export function StudioBoard() {
     <div className="studio-board-main">
       <div className="studio-views" role="tablist" aria-label="Board view">
         {VIEWS.map((v) => <button key={v.id} type="button" role="tab" aria-selected={view === v.id} className={`studio-view ${view === v.id ? 'is-active' : ''}`} onClick={() => setStudioBoard({ view: v.id })}>{v.label}</button>)}
-        <span className="studio-views-end"><IconButton icon={X} label="Close board" size="sm" onClick={() => setStudioBoard({ open: false })} /></span>
+        <span className="studio-views-end">
+          {view === 'nodes' || view === 'designer' ? (
+            <button
+              type="button"
+              className="studio-view-open"
+              onClick={() => openSpace(view === 'nodes' ? SPACES[1] : SPACES[2])}
+            >
+              <span>{view === 'nodes' ? 'Full Canvas' : 'Full Designer'}</span>
+              <ArrowRight size={13} />
+            </button>
+          ) : null}
+          <IconButton icon={X} label="Close board" size="sm" onClick={() => setStudioBoard({ open: false })} />
+        </span>
       </div>
       {view === 'nodes' ? <EmbeddedNodeCanvas /> : view === 'designer' ? <EmbeddedDesigner /> : <SpaceBoard studio empty="Nothing generated yet. Ask for something in the chat." />}
     </div>

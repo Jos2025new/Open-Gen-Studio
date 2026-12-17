@@ -10,7 +10,6 @@ import { StudioReopen } from '../studio/StudioReopen';
 import { getLeftSlot, subscribeLeftSlot, setHomeTabsSlot } from './topbarSlot';
 import { saveStatus } from '../../store/saveStatus';
 import { TopBarRightMenu, type RightSubPanel } from './TopBarHub';
-import { StudioMobileTabs, type StudioMobileTab } from '../studio/StudioMobileTabs';
 
 const WORKSPACES: Array<{ id: Workspace; label: string; icon: LucideIcon; hint: string }> = [
   { id: 'chat', label: 'Chat', icon: MessageSquare, hint: 'Conversation, questions and results' },
@@ -61,12 +60,10 @@ function BackToWorkspace({ workspace, title }: { workspace: string; title: strin
 
 export function TopBar({
   slotRef,
-  mobileStudioTab,
-  onMobileStudioTabChange,
+  onBackToHub,
 }: {
   slotRef: (el: HTMLDivElement | null) => void;
-  mobileStudioTab?: StudioMobileTab;
-  onMobileStudioTabChange?: (next: StudioMobileTab) => void;
+  onBackToHub?: () => void;
 }) {
   const sessionId = useStore((s) => s.activeSessionId);
   const title = useStore((s) => s.sessions[s.activeSessionId]?.title ?? '');
@@ -143,6 +140,17 @@ export function TopBar({
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
+        {!home && !space && !omni && workspace === 'chat' && onBackToHub && (
+          <button
+            type="button"
+            className="topbar-hub-back"
+            aria-label="Back"
+            data-topbar-hub-back
+            onClick={onBackToHub}
+          >
+            <ArrowLeft size={16} />
+          </button>
+        )}
         {home && hasSession && <BackToWorkspace workspace={workspace} title={title} />}
         {home && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && <>
@@ -172,9 +180,6 @@ export function TopBar({
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        {!home && !space && !omni && workspace === 'chat' && mobileStudioTab && onMobileStudioTabChange ? (
-          <StudioMobileTabs tab={mobileStudioTab} onChange={onMobileStudioTabChange} />
-        ) : null}
         <TopBarRightMenu
           open={menuPop.open}
           subPanel={subPanel}

@@ -12,6 +12,9 @@ vi.mock('../src/lib/idb', () => ({
 import { MobileHubBar } from '../src/components/shell/MobileHubBar';
 import { TopBar } from '../src/components/shell/TopBar';
 import { SpaceHead } from '../src/components/space/SpaceFrame';
+import { StudioMobileTabs } from '../src/components/studio/StudioMobileTabs';
+import { StudioBoard } from '../src/components/studio/StudioBoard';
+import { setStudioBoard } from '../src/lib/studioBoard';
 import { setUi, useStore } from '../src/store/store';
 import type { Generation } from '../src/engine/types';
 
@@ -23,6 +26,7 @@ const initialUi = useStore.getState().ui;
 
 beforeEach(() => {
   localStorage.clear();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -69,15 +73,39 @@ describe('Proposal 3: MobileHubBar 4-pillar navigation', () => {
     expect(badge?.textContent).toBe('2');
   });
 
-  it('renders Chat | Board segmented toggle inside TopBar when in Studio', () => {
+  it('renders TopBar back arrow in Studio without Chat | Board capsule', () => {
     setUi({ home: false, workspace: 'chat', space: undefined, omni: false });
+    const onBack = vi.fn();
+    act(() => root.render(createElement(TopBar, { slotRef: () => {}, onBackToHub: onBack })));
+    const back = host.querySelector<HTMLButtonElement>('[data-topbar-hub-back]');
+    expect(back).not.toBeNull();
+    expect(host.querySelector('.topbar-right [data-studio-mobile-tab]')).toBeNull();
+    act(() => back!.click());
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders StudioMobileTabs (Chat | Board) with running badge on Board', () => {
     const onChange = vi.fn();
-    act(() => root.render(createElement(TopBar, { slotRef: () => {}, mobileStudioTab: 'chat', onMobileStudioTabChange: onChange })));
-    const right = host.querySelector('.topbar-right')!;
-    expect(right.querySelector('[data-studio-mobile-tab="chat"]')).not.toBeNull();
-    expect(right.querySelector('[data-studio-mobile-tab="board"]')).not.toBeNull();
-    act(() => right.querySelector<HTMLButtonElement>('[data-studio-mobile-tab="board"]')!.click());
+    act(() => root.render(createElement(StudioMobileTabs, { tab: 'chat', running: 3, onChange })));
+    expect(host.querySelector('.studio-mobile-badge')?.textContent).toBe('3');
+    act(() => host.querySelector<HTMLButtonElement>('[data-studio-mobile-tab="board"]')!.click());
     expect(onChange).toHaveBeenCalledWith('board');
+  });
+
+  it('renders Full Canvas / Full Designer pill in StudioBoard for nodes and designer views', () => {
+    setStudioBoard({ open: true, view: 'nodes' });
+    act(() => root.render(createElement(StudioBoard)));
+    const openCanvas = host.querySelector<HTMLButtonElement>('.studio-view-open');
+    expect(openCanvas?.textContent).toContain('Full Canvas');
+    act(() => openCanvas!.click());
+    expect(useStore.getState().ui.workspace).toBe('node');
+
+    setStudioBoard({ open: true, view: 'designer' });
+    act(() => root.render(createElement(StudioBoard)));
+    const openDesigner = host.querySelector<HTMLButtonElement>('.studio-view-open');
+    expect(openDesigner?.textContent).toContain('Full Designer');
+    act(() => openDesigner!.click());
+    expect(useStore.getState().ui.workspace).toBe('designer');
   });
 
   it('switches between Create and Tools inside SpaceHead', () => {
