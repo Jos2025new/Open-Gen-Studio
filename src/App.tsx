@@ -105,7 +105,7 @@ export function App() {
 
   return (
     <TopbarSlotContext.Provider value={slot}>
-      <div className="app">
+      <div className={`app ${inStudio ? 'is-mobile-studio-drill' : ''}`}>
         <Sidebar />
         <main className="main">
           <TopBar slotRef={setSlot} onBackToHub={inStudio ? handleBackToHub : undefined} />

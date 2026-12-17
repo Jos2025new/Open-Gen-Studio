@@ -16,30 +16,32 @@ export function StudioMobileTabs({
   onChange: (next: StudioMobileTab) => void;
 }) {
   return (
-    <nav className="studio-mobile-tabs" role="tablist" aria-label="Studio mobile view">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'chat'}
-        className={`studio-mobile-tab${tab === 'chat' ? ' is-active' : ''}`}
-        data-studio-mobile-tab="chat"
-        onClick={() => onChange('chat')}
-      >
-        <MessageSquare size={18} strokeWidth={1.7} />
-        <span>Chat</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'board'}
-        className={`studio-mobile-tab${tab === 'board' ? ' is-active' : ''}`}
-        data-studio-mobile-tab="board"
-        onClick={() => onChange('board')}
-      >
-        <PanelRight size={18} strokeWidth={1.7} />
-        <span>Board</span>
-        {running > 0 ? <span className="studio-mobile-badge num" aria-label={`${running} running`}>{running}</span> : null}
-      </button>
+    <nav className="studio-mobile-tabs" aria-label="Studio mobile view">
+      <div className="studio-mobile-pill" role="tablist" aria-label="Studio mobile view">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'chat'}
+          className={`studio-mobile-tab${tab === 'chat' ? ' is-active' : ''}`}
+          data-studio-mobile-tab="chat"
+          onClick={() => onChange('chat')}
+        >
+          <MessageSquare size={15} strokeWidth={1.7} />
+          <span>Chat</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'board'}
+          className={`studio-mobile-tab${tab === 'board' ? ' is-active' : ''}`}
+          data-studio-mobile-tab="board"
+          onClick={() => onChange('board')}
+        >
+          <PanelRight size={15} strokeWidth={1.7} />
+          <span>Board</span>
+          {running > 0 ? <span className="studio-mobile-badge num" aria-label={`${running} running`}>{running}</span> : null}
+        </button>
+      </div>
     </nav>
   );
 }

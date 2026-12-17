@@ -40,7 +40,7 @@ export function MobileHubBar() {
         aria-current={isHome ? 'page' : undefined}
         onClick={openHome}
       >
-        <HomeIcon size={18} />
+        <span className="mobile-hub-icon"><HomeIcon size={18} /></span>
         <span className="mobile-hub-label">Home</span>
       </button>
       <button
@@ -50,7 +50,7 @@ export function MobileHubBar() {
         aria-current={isStudio ? 'page' : undefined}
         onClick={() => openSpace(SPACES[0])}
       >
-        <StudioIcon size={18} strokeWidth={1.7} />
+        <span className="mobile-hub-icon"><StudioIcon size={18} strokeWidth={1.7} /></span>
         <span className="mobile-hub-label">Studio</span>
       </button>
       <button
@@ -60,7 +60,7 @@ export function MobileHubBar() {
         aria-current={isCreate ? 'page' : undefined}
         onClick={handleCreate}
       >
-        <Sparkles size={18} strokeWidth={1.7} />
+        <span className="mobile-hub-icon"><Sparkles size={18} strokeWidth={1.7} /></span>
         <span className="mobile-hub-label">Create</span>
       </button>
       <button
@@ -70,7 +70,7 @@ export function MobileHubBar() {
         aria-current={isLibrary ? 'page' : undefined}
         onClick={openLibrary}
       >
-        <Images size={18} strokeWidth={1.7} />
+        <span className="mobile-hub-icon"><Images size={18} strokeWidth={1.7} /></span>
         <span className="mobile-hub-label">Library</span>
         {running > 0 ? <span className="mobile-hub-badge num" aria-label={`${running} running`}>{running}</span> : null}
       </button>
