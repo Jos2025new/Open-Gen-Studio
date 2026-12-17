@@ -2,7 +2,8 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Library } from '../ui/icons';
 import { usePref } from '../ui/hooks';
 import { IconButton } from '../ui/primitives';
-import { openLibrary } from '../shell/navModel';
+import { setUi, useStore } from '../../store/store';
+import { CREATE, TOOLS_MAIN, openCreate, openLibrary } from '../shell/navModel';
 
 // The panel can go from narrow to most of the window; the board always keeps BOARD_MIN px.
 const MIN = 260, BOARD_MIN = 320;
@@ -30,10 +31,26 @@ export function SpaceFrame({ label, panel, board }: { label: string; panel: Reac
   </div>;
 }
 
-/** Space name and the Library icon (the Library as a full page, via Home). */
+/** Space name, mobile Create/Tools switcher, and the Library icon (the Library as a full page, via Home). */
 export function SpaceHead({ title }: { title: string }) {
+  const space = useStore((s) => s.ui.space);
+  const mode = useStore((s) => s.composer.mode);
+  const toolOp = useStore((s) => s.ui.toolOp);
+  const toCreate = () => {
+    if (space === 'create') return;
+    if (mode === 'agent') openCreate(CREATE[0]);
+    else setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
+  };
+  const toTools = () => {
+    if (space === 'tools') return;
+    setUi({ workspace: 'chat', home: false, space: 'tools', toolOp: toolOp ?? TOOLS_MAIN[0].id, panel: null });
+  };
   return <header className="space-panel-head">
     <h2 className="space-panel-title">{title}</h2>
+    <div className="space-mode-switch" role="tablist" aria-label="Create or Tools">
+      <button type="button" role="tab" aria-selected={space === 'create'} className={`space-mode-btn ${space === 'create' ? 'is-active' : ''}`} data-space-mode="create" onClick={toCreate}>Create</button>
+      <button type="button" role="tab" aria-selected={space === 'tools'} className={`space-mode-btn ${space === 'tools' ? 'is-active' : ''}`} data-space-mode="tools" onClick={toTools}>Tools</button>
+    </div>
     <IconButton icon={Library} label="Library" size="sm" onClick={openLibrary} />
   </header>;
 }

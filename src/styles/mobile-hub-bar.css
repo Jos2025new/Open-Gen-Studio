@@ -1,0 +1,134 @@
+/* Proposal 3: Hub Rail 4-pillar mobile bottom bar, TopBar Studio toggle, and Space mode switcher. Tokens + rem only. */
+
+.mobile-hub-bar {
+  display: none;
+}
+
+.space-mode-switch {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-hub-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--sp-1);
+    padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + env(safe-area-inset-bottom, 0rem));
+    min-height: calc(3.375rem + env(safe-area-inset-bottom, 0rem));
+    background: var(--bar-bg);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(0.75rem);
+    flex-shrink: 0;
+    z-index: 40;
+  }
+
+  .mobile-hub-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    height: 2.75rem;
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-m);
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    min-width: 0;
+  }
+
+  .mobile-hub-btn.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .mobile-hub-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    line-height: 1.1;
+  }
+
+  .mobile-hub-badge {
+    position: absolute;
+    top: 0.1875rem;
+    right: calc(50% - 1.125rem);
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border-radius: var(--r-full);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.625rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  /* Compact segmented Studio toggle (Chat | Board) inside TopBar right side on mobile. */
+  .topbar-right .studio-mobile-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    height: 2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    background: var(--bar-bg);
+    flex-shrink: 0;
+  }
+
+  .topbar-right .studio-mobile-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    height: 100%;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+
+  .topbar-right .studio-mobile-tab.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  /* Create | Tools switcher inside SpaceHead on mobile. */
+  .space-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    background: var(--surface);
+  }
+
+  .space-mode-btn {
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--r-full);
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+
+  .space-mode-btn.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .space-panel-head:has(.space-mode-switch) .space-panel-title {
+    display: none;
+  }
+}

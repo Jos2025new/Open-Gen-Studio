@@ -79,7 +79,7 @@ export default [
     what: 'Studio en móvil (<= 768 px): pestañas apiladas Chat | Board con StudioMobileTabs sin ocultar la columna Generations.',
     sides: [
       ['src/components/studio/StudioMobileTabs.tsx', 'export function StudioMobileTabs'],
-      ['src/App.tsx', '<StudioMobileTabs'],
+      ['src/components/shell/TopBar.tsx', '<StudioMobileTabs'],
     ],
     tests: ['tests/f1-mobile-tablet.test.ts'],
   },

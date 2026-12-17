@@ -24,9 +24,10 @@ import { TooltipLayer } from './components/ui/TooltipLayer';
 import { HomeView } from './components/shell/HomeView';
 import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
-import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
+import { type StudioMobileTab } from './components/studio/StudioMobileTabs';
+import { MobileHubBar } from './components/shell/MobileHubBar';
 import { MOBILE_MAX } from './lib/breakpoints';
-import { useStudioBoard } from './lib/studioBoard';
+import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
 import { TraceControl } from './components/shell/TraceControl';
 import { WriterLockPanel } from './components/shell/WriterLockPanel';
@@ -79,16 +80,20 @@ export function App() {
     );
   }
 
+  const handleMobileStudioTab = (next: StudioMobileTab) => {
+    if (next === 'board' && !board.open) setStudioBoard({ open: true });
+    setMobileStudioTab(next);
+  };
+
   return (
     <TopbarSlotContext.Provider value={slot}>
       <div className="app">
         <Sidebar />
         <main className="main">
-          <TopBar slotRef={setSlot} />
+          <TopBar slotRef={setSlot} mobileStudioTab={mobileStudioTab} onMobileStudioTabChange={handleMobileStudioTab} />
           <SaveGuardBanner />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliApprovalCard />}
           <div className={`workspace ws-${omni ? 'node' : workspace} ${home ? 'is-home' : ''} ${space && !home ? 'is-space' : ''} ${omni ? 'is-omni' : ''} ${!omni && workspace === 'chat' && board.open ? `has-studio-board studio-mobile-${mobileStudioTab}` : ''}`} style={!omni && workspace === 'chat' ? ({ ['--studio-w' as string]: `${board.open ? board.width : 0}px` }) : undefined}>
-            {!omni && workspace === 'chat' && board.open ? <StudioMobileTabs tab={mobileStudioTab} onChange={setMobileStudioTab} /> : null}
             {omni ? <OmniCanvas /> : <>
               {workspace === 'chat' ? <ChatWorkspace /> : workspace === 'node' ? <NodeWorkspace /> : <DesignerWorkspace />}
               <Composer />
@@ -96,6 +101,7 @@ export function App() {
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : null}
           </div>
+          <MobileHubBar />
         </main>
         <SidePanel />
         <Lightbox />

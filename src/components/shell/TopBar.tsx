@@ -10,6 +10,7 @@ import { StudioReopen } from '../studio/StudioReopen';
 import { getLeftSlot, subscribeLeftSlot, setHomeTabsSlot } from './topbarSlot';
 import { saveStatus } from '../../store/saveStatus';
 import { TopBarRightMenu, type RightSubPanel } from './TopBarHub';
+import { StudioMobileTabs, type StudioMobileTab } from '../studio/StudioMobileTabs';
 
 const WORKSPACES: Array<{ id: Workspace; label: string; icon: LucideIcon; hint: string }> = [
   { id: 'chat', label: 'Chat', icon: MessageSquare, hint: 'Conversation, questions and results' },
@@ -58,12 +59,22 @@ function BackToWorkspace({ workspace, title }: { workspace: string; title: strin
   );
 }
 
-export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => void }) {
+export function TopBar({
+  slotRef,
+  mobileStudioTab,
+  onMobileStudioTabChange,
+}: {
+  slotRef: (el: HTMLDivElement | null) => void;
+  mobileStudioTab?: StudioMobileTab;
+  onMobileStudioTabChange?: (next: StudioMobileTab) => void;
+}) {
   const sessionId = useStore((s) => s.activeSessionId);
   const title = useStore((s) => s.sessions[s.activeSessionId]?.title ?? '');
   const hasSession = useStore((s) => Boolean(s.sessions[s.activeSessionId]));
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => s.ui.home);
+  const space = useStore((s) => s.ui.space);
+  const omni = useStore((s) => !!s.ui.omni);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -161,6 +172,9 @@ export function TopBar({ slotRef }: { slotRef: (el: HTMLDivElement | null) => vo
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
+        {!home && !space && !omni && workspace === 'chat' && mobileStudioTab && onMobileStudioTabChange ? (
+          <StudioMobileTabs tab={mobileStudioTab} onChange={onMobileStudioTabChange} />
+        ) : null}
         <TopBarRightMenu
           open={menuPop.open}
           subPanel={subPanel}

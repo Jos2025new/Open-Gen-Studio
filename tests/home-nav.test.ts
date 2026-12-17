@@ -82,17 +82,19 @@ describe('rendering', () => {
     expect(expanded.match(/class="home-tool[ "]/g)).toHaveLength(TOOLS_MAIN.length + TOOLS_MORE.length + 1);
     expect(expanded).toMatch(/aria-expanded="true"[^>]*>.*>Less</);
   });
-  it('the wide bar has Explore, Designs, Brand Library, collapsible Spaces and inline Sessions with text', () => {
+  it('the wide bar has Studio, Create, Library, collapsible Spaces, Designs, Brand Library and inline Sessions with text', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: true }));
     expect(html).toMatch(/class="nav-head"[^>]*aria-expanded="true"[^>]*><span>Spaces<\/span>/);
-    for (const label of ['Explore', 'Designs', 'Brand Library', 'Studio', 'Sessions']) expect(html).toContain(label);
+    for (const label of ['Studio', 'Create', 'Library', 'Designs', 'Brand Library', 'Sessions']) expect(html).toContain(label);
+    const order = ['Studio', 'Create', 'Library', 'Canvas', 'Designer'].map((t) => html.indexOf(`>${t}<`));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  it('the narrow bar shows Explore, Designs, Brand Library and the four spaces as icons with no text of its own', () => {
+  it('the narrow bar shows Studio, Create, Library, the remaining spaces and library links as icons with no text of its own', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: false }));
-    for (const s of ['Explore', 'Designs', 'Brand Library', 'Studio', 'Canvas', 'Designer', 'Omnicanvas · Node canvas']) {
+    for (const s of ['Studio', 'Create', 'Library', 'Canvas', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library']) {
       expect(html).toContain(`aria-label="${s}"`);
     }
-    expect(html.match(/<button/g)).toHaveLength(7);
+    expect(html.match(/<button/g)).toHaveLength(8);
     expect(html.replace(/<[^>]+>/g, '')).toBe('');
   });
 });

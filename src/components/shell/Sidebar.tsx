@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderClock, Images, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
+import { FolderClock, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
 import { notifyOverlayOpen, onOtherOverlayOpen, useViewportTier } from '../../lib/breakpoints';
@@ -33,7 +33,6 @@ export function Sidebar() {
   const remaining = useStore((s) => remainingBudget(s));
   const spent = useStore((s) => s.spentUsd);
   const hasUnknownSpend = useStore((s) => s.spendLog.some((e) => e.unknownPrice));
-  const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const home = useStore((s) => !!s.ui.home);
   const settingsOpen = useStore((s) => s.ui.settingsOpen);
   const settingsRef = useRef<HTMLButtonElement>(null);
@@ -189,19 +188,6 @@ export function Sidebar() {
             <span className="side-label">Sessions</span>
           </button>
         )}
-        <button
-          type="button"
-          className={`side-btn ${panel === 'gallery' ? 'is-open' : ''}`}
-          data-tip="Library — your generations, uploads and saved subjects"
-          data-tip-side="right"
-          aria-label="Library"
-          aria-expanded={panel === 'gallery'}
-          onClick={() => togglePanel('gallery')}
-        >
-          <Images size={18} strokeWidth={1.7} />
-          <span className="side-label">Library</span>
-          {running ? <span className="side-badge num">{running}</span> : null}
-        </button>
         <button
           type="button"
           className={`side-btn ${panel === 'spending' ? 'is-open' : ''}`}

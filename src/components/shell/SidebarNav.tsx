@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
-import { ChevronDown, Frame, Sparkles, SwatchBook, type LucideIcon } from '../ui/icons';
-import { useStore } from '../../store/store';
+import { ChevronDown, Frame, Images, Sparkles, SwatchBook, type LucideIcon } from '../ui/icons';
+import { setUi, useStore } from '../../store/store';
 import { usePref } from '../ui/hooks';
 import { Popover, usePopover } from '../ui/Popover';
 import {
@@ -19,10 +19,10 @@ import {
 import { SidebarSessions } from './SidebarSessions';
 
 /*
- * Sidebar destinations:
- *   Home (in Sidebar.tsx) + Explore (Create & Tools flyout)
+ * Sidebar destinations (1:1 with mobile Hub Rail):
+ *   Home (in Sidebar.tsx), Studio, Create (Create & Tools flyout), Library
  *   --
- *   Spaces (Studio, Canvas, Designer, Omnicanvas)
+ *   Spaces (Canvas, Designer, Omnicanvas)
  *   --
  *   Designs · Brand Library (quick links into Library categories)
  *   --
@@ -31,7 +31,7 @@ import { SidebarSessions } from './SidebarSessions';
 
 interface Entry { key: string; label: string; hint?: string; icon: LucideIcon; active?: boolean; soon?: boolean; run: () => void }
 
-function useEntries(): { spaces: Entry[]; libraryLinks: Entry[]; create: Entry[]; tools: Entry[] } {
+function useEntries(): { studio: Entry; spaces: Entry[]; libraryLinks: Entry[]; create: Entry[]; tools: Entry[] } {
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => !!s.ui.home);
   const space = useStore((s) => s.ui.space);
@@ -47,15 +47,17 @@ function useEntries(): { spaces: Entry[]; libraryLinks: Entry[]; create: Entry[]
     active: !home && space === 'tools' && toolOp === t.id,
     run: () => openTool(t),
   });
+  const toSpace = (s: (typeof SPACES)[number]): Entry => ({
+    key: s.id,
+    label: s.label,
+    hint: s.hint,
+    icon: s.icon,
+    active: !home && !space && !omni && s.workspace === workspace,
+    run: () => openSpace(s),
+  });
   return {
-    spaces: SPACES.map((s): Entry => ({
-      key: s.id,
-      label: s.label,
-      hint: s.hint,
-      icon: s.icon,
-      active: !home && !space && !omni && s.workspace === workspace,
-      run: () => openSpace(s),
-    })).concat([{
+    studio: toSpace(SPACES[0]),
+    spaces: SPACES.slice(1).map(toSpace).concat([{
       key: OMNI_ITEM.id,
       label: OMNI_ITEM.label,
       hint: OMNI_ITEM.hint,
@@ -111,7 +113,7 @@ function Section({ id, title, defaultClosed = false, children }: { id: string; t
   );
 }
 
-/** Explore trigger: flyout popover on tablet/desktop; inline collapsible section on mobile so it never overflows 375px. */
+/** Create trigger (Create & Tools): flyout popover on tablet/desktop; inline collapsible section on mobile so it never overflows 375px. */
 function ExploreTrigger({ wide, mobile, create, tools, onNavigate }: { wide: boolean; mobile?: boolean; create: Entry[]; tools: Entry[]; onNavigate?: () => void }) {
   const pop = usePopover();
   const [inlineOpen, setInlineOpen] = usePref('ogs:nav-explore-mobile', false);
@@ -123,12 +125,12 @@ function ExploreTrigger({ wide, mobile, create, tools, onNavigate }: { wide: boo
         <button
           type="button"
           className={`nav-item is-row ${active ? 'is-active' : ''}`}
-          aria-label="Explore"
+          aria-label="Create"
           aria-expanded={inlineOpen}
           onClick={() => setInlineOpen(!inlineOpen)}
         >
           <Sparkles size={16} strokeWidth={1.7} />
-          <span className="nav-item-label">Explore</span>
+          <span className="nav-item-label">Create</span>
           <ChevronDown size={12} className={`nav-inline-chev${inlineOpen ? '' : ' is-closed'}`} />
         </button>
         {inlineOpen && (
@@ -153,30 +155,30 @@ function ExploreTrigger({ wide, mobile, create, tools, onNavigate }: { wide: boo
           ref={pop.ref}
           type="button"
           className={`nav-item is-row ${active ? 'is-active' : ''} ${pop.open ? 'is-open' : ''}`}
-          aria-label="Explore"
+          aria-label="Create"
           aria-haspopup="menu"
           aria-expanded={pop.open}
           onClick={pop.toggle}
         >
           <Sparkles size={16} strokeWidth={1.7} />
-          <span className="nav-item-label">Explore</span>
+          <span className="nav-item-label">Create</span>
         </button>
       ) : (
         <button
           ref={pop.ref}
           type="button"
           className={`side-btn nav-icon ${active ? 'is-active' : ''} ${pop.open ? 'is-open' : ''}`}
-          aria-label="Explore"
+          aria-label="Create"
           aria-haspopup="menu"
           aria-expanded={pop.open}
-          data-tip={pop.open ? undefined : 'Explore · Create & Tools'}
+          data-tip={pop.open ? undefined : 'Create · Create & Tools'}
           data-tip-side="right"
           onClick={pop.toggle}
         >
           <Sparkles size={18} strokeWidth={1.7} />
         </button>
       )}
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="right-start" width={368} label="Explore">
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="right-start" width={368} label="Create">
         <div className="nav-flyout-title">Create</div>
         <div className="nav-flyout" role="menu" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           {create.map((e) => <Item key={e.key} e={e} variant="tile" after={afterPick} />)}
@@ -190,21 +192,59 @@ function ExploreTrigger({ wide, mobile, create, tools, onNavigate }: { wide: boo
   );
 }
 
+function LibraryNavButton({ wide, onNavigate }: { wide: boolean; onNavigate?: () => void }) {
+  const panel = useStore((s) => s.ui.panel);
+  const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
+  const open = panel === 'gallery';
+  const toggle = () => {
+    setUi((u) => ({ panel: u.panel === 'gallery' ? null : 'gallery' }));
+    onNavigate?.();
+  };
+  return wide ? (
+    <button
+      type="button"
+      className={`nav-item is-row ${open ? 'is-open' : ''}`}
+      aria-label="Library"
+      aria-expanded={open}
+      onClick={toggle}
+    >
+      <Images size={16} strokeWidth={1.7} />
+      <span className="nav-item-label">Library</span>
+      {running ? <span className="side-badge num">{running}</span> : null}
+    </button>
+  ) : (
+    <button
+      type="button"
+      className={`side-btn nav-icon ${open ? 'is-open' : ''}`}
+      data-tip="Library — your generations, uploads and saved subjects"
+      data-tip-side="right"
+      aria-label="Library"
+      aria-expanded={open}
+      onClick={toggle}
+    >
+      <Images size={18} strokeWidth={1.7} />
+      {running ? <span className="side-badge num">{running}</span> : null}
+    </button>
+  );
+}
+
 function WideNav({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
-  const { spaces, libraryLinks, create, tools } = useEntries();
+  const { studio, spaces, libraryLinks, create, tools } = useEntries();
   return (
     <>
       <div className="nav-list nav-primary">
+        <Item e={studio} variant="row" after={onNavigate} />
         <ExploreTrigger wide mobile={mobile} create={create} tools={tools} onNavigate={onNavigate} />
-      </div>
-      <hr className="nav-sep" />
-      <div className="nav-list">
-        {libraryLinks.map((e) => <Item key={e.key} e={e} variant="row" after={onNavigate} />)}
+        <LibraryNavButton wide onNavigate={onNavigate} />
       </div>
       <hr className="nav-sep" />
       <Section id="spaces" title="Spaces">
         <div className="nav-list">{spaces.map((e) => <Item key={e.key} e={e} variant="row" after={onNavigate} />)}</div>
       </Section>
+      <hr className="nav-sep" />
+      <div className="nav-list">
+        {libraryLinks.map((e) => <Item key={e.key} e={e} variant="row" after={onNavigate} />)}
+      </div>
       <hr className="nav-sep" />
       <SidebarSessions onNavigate={onNavigate} />
     </>
@@ -229,14 +269,16 @@ function Direct({ e, onNavigate }: { e: Entry; onNavigate?: () => void }) {
 }
 
 function NarrowNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { spaces, libraryLinks, create, tools } = useEntries();
+  const { studio, spaces, libraryLinks, create, tools } = useEntries();
   return (
     <>
+      <Direct e={studio} onNavigate={onNavigate} />
       <ExploreTrigger wide={false} create={create} tools={tools} onNavigate={onNavigate} />
-      <span className="side-sep" aria-hidden="true" />
-      {libraryLinks.map((e) => <Direct key={e.key} e={e} onNavigate={onNavigate} />)}
+      <LibraryNavButton wide={false} onNavigate={onNavigate} />
       <span className="side-sep" aria-hidden="true" />
       {spaces.map((e) => <Direct key={e.key} e={e} onNavigate={onNavigate} />)}
+      <span className="side-sep" aria-hidden="true" />
+      {libraryLinks.map((e) => <Direct key={e.key} e={e} onNavigate={onNavigate} />)}
     </>
   );
 }
