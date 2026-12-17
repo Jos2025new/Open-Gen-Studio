@@ -10,7 +10,14 @@
 }
 
 @media (max-width: 767px) {
-  /* 0. Lock mobile viewport height so MobileHubBar is never clipped at the bottom. */
+  /* 0. Mobile typography scale & viewport height lock so MobileHubBar is never clipped at the bottom. */
+  :root {
+    --fs-xs: 0.75rem;
+    --fs-s: 0.875rem;
+    --fs-m: 0.9375rem;
+    --fs-l: 1.0625rem;
+  }
+
   html,
   body,
   #root,
@@ -161,7 +168,7 @@
     border-radius: var(--r-m);
     background: transparent;
     color: var(--text-2);
-    font-size: var(--fs-xs);
+    font-size: 0.75rem;
     font-weight: 500;
     min-width: 0;
   }
@@ -232,7 +239,7 @@
     padding: 0 var(--sp-1);
     border-radius: var(--r-m);
     color: var(--text-2);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 500;
     min-width: 0;
   }
@@ -297,10 +304,10 @@
 
   .space-mode-btn {
     height: 100%;
-    padding: 0 0.75rem;
+    padding: 0 0.625rem;
     border-radius: var(--r-full);
     color: var(--text-2);
-    font-size: var(--fs-xs);
+    font-size: 0.8125rem;
     font-weight: 500;
   }
 
@@ -340,12 +347,12 @@
     align-items: center;
     gap: 0.3125rem;
     height: 2.25rem;
-    padding: 0 0.75rem;
+    padding: 0 0.625rem;
     border-radius: var(--r-full);
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text-2);
-    font-size: var(--fs-xs);
+    font-size: 0.8125rem;
     font-weight: 500;
   }
 
@@ -553,13 +560,23 @@
     height: 3.5rem;
   }
 
+  .sidebar.is-wide .brand-name {
+    font-size: 1rem;
+  }
+
   .sidebar.is-wide .side-btn,
   .sidebar.is-wide .nav-item.is-row {
-    height: 2.5rem;
+    height: 2.75rem;
     border-radius: var(--r-full);
     padding: 0 0.875rem;
-    gap: 0.75rem;
-    font-size: var(--fs-m);
+    gap: 0.875rem;
+    font-size: 0.9375rem;
+  }
+
+  .sidebar.is-wide .side-btn svg,
+  .sidebar.is-wide .nav-item.is-row svg {
+    width: 1.1875rem;
+    height: 1.1875rem;
   }
 
   .sidebar.is-wide .side-btn.side-new {
@@ -578,6 +595,12 @@
 
   .sidebar.is-wide .nav-head {
     padding: 0.625rem 0.875rem 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .sidebar.is-wide .nav-session-item {
+    height: 2.5rem;
+    font-size: 0.9375rem;
   }
 
   .sidebar.is-wide .side-scroll {
@@ -745,7 +768,7 @@
   }
 
   .studio-sessions-body .switch-row {
-    min-height: 2.75rem;
+    min-height: 3rem;
   }
 
   .studio-sessions-body .ml-foot {

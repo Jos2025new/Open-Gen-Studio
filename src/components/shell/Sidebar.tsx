@@ -52,7 +52,7 @@ export function Sidebar() {
   // the chosen width, without moving anything; leaving hides it after a short pause; clicking the icon pins it.
   const [peek, setPeek] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
-  const showPeek = () => { window.clearTimeout(hideTimer.current); if (folded) setPeek(true); };
+  const showPeek = () => { if (narrow) return; window.clearTimeout(hideTimer.current); if (folded) setPeek(true); };
   const hidePeek = () => {
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
@@ -137,13 +137,14 @@ export function Sidebar() {
         <button
           type="button"
           className="side-collapse"
-          aria-label={folded ? 'Pin panel' : 'Collapse panel upward'}
+          aria-label={narrow ? (folded ? 'Open menu' : 'Close menu') : (folded ? 'Pin panel' : 'Collapse panel upward')}
           aria-expanded={!folded}
-          data-tip={folded ? 'Pin panel' : 'Collapse panel upward'}
+          data-tip={narrow ? undefined : (folded ? 'Pin panel' : 'Collapse panel upward')}
           data-tip-side="right"
-          onMouseEnter={folded ? showPeek : undefined}
-          onFocus={folded ? showPeek : undefined}
-          onClick={() => {
+          onMouseEnter={!narrow && folded ? showPeek : undefined}
+          onFocus={!narrow && folded ? showPeek : undefined}
+          onClick={(e) => {
+            if (narrow) e.currentTarget.blur();
             if (!folded) setUi({ panel: null });
             setPeek(false);
             setFolded(!folded);
@@ -151,12 +152,12 @@ export function Sidebar() {
         >
           {folded
             ? (narrow ? (
-              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect width="18" height="18" x="3" y="3" rx="2" />
                 <path d="M9 3v18" />
               </svg>
             ) : <PanelTopOpen size={15} />)
-            : (narrow ? <X size={16} strokeWidth={1.75} /> : <PanelTopClose size={15} />)}
+            : (narrow ? <X size={18} strokeWidth={1.75} /> : <PanelTopClose size={15} />)}
         </button>
       </div>
       <div className="side-group">
