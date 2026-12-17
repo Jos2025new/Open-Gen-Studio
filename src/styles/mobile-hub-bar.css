@@ -8,16 +8,7 @@
 }
 
 @media (max-width: 767px) {
-  /* 1. Studio mobile drill-down: hide folded sidebar trigger so ← sits clean on the left. */
-  .app.is-mobile-studio-drill .sidebar.is-folded {
-    display: none;
-  }
-
-  .app.is-mobile-studio-drill .topbar {
-    padding-left: var(--sp-2);
-  }
-
-  /* 2. TopBar & SessionSwitcher mobile refinement: single centered row, ghost title pill, wide truncation. */
+  /* 1. TopBar & SessionSwitcher mobile refinement: single centered row, ghost title pill, wide truncation. */
   .topbar {
     flex-wrap: nowrap;
     align-items: center;

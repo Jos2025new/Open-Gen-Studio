@@ -151,8 +151,9 @@ export function Sidebar() {
         >
           {folded
             ? (narrow ? (
-              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
-                <path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" />
+              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M9 3v18" />
               </svg>
             ) : <PanelTopOpen size={15} />)
             : <PanelTopClose size={15} />}
