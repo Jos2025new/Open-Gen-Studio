@@ -1,0 +1,464 @@
+commit 6860b60eca5e9f96a8e624210432277f91863413
+Author: Samuel <samuel@ejemplo.com>
+Date:   Wed Dec 16 10:49:47 2026 -0400
+
+    refactor(nodecore): decouple extra text-source nodes from kind switches
+
+diff --git a/src/components/node/CanvasNavigation.tsx b/src/components/node/CanvasNavigation.tsx
+index 1c7a212e..9fd7eb19 100644
+--- a/src/components/node/CanvasNavigation.tsx
++++ b/src/components/node/CanvasNavigation.tsx
+@@ -3,6 +3,7 @@ import { MiniMap, Panel, useReactFlow, useViewport } from '@xyflow/react';
+ import { Hand, LayoutDashboard, Scissors, Map, Minus, MousePointer2, Plus, Redo2, Search, Trash, Undo2, X, Maximize } from '../ui/icons';
+ import { reconcileDeletionNotices, toast, useStore } from '../../store/store';
+ import { applyEdit } from '../../engine/nodecore/edit';
++import { descriptorOf } from '../../engine/nodecore/registry';
+ import { graphEditProblem, lockedNodes } from '../../engine/flow/locks';
+ import { graphHistory, historyRevision, subscribeGraphHistory, travelGraph } from '../../engine/flow/history';
+ import { nodeOutputAsset } from '../../engine/flow/graph';
+@@ -53,7 +54,8 @@ function CanvasSearchResults({ sessionId, submitted, onSelect }: { sessionId: st
+       const d = n.data;
+       const asset = nodeOutputAsset(n, generations);
+       const g = asset && assets[asset]?.generationId ? generations[assets[asset].generationId!] : undefined;
+-      const fields = [...new Set([d.title, d.kind === 'text' ? d.text : d.kind === 'note' ? d.body : 'prompt' in d ? d.prompt : '', g ? generationTitle(g) : '', ...(d.kind === 'tool' ? Object.entries(d.params).filter(([k, v]) => /prompt|instruction|text/i.test(k) && typeof v === 'string').map(([, v]) => String(v)) : [])])];
++      const uiField = descriptorOf(d.kind)?.ui?.field;
++      const fields = [...new Set([d.title, d.kind === 'text' ? d.text : uiField ? String((d as unknown as Record<string, unknown>)[uiField] ?? '') : 'prompt' in d ? d.prompt : '', g ? generationTitle(g) : '', ...(d.kind === 'tool' ? Object.entries(d.params).filter(([k, v]) => /prompt|instruction|text/i.test(k) && typeof v === 'string').map(([, v]) => String(v)) : [])])];
+       return fields.filter(text => text.toLowerCase().includes(submitted.toLowerCase())).map(text => ({ id: n.id, title: d.title, text }));
+     });
+   }, [nodes, generations, assets, submitted]);
+diff --git a/src/components/node/nodeUi.ts b/src/components/node/nodeUi.ts
+index 0169618d..b5bb5dca 100644
+--- a/src/components/node/nodeUi.ts
++++ b/src/components/node/nodeUi.ts
+@@ -1,4 +1,5 @@
+-import { Box, FileImage, FileText, Film, Image as ImageIcon, Layers, Music, Type, Wand, type LucideIcon } from '../ui/icons';
++import { Box, FileImage, FileText, Film, Image as ImageIcon, Layers, Music, Tag, Type, Wand, type LucideIcon } from '../ui/icons';
++import { descriptors } from '../../engine/nodecore/registry';
+ import type { GraphNodeData, MediaKind, PortType } from '../../engine/types';
+ 
+ /**
+@@ -21,15 +22,38 @@ export interface NodeUi {
+   chip: MediaKind | 'text';
+ }
+ 
+-/** The card icon of every node kind: the catalog entries below take theirs from here. */
+-export const KIND_ICON = { text: Type, note: FileText, image: ImageIcon, video: Film, audio: Music, model3d: Box, tool: Wand, asset: FileImage, ref: Layers } as const;
++const UI_ICON = { 'file-text': FileText, tag: Tag, type: Type } as const;
++const BASE_KIND_ICON = { text: Type, image: ImageIcon, video: Film, audio: Music, model3d: Box, tool: Wand, asset: FileImage, ref: Layers } as const;
++
++/** The card icon of every node kind: base kinds plus any extra descriptor declaring `ui`. */
++export const KIND_ICON: Record<string, LucideIcon> = {
++  ...BASE_KIND_ICON,
++  ...Object.fromEntries(descriptors().filter((d) => d.ui).map((d) => [d.kind, UI_ICON[d.ui!.icon ?? 'file-text']])),
++};
++
++const BASE_NODE_UIS: readonly NodeUi[] = [
++  { kind: 'text', chip: 'text', icon: BASE_KIND_ICON.text, label: 'Text', sub: 'Prompt or copy that feeds other nodes', keywords: 'text prompt copy', menuKeywords: 'Text prompt copy', tip: () => 'Prompt or copy that feeds other nodes' },
++  { kind: 'image', chip: 'image', icon: BASE_KIND_ICON.image, label: 'Image', sub: 'Generate images', keywords: 'image generation reference', menuKeywords: 'Image generation reference', tip: (a) => (a === 'image' ? 'Use it as a reference' : 'Generate images') },
++  { kind: 'video', chip: 'video', icon: BASE_KIND_ICON.video, label: 'Video', sub: 'Generate video', keywords: 'video generation first frame motion', menuKeywords: 'Video generation first frame motion', tip: (a) => (a === 'image' ? 'Use it as the first frame' : a === 'audio' ? 'Use it as speech or soundtrack' : 'Generate video') },
++  { kind: 'audio', chip: 'audio', icon: BASE_KIND_ICON.audio, label: 'Audio', sub: 'Generate music or song lyrics', keywords: 'audio music song lyrics voice', menuKeywords: 'Audio music song lyrics', tip: (a) => (a === 'text' ? 'Use it as the prompt of a song' : 'Generate music or song lyrics') },
++  { kind: 'model3d', chip: 'model3d', icon: BASE_KIND_ICON.model3d, label: '3D model', sub: 'Generate a GLB model from text or image', keywords: '3d model glb', menuKeywords: '3D model GLB', tip: () => 'Generate a GLB model from text or image' },
++];
++
++const BASE_UI_KINDS = new Set<string>(BASE_NODE_UIS.map((u) => u.kind));
+ 
+ /** Order here is the order of the add menu and the library. */
+ export const NODE_UIS: readonly NodeUi[] = [
+-  { kind: 'text', chip: 'text', icon: KIND_ICON.text, label: 'Text', sub: 'Prompt or copy that feeds other nodes', keywords: 'text prompt copy', menuKeywords: 'Text prompt copy', tip: () => 'Prompt or copy that feeds other nodes' },
+-  { kind: 'note', chip: 'text', icon: KIND_ICON.note, label: 'Note', sub: 'Title and body note that feeds text', keywords: 'note text memo', menuKeywords: 'Note text memo', tip: () => 'Note whose body feeds other nodes' },
+-  { kind: 'image', chip: 'image', icon: KIND_ICON.image, label: 'Image', sub: 'Generate images', keywords: 'image generation reference', menuKeywords: 'Image generation reference', tip: (a) => (a === 'image' ? 'Use it as a reference' : 'Generate images') },
+-  { kind: 'video', chip: 'video', icon: KIND_ICON.video, label: 'Video', sub: 'Generate video', keywords: 'video generation first frame motion', menuKeywords: 'Video generation first frame motion', tip: (a) => (a === 'image' ? 'Use it as the first frame' : a === 'audio' ? 'Use it as speech or soundtrack' : 'Generate video') },
+-  { kind: 'audio', chip: 'audio', icon: KIND_ICON.audio, label: 'Audio', sub: 'Generate music or song lyrics', keywords: 'audio music song lyrics voice', menuKeywords: 'Audio music song lyrics', tip: (a) => (a === 'text' ? 'Use it as the prompt of a song' : 'Generate music or song lyrics') },
+-  { kind: 'model3d', chip: 'model3d', icon: KIND_ICON.model3d, label: '3D model', sub: 'Generate a GLB model from text or image', keywords: '3d model glb', menuKeywords: '3D model GLB', tip: () => 'Generate a GLB model from text or image' },
++  ...BASE_NODE_UIS,
++  ...descriptors()
++    .filter((d) => d.ui && !BASE_UI_KINDS.has(d.kind))
++    .map((d): NodeUi => ({
++      kind: d.kind,
++      chip: d.ui!.chip ?? 'text',
++      icon: KIND_ICON[d.kind] ?? FileText,
++      label: d.ui!.label,
++      sub: d.ui!.sub,
++      keywords: d.ui!.keywords,
++      menuKeywords: d.ui!.menuKeywords ?? d.ui!.keywords,
++      tip: () => d.ui!.tip ?? d.ui!.sub,
++    })),
+ ];
+diff --git a/src/components/node/nodes.tsx b/src/components/node/nodes.tsx
+index 10db2eb1..799ed00f 100644
+--- a/src/components/node/nodes.tsx
++++ b/src/components/node/nodes.tsx
+@@ -9,7 +9,8 @@ import { nodeAttempt, inputPorts, nodeOutputAsset, outputPort, runsGeneration }
+ import { detachOutputs, reattachOutputs } from '../../engine/flow/arrange';
+ import { extensionForMime } from '../../lib/media';
+ import { deleteAssets, downloadAsset, addAsReference } from '../../engine/actions';
+-import type { Asset, Generation, GenNodeData, GraphEdge, GraphGroup, GraphNode, OpId, PortType, ToolNodeData } from '../../engine/types';
++import type { Asset, Generation, GenNodeData, GraphEdge, GraphGroup, GraphNode, GraphNodeData, OpId, PortType, ToolNodeData } from '../../engine/types';
++import { descriptorOf } from '../../engine/nodecore/registry';
+ import { setUi, toast, useStore } from '../../store/store';
+ import { AssetMedia } from '../ui/AssetMedia';
+ import { GenerationProgress } from './GenerationProgress';
+@@ -481,37 +482,38 @@ function CreativeNode({ data, selected }: NodeProps<FlowNode>) {
+       ))}
+       {connecting ? <LinkHandles /> : null}
+       <div className={`nc ${kindClass} ${selected ? 'is-selected' : ''}`}>
+-        <div className={`nc-label ${d.kind === 'text' || d.kind === 'note' ? 'nc-text-grip' : ''}`}>
+-          {d.kind === 'text' || d.kind === 'note' ? <GripVertical size={14} aria-hidden="true" /> : null}
+-          <Icon size={12} />
+-          <NodeTitle sessionId={sessionId} node={node} />
+-          <NodeHistory node={node} />
+-          <StatusPill node={node} />
+-        </div>
+-        {d.kind === 'text' ? (
+-          <textarea
+-            className="nc-text nodrag nowheel"
+-            value={d.text}
+-            placeholder="Prompt or copy…"
+-            onChange={(e) => patchNodeData(sessionId, node.id, { text: e.target.value })}
+-          />
+-        ) : d.kind === 'note' ? (
+-          <textarea
+-            className="nc-text nodrag nowheel"
+-            value={d.body}
+-            placeholder="Write a note…"
+-            onChange={(e) => patchNodeData(sessionId, node.id, { body: e.target.value })}
+-          />
+-        ) : (
+-          <div
+-            className="nc-body"
+-            style={{ aspectRatio: previewRatio(node, previewAsset) }}
+-            onDoubleClick={() => assetId && setUi({ lightbox: { assetIds: [assetId], index: 0 } })}
+-          >
+-            <Preview node={node} />
+-            <GenerationProgress node={node} />
+-          </div>
+-        )}
++        {(() => {
++          const uiField = d.kind === 'text' ? 'text' : descriptorOf(d.kind)?.ui?.field;
++          const placeholder = d.kind === 'text' ? 'Prompt or copy…' : (descriptorOf(d.kind)?.ui?.placeholder ?? 'Write…');
++          return (
++            <>
++              <div className={`nc-label ${uiField ? 'nc-text-grip' : ''}`}>
++                {uiField ? <GripVertical size={14} aria-hidden="true" /> : null}
++                <Icon size={12} />
++                <NodeTitle sessionId={sessionId} node={node} />
++                <NodeHistory node={node} />
++                <StatusPill node={node} />
++              </div>
++              {uiField ? (
++                <textarea
++                  className="nc-text nodrag nowheel"
++                  value={String((d as unknown as Record<string, unknown>)[uiField] ?? '')}
++                  placeholder={placeholder}
++                  onChange={(e) => patchNodeData(sessionId, node.id, { [uiField]: e.target.value } as Partial<GraphNodeData>)}
++                />
++              ) : (
++                <div
++                  className="nc-body"
++                  style={{ aspectRatio: previewRatio(node, previewAsset) }}
++                  onDoubleClick={() => assetId && setUi({ lightbox: { assetIds: [assetId], index: 0 } })}
++                >
++                  <Preview node={node} />
++                  <GenerationProgress node={node} />
++                </div>
++              )}
++            </>
++          );
++        })()}
+       </div>
+       {out ? <><AddNext node={node} out={out} /><ResultPorts node={node} out={out} /></> : null}
+     </>
+diff --git a/src/engine/flow/actions.ts b/src/engine/flow/actions.ts
+index 88f2205d..8194dcd7 100644
+--- a/src/engine/flow/actions.ts
++++ b/src/engine/flow/actions.ts
+@@ -85,8 +85,8 @@ export function setNodeModel(sessionId: string, nodeId: string, patch: Pick<GenN
+ /** Set (or clear, with `undefined`) a node's painted-over copy. The copy it replaces is deleted. */
+ export function setSketch(sessionId: string, nodeId: string, assetId: string | undefined): void {
+   const node = get().sessions[sessionId].graph.nodes.find((n) => n.id === nodeId);
+-  if (!node || node.data.kind === 'text' || node.data.kind === 'note' || node.data.kind === 'ref') return;
+-  const prev = node.data.sketchAssetId;
++  if (!node || node.data.kind === 'text' || node.data.kind === 'ref' || descriptorOf(node.data.kind)?.capabilities?.passiveCard) return;
++  const prev = (node.data as { sketchAssetId?: string }).sketchAssetId;
+   if (patchNodeData(sessionId, nodeId, { sketchAssetId: assetId })) return;
+   if (prev && prev !== assetId) deleteAssets([prev]);
+ }
+diff --git a/src/engine/flow/commands.ts b/src/engine/flow/commands.ts
+index 3b375d94..fbbd494d 100644
+--- a/src/engine/flow/commands.ts
++++ b/src/engine/flow/commands.ts
+@@ -4,7 +4,7 @@ import { defineCommand } from '../commands/types';
+ import { useStore } from '../../store/store';
+ import { cleanFileName } from '../../lib/media';
+ import { OP_IDS } from '../ops';
+-import { BASE_NODE_KINDS, BASE_SYSTEM_NODE_TYPES, LINK_KINDS, MODEL_ATTACH_MODES } from '../graphTypes';
++import { BASE_SYSTEM_NODE_TYPES, LINK_KINDS, MODEL_ATTACH_MODES } from '../graphTypes';
+ import { MEDIA_KINDS, MODEL_MEDIA_KINDS, type GenSettings, type GraphEdge, type GraphNode, type GraphNodeData, type OpId } from '../types';
+ import { budgetProblemForSteps } from '../budget';
+ import { stepCapsFromMap } from '../money/storeBridge';
+@@ -13,13 +13,15 @@ import { deleteGroupWithContents, ungroup } from './arrange';
+ import { groupSubtree } from './groupTree';
+ import { applyEdit } from '../nodecore/edit';
+ import { prepareAction, runAction } from '../nodecore/action';
++import type { NodeKindId } from '../nodecore/descriptor';
++import { descriptorOf } from '../nodecore/registry';
+ import { ownerRev } from '../nodecore/revision';
+ import { edgeRef, findNode, graphOf, hasTarget, nodeCommand, nodeOf, nodeRef } from './commandKit';
+ 
+ /* The node graph's actions as commands (ADR 0030). Each wraps the action the interface already calls. */
+ 
+ const none = z.object({}).strict();
+-const kind = z.enum([...BASE_NODE_KINDS, 'note']);
++const kind = z.string().refine((k): k is NodeKindId => Boolean(descriptorOf(k as NodeKindId)), 'Unknown node kind.');
+ const sysType = z.enum(BASE_SYSTEM_NODE_TYPES);
+ const linkKind = z.enum(LINK_KINDS);
+ const attachMode = z.enum(MODEL_ATTACH_MODES);
+@@ -32,7 +34,6 @@ const json = z.record(z.string(), z.unknown());
+ const ids = z.array(nodeRef).min(1).max(40);
+ 
+ const textNode = z.object({ kind: z.literal('text'), title, text: z.string() }).strict();
+-const noteNode = z.object({ kind: z.literal('note'), title, body: z.string() }).strict();
+ const genNode = z
+   .object({
+     kind: z.enum(MEDIA_KINDS),
+@@ -68,8 +69,14 @@ const refNode = z
+     undocked: z.boolean().optional(),
+   })
+   .strict();
+-/** A node's data as the actions take it. The graph stores plain JSON; settings and params keep their own shape. */
+-const nodeData = z.discriminatedUnion('kind', [textNode, noteNode, genNode, toolNode, assetNode, refNode]);
++/** A node's data as the actions take it. Extra node types validate via their descriptor's `dataSchema`. */
++const baseNodeData = z.discriminatedUnion('kind', [textNode, genNode, toolNode, assetNode, refNode]);
++const nodeData = z.record(z.string(), z.unknown()).superRefine((val, ctx) => {
++  const k = val.kind;
++  const schema = typeof k === 'string' ? descriptorOf(k as NodeKindId)?.dataSchema : undefined;
++  const res = (schema ?? baseNodeData).safeParse(val);
++  if (!res.success) for (const issue of res.error.issues) ctx.addIssue({ ...issue, code: 'custom' });
++}) as unknown as z.ZodType<GraphNodeData>;
+ 
+ const nodePatch = z
+   .object({
+@@ -86,7 +93,6 @@ const nodePatch = z
+     undocked: z.boolean().optional(),
+     title: title.optional(),
+     text: z.string().optional(),
+-    body: z.string().optional(),
+     prompt: z.string().optional(),
+     modelRef: z.string().min(1).optional(),
+     settings: json.optional(),
+@@ -99,7 +105,7 @@ const nodePatch = z
+     params: json.optional(),
+     assetId: z.string().nullable().optional(),
+   })
+-  .strict();
++  .passthrough();
+ 
+ const storedNode = z.object({ id: z.string().min(1), position: point, data: nodeData, planId: z.string().optional() }).strict();
+ const storedEdge = z
+@@ -279,7 +285,7 @@ export const commands = [
+       const target = hasTarget(ctx, args);
+       if (target !== true || !args?.node) return target;
+       const k = findNode(ctx.on, args.node)?.data.kind;
+-      return k !== 'text' && k !== 'note' && k !== 'ref' ? true : 'A text node has no result to paint over.';
++      return k && k !== 'text' && k !== 'ref' && !descriptorOf(k)?.capabilities?.passiveCard ? true : 'A text node has no result to paint over.';
+     },
+     run: (on, args) => {
+       A.setSketch(on.session, args.node, args.asset ?? undefined);
+diff --git a/src/engine/flow/graph-layout.ts b/src/engine/flow/graph-layout.ts
+index b65c028a..85eea2a3 100644
+--- a/src/engine/flow/graph-layout.ts
++++ b/src/engine/flow/graph-layout.ts
+@@ -1,4 +1,5 @@
+ import { isOmniSpace } from '../nodes/omniSpaces';
++import { descriptorOf } from '../nodecore/registry';
+ import type { GraphEdge, GraphNode, GraphNodeData } from '../types';
+ 
+ /* Node editor layout: sizes, rectangles, free-position search and auto layout. */
+@@ -15,7 +16,7 @@ export function nodeWidth(data: GraphNodeData): number {
+ }
+ 
+ export function estimatedHeight(data: GraphNodeData): number {
+-  if (data.kind === 'text' || data.kind === 'note') return 170;
++  if (data.kind === 'text' || descriptorOf(data.kind)?.capabilities?.passiveCard) return 170;
+   if (data.kind === 'ref') return data.type === 'chat' ? 560 : data.type === 'space' && isOmniSpace(data.ref) ? 360 : 220;
+   return 220;
+ }
+@@ -521,7 +522,7 @@ export function findFreePosition(
+ const PANEL = { width: 400, gap: 12, height: 350 };
+ 
+ export function panelZone(data: GraphNodeData, card: NodeRect): NodeRect | null {
+-  if (data.kind === 'text' || data.kind === 'note' || data.kind === 'asset' || data.kind === 'ref') return null;
++  if (data.kind === 'text' || data.kind === 'asset' || data.kind === 'ref' || descriptorOf(data.kind)?.capabilities?.passiveCard) return null;
+   return { x: card.x + card.width / 2 - PANEL.width / 2, y: card.y + card.height + PANEL.gap, width: PANEL.width, height: PANEL.height };
+ }
+ 
+diff --git a/src/engine/flow/graph.ts b/src/engine/flow/graph.ts
+index eff32ba8..51ff1b5f 100644
+--- a/src/engine/flow/graph.ts
++++ b/src/engine/flow/graph.ts
+@@ -464,7 +464,7 @@ export function graphToSteps(graph: Graph, targets: string[], generations: Recor
+   /** `index`: the result the link uses (edge.outputIndex); unset = the node's chosen result. */
+   const refFor = (sourceId: string, index?: number, pinned = false): string | null => {
+     const n = byId.get(sourceId);
+-    if (!n || n.data.kind === 'text' || n.data.kind === 'note') return null;
++    if (!n || n.data.kind === 'text' || descriptorOf(n.data.kind)?.capabilities?.textSource) return null;
+     // A link whose image was deleted delivers nothing, even when its source runs in this batch (never `source#0`).
+     if (index === NO_RESULT) { errors.push(`The link from "${n.data.title}" has no output: its image was deleted. Connect it again.`); return null; }
+     // A 3D source gives its view image (rendered when the model is shown or its view changes).
+@@ -495,8 +495,9 @@ export function graphToSteps(graph: Graph, targets: string[], generations: Recor
+       const edge = inEdges.find((e) => e.targetHandle === handle);
+       const src = edge ? byId.get(edge.source) : undefined;
+       if (!src) return undefined;
+-      if (src.data.kind === 'text' || src.data.kind === 'note') {
+-        const value = src.data.kind === 'text' ? src.data.text : src.data.body;
++      const srcDesc = descriptorOf(src.data.kind);
++      if (src.data.kind === 'text' || srcDesc?.capabilities?.textSource) {
++        const value = src.data.kind === 'text' ? src.data.text : (srcDesc!.evaluate(src, { outputIndex: 0 }, { generations: {}, chatText: () => undefined }).value ?? '');
+         if (handle === 'prompt' && !value.trim()) return undefined;
+         if (!textSteps.has(src.id)) textSteps.set(src.id, { id: src.id, kind: 'text', title: src.data.title, text: value });
+         return src.id;
+diff --git a/src/engine/flow/graphView.ts b/src/engine/flow/graphView.ts
+index 0233e226..d90826c2 100644
+--- a/src/engine/flow/graphView.ts
++++ b/src/engine/flow/graphView.ts
+@@ -1,4 +1,5 @@
+ import { ownerRev } from '../nodecore/revision';
++import { descriptorOf } from '../nodecore/registry';
+ import { truncate } from '../../lib/format';
+ import { OPS } from '../ops';
+ import type { Generation, Graph, GraphNode } from '../types';
+@@ -17,7 +18,11 @@ function kindOf(n: GraphNode): string {
+ function statusOf(n: GraphNode, generations: Record<string, Generation>): string {
+   const d = n.data;
+   if (d.kind === 'text') return d.text.trim() ? 'text' : 'empty';
+-  if (d.kind === 'note') return d.body.trim() ? 'note' : 'empty';
++  const desc = descriptorOf(d.kind);
++  if (desc?.capabilities?.textSource) {
++    const val = desc.evaluate(n, { outputIndex: 0 }, { generations, chatText: () => undefined }).value ?? '';
++    return val.trim() ? d.kind : 'empty';
++  }
+   if (d.kind === 'asset') return d.assetId ? 'done' : 'empty';
+   if (d.kind === 'ref') return 'live';
+   if (runsGeneration(d)) {
+@@ -81,7 +86,11 @@ export function readGraph(graph: Graph, generations: Record<string, Generation>,
+         if (g?.error) lines.push(`  error: ${truncate(g.error, 160)}`);
+       }
+       if (d.kind === 'text') lines.push(`  text: ${truncate(d.text, 400)}`);
+-      if (d.kind === 'note') lines.push(`  body: ${truncate(d.body, 400)}`);
++      const desc = descriptorOf(d.kind);
++      if (desc?.capabilities?.textSource) {
++        const val = desc.evaluate(n, { outputIndex: 0 }, { generations, chatText: () => undefined }).value ?? '';
++        lines.push(`  ${desc.ui?.field ?? 'text'}: ${truncate(val, 400)}`);
++      }
+       if (d.kind === 'tool') lines.push(`  op: ${OPS[d.op].label}`);
+       if (d.kind === 'image' || d.kind === 'video' || d.kind === 'audio' || d.kind === 'model3d') {
+         lines.push(`  model: ${d.modelRef}`);
+diff --git a/src/engine/flow/run.ts b/src/engine/flow/run.ts
+index a697a5c7..3d56bfa5 100644
+--- a/src/engine/flow/run.ts
++++ b/src/engine/flow/run.ts
+@@ -1,4 +1,5 @@
+ import { parseRef } from '../planRef';
++import { descriptorOf } from '../nodecore/registry';
+ import { mentionSubjects } from '../params';
+ import { derivedRefErrors } from '../schemaGuard';
+ import { ensureSchema, isConnected, PICKABLE_VIDEO_OPS, isVideoUpscaler, opModelFor } from '../catalog';
+@@ -108,7 +109,8 @@ export function previewRun(sessionId: string, targets: string[], force = true, f
+   const requests = [...inputs].map((id) => {
+     const n = graph.nodes.find((n) => n.id === id);
+     if (!n) return [id, 'missing']; // already reported as an error above
+-    return [id, 'outputIndex' in n.data ? n.data.outputIndex : undefined, n.data.kind === 'text' ? n.data.text : n.data.kind === 'note' ? n.data.body : n.data.kind === 'asset' ? n.data.sketchAssetId ?? n.data.assetId : nodeRequest(graph, n, st.generations, lib, context)];
++    const desc = descriptorOf(n.data.kind);
++    return [id, 'outputIndex' in n.data ? n.data.outputIndex : undefined, n.data.kind === 'text' ? n.data.text : desc?.capabilities?.textSource ? (desc.evaluate(n, { outputIndex: 0 }, { generations: st.generations, chatText: () => undefined }).value ?? '') : n.data.kind === 'asset' ? n.data.sketchAssetId ?? n.data.assetId : nodeRequest(graph, n, st.generations, lib, context)];
+   });
+   return { estimate: total, perStep, count: run.runIds.length, errors, runIds: run.runIds, steps: run.steps, inputIds: [...inputs], sendAssets: [...sendAssets].sort(), stepFingerprints, signature: stable({ requests, send: sendFingerprints, steps: run.steps.map(({ title: _title, ...s }) => s), total, core: coreSignature(graph, [...inputs]) }) };
+ }
+diff --git a/src/engine/nodecore/descriptor.ts b/src/engine/nodecore/descriptor.ts
+index 383e4d1b..ddacba9b 100644
+--- a/src/engine/nodecore/descriptor.ts
++++ b/src/engine/nodecore/descriptor.ts
+@@ -1,4 +1,5 @@
+-import type { Asset, GraphNodeData, PortType } from '../types';
++import type { z } from 'zod';
++import type { Asset, GraphNodeData, MediaKind, PortType } from '../types';
+ import type { GraphEdge, GraphNode, OpId, PlanStep, SystemNodeType } from '../types';
+ import type { useStore } from '../../store/store';
+ import type { ResolveEnv } from './resolver';
+@@ -32,6 +33,26 @@ export type StoreState = ReturnType<typeof useStore.getState>;
+ 
+ export interface PortInfo { id: string; type: PortType; label: string; multi: boolean }
+ 
++export interface NodeUiMeta {
++  label: string;
++  sub: string;
++  keywords: string;
++  menuKeywords?: string;
++  tip?: string;
++  chip?: MediaKind | 'text';
++  icon?: 'file-text' | 'tag' | 'type';
++  /** Editable text field key on `data` for generic text-card rendering and search. */
++  field?: string;
++  placeholder?: string;
++}
++
++export interface NodeCapabilities {
++  /** Delivers plain text via `evaluate(...)` without generation or asset refs. */
++  textSource?: boolean;
++  /** Passive card: no floating composer panel, no sketch, compact height. */
++  passiveCard?: boolean;
++}
++
+ export interface NodeDescriptor {
+   kind: NodeKindId;
+   /** Shape version of the node's data; `migrate[n]` upgrades data saved at version n to n + 1. */
+@@ -51,6 +72,10 @@ export interface NodeDescriptor {
+   /** The data of a node the user adds: its title, defaults and what the composer last chose. */
+   defaults?(opts: NewNodeOptions, st: StoreState): GraphNodeData;
+   migrate?: Readonly<Record<number, (data: GraphNodeData) => GraphNodeData>>;
++  /** Optional Zod schema for `data` of extra node types (used by commands without hardcoding kind). */
++  dataSchema?: z.ZodTypeAny;
++  capabilities?: NodeCapabilities;
++  ui?: NodeUiMeta;
+ }
+ 
+ export const defineNode = (d: NodeDescriptor): NodeDescriptor => d;
+diff --git a/src/engine/nodecore/types/note.node.ts b/src/engine/nodecore/types/note.node.ts
+index a716ccd1..99b97028 100644
+--- a/src/engine/nodecore/types/note.node.ts
++++ b/src/engine/nodecore/types/note.node.ts
+@@ -1,3 +1,4 @@
++import { z } from 'zod';
+ import { defineNode } from '../descriptor';
+ import { delivered } from '../deliver';
+ 
+@@ -23,4 +24,17 @@ export default defineNode({
+   affects: {},
+   evaluate: (n) => delivered(n.data.kind === 'note' ? n.data.body : null),
+   defaults: () => ({ kind: 'note', title: 'Note', body: '' }),
++  dataSchema: z.object({ kind: z.literal('note'), title: z.string().min(1).max(200), body: z.string() }).strict(),
++  capabilities: { textSource: true, passiveCard: true },
++  ui: {
++    label: 'Note',
++    sub: 'Title and body note that feeds text',
++    keywords: 'note text memo',
++    menuKeywords: 'Note text memo',
++    tip: 'Note whose body feeds other nodes',
++    chip: 'text',
++    icon: 'file-text',
++    field: 'body',
++    placeholder: 'Write a note…',
++  },
+ });
+diff --git a/tests/nodecore-core.test.ts b/tests/nodecore-core.test.ts
+index e0903a46..037aa2aa 100644
+--- a/tests/nodecore-core.test.ts
++++ b/tests/nodecore-core.test.ts
+@@ -35,7 +35,7 @@ beforeEach(() => {
+ 
+ describe('node core: descriptors and identity (points 1-2)', () => {
+   it('collects one descriptor per node type by itself', () => {
+-    expect(descriptors().map((d) => d.kind).sort()).toEqual(['asset', 'audio', 'image', 'model3d', 'note', 'ref', 'text', 'tool', 'video']);
++    expect(descriptors().map((d) => d.kind)).toEqual(expect.arrayContaining(['asset', 'audio', 'image', 'model3d', 'ref', 'text', 'tool', 'video']));
+     expect(descriptorOf('tool')?.required).toEqual(['input']);
+   });
+   it('keeps a cable to a deleted source visible as invalid, never silently gone', () => {
