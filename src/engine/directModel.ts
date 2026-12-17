@@ -1,7 +1,10 @@
 import { CAMERA_MOVES } from '../components/composer/videoDirector';
+import { activeStyle } from './activeStyle';
 import { ensureSchema, sentModelRef } from './catalog';
+import { mentionableSubjects } from './libraryTypes';
 import { placeFor } from './place';
-import { routeVideoInputs } from './params';
+import { mentionSubjects, routeVideoInputs } from './params';
+import { combinePromptWithStyle, isVisualStyle } from './styleSpec';
 import type { Estimate, MediaKind } from './types';
 import type { GenerationSpec } from './jobState';
 import { useStore } from '../store/store';
@@ -31,6 +34,9 @@ export function buildDirectSpec(kind: MediaKind, sessionId: string, estimate?: E
   const { settings } = st.composer[kind];
   const text = st.composer.text.trim();
   const attachments = st.composer.attachments.filter((id) => st.assets[id]?.kind === 'image');
+  const pickedStyle = kind === 'image' || kind === 'video' ? activeStyle(st) : undefined;
+  const hasSubject = Boolean(attachments.length || (pickedStyle && mentionSubjects(text, mentionableSubjects(st.library).filter((x) => !isVisualStyle(x))).ids.length));
+  const finalPrompt = pickedStyle ? combinePromptWithStyle(text, pickedStyle, { hasCharacterOrSubject: hasSubject }) : text;
   const modelRef = directModelRef(kind, st.composer[kind].modelRef, attachments.length > 0);
   const videoAttachments = st.composer.attachments.filter((id) => st.assets[id]?.kind === 'video');
   const audioAttachments = st.composer.attachments.filter((id) => st.assets[id]?.kind === 'audio');
@@ -43,7 +49,7 @@ export function buildDirectSpec(kind: MediaKind, sessionId: string, estimate?: E
   return {
     sessionId,
     kind: kind === 'audio' && st.catalog.models[modelRef]?.textOutput ? 'text' : kind,
-    prompt: kind === 'video' && st.composer.videoCameraMove ? [text, `[Camera: ${CAMERA_MOVES.find((m) => m.id === st.composer.videoCameraMove)?.directive}]`].filter(Boolean).join('\n') : text,
+    prompt: kind === 'video' && st.composer.videoCameraMove ? [finalPrompt, `[Camera: ${CAMERA_MOVES.find((m) => m.id === st.composer.videoCameraMove)?.directive}]`].filter(Boolean).join('\n') : finalPrompt,
     modelRef,
     settings: { ...settings, seed: parentId ? settings.seed : undefined },
     inputs: {

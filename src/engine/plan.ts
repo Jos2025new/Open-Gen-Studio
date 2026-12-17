@@ -1,5 +1,6 @@
 import { fitTotal, totalNote } from './planSent';
 import { applyPlanStyle, continuityErrors, recurringSubjectErrors } from './continuity';
+import { combinePromptWithStyle, isPhotographicStyle } from './styleSpec';
 import { normalizeStepRefs } from './refRoles';
 import { fitPlanSteps, fitState } from './agent/fit';
 import type { OpStep, Plan, PlanStep, PlanSubject, StepRef } from './types';
@@ -218,6 +219,25 @@ export async function normalizePlan(raw: RawPlan, ctx: PlanContext, planId: stri
   const style = raw.style?.trim();
   if (style) {
     for (const st of steps) applyPlanStyle(st, style);
+  }
+  const pickedStyle = ctx.activeStyle?.();
+  if (pickedStyle) {
+    // The style's own @Name is not a character: it must not trigger character-identity priority.
+    const styleName = pickedStyle.name.toLowerCase();
+    const allSubjects = [...knownNames, ...subjects.map((x) => x.name)].filter((n) => n.toLowerCase() !== styleName);
+    for (const st of steps) {
+      const info = stepInfo(st);
+      if (!info.visual) continue;
+      const fromStep = 'promptFrom' in st && Boolean(st.promptFrom);
+      const sourceText = fromStep ? steps.find((x) => x.id === st.promptFrom) : undefined;
+      const texts = [...info.prompts(), ...(sourceText && 'text' in sourceText && typeof sourceText.text === 'string' ? [sourceText.text] : [])];
+      const hasSubject = info.contentRefs().length > 0 || texts.some((p) => allSubjects.some((n) => mentions(p, n)));
+      info.editPrompts((p) => combinePromptWithStyle(p, pickedStyle, { hasCharacterOrSubject: hasSubject, allowEmptyBase: fromStep }));
+      const out = info.output();
+      if (!isPhotographicStyle(pickedStyle) && (out === 'image' || out === 'video') && 'settings' in st && !st.settings.realism) {
+        st.settings = { ...st.settings, realism: 'none' };
+      }
+    }
   }
   // Candidates end a plan: no later step may take one of several results the user has not picked (not in Nodes).
   if (ctx.workspace !== 'node') {

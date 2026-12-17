@@ -58,7 +58,10 @@ export function deleteSubject(id: string): void {
   const previous = get().library.find(s => s.id === id);
   if (previous && isKit(previous)) { void deleteItem(id); return; }
   if (previous) rememberNodeLibrary(previous.name);
-  useStore.setState((st) => ({ library: st.library.filter((x) => x.id !== id) }));
+  useStore.setState((st) => ({
+    library: st.library.filter((x) => x.id !== id),
+    ...(st.composer.styleId === id ? { composer: { ...st.composer, styleId: null } } : {}),
+  }));
 }
 
 export function libraryItem(name: string): Subject | undefined {

@@ -15,6 +15,7 @@ import { estimateSteps } from '../executor';
 import { focusNodes } from '../flow/selection';
 import { autoLayout, graphBounds, planToGraph, nodeOutputAsset } from '../flow/graph';
 import { activeDoc } from '../design/actions';
+import { activeStyle } from '../activeStyle';
 import { LLM_LABELS, type ChatResult } from '../providers/llm';
 import { composerChosen, defaultModelChoice, defaultModelFor, resolveModel, lineRoutes, sentModelRef } from '../catalog';
 import { VISUAL_MEDIA_KINDS, type AgentQuestion, type AgentState, type Estimate, type LlmProviderId, type MediaKind, type NoticeFeedItem, type Plan, type PlanFeedItem, type QuestionsFeedItem, type Session, type StepState, type Workspace } from '../types';
@@ -254,6 +255,7 @@ function planContext(sessionId: string, workspace: Workspace, strict: boolean, o
     asset: (id: string) => get().assets[id],
     layer: (id: string) => doc?.layers.find((l) => l.id === id),
     docKit: () => doc?.library?.subjectId,
+    activeStyle: () => activeStyle(get()),
     suggestModel,
     // Direct keeps session model precedence.
     composerChosen: (kind: MediaKind) => get().composer.agentStyle === 'direct' || Boolean((kind === 'image' || kind === 'video') && agentOf(sessionId, owner).settings?.[kind]) || composerChosen(kind),

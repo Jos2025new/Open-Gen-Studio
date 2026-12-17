@@ -5,6 +5,7 @@ import { Popover, usePopover } from '../ui/Popover';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/store';
 import { activeKit, activeKitColors } from '../../engine/activeKit';
+import { activeStyle, activeStyleColors } from '../../engine/activeStyle';
 import { tokenChoices, type TokenChoice } from '../../engine/design/tokenBind';
 import type { TokenRef } from '../../engine/libraryTypes';
 import { rememberColor, removeSwatch, saveSwatch } from '../../engine/design/swatches';
@@ -75,6 +76,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const [hue, setHue] = useState(() => colorHsl(value)[0]);
   useEffect(() => { const [h, s] = colorHsl(value); if (s > 0) setHue(h); }, [value]);
   const kit = useStore(activeKit), library = useStore((s) => s.library), kitColors = useStore(useShallow(activeKitColors)), [mode, own] = useTokenMode();
+  const pickedStyle = useStore(activeStyle), styleSwatches = useStore(useShallow(activeStyleColors));
   const tokens = useMemo(() => (pop.open ? tokenChoices('color', mode, own).filter((t) => !opaque || String(t.ref.value).length === 7) : []), [pop.open, kit, library, mode, own, opaque]);
   const plain = kitColors.filter((c) => (!opaque || c.length === 7) && !tokens.some((t) => t.ref.value === c));
   const close = () => { rememberColor(value); pop.close(); };
@@ -111,6 +113,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
           <button type="button" className="sb-link" onClick={() => saveSwatch(value)} disabled={sw.saved.includes(value.toLowerCase())}>Save</button>
         </div>
         <ColorSections onPick={(c) => choose(c)} brandName={kit?.name ?? tokens[0]?.kit} brand={tokens.length + plain.length > 0 ? <div className="swatch-grid">{tokens.map(tokenChip)}{plain.map((c) => chip(c, false))}</div> : undefined} />
+        {styleSwatches.length > 0 && <><span className="field-label">{`Style · ${pickedStyle?.name ?? 'Active'}`}</span><div className="swatch-grid">{styleSwatches.map((c) => chip(c, false))}</div></>}
         {sw.recent.length > 0 && <><span className="field-label">Recent</span><div className="swatch-grid">{sw.recent.map((c) => chip(c, false))}</div></>}
         {sw.saved.length > 0 && <><span className="field-label">Saved</span><div className="swatch-grid">{sw.saved.map((c) => chip(c, true))}</div></>}
       </div>

@@ -1,6 +1,8 @@
 import { hasActiveTicketSend } from './money/storeBridge';
+import { activeStyle } from './activeStyle';
 import { wrongRef } from './wrongRef';
 import { buildDirectSpec, directModelRef } from './directModel';
+import { combinePromptWithStyle, isVisualStyle } from './styleSpec';
 import { refsLimit } from './officialLimits';
 import { model3dProblem } from './modelRules';
 import { uid } from '../lib/id';
@@ -48,9 +50,11 @@ export function checkDirect(kind: MediaKind): DirectCheck {
   const attachments = st.composer.attachments.filter((id) => st.assets[id]);
   const text = st.composer.text.trim();
   const imageAtt = attachments.filter((id) => st.assets[id]?.kind === 'image');
+  const pickedStyle = kind === 'image' || kind === 'video' ? activeStyle(st) : undefined;
+  const styledText = pickedStyle ? combinePromptWithStyle(text, pickedStyle, { hasCharacterOrSubject: Boolean(imageAtt.length || mentionSubjects(text, mentionableSubjects(st.library).filter((x) => !isVisualStyle(x))).ids.length) }) : text;
   const modelRef = directModelRef(kind, st.composer[kind].modelRef, imageAtt.length > 0);
   const schema = st.catalog.schemas[modelRef];
-  const estimate = estimateMedia(modelRef, kind, settings, imageAtt.length > 0, false, text.length);
+  const estimate = estimateMedia(modelRef, kind, settings, imageAtt.length > 0, false, styledText.length);
   if (kind === 'audio' && !modelRef) return { ok: false, reason: `Connect ${preferredProviderLabel('audio')} in Settings to generate music.`, estimate };
   if (kind === 'model3d' && !modelRef) return { ok: false, reason: `Connect ${preferredProviderLabel('model3d')} in Settings to generate 3D models.`, estimate };
   if (!schema) return { ok: false, reason: 'Loading model…', estimate };

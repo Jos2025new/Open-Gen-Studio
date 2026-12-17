@@ -75,6 +75,8 @@ export interface PlanContext {
   layer: (id: string) => { type: string } | undefined;
   /** The Library entry the document on screen belongs to: its tokens can be written too. */
   docKit?: () => string | undefined;
+  /** The active visual style picked in Studio (independent of Brand). */
+  activeStyle?: () => Subject | undefined;
   maxSteps?: number;
   /**
    * Whether the user picked the composer's model by hand (C2). When false, video steps without a model follow

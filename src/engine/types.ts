@@ -663,6 +663,8 @@ export interface Subject extends LibraryKitFields {
   voiceId?: string;
   /** kind 'style' saved from a result: its CTLT, usable as the capture style "Mis estilos". */
   capture?: import('./captureStyles').CaptureCustom;
+  /** kind 'style' visual style sheet: color combination percentages and exact or descriptive fonts. */
+  styleSpec?: import('./styleSpec').VisualStyleSpec;
 }
 
 /** A provider style made from reference images (Recraft V4 style_id), kept per session. */

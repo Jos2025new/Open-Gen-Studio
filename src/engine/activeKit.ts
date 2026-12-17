@@ -1,4 +1,5 @@
 import { useStore } from '../store/store';
+import { activeStyleLines } from './activeStyle';
 import { kitImageAssetIds } from './flow/fromLibrary';
 import { formatLibraryItemIndex, kitDependencies, libraryContextLines } from './libraryGraph';
 import { resolveToken } from './libraryTokens';
@@ -77,4 +78,4 @@ export const kitColors = (s: Subject): string[] => [...new Set(
 export const activeKitColors = (st = get()): string[] => [...new Set(activeKitItems(st).flatMap(kitColors))].slice(0, 32);
 
 /** What the agent reads about the Library in each request. */
-export const libraryLines = (st = get(), own?: string): string[] => [...libraryContextLines(st.library, st.assets), ...activeKitLines(st, own)];
+export const libraryLines = (st = get(), own?: string): string[] => [...libraryContextLines(st.library, st.assets), ...activeKitLines(st, own), ...activeStyleLines(st)];
