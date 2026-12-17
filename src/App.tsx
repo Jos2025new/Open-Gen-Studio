@@ -124,7 +124,7 @@ export function App() {
               {workspace === 'chat' ? <StudioBoard /> : null}
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
-              <div className="side-panel is-expanded studio-sessions-hub">
+              <div className="studio-sessions-hub">
                 <SessionSwitcherBody
                   activeId={activeSessionId}
                   autoFocusSearch={false}
