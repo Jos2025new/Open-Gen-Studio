@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderClock, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
+import { FolderClock, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings, X } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
 import { notifyOverlayOpen, onOtherOverlayOpen, useViewportTier } from '../../lib/breakpoints';
@@ -156,7 +156,7 @@ export function Sidebar() {
                 <path d="M9 3v18" />
               </svg>
             ) : <PanelTopOpen size={15} />)
-            : <PanelTopClose size={15} />}
+            : (narrow ? <X size={16} strokeWidth={1.75} /> : <PanelTopClose size={15} />)}
         </button>
       </div>
       <div className="side-group">
