@@ -66,18 +66,24 @@ describe('the "+" control center', () => {
 });
 
 describe('the strip above the prompt', () => {
-  it('Skills and Workflows are always visible in Agent, on the rail', () => {
+  it('renders 3-pill Agent bar and shows Brand, Skills, Workflows inside Options popover', () => {
     act(() => { setUi({ workspace: 'chat' }); setComposer({ mode: 'agent', skillId: null, workflowId: null }); });
     act(() => root.render(createElement(ComposerStrip)));
-    const rail = host.querySelector('.composer-strip-rail')!.textContent ?? '';
-    expect(rail).toContain('Skills');
-    expect(rail).toContain('Workflows');
-    expect(host.querySelector('.composer-strip-end')!.children.length).toBeGreaterThan(0);
+    expect(host.querySelector('.composer-media-bar.is-agent-bar')).not.toBeNull();
+    expect(host.querySelector('.agent-mode')?.textContent).toContain('Auto');
+    const optBtn = host.querySelector<HTMLButtonElement>('.agent-options-btn')!;
+    expect(optBtn.textContent).toContain('Options');
+    act(() => optBtn.click());
+    const popText = document.body.querySelector('.agent-options-pop')?.textContent ?? '';
+    expect(popText).toContain('Skills');
+    expect(popText).toContain('Workflows');
+    expect(host.querySelector('.composer-agent-end')!.children.length).toBeGreaterThan(1);
   });
-  it('without overflow it shows no arrows', () => {
-    act(() => { setUi({ workspace: 'chat' }); setComposer({ mode: 'agent' }); });
+  it('hides AgentMode and Models in Designer workspace while keeping Options', () => {
+    act(() => { setUi({ workspace: 'designer' }); setComposer({ mode: 'agent' }); });
     act(() => root.render(createElement(ComposerStrip)));
-    expect(host.querySelector('.composer-strip-nudge')).toBeNull();
+    expect(host.querySelector('.agent-mode')).toBeNull();
+    expect(host.querySelector('.agent-options-btn')).not.toBeNull();
   });
   it('marks only the expanded accordion group as open', () => {
     act(() => root.render(createElement(ComposerOptions, { onAsset: () => undefined, onAdd: () => undefined, label: 'Attach', disabled: false } as never)));

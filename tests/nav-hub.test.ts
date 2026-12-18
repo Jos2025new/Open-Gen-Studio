@@ -18,6 +18,7 @@ import { SessionSwitcherBody } from '../src/components/shell/SessionSwitcher';
 import { GalleryPanel } from '../src/components/gallery/GalleryPanel';
 import { SessionsPanel } from '../src/components/shell/SessionsPanel';
 import { Composer } from '../src/components/composer/Composer';
+import { Popover } from '../src/components/ui/Popover';
 import { setComposer } from '../src/store/store';
 import { setStudioBoard } from '../src/lib/studioBoard';
 import { setUi, useStore } from '../src/store/store';
@@ -297,7 +298,34 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     // Dismiss media mode back to Agent
     act(() => { host.querySelector<HTMLButtonElement>('.composer-mode-chip button[aria-label="Back to Agent"]')!.click(); });
     expect(useStore.getState().composer.mode).toBe('agent');
-    expect(host.querySelector('.composer-media-bar')).toBeNull();
-    expect(host.querySelector('.composer-strip')).not.toBeNull();
+    expect(host.querySelector('.composer-mode-chip')).toBeNull();
+    expect(host.querySelector('.composer-media-bar.is-agent-bar')).not.toBeNull();
+  });
+
+  it('Popover renders as mobile bottom sheet when viewport <= 767 and width >= 240, and stays anchored for small menus or desktop', () => {
+    const anchor = document.createElement('button');
+    anchor.getBoundingClientRect = () => ({ left: 20, top: 100, right: 80, bottom: 132, width: 60, height: 32, x: 20, y: 100, toJSON: () => ({}) });
+    document.body.appendChild(anchor);
+    const anchorRef = { current: anchor };
+
+    const origWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+      act(() => root.render(createElement(Popover, { open: true, anchor: anchorRef, onClose: () => {}, width: 260, label: 'Large picker', children: createElement('div', null, 'Sheet body') })));
+      expect(document.body.querySelector('.popover.is-mobile-sheet')).not.toBeNull();
+      expect(document.body.querySelector('.popover-scrim')).not.toBeNull();
+      expect(document.body.querySelector('.popover-sheet-handle')).not.toBeNull();
+
+      act(() => root.render(createElement(Popover, { open: true, anchor: anchorRef, onClose: () => {}, width: 170, label: 'Small menu', children: createElement('div', null, 'Menu body') })));
+      expect(document.body.querySelector('.popover.is-mobile-sheet')).toBeNull();
+      expect(document.body.querySelector('.popover-scrim')).toBeNull();
+
+      Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+      act(() => root.render(createElement(Popover, { open: true, anchor: anchorRef, onClose: () => {}, width: 340, label: 'Desktop picker', children: createElement('div', null, 'Desktop body') })));
+      expect(document.body.querySelector('.popover.is-mobile-sheet')).toBeNull();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true });
+      anchor.remove();
+    }
   });
 });

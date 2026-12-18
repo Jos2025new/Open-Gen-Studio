@@ -57,7 +57,7 @@ function KitChip({ onPicked }: { onPicked?: () => void }) {
   const kits = library.filter((s) => isKit(s) && (!s.userHidden || s.id === kit?.id));
   return (
     <>
-      <Chip ref={pop.ref} icon={SwatchBook} active={pop.open || Boolean(kit)} onClick={kits.length ? pop.toggle : () => setUi({ panel: 'gallery', libraryCategory: 'brand-kit' })} data-tip="The agent works with the one you pick from Library">
+      <Chip ref={pop.ref} icon={SwatchBook} active={pop.open || Boolean(kit)} onClick={pop.toggle} data-tip="The agent works with the one you pick from Library">
         {kit ? kit.name : 'Brand'}
       </Chip>
       <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={340} label="Brand" className="pop-scroll">
@@ -73,8 +73,16 @@ function KitChip({ onPicked }: { onPicked?: () => void }) {
               {s.id === kit?.id ? <Check size={14} className="pick-check" /> : null}
             </button>
           ))}
+          {!kits.length ? (
+            <button type="button" className="pick-row" onClick={() => { setUi({ panel: 'gallery', libraryCategory: 'brand-kit' }); pop.close(); onPicked?.(); }}>
+              <span className="pick-text">
+                <span className="pick-name">Open Brand kits in Library</span>
+                <span className="pick-desc">Logos, tokens, fonts &amp; bulk import</span>
+              </span>
+            </button>
+          ) : null}
           {kit && (kit.kind === 'brand-kit' || kit.kind === 'design-system') ? (
-            <button type="button" className="pick-row" onClick={() => { setUi({ panel: 'gallery', libraryKitId: kit.id }); pop.close(); }}>
+            <button type="button" className="pick-row" onClick={() => { setUi({ panel: 'gallery', libraryKitId: kit.id }); pop.close(); onPicked?.(); }}>
               <span className="pick-text">
                 <span className="pick-name">{`Open ${kit.name}`}</span>
                 <span className="pick-desc">Logos, tokens, fonts & bulk import</span>
@@ -169,14 +177,14 @@ export function AgentMode() {
   </>;
 }
 
-export function AgentControls({ showMode = true, activeOnly = true }: { showMode?: boolean; activeOnly?: boolean }) {
+export function AgentControls({ showMode = true, activeOnly = true, onPicked }: { showMode?: boolean; activeOnly?: boolean; onPicked?: () => void }) {
   const workflowId = useStore((s) => s.composer.workflowId);
   const workspace = useStore((s) => s.ui.workspace);
   const wf = workflowById(workflowId);
   return (
     <>
       {showMode ? <AgentMode /> : null}
-      <AgentOptions activeOnly={activeOnly} />
+      <AgentOptions activeOnly={activeOnly} onPicked={onPicked} />
       {wf && !wf.workspaces.includes(workspace) ? (
         <Chip icon={X} muted onClick={() => setComposer({ workflowId: null })} data-tip="This workflow does not apply here; it will be ignored">
           Not for {workspace}

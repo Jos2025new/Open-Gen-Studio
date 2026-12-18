@@ -1,8 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { ArrowUp, CircleAlert, CircleStop, Info, TriangleAlert, X } from '../ui/icons';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowUp, ChevronDown, CircleAlert, CircleStop, Info, SlidersHorizontal, TriangleAlert, X } from '../ui/icons';
 import { dismissAlert, useAlerts } from '../../engine/alerts';
+import { activeKit } from '../../engine/activeKit';
+import { skillById, workflowById } from '../../engine/skills';
 import { useStore } from '../../store/store';
-import { AgentControls } from './AgentControls';
+import { Popover, usePopover } from '../ui/Popover';
+import { AgentControls, AgentMode } from './AgentControls';
 import { AgentModelControls } from './AgentModelControls';
 import { MediaControls, ModelChip } from './MediaControls';
 import { ScrollRail } from './ScrollRail';
@@ -16,14 +19,79 @@ export function AgentSend({ busy, canSend, submit, stop }: { busy: boolean; canS
   );
 }
 
-/** The settings of the mode just above the prompt, without a background: the model at the far end, the rest in a row that scrolls with « » when it does not fit. */
+/** The settings of the mode just above the prompt: 3 clean pills in Agent mode, or ScrollRail fallback. */
 export function ComposerStrip({ target, chatNodeId }: { /** What a generation lands on, when the workspace has a choice. */ target?: ReactNode; /** The chat this composer belongs to: its recipient is the agent whose model it shows. */ chatNodeId?: string }) {
   const mode = useStore((s) => s.composer.mode);
   const workspace = useStore((s) => s.ui.workspace);
+  const skillId = useStore((s) => s.composer.skillId);
+  const workflowId = useStore((s) => s.composer.workflowId);
+  const styleId = useStore((s) => s.composer.styleId);
+  const panel = useStore((s) => s.ui.panel);
+  const kit = useStore(activeKit);
   const [styleTab, setStyleTab] = useState(false);
+  const optionsPop = usePopover();
+  const closeOptions = optionsPop.close;
+  useEffect(() => {
+    if (panel) {
+      setStyleTab(false);
+      closeOptions();
+    }
+  }, [panel, closeOptions]);
   const agent = mode === 'agent', designer = workspace === 'designer';
   const supportsStyle = agent || mode === 'image' || mode === 'video';
   const showStyleOnly = supportsStyle && styleTab;
+  const activeCount = (kit ? 1 : 0) + (skillById(skillId) ? 1 : 0) + (workflowById(workflowId) ? 1 : 0) + (styleId ? 1 : 0);
+
+  if (agent) {
+    return (
+      <div className="composer-media-bar is-agent-bar" aria-label="Mode settings" role="group">
+        {designer ? <span /> : <AgentMode />}
+        <div className="composer-agent-end">
+          <button
+            ref={optionsPop.ref}
+            type="button"
+            className={`media-capsule-btn agent-options-btn${optionsPop.open ? ' is-open' : ''}`}
+            aria-label={activeCount ? `Options · ${activeCount} active` : 'Options'}
+            aria-haspopup="dialog"
+            aria-expanded={optionsPop.open}
+            onClick={optionsPop.toggle}
+          >
+            <SlidersHorizontal size={14} />
+            <span>Options</span>
+            {activeCount > 0 ? <span className="media-capsule-count num">· {activeCount}</span> : null}
+            <ChevronDown size={12} />
+          </button>
+          <Popover
+            open={optionsPop.open}
+            anchor={optionsPop.ref}
+            onClose={() => { setStyleTab(false); optionsPop.close(); }}
+            placement="top-start"
+            align="end"
+            width={260}
+            label="Agent options"
+            className="agent-options-pop"
+          >
+            <div className="agent-options-pop-body">
+              <AgentControls showMode={false} activeOnly={false} onPicked={optionsPop.close} />
+              {supportsStyle ? (
+                showStyleOnly ? (
+                  <>
+                    <StyleTabButton open onToggle={() => setStyleTab(false)} />
+                    <StyleStripContent />
+                  </>
+                ) : (
+                  <StyleTabButton open={false} onToggle={() => setStyleTab(true)} />
+                )
+              ) : null}
+              {target}
+            </div>
+          </Popover>
+          {designer ? null : <AgentModelControls chatNodeId={chatNodeId} />}
+        </div>
+      </div>
+    );
+  }
+
   return <div className="composer-strip" aria-label="Mode settings" role="group">
     <ScrollRail backLabel="Previous settings" onLabel="More settings">
       {showStyleOnly ? (
@@ -33,14 +101,14 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
         </>
       ) : (
         <>
-          {agent ? <AgentControls showMode={!designer} activeOnly={false} /> : <MediaControls kind={mode} showModel={false} />}
+          <MediaControls kind={mode} showModel={false} />
           {supportsStyle ? <StyleTabButton open={false} onToggle={() => setStyleTab(true)} /> : null}
           {target}
         </>
       )}
     </ScrollRail>
     <div className="composer-strip-end">
-      {agent ? (designer ? null : <AgentModelControls chatNodeId={chatNodeId} />) : <ModelChip kind={mode} />}
+      <ModelChip kind={mode} />
     </div>
   </div>;
 }
