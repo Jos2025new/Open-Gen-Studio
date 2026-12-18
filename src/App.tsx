@@ -29,7 +29,7 @@ import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
 import { SessionSwitcherBody } from './components/shell/SessionSwitcher';
-import { SPACES, newCanvas, newDesign, openHome, openLibrary, openOmni, openSpace } from './components/shell/navModel';
+import { SPACES, newCanvas, newDesign, openLibrary, openOmni, openSpace } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -49,7 +49,7 @@ export function App() {
   const board = useStudioBoard();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [mobileStudioTab, setMobileStudioTab] = useState<StudioMobileTab>('chat');
-  const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library' | 'studio'>('home');
+  const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library' | 'studio'>('studio');
   const [studioHubOpen, setStudioHubOpen] = useState(false);
   const fabNewPop = usePopover();
   const prevBoardOpen = useRef(board.open);
@@ -57,6 +57,7 @@ export function App() {
   useEffect(() => {
     if (prevActiveSessionId.current !== activeSessionId) {
       prevActiveSessionId.current = activeSessionId;
+      setPrevHubRoute('studio');
       setStudioHubOpen(false);
     }
   }, [activeSessionId]);
@@ -76,11 +77,10 @@ export function App() {
   const inStudio = !home && !space && !omni && workspace === 'chat';
   const inStudioSession = inStudio && !studioHubOpen;
   const handleBackToHub = () => {
-    if (prevHubRoute === 'studio') setStudioHubOpen(true);
-    else if (prevHubRoute === 'library') openLibrary();
+    if (prevHubRoute === 'library') openLibrary();
     else if (prevHubRoute === 'create') setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
     else if (prevHubRoute === 'tools') setUi({ workspace: 'chat', home: false, space: 'tools', panel: null });
-    else openHome();
+    else { setStudioHubOpen(true); setUi({ home: false, space: undefined, workspace: 'chat' }); }
   };
 
 
