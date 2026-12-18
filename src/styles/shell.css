@@ -14,7 +14,7 @@
 .sidebar.is-folded .brand:has(.side-collapse:focus-visible) .brand-mark { opacity: 0; }
 .side-collapse:hover { color: var(--text); background: var(--surface-3); }
 .brand-mark { transition: opacity .12s; }
-:root.sidebar-wide { --sidebar-w: 13rem; }
+:root.sidebar-wide { --sidebar-w: 15rem; }
 :root.sidebar-folded { --sidebar-w: 3.5rem; }
 .sidebar-wide .sidebar { align-items: stretch; padding: 0 0.625rem 0.75rem; }
 .sidebar-wide .brand { justify-content: flex-start; padding: 0 0.25rem; }
