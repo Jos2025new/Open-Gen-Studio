@@ -135,23 +135,6 @@ export function App() {
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
               <div className="studio-sessions-hub">
-                <div className="studio-hub-new" aria-label="New">
-                  <span className="studio-hub-new-label">New</span>
-                  <div className="studio-hub-new-grid">
-                    <button type="button" className="studio-hub-new-btn" onClick={() => { newSession(); setPrevHubRoute('studio'); setStudioHubOpen(false); }}>
-                      <MessageSquare size={18} strokeWidth={1.7} />
-                      <span>Chat</span>
-                    </button>
-                    <button type="button" className="studio-hub-new-btn" onClick={() => { setStudioHubOpen(false); newCanvas(); }}>
-                      <Workflow size={18} strokeWidth={1.7} />
-                      <span>Canvas</span>
-                    </button>
-                    <button type="button" className="studio-hub-new-btn" onClick={() => { setStudioHubOpen(false); newDesign(); }}>
-                      <PenTool size={18} strokeWidth={1.7} />
-                      <span>Designer</span>
-                    </button>
-                  </div>
-                </div>
                 <SessionSwitcherBody
                   activeId={activeSessionId}
                   autoFocusSearch={false}

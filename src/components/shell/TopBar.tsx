@@ -193,7 +193,7 @@ export function TopBar({
       </div>
       <div className="topbar-right">
         <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        {!(narrow && (hideSessionChrome || inMobileLibrary)) && (
+        {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
           <TopBarRightMenu
           open={menuPop.open}
           subPanel={subPanel}
