@@ -791,9 +791,19 @@
   }
 
   .studio-sessions-body .ml-foot {
+    display: flex;
+    align-items: flex-end;
+    min-height: var(--m-dock-h, 3.25rem);
     border-top: 0;
-    padding-top: var(--sp-3);
-    padding-right: 8.5rem;
+    padding: 0 8.5rem 0 0;
+    margin: 0;
+  }
+
+  .studio-sessions-body .ml-foot .ml-foot-main {
+    width: auto;
+    border-radius: var(--r-full);
+    padding: 0.5rem 1rem;
+    line-height: 1.2;
   }
 
   .studio-hub-fab {
@@ -900,8 +910,9 @@
   .chat-welcome {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
+    align-items: flex-start;
+    text-align: left;
+    padding-inline: var(--m-pad-x, 1rem);
   }
 
   .chat-welcome h1 {
