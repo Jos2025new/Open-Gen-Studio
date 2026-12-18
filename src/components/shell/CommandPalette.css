@@ -1,4 +1,4 @@
-.cmd-palette { left: 50%; top: 12vh; transform: translateX(-50%); width: min(var(--card-w-m), calc(100vw - 2rem)); max-height: 70vh; display: flex; flex-direction: column; padding: 0; }
+.cmd-palette { left: 50%; top: 12vh; transform: translateX(-50%); width: min(var(--card-w-m), calc(100vw - 2rem)); max-height: 70vh; display: flex; flex-direction: column; padding: 0; z-index: 148; }
 .cp-search { display: flex; align-items: center; gap: 0.5rem; padding: 0.5625rem 0.75rem; border-bottom: 1px solid var(--border); color: var(--text-2); }
 .cp-search input { flex: 1; min-width: 0; background: transparent !important; border: 0 !important; padding: 0 !important; font-size: var(--fs-l); color: var(--text); }
 .cp-list { padding: 0.3125rem; overflow: auto; }

@@ -9,8 +9,10 @@ import './PanelControls.css';
  * Search as an icon button at the start of a top bar. Pressing it shows the input beside it; Escape or the clear button
  * empties the query and hides it. While a query is set the icon stays active, so the filter is never invisible.
  */
-export function SearchToggle({ value, onChange, placeholder, inputLabel, hint }: { value: string; onChange: (v: string) => void; placeholder: string; inputLabel: string; /** Shown in the tooltip, e.g. the result count. */ hint?: string }) {
-  const [open, setOpen] = useState(false);
+export function SearchToggle({ value, onChange, placeholder, inputLabel, hint, open: controlledOpen, onOpenChange }: { value: string; onChange: (v: string) => void; placeholder: string; inputLabel: string; /** Shown in the tooltip, e.g. the result count. */ hint?: string; open?: boolean; onOpenChange?: (next: boolean) => void }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = (next: boolean) => { setLocalOpen(next); onOpenChange?.(next); };
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   const close = () => { onChange(''); setOpen(false); };

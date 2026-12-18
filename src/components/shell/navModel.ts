@@ -44,7 +44,7 @@ export const TOOLS_MORE: ToolItem[] = [...restOf('image', MAIN_IMAGE), ...restOf
 /** Every action leaves the Home view or the open Space and applies on the next render. */
 export function openHome(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'home' }); }
 /** The Library as a full page: Home with its Library tab active. */
-export function openLibrary(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery' }); }
+export function openLibrary(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery', libraryCategory: 'all' }); }
 /** Quick access to the Library filtered to a specific category (e.g. Designs or Brand Library). */
 function openLibraryCategory(category: string): void {
   setStudioHub(false);

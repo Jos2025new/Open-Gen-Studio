@@ -65,16 +65,25 @@ export function GalleryPanel() {
   const [filterSeed, setFilterSeed] = useState<GeneratedFilterSeed | undefined>(undefined);
   const [searchOpen, setSearchOpen] = useState(false);
   // Opened on a category from outside (Brand with no entries): taken once.
-  useEffect(() => { if (asked) { setCategory(asked); setTab('gallery'); setFromCollections(false); setUi({ libraryCategory: undefined }); } }, [asked]);
+  const [openKit, setOpenKit] = usePref<string | null>('ogs.libraryKit', null);
+  const [openStyle, setOpenStyle] = useState<'new' | { id: string; edit?: boolean } | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    setCategory(asked);
+    setTab('gallery');
+    setFromCollections(false);
+    setOpenKit(null);
+    setOpenStyle(null);
+    setUi({ libraryCategory: undefined });
+  }, [asked, setOpenKit]);
   useEffect(() => {
     setUi({ activeLibraryCategory: category });
     return () => setUi({ activeLibraryCategory: undefined });
   }, [category]);
   const [stored, setStored] = usePref<ItemView>('ogs.libraryView', 'card');
   const view = asItemView(stored);
-  const [cols, setCols] = useState(3), [openKit, setOpenKit] = usePref<string | null>('ogs.libraryKit', null);
+  const [cols, setCols] = useState(3);
   useEffect(() => { if (askedKit) { setOpenKit(askedKit); setUi({ libraryKitId: undefined }); } }, [askedKit, setOpenKit]);
-  const [openStyle, setOpenStyle] = useState<'new' | { id: string; edit?: boolean } | null>(null);
   const activeStyleId = useStore((st) => st.composer.styleId);
   const chrome = embedded ? null : <div className="pc-chrome">
     <IconButton icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} size="sm" onClick={() => setUi({ panelExpanded: !expanded })} />
@@ -183,8 +192,8 @@ export function GalleryPanel() {
             onClose={onClose}
           />
           {category === 'designs'
-            ? <DesignsAssets source={source} chrome={null} view={view} setView={setStored} cols={cols} setCols={setCols} />
-            : <LibraryAssets onOpenKit={setOpenKit} onOpenStyle={setOpenStyle} source={source} chrome={null} kind={category} uses={uses} view={view} setView={setStored} cols={cols} setCols={setCols} />}
+            ? <DesignsAssets source={source} chrome={null} view={view} setView={setStored} cols={cols} setCols={setCols} searchOpen={searchOpen} onToggleSearch={() => setSearchOpen((v) => !v)} />
+            : <LibraryAssets onOpenKit={setOpenKit} onOpenStyle={setOpenStyle} source={source} chrome={null} kind={category} uses={uses} view={view} setView={setStored} cols={cols} setCols={setCols} searchOpen={searchOpen} onToggleSearch={() => setSearchOpen((v) => !v)} />}
         </>
       )}
       <LibraryFloatDock
@@ -200,8 +209,8 @@ export function GalleryPanel() {
 
 const otherFonts = (library: readonly Subject[], uses: ReturnType<typeof useFontUses>): Subject[] => [...new Set([...uses.keys(), ...library.flatMap((s) => (s.fonts ?? []).map((f) => f.family))])].filter((f) => !library.some((s) => s.kind === 'font' && s.name === f)).map((f) => ({ id: `font:${f}`, name: f, kind: 'font', refAssetIds: [] }));
 
-function LibraryAssets({ onOpenKit, onOpenStyle, source, chrome, kind, uses, view, setView, cols, setCols }: {
-  onOpenKit: (id: string) => void; onOpenStyle: OpenStyle; source: ReactNode; chrome: ReactNode; kind: Exclude<Category, 'all' | 'designs'>; uses: ReturnType<typeof useFontUses>; view: ItemView; setView: (v: ItemView) => void; cols: number; setCols: (c: number) => void;
+function LibraryAssets({ onOpenKit, onOpenStyle, source, chrome, kind, uses, view, setView, cols, setCols, searchOpen, onToggleSearch }: {
+  onOpenKit: (id: string) => void; onOpenStyle: OpenStyle; source: ReactNode; chrome: ReactNode; kind: Exclude<Category, 'all' | 'designs'>; uses: ReturnType<typeof useFontUses>; view: ItemView; setView: (v: ItemView) => void; cols: number; setCols: (c: number) => void; searchOpen?: boolean; onToggleSearch?: () => void;
 }) {
   const library = useStore((s) => s.library), assets = useStore((s) => s.assets);
   const sessionId = useStore((s) => s.activeSessionId), workspace = useStore((s) => s.ui.workspace);
@@ -237,7 +246,7 @@ function LibraryAssets({ onOpenKit, onOpenStyle, source, chrome, kind, uses, vie
               <ToggleRow label="Show hidden" count={library.filter((x) => x.userHidden).length} checked={showHidden} onChange={setShowHidden} />
               <Button size="sm" variant="ghost" disabled={!showHidden} onClick={() => setShowHidden(false)}>Clear filters</Button>
             </PanelPopover>
-            <SearchToggle value={q} onChange={setQ} placeholder="Search saved items" inputLabel="Search saved items" hint={`${list.length} item${list.length === 1 ? '' : 's'}`} />
+            <SearchToggle value={q} onChange={setQ} placeholder="Search saved items" inputLabel="Search saved items" hint={`${list.length} item${list.length === 1 ? '' : 's'}`} open={searchOpen} onOpenChange={onToggleSearch ? (v) => { if (v !== searchOpen) onToggleSearch(); } : undefined} />
           </div>
         </div>
         <div className="pc-grp pc-right">

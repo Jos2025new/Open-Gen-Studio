@@ -1,7 +1,7 @@
 import { Images, Sparkles } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { CREATE, SPACES, openCreate, openLibrary, openStudioHub } from './navModel';
-import { useStudioHub } from '../../lib/studioHub';
+import { setStudioHub, useStudioHub } from '../../lib/studioHub';
 
 /**
  * Minimalist 3-pillar bottom navigation bar shown on mobile viewports (<= 767px):
@@ -24,8 +24,9 @@ export function MobileHubBar() {
   const StudioIcon = SPACES[0].icon;
 
   const handleCreate = () => {
+    setStudioHub(false);
     if (space === 'create' || space === 'tools') {
-      setUi({ home: false, panel: null });
+      setUi({ home: false, omni: false, panel: null });
     } else {
       openCreate(CREATE[0]);
     }

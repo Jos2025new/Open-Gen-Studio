@@ -144,11 +144,12 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
         next.maxHeight = below;
       }
     }
-    // A popover opened from inside another stacks above it, whatever the parent's own layer.
-    const parent = a.closest('.popover');
+    // A popover opened from inside another (or a space mobile sheet) stacks above it.
+    const parent = a.closest('.popover, .space-mobile-sheet');
     if (parent) {
+      const fallback = parent.classList.contains('space-mobile-sheet') ? 125 : 100;
       const z = typeof getComputedStyle === 'function' ? getComputedStyle(parent).zIndex : (parent as HTMLElement).style.zIndex;
-      next.zIndex = (Number.parseInt(z, 10) || 100) + 1;
+      next.zIndex = (Number.parseInt(z, 10) || fallback) + (useSheet ? 2 : 1);
     }
     setStyle(next);
   }, [anchor, placement, width, align, edge, boundarySelector, clearOf, useSheet]);
@@ -192,7 +193,17 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
       for (const s of stack.slice(idx)) {
         if (s.el()?.contains(t) || (s.id === id && s.anchor()?.contains(t))) return;
       }
+      const wasSheet = isSheetRef.current;
+      if (wasSheet && (t as Element | null)?.classList?.contains('popover-scrim')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       onCloseRef.current();
+      if (wasSheet) {
+        const swallow = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation(); };
+        document.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => document.removeEventListener('click', swallow, true), 0);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;

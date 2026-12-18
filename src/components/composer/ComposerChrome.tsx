@@ -73,7 +73,7 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
           >
             <PopoverHeader title="Options" />
             <div className="agent-options-pop-body">
-              <AgentControls showMode={false} activeOnly={false} onPicked={optionsPop.close} />
+              <AgentControls showMode={false} activeOnly={false} onPicked={() => { setStyleTab(false); optionsPop.close(); }} />
               {supportsStyle ? (
                 showStyleOnly ? (
                   <>

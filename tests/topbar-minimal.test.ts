@@ -273,8 +273,8 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
       const pop = document.querySelector<HTMLElement>('[aria-label="Export design"]')!;
       expect(pop).not.toBeNull();
-      expect(pop.style.width).toBe('350px');
-      expect(parseFloat(pop.style.left) + 350).toBeLessThanOrEqual(375 - 8);
+      expect(pop.classList.contains('is-mobile-sheet')).toBe(true);
+      expect(pop.dataset.placement).toBe('sheet');
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });

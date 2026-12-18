@@ -166,7 +166,7 @@ export function TopBar({
         {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} title={title} />}
         {home && !narrow && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
-        {!home && !(studioHubOpen && narrow) && !hideSessionChrome && <>
+        {!home && !studioHubOpen && !hideSessionChrome && <>
           {editing ? (
             <input
               ref={inputRef}

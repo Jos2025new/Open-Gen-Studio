@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderClock, Wallet, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Settings, X } from '../ui/icons';
+import { Wallet, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Settings, X } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
 import { useViewportTier } from '../../lib/breakpoints';
@@ -8,8 +8,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { Popover } from '../ui/Popover';
 import { usePref } from '../ui/hooks';
 import { SidebarNav } from './SidebarNav';
-import { openHome, openStudioHub } from './navModel';
-import { useStudioHub } from '../../lib/studioHub';
+import { openHome } from './navModel';
 import { remainingBudget } from '../../engine/budget';
 import { formatSpendAmount } from '../../engine/spending';
 
@@ -36,9 +35,6 @@ export function Sidebar() {
   const hasUnknownSpend = useStore((s) => s.spendLog.some((e) => e.unknownPrice));
   const home = useStore((s) => !!s.ui.home);
   const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
-  const space = useStore((s) => s.ui.space);
-  const omni = useStore((s) => !!s.ui.omni);
-  const studioHubOpen = useStudioHub();
   const settingsOpen = useStore((s) => s.ui.settingsOpen);
   const settingsRef = useRef<HTMLButtonElement>(null);
   const tier = useViewportTier();
@@ -171,23 +167,6 @@ export function Sidebar() {
       <div className="side-scroll"><SidebarNav wide={showWide} mobile={narrow} onNavigate={closeOverlay} /></div>
       <div className="side-group side-footer">
         <HomeButton home={home && homeTab !== 'gallery'} onNavigate={closeOverlay} />
-        {!showWide && (() => {
-          const sessionsActive = !home && !space && !omni && workspace === 'chat' && studioHubOpen;
-          return (
-            <button
-              type="button"
-              className={`side-btn ${sessionsActive ? 'is-active' : ''}`}
-              data-tip="Sessions"
-              data-tip-side="right"
-              aria-label="Sessions"
-              aria-current={sessionsActive ? 'page' : undefined}
-              onClick={() => { openStudioHub(); closeOverlay?.(); }}
-            >
-              <FolderClock size={18} strokeWidth={1.7} />
-              <span className="side-label">Sessions</span>
-            </button>
-          );
-        })()}
         <button
           type="button"
           className={`side-btn ${panel === 'spending' ? 'is-open' : ''}`}

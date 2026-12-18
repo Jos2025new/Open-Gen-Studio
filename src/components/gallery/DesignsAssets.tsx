@@ -78,6 +78,8 @@ export function DesignsAssets({
   setView,
   cols,
   setCols,
+  searchOpen,
+  onToggleSearch,
 }: {
   source: ReactNode;
   chrome: ReactNode;
@@ -85,6 +87,8 @@ export function DesignsAssets({
   setView: (v: ItemView) => void;
   cols: number;
   setCols: (c: number) => void;
+  searchOpen?: boolean;
+  onToggleSearch?: () => void;
 }) {
   const sessions = useStore((s) => s.sessions);
   const { expanded, embedded } = usePanelExpanded();
@@ -130,7 +134,7 @@ export function DesignsAssets({
               <div className="sv-row"><span className="sv-label">Sort</span><SortSegmented sort={sort} onChange={setSort} /></div>
               {view === 'card' ? <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div> : null}
             </PanelPopover>
-            <SearchToggle value={q} onChange={setQ} placeholder="Search designs" inputLabel="Search designs" hint={`${list.length} design${list.length === 1 ? '' : 's'}`} />
+            <SearchToggle value={q} onChange={setQ} placeholder="Search designs" inputLabel="Search designs" hint={`${list.length} design${list.length === 1 ? '' : 's'}`} open={searchOpen} onOpenChange={onToggleSearch ? (v) => { if (v !== searchOpen) onToggleSearch(); } : undefined} />
           </div>
         </div>
         <div className="pc-grp pc-right">

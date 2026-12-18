@@ -47,6 +47,10 @@
     display: none;
   }
 
+  .studio-sessions-hub .browser-desktop-controls {
+    display: none;
+  }
+
   :root .app .topbar .topbar-hub-back {
     display: inline-flex;
     align-items: center;

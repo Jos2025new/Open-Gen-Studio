@@ -31,7 +31,7 @@ import { setStudioHub, useStudioHub } from './lib/studioHub';
 import { MobileHubBar } from './components/shell/MobileHubBar';
 import { SessionsPanel } from './components/shell/SessionsPanel';
 import { PanelEmbed } from './components/shell/panelEmbed';
-import { newCanvas, newDesign, openLibrary, openOmni } from './components/shell/navModel';
+import { newCanvas, newDesign, openHome, openLibrary, openOmni } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -81,9 +81,10 @@ export function App() {
   const inStudioSession = inStudio && !studioHubOpen;
   const handleBackToHub = () => {
     if (prevHubRoute === 'library') openLibrary();
+    else if (prevHubRoute === 'home') openHome();
     else if (prevHubRoute === 'create') setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
     else if (prevHubRoute === 'tools') setUi({ workspace: 'chat', home: false, space: 'tools', panel: null });
-    else { setStudioHub(true); setUi({ home: false, space: undefined, workspace: 'chat' }); }
+    else { setStudioHub(true); setUi({ home: false, space: undefined, workspace: 'chat', panel: null }); }
   };
 
 
