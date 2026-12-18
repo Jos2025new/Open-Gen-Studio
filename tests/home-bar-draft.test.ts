@@ -44,7 +44,6 @@ describe('Home draft through the real HomeView tabs', () => {
   let root: Root | undefined;
   let host: HTMLElement;
   const input = () => host.querySelector('input.home-bar-input') as HTMLInputElement | null;
-  const tab = (label: string) => [...host.querySelectorAll('button.home-tab')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
   const draftOf = () => useStore.getState().ui.homeDrafts?.[useStore.getState().activeSessionId];
   const goButton = () => host.querySelector('button.home-bar-go') as HTMLButtonElement;
   const mount = () => { host = document.createElement('div'); document.body.append(host); root = createRoot(host); act(() => root!.render(createElement(HomeView))); };
@@ -62,12 +61,12 @@ describe('Home draft through the real HomeView tabs', () => {
   it('keeps the typed draft across Sessions and Library and back to Home', () => {
     mount();
     act(() => type(input()!, 'a red fox'));
-    act(() => tab('Sessions').click());
+    act(() => setUi({ homeTab: 'sessions' }));
     expect(input()).toBeNull();
     expect(draftOf()).toBe('a red fox');
-    act(() => tab('Library').click());
+    act(() => setUi({ homeTab: 'gallery' }));
     expect(input()).toBeNull();
-    act(() => tab('Home').click());
+    act(() => setUi({ homeTab: 'home' }));
     expect(input()!.value).toBe('a red fox');
   });
 

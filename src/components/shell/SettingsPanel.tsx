@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
-import { Bot, Database, Keyboard, Palette, Plug, Wallet, Workflow } from '../ui/icons';
+import { Bot, Database, Keyboard, Palette, Plug, Wallet, Workflow, X } from '../ui/icons';
 import type { LucideIcon } from '../ui/icons';
 import { loadCatalogs } from '../../engine/catalog';
+import { setUi } from '../../store/store';
 import { usePref } from '../ui/hooks';
 import { PopoverHeader } from '../ui/Popover';
+import { IconButton } from '../ui/primitives';
 import { AppearanceSection } from './AppearanceSection';
 import { AgentTab } from './settings/AgentTab';
 import { BudgetTab } from './settings/BudgetTab';
@@ -33,7 +35,7 @@ export function SettingsPanel() {
 
   return (
     <div className="settings set-shell">
-      <PopoverHeader title="Settings" sub="Keys are kept on this computer and sent only to their provider." />
+      <PopoverHeader title="Settings" sub="Keys are kept on this computer and sent only to their provider." right={<IconButton icon={X} label="Close settings" size="sm" onClick={() => setUi({ settingsOpen: false })} />} />
       <div className="set-body">
         <nav className="set-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
           {TABS.map(({ value, label, icon: Icon }) => (

@@ -144,3 +144,5 @@
 .space-board.is-running .space-lower { border-top: 0; border-bottom: 1px solid var(--border); }
 .space-show-all { margin-top: var(--sp-2); padding: var(--sp-1) 0; font-size: var(--fs-s); color: var(--text-2); }
 .space-show-all:hover { color: var(--text); }
+@media (max-width: 767px) { .space-panel textarea { resize: none; } }
+@media (min-width: 768px) { .space-board:not(.is-studio) .space-lower.is-empty { display: none; } }

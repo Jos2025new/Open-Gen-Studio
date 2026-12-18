@@ -45,7 +45,7 @@ function useSelectedResult(sessionId: string, active: boolean) {
 }
 
 /** Create and Conversation in the canvas toolbox (Nodes, beside Add node; the Designer's side toolbox, under Designs). */
-export function CornerButtons({ sessionId, space = 'node' }: { sessionId: string; space?: Space }) {
+export function CornerButtons({ sessionId, space = 'node', showLabels = false, size = 'md' }: { sessionId: string; space?: Space; showLabels?: boolean; size?: 'sm' | 'md' }) {
   const { view, open } = useCorner();
   const { items } = useSpaceFeed(sessionId, space);
   const pending = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
@@ -53,11 +53,29 @@ export function CornerButtons({ sessionId, space = 'node' }: { sessionId: string
     if (space === 'designer' && v === 'create') window.dispatchEvent(new CustomEvent('ogs:side-popup', { detail: 'corner' }));
     toggleCorner(v);
   };
+  if (showLabels) {
+    return (
+      <>
+        <button type="button" className={`mbs-quick-btn${open && view === 'create' ? ' is-active' : ''}`} aria-label="Create" aria-pressed={open && view === 'create'} onClick={() => toggle('create')}>
+          <LayoutGrid size={16} />
+          <span>Create</span>
+        </button>
+        <span className="canvas-nav-badged mbs-quick-badged">
+          <button type="button" className={`mbs-quick-btn${open && view === 'chat' ? ' is-active' : ''}`} aria-label="Conversation" aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')}>
+            <MessageSquare size={16} />
+            <span>Chat</span>
+          </button>
+          {items.length ? <span className="canvas-nav-badge num">{items.length}</span> : null}
+          {pending ? <span className="pulse-dot" /> : null}
+        </span>
+      </>
+    );
+  }
   return (
     <>
-      <IconButton icon={LayoutGrid} label="Create" active={open && view === 'create'} aria-pressed={open && view === 'create'} onClick={() => toggle('create')} />
+      <IconButton icon={LayoutGrid} label="Create" size={size} active={open && view === 'create'} aria-pressed={open && view === 'create'} onClick={() => toggle('create')} />
       <span className="canvas-nav-badged">
-        <IconButton icon={MessageSquare} label="Conversation" active={open && view === 'chat'} aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')} />
+        <IconButton icon={MessageSquare} label="Conversation" size={size} active={open && view === 'chat'} aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')} />
         {items.length ? <span className="canvas-nav-badge num">{items.length}</span> : null}
         {pending ? <span className="pulse-dot" /> : null}
       </span>

@@ -43,6 +43,7 @@ import { PropertiesModule } from './PropertiesModule';
 import { ColorModule } from './ColorModule';
 import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtraModules';
 import { MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
+import { FramesCard } from './FramesCard';
 
 const MIN_W = 248;
 const MAX_W = 540;
@@ -212,6 +213,16 @@ export function LayersPanel({
     return () => window.removeEventListener('ogs:designer-panel', open);
   }, [setCollapsed, updateLayout, scrollModuleIntoView]);
 
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('ogs:mobile-sheet-state', { detail: mobileSheetOpen }));
+  }, [mobileSheetOpen]);
+
+  useEffect(() => {
+    const toggle = () => setMobileSheetOpen((v) => !v);
+    window.addEventListener('ogs:mobile-panels-toggle', toggle);
+    return () => window.removeEventListener('ogs:mobile-panels-toggle', toggle);
+  }, []);
+
   // Escape closes temporary collapsed drawer (only if no inner Popover/input already handled it).
   useEffect(() => {
     if (!drawerModule) return;
@@ -278,6 +289,7 @@ export function LayersPanel({
           onRestoreLayout={restoreLayout}
         />
       );
+      case 'frames': return <FramesCard sessionId={sessionId} doc={doc} />;
       case 'adjust': return <AdjustModule sessionId={sessionId} doc={doc} />;
       case 'uploads': return <UploadsModule sessionId={sessionId} doc={doc} />;
       case 'tool': return <ToolModule sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />;

@@ -213,3 +213,22 @@ input.group-title { background: var(--surface-2); border: 1px solid var(--accent
 .nt-group { display: flex; align-items: center; gap: 0.125rem; padding-right: 0.25rem; margin-right: 0.125rem; border-right: 1px solid var(--border); }
 .selection-panel .sp-close { margin-left: auto; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; flex-shrink: 0; border-radius: var(--radius-s); color: var(--text-3); }
 .selection-panel .sp-close:hover { color: var(--text); background: var(--surface-3); }
+
+@media (max-width: 767px) {
+  /* Plain Canvas (with bottom composer): keep empty state, left toolbar, and attribution clear of overlaps/clipping. */
+  .workspace.ws-node:not(.is-omni) .node-canvas:not(.is-embedded) .node-empty {
+    left: 4.25rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: 24.375rem;
+    margin-inline: auto;
+    transform: none;
+  }
+  .workspace.ws-node:not(.is-omni) .canvas-navigation {
+    max-height: calc(100% - 7.5rem);
+  }
+  .workspace.ws-node:not(.is-omni) .react-flow__attribution {
+    bottom: 6.75rem;
+    right: 0.5rem;
+  }
+}

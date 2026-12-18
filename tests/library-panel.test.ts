@@ -67,7 +67,7 @@ describe('Library top bar', () => {
     expect(kids).toHaveLength(2);
     expect(kids[0].classList.contains('pc-left')).toBe(true);
     const left = [...kids[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(left).toEqual(['Library source: Library', 'View', 'Filters', 'Search']);
+    expect(left).toEqual(['Library source: All categories', 'View', 'Filters', 'Search']);
     expect(kids[0].querySelector('.pc-source')?.getAttribute('aria-haspopup')).toBe('menu');
     expect(kids[1].querySelector('.pc-center [aria-label="Images"]')).not.toBeNull();
     expect(kids[1].querySelector('input[aria-label="Grid size"]')).toBeNull(); // grid size lives in View, as in Generations

@@ -34,10 +34,10 @@ async function render(vertical: boolean, family?: string, designerFlat = false) 
 }
 
 it('the side toolbox is the same strip turned upright: every button, in the same order, closed and with a family open', async () => {
-  for (const family of [undefined, 'Brush', 'Layout', 'Edit']) {
+  for (const family of [undefined, 'Brush', 'Edit']) {
     const flat = await render(false, family, true);
     const upright = await render(true, family);
-    expect(upright.labels.length).toBeGreaterThan(5);
+    expect(upright.labels.length).toBeGreaterThanOrEqual(4);
     expect(upright.labels).toEqual(flat.labels);
     expect(upright.host.querySelector('.tool-dock.is-vertical [aria-label="Tools"]')?.getAttribute('aria-orientation')).toBe('vertical');
     expect(flat.host.querySelector('[aria-label="Tools"]')?.hasAttribute('aria-orientation')).toBe(false);
@@ -83,10 +83,10 @@ it('the tool help sits in the right panel and its handle; neither the bar nor th
 it('the toolbox is one row in the bar and its options sit directly above; the prompt box swaps the bar and the toolbox stands at the side', () => {
   const palette = readFileSync('src/components/designer/ToolPalette.tsx', 'utf8');
   // Docked: Designs (popup above), Create and Conversation and their panel, the tools, all portaled into the bar's slot; the options go to the slot above it.
-  expect(palette).toMatch(/if \(docked\) return slot\.bar && slot\.options \? createPortal\(<>\s*<div className="designer-dock-start">\s*<DesignsButton [^>]*up \/>\s*<CornerButtons sessionId=\{settings\.sessionId\} space="designer" \/>\s*<span className="tool-dock-separator" aria-hidden="true" \/>\s*<DesignerCorner sessionId=\{settings\.sessionId\} \/>\s*<\/div>\s*<div className="designer-palette is-docked">\s*<ToolDock [^>]*designer optionsSlot=\{slot\.options\} \/>\s*<\/div>\s*<\/>, slot\.bar\) : null;/);
+  expect(palette).toMatch(/if \(docked\) return slot\.bar && slot\.options \? createPortal\(<>\s*<DesignerCorner sessionId=\{settings\.sessionId\} \/>\s*<div className="designer-palette is-docked">\s*<ToolDock [^>]*designer optionsSlot=\{slot\.options\} \/>\s*<\/div>\s*<\/>, slot\.bar\) : null;/);
   // Side toolbox: vertical on left or right (independent of Conversation dialog).
   expect(palette).toMatch(/<div className=\{sideClass\}>\s*<DesignsButton [^>]*\/>\s*<CornerButtons [^>]*\/>\s*<span className="tool-dock-separator" aria-hidden="true" \/>\s*<div className="designer-palette is-side">\s*<ToolDock [^>]*vertical [^>]*\/>\s*<\/div>\s*<DesignerCorner /);
-  expect(palette).toMatch(/placement=\{up \? 'top-start' : side === 'right' \? 'left-start' : 'right-start'\} align="start"[^>]*className=\{up \? 'designs-pop is-up' : 'designs-pop'\}>/);
+  expect(palette).toMatch(/placement=\{resolvedPlacement\} align="start"[^>]*className=\{up \? 'designs-pop is-up' : 'designs-pop'\}>/);
   const composer = readFileSync('src/components/composer/Composer.tsx', 'utf8');
   expect(composer).toMatch(/<DockSlot at="options" \/>\s*<div className="composer-bar composer-tools-bar">/);
   expect(composer).toMatch(/<DockSlot at="bar" \/><\/ScrollRail><span className="tool-dock-eye-slot" \/>/);

@@ -4,6 +4,9 @@ import {
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { deleteDoc, newBlankDoc, renameDoc } from '../../engine/design/actions';
+import { guideCount } from '../../engine/design/guides';
+import { sliceGridToLayout, sliceGuidesToLayout } from '../../engine/design/layoutTemplates';
+import { listPlaceholders } from '../../engine/design/placeholders';
 import { copyDocImage, duplicateDoc, newArtboardLike } from '../../engine/design/docPages';
 import { requestInspectorFocus } from './inspectorBus';
 import { activePageOf } from '../../engine/design/pages';
@@ -256,6 +259,35 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
                 <Settings size={15} aria-hidden="true" />
                 <span>Properties</span>
               </button>
+              {((doc.layoutGrids?.length ?? 0) > 0 || guideCount(doc) > 0) && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="pc-menu-item topbar-menu-status"
+                  onClick={() => {
+                    closeAll();
+                    const ok = (doc.layoutGrids?.length ?? 0) > 0 ? sliceGridToLayout(sessionId, doc.id) : sliceGuidesToLayout(sessionId, doc.id);
+                    toast(ok ? 'Sliced to layout.' : 'Nothing visible to slice.', ok ? 'info' : 'error');
+                  }}
+                >
+                  <LayoutTemplate size={15} aria-hidden="true" />
+                  <span>Slice grid/guides to layout</span>
+                </button>
+              )}
+              {listPlaceholders(doc).length > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="pc-menu-item topbar-menu-status"
+                  onClick={() => {
+                    closeAll();
+                    requestInspectorFocus('frames', { mode: 'focus' });
+                  }}
+                >
+                  <Save size={15} aria-hidden="true" />
+                  <span>Save cuts as layout…</span>
+                </button>
+              )}
 
               <hr className="pc-menu-sep" />
               <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => { setDocName(doc.name); openSub('rename'); }}>

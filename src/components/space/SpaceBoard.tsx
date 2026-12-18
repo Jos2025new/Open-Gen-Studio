@@ -86,7 +86,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
     <header className="space-board-head">
       <div className="space-board-tools">
         <IconButton icon={RefreshCw} label="Reset view" size="sm" onClick={reset} />
-        <h2 className="space-board-title">Generations</h2>
+        {studio ? null : <h2 className="space-board-title">Generations</h2>}
         <IconButton ref={filter.ref} icon={ListFilter} label="Filter by" size="sm" active={filter.open || filtered} onClick={filter.toggle} />
         <IconButton ref={order.ref} icon={ArrowUpDown} label="Sort" size="sm" active={order.open || sort !== 'newest'} onClick={order.toggle} />
         <IconButton ref={view.ref} icon={LayoutGrid} label="View" size="sm" active={view.open || tile !== TILE_DEFAULT || layout !== 'grid'} onClick={view.toggle} />
@@ -153,7 +153,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
       })}</div> : <p className="space-empty">Nothing failed.</p>}
     </div> : null}
 
-    {studio && !rows.ongoing.length ? null : <div className="space-lower">
+    {studio && !rows.ongoing.length ? null : <div className={`space-lower${!studio && !rows.ongoing.length && !(ops.length && target) ? ' is-empty' : ''}`}>
       <div className="space-ongoing" aria-label="Ongoing">
         <div className="space-sub">Ongoing</div>
         {rows.ongoing.length ? rows.ongoing.map((g) => studio ? <OngoingTiles key={g.id} g={g} layout={layout} selecting={selecting} selected={selected} setSelected={setSelected} /> : <OngoingRow key={g.id} g={g} />) : <p className="space-empty">Nothing running.</p>}

@@ -119,12 +119,12 @@ describe('ToolDock real interaction', () => {
     expect(host.querySelectorAll('.tool-dock-card .paint-mode').length).toBe(1);
   });
 
-  it('opens Layout in design mode: Sizes is real, so the family is not Soon', async () => {
+  it('opens Frames in design mode: Sizes is real, so the family is not Soon', async () => {
     await act(async () => root.render(createElement(ToolDock, { sessionId: 'test', doc: { ...doc, paintMode: 'design' } })));
-    const layout = [...host.querySelectorAll('.tool-dock-family button')].find((b) => b.getAttribute('aria-label')?.startsWith('Layout'))!;
-    expect(layout.getAttribute('aria-label')).toBe('Layout');
+    const layout = [...host.querySelectorAll('.tool-dock-family button')].find((b) => b.getAttribute('aria-label')?.startsWith('Frames'))!;
+    expect(layout.getAttribute('aria-label')).toBe('Frames');
     await act(async () => (layout as HTMLButtonElement).click());
-    expect(host.querySelector('[aria-label="Layout variants"] button[aria-label="Sizes"]')).toBeTruthy();
+    expect(host.querySelector('[aria-label="Frames variants"] button[aria-label="Sizes"]')).toBeTruthy();
     await click('Sizes');
     const card = host.querySelector('[aria-label="Sizes settings"]')!;
     expect([...card.querySelectorAll('input[type=number]')].map((i) => (i as HTMLInputElement).value)).toEqual(['100', '100']);

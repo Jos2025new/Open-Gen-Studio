@@ -74,7 +74,7 @@ describe('quick settings above the toolbox', () => {
   it('the toolbox order is Edit, Tools, tool settings, Text, Layout (panel toggle lives on the modular rail)', () => {
     const labels = [...host.querySelectorAll('[aria-label="Tools"] button')].map((b) => b.getAttribute('aria-label')!);
     const at = (name: string) => labels.findIndex((l) => l === name || l.startsWith(name));
-    const order = ['Edit', 'Tools · ', 'Settings', 'Text', 'Layout'].map(at);
+    const order = ['Edit', 'Tools · ', 'Settings', 'Text'].map(at);
     expect(order.every((i) => i >= 0), JSON.stringify(labels)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
@@ -188,7 +188,7 @@ describe('subtoolbox row for every tool', () => {
   it('a tool with neither subtools nor settings shows no row at all', async () => {
     const tools = new Set(['hand']) as unknown as ReadonlySet<never>;
     await act(async () => { setUi({ tool: 'hand' }); root.render(createElement(ToolDock, { sessionId: 'test', doc: { ...createDoc('Dock', 100, 100), paintMode: 'drawing' }, designer: true, optionsSlot, tools })); });
-    await click('Pan');
+    await click('Tools · Pan');
     expect(row()).toBeNull();
   });
 

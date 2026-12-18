@@ -32,8 +32,8 @@ export interface LibraryKitFields {
   fonts?: KitFont[];
   /** Immutable after creation. */
   origin?: KitOrigin; copiedFrom?: string; draft?: boolean;
-  /** A document saved as a template: Designer's New ▸ From template starts a copy of it (engine/libraryTemplate.ts). `'guides'`: a guide template (page size and guides, no layers; engine/design/guides.ts). */
-  template?: boolean | 'guides';
+  /** A document saved as a template: Designer's New ▸ From template starts a copy of it (engine/libraryTemplate.ts). `'guides'`: guide template; `'grid'`: grid template; `'layout'`: collage layout template. */
+  template?: boolean | 'guides' | 'grid' | 'layout';
   /** A palette: a design-system entry holding only colour tokens (engine/design/palettes.ts); Designer's Color panel lists it. */
   palette?: boolean;
   versionId?: string; docRev?: string; groupIds?: string[]; versions?: KitVersionRef[];

@@ -51,9 +51,9 @@ export function DockedModuleCard({
           aria-expanded={!collapsed}
           onClick={onToggleCollapse}
         >
-          {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
           <ModuleIcon id={id} size={13} />
           <span className="dock-module-title">{meta.label}</span>
+          {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </button>
         <div className="dock-module-actions">
           <IconButton

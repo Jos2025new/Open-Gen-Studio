@@ -43,6 +43,10 @@
     margin: 0 auto;
   }
 
+  .studio-sessions-hub .sessions.layout-card .session-list {
+    grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
+  }
+
   .studio-hub-fab {
     display: none;
   }

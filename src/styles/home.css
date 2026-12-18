@@ -13,7 +13,7 @@
 .home-pill { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0.125rem var(--sp-2); border-radius: var(--r-full); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); }
 
 /* Latest: up to four session cards (Sessions' grid card), then Library's newest as a strip of six. */
-.home-continue { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--sp-3); }
+.home-continue { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: var(--sp-3); }
 .home-continue .pc-card { aspect-ratio: 4 / 5; }
 .home-sub { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-2); font-size: var(--fs-s); color: var(--text-3); }
 .home-thumbs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); }

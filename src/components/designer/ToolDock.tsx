@@ -122,6 +122,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   // The Designer's toolbox (either place; Studio's is not) shares one popup at a time with Designs and Create/Conversation.
   const designer = vertical || inDesigner;
   useSidePopup('tools', () => { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }, designer);
+  const isGridFamily = (id: string) => TOOLS_GRID_FAMILIES.includes(id) || (designer && id === 'pan');
   // Changing tool brings its options back in place of the prompt box.
   const shownTool = useRef(currentTool);
   useEffect(() => {
@@ -168,7 +169,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
 
   // The Designer's bottom toolbox has two rows above it. Quick settings (the tool's icon where the Tools grid holds its variants, its sliders and colors, Eraser toggle; the gear lives in the toolbox as Settings) are always there, as wide as their content.
   // The variants row sits above them for the families the Tools grid does not hold (Edit, Layout).
-  const inGrid = designer && TOOLS_GRID_FAMILIES.includes(selectedFamily?.id ?? '');
+  const inGrid = designer && isGridFamily(selectedFamily?.id ?? '');
   const subtools = (selectedFamily?.variants.length ?? 0) > 1;
   const hasQuick = !!QUICK[currentTool];
   // Eyedropper's settings sit in the quick row; Pan and Zoom have no advanced settings card.
@@ -180,7 +181,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const hideButton = <button type="button" className={`tool-dock-hide-prompt${promptHidden ? ' is-pill' : ''}`} aria-label="Hide prompt box" aria-pressed={promptHidden} data-tip={promptHidden ? 'Show the prompt box' : 'Hide the prompt box'} onClick={() => setUi({ promptHidden: !promptHidden })}><EyeOff size={16} /></button>;
   const gear = showGear && <button type="button" className={`icon-btn icon-btn-md tone-default ${depth === 'open' ? 'is-active' : ''}`} aria-label="Settings" aria-pressed={depth === 'open'} data-tip="Advanced settings" onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button>;
   const cardOpen = depth === 'open' && !!selectedVariant && !selectedVariant.soon && !noCard;
-  const variantsRow = bottom && selectedFamily && !stripShown && subtools && !inGrid && <div className="tool-dock-variants is-fixed" role="toolbar" aria-label={`${selectedFamily.label} variants`} onKeyDown={moveToolbarFocus}>
+  const variantsRow = bottom && selectedFamily && !stripShown && subtools && !inGrid && selectedFamily.id !== 'layout' && <div className="tool-dock-variants is-fixed" role="toolbar" aria-label={`${selectedFamily.label} variants`} onKeyDown={moveToolbarFocus}>
     {selectedFamily.variants.map((variant) => {
       const active = !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && selectedVariant?.id === variant.id;
       return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => { if (!active) chooseVariant(variant); else if (!noCard) dispatch({ type: 'settings', familyId: selectedFamily.id }); }, !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
@@ -196,7 +197,8 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   </div>;
 
   // The Tools button stands where the first of Select, Ruler, Pen, Brush and Eraser would; the others take no slot of their own.
-  const gridFamilies = designer ? shownFamilies.filter((family) => TOOLS_GRID_FAMILIES.includes(family.id)) : [];
+  const gridFamilies = designer ? shownFamilies.filter((family) => isGridFamily(family.id)) : [];
+  const gridAnchorId = gridFamilies.find((f) => TOOLS_GRID_FAMILIES.includes(f.id))?.id ?? gridFamilies[0]?.id;
   const gridIcon = (() => {
     const family = gridFamilies.find((f) => f.id === currentFamily?.id);
     const variant = family ? toolFor(family, currentTool, currentShape, rulerKind, brushHardness) : undefined;
@@ -228,7 +230,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       {/* Designer: the advanced settings show alone while open, never stacked over the variants and quick rows. */}
       {!(designer && cardOpen) && variantsRow}
       {!(designer && cardOpen) && quickRow}
-      {!bottom && depth !== 'closed' && selectedFamily && !stripShown && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
+      {!bottom && depth !== 'closed' && selectedFamily && !stripShown && !(designer && selectedFamily.id === 'layout') && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
         {selectedFamily.variants.map((variant) => {
           const active = !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && selectedVariant?.id === variant.id;
           return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => active ? dispatch({ type: 'settings', familyId: selectedFamily.id }) : chooseVariant(variant), !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
@@ -261,6 +263,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
     {bottom && promptHidden && pillHome && createPortal(hideButton, pillHome)}
     <div className="tool-dock-family" {...dragHandlers} role="toolbar" aria-label="Tools" aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
       {shownFamilies.map((family) => {
+        if (designer && family.id === 'layout') return null;
         // Designer: the toolbox's Settings button is the active tool's advanced settings (the card the gear opened). Open, it is lit, not
         // selected: only the current tool wears the selected look.
         if (designer && family.id === 'settings') {
@@ -270,7 +273,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const gridButtonActive = selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
             : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
-          return family.id === gridFamilies[0].id ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
+          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;
@@ -282,6 +285,11 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           {iconButton(familyIcon, `${familyLabel}${soonReason ? ` · Soon: ${soonReason}` : ''}`, shownActive, () => {
             if (soonReason) return;
             if (designer) { announceSidePopup('tools'); setUi({ designerDock: 'tools' }); }
+            if (designer && family.id === 'layout') {
+              if (familyId === 'layout' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
+              else dispatch({ type: 'variant', familyId: 'layout', variantId: 'sizes', open: true });
+              return;
+            }
             if (stripShown && family.id === currentFamily?.id) { setVariantsAsked(true); if (depth === 'closed') dispatch({ type: 'family', familyId: family.id }); return; }
             if (family.id !== familyId) {
               const initial = entryVariant(family, lastVariant);

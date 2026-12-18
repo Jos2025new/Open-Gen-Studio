@@ -24,6 +24,7 @@ import { ComposerOptions } from './ComposerOptions';
 import { MediaCapsule } from './MediaCapsule';
 import { MODES } from './ModeMenu';
 import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
+import { MobilePanelsButton } from '../designer/MobileBottomSheet';
 import { ScrollRail } from './ScrollRail';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
 import { FontThumb } from '../ui/FontThumb';
@@ -545,6 +546,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         </div> : null}
         </>}
       </div>
+      {showTools && designDoc ? <MobilePanelsButton /> : null}
     </div>
   );
 }

@@ -24,13 +24,22 @@ export function DockSlot({ at }: { at: 'bar' | 'options' }) {
 }
 
 /** First button of the toolbox: the session's designs as a popup beside it (right of the side toolbox, left when docked on the right, above the bar); the picker in the corner is hidden then. */
-function DesignsButton({ sessionId, active, up = false, side = 'left' }: { sessionId: string; active: ComponentProps<typeof ToolSettings>['doc']; up?: boolean; side?: 'left' | 'right' }) {
+export function DesignsButton({ sessionId, active, up = false, side = 'left', quickLabel, size = 'md', placement }: { sessionId: string; active: ComponentProps<typeof ToolSettings>['doc']; up?: boolean; side?: 'left' | 'right'; quickLabel?: string; size?: 'sm' | 'md'; placement?: 'bottom-start' | 'top-start' | 'left-start' | 'right-start' }) {
   const pop = usePopover();
   useSidePopup('designs', pop.close);
   const docs = useStore((s) => s.sessions[sessionId]?.docs) ?? [active];
+  const announce = () => { if (!pop.open) announceSidePopup('designs'); pop.toggle(); };
+  const resolvedPlacement = placement ?? (up ? 'top-start' : side === 'right' ? 'left-start' : 'right-start');
   return <>
-    <IconButton ref={pop.ref} icon={GalleryVerticalEnd} label={`Designs · ${active.name}`} size="md" aria-haspopup="listbox" aria-expanded={pop.open} active={pop.open} onClick={() => { if (!pop.open) announceSidePopup('designs'); pop.toggle(); }} />
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={up ? 'top-start' : side === 'right' ? 'left-start' : 'right-start'} align="start" width={212} label="Designs" className={up ? 'designs-pop is-up' : 'designs-pop'}>
+    {quickLabel ? (
+      <button ref={pop.ref} type="button" className={`mbs-quick-btn${pop.open ? ' is-active' : ''}`} aria-label={`Designs · ${active.name}`} aria-haspopup="listbox" aria-expanded={pop.open} onClick={announce}>
+        <GalleryVerticalEnd size={16} />
+        <span>{quickLabel}</span>
+      </button>
+    ) : (
+      <IconButton ref={pop.ref} icon={GalleryVerticalEnd} label={`Designs · ${active.name}`} size={size} aria-haspopup="listbox" aria-expanded={pop.open} active={pop.open} onClick={announce} />
+    )}
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={resolvedPlacement} align="start" width={212} label="Designs" className={up ? 'designs-pop is-up' : 'designs-pop'}>
       <DocumentChoices sessionId={sessionId} docs={docs} active={active} />
     </Popover>
   </>;
@@ -91,12 +100,7 @@ export function ToolPalette(settings: ComponentProps<typeof ToolSettings>) {
   const docked = toolbarPlace === 'bottom' && dockMode === 'tools';
   const slot = useDockSlot();
   if (docked) return slot.bar && slot.options ? createPortal(<>
-    <div className="designer-dock-start">
-      <DesignsButton sessionId={settings.sessionId} active={settings.doc} up />
-      <CornerButtons sessionId={settings.sessionId} space="designer" />
-      <span className="tool-dock-separator" aria-hidden="true" />
-      <DesignerCorner sessionId={settings.sessionId} />
-    </div>
+    <DesignerCorner sessionId={settings.sessionId} />
     <div className="designer-palette is-docked">
       <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} designer optionsSlot={slot.options} />
     </div>

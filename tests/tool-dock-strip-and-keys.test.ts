@@ -36,7 +36,7 @@ it('tooltips add the key of a mapped tool; aria-label stays the plain name; unma
   const { host, button, done } = await render(false, false);
   expect(button('Brush')?.getAttribute('data-tip')).toBe('Brush  B');
   expect(button('Edit')?.getAttribute('data-tip')).toBe('Edit  V');
-  expect(button('Layout')?.getAttribute('data-tip')).toBe('Layout');
+  expect(button('Frames')?.getAttribute('data-tip')).toBe('Frames');
   await act(async () => button('Brush')?.click());
   expect(button('Pencil')?.getAttribute('data-tip')).toBe('Pencil');
   expect(button('Fill')?.getAttribute('data-tip')).toBe('Fill  G');
