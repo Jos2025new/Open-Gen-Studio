@@ -4,7 +4,7 @@ import { dismissAlert, useAlerts } from '../../engine/alerts';
 import { activeKit } from '../../engine/activeKit';
 import { skillById, workflowById } from '../../engine/skills';
 import { useStore } from '../../store/store';
-import { Popover, usePopover } from '../ui/Popover';
+import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { AgentControls, AgentMode } from './AgentControls';
 import { AgentModelControls } from './AgentModelControls';
 import { MediaControls, ModelChip } from './MediaControls';
@@ -71,6 +71,7 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
             label="Agent options"
             className="agent-options-pop"
           >
+            <PopoverHeader title="Options" />
             <div className="agent-options-pop-body">
               <AgentControls showMode={false} activeOnly={false} onPicked={optionsPop.close} />
               {supportsStyle ? (

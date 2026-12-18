@@ -178,6 +178,7 @@
 }
 
 .popover.agent-options-pop {
+  padding: 0;
   border-radius: 1.125rem;
   border-color: color-mix(in oklab, var(--border) 60%, transparent);
   background: color-mix(in oklab, var(--surface) 90%, transparent);
