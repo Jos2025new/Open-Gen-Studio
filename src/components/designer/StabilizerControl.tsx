@@ -1,6 +1,5 @@
 import type { DesignTool } from '../../engine/design/rules';
 import { setUi, useStore } from '../../store/store';
-import { Activity } from '../ui/icons';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { InlineSlider } from './InlineControls';
 
@@ -29,7 +28,9 @@ export function StabilizerControl() {
         title={`Stabilizer · ${stabilization}`}
         onClick={pop.toggle}
       >
-        <Activity size={14} aria-hidden="true" />
+        <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden="true">
+          <path d="M2.5 12 C5.5 5, 9 5, 12 12 C15 19, 18.5 19, 21.5 12" />
+        </svg>
       </button>
       <Popover
         open={pop.open}

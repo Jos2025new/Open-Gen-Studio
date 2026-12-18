@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Ruler } from '../ui/icons';
+import { ChevronRight } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { clearGuides, guideCount, guidesAroundPage, placeGuide, useGuidesLockTip, type GuideAxis } from '../../engine/design/guides';
 import { addLayoutGrid, applyGuideColor, DEFAULT_GUIDE_COLOR, removeLayoutGrid, setDocGrid } from '../../engine/design/layoutGrid';
@@ -74,7 +74,12 @@ export function GuidesMenuButton({ sessionId, doc }: { sessionId: string; doc: D
         title="Guides & rulers (Shift+R)"
         onClick={pop.toggle}
       >
-        <Ruler size={15} aria-hidden="true" />
+        <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden="true">
+          <line x1="8" y1="3" x2="8" y2="21" />
+          <line x1="16" y1="3" x2="16" y2="21" />
+          <line x1="3" y1="8" x2="21" y2="8" />
+          <line x1="3" y1="16" x2="21" y2="16" />
+        </svg>
       </button>
       <Popover
         open={pop.open}
