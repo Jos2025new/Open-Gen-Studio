@@ -1,5 +1,29 @@
-/* Desktop Studio sessions hub (>= 768px): parity with the mobile Studio pillar. Tokens + rem only. */
+/* Desktop Studio sessions hub (>= 768px) + translucent sidebar with crisper icon contrast. Tokens + rem only. */
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse),
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse) svg {
+  color: color-mix(in oklab, var(--text) 78%, var(--text-2));
+}
+
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse):is(:hover, .is-active, [aria-current="page"]),
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse):is(:hover, .is-active, [aria-current="page"]) svg {
+  color: var(--text);
+}
+
+@media (max-width: 767px) {
+  .sidebar.is-wide::before {
+    background: color-mix(in oklab, var(--surface) 90%, transparent);
+    backdrop-filter: blur(1rem);
+  }
+}
+
 @media (min-width: 768px) {
+  .sidebar::before,
+  .sidebar:not(.is-folded):not(.is-peek)::before {
+    background: color-mix(in oklab, var(--surface) 38%, transparent);
+    backdrop-filter: blur(1rem);
+    border-color: color-mix(in oklab, var(--border) 42%, transparent);
+  }
+
   .studio-sessions-hub {
     position: absolute;
     inset: 0;
