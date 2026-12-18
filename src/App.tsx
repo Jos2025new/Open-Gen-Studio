@@ -53,6 +53,13 @@ export function App() {
   const [studioHubOpen, setStudioHubOpen] = useState(false);
   const fabNewPop = usePopover();
   const prevBoardOpen = useRef(board.open);
+  const prevActiveSessionId = useRef(activeSessionId);
+  useEffect(() => {
+    if (prevActiveSessionId.current !== activeSessionId) {
+      prevActiveSessionId.current = activeSessionId;
+      setStudioHubOpen(false);
+    }
+  }, [activeSessionId]);
   useEffect(() => {
     if (!board.open) setMobileStudioTab('chat');
     else if (!prevBoardOpen.current && window.innerWidth <= MOBILE_MAX) setMobileStudioTab('board');

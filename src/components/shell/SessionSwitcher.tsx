@@ -13,12 +13,14 @@ import './SessionSwitcher.css';
 export function SessionSwitcherBody({
   activeId,
   onAfterPick,
+  onOpenAll,
   autoFocusSearch = true,
   className = '',
   manageMode = false,
 }: {
   activeId: string;
   onAfterPick?: () => void;
+  onOpenAll?: () => void;
   autoFocusSearch?: boolean;
   className?: string;
   manageMode?: boolean;
@@ -120,7 +122,7 @@ export function SessionSwitcherBody({
         {!list.length ? <div className="ml-empty">No sessions match.</div> : null}
       </div>
       <div className="ml-foot">
-        <button type="button" className="ml-foot-main" onClick={() => go(() => setUi({ panel: 'sessions' }))}>
+        <button type="button" className="ml-foot-main" onClick={() => { setUi({ panel: 'sessions' }); setQ(''); stopSelecting(); onOpenAll?.(); }}>
           All sessions ({allVisible.length})
         </button>
         {selecting && picked.length ? <IconButton ref={del.ref} icon={Trash} label={`Delete ${picked.length} selected`} size="sm" tone="danger" active={del.open} onClick={del.toggle} /> : null}
@@ -156,7 +158,7 @@ export function SessionSwitcher({ activeId, title, onRename }: { activeId: strin
         <ChevronDown size={14} />
       </button>
       <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={336} align="start" placement="bottom-start" label="Sessions" className="session-switcher-pop">
-        <SessionSwitcherBody activeId={activeId} onAfterPick={pop.close} autoFocusSearch />
+        <SessionSwitcherBody activeId={activeId} onAfterPick={pop.close} onOpenAll={pop.close} autoFocusSearch />
       </Popover>
     </>
   );

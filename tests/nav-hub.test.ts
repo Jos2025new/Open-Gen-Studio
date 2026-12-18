@@ -172,11 +172,17 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(host.querySelector('.session-title-btn')).toBeNull();
 
     const onAfterPick = vi.fn();
+    const onOpenAll = vi.fn();
     const activeId = useStore.getState().activeSessionId;
-    act(() => root.render(createElement(SessionSwitcherBody, { activeId, autoFocusSearch: false, className: 'studio-sessions-body', onAfterPick })));
+    act(() => root.render(createElement(SessionSwitcherBody, { activeId, autoFocusSearch: false, className: 'studio-sessions-body', onAfterPick, onOpenAll })));
     expect(host.querySelector('.studio-sessions-body .switch-top')).not.toBeNull();
     expect(host.querySelector('.studio-sessions-body .switch-search-wrap')).not.toBeNull();
     expect(host.querySelector('.studio-sessions-body .ml-foot-main')?.textContent).toContain('All sessions');
+    act(() => { host.querySelector<HTMLButtonElement>('.studio-sessions-body .ml-foot-main')!.click(); });
+    expect(useStore.getState().ui.panel).toBe('sessions');
+    expect(onOpenAll).toHaveBeenCalledTimes(1);
+    expect(onAfterPick).not.toHaveBeenCalled();
+    setUi({ panel: null });
     const row = host.querySelector<HTMLButtonElement>('.switch-row');
     if (row) {
       act(() => { row.click(); });
