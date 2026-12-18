@@ -10,11 +10,13 @@ import { uidTime } from '../../lib/id';
 import { formatRelative, groupByDate } from '../../lib/format';
 import type { Asset, MediaKind, Subject } from '../../engine/types';
 import { usePanelExpanded } from '../shell/panelEmbed';
+import { useViewportTier } from '../../lib/breakpoints';
 import { PlaceModeFilter, matchesMode, matchesPlace, type ModeFilter, type PlaceFilter } from '../ui/PlaceModeFilter';
 import { MODE_LABEL, PLACE_LABEL } from '../../engine/placeTypes';
 import { JustifiedGrid } from '../ui/JustifiedGrid';
 import { rowHeightFor } from '../../lib/justifiedRows';
-import { GridSizeSlider, GroupCheck, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, type ItemView } from '../ui/PanelControls';
+import { GridSizeSlider, GroupCheck, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, ToggleRow, type ItemView } from '../ui/PanelControls';
+import { BrowserHeader, BrowserSearchBar, BrowserSelectBar } from '../ui/BrowserChrome';
 import { setUserHidden } from '../../store/userHidden';
 import { generationTitle } from '../assets/GenerationInfo';
 import { usePref } from '../ui/hooks';
@@ -28,24 +30,78 @@ const KINDS = [{ id: 'image', label: 'Images', icon: Image }, { id: 'video', lab
 export type ShowEntry = (item: Subject, view: ItemView, cells: ReactNode) => { ratio: number; node: ReactNode };
 const entryDate = (s: Subject) => s.versions?.at(-1)?.at ?? s.origin?.at ?? uidTime(s.fonts?.at(-1)?.id ?? s.id);
 
+export interface GeneratedFilterSeed {
+  key: number;
+  kind?: KindFilter;
+  favOnly?: boolean;
+  showHidden?: boolean;
+  showArchived?: boolean;
+}
+
 /** Everything: what was generated or uploaded and the entries of the Library (kits, fonts, characters…): its "All" category. */
-export function GeneratedAssets({ showEntry, source, chrome, view, setView, cols, setCols }: { showEntry: ShowEntry; source: ReactNode; chrome: ReactNode; view: ItemView; setView: (v: ItemView) => void; cols: number; setCols: (c: number) => void }) {
+export function GeneratedAssets({
+  showEntry,
+  source,
+  chrome,
+  view,
+  setView,
+  cols,
+  setCols,
+  title,
+  onBack,
+  backLabel,
+  leftExtra,
+  filterSeed,
+  searchOpen,
+  onToggleSearch,
+  onExpand,
+  onClose,
+}: {
+  showEntry: ShowEntry;
+  source: ReactNode;
+  chrome: ReactNode;
+  view: ItemView;
+  setView: (v: ItemView) => void;
+  cols: number;
+  setCols: (c: number) => void;
+  title?: string;
+  onBack?: () => void;
+  backLabel?: string;
+  leftExtra?: ReactNode;
+  filterSeed?: GeneratedFilterSeed;
+  searchOpen?: boolean;
+  onToggleSearch?: () => void;
+  onExpand?: () => void;
+  onClose?: () => void;
+}) {
   const assets = useStore((s) => s.assets);
   const generations = useStore((s) => s.generations);
   const { expanded, embedded } = usePanelExpanded();
+  const narrow = useViewportTier() === 'mobile';
   const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<KindFilter>('all');
+  const [localSearchOpen, setLocalSearchOpen] = useState(false);
+  const [kind, setKind] = useState<KindFilter>(filterSeed?.kind ?? 'all');
   const [place, setPlace] = useState<PlaceFilter>('all');
   const [mode, setMode] = useState<ModeFilter>('all');
-  const [favOnly, setFavOnly] = useState(false);
+  const [favOnly, setFavOnly] = useState(filterSeed?.favOnly ?? false);
   const [sort, setSort] = useState<ListSort>({ by: 'date', asc: false });
   const [colWidths, setColWidths] = usePref<ColumnWidths>('ogs.libraryColumns', {});
   const [group, setGroup] = useState<'date' | 'session'>('date');
-  const [showHidden, setShowHidden] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showHidden, setShowHidden] = useState(filterSeed?.showHidden ?? false);
+  const [showArchived, setShowArchived] = useState(filterSeed?.showArchived ?? false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectingMode, setSelectingMode] = useState(false);
   const del = usePopover();
+
+  useEffect(() => {
+    if (!filterSeed) return;
+    setKind(filterSeed.kind ?? 'all');
+    setFavOnly(Boolean(filterSeed.favOnly));
+    setShowHidden(Boolean(filterSeed.showHidden));
+    setShowArchived(Boolean(filterSeed.showArchived));
+    setSelected(new Set());
+  }, [filterSeed]);
 
   useEffect(() => setCols(expanded ? Math.max(cols, 5) : Math.min(cols, 4)), [expanded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -112,13 +168,16 @@ export function GeneratedAssets({ showEntry, source, chrome, view, setView, cols
   const hiddenCount = useMemo(() => [...Object.values(assets), ...library].filter((a) => a.userHidden).length, [assets, library]);
   const archivedCount = useMemo(() => Object.values(assets).filter((a) => sessions[a.sessionId]?.archived).length, [assets, sessions]);
   const ids = [...selected].filter((id) => assets[id]);
-  const selecting = ids.length > 0;
+  const selecting = selectingMode || ids.length > 0;
+  const isSearchOpen = searchOpen ?? localSearchOpen;
+  const handleToggleSearch = onToggleSearch ?? (() => setLocalSearchOpen((v) => !v));
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const open = (a: Asset) => {
     if (selecting) return toggle(a.id);
     setUi({ lightbox: { assetIds: list.map((x) => x.id), index: list.findIndex((x) => x.id === a.id) } });
   };
   const filtered = canvas !== 'all' || place !== 'all' || mode !== 'all';
+  const anyFilter = kind !== 'all' || filtered || favOnly || showHidden || showArchived;
   // Show hidden / Show archived: visible toggles at the far end of the sort row, so their state is always in sight.
   const shelfToggles = <>
     <IconButton icon={showHidden ? Eye : EyeOff} label={`Show hidden · ${hiddenCount}`} size="sm" active={showHidden} aria-pressed={showHidden} onClick={() => { setShowHidden(!showHidden); setSelected(new Set()); }} />
@@ -126,10 +185,64 @@ export function GeneratedAssets({ showEntry, source, chrome, view, setView, cols
   </>;
   const allHidden = ids.length > 0 && ids.every((id) => assets[id]?.userHidden);
   const allPicked = list.length > 0 && list.every((a) => selected.has(a.id));
+  const clearAllFilters = () => { setKind('all'); setCanvas('all'); setPlace('all'); setMode('all'); setFavOnly(false); setShowHidden(false); setShowArchived(false); setSelected(new Set()); };
 
   return (
     <>
-      <div className="gallery-controls generated-controls">
+      <BrowserHeader
+        title={title ?? 'Library'}
+        subtitle={`${results.length} item${results.length === 1 ? '' : 's'}`}
+        onBack={onBack}
+        backLabel={backLabel}
+        leftExtra={leftExtra}
+        filterActive={anyFilter}
+        filterContent={() => (
+          <>
+            <div className="sv-row"><span className="sv-label">Layout</span><LayoutSegmented value={view} onChange={setView} tiles /></div>
+            <div className="sv-row"><span className="sv-label">Sort</span><SortSegmented sort={sort} onChange={setSort} /></div>
+            {view === 'card' ? <div className="sv-row"><span className="sv-label">Grid size</span><GridSizeSlider cols={cols} setCols={setCols} expanded={expanded} /></div> : null}
+            <div className="sv-row">
+              <span className="sv-label">Type</span>
+              <div className="pc-flags">
+                <button type="button" className={`canvas-tab${kind === 'all' ? ' is-on' : ''}`} aria-pressed={kind === 'all'} onClick={() => setKind('all')}>All</button>
+                {KINDS.map(({ id, label, icon }) => <IconButton key={id} icon={icon} label={label} size="sm" active={kind === id} aria-pressed={kind === id} onClick={() => setKind(kind === id ? 'all' : id)} />)}
+              </div>
+            </div>
+            <div className="sv-row">
+              <span className="sv-label">Canvas</span>
+              <CanvasFilter value={canvas} counts={canvasCounts} onChange={setCanvas} />
+            </div>
+            <PlaceModeFilter place={place} mode={mode} placeCounts={facets.places} modeCounts={facets.modes} onPlace={setPlace} onMode={setMode} />
+            <div className="sv-row">
+              <span className="sv-label">Group</span>
+              <button type="button" className={`canvas-tab${group === 'session' ? ' is-on' : ''}`} aria-pressed={group === 'session'} onClick={() => setGroup(group === 'session' ? 'date' : 'session')}><Folder size={14} strokeWidth={1.75} />Sessions</button>
+            </div>
+            <ToggleRow label="Favorites only" checked={favOnly} onChange={setFavOnly} />
+            <ToggleRow label="Show hidden" count={hiddenCount} checked={showHidden} onChange={(v) => { setShowHidden(v); setSelected(new Set()); }} />
+            <ToggleRow label="Show archived" count={archivedCount} checked={showArchived} onChange={(v) => { setShowArchived(v); setSelected(new Set()); }} />
+            <Button size="sm" variant="ghost" disabled={!anyFilter} onClick={clearAllFilters}>Clear filters</Button>
+          </>
+        )}
+        selecting={selecting}
+        onToggleSelect={() => {
+          if (selecting) { setSelectingMode(false); setSelected(new Set()); }
+          else setSelectingMode(true);
+        }}
+        searchOpen={isSearchOpen}
+        onToggleSearch={narrow ? undefined : handleToggleSearch}
+        expanded={expanded}
+        onExpand={onExpand}
+        onClose={onClose}
+      />
+      <BrowserSearchBar
+        open={isSearchOpen}
+        value={q}
+        onChange={setQ}
+        placeholder="Search assets"
+        inputLabel="Search library"
+        onClose={() => { if (isSearchOpen) handleToggleSearch(); }}
+      />
+      <div className="gallery-controls generated-controls browser-desktop-controls">
         <div className="pc-bar">
           <div className="pc-grp pc-left">
             {source}
@@ -173,28 +286,34 @@ export function GeneratedAssets({ showEntry, source, chrome, view, setView, cols
             {favOnly ? <button type="button" className="active-chip" onClick={() => setFavOnly(false)}>Favorites <X size={11} /></button> : null}
           </div>
         ) : null}
-        {selecting ? (
-          <div className="gallery-bulk">
-            <span className="num">{ids.length} selected</span>
-            <span className="spacer" />
-            {/* All selects everything; pressed again with everything selected, it clears the selection. */}
-            <Button size="sm" variant="ghost" onClick={() => setSelected(allPicked ? new Set() : new Set(list.map((a) => a.id)))}>{allPicked ? 'None' : 'All'}</Button>
-            <IconButton icon={allHidden ? Eye : EyeOff} label={allHidden ? 'Unhide' : 'Hide'} size="sm" onClick={() => { setUserHidden('asset', ids, !allHidden); setSelected(new Set()); }} />
-            <IconButton icon={Paperclip} label="Use as references" size="sm" onClick={() => ids.forEach((id) => addAsReference(id))} />
-            <IconButton icon={Download} label="Download" size="sm" onClick={() => ids.forEach((id) => void downloadAsset(id))} />
-            <IconButton ref={del.ref} icon={Trash} label="Delete" size="sm" tone="danger" onClick={del.toggle} />
-            <IconButton icon={X} label="Clear selection" size="sm" onClick={() => setSelected(new Set())} />
-            <Popover open={del.open} anchor={del.ref} onClose={del.close} width={280} label="Delete assets">
-              <div className="confirm">
-                <p>Delete {ids.length} asset{ids.length === 1 ? '' : 's'}? Files are removed from this browser.</p>
-                <div className="spend-actions">
-                  <Button variant="ghost" onClick={del.close}>Cancel</Button>
-                  <Button variant="danger" onClick={() => { deleteAssets(ids); setSelected(new Set()); del.close(); }}>Delete</Button>
+        <BrowserSelectBar
+          className="gallery-bulk"
+          selectedCount={ids.length}
+          left={
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(allPicked ? new Set() : new Set(list.map((a) => a.id)))}>{allPicked ? 'None' : 'All'}</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setSelectingMode(false); setSelected(new Set()); }}>Done</Button>
+            </>
+          }
+          right={
+            <>
+              <IconButton icon={allHidden ? Eye : EyeOff} label={allHidden ? 'Unhide' : 'Hide'} size="sm" onClick={() => { setUserHidden('asset', ids, !allHidden); setSelectingMode(false); setSelected(new Set()); }} />
+              <IconButton icon={Paperclip} label="Use as references" size="sm" onClick={() => ids.forEach((id) => addAsReference(id))} />
+              <IconButton icon={Download} label="Download" size="sm" onClick={() => ids.forEach((id) => void downloadAsset(id))} />
+              <IconButton ref={del.ref} icon={Trash} label="Delete" size="sm" tone="danger" onClick={del.toggle} />
+              <Popover open={del.open} anchor={del.ref} onClose={del.close} width={280} label="Delete assets">
+                <div className="confirm">
+                  <p>Delete {ids.length} asset{ids.length === 1 ? '' : 's'}? Files are removed from this browser.</p>
+                  <div className="spend-actions">
+                    <Button variant="ghost" onClick={del.close}>Cancel</Button>
+                    <Button variant="danger" onClick={() => { deleteAssets(ids); setSelectingMode(false); setSelected(new Set()); del.close(); }}>Delete</Button>
+                  </div>
                 </div>
-              </div>
-            </Popover>
-          </div>
-        ) : null}
+              </Popover>
+              <IconButton icon={X} label="Clear selection" size="sm" onClick={() => { setSelectingMode(false); setSelected(new Set()); }} />
+            </>
+          }
+        />
       </div>
       <div className="gallery-scroll" data-col-scope style={view === 'list' ? widthVars(colWidths) : undefined}>
         {results.length || hiddenCount || archivedCount || showHidden || showArchived ? view === 'list' ? <ListHeader heads={LIBRARY_HEADS} sort={sort} onSort={setSort} widths={colWidths} onResize={setColWidths} end={shelfToggles} /> : <ListHeader heads={LIBRARY_HEADS} sort={sort} onSort={setSort} strip end={shelfToggles} /> : null}

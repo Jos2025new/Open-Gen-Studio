@@ -43,9 +43,20 @@ function Panel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) onClose(); };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (step) { setStep(null); setError(''); }
+      else onClose();
+    };
     document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [onClose]);
+    document.addEventListener('keydown', onEsc, true);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', onEsc, true);
+    };
+  }, [onClose, step]);
   useEffect(() => { setAt(0); }, [query]);
   useEffect(() => { box.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus(); }, [step]);
 

@@ -4,7 +4,7 @@ import { useRecipientThread } from '../../engine/agent/useThread';
 import { VisionTag } from '../ui/VisionTag';
 import { LlmFilterBar, LlmRowBody } from '../ui/LlmFilters';
 import { filterLlm, llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, RotateCcw, Search } from '../ui/icons';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Info, RotateCcw, Search } from '../ui/icons';
 import { useState } from 'react';
 import { modelSummary, pickComposerModel, preferredModel, resetAgentModel, resetComposerModel } from '../../engine/catalog';
 import { MEDIA_KINDS, type MediaKind, type ModelSummary } from '../../engine/types';
@@ -104,6 +104,7 @@ function DirectorList({ done }: { done: () => void }) {
 export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {}) {
   const pop = usePopover();
   const [picker, setPicker] = useState<PickerId | null>(null);
+  const [showInfo, setShowInfo] = useState(false);
   const composer = useStore((s) => s.composer);
   const agent = useStore((s) => s.settings.agent);
   const ops = useStore((s) => s.settings.ops);
@@ -123,7 +124,7 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
     { id: 'director' as const, modelId: agent.model, name: agent.provider === 'offline' ? 'Local planner' : agent.model || 'No model resolved', state: agent.modelPinned ? 'manual' as const : 'auto' as const },
     ...MEDIA_KINDS.map(kind => ({ id: kind, modelId: composer[kind].modelRef, name: modelName(composer[kind].modelRef), state: manual[kind] ? 'manual' as const : 'auto' as const })),
   ];
-  const close = () => { setPicker(null); pop.close(); };
+  const close = () => { setPicker(null); setShowInfo(false); pop.close(); };
   const releaseOverrides = (kind: MediaKind) => {
     if (kind === 'image') setSettings(s => ({ ops: { ...s.ops, edit: null } }));
     if (kind === 'video') {
@@ -166,7 +167,22 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
           </>
         ) : (
           <>
-            <PopoverHeader title="Models" sub="Input variants resolve automatically." />
+            <PopoverHeader
+              title="Models"
+              sub={showInfo ? 'Input variants resolve automatically.' : undefined}
+              right={
+                <button
+                  type="button"
+                  className="icon-btn icon-btn-sm"
+                  aria-label="About models"
+                  aria-expanded={showInfo}
+                  data-tip="Input variants resolve automatically."
+                  onClick={() => setShowInfo((v) => !v)}
+                >
+                  <Info size={14} />
+                </button>
+              }
+            />
             <div className="agent-model-summary">
               {rows.map((r) => {
                 const kind = r.id === 'image' || r.id === 'video' ? r.id : null;

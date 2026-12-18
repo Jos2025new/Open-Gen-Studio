@@ -20,6 +20,7 @@
 .nav-item.is-open { color: var(--text); background: var(--surface-3); }
 .nav-item.is-row { height: 1.875rem; padding: 0 var(--sp-2); }
 .nav-item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item .side-badge { position: static; margin-left: auto; }
 .nav-list.is-tall .nav-item.is-row { height: 2.375rem; }
 .nav-item.is-tile { flex-direction: column; justify-content: center; gap: var(--sp-1); height: 3.5rem; padding: var(--sp-1); font-size: var(--fs-s); border: 1px solid var(--border); border-radius: var(--r-m); }
 .nav-soon { margin-left: auto; font-size: var(--fs-xs); color: var(--text-4); }
@@ -53,18 +54,41 @@
 html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 
 /* Unified left-aligned row layout (icon left, text right) whenever the sidebar is wide — desktop, tablet and mobile. */
-.sidebar.is-wide { width: 13rem; align-items: stretch; padding: 0 0.625rem 0.75rem; }
+.sidebar.is-wide { width: 15rem; align-items: stretch; padding: 0 0.625rem 0.75rem; }
 .sidebar.is-wide .brand { justify-content: flex-start; padding: 0 0.25rem; }
 .sidebar.is-wide .brand-name { display: block; font-size: var(--fs-s); font-weight: 600; white-space: nowrap; }
 .sidebar.is-wide .side-collapse { position: static; margin: 0 0 0 auto; width: 1.625rem; height: 1.625rem; opacity: 1; }
 .sidebar.is-wide .side-btn {
-  height: 2.125rem;
+  height: var(--shell-row-h, 2.125rem);
   flex-direction: row;
   justify-content: flex-start;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 var(--sp-2);
+  padding: 0 var(--shell-pad-x, 0.75rem);
+  border-radius: var(--r-full);
   text-align: left;
+}
+.sidebar.is-wide .nav-item.is-row {
+  height: var(--shell-row-h, 2.125rem);
+  border-radius: var(--r-full);
+  padding: 0 var(--shell-pad-x, 0.75rem);
+}
+.sidebar.is-wide .side-btn.side-new {
+  background: var(--surface-2);
+  border-color: transparent;
+  border-radius: var(--r-full);
+  font-weight: 500;
+}
+.sidebar.is-wide .side-group,
+.sidebar.is-wide .nav-list {
+  gap: 0.125rem;
+}
+.sidebar.is-wide .nav-sep {
+  display: none;
+}
+.sidebar.is-wide .nav-section,
+.sidebar.is-wide .side-scroll > .nav-list {
+  margin-top: var(--shell-group-gap, 0.75rem);
 }
 .sidebar.is-wide .side-label,
 .sidebar.is-wide .wide-only { display: inline; font-size: var(--fs-m); }
@@ -75,7 +99,7 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
    bar floating over the workspace in the chosen width (icons or wide); the layout keeps the folded width, so nothing
    moves. Leaving hides it after a short pause; clicking the icon pins it. Same frame as the pinned bar, popover shadow. */
 :root .sidebar.is-peek { position: absolute; z-index: 60; top: 0; left: 0; width: 3.375rem; height: calc(100dvh - 0.375rem); margin: 0; padding-top: 0.375rem; padding-left: 0.6875rem; animation: side-peek-in .16s ease-out; }
-:root.sidebar-wide .sidebar.is-peek, :root .sidebar.is-peek.is-wide { width: 13.375rem; padding-left: 1rem; }
+:root.sidebar-wide .sidebar.is-peek, :root .sidebar.is-peek.is-wide { width: 15.5rem; padding-left: 1rem; }
 /* The frame reaches the top, so the logo row sits inside it and nothing in the top bar shows through beside it. */
 .sidebar.is-peek::before { top: 0.375rem; left: 0.375rem; right: 0; box-shadow: var(--shadow-pop); }
 @keyframes side-peek-in { from { opacity: 0; transform: translateX(-0.625rem); } to { opacity: 1; transform: none; } }

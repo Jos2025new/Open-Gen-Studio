@@ -2,6 +2,7 @@ import { Box, Film, Image as ImageIcon, MessageSquare, PenTool, Workflow, AudioL
 import type { AssetKind, ComposerMode, MediaKind, OpId, Workspace } from '../../engine/types';
 import { OPS, opsFor } from '../../engine/ops';
 import { newSession, setComposer, setUi } from '../../store/store';
+import { setStudioHub } from '../../lib/studioHub';
 import { newBlankDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
 
@@ -41,18 +42,29 @@ export const TOOLS_MAIN: ToolItem[] = [...MAIN_IMAGE.map(tool('image')), ...MAIN
 export const TOOLS_MORE: ToolItem[] = [...restOf('image', MAIN_IMAGE), ...restOf('video', MAIN_VIDEO), ...restOf('audio', [])];
 
 /** Every action leaves the Home view or the open Space and applies on the next render. */
-export function openHome(): void { setUi({ home: true, space: undefined, panel: null, homeTab: 'home' }); }
+export function openHome(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'home' }); }
 /** The Library as a full page: Home with its Library tab active. */
-export function openLibrary(): void { setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery' }); }
+export function openLibrary(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery', libraryCategory: 'all' }); }
 /** Quick access to the Library filtered to a specific category (e.g. Designs or Brand Library). */
 function openLibraryCategory(category: string): void {
-  setUi({ panel: 'gallery', libraryCategory: category });
+  setStudioHub(false);
+  setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery', libraryCategory: category });
 }
 export function openDesigns(): void { openLibraryCategory('designs'); }
 export function openBrandLibrary(): void { openLibraryCategory('brand-kit'); }
 export function openSpace(item: SpaceItem): void {
   if (item.id === 'studio') setComposer({ mode: 'agent' });
-  setUi({ workspace: item.workspace, home: false, space: undefined, omni: false });
+  setUi({ workspace: item.workspace, home: false, space: undefined, omni: false, panel: null });
+}
+/** Studio pillar (mobile bar and desktop sidebar): the sessions hub, from anywhere, including from inside a session. */
+export function openStudioHub(): void {
+  openSpace(SPACES[0]);
+  setStudioHub(true);
+}
+/** Create pillar (mobile bar and desktop sidebar): CreateSpace with its Create | Tools switcher. */
+export function openCreateSpace(): void {
+  setStudioHub(false);
+  setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
 }
 /** Open the omnicanvas over the current workspace; the agent keeps its mode. */
 export function openOmni(): void {
@@ -63,7 +75,7 @@ export function openCreate(item: CreateItem): void {
   if (item.soon) return;
   // Generating here is the plain chat-workspace path (not Designer layers), so the workspace is the chat one.
   setComposer({ mode: item.mode });
-  setUi({ workspace: 'chat', home: false, space: 'create' });
+  setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
 }
 /** "+ New canvas" on Home: always a new session. Home closes in the same tick as the session change. */
 export function newCanvas(): void {

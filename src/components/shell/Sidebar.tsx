@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderClock, Images, Wallet, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Plus, Settings } from '../ui/icons';
+import { Wallet, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Settings, X } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
-import { notifyOverlayOpen, onOtherOverlayOpen, useViewportTier } from '../../lib/breakpoints';
+import { useViewportTier } from '../../lib/breakpoints';
 import { ProviderPool } from './ProviderPool';
 import { SettingsPanel } from './SettingsPanel';
 import { Popover } from '../ui/Popover';
@@ -33,18 +33,14 @@ export function Sidebar() {
   const remaining = useStore((s) => remainingBudget(s));
   const spent = useStore((s) => s.spentUsd);
   const hasUnknownSpend = useStore((s) => s.spendLog.some((e) => e.unknownPrice));
-  const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const home = useStore((s) => !!s.ui.home);
+  const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
   const settingsOpen = useStore((s) => s.ui.settingsOpen);
   const settingsRef = useRef<HTMLButtonElement>(null);
   const tier = useViewportTier();
   const narrow = tier === 'mobile';
-  const isTablet = tier === 'tablet';
   const sidebarRef = useRef<HTMLElement>(null);
-  const [savedWide, setSavedWide] = usePref('ogs:sidebar-wide', false);
-  const [tabletWide, setTabletWide] = useState(false);
-  const wide = isTablet ? tabletWide : savedWide;
-  const setWide = (v: boolean) => (isTablet ? setTabletWide(v) : setSavedWide(v));
+  const [wide, setWide] = usePref('ogs:sidebar-wide', false);
   const [savedFolded, setSavedFolded] = usePref('ogs:sidebar-folded', false);
   const [mobileFolded, setMobileFolded] = useState(true);
   const folded = narrow ? mobileFolded : savedFolded;
@@ -53,7 +49,7 @@ export function Sidebar() {
   // the chosen width, without moving anything; leaving hides it after a short pause; clicking the icon pins it.
   const [peek, setPeek] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
-  const showPeek = () => { window.clearTimeout(hideTimer.current); if (folded) setPeek(true); };
+  const showPeek = () => { if (narrow) return; window.clearTimeout(hideTimer.current); if (folded) setPeek(true); };
   const hidePeek = () => {
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
@@ -67,28 +63,16 @@ export function Sidebar() {
   const peeking = folded && peek;
 
   const showWide = narrow ? (!folded || peeking) : (wide && (!folded || peeking));
-  const isOverlayOpen = (narrow && !folded) || (isTablet && tabletWide && !folded);
-
-  // Notify tablet inspector when sidebar opens in overlay so they stay mutually exclusive.
-  useEffect(() => {
-    if (isOverlayOpen) notifyOverlayOpen('sidebar');
-  }, [isOverlayOpen]);
-
-  // Close tablet overlay sidebar if inspector opens.
-  useEffect(() => {
-    if (!isTablet) return;
-    return onOtherOverlayOpen('sidebar', () => setTabletWide(false));
-  }, [isTablet]);
+  const isOverlayOpen = narrow && !folded;
 
   // --sidebar-w drives the layout (side panels are anchored to it), so both modes live on the root.
   useEffect(() => {
-    // In tablet mode, expanded sidebar floats in overlay without shifting --sidebar-w.
-    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : (!isTablet && wide));
+    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : wide);
     document.documentElement.classList.toggle('sidebar-folded', folded);
     return () => {
       document.documentElement.classList.remove('sidebar-wide', 'sidebar-folded');
     };
-  }, [wide, folded, narrow, peeking, isTablet]);
+  }, [wide, folded, narrow, peeking]);
 
   useEffect(() => {
     const sidebar = sidebarRef.current;
@@ -114,7 +98,7 @@ export function Sidebar() {
     return () => { observer.disconnect(); window.removeEventListener('resize', alignBudget); };
   }, [workspace, wide, folded, home]);
 
-  const closeOverlay = narrow ? () => setFolded(true) : isTablet ? () => setTabletWide(false) : undefined;
+  const closeOverlay = narrow ? () => setFolded(true) : undefined;
   const togglePanel = (p: 'gallery' | 'sessions' | 'spending') => {
     setUi((u) => ({ panel: u.panel === p ? null : p }));
     closeOverlay?.();
@@ -126,10 +110,10 @@ export function Sidebar() {
       <div
         className="sidebar-backdrop"
         aria-hidden="true"
-        onClick={() => { if (narrow) setFolded(true); else setTabletWide(false); }}
+        onClick={() => setFolded(true)}
       />
     )}
-    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''} ${isTablet && tabletWide && !folded ? 'is-tablet-overlay' : ''}`} aria-label="Main"
+    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''}`} aria-label="Main"
       onMouseEnter={peeking ? showPeek : undefined} onMouseLeave={peeking ? hidePeek : undefined}
       onBlur={peeking ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hidePeek(); } : undefined}>
       <div className="brand">
@@ -138,19 +122,27 @@ export function Sidebar() {
         <button
           type="button"
           className="side-collapse"
-          aria-label={folded ? 'Pin panel' : 'Collapse panel upward'}
+          aria-label={narrow ? (folded ? 'Open menu' : 'Close menu') : (folded ? 'Pin panel' : 'Collapse panel upward')}
           aria-expanded={!folded}
-          data-tip={folded ? 'Pin panel' : 'Collapse panel upward'}
+          data-tip={narrow ? undefined : (folded ? 'Pin panel' : 'Collapse panel upward')}
           data-tip-side="right"
-          onMouseEnter={folded ? showPeek : undefined}
-          onFocus={folded ? showPeek : undefined}
-          onClick={() => {
+          onMouseEnter={!narrow && folded ? showPeek : undefined}
+          onFocus={!narrow && folded ? showPeek : undefined}
+          onClick={(e) => {
+            if (narrow) e.currentTarget.blur();
             if (!folded) setUi({ panel: null });
             setPeek(false);
             setFolded(!folded);
           }}
         >
-          {folded ? <PanelTopOpen size={15} /> : <PanelTopClose size={15} />}
+          {folded
+            ? (narrow ? (
+              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M9 3v18" />
+              </svg>
+            ) : <Pin size={15} />)
+            : (narrow ? <X size={18} strokeWidth={1.75} /> : <PinOff size={15} />)}
         </button>
       </div>
       <div className="side-group">
@@ -171,37 +163,10 @@ export function Sidebar() {
           <Plus size={18} strokeWidth={2} />
           <span className="side-label wide-only">New session</span>
         </button>
-        <HomeButton home={home} onNavigate={closeOverlay} />
       </div>
       <div className="side-scroll"><SidebarNav wide={showWide} mobile={narrow} onNavigate={closeOverlay} /></div>
       <div className="side-group side-footer">
-        {!showWide && (
-          <button
-            type="button"
-            className={`side-btn ${panel === 'sessions' ? 'is-open' : ''}`}
-            data-tip="Sessions"
-            data-tip-side="right"
-            aria-label="Sessions"
-            aria-expanded={panel === 'sessions'}
-            onClick={() => togglePanel('sessions')}
-          >
-            <FolderClock size={18} strokeWidth={1.7} />
-            <span className="side-label">Sessions</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className={`side-btn ${panel === 'gallery' ? 'is-open' : ''}`}
-          data-tip="Library — your generations, uploads and saved subjects"
-          data-tip-side="right"
-          aria-label="Library"
-          aria-expanded={panel === 'gallery'}
-          onClick={() => togglePanel('gallery')}
-        >
-          <Images size={18} strokeWidth={1.7} />
-          <span className="side-label">Library</span>
-          {running ? <span className="side-badge num">{running}</span> : null}
-        </button>
+        <HomeButton home={home && homeTab !== 'gallery'} onNavigate={closeOverlay} />
         <button
           type="button"
           className={`side-btn ${panel === 'spending' ? 'is-open' : ''}`}

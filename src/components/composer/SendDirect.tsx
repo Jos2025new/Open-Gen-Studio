@@ -9,7 +9,7 @@ import { Popover, usePopover } from '../ui/Popover';
 import { costLabel } from '../ui/primitives';
 import { SpendConfirm } from '../ui/SpendConfirm';
 
-export function SendDirect({ kind, onLaunch, compact = false }: { kind: MediaKind; onLaunch?: (text: string) => void; compact?: boolean }) {
+export function SendDirect({ kind, onLaunch, compact = false, showCost = true }: { kind: MediaKind; onLaunch?: (text: string) => void; compact?: boolean; showCost?: boolean }) {
   const composer = useStore((s) => s.composer);
   // All schemas: the check may use the family's edit variant (directModelRef), whose schema loads later.
   const schema = useStore((s) => s.catalog.schemas);
@@ -37,7 +37,7 @@ export function SendDirect({ kind, onLaunch, compact = false }: { kind: MediaKin
   };
   return (
     <>
-      {compact ? <span className="send-cost num" aria-hidden="true">{costLabel(check.estimate, { short: true })}</span> : null}
+      {compact && showCost ? <span className="send-cost num" aria-hidden="true">{costLabel(check.estimate, { short: true })}</span> : null}
       <button
         ref={pop.ref}
         type="button"

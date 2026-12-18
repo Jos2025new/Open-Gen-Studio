@@ -21,18 +21,17 @@ function openCenter() {
 }
 
 describe('the "+" control center', () => {
-  it('has the sections, Agent as its own item below Create, and the three spaces', () => {
+  it('renders single-column accordion items, Agent, and Spaces', () => {
     openCenter();
-    expect(labels('.control-center-nav button')).toEqual(['Attach', 'Sessions', 'Library', 'Tools', 'Create', 'Agent']);
-    expect(labels('.control-center-spaces button')).toEqual(['Studio', 'Nodes', 'Designer']);
+    expect(labels('.control-center-list > button, .control-center-group-head')).toEqual(['Attach images', 'Library', 'Create', 'Agent', 'Spaces']);
   });
-  it('attaching still works, and hovering a section shows it without a click', () => {
+  it('attaching works directly, and clicking Create expands mode options inline', () => {
     const onAdd = openCenter();
-    act(() => byText('.control-center-pane button', 'Attach images').click());
+    act(() => byText('.control-center-list button', 'Attach images').click());
     expect(onAdd).toHaveBeenCalled();
     act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
-    act(() => { byText('.control-center-nav button', 'Create').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
-    expect(labels('.control-center-pane button')).toEqual(['Image', 'Video', 'Audio', '3D']);
+    act(() => { byText('.control-center-group-head', 'Create').click(); });
+    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Image', 'Video', 'Audio', '3D']);
   });
   it('Create and Agent change the mode; in Designer they open Conversation/Create without moving the toolbox off the bottom dock', () => {
     act(() => setUi({ workspace: 'designer', designerDock: 'tools' }));
@@ -41,14 +40,14 @@ describe('the "+" control center', () => {
     window.addEventListener('ogs:designer-corner', onCorner);
     try {
       openCenter();
-      act(() => byText('.control-center-nav button', 'Agent').click());
+      act(() => byText('.control-center-list button', 'Agent').click());
       expect(useStore.getState().composer.mode).toBe('agent');
       expect(useStore.getState().ui.designerDock).toBe('tools');
       expect(opened).toEqual(['chat']);
 
       act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
-      act(() => { byText('.control-center-nav button', 'Create').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
-      act(() => byText('.control-center-pane button', 'Image').click());
+      act(() => { byText('.control-center-group-head', 'Create').click(); });
+      act(() => byText('.control-center-group.is-open button', 'Image').click());
       expect(useStore.getState().composer.mode).toBe('image');
       expect(useStore.getState().ui.designerDock).toBe('tools');
       expect(opened).toEqual(['chat', 'create']);
@@ -59,32 +58,39 @@ describe('the "+" control center', () => {
   it('a space button changes the workspace', () => {
     act(() => setUi({ workspace: 'chat' }));
     openCenter();
-    act(() => byText('.control-center-spaces button', 'Nodes').click());
+    act(() => { byText('.control-center-group-head', 'Spaces').click(); });
+    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Studio', 'Nodes', 'Designer']);
+    act(() => byText('.control-center-group.is-open button', 'Nodes').click());
     expect(useStore.getState().ui.workspace).toBe('node');
   });
 });
 
 describe('the strip above the prompt', () => {
-  it('Skills and Workflows are always visible in Agent, on the rail', () => {
+  it('renders 3-pill Agent bar and shows Brand, Skills, Workflows inside Options popover', () => {
     act(() => { setUi({ workspace: 'chat' }); setComposer({ mode: 'agent', skillId: null, workflowId: null }); });
     act(() => root.render(createElement(ComposerStrip)));
-    const rail = host.querySelector('.composer-strip-rail')!.textContent ?? '';
-    expect(rail).toContain('Skills');
-    expect(rail).toContain('Workflows');
-    expect(host.querySelector('.composer-strip-end')!.children.length).toBeGreaterThan(0);
+    expect(host.querySelector('.composer-media-bar.is-agent-bar')).not.toBeNull();
+    expect(host.querySelector('.agent-mode')?.textContent).toContain('Auto');
+    const optBtn = host.querySelector<HTMLButtonElement>('.agent-options-btn')!;
+    expect(optBtn.textContent).toContain('Options');
+    act(() => optBtn.click());
+    const popText = document.body.querySelector('.agent-options-pop')?.textContent ?? '';
+    expect(popText).toContain('Skills');
+    expect(popText).toContain('Workflows');
+    expect(host.querySelector('.composer-agent-end')!.children.length).toBeGreaterThan(1);
   });
-  it('without overflow it shows no arrows', () => {
-    act(() => { setUi({ workspace: 'chat' }); setComposer({ mode: 'agent' }); });
+  it('hides AgentMode and Models in Designer workspace while keeping Options', () => {
+    act(() => { setUi({ workspace: 'designer' }); setComposer({ mode: 'agent' }); });
     act(() => root.render(createElement(ComposerStrip)));
-    expect(host.querySelector('.composer-strip-nudge')).toBeNull();
+    expect(host.querySelector('.agent-mode')).toBeNull();
+    expect(host.querySelector('.agent-options-btn')).not.toBeNull();
   });
-  it('marks only the open section with the arrow', () => {
+  it('marks only the expanded accordion group as open', () => {
     act(() => root.render(createElement(ComposerOptions, { onAsset: () => undefined, onAdd: () => undefined, label: 'Attach', disabled: false } as never)));
     act(() => (host.querySelector('button') as HTMLButtonElement).click());
-    const withArrow = () => [...document.querySelectorAll('.control-center-nav button:not(.control-center-agent)')].filter((b) => b.querySelector('.lucide-chevron-right')).map((b) => b.textContent?.trim());
-    expect(withArrow()).toHaveLength(1);
-    const library = [...document.querySelectorAll<HTMLButtonElement>('.control-center-nav button')].find((b) => b.textContent?.trim() === 'Library')!;
-    act(() => library.click());
-    expect(withArrow()).toEqual(['Library']);
+    expect(document.querySelectorAll('.control-center-group.is-open')).toHaveLength(0);
+    act(() => { byText('.control-center-group-head', 'Library').click(); });
+    expect(labels('.control-center-group.is-open .control-center-group-head')).toEqual(['Library']);
+    expect(byText('.control-center-group.is-open button', 'Open Library')).toBeTruthy();
   });
 });

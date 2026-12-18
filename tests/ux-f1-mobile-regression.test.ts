@@ -57,7 +57,7 @@ it('folds the sidebar on a narrow screen without changing the saved desktop pref
   act(() => root.render(createElement(Sidebar)));
   expect(host.querySelector('.sidebar.is-folded')).toBeTruthy();
   expect(document.documentElement.classList.contains('sidebar-folded')).toBe(true);
-  act(() => host.querySelector<HTMLButtonElement>('[aria-label="Pin panel"]')!.click());
+  act(() => host.querySelector<HTMLButtonElement>('[aria-label="Open menu"]')!.click());
   expect(host.querySelector('.sidebar.is-folded')).toBeNull();
   expect(localStorage.getItem('ogs:sidebar-folded')).toBe('false');
 });

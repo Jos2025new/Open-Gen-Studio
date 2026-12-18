@@ -51,15 +51,20 @@ interface PopoverProps {
   boundarySelector?: string;
   /** Opens clear of this ancestor of the anchor instead of the anchor itself (a button low in a tall box). */
   clearOf?: string;
+  /** Render as a native mobile bottom sheet when viewport <= 767px (defaults to true for width >= 240). */
+  mobileSheet?: boolean;
   className?: string;
   label?: string;
   children: ReactNode;
 }
 
-export function Popover({ open, anchor, onClose, placement = 'top-start', width = 300, align = 'end', edge = 'narrow', boundarySelector, clearOf, className, label, children }: PopoverProps) {
+export function Popover({ open, anchor, onClose, placement = 'top-start', width = 300, align = 'end', edge = 'narrow', boundarySelector, clearOf, mobileSheet, className, label, children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const hadRectRef = useRef(false);
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [isSheet, setIsSheet] = useState(false);
+  const isSheetRef = useRef(false);
+  const useSheet = mobileSheet ?? (typeof width === 'number' && width >= 240);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -87,6 +92,21 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
         onCloseRef.current();
         return;
       }
+    }
+    const nextSheet = Boolean(useSheet && vw <= 767);
+    isSheetRef.current = nextSheet;
+    setIsSheet(nextSheet);
+    if (nextSheet) {
+      const next: CSSProperties = { visibility: 'visible' };
+      const parent = a.closest('.popover');
+      if (parent) {
+        const z = typeof getComputedStyle === 'function' ? getComputedStyle(parent).zIndex : (parent as HTMLElement).style.zIndex;
+        next.zIndex = (Number.parseInt(z, 10) || 140) + 2;
+      } else {
+        next.zIndex = 140;
+      }
+      setStyle(next);
+      return;
     }
     const fit = width === 'content';
     const box = a.closest(boundarySelector ?? '[data-pop-bound], .side-panel, .results-popover, .model-list, .agent-model-pop')?.getBoundingClientRect();
@@ -124,11 +144,15 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
         next.maxHeight = below;
       }
     }
-    // A popover opened from inside another stacks above it, whatever the parent's own layer.
-    const parent = a.closest('.popover');
-    if (parent) next.zIndex = (Number.parseInt(getComputedStyle(parent).zIndex, 10) || 100) + 1;
+    // A popover opened from inside another (or a space mobile sheet) stacks above it.
+    const parent = a.closest('.popover, .space-mobile-sheet');
+    if (parent) {
+      const fallback = parent.classList.contains('space-mobile-sheet') ? 125 : 100;
+      const z = typeof getComputedStyle === 'function' ? getComputedStyle(parent).zIndex : (parent as HTMLElement).style.zIndex;
+      next.zIndex = (Number.parseInt(z, 10) || fallback) + (useSheet ? 2 : 1);
+    }
     setStyle(next);
-  }, [anchor, placement, width, align, edge, boundarySelector, clearOf]);
+  }, [anchor, placement, width, align, edge, boundarySelector, clearOf, useSheet]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -164,11 +188,22 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
       const t = e.target as Node;
       const idx = stack.findIndex((s) => s.id === id);
       if (idx < 0) return;
+      if (isSheetRef.current && idx !== stack.length - 1) return;
       // Inside this popover, its anchor, or any popover opened after it: keep open.
       for (const s of stack.slice(idx)) {
         if (s.el()?.contains(t) || (s.id === id && s.anchor()?.contains(t))) return;
       }
+      const wasSheet = isSheetRef.current;
+      if (wasSheet && (t as Element | null)?.classList?.contains('popover-scrim')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       onCloseRef.current();
+      if (wasSheet) {
+        const swallow = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation(); };
+        document.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => document.removeEventListener('click', swallow, true), 0);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
@@ -206,9 +241,26 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
 
   if (!open) return null;
   return createPortal(
-    <div ref={ref} role="dialog" aria-label={label} className={`popover ${className ?? ''}`} style={style} data-placement={placement}>
-      {children}
-    </div>,
+    <>
+      {isSheet ? (
+        <div
+          className="popover-scrim"
+          aria-hidden="true"
+          style={style.zIndex ? { zIndex: Number(style.zIndex) - 1 } : undefined}
+        />
+      ) : null}
+      <div
+        ref={ref}
+        role="dialog"
+        aria-label={label}
+        className={`popover ${className ?? ''}${isSheet ? ' is-mobile-sheet' : ''}`}
+        style={style}
+        data-placement={isSheet ? 'sheet' : placement}
+      >
+        {isSheet ? <div className="popover-sheet-handle" aria-hidden="true" /> : null}
+        {children}
+      </div>
+    </>,
     document.body,
   );
 }

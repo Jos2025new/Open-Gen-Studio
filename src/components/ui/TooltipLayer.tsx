@@ -41,12 +41,14 @@ export function TooltipLayer() {
     document.addEventListener('pointerover', onOver);
     document.addEventListener('focusin', onOver);
     document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('click', hide, true);
     document.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
     return () => {
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('focusin', onOver);
       document.removeEventListener('pointerdown', hide, true);
+      document.removeEventListener('click', hide, true);
       document.removeEventListener('scroll', hide, true);
       window.removeEventListener('blur', hide);
     };

@@ -161,15 +161,16 @@ describe('visual styles: agent save, Studio Style tab, Library Style section and
 
   it('Studio bottom strip Style tab shows "+" when empty, opens creation fields if none saved, or saved styles list when styles exist', () => {
     act(() => root.render(createElement(ComposerStrip)));
-    const styleTab = host.querySelector('button[aria-label="Style tab"]')!;
+    click(host.querySelector('button.agent-options-btn')!);
+    const styleTab = document.querySelector('button[aria-label="Style tab"]')!;
     expect(styleTab).not.toBeNull();
     expect(styleTab.textContent).toBe('Style');
 
     // Enter the Style tab: with no active style, only the Style tab and "+" appear in the strip.
     click(styleTab);
-    const plus = host.querySelector('button[aria-label="Add style"]')!;
+    const plus = document.querySelector('button[aria-label="Add style"]')!;
     expect(plus).not.toBeNull();
-    expect(host.querySelector('.composer-strip-rail')?.textContent).not.toContain('Workflows');
+    expect(host.querySelector('.composer-agent-bar')?.textContent ?? '').not.toContain('Workflows');
 
     // No saved styles yet -> clicking "+" opens the fields to fill in directly.
     click(plus);
@@ -187,7 +188,7 @@ describe('visual styles: agent save, Studio Style tab, Library Style section and
         fonts: [{ name: 'Editorial serif', kind: 'type', role: 'headline' }],
       });
     });
-    const stripText = host.querySelector('[aria-label="Active style controls"]')?.textContent ?? '';
+    const stripText = document.querySelector('[aria-label="Active style controls"]')?.textContent ?? '';
     expect(stripText).toContain('Gouache Sunset');
     expect(stripText).toContain('70%');
     expect(stripText).toContain('30%');
@@ -195,9 +196,9 @@ describe('visual styles: agent save, Studio Style tab, Library Style section and
     expect(stripText).toContain('Opaque matte gouache brushwork');
 
     // Clear active style -> back to "+", and now clicking "+" shows the saved styles list ("Gouache Sunset").
-    click(host.querySelector('button[aria-label="Clear active style"]'));
+    click(document.querySelector('button[aria-label="Clear active style"]'));
     expect(activeStyle()).toBeUndefined();
-    const plusAgain = host.querySelector('button[aria-label="Add style"]')!;
+    const plusAgain = document.querySelector('button[aria-label="Add style"]')!;
     click(plusAgain);
     expect(document.body.textContent).toContain('Saved styles');
     expect(document.body.textContent).toContain('Gouache Sunset');

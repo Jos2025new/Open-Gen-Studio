@@ -21,6 +21,8 @@ import { SendDirect } from './SendDirect';
 import { VideoDirectorBar } from './VideoDirectorBar';
 import { ThreadPeek } from './ThreadPeek';
 import { ComposerOptions } from './ComposerOptions';
+import { MediaCapsule } from './MediaCapsule';
+import { MODES } from './ModeMenu';
 import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
 import { ScrollRail } from './ScrollRail';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
@@ -431,11 +433,57 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
     );
   }
 
+  const isMediaFlow = mode !== 'agent' && !showTools;
+  const modeMeta = MODES.find((m) => m.id === mode);
+  const ModeIcon = modeMeta?.icon;
+  const targetChip = workspace === 'designer' && mode === 'image' ? <DesignerTargetChip /> : null;
+  const promptField = (
+    <textarea
+      ref={taRef}
+      className="composer-input"
+      rows={1}
+      value={text}
+      {...mentions.aria}
+      placeholder={mode === 'agent' ? PLACEHOLDER.agent[workspace] : PLACEHOLDER[mode]}
+      onChange={(e) => { setComposer({ text: e.target.value }); mentions.sync(e.currentTarget); }}
+      onSelect={(e) => mentions.sync(e.currentTarget)}
+      onBlur={mentions.onBlur}
+      onKeyDown={(e) => {
+        if (mentions.onKeyDown(e)) return;
+        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          submit();
+        }
+      }}
+      onPaste={(e) => {
+        const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+        if (files.length) {
+          e.preventDefault();
+          onFiles(files);
+        }
+      }}
+      aria-label="Prompt"
+    />
+  );
+
   return (
     <div ref={dockRef} className={`composer-dock dock-${workspace}`}>
       {workspace !== 'chat' && workspace !== 'node' ? <ThreadPeek workspace={workspace} /> : null}
       <ComposerAlerts />
-      {showTools ? null : <ComposerStrip chatNodeId={chatNodeId} target={workspace === 'designer' && mode === 'image' ? <DesignerTargetChip /> : null} />}
+      {showTools ? null : isMediaFlow ? (
+        <div className="composer-media-bar" role="group" aria-label="Mode settings">
+          <span className="composer-mode-chip">
+            {ModeIcon ? <ModeIcon size={13} strokeWidth={2} /> : null}
+            <span>{modeMeta?.label ?? mode}</span>
+            <button type="button" aria-label="Back to Agent" onClick={() => setComposer({ mode: 'agent' })}>
+              <X size={12} />
+            </button>
+          </span>
+          <MediaCapsule kind={mode} target={targetChip} />
+        </div>
+      ) : (
+        <ComposerStrip chatNodeId={chatNodeId} target={targetChip} />
+      )}
       <div
         className={`composer ${dragOver ? 'is-drop' : ''}${showTools && promptHidden ? ' is-prompt-hidden' : ''}`}
         data-mention-box
@@ -482,34 +530,9 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         {mode === 'video' ? <VideoDirectorBar compact /> : null}
         <div className="composer-prompt-row is-compact">
           <ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />
-          <textarea
-            ref={taRef}
-            className="composer-input"
-            rows={1}
-            value={text}
-            {...mentions.aria}
-            placeholder={mode === 'agent' ? PLACEHOLDER.agent[workspace] : PLACEHOLDER[mode]}
-            onChange={(e) => { setComposer({ text: e.target.value }); mentions.sync(e.currentTarget); }}
-            onSelect={(e) => mentions.sync(e.currentTarget)}
-            onBlur={mentions.onBlur}
-            onKeyDown={(e) => {
-              if (mentions.onKeyDown(e)) return;
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            onPaste={(e) => {
-              const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
-              if (files.length) {
-                e.preventDefault();
-                onFiles(files);
-              }
-            }}
-            aria-label="Prompt"
-          />
+          {promptField}
           {mentions.menu}
-          {mode === 'agent' ? <AgentSend busy={busy} canSend={canSendAgent} submit={submit} stop={() => stopAgent(sessionId, recipientOf(sessionId, undefined, chatNodeId).id)} /> : <SendDirect kind={mode} compact />}
+          {mode === 'agent' ? <AgentSend busy={busy} canSend={canSendAgent} submit={submit} stop={() => stopAgent(sessionId, recipientOf(sessionId, undefined, chatNodeId).id)} /> : <SendDirect kind={mode} compact showCost={false} />}
         </div>
         {editing ? <div className="composer-bar">
           <span className="editing-chip" data-tip={editingPrompt}>

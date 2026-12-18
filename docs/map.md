@@ -20,13 +20,13 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 576 | 484 |
-| [store.ts](../src/store/store.ts) | 393 | 514 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 192 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 145 | 1 |
+| [types.ts](../src/engine/types.ts) | 579 | 485 |
+| [store.ts](../src/store/store.ts) | 399 | 517 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 199 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 148 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 112 | 127 |
 | [doc.ts](../src/engine/design/doc.ts) | 94 | 165 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 86 | 8 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 90 | 10 |
 | [id.ts](../src/lib/id.ts) | 80 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 46 |
 | [media.ts](../src/lib/media.ts) | 70 | 99 |
@@ -34,10 +34,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 53 | 3 |
-| [index.ts](../src/engine/params/index.ts) | 51 | 21 |
-| [libraryTypes.ts](../src/engine/libraryTypes.ts) | 49 | 15 |
+| [index.ts](../src/engine/params/index.ts) | 52 | 21 |
+| [libraryTypes.ts](../src/engine/libraryTypes.ts) | 50 | 15 |
 | [render.ts](../src/engine/design/render.ts) | 45 | 22 |
-| [actions.ts](../src/engine/actions.ts) | 42 | 44 |
+| [actions.ts](../src/engine/actions.ts) | 44 | 44 |
 | [pages.ts](../src/engine/design/pages.ts) | 42 | 17 |
 | [graph.ts](../src/engine/flow/graph.ts) | 40 | 35 |
 
@@ -48,16 +48,16 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src` | 2 | 0 |
 | `src/components/assets` | 18 | 13 |
 | `src/components/chat` | 23 | 28 |
-| `src/components/composer` | 18 | 23 |
+| `src/components/composer` | 19 | 25 |
 | `src/components/designer` | 172 | 108 |
-| `src/components/gallery` | 14 | 15 |
+| `src/components/gallery` | 16 | 16 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
-| `src/components/shell` | 39 | 41 |
-| `src/components/space` | 10 | 9 |
-| `src/components/studio` | 9 | 8 |
-| `src/components/ui` | 27 | 36 |
-| `src/engine` | 115 | 574 |
+| `src/components/shell` | 41 | 44 |
+| `src/components/space` | 10 | 10 |
+| `src/components/studio` | 9 | 9 |
+| `src/components/ui` | 28 | 38 |
+| `src/engine` | 115 | 575 |
 | `src/engine/agent` | 67 | 190 |
 | `src/engine/color` | 23 | 25 |
 | `src/engine/commands` | 7 | 77 |
@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 102 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 46 | 583 |
-| `src/store` | 20 | 518 |
+| `src/lib` | 47 | 586 |
+| `src/store` | 20 | 521 |
 
-315 de 999 módulos no tienen ningún test que los importe directamente.
+319 de 1006 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

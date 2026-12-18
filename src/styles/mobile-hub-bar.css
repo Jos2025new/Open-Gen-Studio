@@ -1,0 +1,938 @@
+/* Proposal 3 Hybrid: MobileHubBar (4-pillar pill indicator), floating Studio (Chat | Board) capsule, TopBar & Space switcher. Tokens + rem only. */
+
+.mobile-hub-bar,
+.studio-mobile-tabs,
+.topbar-hub-back,
+.space-gen-pill,
+.studio-sessions-hub {
+  display: none;
+}
+
+/* Create | Tools switcher shared across desktop SpaceHead and mobile TopBar. */
+.space-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  height: 2rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface);
+}
+
+.space-mode-btn {
+  height: 100%;
+  padding: 0 0.75rem;
+  border-radius: var(--r-full);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 500;
+}
+
+.space-mode-btn.is-active {
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
+@media (max-width: 767px) {
+  /* 0. Lock mobile viewport height using --m-* tokens from tokens.css. */
+  html,
+  body,
+  #root,
+  .app {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .main {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .home {
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  /* 1. TopBar, folded sidebar trigger & SessionSwitcher alignment (beats topbar-groups.css & pointer:coarse --control-h). */
+  :root .app .topbar,
+  :root.sidebar-folded .app .topbar {
+    height: var(--m-topbar-h);
+    min-height: var(--m-topbar-h);
+    padding: 0 0.75rem 0 3.25rem;
+    gap: 0.25rem;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  :root .app .topbar:not(.is-home) {
+    border-bottom: 0;
+  }
+
+  :root.sidebar-folded .app .sidebar.is-folded {
+    width: 3rem;
+    height: var(--m-topbar-h);
+    padding: 0 0.25rem 0 0.5rem;
+  }
+
+  :root.sidebar-folded .app .sidebar.is-folded .brand {
+    width: 100%;
+    height: var(--m-topbar-h);
+  }
+
+  :root.sidebar-folded .app .sidebar.is-folded .side-collapse {
+    width: var(--m-control-h);
+    height: var(--m-control-h);
+    min-width: var(--m-control-h);
+    min-height: var(--m-control-h);
+  }
+
+  :root .app .topbar .topbar-left {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    gap: 0.125rem;
+    align-items: center;
+  }
+
+  :root .app .topbar .topbar-hub-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    border-radius: var(--r-s);
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+
+  :root .app .topbar .topbar-hub-back:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  :root .app:not(:has(.ws-designer)) .topbar .session-title-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0 0.5rem;
+    gap: 0.25rem;
+    font-size: var(--fs-m);
+    font-weight: 500;
+    border-radius: var(--r-s);
+    background: transparent;
+    border: 0;
+  }
+
+  :root .app:not(:has(.ws-designer)) .topbar .session-title-btn.is-open {
+    background: var(--surface-2);
+  }
+
+  @media (hover: hover) {
+    :root .app:not(:has(.ws-designer)) .topbar .session-title-btn:hover {
+      background: var(--surface-2);
+    }
+  }
+
+  :root .app .topbar .topbar-more-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  :root .app .topbar .topbar-more-btn .topbar-more-dot {
+    top: 0.4375rem;
+    right: 0.4375rem;
+  }
+
+  /* 3. Studio bottom dock: full-width 50/50 Chat | Board bar on continuous canvas. */
+  .studio-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--sp-1);
+    padding: 0.5rem var(--m-pad-x) calc(0.75rem + env(safe-area-inset-bottom, 0rem));
+    min-height: calc(var(--m-bar-h) + env(safe-area-inset-bottom, 0rem));
+    background: var(--bg-canvas);
+    border-top: 0;
+    backdrop-filter: none;
+    flex-shrink: 0;
+    z-index: 40;
+  }
+
+  .studio-mobile-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    height: 2.75rem;
+    padding: 0 var(--sp-1);
+    border: 0;
+    border-radius: var(--r-m);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 0.75rem;
+    font-weight: 500;
+    min-width: 0;
+  }
+
+  .studio-mobile-tab.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .studio-mobile-badge {
+    position: absolute;
+    top: 0.1875rem;
+    right: calc(50% - 1.125rem);
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border-radius: var(--r-full);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.625rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  .app.is-mobile-studio-drill .composer-dock {
+    bottom: 1.125rem;
+  }
+
+  /* 4. 3-pillar MobileHubBar: compact pill indicator behind icon on continuous canvas. */
+  .mobile-hub-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--sp-1);
+    padding: 0.375rem var(--m-pad-x) calc(0.5rem + env(safe-area-inset-bottom, 0rem));
+    min-height: calc(var(--m-bar-h) + env(safe-area-inset-bottom, 0rem));
+    background: var(--bg-canvas);
+    border-top: 0;
+    backdrop-filter: none;
+    flex-shrink: 0;
+    z-index: 40;
+  }
+
+  :root .mobile-hub-bar .mobile-hub-btn,
+  :root .mobile-hub-bar .mobile-hub-btn:hover,
+  :root .mobile-hub-bar .mobile-hub-btn:active,
+  :root .mobile-hub-bar .mobile-hub-btn:focus,
+  :root .mobile-hub-bar .mobile-hub-btn:focus-visible,
+  :root .mobile-hub-bar .mobile-hub-btn.is-active {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-hub-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    height: 2.5rem;
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-m);
+    color: var(--text-2);
+    font-size: 0.75rem;
+    font-weight: 500;
+    min-width: 0;
+  }
+
+  .mobile-hub-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 1.75rem;
+    border-radius: var(--r-full);
+    transition: background .15s ease, color .15s ease;
+  }
+
+  .mobile-hub-btn.is-active .mobile-hub-icon {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .mobile-hub-btn.is-active .mobile-hub-label {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .mobile-hub-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    line-height: 1.1;
+  }
+
+  .mobile-hub-badge {
+    position: absolute;
+    top: 0.125rem;
+    right: calc(50% - 1.25rem);
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border-radius: var(--r-full);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.625rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  /* Create | Tools switcher inside TopBar on mobile. */
+  .space-mode-switch {
+    height: var(--m-control-h);
+  }
+
+  .space-mode-btn {
+    padding: 0 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 8. Space mobile: single TopBar row + full-height SpacePanel + Generations/Library bottom sheet. */
+  .space-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+  }
+
+  .space-head-actions .icon-btn,
+  .space-head-actions .space-lib-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    border-radius: var(--r-s);
+    color: var(--text-2);
+  }
+
+  .space-head-actions .space-lib-btn.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .space-gen-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 2.25rem;
+    padding: 0 0.625rem;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .space-gen-pill.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+    border-color: var(--border-strong);
+  }
+
+  .space-gen-badge {
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border-radius: var(--r-full);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.625rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  .workspace .space {
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg-canvas);
+    border: 0;
+    overflow: hidden;
+  }
+
+  .workspace .space > .space-panel {
+    flex: 1;
+    width: 100%;
+    max-height: none;
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .workspace .space > .space-panel > .space-tabs {
+    margin-top: var(--sp-2);
+  }
+
+  .workspace .space > .space-board,
+  .workspace .space > .space-divider {
+    display: none;
+  }
+
+  .space-mobile-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: var(--overlay);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .space-mobile-sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 125;
+    width: 100%;
+    height: 80dvh;
+    max-height: 80dvh;
+    border-radius: var(--r-l) var(--r-l) 0 0;
+    background: var(--bg-canvas);
+    border-top: 1px solid var(--border);
+    box-shadow: var(--shadow-pop);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom, 0rem);
+  }
+
+  .space-mobile-sheet-handle {
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: var(--r-full);
+    background: var(--border-strong);
+    margin: 0.5rem auto 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .space-mobile-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--sp-2);
+    padding: 0.25rem 1rem 0;
+    border-bottom: 0;
+    flex-shrink: 0;
+  }
+
+  .space-mobile-sheet-title {
+    font-size: var(--fs-m);
+    font-weight: 600;
+    color: var(--text);
+    margin-right: auto;
+  }
+
+  .space-mobile-sheet-open {
+    height: 1.75rem;
+    padding: 0 var(--sp-2);
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+
+  .space-mobile-sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--bg-canvas);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .space-mobile-sheet-body .gallery,
+  .space-mobile-sheet-body .gallery-controls {
+    background: transparent;
+  }
+
+  .space-mobile-sheet-body > .space-board,
+  .space-mobile-sheet-body > .gallery {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .space-mobile-sheet-body .space-board-title {
+    display: none;
+  }
+
+  /* 9. Mobile GalleryPanel (Home -> Library & Space sheet): hide desktop sort strip/table headers and keep controls in one row. */
+  .gallery .pc-sort-strip,
+  .gallery .pc-list-head {
+    display: none;
+  }
+
+  .gallery .gallery-controls .pc-bar {
+    flex-wrap: wrap;
+    overflow: visible;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .gallery .gallery-controls .pc-icons {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 0.125rem;
+  }
+
+  .gallery .gallery-controls .pc-left {
+    order: 1;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .gallery .gallery-controls .pc-bar > .pc-right {
+    display: contents;
+  }
+
+  .gallery .gallery-controls .pc-flags {
+    order: 2;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .gallery .gallery-controls .pc-center {
+    order: 3;
+    flex: 0 0 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .gallery .gallery-controls .pc-center::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 5. Mobile drawer: 78vw width, flush edge, pill rows, and clean footer separation. */
+  .sidebar.is-wide::before {
+    border-radius: 0;
+    border-right: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  }
+
+  :root .sidebar.is-wide,
+  :root.sidebar-wide .sidebar.is-wide,
+  :root .sidebar.is-peek.is-wide,
+  :root.sidebar-wide .sidebar.is-peek {
+    width: min(22rem, 78vw);
+    padding: 0.25rem 0.75rem calc(1rem + env(safe-area-inset-bottom, 0rem));
+  }
+
+  .sidebar.is-wide .brand {
+    height: var(--m-topbar-h);
+  }
+
+  .sidebar.is-wide .brand-name {
+    font-size: 1rem;
+  }
+
+  .sidebar.is-wide .side-group,
+  .sidebar.is-wide .nav-list {
+    gap: 0;
+  }
+
+  .sidebar.is-wide .side-sep,
+  .sidebar.is-wide .nav-sep {
+    display: none;
+  }
+
+  .sidebar.is-wide .nav-section,
+  .sidebar.is-wide .side-scroll > .nav-list {
+    margin-top: var(--m-group-gap);
+  }
+
+  .sidebar.is-wide .side-btn,
+  .sidebar.is-wide .nav-item.is-row {
+    height: var(--m-row-h);
+    border-radius: var(--r-full);
+    padding: 0 0.875rem;
+    gap: 0.75rem;
+    font-size: var(--fs-m);
+    color: var(--text);
+  }
+
+  .sidebar.is-wide .side-btn svg,
+  .sidebar.is-wide .nav-item.is-row svg {
+    width: 1.1875rem;
+    height: 1.1875rem;
+  }
+
+  .sidebar.is-wide .side-btn.side-new {
+    border-color: transparent;
+    background: var(--surface-2);
+    border-radius: var(--r-full);
+    font-weight: 500;
+  }
+
+  .sidebar.is-wide .nav-item.is-tile {
+    border-color: transparent;
+    background: var(--surface-2);
+    border-radius: var(--r-m);
+    height: 3rem;
+  }
+
+  .sidebar.is-wide .nav-head {
+    padding: 0.25rem 0.875rem;
+    font-size: var(--fs-s);
+  }
+
+  .sidebar.is-wide .nav-session-item {
+    height: 2.25rem;
+    font-size: var(--fs-m);
+  }
+
+  .sidebar.is-wide .side-scroll {
+    padding-bottom: 0.75rem;
+  }
+
+  .sidebar.is-wide .side-footer {
+    padding-top: 0.5rem;
+    gap: 0.125rem;
+    border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  /* 6. Home mobile: compact back pill (← Chat) and inline scrollable Home tabs below TopBar. */
+  .topbar-back-title {
+    display: none;
+  }
+
+  :root .app .topbar.is-home .topbar-back {
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    font-size: var(--fs-s);
+  }
+
+  :root .app .home .home-tabs {
+    display: none;
+  }
+
+  :root .app .home .home-inner {
+    padding-top: 0.25rem;
+    gap: 0.75rem;
+  }
+
+  /* 7. Mobile Studio root: full-area SessionsPanel list + clean Studio TopBar title. */
+  .topbar-studio-title {
+    font-size: var(--fs-m);
+    font-weight: 600;
+    color: var(--text);
+    padding: 0 var(--sp-2);
+  }
+
+  .studio-sessions-hub {
+    position: absolute;
+    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 25;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    border: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    background: var(--bg-canvas);
+  }
+
+  .studio-hub-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0 0 5.25rem;
+    flex-shrink: 0;
+  }
+
+  .studio-hub-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2rem;
+    padding: 0 0.875rem;
+    border-radius: var(--r-full);
+    font-size: var(--fs-s);
+    font-weight: 500;
+    color: var(--text-2);
+  }
+
+  .studio-hub-tab.is-active {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .studio-hub-tab:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .studio-hub-soon {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+  }
+
+  .studio-sessions-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 0 5.25rem;
+    max-width: 100%;
+    background: var(--bg-canvas);
+  }
+
+  .studio-sessions-body .switch-search-wrap {
+    padding: 0 0 0.625rem;
+  }
+
+  .studio-sessions-body .switch-search-wrap .ml-search {
+    border-radius: var(--r-m);
+    background: var(--surface);
+    border-color: var(--border);
+    min-height: 2.625rem;
+  }
+
+  .studio-sessions-body .switch-list {
+    flex: 1;
+    max-height: none;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .studio-sessions-body .switch-row {
+    min-height: 3rem;
+  }
+
+  .studio-sessions-body .ml-foot {
+    border-top: 0;
+    padding: var(--sp-2) 0 0;
+    margin: 0;
+  }
+
+  .studio-sessions-body .ml-foot .ml-foot-main {
+    width: auto;
+    border-radius: var(--r-full);
+    padding: 0.5rem 1rem;
+    line-height: 1.2;
+  }
+
+  .browser-float-dock.studio-float-dock {
+    position: absolute;
+    left: var(--m-pad-x, 1rem);
+    right: var(--m-pad-x, 1rem);
+    bottom: 0.75rem;
+    z-index: 5;
+  }
+
+  .studio-seg-soon {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .studio-hub-fab {
+    width: var(--m-dock-h, 3.25rem);
+    height: var(--m-dock-h, 3.25rem);
+    min-width: var(--m-dock-h, 3.25rem);
+    min-height: var(--m-dock-h, 3.25rem);
+    padding: 0;
+    border-radius: var(--r-full);
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: var(--shadow-float);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .switch-manage-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .switch-manage-btn {
+    height: 2rem;
+    padding: 0 0.875rem;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: var(--fs-s);
+    font-weight: 500;
+  }
+
+  .switch-manage-btn.is-danger {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+
+  .switch-manage-btn.is-done {
+    background: var(--active-bg);
+    color: var(--active-text);
+  }
+
+  .switch-manage-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  /* 10. Studio mobile chat-empty centering & composer chips overflow guard. */
+  .workspace.ws-chat {
+    padding-right: 0;
+  }
+
+  .app:has(.home .panel-gallery) .topbar,
+  .app:has(.studio-sessions-hub) .topbar {
+    display: none;
+  }
+
+  .app:has(.home .panel-gallery) .gallery .browser-head,
+  .app:has(.studio-sessions-hub) .studio-sessions-hub .browser-head {
+    padding-left: 3.5rem;
+    padding-right: var(--m-pad-x, 1rem);
+    min-height: var(--m-topbar-h, 3.5rem);
+    box-sizing: border-box;
+    border-bottom: 0;
+  }
+
+  .studio-sessions-hub .sessions {
+    flex: 1;
+    min-height: 0;
+    scrollbar-width: none;
+  }
+
+  .studio-sessions-hub .sessions-scroll {
+    padding-bottom: 5.5rem;
+    scrollbar-width: none;
+  }
+
+  .studio-sessions-hub .sessions::-webkit-scrollbar,
+  .studio-sessions-hub .sessions-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace.ws-chat:has(.chat-empty) {
+    padding: 1.5rem var(--m-pad-x);
+    align-items: stretch;
+  }
+
+  .chat-empty {
+    padding-bottom: 10rem;
+  }
+
+  :root .app .workspace.ws-chat .composer-dock,
+  :root .app .workspace.ws-chat:has(.chat-empty) .composer-dock,
+  :root .app .workspace.ws-chat.has-studio-board .composer-dock,
+  :root .app .workspace.ws-chat.has-studio-board:has(.chat-empty) .composer-dock {
+    position: absolute;
+    left: var(--m-pad-x, 1rem);
+    right: var(--m-pad-x, 1rem);
+    bottom: 0.75rem;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    transform: none;
+  }
+
+  :root .app .workspace.ws-chat .composer-dock .composer {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  .chat-welcome,
+  .chat-empty .suggestions {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  .chat-welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    padding-inline: var(--m-pad-x, 1rem);
+  }
+
+  .chat-welcome h1 {
+    font-size: clamp(1.375rem, 6vw, 1.75rem);
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .composer-controls,
+  .composer-bar .segmented {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.25rem;
+  }
+
+  .composer-controls::-webkit-scrollbar,
+  .composer-bar .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .composer-controls > *,
+  .composer-bar .segmented > button,
+  .composer-bar .mode-btn,
+  .composer-end {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .composer-strip-rail:has(+ .composer-strip-nudge) {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
+  }
+}

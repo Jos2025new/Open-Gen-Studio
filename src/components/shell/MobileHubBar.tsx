@@ -1,0 +1,70 @@
+import { Images, Sparkles } from '../ui/icons';
+import { setUi, useStore } from '../../store/store';
+import { CREATE, SPACES, openCreate, openLibrary, openStudioHub } from './navModel';
+import { setStudioHub, useStudioHub } from '../../lib/studioHub';
+
+/**
+ * Minimalist 3-pillar bottom navigation bar shown on mobile viewports (<= 767px):
+ * Studio | Create | Library (with live running generations badge).
+ */
+export function MobileHubBar() {
+  const studioHubOpen = useStudioHub();
+  const workspace = useStore((s) => s.ui.workspace);
+  const home = useStore((s) => !!s.ui.home);
+  const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
+  const space = useStore((s) => s.ui.space);
+  const omni = useStore((s) => !!s.ui.omni);
+  const panel = useStore((s) => s.ui.panel);
+  const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
+
+  const isLibrary = (home && homeTab === 'gallery') || panel === 'gallery';
+  const isCreate = !home && (space === 'create' || space === 'tools');
+  const isStudio = !home && !space && !omni && !isLibrary && (studioHubOpen || workspace === 'chat');
+
+  const StudioIcon = SPACES[0].icon;
+
+  const handleCreate = () => {
+    setStudioHub(false);
+    if (space === 'create' || space === 'tools') {
+      setUi({ home: false, omni: false, panel: null });
+    } else {
+      openCreate(CREATE[0]);
+    }
+  };
+
+  return (
+    <nav className="mobile-hub-bar" aria-label="Primary navigation" data-mobile-hub-bar>
+      <button
+        type="button"
+        className={`mobile-hub-btn ${isStudio ? 'is-active' : ''}`}
+        data-mobile-hub-tab="studio"
+        aria-current={isStudio ? 'page' : undefined}
+        onClick={openStudioHub}
+      >
+        <span className="mobile-hub-icon"><StudioIcon size={18} strokeWidth={1.7} /></span>
+        <span className="mobile-hub-label">Studio</span>
+      </button>
+      <button
+        type="button"
+        className={`mobile-hub-btn ${isCreate ? 'is-active' : ''}`}
+        data-mobile-hub-tab="create"
+        aria-current={isCreate ? 'page' : undefined}
+        onClick={handleCreate}
+      >
+        <span className="mobile-hub-icon"><Sparkles size={18} strokeWidth={1.7} /></span>
+        <span className="mobile-hub-label">Create</span>
+      </button>
+      <button
+        type="button"
+        className={`mobile-hub-btn ${isLibrary ? 'is-active' : ''}`}
+        data-mobile-hub-tab="library"
+        aria-current={isLibrary ? 'page' : undefined}
+        onClick={openLibrary}
+      >
+        <span className="mobile-hub-icon"><Images size={18} strokeWidth={1.7} /></span>
+        <span className="mobile-hub-label">Library</span>
+        {running > 0 ? <span className="mobile-hub-badge num" aria-label={`${running} running`}>{running}</span> : null}
+      </button>
+    </nav>
+  );
+}
