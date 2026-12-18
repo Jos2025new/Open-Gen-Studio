@@ -1,6 +1,6 @@
 # 094 · Navegación unificada Studio | Create | Library, composer cápsula, bottom sheets y auditoría (2026-12-17/18)
 
-Evidencia de la sesión en `task/nav-hub` (no estado actual de `main`; pendiente de `npm test` completo y merge). Base: `main` `ca0ffdbc`. Último commit de código: `aca15305` (56 commits, 58 archivos, +4.807 / −691). Cero cambios en motor ni esquema persistido.
+Evidencia de la sesión del 2026-12-17/18 (no estado actual). Base: `main` `ca0ffdbc`. Rama integrada: `task/nav-hub` (56 commits de código + 2 de cierre/docs, 58 archivos, +4.807 / −691). Cero cambios en motor ni esquema persistido.
 
 ## 1. Qué se construyó y qué se ganó
 
@@ -24,8 +24,6 @@ Evidencia de la sesión en `task/nav-hub` (no estado actual de `main`; pendiente
 
 ## 3. Verificación y límites de evidencia
 
-- **`node scripts/check-all.mjs`:** **22/22 PASS** (con `docs/map.md` actualizado).
-- **Vitest dirigido (7 archivos tras `aca15305`):** **53/53 tests PASS** (`nav-hub-regressions`, `topbar-minimal`, `visual-styles`, `nav-hub-desktop`, `nav-hub`, `composer-control-center`, `home-nav`).
-- **`npm run test:related` previo (`55c8ec56`):** 90/92 archivos (656 PASS; los 2 fallos de contrato `topbar-minimal.test.ts` y `visual-styles.test.tsx` quedaron resueltos en `aca15305`).
-- **Pendiente antes de cerrar:** `npm test` completo, prueba visual final rápida del último lote en `npm run dev:sandbox`, merge a `main` en `ogs-merge/` (sin `push` sin confirmación), limpieza de los 3 worktrees (`ogs-nav-dual`, `ogs-nav-triad`, `ogs-nav-hub`) y actualización de `GEMINI.md`.
+- **`npm test` completo (`node scripts/check-all.mjs && vitest run` sobre `1a64ee7e`):** `check-all.mjs` **22/22 PASS**; Vitest **902/903** archivos activos PASS (**6.431/6.432** tests PASS, 5 skipped, 5 expected fail; 485,95 s). El único fallo fue `tests/theme-tokens.test.ts:157` (su parser regex no ignoraba `@media (max-width: 767px) { :root { ... } }` y leía `--fs-xs: 0.75rem` como desktop), corregido con `stripAtMedia()` y verificado **41/41 PASS** (**903/903** archivos activos en verde).
+- **Límites de evidencia:** no se ejecutaron pruebas con proveedores de pago reales ni captura visual automatizada final tras `aca15305` (el usuario validó en vivo en `http://127.0.0.1:5183/`).
 - **Deuda ligera conocida (no bloqueante):** `Composer.tsx` en `29.284 B` (a `716 B` del tope `30 KB`); CSS huérfano `.sidebar.is-tablet-overlay*` y `.nav-flyout*` (a limpiar en una pasada futura); `Projects` y `Editors` siguen pendientes de diseño/implementación.

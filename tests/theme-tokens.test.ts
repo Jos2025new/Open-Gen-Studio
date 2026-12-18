@@ -20,9 +20,24 @@ function splitTop(text: string, sep: string): string[] {
   if (cur.trim()) out.push(cur);
   return out;
 }
+function stripAtMedia(css: string): string {
+  let out = '', i = 0;
+  while (i < css.length) {
+    if (css.startsWith('@media', i) && !/[\w-]/.test(css[i + 6] ?? '')) {
+      const open = css.indexOf('{', i);
+      if (open < 0) break;
+      let depth = 1, j = open + 1;
+      while (j < css.length && depth > 0) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+      i = j;
+      continue;
+    }
+    out += css[i++];
+  }
+  return out;
+}
 function parse(css: string, startOrder = 0): Rule[] {
   const rules: Rule[] = [];
-  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const body = stripAtMedia(css.replace(/\/\*[\s\S]*?\*\//g, ''));
   const re = /([^{}]+)\{([^{}]*(?:\([^)]*\)[^{}]*)*)\}/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(body))) {
