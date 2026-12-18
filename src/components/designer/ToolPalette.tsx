@@ -9,7 +9,6 @@ import { setComposer, toast, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ComposerOptions } from '../composer/ComposerOptions';
-import { useViewportTier } from '../../lib/breakpoints';
 import { CornerButtons } from '../node/NodeSide';
 import { DesignerCorner } from './DesignerSideFrame';
 
@@ -99,19 +98,9 @@ export function ToolPalette(settings: ComponentProps<typeof ToolSettings>) {
   const toolbarPlace = useDesignerToolbarPlace();
   const dockMode = useStore((s) => s.ui.designerDock) ?? 'tools';
   const docked = toolbarPlace === 'bottom' && dockMode === 'tools';
-  const narrow = useViewportTier() === 'mobile';
   const slot = useDockSlot();
   if (docked) return slot.bar && slot.options ? createPortal(<>
-    {narrow ? (
-      <DesignerCorner sessionId={settings.sessionId} />
-    ) : (
-      <div className="designer-dock-start">
-        <DesignsButton sessionId={settings.sessionId} active={settings.doc} up />
-        <CornerButtons sessionId={settings.sessionId} space="designer" />
-        <span className="tool-dock-separator" aria-hidden="true" />
-        <DesignerCorner sessionId={settings.sessionId} />
-      </div>
-    )}
+    <DesignerCorner sessionId={settings.sessionId} />
     <div className="designer-palette is-docked">
       <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} designer optionsSlot={slot.options} />
     </div>

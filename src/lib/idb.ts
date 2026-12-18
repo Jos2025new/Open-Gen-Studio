@@ -400,6 +400,9 @@ export const stateDb = {
 export class DiskPendingError extends Error { readonly diskOnly = true; }
 
 export const blobDb = {
+  async hasLocal(key: string): Promise<boolean> {
+    return Boolean(await get<Blob>(key, blobStore));
+  },
   /** Browser copy first; a blob only on disk (cleared browser) is read from there and cached again. */
   async get(key: string): Promise<Blob | undefined> {
     const local = await get<Blob>(key, blobStore);

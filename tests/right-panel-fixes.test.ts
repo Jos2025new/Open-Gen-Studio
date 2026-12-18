@@ -40,7 +40,7 @@ describe('right-panel audit fixes', () => {
         side: 'right',
       })));
       const toolsBtn = () => [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Tools"] button')].find((b) => b.getAttribute('aria-label')?.startsWith('Tools · '))!;
-      const layoutBtn = () => [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Tools"] button')].find((b) => b.getAttribute('aria-label') === 'Layout')!;
+      const layoutBtn = () => [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Tools"] button')].find((b) => b.getAttribute('aria-label') === 'Text')!;
       expect(toolsBtn().classList.contains('is-active')).toBe(true);
       expect(layoutBtn().classList.contains('is-active')).toBe(false);
 

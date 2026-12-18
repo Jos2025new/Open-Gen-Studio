@@ -5,6 +5,7 @@ import {
   Crop,
   Eye,
   Layers as LayersIcon,
+  LayoutPanelTop,
   Maximize,
   MoreHorizontal,
   Palette,
@@ -43,6 +44,7 @@ function CompassIcon({ size = 15 }: { size?: number }) {
 
 const MODULE_ICONS: Record<Exclude<PanelModuleId, 'fx' | 'navigator'>, LucideIcon> = {
   layers: LayersIcon,
+  frames: LayoutPanelTop,
   adjust: SlidersHorizontal,
   uploads: Upload,
   props: Settings2,

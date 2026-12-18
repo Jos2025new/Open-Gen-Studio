@@ -205,6 +205,12 @@ export function DesignerWorkspace() {
           <ZoomPill docId={doc.id} variant="topbar" />
         </div>
       )}
+      {doc && !narrow && (
+        <div className="designer-desktop-corner-bar" role="toolbar" aria-label="Designs, Create, and Conversation">
+          <DesignsButton sessionId={sessionId} active={doc} size="md" placement="bottom-start" />
+          <CornerButtons sessionId={sessionId} space="designer" size="md" />
+        </div>
+      )}
       <Stage key={doc.id} sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
       <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(sessionId, doc.id)} />
       {zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}

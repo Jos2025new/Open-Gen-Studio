@@ -75,14 +75,17 @@ describe('Library from the space', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
-    openLibrary();
-    act(() => root.render(createElement(HomeView)));
-    expect(host.querySelector('.home-tab.is-active')?.textContent).toBe('Library');
-    act(() => (host.querySelectorAll('.home-tab')[2] as HTMLButtonElement).click());
-    expect(ui().homeTab).toBe('sessions');
-    act(() => root.unmount());
-    host.remove();
-    setUi({ home: false });
+    try {
+      openLibrary();
+      act(() => root.render(createElement(HomeView)));
+      expect(host.querySelector('.panel-gallery')).toBeTruthy();
+      act(() => setUi({ homeTab: 'sessions' }));
+      expect(host.querySelector('.panel-sessions')).toBeTruthy();
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      setUi({ home: false });
+    }
   });
 });
 

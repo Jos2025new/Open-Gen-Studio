@@ -22,7 +22,8 @@ export async function withCleanup<T>(fn: (written: string[]) => Promise<T>): Pro
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((v, i) => v === b[i]);
 
 export async function writeVerified(key: string, blob: Blob, expected: Uint8Array, written: string[]): Promise<void> {
-  if (await blobDb.get(key)) throw new Error(`Refusing to overwrite existing blob "${key}".`);
+  const exists = typeof blobDb.hasLocal === 'function' ? await blobDb.hasLocal(key) : Boolean(await blobDb.get(key));
+  if (exists) throw new Error(`Refusing to overwrite existing blob "${key}".`);
   written.push(key);
   await blobDb.set(key, blob);
   const check = await blobDb.get(key);

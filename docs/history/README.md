@@ -95,6 +95,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [092: Designer — higiene de IDs (`D71–D80`), PDF/X-4 multipágina (`D76`) y B4 `ExportPanel` (2026-12-16)](092-2026-12-W50-b4-export-pdfx4-multipage.md).
 - [093: auditoría nodal (`065`→`091`), rescate de `visual-styles`, merge `b4-export` y limpieza de disco (2026-12-16)](093-2026-12-W51-auditoria-nodal-visual-styles-limpieza.md).
 - [094: navegación unificada Studio | Create | Library, composer cápsula, bottom sheets y auditoría (2026-12-17/18)](094-2026-12-W51-nav-hub-movil-desktop-y-auditoria.md).
+- [095: auditoría UI pantalla a pantalla, arquitectura 3 zonas y panel Frames & Layouts (2026-12-18)](095-ui-audit-frames-layouts.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

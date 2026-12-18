@@ -1,6 +1,7 @@
 export type PanelModuleId =
   | 'navigator'
   | 'layers'
+  | 'frames'
   | 'adjust'
   | 'fx'
   | 'ai'
@@ -50,6 +51,7 @@ export interface PanelModuleMeta {
 export const PANEL_MODULES: readonly PanelModuleMeta[] = [
   { id: 'navigator', label: 'Navigator', shortLabel: 'Nav', tip: 'Navigator · preview, zoom, flip & rotate view', group: 1, essential: true, defaultHeight: 228, defaultFloating: { w: 260, h: 276 } },
   { id: 'layers', label: 'Layers', shortLabel: 'Layers', tip: 'Layers · stack, blend, opacity & groups', group: 1, essential: true, defaultHeight: 240, defaultFloating: { w: 280, h: 340 } },
+  { id: 'frames', label: 'Frames', shortLabel: 'Frames', tip: 'Frames · sizes, grids, guides & templates', group: 2, essential: true, defaultHeight: 340, defaultFloating: { w: 300, h: 420 } },
   { id: 'adjust', label: 'Adjust', shortLabel: 'Adjust', tip: 'Adjust · exposure, white balance, tone & view transform', group: 2, essential: true, defaultHeight: 280, defaultFloating: { w: 296, h: 380 } },
   { id: 'fx', label: 'Fx', shortLabel: 'Fx', tip: 'Effects & filters · non-destructive FX layers', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 290, h: 340 } },
   { id: 'ai', label: 'AI Tools', shortLabel: 'AI', tip: 'AI Tools · relight, upscale, remove background…', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 300, h: 360 } },

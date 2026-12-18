@@ -130,7 +130,7 @@ describe('the Designer view of the Studio board', () => {
     expect(tool()).toBe('rect');
     expect(dock().querySelector('[aria-label="Shapes variants"] button[aria-label="Polygon / Star"]')).not.toBeNull();
     expect(dock().querySelector('[aria-label="Shapes variants"] button[aria-label="Arrow"]'), 'Arrow is an option of Line').toBeNull();
-    for (const no of ['Brush', 'Ruler', 'Layout']) expect(dock().querySelector(`[aria-label="Tools"] button[aria-label="${no}"]`), no).toBeNull();
+    for (const no of ['Brush', 'Ruler', 'Frames']) expect(dock().querySelector(`[aria-label="Tools"] button[aria-label="${no}"]`), no).toBeNull();
     act(() => q('[aria-label="Select and move"]')!.click());
     expect(tool()).toBe('move');
     act(() => q('[aria-label^="Pan"]')!.click());
