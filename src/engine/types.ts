@@ -1,5 +1,6 @@
 import type { DesignDoc } from './design/docType';
 export type { DesignDoc, DocGrid, FadeMask, GlobalColor, LayoutGrid, Page } from './design/docType';
+export type { ElementCollection, ElementItem } from './design/elementPacks';
 import type { FadeMask } from './design/docType';
 
 /* Shared store, engine, agent and UI types. */

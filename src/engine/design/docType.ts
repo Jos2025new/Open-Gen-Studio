@@ -1,6 +1,7 @@
 import type { DocColorSettings } from '../color/types';
 import type { KitBoard, TokenRef } from '../libraryTypes';
 import type { Layer, LayerGroup } from '../types';
+import type { ElementCollection } from './elementPacks';
 import type { RememberedExport } from './exportSettings';
 
 /** A page on the infinite canvas (Inkscape page, Illustrator artboard): a named rectangle with an optional fill. */
@@ -69,6 +70,8 @@ export interface DesignDoc {
   /** Optional per-document grid settings and column/row layout grids. */
   grid?: DocGrid;
   layoutGrids?: LayoutGrid[];
+  /** Custom and imported vector element collections saved inside the document. */
+  elementPacks?: ElementCollection[];
   activeLayerId: string | null;
   /** Working-copy link to a Library entry (`view: 'studio'` hides it from the full Designer). */
   library?: { subjectId: string; versionId: string; docRev?: string; view?: 'studio' };

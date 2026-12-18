@@ -12,6 +12,7 @@ import { Popover, usePopover } from '../ui/Popover';
 import { QUICK, QuickControls } from './QuickSettings';
 import { ToolSettings } from './ToolSettings';
 import { CanvasSize } from './CanvasSize';
+import { ElementsCard } from './ElementsCard';
 import { pickTool } from './pickTool';
 import { GuidesCard } from './GuidesCard';
 import { EditCard, useEditCount } from './EditCard';
@@ -117,7 +118,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const [variantsAsked, setVariantsAsked] = useState(false);
   useEffect(() => { setVariantsAsked(false); }, [picked, currentTool, doc.id]);
   useEffect(() => { if (depth === 'open') setVariantsAsked(false); }, [depth]);
-  const stripShown = currentTool === 'move' && picked && !(depth === 'open' && selectedVariant?.id === 'edit') && !(variantsAsked && depth !== 'closed');
+  const stripShown = currentTool === 'move' && picked && !(depth === 'open' && (selectedVariant?.id === 'edit' || selectedVariant?.action === 'elements')) && !(variantsAsked && depth !== 'closed');
   const disabledReason = (variant: ToolboxVariant) => variant.tool ? toolBlockReason(variant.tool, activeLayerValue) : undefined;
   // The Designer's toolbox (either place; Studio's is not) shares one popup at a time with Designs and Create/Conversation.
   const designer = vertical || inDesigner;
@@ -181,7 +182,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const hideButton = <button type="button" className={`tool-dock-hide-prompt${promptHidden ? ' is-pill' : ''}`} aria-label="Hide prompt box" aria-pressed={promptHidden} data-tip={promptHidden ? 'Show the prompt box' : 'Hide the prompt box'} onClick={() => setUi({ promptHidden: !promptHidden })}><EyeOff size={16} /></button>;
   const gear = showGear && <button type="button" className={`icon-btn icon-btn-md tone-default ${depth === 'open' ? 'is-active' : ''}`} aria-label="Settings" aria-pressed={depth === 'open'} data-tip="Advanced settings" onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button>;
   const cardOpen = depth === 'open' && !!selectedVariant && !selectedVariant.soon && !noCard;
-  const variantsRow = bottom && selectedFamily && !stripShown && subtools && !inGrid && selectedFamily.id !== 'layout' && <div className="tool-dock-variants is-fixed" role="toolbar" aria-label={`${selectedFamily.label} variants`} onKeyDown={moveToolbarFocus}>
+  const variantsRow = bottom && selectedFamily && !stripShown && subtools && !inGrid && selectedFamily.id !== 'layout' && selectedFamily.id !== 'elements' && <div className="tool-dock-variants is-fixed" role="toolbar" aria-label={`${selectedFamily.label} variants`} onKeyDown={moveToolbarFocus}>
     {selectedFamily.variants.map((variant) => {
       const active = !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && selectedVariant?.id === variant.id;
       return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => { if (!active) chooseVariant(variant); else if (!noCard) dispatch({ type: 'settings', familyId: selectedFamily.id }); }, !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
@@ -230,7 +231,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       {/* Designer: the advanced settings show alone while open, never stacked over the variants and quick rows. */}
       {!(designer && cardOpen) && variantsRow}
       {!(designer && cardOpen) && quickRow}
-      {!bottom && depth !== 'closed' && selectedFamily && !stripShown && !(designer && selectedFamily.id === 'layout') && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
+      {!bottom && depth !== 'closed' && selectedFamily && !stripShown && !(designer && (selectedFamily.id === 'layout' || selectedFamily.id === 'elements')) && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
         {selectedFamily.variants.map((variant) => {
           const active = !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && selectedVariant?.id === variant.id;
           return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => active ? dispatch({ type: 'settings', familyId: selectedFamily.id }) : chooseVariant(variant), !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
@@ -245,18 +246,19 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       {/* Edit with a selection and its card not open: the contextual strip alone, where the card would open. */}
       {stripShown && <section className="tool-dock-card tool-dock-strip" aria-label="Selection controls"><ContextStrip sessionId={sessionId} doc={doc} variant="strip" /></section>}
       {depth === 'open' && selectedVariant && !selectedVariant.soon && !noCard && <section className="tool-dock-card" aria-label={`${selectedVariant.label} settings`}>
-        <button type="button" className="tool-dock-grip" role="separator" aria-orientation="horizontal" aria-label="Resize tool settings" tabIndex={0} onKeyDown={onGripKey} onPointerDown={(event) => {
+        {selectedVariant.action !== 'elements' && <button type="button" className="tool-dock-grip" role="separator" aria-orientation="horizontal" aria-label="Resize tool settings" tabIndex={0} onKeyDown={onGripKey} onPointerDown={(event) => {
           const startY = event.clientY; const startHeight = height; const el = event.currentTarget;
           el.setPointerCapture(event.pointerId);
           const move = (next: PointerEvent) => setHeightFrom(startHeight + (vertical ? next.clientY - startY : startY - next.clientY));
           const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', up, { once: true });
-        }}><GripHorizontal size={14} /></button>
+        }}><GripHorizontal size={14} /></button>}
         <div className="tool-dock-settings-grid">
           {selectedVariant.id === 'edit' && <div className="tool-dock-settings tool-dock-edit"><EditCard sessionId={sessionId} doc={doc} /></div>}
           {!selectedVariant.action && selectedVariant.id !== 'edit' && <div className="tool-dock-settings"><ToolSettings sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} card /></div>}
           {selectedVariant.action === 'size' && <div className="tool-dock-actions"><CanvasSize sessionId={sessionId} doc={doc} inline /></div>}
           {selectedVariant.action === 'guides' && <div className="tool-dock-actions"><GuidesCard sessionId={sessionId} doc={doc} /></div>}
+          {selectedVariant.action === 'elements' && <div className="tool-dock-actions"><ElementsCard sessionId={sessionId} doc={doc} /></div>}
         </div>
       </section>}
     </div>)}
@@ -288,6 +290,11 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
             if (designer && family.id === 'layout') {
               if (familyId === 'layout' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
               else dispatch({ type: 'variant', familyId: 'layout', variantId: 'sizes', open: true });
+              return;
+            }
+            if (family.id === 'elements') {
+              if (familyId === 'elements' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
+              else dispatch({ type: 'variant', familyId: 'elements', variantId: 'elements', open: true });
               return;
             }
             if (stripShown && family.id === currentFamily?.id) { setVariantsAsked(true); if (depth === 'closed') dispatch({ type: 'family', familyId: family.id }); return; }

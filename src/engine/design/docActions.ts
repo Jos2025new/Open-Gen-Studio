@@ -53,8 +53,12 @@ function releaseUnused(wereLive: string[] = []): void {
   releaseBuffers(Object.values(get().sessions).flatMap((s) => [...s.docs, ...(s.trashedDocs ?? [])].flatMap((d) => rasterBufferIds(d.layers))), wereLive);
 }
 
-export function addDoc(sessionId: string, doc: DesignDoc): void {
-  patchSession(sessionId, (s) => ({ ...s, docs: [...s.docs, normalizeObjectTrees(pinPaintMode(doc))], activeDocId: doc.id }));
+export function addDoc(sessionId: string, doc: DesignDoc, opts: { select?: boolean } = {}): void {
+  patchSession(sessionId, (s) => ({
+    ...s,
+    docs: [...s.docs, normalizeObjectTrees(pinPaintMode(doc))],
+    ...(opts.select === false ? {} : { activeDocId: doc.id }),
+  }));
 }
 
 export function selectDoc(sessionId: string, docId: string): void {

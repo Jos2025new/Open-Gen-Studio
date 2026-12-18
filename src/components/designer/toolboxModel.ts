@@ -11,7 +11,7 @@ export type ToolboxVariant = {
   selectShape?: SelectShape;
   rulerKind?: 'line' | 'ellipse' | 'perspective';
   preset?: 'pencil' | 'airbrush';
-  action?: 'size' | 'guides';
+  action?: 'size' | 'guides' | 'elements';
   soon?: string;
   /** Other tools this variant covers: the type or end option inside its settings (Ellipse: sector, arc, chord). */
   also?: DesignTool[];
@@ -38,6 +38,7 @@ export const TOOLBOX: ToolboxFamily[] = [
   family('eraser', 'Eraser', 'eraser', [v('eraser', 'Eraser', 'eraser', 'eraser')]),
   family('settings', 'Settings', 'settings-2', [soon('settings', 'Toolbox settings', 'settings-2', 'Toolbox preferences are planned.')]),
   family('text', 'Text', 'type', [v('text', 'Text', 'type', 'text')]),
+  family('elements', 'Elements', 'shapes', [v('elements', 'Elements', 'shapes', undefined, { action: 'elements' })]),
   family('layout', 'Frames', 'layout-panel-top', [v('sizes', 'Sizes', 'crop', undefined, { action: 'size' }), v('guides', 'Guides', 'ruler-dimension-line', undefined, { action: 'guides' })]),
 ];
 

@@ -176,10 +176,29 @@
     min-width: 0;
   }
   .ws-designer .tool-dock-stack.is-fixed {
-    width: fit-content;
-    max-width: calc(100vw - 1rem);
-    margin-inline: auto;
+    left: 0;
+    right: auto;
+    transform: none;
+    width: calc(100vw - 1.75rem);
+    max-width: calc(100vw - 1.75rem);
+    min-width: 0;
+    margin-inline: 0;
     margin-bottom: 0.5rem;
+  }
+  .ws-designer .tool-dock-stack.is-fixed .tool-dock-card {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .ws-designer .tool-dock-stack.is-fixed .tool-dock-strip {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ws-designer .tool-dock-stack.is-fixed .tool-dock-strip::-webkit-scrollbar {
+    display: none;
   }
   .ws-designer .tool-dock-variants.is-quick {
     width: fit-content;
