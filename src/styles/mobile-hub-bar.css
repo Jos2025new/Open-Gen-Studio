@@ -829,15 +829,22 @@
     padding-right: 0;
   }
 
-  .app:has(.home .panel-gallery) .topbar {
+  .app:has(.home .panel-gallery) .topbar,
+  .app:has(.studio-sessions-hub) .topbar {
     display: none;
   }
 
-  .app:has(.home .panel-gallery) .gallery .browser-head {
+  .app:has(.home .panel-gallery) .gallery .browser-head,
+  .app:has(.studio-sessions-hub) .studio-sessions-hub .browser-head {
     padding-left: 3.25rem;
     padding-right: var(--m-pad-x, 1rem);
     min-height: var(--m-topbar-h, 3.5rem);
     box-sizing: border-box;
+  }
+
+  .studio-sessions-hub .sessions {
+    flex: 1;
+    min-height: 0;
   }
 
   .workspace.ws-chat:has(.chat-empty) {

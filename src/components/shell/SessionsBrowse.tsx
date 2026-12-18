@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Archive, Clock, EyeOff, Folder, Search, Star } from '../ui/icons';
+import { useMemo, type ReactNode } from 'react';
+import { Archive, CheckSquare, Clock, EyeOff, Folder, Images, LayoutGrid, Search, Star } from '../ui/icons';
 import { isListed } from '../../lib/assetFilter';
 import { setUi, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
@@ -77,16 +77,23 @@ export function SessionsBrowse({
             ref={managePop.ref}
             type="button"
             className="switch-manage-btn"
+            aria-haspopup="menu"
             aria-expanded={managePop.open}
             onClick={managePop.toggle}
           >
             Manage
           </button>
-          <Popover open={managePop.open} anchor={managePop.ref} onClose={managePop.close} width={200} align="end" label="Manage recent files">
-            <div className="new-session-menu">
-              <button type="button" onClick={() => { managePop.close(); openLibrary(); }}>Open Library</button>
-              <button type="button" onClick={() => { managePop.close(); onSelectSessions(); }}>Select sessions</button>
-              <button type="button" onClick={() => { managePop.close(); onOpenArchived(); }}>View archived</button>
+          <Popover open={managePop.open} anchor={managePop.ref} onClose={managePop.close} width={200} align="end" placement="bottom-start" label="Manage recent files">
+            <div className="pc-menu" role="menu">
+              <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { managePop.close(); openLibrary(); }}>
+                <Images size={15} /><span>Open Library</span>
+              </button>
+              <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { managePop.close(); onSelectSessions(); }}>
+                <CheckSquare size={15} /><span>Select sessions</span>
+              </button>
+              <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { managePop.close(); onOpenArchived(); }}>
+                <Archive size={15} /><span>View archived</span>
+              </button>
             </div>
           </Popover>
         </div>
@@ -112,35 +119,40 @@ export function SessionsBrowse({
   );
 }
 
-/** Floating bottom pill dock for mobile Sessions (Recents | Browse + Search). */
+/** Floating bottom pill dock for mobile Sessions (Recents | Browse + Search or custom rightSlot). */
 export function SessionsFloatDock({
   tab,
   searchOpen,
   onRecents,
   onBrowse,
   onSearch,
+  rightSlot,
 }: {
   tab: 'recents' | 'browse';
   searchOpen: boolean;
   onRecents: () => void;
   onBrowse: () => void;
   onSearch: () => void;
+  rightSlot?: ReactNode;
 }) {
   return (
     <div className="browser-float-dock sessions-float-dock" role="navigation" aria-label="Sessions sections">
-      <div className="browser-seg">
-        <button type="button" className={tab === 'recents' ? 'is-on' : ''} aria-pressed={tab === 'recents'} onClick={onRecents}><Clock size={16} />Recents</button>
-        <button type="button" className={tab === 'browse' ? 'is-on' : ''} aria-pressed={tab === 'browse'} onClick={onBrowse}><Folder size={16} />Browse</button>
+      <div className="browser-seg has-three">
+        <button type="button" className={tab === 'recents' ? 'is-on' : ''} aria-pressed={tab === 'recents'} onClick={onRecents}><Clock size={14} />Recents</button>
+        <button type="button" className="studio-seg-soon" disabled title="Coming soon"><Folder size={14} />Projects</button>
+        <button type="button" className={tab === 'browse' ? 'is-on' : ''} aria-pressed={tab === 'browse'} onClick={onBrowse}><LayoutGrid size={14} />Browse</button>
       </div>
-      <button
-        type="button"
-        className={`browser-icon-pill browser-dock-search${searchOpen ? ' is-on' : ''}`}
-        aria-label="Search sessions"
-        aria-pressed={searchOpen}
-        onClick={onSearch}
-      >
-        <Search size={20} />
-      </button>
+      {rightSlot ?? (
+        <button
+          type="button"
+          className={`browser-icon-pill browser-dock-search${searchOpen ? ' is-on' : ''}`}
+          aria-label="Search sessions"
+          aria-pressed={searchOpen}
+          onClick={onSearch}
+        >
+          <Search size={20} />
+        </button>
+      )}
     </div>
   );
 }

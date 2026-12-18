@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { newSession, setUi, useStore } from './store/store';
-import { Clock, Folder, MessageSquare, Network, PenTool, Plus, Workflow } from './components/ui/icons';
+import { MessageSquare, Network, PenTool, Plus, Workflow } from './components/ui/icons';
 import { Popover, usePopover } from './components/ui/Popover';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { ensureSchema, loadCatalogs, loadLlmCatalog } from './engine/catalog';
@@ -28,7 +28,8 @@ import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
 import { MobileHubBar } from './components/shell/MobileHubBar';
-import { SessionSwitcherBody } from './components/shell/SessionSwitcher';
+import { SessionsPanel } from './components/shell/SessionsPanel';
+import { PanelEmbed } from './components/shell/panelEmbed';
 import { SPACES, newCanvas, newDesign, openLibrary, openOmni, openSpace } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
@@ -135,30 +136,26 @@ export function App() {
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
               <div className="studio-sessions-hub">
-                <SessionSwitcherBody
-                  activeId={activeSessionId}
-                  autoFocusSearch={false}
-                  className="studio-sessions-body"
-                  manageMode
-                  onAfterPick={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }}
-                />
-                <div className="browser-float-dock studio-float-dock" role="navigation" aria-label="Studio sections">
-                  <div className="browser-seg">
-                    <button type="button" className="is-on" aria-pressed="true"><Clock size={16} />Recents</button>
-                    <button type="button" className="studio-seg-soon" disabled title="Coming soon"><Folder size={16} />Projects<span className="studio-hub-soon">Soon</span></button>
-                  </div>
-                  <button
-                    ref={fabNewPop.ref}
-                    type="button"
-                    className="studio-hub-fab"
-                    aria-label="New"
-                    aria-haspopup="menu"
-                    aria-expanded={fabNewPop.open}
-                    onClick={fabNewPop.toggle}
-                  >
-                    <Plus size={22} strokeWidth={2.2} />
-                  </button>
-                </div>
+                <PanelEmbed.Provider value>
+                  <SessionsPanel
+                    titleOverride="Studio"
+                    showHeaderSearch
+                    onOpenSession={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }}
+                    rightDockSlot={
+                      <button
+                        ref={fabNewPop.ref}
+                        type="button"
+                        className="studio-hub-fab"
+                        aria-label="New"
+                        aria-haspopup="menu"
+                        aria-expanded={fabNewPop.open}
+                        onClick={fabNewPop.toggle}
+                      >
+                        <Plus size={22} strokeWidth={2.2} />
+                      </button>
+                    }
+                  />
+                </PanelEmbed.Provider>
                 <Popover open={fabNewPop.open} anchor={fabNewPop.ref} onClose={fabNewPop.close} placement="top-start" align="end" width={200} label="New">
                   <div className="pc-menu" role="menu">
                     <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); newSession(); setPrevHubRoute('studio'); setStudioHubOpen(false); }}>

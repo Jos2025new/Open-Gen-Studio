@@ -262,5 +262,17 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(backBtn).not.toBeNull();
     act(() => { backBtn!.click(); });
     expect(host.querySelector('.browser-title')?.textContent).toBe('Browse');
+
+    // Embedded Studio hub mode: titleOverride="Studio", showHeaderSearch, custom rightDockSlot
+    act(() => root.render(createElement(SessionsPanel, {
+      key: 'studio',
+      titleOverride: 'Studio',
+      showHeaderSearch: true,
+      rightDockSlot: createElement('button', { type: 'button', className: 'studio-hub-fab', 'aria-label': 'New' }, '+'),
+    })));
+    expect(host.querySelector('.browser-title')?.textContent).toBe('Studio');
+    expect(host.querySelector('.browser-head [aria-label="Search"]')).not.toBeNull();
+    expect(host.querySelector('.sessions-float-dock .studio-hub-fab')).not.toBeNull();
+    expect(host.querySelector('.sessions-float-dock [aria-label="Search sessions"]')).toBeNull();
   });
 });

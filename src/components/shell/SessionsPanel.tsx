@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, Eye, EyeOff, Grid2X2, LayoutGrid, Maximize2, Minimize2, Pin, PinOff, Plus, Trash, X } from '../ui/icons';
 import { newSession, setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
@@ -40,7 +40,13 @@ export function DeleteSessionsConfirm({ ids, onCancel, onDone }: { ids: string[]
   );
 }
 
-export function SessionsPanel() {
+export function SessionsPanel(props: {
+  titleOverride?: string;
+  rightDockSlot?: ReactNode;
+  showHeaderSearch?: boolean;
+  onOpenSession?: () => void;
+}) {
+  const { titleOverride, rightDockSlot, showHeaderSearch = false, onOpenSession } = props;
   const sessions = useStore((s) => s.sessions);
   const activeId = useStore((s) => s.activeSessionId);
   const assets = useStore((s) => s.assets);
@@ -150,6 +156,7 @@ export function SessionsPanel() {
   const desktopTabs = (
     <div className="browser-seg browser-desktop-seg" role="tablist" aria-label="Sessions view">
       <button type="button" role="tab" aria-selected={tab === 'recents'} className={tab === 'recents' ? 'is-on' : ''} onClick={openRecentsTab}>Recents</button>
+      <button type="button" role="tab" aria-selected={false} className="studio-seg-soon" disabled title="Coming soon">Projects</button>
       <button type="button" role="tab" aria-selected={tab === 'browse'} className={tab === 'browse' ? 'is-on' : ''} onClick={openBrowseTab}>Browse</button>
     </div>
   );
@@ -158,12 +165,12 @@ export function SessionsPanel() {
   return (
     <div role="region" aria-label="Sessions" className={`sessions layout-${layout}${selecting ? ' is-selecting' : ''}`}>
       <BrowserHeader
-        title={tab === 'browse' ? 'Browse' : fromBrowse ? browseTitle : shelf === 'archived' ? 'Archived' : 'Sessions'}
+        title={tab === 'browse' ? 'Browse' : fromBrowse ? browseTitle : titleOverride ?? (shelf === 'archived' ? 'Archived' : 'Sessions')}
         subtitle={tab === 'browse' ? undefined : `${list.length} session${list.length === 1 ? '' : 's'}`}
         onBack={backToBrowse}
         backLabel="Browse"
         leftExtra={desktopTabs}
-        actions={
+        actions={narrow ? undefined : (
           <>
             <button ref={headerNewPop.ref} type="button" className="browser-icon-pill" aria-label="New session" aria-expanded={headerNewPop.open} onClick={headerNewPop.toggle}>
               <Plus size={16} />
@@ -181,7 +188,7 @@ export function SessionsPanel() {
               </div>
             </Popover>
           </>
-        }
+        )}
         filterActive={anyFilter}
         filterContent={(close) => (
           <>
@@ -234,7 +241,7 @@ export function SessionsPanel() {
         selecting={tab === 'recents' ? selecting : undefined}
         onToggleSelect={tab === 'recents' ? () => { if (selecting) stopSelecting(); else setSelectingMode(true); } : undefined}
         searchOpen={searchOpen}
-        onToggleSearch={narrow ? undefined : () => setSearchOpen((v) => !v)}
+        onToggleSearch={narrow && !showHeaderSearch ? undefined : () => setSearchOpen((v) => !v)}
         expanded={expanded}
         onExpand={embedded ? undefined : () => setUi({ panelExpanded: !expanded })}
         onClose={embedded ? undefined : () => setUi({ panel: null })}
@@ -355,7 +362,7 @@ export function SessionsPanel() {
               style={{ ['--cols' as string]: layout === 'card' ? (narrow ? effectiveCols : cols + 1) : effectiveCols }}
             >
               {g.items.map((s) => (
-                <SessionRow key={s.id} session={s} active={s.id === activeId} stats={stats.get(s.id)} view={layout} basis={basis} selecting={selecting} selected={selected.has(s.id)} onToggle={() => toggle(s.id)} />
+                <SessionRow key={s.id} session={s} active={s.id === activeId} stats={stats.get(s.id)} view={layout} basis={basis} selecting={selecting} selected={selected.has(s.id)} onToggle={() => toggle(s.id)} onOpen={onOpenSession} />
               ))}
             </div>
           </section>
@@ -393,6 +400,7 @@ export function SessionsPanel() {
         onRecents={openRecentsTab}
         onBrowse={openBrowseTab}
         onSearch={() => { if (tab === 'browse') setTab('recents'); setSearchOpen((v) => !v); }}
+        rightSlot={rightDockSlot}
       />
     </div>
   );
