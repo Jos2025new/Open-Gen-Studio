@@ -678,7 +678,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding: 0.25rem 1rem 0;
+    padding: 0;
     background: var(--bg-canvas);
   }
 
@@ -836,15 +836,27 @@
 
   .app:has(.home .panel-gallery) .gallery .browser-head,
   .app:has(.studio-sessions-hub) .studio-sessions-hub .browser-head {
-    padding-left: 3.25rem;
+    padding-left: 3.5rem;
     padding-right: var(--m-pad-x, 1rem);
     min-height: var(--m-topbar-h, 3.5rem);
     box-sizing: border-box;
+    border-bottom: 0;
   }
 
   .studio-sessions-hub .sessions {
     flex: 1;
     min-height: 0;
+    scrollbar-width: none;
+  }
+
+  .studio-sessions-hub .sessions-scroll {
+    padding-bottom: 5.5rem;
+    scrollbar-width: none;
+  }
+
+  .studio-sessions-hub .sessions::-webkit-scrollbar,
+  .studio-sessions-hub .sessions-scroll::-webkit-scrollbar {
+    display: none;
   }
 
   .workspace.ws-chat:has(.chat-empty) {

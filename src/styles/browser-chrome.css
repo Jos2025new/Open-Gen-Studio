@@ -481,9 +481,9 @@
   }
 
   .browser-float-dock .browser-seg.has-three button {
-    padding: 0 0.6875rem;
-    font-size: 0.8125rem;
-    gap: 0.25rem;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 
   .space-mobile-sheet .browser-float-dock,
@@ -494,6 +494,14 @@
     right: auto;
     z-index: 10;
     margin: auto var(--m-pad-x, 1rem) 0.75rem;
+  }
+
+  .studio-sessions-hub .browser-float-dock.sessions-float-dock {
+    position: absolute !important;
+    left: var(--m-pad-x, 1rem);
+    right: var(--m-pad-x, 1rem);
+    bottom: 0.75rem;
+    margin: 0;
   }
 
   .browser-float-dock > * {

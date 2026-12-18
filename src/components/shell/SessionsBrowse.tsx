@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { Archive, CheckSquare, Clock, EyeOff, Folder, Images, LayoutGrid, Search, Star } from '../ui/icons';
+import { Archive, CheckSquare, EyeOff, Folder, Images, Search, Star } from '../ui/icons';
 import { isListed } from '../../lib/assetFilter';
 import { setUi, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
@@ -138,9 +138,9 @@ export function SessionsFloatDock({
   return (
     <div className="browser-float-dock sessions-float-dock" role="navigation" aria-label="Sessions sections">
       <div className="browser-seg has-three">
-        <button type="button" className={tab === 'recents' ? 'is-on' : ''} aria-pressed={tab === 'recents'} onClick={onRecents}><Clock size={14} />Recents</button>
-        <button type="button" className="studio-seg-soon" disabled title="Coming soon"><Folder size={14} />Projects</button>
-        <button type="button" className={tab === 'browse' ? 'is-on' : ''} aria-pressed={tab === 'browse'} onClick={onBrowse}><LayoutGrid size={14} />Browse</button>
+        <button type="button" className={tab === 'recents' ? 'is-on' : ''} aria-pressed={tab === 'recents'} onClick={onRecents}>Recents</button>
+        <button type="button" className="studio-seg-soon" disabled title="Coming soon">Projects</button>
+        <button type="button" className={tab === 'browse' ? 'is-on' : ''} aria-pressed={tab === 'browse'} onClick={onBrowse}>Browse</button>
       </div>
       {rightSlot ?? (
         <button
