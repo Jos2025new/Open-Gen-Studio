@@ -62,7 +62,8 @@
     margin-left: 0;
     margin-right: 0.125rem;
   }
-  .designer-mobile-history-pill .viewport-snap-btn {
+  .designer-mobile-history-pill .viewport-snap-btn,
+  .designer-mobile-history-pill .viewport-stabilizer-btn {
     width: 2.25rem;
     height: 2.25rem;
     border: 0;
@@ -70,11 +71,13 @@
     background: transparent;
     color: color-mix(in srgb, var(--text) 78%, transparent);
   }
-  .designer-mobile-history-pill .viewport-snap-btn.is-snap-on {
+  .designer-mobile-history-pill .viewport-snap-btn.is-snap-on,
+  .designer-mobile-history-pill .viewport-stabilizer-btn.is-snap-on {
     color: var(--accent);
     background: transparent;
   }
-  .designer-mobile-history-pill .viewport-snap-btn.is-open {
+  .designer-mobile-history-pill .viewport-snap-btn.is-open,
+  .designer-mobile-history-pill .viewport-stabilizer-btn.is-open {
     background: var(--surface-2);
     color: var(--text);
   }

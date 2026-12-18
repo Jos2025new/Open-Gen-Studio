@@ -14,6 +14,7 @@ import { createDoc } from '../src/engine/design/doc';
 import { DEFAULT_PANEL_LAYOUT, toggleFloatingTransform } from '../src/components/designer/panelModules';
 import { designerKey } from '../src/components/designer/designerKeys';
 import { ViewportDisplayMobileButton } from '../src/components/designer/ViewportDisplayBar';
+import { STABILIZER_TOOLS, StabilizerControl } from '../src/components/designer/StabilizerControl';
 import { ZoomPill } from '../src/components/designer/ZoomPill';
 import { useStore } from '../src/store/store';
 
@@ -157,5 +158,32 @@ describe('Blender viewport controls (Priorities 2, 3, 4)', () => {
 
     window.removeEventListener('ogs:designer-toggle-n-panel', onToggle);
     expect(fired).toBe(0);
+  });
+
+  it('StabilizerControl renders only on STABILIZER_TOOLS and updates brush.stabilization', () => {
+    expect(STABILIZER_TOOLS.has('brush')).toBe(true);
+    expect(STABILIZER_TOOLS.has('eraser')).toBe(true);
+    expect(STABILIZER_TOOLS.has('move')).toBe(false);
+    expect(STABILIZER_TOOLS.has('rect')).toBe(false);
+
+    useStore.setState((s) => ({ ...s, ui: { ...s.ui, tool: 'move' } }));
+    const elMove = mount(createElement(StabilizerControl));
+    expect(elMove.querySelector('button[aria-label="Stabilizer"]')).toBeNull();
+    act(() => root!.unmount());
+    root = null;
+    host!.remove();
+    host = null;
+
+    useStore.setState((s) => ({ ...s, ui: { ...s.ui, tool: 'brush', brush: { ...s.ui.brush, stabilization: 3 } } }));
+    const elBrush = mount(createElement(StabilizerControl));
+    const btn = elBrush.querySelector('button[aria-label="Stabilizer"]') as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    expect(btn.className).toContain('is-snap-on');
+
+    act(() => btn.click());
+    const resetBtn = document.body.querySelector('.viewport-pop-reset') as HTMLButtonElement;
+    expect(resetBtn).toBeTruthy();
+    act(() => resetBtn.click());
+    expect(useStore.getState().ui.brush.stabilization).toBe(0);
   });
 });

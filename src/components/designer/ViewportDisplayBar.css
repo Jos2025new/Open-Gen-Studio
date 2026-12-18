@@ -9,6 +9,16 @@
   background: color-mix(in srgb, var(--surface, var(--bg)) 76%, transparent);
   backdrop-filter: blur(1rem) saturate(140%);
   flex-shrink: 0;
+  transition: opacity 140ms ease;
+}
+
+.viewport-snap-pill.is-inactive-tool {
+  opacity: 0.35;
+}
+
+.viewport-snap-pill.is-inactive-tool:hover,
+.viewport-snap-pill.is-inactive-tool:focus-within {
+  opacity: 1;
 }
 
 .viewport-snap-btn.is-open {

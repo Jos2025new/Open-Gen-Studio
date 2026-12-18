@@ -30,6 +30,7 @@ import { ExportPanel } from './ExportPanel';
 import { DocumentMenu } from './DocumentMenu';
 import { GuidesMenuButton } from './GuidesCard';
 import { SnapControl } from './SnapControl';
+import { STABILIZER_TOOLS, StabilizerControl } from './StabilizerControl';
 import { ViewportDisplayBar, ViewportDisplayMobileButton } from './ViewportDisplayBar';
 import { Stage } from './Stage';
 import { ToolPalette } from './ToolPalette';
@@ -91,6 +92,7 @@ export function DesignerWorkspace() {
   const exportMenu = usePopover();
   const docBtnRef = useRef<HTMLButtonElement | null>(null);
   const zoomPlace = useZoomControlPlace();
+  const tool = useStore((s) => s.ui.tool);
   const [selectedCurve, setSelectedCurve] = useState<{ layerId: string; strokeId: string; handles: number[] } | null>(null);
   useEffect(() => {
     setSelectedCurve(null);
@@ -176,7 +178,12 @@ export function DesignerWorkspace() {
       {doc && <SelectionChip docId={doc.id} />}
       {doc && !narrow && (
         <>
-          <span className="viewport-snap-pill">
+          {STABILIZER_TOOLS.has(tool) && (
+            <span className="viewport-snap-pill">
+              <StabilizerControl />
+            </span>
+          )}
+          <span className={`viewport-snap-pill${tool !== 'move' ? ' is-inactive-tool' : ''}`}>
             <SnapControl variant="topbar" />
           </span>
           <ViewportDisplayBar guidesSlot={<GuidesMenuButton sessionId={sessionId} doc={doc} />} />
@@ -212,7 +219,8 @@ export function DesignerWorkspace() {
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
           <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
           <div className="designer-mobile-history-right">
-            <SnapControl variant="topbar" />
+            {tool === 'move' && <SnapControl variant="topbar" />}
+            <StabilizerControl />
             <ZoomPill docId={doc.id} variant="topbar" />
             <ViewportDisplayMobileButton />
           </div>
