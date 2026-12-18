@@ -21,10 +21,9 @@ function openCenter() {
 }
 
 describe('the "+" control center', () => {
-  it('renders single-column accordion items, Agent, and the three spaces', () => {
+  it('renders single-column accordion items, Agent, and Spaces', () => {
     openCenter();
-    expect(labels('.control-center-list > button, .control-center-group-head')).toEqual(['Attach images', 'Library', 'Create', 'Agent']);
-    expect(labels('.control-center-spaces button')).toEqual(['Studio', 'Nodes', 'Designer']);
+    expect(labels('.control-center-list > button, .control-center-group-head')).toEqual(['Attach images', 'Library', 'Create', 'Agent', 'Spaces']);
   });
   it('attaching works directly, and clicking Create expands mode options inline', () => {
     const onAdd = openCenter();
@@ -59,7 +58,9 @@ describe('the "+" control center', () => {
   it('a space button changes the workspace', () => {
     act(() => setUi({ workspace: 'chat' }));
     openCenter();
-    act(() => byText('.control-center-spaces button', 'Nodes').click());
+    act(() => { byText('.control-center-group-head', 'Spaces').click(); });
+    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Studio', 'Nodes', 'Designer']);
+    act(() => byText('.control-center-group.is-open button', 'Nodes').click());
     expect(useStore.getState().ui.workspace).toBe('node');
   });
 });

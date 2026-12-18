@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bot, Check, ChevronDown, ChevronRight, FolderOpen, Paperclip, Plus, Sparkles } from '../ui/icons';
+import { Bot, Check, ChevronDown, ChevronRight, FolderOpen, LayoutGrid, MessageSquare, Paperclip, PenTool, Plus, Sparkles, Workflow } from '../ui/icons';
 import { MODES } from './ModeMenu';
 import { AssetMedia } from '../ui/AssetMedia';
 import { openLibrary } from '../shell/navModel';
@@ -8,7 +8,11 @@ import { Popover, usePopover, type Placement } from '../ui/Popover';
 import { setComposer, setUi, useStore } from '../../store/store';
 import type { Workspace } from '../../engine/types';
 
-const SPACES: Array<{ id: Workspace; label: string }> = [{ id: 'chat', label: 'Studio' }, { id: 'node', label: 'Nodes' }, { id: 'designer', label: 'Designer' }];
+const SPACES: Array<{ id: Workspace; label: string; icon: typeof MessageSquare }> = [
+  { id: 'chat', label: 'Studio', icon: MessageSquare },
+  { id: 'node', label: 'Nodes', icon: Workflow },
+  { id: 'designer', label: 'Designer', icon: PenTool },
+];
 
 function Row({ icon, label, right, active, disabled, tip, onClick }: { icon?: ReactNode; label: ReactNode; right?: ReactNode; active?: boolean; disabled?: boolean; tip?: string; onClick: () => void }) {
   return <button type="button" className={`composer-options-file ${active ? 'is-active' : ''}`} disabled={disabled} data-tip={tip} onClick={onClick}>
@@ -16,10 +20,10 @@ function Row({ icon, label, right, active, disabled, tip, onClick }: { icon?: Re
   </button>;
 }
 
-/** The "+": a single-column vertical control center with inline accordion groups and the three spaces below. */
+/** The "+": a single-column vertical control center with inline accordion groups. */
 export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: { label: string; disabled: boolean; onAdd: () => void; onAsset: (id: string) => void; placement?: Placement }) {
   const pop = usePopover();
-  const [expanded, setExpanded] = useState<'library' | 'create' | null>(null);
+  const [expanded, setExpanded] = useState<'library' | 'create' | 'spaces' | null>(null);
   const mode = useStore((s) => s.composer.mode);
   const workspace = useStore((s) => s.ui.workspace);
   const dockPref = useStore((s) => s.ui.designerDock) ?? 'tools';
@@ -121,13 +125,36 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
             right={mode === 'agent' ? <Check size={14} className="menu-right" /> : null}
             onClick={pick(() => { setComposer({ mode: 'agent' }); openDesignerCorner('chat'); })}
           />
-        </div>
 
-        <div className="control-center-spaces" role="group" aria-label="Spaces">
-          {SPACES.map((s) => {
-            const on = s.id === workspace && (s.id !== 'designer' || toolsShown);
-            return <button key={s.id} type="button" className={on ? 'is-on' : ''} aria-pressed={on} onClick={pick(() => setUi({ workspace: s.id, home: false, space: undefined, ...(s.id === 'designer' ? { designerDock: 'tools' as const } : {}) }))}>{s.label}</button>;
-          })}
+          <div className={`control-center-group ${expanded === 'spaces' ? 'is-open' : ''}`}>
+            <button
+              type="button"
+              className="composer-options-file control-center-group-head"
+              aria-expanded={expanded === 'spaces'}
+              onClick={() => setExpanded((v) => (v === 'spaces' ? null : 'spaces'))}
+            >
+              <LayoutGrid size={16} />
+              <span className="truncate">Spaces</span>
+              {expanded === 'spaces' ? <ChevronDown size={14} className="menu-right" /> : <ChevronRight size={14} className="menu-right" />}
+            </button>
+            {expanded === 'spaces' ? (
+              <div className="control-center-group-body">
+                {SPACES.map((s) => {
+                  const on = s.id === workspace && (s.id !== 'designer' || toolsShown);
+                  return (
+                    <Row
+                      key={s.id}
+                      icon={<s.icon size={16} />}
+                      label={s.label}
+                      active={on}
+                      right={on ? <Check size={14} className="menu-right" /> : null}
+                      onClick={pick(() => setUi({ workspace: s.id, home: false, space: undefined, ...(s.id === 'designer' ? { designerDock: 'tools' as const } : {}) }))}
+                    />
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
         </div>
       </Popover>
     </>
