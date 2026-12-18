@@ -130,18 +130,15 @@
   padding-top: 0.5rem;
   border-top: 1px solid var(--border);
   font-size: var(--fs-xs);
-  color: var(--text-2);
+  color: var(--text-3);
 }
 
 .media-capsule-foot strong {
   color: var(--text);
 }
 
-/* Agent 3-pill symmetry (Auto | Options | Models) matching Media mode pills. */
-.composer-media-bar.is-agent-bar .agent-mode,
-.composer-agent-end .models-chip,
-.composer-agent-end .agent-models-btn,
-.composer-agent-end .ml-filter {
+/* Agent 3-pill symmetry (Auto | Options | Models) matching Media mode pills, translucent at rest. */
+.composer-media-bar.is-agent-bar :is(.agent-mode, .agent-options-btn, .models-chip, .agent-models-btn, .ml-filter) {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -149,20 +146,19 @@
   min-height: 2rem;
   padding: 0 0.75rem;
   border-radius: var(--r-full);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text);
+  background: color-mix(in oklab, var(--surface-2) 32%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 42%, transparent);
+  color: var(--text-3);
+  backdrop-filter: blur(0.5rem);
   font-size: var(--fs-xs);
   font-weight: 500;
   white-space: nowrap;
 }
 
-.composer-media-bar.is-agent-bar .agent-mode:hover,
-.composer-agent-end .models-chip:hover,
-.composer-agent-end .agent-models-btn:hover,
-.composer-agent-end .ml-filter:hover {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
+.composer-media-bar.is-agent-bar :is(.agent-mode, .agent-options-btn, .models-chip, .agent-models-btn, .ml-filter):is(:hover, [aria-expanded="true"], [data-popover-open], .is-active, .is-open) {
+  background: color-mix(in oklab, var(--surface-2) 72%, transparent);
+  border-color: color-mix(in oklab, var(--border) 80%, transparent);
+  color: var(--text);
 }
 
 .composer-agent-end {
