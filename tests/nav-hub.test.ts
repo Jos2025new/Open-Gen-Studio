@@ -17,6 +17,8 @@ import { StudioBoard } from '../src/components/studio/StudioBoard';
 import { SessionSwitcherBody } from '../src/components/shell/SessionSwitcher';
 import { GalleryPanel } from '../src/components/gallery/GalleryPanel';
 import { SessionsPanel } from '../src/components/shell/SessionsPanel';
+import { Composer } from '../src/components/composer/Composer';
+import { setComposer } from '../src/store/store';
 import { setStudioBoard } from '../src/lib/studioBoard';
 import { setUi, useStore } from '../src/store/store';
 import type { Generation } from '../src/engine/types';
@@ -277,5 +279,25 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(host.querySelector('.browser-head [aria-label="Search"]')).not.toBeNull();
     expect(host.querySelector('.sessions-float-dock .studio-hub-fab')).not.toBeNull();
     expect(host.querySelector('.sessions-float-dock [aria-label="Search sessions"]')).toBeNull();
+  });
+
+  it('Composer renders Flow-style MediaCapsule + dismissible mode chip above single-line composer in media modes', () => {
+    act(() => setComposer({ mode: 'image' }));
+    act(() => root.render(createElement(Composer)));
+    expect(host.querySelector('.composer-media-bar')).not.toBeNull();
+    expect(host.querySelector('.composer-strip')).toBeNull();
+    expect(host.querySelector('.composer-mode-chip')?.textContent).toContain('Image');
+    expect(host.querySelector('.media-capsule-btn')).not.toBeNull();
+    expect(host.querySelector('.composer-prompt-row.is-compact .send-cost')).toBeNull();
+
+    // Open MediaCapsule popover
+    act(() => { host.querySelector<HTMLButtonElement>('.media-capsule-btn')!.click(); });
+    expect(document.body.querySelector('.media-capsule-pop .media-capsule-foot')?.textContent).toContain('Estimated');
+
+    // Dismiss media mode back to Agent
+    act(() => { host.querySelector<HTMLButtonElement>('.composer-mode-chip button[aria-label="Back to Agent"]')!.click(); });
+    expect(useStore.getState().composer.mode).toBe('agent');
+    expect(host.querySelector('.composer-media-bar')).toBeNull();
+    expect(host.querySelector('.composer-strip')).not.toBeNull();
   });
 });

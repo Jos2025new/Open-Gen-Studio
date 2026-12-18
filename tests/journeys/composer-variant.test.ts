@@ -122,6 +122,8 @@ describe('characterization of the current Composer React variant effect', { time
   it('keeps a text-only manual pick shown, and Generate checks it as its edit variant (always routed)', async () => {
     const { useStore } = await mountComposer('image', true);
     const { checkDirect } = await import('../../src/engine/actions');
+    const capsule = dom!.window.document.querySelector('.media-capsule-btn') as HTMLButtonElement | null;
+    if (capsule) await act(async () => capsule.click());
     const modelChip = dom!.window.document.querySelector('.model-chip') as HTMLButtonElement;
     await act(async () => modelChip.click());
     const browse = [...dom!.window.document.querySelectorAll<HTMLButtonElement>('.ml-foot-main')].find((button) => button.textContent?.includes('Browse all models'));

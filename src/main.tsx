@@ -25,6 +25,7 @@ import './styles/shell.css';
 import './styles/shell-panels.css';
 import './styles/lightbox.css';
 import './styles/composer.css';
+import './styles/media-capsule.css';
 import './styles/chat.css';
 import './styles/chat-cards.css';
 import './styles/node.css';
