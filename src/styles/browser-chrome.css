@@ -445,7 +445,8 @@
   }
 
   .gallery .gallery-scroll,
-  .gallery .lib-collections {
+  .gallery .lib-collections,
+  .sessions .sessions-scroll {
     padding-bottom: 5.5rem;
   }
 
@@ -551,7 +552,10 @@
 
   .sessions .session-list[data-m-cols="2"] .pc-card {
     min-height: 7.5rem;
-    padding: 0.75rem;
+  }
+
+  .sessions .session-list[data-m-cols="2"] .pc-card .pc-info {
+    padding: 2.25rem 0.75rem 0.75rem;
   }
 
   .sessions .session-list[data-m-cols="2"] .pc-stats,
@@ -559,9 +563,7 @@
     display: none;
   }
 
-  .sessions .session-list[data-m-cols="1"] .pc-card,
-  .sessions.layout-tile .pc-card {
-    min-height: auto;
-    padding: 0.875rem 1rem;
+  .sessions .session-list[data-m-cols="1"] .pc-card.pc-fade .pc-info {
+    padding: 3.5rem 1rem 0.875rem;
   }
 }
