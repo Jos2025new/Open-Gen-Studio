@@ -9,6 +9,7 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { SidebarNav } from '../src/components/shell/SidebarNav';
+import { Sidebar } from '../src/components/shell/Sidebar';
 import { MobileHubBar } from '../src/components/shell/MobileHubBar';
 import { setStudioHub, useStudioHub } from '../src/lib/studioHub';
 import { setUi, useStore } from '../src/store/store';
@@ -92,5 +93,21 @@ describe('Direct full-page navigation in SidebarNav (desktop = mobile, zero flyo
     const brandBtn = host.querySelector<HTMLButtonElement>('button.nav-item[aria-label="Brand Library"]')!;
     act(() => brandBtn.click());
     expect(useStore.getState().ui).toMatchObject({ home: true, homeTab: 'gallery', libraryCategory: 'brand-kit', panel: null });
+  });
+
+  it('Sidebar docks in layout (sets sidebar-wide without is-tablet-overlay) in 768px-1099px tablet tier', () => {
+    const origWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, 'innerWidth', { value: 900, configurable: true });
+      act(() => root.render(createElement(Sidebar)));
+      const toggle = host.querySelector<HTMLButtonElement>('button.side-width-toggle')!;
+      act(() => toggle.click());
+      const nav = host.querySelector('nav.sidebar')!;
+      expect(nav.classList.contains('is-wide')).toBe(true);
+      expect(nav.classList.contains('is-tablet-overlay')).toBe(false);
+      expect(document.documentElement.classList.contains('sidebar-wide')).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true });
+    }
   });
 });

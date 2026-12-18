@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FolderClock, Wallet, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Settings, X } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
-import { notifyOverlayOpen, onOtherOverlayOpen, useViewportTier } from '../../lib/breakpoints';
+import { useViewportTier } from '../../lib/breakpoints';
 import { ProviderPool } from './ProviderPool';
 import { SettingsPanel } from './SettingsPanel';
 import { Popover } from '../ui/Popover';
@@ -43,12 +43,8 @@ export function Sidebar() {
   const settingsRef = useRef<HTMLButtonElement>(null);
   const tier = useViewportTier();
   const narrow = tier === 'mobile';
-  const isTablet = tier === 'tablet';
   const sidebarRef = useRef<HTMLElement>(null);
-  const [savedWide, setSavedWide] = usePref('ogs:sidebar-wide', false);
-  const [tabletWide, setTabletWide] = useState(false);
-  const wide = isTablet ? tabletWide : savedWide;
-  const setWide = (v: boolean) => (isTablet ? setTabletWide(v) : setSavedWide(v));
+  const [wide, setWide] = usePref('ogs:sidebar-wide', false);
   const [savedFolded, setSavedFolded] = usePref('ogs:sidebar-folded', false);
   const [mobileFolded, setMobileFolded] = useState(true);
   const folded = narrow ? mobileFolded : savedFolded;
@@ -71,28 +67,16 @@ export function Sidebar() {
   const peeking = folded && peek;
 
   const showWide = narrow ? (!folded || peeking) : (wide && (!folded || peeking));
-  const isOverlayOpen = (narrow && !folded) || (isTablet && tabletWide && !folded);
-
-  // Notify tablet inspector when sidebar opens in overlay so they stay mutually exclusive.
-  useEffect(() => {
-    if (isOverlayOpen) notifyOverlayOpen('sidebar');
-  }, [isOverlayOpen]);
-
-  // Close tablet overlay sidebar if inspector opens.
-  useEffect(() => {
-    if (!isTablet) return;
-    return onOtherOverlayOpen('sidebar', () => setTabletWide(false));
-  }, [isTablet]);
+  const isOverlayOpen = narrow && !folded;
 
   // --sidebar-w drives the layout (side panels are anchored to it), so both modes live on the root.
   useEffect(() => {
-    // In tablet mode, expanded sidebar floats in overlay without shifting --sidebar-w.
-    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : (!isTablet && wide));
+    document.documentElement.classList.toggle('sidebar-wide', narrow ? (!folded || peeking) : wide);
     document.documentElement.classList.toggle('sidebar-folded', folded);
     return () => {
       document.documentElement.classList.remove('sidebar-wide', 'sidebar-folded');
     };
-  }, [wide, folded, narrow, peeking, isTablet]);
+  }, [wide, folded, narrow, peeking]);
 
   useEffect(() => {
     const sidebar = sidebarRef.current;
@@ -118,7 +102,7 @@ export function Sidebar() {
     return () => { observer.disconnect(); window.removeEventListener('resize', alignBudget); };
   }, [workspace, wide, folded, home]);
 
-  const closeOverlay = narrow ? () => setFolded(true) : isTablet ? () => setTabletWide(false) : undefined;
+  const closeOverlay = narrow ? () => setFolded(true) : undefined;
   const togglePanel = (p: 'gallery' | 'sessions' | 'spending') => {
     setUi((u) => ({ panel: u.panel === p ? null : p }));
     closeOverlay?.();
@@ -130,10 +114,10 @@ export function Sidebar() {
       <div
         className="sidebar-backdrop"
         aria-hidden="true"
-        onClick={() => { if (narrow) setFolded(true); else setTabletWide(false); }}
+        onClick={() => setFolded(true)}
       />
     )}
-    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''} ${isTablet && tabletWide && !folded ? 'is-tablet-overlay' : ''}`} aria-label="Main"
+    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''}`} aria-label="Main"
       onMouseEnter={peeking ? showPeek : undefined} onMouseLeave={peeking ? hidePeek : undefined}
       onBlur={peeking ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hidePeek(); } : undefined}>
       <div className="brand">
