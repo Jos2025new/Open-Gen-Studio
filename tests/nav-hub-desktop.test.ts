@@ -38,27 +38,59 @@ afterEach(() => {
   useStore.setState({ ui: initialUi });
 });
 
-describe('Studio hub is one shared source (desktop sidebar = mobile bar)', () => {
+describe('Direct full-page navigation in SidebarNav (desktop = mobile, zero flyouts)', () => {
   it('desktop Studio opens the sessions hub, also from inside a session', () => {
     setUi({ home: false, workspace: 'chat', space: undefined, omni: false, panel: null });
     act(() => root.render(createElement('div', null, createElement(Probe), createElement(SidebarNav, { wide: true }))));
     expect(seen).toBe(false);
-    const studio = [...host.querySelectorAll<HTMLButtonElement>('button.nav-item')].find((b) => b.getAttribute('aria-label') === 'Studio')!;
+    const studio = host.querySelector<HTMLButtonElement>('button.nav-item[aria-label="Studio"]')!;
     expect(studio.classList.contains('is-active')).toBe(true);
     act(() => studio.click());
     expect(seen).toBe(true);
-    expect(useStore.getState().ui).toMatchObject({ home: false, workspace: 'chat', space: undefined });
+    expect(useStore.getState().ui).toMatchObject({ home: false, workspace: 'chat', space: undefined, panel: null });
   });
 
   it('desktop Studio from Create/Home reopens the hub and the mobile bar shares the state', () => {
     setUi({ home: false, workspace: 'chat', space: 'create', omni: false, panel: null });
     act(() => root.render(createElement('div', null, createElement(Probe), createElement(SidebarNav, { wide: true }), createElement(MobileHubBar))));
-    const studio = [...host.querySelectorAll<HTMLButtonElement>('button.nav-item')].find((b) => b.getAttribute('aria-label') === 'Studio')!;
+    const studio = host.querySelector<HTMLButtonElement>('button.nav-item[aria-label="Studio"]')!;
     act(() => studio.click());
     expect(seen).toBe(true);
     expect(useStore.getState().ui.space).toBeUndefined();
     expect(host.querySelector('[data-mobile-hub-tab="studio"]')?.classList.contains('is-active')).toBe(true);
     act(() => setStudioHub(false));
     expect(seen).toBe(false);
+  });
+
+  it('Create navigates directly to CreateSpace without opening a flyout popover', () => {
+    setStudioHub(true);
+    setUi({ home: false, workspace: 'chat', space: undefined, omni: false, panel: 'sessions' });
+    act(() => root.render(createElement('div', null, createElement(Probe), createElement(SidebarNav, { wide: false }))));
+    const createBtn = host.querySelector<HTMLButtonElement>('button.side-btn[aria-label="Create"]')!;
+    act(() => createBtn.click());
+    expect(seen).toBe(false);
+    expect(useStore.getState().ui).toMatchObject({ home: false, workspace: 'chat', space: 'create', panel: null });
+    expect(document.body.querySelector('.popover')).toBeNull();
+    expect(createBtn.classList.contains('is-active')).toBe(true);
+  });
+
+  it('Library, Designs, and Brand Library open the full-page Library directly instead of a side panel', () => {
+    setStudioHub(true);
+    setUi({ home: false, workspace: 'chat', space: undefined, omni: false, panel: null });
+    act(() => root.render(createElement('div', null, createElement(Probe), createElement(SidebarNav, { wide: true }))));
+
+    const libBtn = host.querySelector<HTMLButtonElement>('button.nav-item[aria-label="Library"]')!;
+    act(() => libBtn.click());
+    expect(seen).toBe(false);
+    expect(useStore.getState().ui).toMatchObject({ home: true, homeTab: 'gallery', space: undefined, panel: null });
+    expect(libBtn.classList.contains('is-active')).toBe(true);
+
+    const designsBtn = host.querySelector<HTMLButtonElement>('button.nav-item[aria-label="Designs"]')!;
+    act(() => designsBtn.click());
+    expect(useStore.getState().ui).toMatchObject({ home: true, homeTab: 'gallery', libraryCategory: 'designs', panel: null });
+
+    const brandBtn = host.querySelector<HTMLButtonElement>('button.nav-item[aria-label="Brand Library"]')!;
+    act(() => brandBtn.click());
+    expect(useStore.getState().ui).toMatchObject({ home: true, homeTab: 'gallery', libraryCategory: 'brand-kit', panel: null });
   });
 });

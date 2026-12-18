@@ -4,6 +4,7 @@ import { activeKit } from '../../engine/activeKit';
 import { isKit, type KitKind } from '../../engine/libraryTypes';
 import type { AgentStyle } from '../../engine/types';
 import { KIT_META } from '../gallery/newKit';
+import { openBrandLibrary } from '../shell/navModel';
 import { setComposer, setUi, useStore } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Chip } from '../ui/primitives';
@@ -74,7 +75,7 @@ function KitChip({ onPicked }: { onPicked?: () => void }) {
             </button>
           ))}
           {!kits.length ? (
-            <button type="button" className="pick-row" onClick={() => { setUi({ panel: 'gallery', libraryCategory: 'brand-kit' }); pop.close(); onPicked?.(); }}>
+            <button type="button" className="pick-row" onClick={() => { openBrandLibrary(); pop.close(); onPicked?.(); }}>
               <span className="pick-text">
                 <span className="pick-name">Open Brand kits in Library</span>
                 <span className="pick-desc">Logos, tokens, fonts &amp; bulk import</span>

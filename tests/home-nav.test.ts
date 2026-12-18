@@ -82,9 +82,9 @@ describe('rendering', () => {
     expect(expanded.match(/class="home-tool[ "]/g)).toHaveLength(TOOLS_MAIN.length + TOOLS_MORE.length + 1);
     expect(expanded).toMatch(/aria-expanded="true"[^>]*>.*>Less</);
   });
-  it('the wide bar has Studio, Create, Library, collapsible Spaces, Designs, Brand Library and inline Sessions with text', () => {
+  it('the wide bar has Studio, Create, Library, static Spaces, Designs, Brand Library and inline Sessions with text', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: true }));
-    expect(html).toMatch(/class="nav-head"[^>]*aria-expanded="true"[^>]*><span>Spaces<\/span>/);
+    expect(html).toContain('class="nav-head"><span>Spaces</span>');
     for (const label of ['Studio', 'Create', 'Library', 'Designs', 'Brand Library', 'Sessions']) expect(html).toContain(label);
     const order = ['Studio', 'Create', 'Library', 'Canvas', 'Designer'].map((t) => html.indexOf(`>${t}<`));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
