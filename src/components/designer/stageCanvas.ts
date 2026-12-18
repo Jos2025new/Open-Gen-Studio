@@ -26,6 +26,7 @@ import { recordPrecisionRender, usePrecisionStage } from '../../engine/design/pr
 import { precisionUsesLinear } from '../../engine/color/linearPipeline';
 import { resolveDocColor } from '../../engine/color/profiles';
 import { ensureDevelopBeforeCanvas, getDevelopBeforeCanvas, getDevelopVersion, subscribeDevelop } from '../../engine/color/developEngine';
+import { useViewportDisplay } from '../../lib/viewportDisplay';
 import { useStore } from '../../store/store';
 
 let proofScratch: HTMLCanvasElement | null = null;
@@ -56,6 +57,10 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
   const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
+  const vpDisplay = useViewportDisplay();
+  const wireframe = !state.board && vpDisplay.wireframe;
+  const fxEnabled = state.board || vpDisplay.fxEnabled;
+  const overlays = state.board || vpDisplay.overlays;
 
   // Pre-warm Before/After untouched source canvases in the background after a cold reload
   // so toggling Before/After paints the original immediately (deduplicated via inFlightBefore).
@@ -112,23 +117,28 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
             }
             void ensureDevelopBeforeCanvas(layer).catch(() => undefined);
           }
-          drawLayer(target, layer);
+          drawLayer(target, layer, false, { skipFx: !fxEnabled });
         }
         target.restore();
         return;
       }
-      if (precision.frame) {
+      if (precision.frame && !wireframe && fxEnabled) {
         target.drawImage(precision.frame.canvas, 0, 0);
         recordPrecisionRender(doc.id, precision.frame.backend);
       } else {
         target.save();
         if (clipViewToPages) clipToPagesPath(target, doc);
-        drawDoc(target, doc, useInfinite
-          ? { hideLayerId: editingText ?? undefined, unclipped: true, viewport }
-          : { hideLayerId: editingText ?? undefined });
+        const drawOpts = {
+          hideLayerId: editingText ?? undefined,
+          ...(useInfinite ? { unclipped: true, viewport } : {}),
+          ...(wireframe ? { wireframe: true, skipFx: true } : !fxEnabled ? { skipFx: true } : {}),
+        };
+        drawDoc(target, doc, drawOpts);
         target.restore();
-        recordPrecisionRender(doc.id, 'canvas2d', precisionUsesLinear(resolveDocColor(doc).precision)
-          ? precision.error ?? 'High-precision composition pending' : null);
+        if (!wireframe && fxEnabled) {
+          recordPrecisionRender(doc.id, 'canvas2d', precisionUsesLinear(resolveDocColor(doc).precision)
+            ? precision.error ?? 'High-precision composition pending' : null);
+        }
       }
     };
     const proofLut = peekProofLut(doc, proofView);
@@ -170,9 +180,9 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     }
     // Gradient being dragged: drawn live over the page, as it will land.
     if (preview?.kind === 'gradient') paintGradient(ctx, doc, gradientSpec, preview.x0, preview.y0, preview.x1, preview.y1, getSelection(doc.id));
-    drawSelect(ctx, doc, view, selDraft, modsHeld.current);
+    if (overlays) drawSelect(ctx, doc, view, selDraft, modsHeld.current);
     // Single-page outline (multi-page docs draw every page's real frame in drawPageChrome, avoiding a ghost box at 0,0).
-    if (!hasMultiplePages(doc)) {
+    if (!hasMultiplePages(doc) && (overlays || wireframe)) {
       const ap = activePageOf(doc);
       ctx.strokeStyle = tok('--border-strong', '#55555e');
       ctx.lineWidth = 1 / view.zoom;
@@ -184,12 +194,13 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     // Overlays in screen space.
     // The document context has been restored: draw the marquee in screen space here so its
     // view offset and zoom are applied exactly once, like the other screen-space overlays.
-    if (editMarquee) drawEditMarquee(ctx, editMarquee, view);
-    const sx = (x: number) => view.x + x * view.zoom;
-    const sy = (y: number) => view.y + y * view.zoom;
-    if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom, size);
-    // Ruler guides across the whole view (the one being dragged replaces its saved position).
-    if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
+    if (overlays) {
+      if (editMarquee) drawEditMarquee(ctx, editMarquee, view);
+      const sx = (x: number) => view.x + x * view.zoom;
+      const sy = (y: number) => view.y + y * view.zoom;
+      if (grid) drawGrid(ctx, doc, grid, sx, sy, view.zoom, size);
+      // Ruler guides across the whole view (the one being dragged replaces its saved position).
+      if (guidesShown) drawGuides(ctx, doc.guides, guidePreview, sx, sy, size, pad);
     // Snap guides: the line the moving layer sticks to, across the view.
     const g = guideLines;
     if (g.x != null || g.y != null) {
@@ -292,5 +303,6 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
     if (!state.board && doc.layoutGrids?.length) drawLayoutGrids(ctx, doc, sx, sy, view.zoom);
     drawPageChrome(ctx, doc, view, pageOpts);
-  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages, stageBg]);
+    }
+  }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages, stageBg, wireframe, fxEnabled, overlays]);
 }

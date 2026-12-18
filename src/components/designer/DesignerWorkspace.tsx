@@ -29,6 +29,8 @@ import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
 import { DocumentMenu } from './DocumentMenu';
 import { GuidesMenuButton } from './GuidesCard';
+import { SnapControl } from './SnapControl';
+import { ViewportDisplayBar, ViewportDisplayMobileButton } from './ViewportDisplayBar';
 import { Stage } from './Stage';
 import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
@@ -172,7 +174,14 @@ export function DesignerWorkspace() {
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
-      {doc && <GuidesMenuButton sessionId={sessionId} doc={doc} />}
+      {doc && !narrow && (
+        <>
+          <span className="viewport-snap-pill">
+            <SnapControl variant="topbar" />
+          </span>
+          <ViewportDisplayBar guidesSlot={<GuidesMenuButton sessionId={sessionId} doc={doc} />} />
+        </>
+      )}
       {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
         <Popover
@@ -202,7 +211,11 @@ export function DesignerWorkspace() {
           <span className="designer-mobile-history-sep" aria-hidden="true" />
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
           <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
-          <ZoomPill docId={doc.id} variant="topbar" />
+          <div className="designer-mobile-history-right">
+            <SnapControl variant="topbar" />
+            <ZoomPill docId={doc.id} variant="topbar" />
+            <ViewportDisplayMobileButton />
+          </div>
         </div>
       )}
       {doc && !narrow && (

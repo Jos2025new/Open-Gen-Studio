@@ -40,6 +40,7 @@ import { trySample } from './tools/eyedropper';
 import { Ruler } from './StageRuler';
 import { pickUnderPointer } from './stageContextPick';
 import { CropOverlay } from './CropOverlay';
+import { useViewportDisplay } from '../../lib/viewportDisplay';
 
 /** `board`: Studio's embedded Designer: the box whose focus gates the keys, and the room the fit leaves at the bottom. */
 export function Stage(props: StageProps) {
@@ -48,6 +49,8 @@ export function Stage(props: StageProps) {
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
   const editingPages = useStore((s) => Boolean(s.ui.editingPages));
   const stageBg = useStore((s) => s.ui.stageBg ?? null);
+  const vpDisplay = useViewportDisplay();
+  const overlays = props.board || vpDisplay.overlays;
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
@@ -234,16 +237,20 @@ export function Stage(props: StageProps) {
         onPointerLeave={() => { cursor.leave(); setHoverHandle(null); }}
         onDoubleClick={onDoubleClick}
       />
-      <BrushCursor point={cursor.point} view={view} indicator={cursor.indicator} />
-      <SelectCursor tool={tool} point={cursor.point} view={view} mods={cursor.mods} />
-      <SampleLoupe ref={loupe} />
-      <StrokeRulerOverlay view={view} docId={doc.id} placing={descriptor.placeStrokeRuler} />
-      {objectEditing && (!editLayers || shapeEditing) && <ShapeKnots view={view} sessionId={sessionId} doc={doc} />}
-      {ToolOverlay && <ToolOverlay view={view} sessionId={sessionId} doc={doc} state={state} />}
-      {objectEditing && !editLayers && <GradientKnots view={view} sessionId={sessionId} doc={doc} />}
-      <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />
-      <AgentGlow view={view} doc={doc} />
-      {cropActive && !props.board ? <CropOverlay sessionId={sessionId} doc={doc} view={view} /> : null}
+      {overlays && (
+        <>
+          <BrushCursor point={cursor.point} view={view} indicator={cursor.indicator} />
+          <SelectCursor tool={tool} point={cursor.point} view={view} mods={cursor.mods} />
+          <SampleLoupe ref={loupe} />
+          <StrokeRulerOverlay view={view} docId={doc.id} placing={descriptor.placeStrokeRuler} />
+          {objectEditing && (!editLayers || shapeEditing) && <ShapeKnots view={view} sessionId={sessionId} doc={doc} />}
+          {ToolOverlay && <ToolOverlay view={view} sessionId={sessionId} doc={doc} state={state} />}
+          {objectEditing && !editLayers && <GradientKnots view={view} sessionId={sessionId} doc={doc} />}
+          <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />
+          <AgentGlow view={view} doc={doc} />
+          {cropActive && !props.board ? <CropOverlay sessionId={sessionId} doc={doc} view={view} /> : null}
+        </>
+      )}
       {beforeAfter && !props.board ? <div className="stage-before-badge" role="status" aria-live="polite">Original (Before)</div> : null}
       {editingLayer ? (
         <TextEditor
@@ -256,7 +263,7 @@ export function Stage(props: StageProps) {
         />
       ) : null}
       </div>
-      {!props.board && !editingText && !editMarquee && !cropActive && (
+      {overlays && !props.board && !editingText && !editMarquee && !cropActive && (
         <ContextualActionStrip
           sessionId={sessionId}
           doc={doc}
@@ -266,7 +273,7 @@ export function Stage(props: StageProps) {
           dragging={dragging}
         />
       )}
-      {rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
+      {overlays && rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
         <Ruler key={side} side={side} view={view} size={size} guides={doc.guides} pageOrigin={side === 'top' ? activePageOf(doc).x : activePageOf(doc).y}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
@@ -281,13 +288,13 @@ export function Stage(props: StageProps) {
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: null }); }}
         />
       ))}
-      {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
-      {!props.board && !cameraActive && !editingPages && hasMultiplePages(doc) && (
+      {overlays && !props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
+      {overlays && !props.board && !cameraActive && !editingPages && hasMultiplePages(doc) && (
         <div className={`stage-pages-bar${rulers ? ' is-with-rulers' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
           <PagesStrip sessionId={sessionId} doc={doc} />
         </div>
       )}
-      {!props.board && !cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
+      {overlays && !props.board && !cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}

@@ -216,6 +216,7 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Ctrl+Shift+G | Ungroup the picked shapes |
 | Home / Page Up / Page Down / End | Selection to front / forward / backward / to back (objects inside their layer; layers in Layer mode) |
 | Shift+R | Show or hide rulers |
+| N | Toggle floating Transform panel |
 | C | Toggle Live crop on the canvas |
 | \ | Toggle Before / After compare on a developed photo layer |
 | Shift+M | Shape Builder: drag across regions of the picked shapes (any layers; none picked = the active layer) to merge them; Shift-click adds a shape, a box on empty space picks; Delete mode or Alt removes, Esc cancels |

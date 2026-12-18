@@ -52,9 +52,31 @@
     background: var(--border);
     pointer-events: none;
   }
-  .designer-mobile-history-pill .zoom-pill-wrap {
+  .designer-mobile-history-pill .designer-mobile-history-right {
     margin-left: auto;
-    margin-right: 0.625rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+  }
+  .designer-mobile-history-pill .zoom-pill-wrap {
+    margin-left: 0;
+    margin-right: 0.125rem;
+  }
+  .designer-mobile-history-pill .viewport-snap-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: var(--r-s);
+    background: transparent;
+    color: color-mix(in srgb, var(--text) 78%, transparent);
+  }
+  .designer-mobile-history-pill .viewport-snap-btn.is-snap-on {
+    color: var(--accent);
+    background: transparent;
+  }
+  .designer-mobile-history-pill .viewport-snap-btn.is-open {
+    background: var(--surface-2);
+    color: var(--text);
   }
   .designer-mobile-history-pill .zoom-pill-wrap.is-topbar .zoom-pill-group {
     height: 2.25rem;
@@ -335,6 +357,10 @@
     width: 2.25rem;
     height: 2.25rem;
     border-radius: var(--r-full);
+    color: color-mix(in srgb, var(--text) 78%, transparent);
+  }
+  .designer-desktop-corner-bar .icon-btn:hover,
+  .designer-desktop-corner-bar .icon-btn.is-active {
     color: var(--text);
   }
   .designer-desktop-corner-bar .icon-btn svg {

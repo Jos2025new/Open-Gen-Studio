@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { ChevronDown, Minus, Plus, RotateCcw } from '../ui/icons';
+import { ChevronDown, Hand, Maximize2, Minus, Plus, RotateCcw } from '../ui/icons';
 import { hasCameraTransform, normalizeAngle } from '../../engine/design/viewCoordinates';
+import { setUi, useStore } from '../../store/store';
 import { Popover, usePopover } from '../ui/Popover';
 import { dispatchStageCommand, useStageViewSelector, type StageFitMode } from './stageViewBus';
 
@@ -71,6 +72,8 @@ const sameZoomPillState = (a: ZoomPillState, b: ZoomPillState): boolean =>
 
 export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' | 'topbar' }) {
   const pop = usePopover();
+  const tool = useStore((s) => s.ui.tool);
+  const isPan = tool === 'hand';
   const { zoom, pct, angle, flipX, flipY, cameraActive, fitMode } = useStageViewSelector((snap): ZoomPillState => {
     const view = snap.docId === docId ? snap.view : null;
     const z = view ? view.zoom : 1;
@@ -97,45 +100,112 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
 
   return (
     <div className={`zoom-pill-wrap is-${variant}`}>
-      <div className="zoom-pill-group" role="group" aria-label="Canvas zoom">
-        <button
-          type="button"
-          className="zoom-pill-step"
-          aria-label="Zoom out"
-          title="Zoom out"
-          onClick={() => applyZoom(zoom * 0.8)}
-        >
-          <Minus size={13} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="zoom-pill-step"
-          aria-label="Zoom in"
-          title="Zoom in"
-          onClick={() => applyZoom(zoom * 1.25)}
-        >
-          <Plus size={13} aria-hidden="true" />
-        </button>
-        <button
-          ref={pop.ref}
-          type="button"
-          className={`zoom-pill-btn num${pop.open ? ' is-open' : ''}${cameraActive ? ' has-camera' : ''}`}
-          aria-label={`Canvas zoom ${pct}%`}
-          aria-haspopup="menu"
-          aria-expanded={pop.open}
-          title="Canvas zoom presets"
-          onClick={pop.toggle}
-        >
-          <span>{pct}%</span>
-          {cameraActive && <span className="zoom-pill-cam">{angle ? `${angle}°` : ''}{flipX ? '↔' : ''}{flipY ? '↕' : ''}</span>}
-          <ChevronDown size={12} aria-hidden="true" />
-        </button>
-      </div>
+      {variant === 'corner' ? (
+        <div className="zoom-pill-group" role="group" aria-label="Camera and zoom">
+          <button
+            type="button"
+            className="zoom-pill-step"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => applyZoom(zoom * 1.25)}
+          >
+            <Plus size={14} aria-hidden="true" />
+          </button>
+          <button
+            ref={pop.ref}
+            type="button"
+            className={`zoom-pill-btn num${pop.open ? ' is-open' : ''}${cameraActive ? ' has-camera' : ''}`}
+            aria-label={`Canvas zoom ${pct}%`}
+            aria-haspopup="menu"
+            aria-expanded={pop.open}
+            title="Canvas zoom presets"
+            onClick={pop.toggle}
+          >
+            <span>{pct}%</span>
+            {cameraActive && <span className="zoom-pill-cam">{angle ? `${angle}°` : ''}{flipX ? '↔' : ''}{flipY ? '↕' : ''}</span>}
+          </button>
+          <button
+            type="button"
+            className="zoom-pill-step"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => applyZoom(zoom * 0.8)}
+          >
+            <Minus size={14} aria-hidden="true" />
+          </button>
+          <span className="zoom-corner-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={`zoom-pill-step${fitMode === 'page' ? ' is-active' : ''}`}
+            aria-label="Fit page"
+            title="Fit page (Ctrl+0)"
+            onClick={() => dispatchStageCommand({ kind: 'fit' })}
+          >
+            <Maximize2 size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={`zoom-pill-step${isPan ? ' is-active' : ''}`}
+            aria-label="Pan tool"
+            aria-pressed={isPan}
+            title="Pan tool (H)"
+            onClick={() => setUi({ tool: isPan ? 'move' : 'hand' })}
+          >
+            <Hand size={14} aria-hidden="true" />
+          </button>
+          {cameraActive && (
+            <button
+              type="button"
+              className="zoom-pill-step"
+              aria-label="Reset camera"
+              title="Reset orientation"
+              onClick={() => dispatchStageCommand({ kind: 'resetCamera' })}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="zoom-pill-group" role="group" aria-label="Canvas zoom">
+          <button
+            type="button"
+            className="zoom-pill-step"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => applyZoom(zoom * 0.8)}
+          >
+            <Minus size={13} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="zoom-pill-step"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => applyZoom(zoom * 1.25)}
+          >
+            <Plus size={13} aria-hidden="true" />
+          </button>
+          <button
+            ref={pop.ref}
+            type="button"
+            className={`zoom-pill-btn num${pop.open ? ' is-open' : ''}${cameraActive ? ' has-camera' : ''}`}
+            aria-label={`Canvas zoom ${pct}%`}
+            aria-haspopup="menu"
+            aria-expanded={pop.open}
+            title="Canvas zoom presets"
+            onClick={pop.toggle}
+          >
+            <span>{pct}%</span>
+            {cameraActive && <span className="zoom-pill-cam">{angle ? `${angle}°` : ''}{flipX ? '↔' : ''}{flipY ? '↕' : ''}</span>}
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <Popover
         open={pop.open}
         anchor={pop.ref}
         onClose={pop.close}
-        placement={variant === 'corner' ? 'top-start' : 'bottom-start'}
+        placement={variant === 'corner' ? 'left-start' : 'bottom-start'}
         align="end"
         edge="slide"
         width={160}

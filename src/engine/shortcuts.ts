@@ -84,6 +84,7 @@ export function shortcutGroups(): ShortcutGroup[] {
         { keys: 'Ctrl+Shift+G', action: 'Ungroup the picked shapes' },
         { keys: 'Home / Page Up / Page Down / End', action: 'Selection to front / forward / backward / to back (objects inside their layer; layers in Layer mode)' },
         { keys: 'Shift+R', action: 'Show or hide rulers' },
+        { keys: 'N', action: 'Toggle floating Transform panel' },
         { keys: 'C', action: 'Toggle Live crop on the canvas' },
         { keys: '\\', action: 'Toggle Before / After compare on a developed photo layer' },
         { keys: 'Shift+M', action: 'Shape Builder: drag across regions of the picked shapes (any layers; none picked = the active layer) to merge them; Shift-click adds a shape, a box on empty space picks; Delete mode or Alt removes, Esc cancels' },
