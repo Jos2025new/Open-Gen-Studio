@@ -28,6 +28,7 @@ const family = (id: string, label: string, icon: string, variants: ToolboxVarian
 export const TOOLBOX: ToolboxFamily[] = [
   family('pan', 'Pan', 'hand', [v('hand', 'Pan', 'hand', 'hand'), v('zoom', 'Zoom', 'zoom-in', 'zoom')]),
   family('edit', 'Edit', 'mouse-pointer-2', [v('edit', 'Edit', 'mouse-pointer-2', 'move')]),
+  family('elements', 'Elements', 'shapes', [v('elements', 'Elements', 'shapes', undefined, { action: 'elements' })]),
   family('select', 'Select', 'square-dashed', [v('selection-rect', 'Rectangular selection', 'square-dashed', 'select', { selectShape: 'rect', sameSettings: true }), v('selection-ellipse', 'Elliptical selection', 'circle-dashed', 'select', { selectShape: 'ellipse', sameSettings: true }), v('lasso', 'Lasso', 'lasso', 'select', { selectShape: 'lasso', sameSettings: true }), v('selection-polygon', 'Polygonal selection', 'lasso-select', 'select', { selectShape: 'polygon' }), v('wand', 'Magic wand', 'wand-sparkles', 'select', { selectShape: 'wand' })]),
   family('ruler', 'Ruler', 'drafting-compass', [v('ruler-straight', 'Straight ruler', 'minus', 'ruler', { rulerKind: 'line' }), v('ruler-ellipse', 'Ellipse ruler', 'circle', 'ruler', { rulerKind: 'ellipse' }), v('ruler-perspective', 'Perspective ruler', 'ruler-dimension-line', 'ruler', { rulerKind: 'perspective' })]),
   family('shapes', 'Shapes', 'shapes', [v('rect', 'Rectangle', 'square', 'rect'), v('ellipse', 'Ellipse', 'circle', 'ellipse', { also: ['sector', 'arc', 'chord'] }), v('line', 'Line', 'minus', 'line', { also: ['arrow'] }), v('polygon', 'Polygon / Star', 'pentagon', 'polygon', { also: ['star'] })]),
@@ -38,7 +39,6 @@ export const TOOLBOX: ToolboxFamily[] = [
   family('eraser', 'Eraser', 'eraser', [v('eraser', 'Eraser', 'eraser', 'eraser')]),
   family('settings', 'Settings', 'settings-2', [soon('settings', 'Toolbox settings', 'settings-2', 'Toolbox preferences are planned.')]),
   family('text', 'Text', 'type', [v('text', 'Text', 'type', 'text')]),
-  family('elements', 'Elements', 'shapes', [v('elements', 'Elements', 'shapes', undefined, { action: 'elements' })]),
   family('layout', 'Frames', 'layout-panel-top', [v('sizes', 'Sizes', 'crop', undefined, { action: 'size' }), v('guides', 'Guides', 'ruler-dimension-line', undefined, { action: 'guides' })]),
 ];
 
