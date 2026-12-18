@@ -793,16 +793,16 @@
   .studio-sessions-body .ml-foot {
     border-top: 0;
     padding-top: var(--sp-3);
-    padding-right: 7.5rem;
+    padding-right: 8.5rem;
   }
 
   .studio-hub-fab {
     position: absolute;
-    right: 1rem;
+    right: var(--m-pad-x, 1rem);
     bottom: 0.75rem;
     z-index: 5;
-    height: 2.75rem;
-    padding: 0 1.25rem;
+    height: var(--m-dock-h, 3.25rem);
+    padding: 0 1.5rem;
     border-radius: var(--r-full);
     background: var(--accent);
     color: var(--accent-ink);

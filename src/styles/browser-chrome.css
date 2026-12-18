@@ -461,11 +461,11 @@
   .browser-float-dock .browser-seg {
     padding: 0.25rem;
     gap: 0.25rem;
-    height: 3.25rem;
+    height: var(--m-dock-h, 3.25rem);
   }
 
   .browser-float-dock .browser-seg button {
-    height: 2.75rem;
+    height: calc(var(--m-dock-h, 3.25rem) - 0.5rem);
     padding: 0 1.25rem;
     font-size: 0.9375rem;
     font-weight: 600;
@@ -505,10 +505,10 @@
   }
 
   .browser-float-dock .browser-icon-pill {
-    width: 3.25rem;
-    height: 3.25rem;
-    min-width: 3.25rem;
-    min-height: 3.25rem;
+    width: var(--m-dock-h, 3.25rem);
+    height: var(--m-dock-h, 3.25rem);
+    min-width: var(--m-dock-h, 3.25rem);
+    min-height: var(--m-dock-h, 3.25rem);
     background: var(--bar-bg);
     border: 1px solid var(--bar-line);
     box-shadow: var(--bar-shadow);

@@ -214,6 +214,7 @@ select option, select optgroup { background-color: var(--surface, #141417); colo
     --m-row-h: var(--shell-row-h);
     --m-group-gap: var(--shell-group-gap);
     --m-bar-h: 3.5rem;
+    --m-dock-h: 3.25rem;
     --fs-xs: 0.75rem;
     --fs-s: 0.8125rem;
     --fs-m: 0.9375rem;
