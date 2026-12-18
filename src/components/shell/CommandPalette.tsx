@@ -3,12 +3,22 @@ import { command, invoke } from '../../engine/commands';
 import type { Target } from '../../engine/commands';
 import { activeDoc } from '../../engine/design/actions';
 import { useStore } from '../../store/store';
-import { ArrowLeft, BookOpen, Cpu, LayoutGrid, Library, MessageSquare, Palette, Search, Sparkles, Workflow, X, type LucideIcon } from '../ui/icons';
+import { ArrowLeft, BookOpen, Cpu, Eye, LayoutGrid, Library, MessageSquare, Palette, Paperclip, Play, Scissors, Search, Sparkles, Star, Trash2, Workflow, X, type LucideIcon } from '../ui/icons';
 import { MenuItem, Toggle } from '../ui/primitives';
 import { areaName, buildArgs, effectNote, isPaletteKey, paletteSections, rememberRun, type PaletteField, type PaletteRow } from './commandPaletteModel';
 import './CommandPalette.css';
 
 const ICONS: Record<string, LucideIcon> = { designer: Palette, nodes: Workflow, studio: Sparkles, library: Library, skills: BookOpen, models: Cpu, sessions: MessageSquare };
+function iconFor(row: PaletteRow): LucideIcon {
+  const id = row.id.toLowerCase();
+  if (id.includes('fav') || id.includes('star')) return Star;
+  if (id.includes('trim') || id.includes('cut') || id.includes('crop')) return Scissors;
+  if (id.includes('attach') || id.includes('ref')) return Paperclip;
+  if (id.includes('start') || id.includes('run') || id.includes('generate')) return Play;
+  if (id.includes('check') || id.includes('show') || id.includes('view')) return Eye;
+  if (row.effect === 'delete') return Trash2;
+  return ICONS[row.area] ?? LayoutGrid;
+}
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Values = Record<string, string | boolean | undefined>;
 
@@ -92,6 +102,8 @@ function Panel({ onClose }: { onClose: () => void }) {
   };
 
   return (
+    <>
+    <div className="cp-backdrop" aria-hidden="true" onClick={onClose} />
     <div ref={box} className="popover cmd-palette" role="dialog" aria-label="Command palette" onKeyDown={onKeyDown}>
       {step ? (
         <Form row={step} values={values} setValues={setValues} error={error} onBack={back} onRun={() => execute(step, values)} layers={doc?.layers.map((l) => ({ id: l.id, name: l.name })) ?? []} />
@@ -110,7 +122,7 @@ function Panel({ onClose }: { onClose: () => void }) {
                   const index = rows.indexOf(row);
                   return (
                     <div key={`${section.label}-${row.id}`} className={row.available === true ? '' : 'cp-dim'} onMouseEnter={() => setAt(index)}>
-                      <MenuItem icon={ICONS[row.area] ?? LayoutGrid} label={row.title} right={row.detail ? <span className="cp-detail">{row.detail}</span> : undefined} active={index === at} onClick={() => choose(row)} />
+                      <MenuItem icon={iconFor(row)} label={row.title} right={row.detail ? <span className="cp-detail">{row.detail}</span> : undefined} active={index === at} onClick={() => choose(row)} />
                     </div>
                   );
                 })}
@@ -120,6 +132,7 @@ function Panel({ onClose }: { onClose: () => void }) {
         </>
       )}
     </div>
+    </>
   );
 }
 

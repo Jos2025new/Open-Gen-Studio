@@ -26,11 +26,11 @@ export function CaptureChip({ kind }: { kind: 'image' | 'video' }) {
   const on = Boolean(cap || legacy);
   return (
     <>
-      <Chip ref={pop.ref} icon={Camera} active={pop.open || on} onClick={pop.toggle} aria-label="Estilo de captura" data-card="Captura" data-tip="Estilo de captura: cámara, tono, luz y textura">
+      <Chip ref={pop.ref} icon={Camera} active={pop.open || on} onClick={pop.toggle} aria-label="Capture style" data-card="Capture" data-tip="Capture style: camera, tone, light and texture">
         <span className="card-value">{label}</span>
       </Chip>
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} label="Estilo de captura" className="pop-scroll">
-        <PopoverHeader title="Estilo de captura" sub="Cámara · tono · luz · textura" />
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} label="Capture style" className="pop-scroll">
+        <PopoverHeader title="Capture style" sub="Camera · tone · light · texture" />
         <div className="sessions-view">
           <div className="sv-row">
             <span className="sv-label">Estilo</span>

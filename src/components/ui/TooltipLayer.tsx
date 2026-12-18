@@ -22,6 +22,8 @@ export function TooltipLayer() {
       setTip(side === 'right' ? { text, x: r.right + 10, y: r.top + r.height / 2, below: r.bottom + 6, side } : { text, x: r.left, y: r.top - 6, below: r.bottom + 6, side });
     };
     const onOver = (e: Event) => {
+      if (e.type === 'pointerover' && (e as PointerEvent).pointerType === 'touch') return;
+      if (e.type === 'focusin' && window.matchMedia?.('(pointer: coarse)')?.matches) return;
       const el = (e.target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null;
       if (el === current.current) return;
       current.current = el;
@@ -40,6 +42,7 @@ export function TooltipLayer() {
     };
     document.addEventListener('pointerover', onOver);
     document.addEventListener('focusin', onOver);
+    document.addEventListener('focusout', hide);
     document.addEventListener('pointerdown', hide, true);
     document.addEventListener('click', hide, true);
     document.addEventListener('scroll', hide, true);
@@ -47,6 +50,7 @@ export function TooltipLayer() {
     return () => {
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('focusin', onOver);
+      document.removeEventListener('focusout', hide);
       document.removeEventListener('pointerdown', hide, true);
       document.removeEventListener('click', hide, true);
       document.removeEventListener('scroll', hide, true);

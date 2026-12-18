@@ -1,4 +1,6 @@
 import { ToolHelpLine } from './ToolHelp';
+import { DesignsButton } from './ToolPalette';
+import { CornerButtons } from '../node/NodeSide';
 import { DrawingChoicePrompt } from './DrawingChoice';
 
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -18,6 +20,7 @@ import { BrandSyncNotice } from './BrandSyncNotice';
 import { designerClipboard } from './designerClipboard';
 import { IMPORT_ACCEPT, importDesignFiles } from './designerFile';
 import { TopbarActions } from '../shell/TopBar';
+import { useViewportTier } from '../../lib/breakpoints';
 import { SaveIndicator } from '../shell/SaveIndicator';
 import { IconButton } from '../ui/primitives';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
@@ -105,6 +108,7 @@ export function DesignerWorkspace() {
   const redoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canRedo(doc.id));
   // Steps the byte limit dropped (Paso 9): a small note next to undo, only when there are some.
   const trimmed = useSyncExternalStore(subscribeHistory, () => (doc ? historyDepth(doc.id).dropped : 0));
+  const narrow = useViewportTier() === 'mobile';
 
   useEffect(() => designerClipboard(sessionId, () => (docId ? getDoc(sessionId, docId) : undefined)), [docId, sessionId]);
 
@@ -157,7 +161,7 @@ export function DesignerWorkspace() {
     <TopbarActions side="start">
       <span className="topbar-slash" aria-hidden="true">/</span>
       <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} />
-      {doc && (
+      {doc && !narrow && (
         <span className="topbar-history" role="toolbar" aria-label="Document history">
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
           <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
@@ -169,7 +173,7 @@ export function DesignerWorkspace() {
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
       {doc && <GuidesMenuButton sessionId={sessionId} doc={doc} />}
-      {doc && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
+      {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
         <Popover
           open={exportMenu.open}
@@ -191,6 +195,16 @@ export function DesignerWorkspace() {
       <DocumentPicker sessionId={sessionId} docs={visibleDocs} active={doc} />
       <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       <ToolHelpLine />
+      {doc && narrow && (
+        <div className="designer-mobile-history-pill" role="toolbar" aria-label="Designs, history, and zoom">
+          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
+          <CornerButtons sessionId={sessionId} space="designer" size="sm" />
+          <span className="designer-mobile-history-sep" aria-hidden="true" />
+          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          <ZoomPill docId={doc.id} variant="topbar" />
+        </div>
+      )}
       <Stage key={doc.id} sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
       <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(sessionId, doc.id)} />
       {zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}

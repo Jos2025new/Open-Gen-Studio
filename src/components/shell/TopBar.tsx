@@ -7,7 +7,7 @@ import { SessionSwitcher } from './SessionSwitcher';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import type { RemoteProviderId, Workspace } from '../../engine/types';
 import { StudioReopen } from '../studio/StudioReopen';
-import { getLeftSlot, subscribeLeftSlot, setHomeTabsSlot } from './topbarSlot';
+import { getLeftSlot, subscribeLeftSlot } from './topbarSlot';
 import { saveStatus } from '../../store/saveStatus';
 import { useViewportTier } from '../../lib/breakpoints';
 import { TopBarRightMenu, type RightSubPanel } from './TopBarHub';
@@ -152,7 +152,7 @@ export function TopBar({
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
-        {!home && !space && !omni && workspace === 'chat' && !studioHubOpen && onBackToHub && (
+        {!home && !space && !studioHubOpen && onBackToHub && (
           <button
             type="button"
             className="topbar-hub-back"
@@ -164,9 +164,8 @@ export function TopBar({
           </button>
         )}
         {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} title={title} />}
-        {home && !narrow && <div className="topbar-home-tabs" ref={setHomeTabsSlot} />}
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
-        {!home && !studioHubOpen && !hideSessionChrome && <>
+        {!home && !studioHubOpen && !hideSessionChrome && !(narrow && workspace === 'designer' && !omni) && <>
           {editing ? (
             <input
               ref={inputRef}
@@ -220,7 +219,7 @@ export function TopBar({
           onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
           />
         )}
-        {!hideSessionChrome && !home && workspace === 'chat' ? <StudioReopen /> : null}
+        {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat' ? <StudioReopen /> : null}
         <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />
       </div>
     </header>

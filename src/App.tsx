@@ -79,18 +79,24 @@ export function App() {
 
   const inStudio = !home && !space && !omni && workspace === 'chat';
   const inStudioSession = inStudio && !studioHubOpen;
+  const inWorkspaceDrill = !home && !space && !studioHubOpen && (inStudioSession || workspace !== 'chat' || omni);
   const handleBackToHub = () => {
     if (prevHubRoute === 'library') openLibrary();
     else if (prevHubRoute === 'home') openHome();
     else if (prevHubRoute === 'create') setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
     else if (prevHubRoute === 'tools') setUi({ workspace: 'chat', home: false, space: 'tools', panel: null });
-    else { setStudioHub(true); setUi({ home: false, space: undefined, workspace: 'chat', panel: null }); }
+    else { setStudioHub(true); setUi({ home: false, space: undefined, workspace: 'chat', omni: false, panel: null }); }
   };
 
 
   useEffect(() => {
     if (!hydrated) return;
     const st = useStore.getState();
+    try {
+      const s = st.sessions[st.activeSessionId];
+      const hasContent = Boolean(s && (s.feed.length || s.docs.length || s.graph.nodes.some((n) => n.data?.kind !== 'ref' && !n.omni)));
+      if (localStorage.getItem('ogs:studio-board') === null && !hasContent) setStudioBoard({ open: false });
+    } catch { /* storage unavailable */ }
     void loadCatalogs().then(() => {
       const c = useStore.getState().composer;
       void ensureSchema(c.image.modelRef);
@@ -128,7 +134,7 @@ export function App() {
       <div className={`app ${inStudioSession ? 'is-mobile-studio-drill' : ''}`}>
         <Sidebar />
         <main className="main">
-          <TopBar slotRef={setSlot} onBackToHub={inStudioSession ? handleBackToHub : undefined} studioHubOpen={studioHubOpen} />
+          <TopBar slotRef={setSlot} onBackToHub={inWorkspaceDrill ? handleBackToHub : undefined} studioHubOpen={studioHubOpen} />
           <SaveGuardBanner />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliApprovalCard />}
           <div className={`workspace ws-${omni ? 'node' : workspace} ${home ? 'is-home' : ''} ${space && !home ? 'is-space' : ''} ${omni ? 'is-omni' : ''} ${!omni && workspace === 'chat' && board.open ? `has-studio-board studio-mobile-${mobileStudioTab}` : ''}`} style={!omni && workspace === 'chat' ? ({ ['--studio-w' as string]: `${board.open ? board.width : 0}px` }) : undefined}>
@@ -180,7 +186,7 @@ export function App() {
           </div>
           {inStudioSession ? (
             <StudioMobileTabs tab={mobileStudioTab} running={running} onChange={handleMobileStudioTab} />
-          ) : (
+          ) : inWorkspaceDrill ? null : (
             <MobileHubBar />
           )}
         </main>

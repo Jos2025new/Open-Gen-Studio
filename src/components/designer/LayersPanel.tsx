@@ -212,6 +212,16 @@ export function LayersPanel({
     return () => window.removeEventListener('ogs:designer-panel', open);
   }, [setCollapsed, updateLayout, scrollModuleIntoView]);
 
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('ogs:mobile-sheet-state', { detail: mobileSheetOpen }));
+  }, [mobileSheetOpen]);
+
+  useEffect(() => {
+    const toggle = () => setMobileSheetOpen((v) => !v);
+    window.addEventListener('ogs:mobile-panels-toggle', toggle);
+    return () => window.removeEventListener('ogs:mobile-panels-toggle', toggle);
+  }, []);
+
   // Escape closes temporary collapsed drawer (only if no inner Popover/input already handled it).
   useEffect(() => {
     if (!drawerModule) return;

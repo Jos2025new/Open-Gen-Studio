@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Plus, X } from '../ui/icons';
+import { Layers, Plus, X } from '../ui/icons';
+import { useViewportTier } from '../../lib/breakpoints';
 import { IconButton, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ALL_MODULE_IDS, MODULE_BY_ID, type PanelModuleId } from './panelModules';
@@ -200,5 +201,28 @@ export function MobileBottomSheet({
         </Popover>
       </nav>
     </div>
+  );
+}
+
+/** Circular glass button beside the mobile floating tool dock that toggles MobileBottomSheet. */
+export function MobilePanelsButton() {
+  const narrow = useViewportTier() === 'mobile';
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onState = (e: Event) => setOpen(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener('ogs:mobile-sheet-state', onState);
+    return () => window.removeEventListener('ogs:mobile-sheet-state', onState);
+  }, []);
+  if (!narrow) return null;
+  return (
+    <button
+      type="button"
+      className={`designer-mobile-panels-btn${open ? ' is-active' : ''}`}
+      aria-label="Panels"
+      aria-expanded={open}
+      onClick={() => window.dispatchEvent(new Event('ogs:mobile-panels-toggle'))}
+    >
+      <Layers size={18} />
+    </button>
   );
 }

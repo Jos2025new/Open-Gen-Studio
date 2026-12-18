@@ -21,10 +21,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 579 | 485 |
-| [store.ts](../src/store/store.ts) | 399 | 517 |
+| [store.ts](../src/store/store.ts) | 401 | 517 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 199 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 148 | 1 |
-| [actions.ts](../src/engine/design/actions.ts) | 112 | 127 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 149 | 1 |
+| [actions.ts](../src/engine/design/actions.ts) | 113 | 127 |
 | [doc.ts](../src/engine/design/doc.ts) | 94 | 165 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 90 | 10 |
 | [id.ts](../src/lib/id.ts) | 80 | 0 |

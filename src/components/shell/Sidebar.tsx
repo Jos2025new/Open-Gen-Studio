@@ -189,11 +189,15 @@ export function Sidebar() {
           data-tip-side="right"
           aria-label="Settings"
           aria-expanded={settingsOpen}
-          onClick={() => setUi((u) => ({ settingsOpen: !u.settingsOpen }))}
+          onClick={() => {
+            if (narrow) setMobileFolded(true);
+            setUi((u) => ({ settingsOpen: !u.settingsOpen }));
+          }}
         >
           <Settings size={18} strokeWidth={1.7} />
           <span className="side-label">Settings</span>
         </button>
+        {settingsOpen && !narrow ? <div className="settings-backdrop" aria-hidden="true" onClick={() => setUi({ settingsOpen: false })} /> : null}
         <Popover
           open={settingsOpen}
           anchor={settingsRef}

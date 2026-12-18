@@ -136,7 +136,7 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
   const ModeIcon = modeLabel ? MODE_ICON[modeLabel] : undefined;
   const mode = <span className="pc-mode">{ModeIcon ? <ModeIcon size={12} /> : null}{modeLabel ?? '—'}</span>;
   const openTag = active ? <span className="pc-open-tag">Open</span> : null;
-  const meta = <span className="pc-info-sub num" title={[modeLabel ? `Last mode: ${modeLabel}` : 'No recorded mode', ...details, formatRelative(stamp)].join(' · ')}>{mode}<span aria-hidden="true">·</span>{when}</span>;
+  const meta = <span className="pc-info-sub num" title={[modeLabel ? `Last mode: ${modeLabel}` : 'No recorded mode', ...details, formatRelative(stamp)].join(' · ')}>{modeLabel ? <>{mode}<span aria-hidden="true">·</span></> : null}{when}</span>;
   const pin = <IconButton icon={session.pinned ? PinOff : Pin} label={session.pinned ? 'Unpin' : 'Pin'} size="sm" aria-pressed={Boolean(session.pinned)} className={`pc-fav pc-hover${session.pinned ? ' is-on' : ''}`} onClick={(e) => { e.stopPropagation(); togglePinSession(session.id); }} />;
   // List rows show Hide and Archive on the row, so their menu keeps only Rename and Delete; cards keep them in the menu.
   const inRow = view === 'list';

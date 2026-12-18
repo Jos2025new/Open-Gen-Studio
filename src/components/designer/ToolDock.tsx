@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { setUi, useStore } from '../../store/store';
 import { MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
+import { useViewportTier } from '../../lib/breakpoints';
 import { QUICK, QuickControls } from './QuickSettings';
 import { ToolSettings } from './ToolSettings';
 import { CanvasSize } from './CanvasSize';
@@ -121,6 +122,8 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const disabledReason = (variant: ToolboxVariant) => variant.tool ? toolBlockReason(variant.tool, activeLayerValue) : undefined;
   // The Designer's toolbox (either place; Studio's is not) shares one popup at a time with Designs and Create/Conversation.
   const designer = vertical || inDesigner;
+  const narrow = useViewportTier() === 'mobile';
+  const isGridFamily = (id: string) => TOOLS_GRID_FAMILIES.includes(id) || (narrow && designer && id === 'pan');
   useSidePopup('tools', () => { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }, designer);
   // Changing tool brings its options back in place of the prompt box.
   const shownTool = useRef(currentTool);
@@ -168,7 +171,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
 
   // The Designer's bottom toolbox has two rows above it. Quick settings (the tool's icon where the Tools grid holds its variants, its sliders and colors, Eraser toggle; the gear lives in the toolbox as Settings) are always there, as wide as their content.
   // The variants row sits above them for the families the Tools grid does not hold (Edit, Layout).
-  const inGrid = designer && TOOLS_GRID_FAMILIES.includes(selectedFamily?.id ?? '');
+  const inGrid = designer && isGridFamily(selectedFamily?.id ?? '');
   const subtools = (selectedFamily?.variants.length ?? 0) > 1;
   const hasQuick = !!QUICK[currentTool];
   // Eyedropper's settings sit in the quick row; Pan and Zoom have no advanced settings card.
@@ -196,7 +199,8 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   </div>;
 
   // The Tools button stands where the first of Select, Ruler, Pen, Brush and Eraser would; the others take no slot of their own.
-  const gridFamilies = designer ? shownFamilies.filter((family) => TOOLS_GRID_FAMILIES.includes(family.id)) : [];
+  const gridFamilies = designer ? shownFamilies.filter((family) => isGridFamily(family.id)) : [];
+  const gridAnchorId = gridFamilies.find((f) => TOOLS_GRID_FAMILIES.includes(f.id))?.id ?? gridFamilies[0]?.id;
   const gridIcon = (() => {
     const family = gridFamilies.find((f) => f.id === currentFamily?.id);
     const variant = family ? toolFor(family, currentTool, currentShape, rulerKind, brushHardness) : undefined;
@@ -270,7 +274,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const gridButtonActive = selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
             : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
-          return family.id === gridFamilies[0].id ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
+          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;

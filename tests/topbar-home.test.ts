@@ -45,8 +45,8 @@ describe('top bar on Home', () => {
     expect(host.textContent).not.toMatch(/Saved|Saving|Unsaved/);
     act(() => root!.unmount()); root = undefined; setUi({ workspace: 'chat' });
   });
-  it('on Home the bar holds a slot for Home\'s tabs, next to the back pill; outside Home it does not', () => {
-    expect(mount(true).querySelector('.topbar-left .topbar-home-tabs')).not.toBeNull();
+  it('on Home the duplicate topbar-home-tabs strip is omitted (sidebar and Studio Hub own navigation)', () => {
+    expect(mount(true).querySelector('.topbar-left .topbar-home-tabs')).toBeNull();
     act(() => root!.unmount()); root = undefined;
     expect(mount(false).querySelector('.topbar-home-tabs')).toBeNull();
   });

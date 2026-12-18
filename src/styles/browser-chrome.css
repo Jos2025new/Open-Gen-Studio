@@ -577,7 +577,21 @@
     display: none;
   }
 
+  .sessions .session-list[data-m-cols="1"] .pc-card.pc-fade {
+    aspect-ratio: auto;
+    max-height: 15.5rem;
+    min-height: 12.5rem;
+  }
+
   .sessions .session-list[data-m-cols="1"] .pc-card.pc-fade .pc-info {
-    padding: 3.5rem 1rem 0.875rem;
+    padding: 2rem 1rem 0.875rem;
+  }
+}
+
+@media (min-width: 768px) {
+  /* BrowserHeader already owns Filter/Sort and Search on desktop Library; keep .pc-bar's duplicate triggers hidden visually. */
+  .gallery .browser-desktop-controls .pc-icons > :is([aria-label="Filters"], [aria-label="Search"]),
+  .gallery .browser-desktop-controls .pc-icons > .pop-wrap:has(> [aria-label="Filters"]) {
+    display: none;
   }
 }

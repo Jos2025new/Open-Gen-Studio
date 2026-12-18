@@ -7,7 +7,7 @@ import { PROVIDER_SITES, REMOTE_PROVIDERS } from '../../../engine/providers/regi
 import { PROVIDER_LABELS } from '../../../engine/providers/types';
 import type { RemoteProviderId } from '../../../engine/types';
 import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
-import { Segmented, Toggle } from '../../ui/primitives';
+import { Toggle } from '../../ui/primitives';
 import { SetGroup, SetRow } from './SettingsRows';
 
 export function ProviderRow({ id, autoFocus = false }: { id: RemoteProviderId; autoFocus?: boolean }) {
@@ -73,19 +73,18 @@ export function ProvidersTab() {
   const warning = useKeyWarning();
   return <>
     <SetGroup icon={Bell} title="Notifications">
-      <SetRow icon={BellRing} label="Notify when done" tip="When a generation finishes while this tab is in the background, show a browser notification.">
-        <Segmented
-          value={settings.notify ? 'on' : 'off'}
-          options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+      <SetRow icon={BellRing} label="Browser notification" tip="When a generation finishes while this tab is in the background, show a browser notification.">
+        <Toggle
+          checked={Boolean(settings.notify)}
           onChange={(v) => {
-            if (v === 'off') return setSettings({ notify: false });
+            if (!v) return setSettings({ notify: false });
             void askNotifyPermission().then((granted) => setSettings({ notify: granted }));
           }}
-          size="sm"
+          label="Browser notification"
         />
       </SetRow>
-      <SetRow icon={PanelTop} label="Notice when a generation finishes" tip="When a generation finishes, show a short notice. While this tab is in the background, its title also shows the result and how many finished until you come back.">
-        <Toggle checked={settings.notifications.tabTitle} onChange={(v) => setSettings({ notifications: { ...settings.notifications, tabTitle: v } })} label="Notice when a generation finishes" />
+      <SetRow icon={PanelTop} label="In-app & tab-title notice" tip="When a generation finishes, show a short notice. While this tab is in the background, its title also shows the result and how many finished until you come back.">
+        <Toggle checked={settings.notifications.tabTitle} onChange={(v) => setSettings({ notifications: { ...settings.notifications, tabTitle: v } })} label="In-app & tab-title notice" />
       </SetRow>
     </SetGroup>
     <SetGroup icon={KeyRound} title="API keys">

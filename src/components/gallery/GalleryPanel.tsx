@@ -94,7 +94,7 @@ export function GalleryPanel() {
   const designsCount = visibleSessions(sessions).reduce((acc, s) => acc + (s.archived || s.userHidden ? 0 : s.docs.filter(isDesignDoc).length), 0);
   const counts = (k: Category) => [...library, ...others].filter((x) => inCategory(x, k) && !x.userHidden).length;
   const items = SOURCES.map((x) => (x.id === 'all' ? x : x.id === 'designs' ? { ...x, count: designsCount } : { ...x, count: counts(x.id) }));
-  const source = <SourceSelect items={items} value={category} onChange={setCategory} label="Library source" separatorAfter="all" allLabel="Library" />;
+  const source = <SourceSelect items={items} value={category} onChange={setCategory} label="Library source" separatorAfter="all" allLabel="All categories" />;
   const styleItem = openStyle && openStyle !== 'new' ? library.find((x) => x.id === openStyle.id && isVisualStyle(x) && !isKit(x)) : undefined;
   if (openStyle === 'new' || styleItem) {
     return (
