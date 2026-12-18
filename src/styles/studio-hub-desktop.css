@@ -1,0 +1,41 @@
+/* Desktop Studio sessions hub (>= 768px): parity with the mobile Studio pillar. Tokens + rem only. */
+@media (min-width: 768px) {
+  .studio-sessions-hub {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-canvas);
+  }
+
+  .studio-sessions-hub > .sessions,
+  .studio-sessions-hub .sessions {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 64rem;
+    margin: 0 auto;
+  }
+
+  .studio-hub-fab {
+    display: none;
+  }
+
+  :root .app .topbar .topbar-hub-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--r-s);
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+
+  :root .app .topbar .topbar-hub-back:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+}

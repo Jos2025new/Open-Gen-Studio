@@ -27,10 +27,11 @@ import { HomeView } from './components/shell/HomeView';
 import { ToolsSpace } from './components/space/ToolsSpace';
 import { StudioBoard } from './components/studio/StudioBoard';
 import { StudioMobileTabs, type StudioMobileTab } from './components/studio/StudioMobileTabs';
+import { setStudioHub, useStudioHub } from './lib/studioHub';
 import { MobileHubBar } from './components/shell/MobileHubBar';
 import { SessionsPanel } from './components/shell/SessionsPanel';
 import { PanelEmbed } from './components/shell/panelEmbed';
-import { SPACES, newCanvas, newDesign, openLibrary, openOmni, openSpace } from './components/shell/navModel';
+import { newCanvas, newDesign, openLibrary, openOmni } from './components/shell/navModel';
 import { MOBILE_MAX } from './lib/breakpoints';
 import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
@@ -46,12 +47,13 @@ export function App() {
   const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
+  const panel = useStore((s) => s.ui.panel);
   const running = useStore((s) => Object.values(s.generations).filter((g) => g.status === 'running' || g.status === 'queued').length);
   const board = useStudioBoard();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [mobileStudioTab, setMobileStudioTab] = useState<StudioMobileTab>('chat');
   const [prevHubRoute, setPrevHubRoute] = useState<'home' | 'create' | 'tools' | 'library' | 'studio'>('studio');
-  const [studioHubOpen, setStudioHubOpen] = useState(false);
+  const studioHubOpen = useStudioHub();
   const fabNewPop = usePopover();
   const prevBoardOpen = useRef(board.open);
   const prevActiveSessionId = useRef(activeSessionId);
@@ -59,7 +61,7 @@ export function App() {
     if (prevActiveSessionId.current !== activeSessionId) {
       prevActiveSessionId.current = activeSessionId;
       setPrevHubRoute('studio');
-      setStudioHubOpen(false);
+      setStudioHub(false);
     }
   }, [activeSessionId]);
   useEffect(() => {
@@ -72,8 +74,8 @@ export function App() {
     if (home) setPrevHubRoute(homeTab === 'gallery' ? 'library' : 'home');
     else if (space === 'create') setPrevHubRoute('create');
     else if (space === 'tools') setPrevHubRoute('tools');
-    if (home || space || omni || workspace !== 'chat') setStudioHubOpen(false);
-  }, [home, homeTab, space, omni, workspace]);
+    if (home || space || omni || workspace !== 'chat' || panel === 'gallery') setStudioHub(false);
+  }, [home, homeTab, space, omni, workspace, panel]);
 
   const inStudio = !home && !space && !omni && workspace === 'chat';
   const inStudioSession = inStudio && !studioHubOpen;
@@ -81,7 +83,7 @@ export function App() {
     if (prevHubRoute === 'library') openLibrary();
     else if (prevHubRoute === 'create') setUi({ workspace: 'chat', home: false, space: 'create', panel: null });
     else if (prevHubRoute === 'tools') setUi({ workspace: 'chat', home: false, space: 'tools', panel: null });
-    else { setStudioHubOpen(true); setUi({ home: false, space: undefined, workspace: 'chat' }); }
+    else { setStudioHub(true); setUi({ home: false, space: undefined, workspace: 'chat' }); }
   };
 
 
@@ -140,7 +142,7 @@ export function App() {
                   <SessionsPanel
                     titleOverride="Studio"
                     showHeaderSearch
-                    onOpenSession={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }}
+                    onOpenSession={() => { setPrevHubRoute('studio'); setStudioHub(false); }}
                     rightDockSlot={
                       <button
                         ref={fabNewPop.ref}
@@ -158,16 +160,16 @@ export function App() {
                 </PanelEmbed.Provider>
                 <Popover open={fabNewPop.open} anchor={fabNewPop.ref} onClose={fabNewPop.close} placement="top-start" align="end" width={200} label="New">
                   <div className="pc-menu" role="menu">
-                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); newSession(); setPrevHubRoute('studio'); setStudioHubOpen(false); }}>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); newSession(); setPrevHubRoute('studio'); setStudioHub(false); }}>
                       <MessageSquare size={15} /><span>Chat</span>
                     </button>
-                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHubOpen(false); newCanvas(); }}>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHub(false); newCanvas(); }}>
                       <Workflow size={15} /><span>Canvas</span>
                     </button>
-                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHubOpen(false); newDesign(); }}>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHub(false); newDesign(); }}>
                       <PenTool size={15} /><span>Designer</span>
                     </button>
-                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHubOpen(false); openOmni(); }}>
+                    <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); setStudioHub(false); openOmni(); }}>
                       <Network size={15} /><span>Omnicanvas</span>
                     </button>
                   </div>
@@ -178,7 +180,7 @@ export function App() {
           {inStudioSession ? (
             <StudioMobileTabs tab={mobileStudioTab} running={running} onChange={handleMobileStudioTab} />
           ) : (
-            <MobileHubBar studioHubOpen={studioHubOpen} onOpenStudio={() => { openSpace(SPACES[0]); setStudioHubOpen(true); }} />
+            <MobileHubBar />
           )}
         </main>
         <SidePanel />

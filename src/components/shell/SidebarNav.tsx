@@ -14,6 +14,7 @@ import {
   openDesigns,
   openOmni,
   openSpace,
+  openStudioHub,
   openTool,
 } from './navModel';
 import { SidebarSessions } from './SidebarSessions';
@@ -56,7 +57,7 @@ function useEntries(): { studio: Entry; spaces: Entry[]; libraryLinks: Entry[]; 
     run: () => openSpace(s),
   });
   return {
-    studio: toSpace(SPACES[0]),
+    studio: { ...toSpace(SPACES[0]), run: openStudioHub },
     spaces: SPACES.slice(1).map(toSpace).concat([{
       key: OMNI_ITEM.id,
       label: OMNI_ITEM.label,

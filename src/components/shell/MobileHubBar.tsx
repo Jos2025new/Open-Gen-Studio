@@ -1,18 +1,14 @@
 import { Images, Sparkles } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
-import { CREATE, SPACES, openCreate, openLibrary, openSpace } from './navModel';
+import { CREATE, SPACES, openCreate, openLibrary, openStudioHub } from './navModel';
+import { useStudioHub } from '../../lib/studioHub';
 
 /**
  * Minimalist 3-pillar bottom navigation bar shown on mobile viewports (<= 767px):
  * Studio | Create | Library (with live running generations badge).
  */
-export function MobileHubBar({
-  studioHubOpen = false,
-  onOpenStudio,
-}: {
-  studioHubOpen?: boolean;
-  onOpenStudio?: () => void;
-} = {}) {
+export function MobileHubBar() {
+  const studioHubOpen = useStudioHub();
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => !!s.ui.home);
   const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
@@ -42,7 +38,7 @@ export function MobileHubBar({
         className={`mobile-hub-btn ${isStudio ? 'is-active' : ''}`}
         data-mobile-hub-tab="studio"
         aria-current={isStudio ? 'page' : undefined}
-        onClick={() => (onOpenStudio ? onOpenStudio() : openSpace(SPACES[0]))}
+        onClick={openStudioHub}
       >
         <span className="mobile-hub-icon"><StudioIcon size={18} strokeWidth={1.7} /></span>
         <span className="mobile-hub-label">Studio</span>

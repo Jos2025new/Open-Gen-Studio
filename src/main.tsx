@@ -54,6 +54,7 @@ import './styles/tablet-layout.css';
 import './styles/studio-polish.css';
 import './styles/browser-chrome.css';
 import './styles/mobile-hub-bar.css';
+import './styles/studio-hub-desktop.css';
 import { App } from './App';
 import { installDoneNotice } from './lib/doneNotice';
 import { installOwnFonts } from './engine/fontFiles';

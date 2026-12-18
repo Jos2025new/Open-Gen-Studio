@@ -2,6 +2,7 @@ import { Box, Film, Image as ImageIcon, MessageSquare, PenTool, Workflow, AudioL
 import type { AssetKind, ComposerMode, MediaKind, OpId, Workspace } from '../../engine/types';
 import { OPS, opsFor } from '../../engine/ops';
 import { newSession, setComposer, setUi } from '../../store/store';
+import { setStudioHub } from '../../lib/studioHub';
 import { newBlankDoc } from '../../engine/design/actions';
 import { DOC_PRESETS } from '../../engine/design/doc';
 
@@ -53,6 +54,11 @@ export function openBrandLibrary(): void { openLibraryCategory('brand-kit'); }
 export function openSpace(item: SpaceItem): void {
   if (item.id === 'studio') setComposer({ mode: 'agent' });
   setUi({ workspace: item.workspace, home: false, space: undefined, omni: false });
+}
+/** Studio pillar (mobile bar and desktop sidebar): the sessions hub, from anywhere, including from inside a session. */
+export function openStudioHub(): void {
+  openSpace(SPACES[0]);
+  setStudioHub(true);
 }
 /** Open the omnicanvas over the current workspace; the agent keeps its mode. */
 export function openOmni(): void {
