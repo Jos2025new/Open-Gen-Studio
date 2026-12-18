@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, Eye, EyeOff, Grid2X2, LayoutGrid, Maximize2, Minimize2, Pin, PinOff, Plus, Trash, X } from '../ui/icons';
+import { Archive, ArchiveRestore, CheckSquare, Eye, EyeOff, Grid2X2, LayoutGrid, Maximize2, Minimize2, Pin, PinOff, Plus, Trash, X } from '../ui/icons';
 import { newSession, setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
 import { groupByDate } from '../../lib/format';
@@ -240,6 +240,21 @@ export function SessionsPanel(props: {
         )}
         selecting={tab === 'recents' ? selecting : undefined}
         onToggleSelect={tab === 'recents' ? () => { if (selecting) stopSelecting(); else setSelectingMode(true); } : undefined}
+        manageContent={tab === 'recents' ? (close) => (
+          <>
+            <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { close(); setSelectingMode(true); }}>
+              <CheckSquare size={15} /><span>Select</span>
+            </button>
+            <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { close(); setShelf(shelf === 'archived' ? 'recent' : 'archived'); clear(); }}>
+              {shelf === 'archived' ? <ArchiveRestore size={15} /> : <Archive size={15} />}
+              <span>{shelf === 'archived' ? 'View recent' : 'View archived'}</span>
+            </button>
+            <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { close(); setShowHidden(!showHidden); clear(); }}>
+              {showHidden ? <EyeOff size={15} /> : <Eye size={15} />}
+              <span>{showHidden ? 'Hide hidden' : 'Show hidden'}</span>
+            </button>
+          </>
+        ) : undefined}
         searchOpen={searchOpen}
         onToggleSearch={narrow && !showHeaderSearch ? undefined : () => setSearchOpen((v) => !v)}
         expanded={expanded}

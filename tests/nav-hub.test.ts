@@ -238,12 +238,15 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(host.querySelector('.browser-head [aria-label="New session"]')).not.toBeNull();
     expect(host.querySelector('.browser-head [aria-label="Filter and sort"]')).not.toBeNull();
 
-    const selectBtn = host.querySelector<HTMLButtonElement>('.browser-select-pill');
-    expect(selectBtn?.textContent).toBe('Select');
-    act(() => { selectBtn!.click(); });
+    const manageBtn = host.querySelector<HTMLButtonElement>('.browser-select-pill');
+    expect(manageBtn?.textContent).toBe('Manage');
+    act(() => { manageBtn!.click(); });
+    const selectItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.includes('Select'));
+    expect(selectItem).toBeTruthy();
+    act(() => { selectItem!.click(); });
     expect(host.querySelector('.browser-select-pill')?.textContent).toBe('Done');
     act(() => { host.querySelector<HTMLButtonElement>('.browser-select-pill')!.click(); });
-    expect(host.querySelector('.browser-select-pill')?.textContent).toBe('Select');
+    expect(host.querySelector('.browser-select-pill')?.textContent).toBe('Manage');
 
     act(() => { host.querySelector<HTMLButtonElement>('.browser-head [aria-label="Search"]')?.click(); });
     expect(host.querySelector('.browser-search input[aria-label="Search sessions (mobile)"]')).not.toBeNull();

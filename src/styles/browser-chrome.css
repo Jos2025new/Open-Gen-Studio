@@ -430,6 +430,13 @@
   flex: 1;
 }
 
+.gallery .pc-sort-strip,
+.sessions .pc-sort-strip,
+.gallery .pc-list-head,
+.sessions .pc-list-head {
+  display: none !important;
+}
+
 @media (max-width: 767px) {
   .browser-title {
     font-size: 1.25rem;
@@ -438,10 +445,17 @@
   .browser-expand-btn,
   .browser-desktop-seg,
   .browser-desktop-controls,
-  .gallery .browser-head .browser-search-btn,
-  .gallery .pc-sort-strip,
-  .sessions .pc-sort-strip {
+  .gallery .browser-head .browser-search-btn {
     display: none !important;
+  }
+
+  .sessions .pc-row .pc-tools > :not(:last-child) {
+    display: none;
+  }
+
+  .sessions .pc-row .pc-tools {
+    width: auto;
+    min-width: 0;
   }
 
   .gallery .gallery-scroll,

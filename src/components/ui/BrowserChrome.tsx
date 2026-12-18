@@ -15,6 +15,7 @@ export function BrowserHeader({
   filterActive = false,
   selecting,
   onToggleSelect,
+  manageContent,
   searchOpen,
   onToggleSearch,
   expanded,
@@ -31,6 +32,7 @@ export function BrowserHeader({
   filterActive?: boolean;
   selecting?: boolean;
   onToggleSelect?: () => void;
+  manageContent?: (close: () => void) => ReactNode;
   searchOpen?: boolean;
   onToggleSearch?: () => void;
   expanded?: boolean;
@@ -38,6 +40,7 @@ export function BrowserHeader({
   onClose?: () => void;
 }) {
   const filterPop = usePopover();
+  const managePop = usePopover();
   return (
     <header className="browser-head">
       <div className="browser-head-left">
@@ -73,14 +76,41 @@ export function BrowserHeader({
           </>
         ) : null}
         {onToggleSelect ? (
-          <button
-            type="button"
-            className={`browser-select-pill ${selecting ? 'is-active' : ''}`}
-            aria-pressed={Boolean(selecting)}
-            onClick={onToggleSelect}
-          >
-            {selecting ? 'Done' : 'Select'}
-          </button>
+          selecting ? (
+            <button
+              type="button"
+              className="browser-select-pill is-active"
+              aria-pressed
+              onClick={onToggleSelect}
+            >
+              Done
+            </button>
+          ) : manageContent ? (
+            <>
+              <button
+                ref={managePop.ref}
+                type="button"
+                className="browser-select-pill"
+                aria-haspopup="menu"
+                aria-expanded={managePop.open}
+                onClick={managePop.toggle}
+              >
+                Manage
+              </button>
+              <Popover open={managePop.open} anchor={managePop.ref} onClose={managePop.close} width={200} align="end" placement="bottom-start" label="Manage">
+                <div className="pc-menu" role="menu">{manageContent(managePop.close)}</div>
+              </Popover>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="browser-select-pill"
+              aria-pressed={false}
+              onClick={onToggleSelect}
+            >
+              Select
+            </button>
+          )
         ) : null}
         {onToggleSearch ? (
           <button
