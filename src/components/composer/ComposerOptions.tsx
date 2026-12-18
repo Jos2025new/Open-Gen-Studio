@@ -2,14 +2,14 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Bot, Check, ChevronRight, FolderOpen, Paperclip, Plus } from '../ui/icons';
 import { MODES } from './ModeMenu';
 import { AssetMedia } from '../ui/AssetMedia';
-import { ALL_TOOLS, openLibrary, openTool } from '../shell/navModel';
+import { openLibrary } from '../shell/navModel';
 import { isListed } from '../../lib/assetFilter';
 import { Popover, usePopover, type Placement } from '../ui/Popover';
-import { newSession, selectSession, setComposer, setUi, useStore } from '../../store/store';
+import { setComposer, setUi, useStore } from '../../store/store';
 import type { Workspace } from '../../engine/types';
 
-type Section = 'attach' | 'sessions' | 'library' | 'tools' | 'create';
-const SECTIONS: Array<{ id: Section; label: string }> = [{ id: 'attach', label: 'Attach' }, { id: 'sessions', label: 'Sessions' }, { id: 'library', label: 'Library' }, { id: 'tools', label: 'Tools' }, { id: 'create', label: 'Create' }];
+type Section = 'attach' | 'library' | 'create';
+const SECTIONS: Array<{ id: Section; label: string }> = [{ id: 'attach', label: 'Attach' }, { id: 'library', label: 'Library' }, { id: 'create', label: 'Create' }];
 const SPACES: Array<{ id: Workspace; label: string }> = [{ id: 'chat', label: 'Studio' }, { id: 'node', label: 'Nodes' }, { id: 'designer', label: 'Designer' }];
 
 function Row({ icon, label, right, active, disabled, tip, onClick }: { icon?: ReactNode; label: ReactNode; right?: ReactNode; active?: boolean; disabled?: boolean; tip?: string; onClick: () => void }) {
@@ -25,7 +25,6 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
   const mode = useStore((s) => s.composer.mode);
   const workspace = useStore((s) => s.ui.workspace);
   const dockPref = useStore((s) => s.ui.designerDock) ?? 'tools';
-  const sessions = useStore((s) => s.sessions), activeId = useStore((s) => s.activeSessionId);
   const assets = useStore((s) => s.assets);
   useEffect(() => {
     if (!pop.open) return;
@@ -45,16 +44,10 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
       <Row icon={<Paperclip size={17} />} label={label} disabled={disabled} onClick={pick(onAdd)} />
       {canvasName ? <Row icon={<Plus size={17} />} label={<>Upload image to {canvasName}</>} onClick={pick(() => window.dispatchEvent(new Event('ogs:upload')))} /> : null}
     </>;
-    if (section === 'sessions') return <>
-      <Row icon={<Plus size={17} />} label="New session" onClick={pick(() => newSession())} />
-      {Object.values(sessions).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6).map((s) => <Row key={s.id} label={s.title} active={s.id === activeId} onClick={pick(() => selectSession(s.id))} />)}
-      <Row icon={<FolderOpen size={17} />} label="All sessions" onClick={pick(() => setUi({ panel: 'sessions' }))} />
-    </>;
     if (section === 'library') return <>
       <div className="control-center-thumbs">{Object.values(assets).filter(isListed).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6).map((a) => <button key={a.id} type="button" aria-label={`Attach ${a.kind}`} data-tip="Attach to the prompt" onClick={pick(() => onAsset(a.id))}><AssetMedia assetId={a.id} hoverPlay={false} autoPlay={false} draggable={false} /></button>)}</div>
       <Row icon={<FolderOpen size={17} />} label="Open Library" onClick={pick(openLibrary)} />
     </>;
-    if (section === 'tools') return ALL_TOOLS.map((t) => <Row key={t.id} icon={<t.icon size={17} />} label={t.label} onClick={pick(() => openTool(t))} />);
     return MODES.filter((m) => m.id !== 'agent').map((m) => {
       const off = workspace === 'designer' && (m.id === 'video' || m.id === 'audio' || m.id === 'model3d');
       return <Row key={m.id} icon={<m.icon size={17} />} label={m.label} active={m.id === mode} disabled={off} tip={off ? 'Designer layers hold images, text and shapes' : undefined} right={m.id === mode ? <Check size={14} className="menu-right" /> : null} onClick={pick(() => { setComposer({ mode: m.id }); openDesignerCorner('create'); })} />;

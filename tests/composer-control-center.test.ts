@@ -23,7 +23,7 @@ function openCenter() {
 describe('the "+" control center', () => {
   it('has the sections, Agent as its own item below Create, and the three spaces', () => {
     openCenter();
-    expect(labels('.control-center-nav button')).toEqual(['Attach', 'Sessions', 'Library', 'Tools', 'Create', 'Agent']);
+    expect(labels('.control-center-nav button')).toEqual(['Attach', 'Library', 'Create', 'Agent']);
     expect(labels('.control-center-spaces button')).toEqual(['Studio', 'Nodes', 'Designer']);
   });
   it('attaching still works, and hovering a section shows it without a click', () => {
