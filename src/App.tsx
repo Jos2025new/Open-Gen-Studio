@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { newSession, setUi, useStore } from './store/store';
-import { MessageSquare, Network, PenTool, Plus, Workflow } from './components/ui/icons';
+import { Clock, Folder, MessageSquare, Network, PenTool, Plus, Workflow } from './components/ui/icons';
 import { Popover, usePopover } from './components/ui/Popover';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { ensureSchema, loadCatalogs, loadLlmCatalog } from './engine/catalog';
@@ -135,13 +135,6 @@ export function App() {
             </>}
             {home ? <HomeView /> : space === 'create' ? <CreateSpace /> : space === 'tools' ? <ToolsSpace /> : studioHubOpen ? (
               <div className="studio-sessions-hub">
-                <div className="studio-hub-tabs" role="tablist" aria-label="Studio sections">
-                  <button type="button" role="tab" aria-selected className="studio-hub-tab is-active">Recents</button>
-                  <button type="button" role="tab" aria-selected={false} className="studio-hub-tab" disabled>
-                    <span>Projects</span>
-                    <span className="studio-hub-soon">Soon</span>
-                  </button>
-                </div>
                 <div className="studio-hub-new" aria-label="New">
                   <span className="studio-hub-new-label">New</span>
                   <div className="studio-hub-new-grid">
@@ -166,17 +159,23 @@ export function App() {
                   manageMode
                   onAfterPick={() => { setPrevHubRoute('studio'); setStudioHubOpen(false); }}
                 />
-                <button
-                  ref={fabNewPop.ref}
-                  type="button"
-                  className="studio-hub-fab"
-                  aria-haspopup="menu"
-                  aria-expanded={fabNewPop.open}
-                  onClick={fabNewPop.toggle}
-                >
-                  <Plus size={16} strokeWidth={2.2} />
-                  <span>New</span>
-                </button>
+                <div className="browser-float-dock studio-float-dock" role="navigation" aria-label="Studio sections">
+                  <div className="browser-seg">
+                    <button type="button" className="is-on" aria-pressed="true"><Clock size={16} />Recents</button>
+                    <button type="button" className="studio-seg-soon" disabled title="Coming soon"><Folder size={16} />Projects<span className="studio-hub-soon">Soon</span></button>
+                  </div>
+                  <button
+                    ref={fabNewPop.ref}
+                    type="button"
+                    className="studio-hub-fab"
+                    aria-label="New"
+                    aria-haspopup="menu"
+                    aria-expanded={fabNewPop.open}
+                    onClick={fabNewPop.toggle}
+                  >
+                    <Plus size={22} strokeWidth={2.2} />
+                  </button>
+                </div>
                 <Popover open={fabNewPop.open} anchor={fabNewPop.ref} onClose={fabNewPop.close} placement="top-start" align="end" width={200} label="New">
                   <div className="pc-menu" role="menu">
                     <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { fabNewPop.close(); newSession(); setPrevHubRoute('studio'); setStudioHubOpen(false); }}>
