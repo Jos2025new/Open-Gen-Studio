@@ -355,7 +355,7 @@
     max-width: none;
     min-width: 0;
     margin-inline: 0;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0;
   }
   .ws-designer .tool-dock-stack.is-fixed .tool-dock-card {
     width: 100%;
