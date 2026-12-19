@@ -16,8 +16,11 @@ import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { setUi, useStore } from '../../store/store';
 import { CheckSquare, Eraser, Link2, Link2Off } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
-import { InlineColor } from './InlineControls';
+import { InlineColor, InlineSelect } from './InlineControls';
+import { FontField } from './TokenFields';
 import './TextQuickBar.css';
+
+const WEIGHT_OPTIONS = [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => ({ value: String(w), label: String(w) }));
 
 function SvgIcon({ children, size = 16 }: { children: ReactNode; size?: number }) {
   return (
@@ -278,6 +281,11 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
         token={tokenOf(cur, 'color')}
         onChange={(c, t, p) => apply(tokenPatch('color', c, t, p))}
       />
+
+      <span className="trb-sep" aria-hidden="true" />
+
+      <FontField value={cur} onChange={apply} />
+      <InlineSelect label="Weight" value={String(cur.fontWeight)} options={WEIGHT_OPTIONS} onChange={(v) => apply({ fontWeight: Number(v) })} />
 
       <button type="button" className="trb-btn" aria-label="Clear formatting" data-tip="Clear formatting" onMouseDown={keepFocus} onClick={() => apply(clearTextFormattingPatch())}><Eraser size={15} /></button>
     </div>

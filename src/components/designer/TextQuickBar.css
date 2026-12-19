@@ -5,11 +5,26 @@
   width: 100%;
   min-width: 0;
   overflow-x: auto;
+  touch-action: pan-x;
   scrollbar-width: none;
   padding: 0 0.125rem;
 }
-.text-rich-bar::-webkit-scrollbar {
+.text-rich-bar::-webkit-scrollbar,
+.context-strip::-webkit-scrollbar {
   display: none;
+}
+.context-strip {
+  scrollbar-width: none;
+}
+.context-strip .text-rich-bar {
+  width: auto;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.text-rich-bar > .opt {
+  flex: 0 0 auto;
+  height: 1.875rem;
+  border-radius: var(--r-full);
 }
 .trb-btn {
   flex: 0 0 auto;
