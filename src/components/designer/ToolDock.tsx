@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type Ref } from 'react';
 import { applyBrushPreset, PENCIL_PRESETS } from '../../engine/design/brushPresets';
-import { EyeOff, AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, GripHorizontal, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
+import { EyeOff, AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import type { DesignTool } from '../../engine/design/rules';
 import { toolBlockReason } from '../../engine/design/rules';
@@ -251,13 +251,13 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const move = (next: PointerEvent) => setHeightFrom(startHeight + (vertical ? next.clientY - startY : startY - next.clientY));
           const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', up, { once: true });
-        }}><GripHorizontal size={14} /></button>}
+        }}><span className="sheet-grip-pill" aria-hidden="true" /></button>}
         <div className="tool-dock-settings-grid">
           {selectedVariant.id === 'edit' && <div className="tool-dock-settings tool-dock-edit"><EditCard sessionId={sessionId} doc={doc} /></div>}
           {!selectedVariant.action && selectedVariant.id !== 'edit' && <div className="tool-dock-settings"><ToolSettings sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} card /></div>}
           {selectedVariant.action === 'size' && <div className="tool-dock-actions"><CanvasSize sessionId={sessionId} doc={doc} inline /></div>}
           {selectedVariant.action === 'guides' && <div className="tool-dock-actions"><GuidesCard sessionId={sessionId} doc={doc} /></div>}
-          {selectedVariant.action === 'elements' && <div className="tool-dock-actions"><ElementsCard sessionId={sessionId} doc={doc} /></div>}
+          {selectedVariant.action === 'elements' && <div className="tool-dock-actions"><ElementsCard sessionId={sessionId} doc={doc} onDone={() => { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }} /></div>}
         </div>
       </section>}
     </div>)}
@@ -274,7 +274,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const gridButtonActive = selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
             : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
-          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} usePopupClose={(close) => useSidePopup('tools', close)} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
+          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} usePopupClose={(close) => useSidePopup('tools', close)} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;
@@ -305,7 +305,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           }, false, (element) => { if (element) familyButtons.current.set(family.id, element); else familyButtons.current.delete(family.id); }, variantKey(entryVariant(family, lastVariant) ?? family.variants[0]))}
         </span>;
       })}
-      {designer && <PinnedToolsList families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} />}
+      {designer && <PinnedToolsList families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} />}
       {designer && <ToolboxCustomize families={gridFamilies} vertical={vertical} side={side} renderIcon={renderToolIcon} />}
       {!promptHidden && (!designer || toolboxPrefs.showEye) && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
     </div>

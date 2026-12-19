@@ -21,7 +21,7 @@
 
 .elements-tabs .segmented {
   width: 100%;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  background: var(--pill-tabs-bg);
   border-radius: var(--r-full);
   padding: 0.1875rem;
   border: 0;
@@ -46,11 +46,11 @@
 }
 
 .elements-tabs .segmented button.is-active {
-  background: color-mix(in srgb, var(--text) 12%, transparent);
+  background: var(--pill-tabs-active-bg);
   border: 0;
   color: var(--text);
   font-weight: 500;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 35%, transparent);
+  box-shadow: var(--pill-tabs-active-shadow);
 }
 
 .elements-section {

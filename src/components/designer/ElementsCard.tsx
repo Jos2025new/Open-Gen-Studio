@@ -120,7 +120,7 @@ function ElementThumb({ item, mono = false }: { item: ElementItem; mono?: boolea
   );
 }
 
-export function ElementsCard({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; doc: DesignDoc; onDone?: () => void }) {
   const [tab, setTab] = useState<ElementsTab>('shapes');
   const [newName, setNewName] = useState('');
   const [saveDirectToLib, setSaveDirectToLib] = useState(false);
@@ -136,6 +136,7 @@ export function ElementsCard({ sessionId, doc }: { sessionId: string; doc: Desig
   const onInsert = (el: ElementItem) => {
     const id = insertElementItem(sessionId, doc.id, el);
     if (!id) toast('Could not insert element.', 'error');
+    else onDone?.();
   };
 
   const onCreateCollection = async () => {

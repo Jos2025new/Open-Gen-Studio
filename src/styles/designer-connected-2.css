@@ -29,12 +29,10 @@
 .color-pair-swap { width: 1.875rem; height: 1.875rem; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--field-recessed-border); border-radius: var(--radius-s); background: var(--field-recessed-bg); color: var(--text-2); cursor: pointer; }
 .color-pair-swap:hover { color: var(--text); background: var(--surface-3); }
 .swatch-head { display: flex; align-items: center; gap: 0.375rem; }
-.swatch-tabs { display: flex; flex: 1 1 auto; gap: 0.125rem; padding: 0.125rem; border-radius: var(--radius-s); background: var(--field-recessed-bg); border: 1px solid var(--field-recessed-border); }
-.swatch-tab { position: relative; flex: 1 1 0; height: 1.6875rem; border-radius: calc(var(--radius-s) - 0.125rem); font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); cursor: pointer; transition: color 0.12s ease, background 0.12s ease; }
-.swatch-tab + .swatch-tab::before { content: ''; position: absolute; left: -0.0625rem; top: 0.3125rem; bottom: 0.3125rem; width: 1px; background: var(--field-recessed-border); pointer-events: none; }
-.swatch-tab.is-on::before, .swatch-tab.is-on + .swatch-tab::before { opacity: 0; }
+.swatch-tabs { display: flex; flex: 1 1 auto; gap: 0.125rem; padding: 0.1875rem; border-radius: var(--r-full); background: var(--pill-tabs-bg); border: 0; }
+.swatch-tab { position: relative; flex: 1 1 0; padding: 0.25rem 0.5rem; border: 0; border-radius: var(--r-full); font-size: 0.6875rem; font-weight: 500; color: var(--text-2); background: transparent; cursor: pointer; transition: color 0.12s ease, background 0.12s ease; }
 .swatch-tab:hover { color: var(--text); }
-.swatch-tab.is-on { background: var(--field-on); color: var(--text); font-weight: 600; }
+.swatch-tab.is-on { background: var(--pill-tabs-active-bg); color: var(--text); box-shadow: var(--pill-tabs-active-shadow); }
 .swatch-close { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; border-radius: var(--radius-s); color: var(--text-3); cursor: pointer; flex-shrink: 0; }
 .swatch-close:hover { color: var(--text); background: var(--surface-3); }
 .swatch-palettes-scroll { display: flex; flex-direction: column; gap: 0.375rem; max-height: 13.5rem; overflow-y: auto; }

@@ -14,6 +14,9 @@
   --surface-3: #333537;
   --surface-hover: #2d2f31;
   --overlay: rgba(19, 19, 20, 0.72);
+  --pill-tabs-bg: color-mix(in srgb, var(--text) 5%, transparent);
+  --pill-tabs-active-bg: color-mix(in srgb, var(--text) 12%, transparent);
+  --pill-tabs-active-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 35%, transparent);
 
   --border: #333537;
   --border-strong: #444746;
