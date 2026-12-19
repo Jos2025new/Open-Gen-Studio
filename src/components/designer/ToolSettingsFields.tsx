@@ -60,7 +60,7 @@ export function EditModeOptions({ mode, objects = true }: { mode: 'objects' | 'l
 
 /** Click acts on the topmost layer under the pointer (Auto-select, as Photoshop); off: the selected layer only. */
 export function AutoSelectToggle() {
-  const on = useStore((st) => st.ui.autoSelect ?? false);
+  const on = useStore((st) => st.ui.autoSelect ?? true);
   return <InlineToggle label="Auto-select" checked={on} tip="Click acts on the topmost layer under the pointer. Off: only the selected layer, and a click elsewhere keeps the selection" onChange={(v) => setUi({ autoSelect: v })} />;
 }
 

@@ -62,7 +62,9 @@ export function computeContextualStripPos(
   const minY = Math.min(...corners.map((p) => p.y));
   const maxY = Math.max(...corners.map((p) => p.y));
   const marginX = Math.min(140, Math.max(24, size.w * 0.18));
-  const left = Math.round(Math.max(marginX, Math.min(size.w - marginX, (minX + maxX) / 2)));
+  const left = size.w < 560
+    ? Math.round(size.w / 2)
+    : Math.round(Math.max(marginX, Math.min(size.w - marginX, (minX + maxX) / 2)));
   const aboveY = Math.round(minY - STRIP_H - GAP_PX);
   if (aboveY >= TOP_GUARD) return { left, top: aboveY, placement: 'above' };
   const belowY = Math.round(maxY + GAP_PX);
@@ -168,6 +170,17 @@ export function ContextualActionStrip({
       onPointerDown={(e) => {
         e.stopPropagation();
         if (!pinned) setFrozenPos(computedPos);
+      }}
+      onWheel={(e) => {
+        const el = e.currentTarget;
+        if (el.scrollWidth <= el.clientWidth) return;
+        if ((e.target as HTMLElement).closest('.opt-slider')) return;
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (delta !== 0) {
+          el.scrollLeft += delta;
+          e.preventDefault();
+          e.stopPropagation();
+        }
       }}
     >
       {selectedText && (

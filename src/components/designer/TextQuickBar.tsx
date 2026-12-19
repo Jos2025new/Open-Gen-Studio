@@ -104,7 +104,17 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
   };
 
   return (
-    <div className="text-rich-bar" role="toolbar" aria-label="Text formatting">
+    <div
+      className="text-rich-bar"
+      role="toolbar"
+      aria-label="Text formatting"
+      onWheel={(e) => {
+        const el = e.currentTarget;
+        if (el.scrollWidth <= el.clientWidth) return;
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (delta !== 0) { el.scrollLeft += delta; e.preventDefault(); e.stopPropagation(); }
+      }}
+    >
       <button
         ref={headingPop.ref}
         type="button"
