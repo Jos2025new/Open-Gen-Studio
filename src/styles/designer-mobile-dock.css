@@ -183,6 +183,31 @@
     max-height: calc(100dvh - 9.5rem);
     z-index: 35;
   }
+  .node-side.designer-corner.is-chat-float {
+    position: fixed;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0rem));
+    top: auto;
+    width: calc(100vw - 1rem);
+    max-width: none;
+    min-width: 0;
+    height: min(44dvh, 22rem);
+    min-height: 12rem;
+    max-height: calc(100dvh - 8rem);
+    z-index: 45;
+  }
+  .node-side.designer-corner.is-chat-float .side-drag-grip,
+  .node-side.designer-corner.is-chat-float .side-pin-btn {
+    display: none;
+  }
+  .node-side.designer-corner.is-chat-float .side-head {
+    cursor: default;
+    padding-left: 0.75rem;
+  }
+  body:has(.node-side.designer-corner.is-chat-float) .ws-designer .designer-dock-options {
+    display: none;
+  }
   .ws-designer .composer-tools-bar::-webkit-scrollbar {
     display: none;
   }

@@ -215,19 +215,21 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
     return <section className="node-side designer-corner" aria-label={label}>{children}</section>;
   }
 
-  const clampedRect = rect ? clampFloatingRect({ ...rect, z: 1 }, vp.w, vp.h) : null;
-  const baseStyle = !pinned
+  const isMobile = vp.w <= 767;
+  const clampedRect = !isMobile && rect ? clampFloatingRect({ ...rect, z: 1 }, vp.w, vp.h) : null;
+  const baseStyle = !isMobile && !pinned
     ? (clampedRect ? { left: clampedRect.x, top: clampedRect.y, bottom: 'auto' as const, width: clampedRect.w, height: clampedRect.h } : defaultChatFloatStyle())
     : undefined;
-  const style = { ...baseStyle, zIndex };
+  const style = isMobile ? { zIndex: Math.max(zIndex, 45) } : { ...baseStyle, zIndex };
   const dialog = (
     <section
       ref={secRef}
-      className={`node-side designer-corner is-chat-float${pinned ? ' is-docked-side' : ''}`}
+      className={`node-side designer-corner is-chat-float${pinned && !isMobile ? ' is-docked-side' : ''}`}
       aria-label={label}
       style={style}
       onPointerDown={(e) => {
         bringFloatingSurface('chat');
+        if (window.innerWidth <= 767) return;
         const head = (e.target as HTMLElement).closest('.side-head');
         if (!head || e.button !== 0 || (e.target as HTMLElement).closest('button') || !secRef.current) return;
         const r = secRef.current.getBoundingClientRect();
@@ -269,7 +271,7 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
       }}
     >
       {children}
-      {!pinned && (
+      {!pinned && !isMobile && (
         <div
           className="floating-module-resize"
           aria-label="Resize Conversation dialog"
