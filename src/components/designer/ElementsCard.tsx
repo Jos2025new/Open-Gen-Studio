@@ -19,6 +19,7 @@ import {
   type ElementCollection,
   type ElementItem,
 } from '../../engine/design/elementPacks';
+import { DIAGRAM_COLLECTIONS } from '../../engine/design/elementDiagrams';
 import { toast, useStore } from '../../store/store';
 import { Button, Segmented } from '../ui/primitives';
 import { Plus, Trash2, Upload, X } from '../ui/icons';
@@ -335,6 +336,27 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
 
       {tab === 'collections' && (
         <div className="elements-section">
+          {DIAGRAM_COLLECTIONS.map((col) => (
+            <div key={col.id} className="elements-section">
+              <div className="elements-section-head">
+                <span className="elements-section-title">{col.name}</span>
+                <span className="elements-section-count">{col.items.length}</span>
+              </div>
+              <div className="elements-grid" role="list" aria-label={`${col.name} elements`}>
+                {col.items.map((el) => (
+                  <div key={el.id} className="elements-tile-wrap" role="listitem">
+                    <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
+                      <span className="elements-preview">
+                        <ElementThumb item={el} mono />
+                      </span>
+                      <span className="elements-tile-label">{el.name}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+
           <div className="elements-section-head">
             <span className="elements-section-title">Decorative</span>
             <span className="elements-section-count">{DECORATIVE_ELEMENTS.length}</span>
