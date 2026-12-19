@@ -103,6 +103,20 @@
   .designer-mobile-history-pill .zoom-pill-wrap.is-topbar .zoom-pill-btn {
     padding: 0 0.25rem;
     font-size: 0.75rem;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-full);
+  }
+  .designer-mobile-history-pill .viewport-mobile-btn,
+  .designer-mobile-history-pill .designer-mobile-history-right > button {
+    width: 1.875rem;
+    height: 1.875rem;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-full);
+  }
+  .designer-mobile-history-pill :is(.zoom-pill-btn, .viewport-mobile-btn, .viewport-snap-btn, .viewport-stabilizer-btn, .icon-btn-sm):is(:hover, .is-open, [aria-expanded="true"]) {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .designer-mobile-history-pill .icon-btn-sm {
     width: 1.875rem;
