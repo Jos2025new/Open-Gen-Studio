@@ -54,6 +54,7 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
   const cur: TextStyle = selectedText ?? uiText;
 
   const headingPop = usePopover();
+  const alignPop = usePopover();
   const linkPop = usePopover();
   const [hrefDraft, setHrefDraft] = useState(cur.href ?? '');
 
@@ -74,7 +75,6 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
 
   const isBold = (cur.fontWeight ?? 400) >= 600;
   const indent = clampIndent(cur.indent);
-  const nextAlign = cur.align === 'left' ? 'center' : cur.align === 'center' ? 'right' : 'left';
   const toggleList = (style: TextListStyle) => apply({ listStyle: cur.listStyle === style ? undefined : style });
   const pages = pagesOf(doc);
 
@@ -129,7 +129,44 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
 
       <span className="trb-sep" aria-hidden="true" />
 
-      <button type="button" className="trb-btn" aria-label={`Align ${cur.align}`} data-tip={`Align: ${cur.align} (click to cycle)`} onMouseDown={keepFocus} onClick={() => apply({ align: nextAlign })}><AlignGlyph align={cur.align} /></button>
+      <button
+        ref={alignPop.ref}
+        type="button"
+        className={`trb-btn${alignPop.open ? ' is-on' : ''}`}
+        aria-label={`Align ${cur.align}`}
+        aria-haspopup="menu"
+        aria-expanded={alignPop.open}
+        data-tip={`Align: ${cur.align}`}
+        onMouseDown={keepFocus}
+        onClick={alignPop.toggle}
+      >
+        <AlignGlyph align={cur.align} />
+      </button>
+      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={144} placement="top-start" label="Text alignment">
+        <div className="trb-heading-menu" role="menu">
+          {([
+            ['left', 'Align left'],
+            ['center', 'Align center'],
+            ['right', 'Align right'],
+          ] as const).map(([value, label]) => {
+            const on = cur.align === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                className={`trb-heading-opt${on ? ' is-on' : ''}`}
+                onMouseDown={keepFocus}
+                onClick={() => { apply({ align: value }); alignPop.close(); }}
+              >
+                <AlignGlyph align={value} />
+                <span className="trb-heading-label">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
       <button type="button" className={`trb-btn${cur.listStyle === 'bullet' ? ' is-on' : ''}`} aria-label="Bulleted list" aria-pressed={cur.listStyle === 'bullet'} data-tip="Bulleted list" onMouseDown={keepFocus} onClick={() => toggleList('bullet')}><BulletListGlyph /></button>
       <button type="button" className={`trb-btn${cur.listStyle === 'number' ? ' is-on' : ''}`} aria-label="Numbered list" aria-pressed={cur.listStyle === 'number'} data-tip="Numbered list" onMouseDown={keepFocus} onClick={() => toggleList('number')}><NumberListGlyph /></button>
       <button type="button" className={`trb-btn${cur.listStyle === 'check' ? ' is-on' : ''}`} aria-label="Checklist" aria-pressed={cur.listStyle === 'check'} data-tip="Checklist" onMouseDown={keepFocus} onClick={() => toggleList('check')}><CheckSquare size={15} /></button>
