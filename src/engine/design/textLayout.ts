@@ -1,6 +1,6 @@
 import { createCanvas, ctx2d } from '../../lib/media';
 import { fontStack } from './doc';
-import { indentOffsetPx, listPrefixFor } from './richText';
+import { formatListParagraph, indentOffsetPx } from './richText';
 import type { TextLayer } from '../types';
 import type { TextRun } from '../color/paintTypes';
 
@@ -71,8 +71,7 @@ export function layoutText(l: TextLayer): TextLayout {
   const lines: string[] = [];
   const paras = applyTextCase(l.text, l.textCase).split('\n');
   paras.forEach((rawPara, pi) => {
-    const prefix = listPrefixFor(l.listStyle, pi, rawPara);
-    const para = prefix + rawPara;
+    const para = formatListParagraph(rawPara, l.listStyle, pi);
     const words = para.split(/(\s+)/);
     let line = '';
     for (const w of words) {

@@ -3,7 +3,7 @@ import type { TextLayer } from '../../engine/types';
 import type { View } from '../../engine/design/viewCoordinates';
 import { layoutText } from '../../engine/design/render';
 import { fontFor } from '../../engine/design/textLayout';
-import { applyAutoMarkdown, clampIndent, indentOffsetPx } from '../../engine/design/richText';
+import { applyAutoMarkdown, indentOffsetPx, indentSelectedLines } from '../../engine/design/richText';
 import { hexShown } from '../../lib/color';
 
 /* The in-place text editor over the canvas: a textarea placed and transformed like the text it edits (Stage.tsx). */
@@ -41,6 +41,33 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
       setText(typed);
     });
     return () => { cancelAnimationFrame(t); window.removeEventListener('keydown', keep, true); };
+  }, []);
+
+  const textRef = useRef(text);
+  textRef.current = text;
+  const onPatchRef = useRef(onPatch);
+  onPatchRef.current = onPatch;
+
+  const applyLineIndent = (delta: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    const res = indentSelectedLines(textRef.current, el.selectionStart, el.selectionEnd, delta);
+    if (res.text === textRef.current) return;
+    setText(res.text);
+    textRef.current = res.text;
+    onPatchRef.current?.({ text: res.text });
+    requestAnimationFrame(() => {
+      if (ref.current) ref.current.setSelectionRange(res.start, res.end);
+    });
+  };
+
+  useEffect(() => {
+    const onIndent = (e: Event) => {
+      const delta = (e as CustomEvent<{ delta: 1 | -1 }>).detail?.delta;
+      if (delta === 1 || delta === -1) applyLineIndent(delta);
+    };
+    window.addEventListener('ogs:text-editor-indent', onIndent);
+    return () => window.removeEventListener('ogs:text-editor-indent', onIndent);
   }, []);
 
   const handleTextChange = (next: string) => {
@@ -84,9 +111,9 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
           if (k === 'b') { e.preventDefault(); onPatch({ fontWeight: layer.fontWeight >= 600 ? 400 : 700 }); }
           else if (k === 'i') { e.preventDefault(); onPatch({ italic: !layer.italic }); }
           else if (k === 'u') { e.preventDefault(); onPatch({ underline: !layer.underline }); }
-        } else if (onPatch && e.key === 'Tab') {
+        } else if (e.key === 'Tab') {
           e.preventDefault();
-          onPatch({ indent: clampIndent((layer.indent ?? 0) + (e.shiftKey ? -1 : 1)) });
+          applyLineIndent(e.shiftKey ? -1 : 1);
         }
         e.stopPropagation();
       }}

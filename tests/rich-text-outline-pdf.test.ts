@@ -5,6 +5,7 @@ import {
   clearTextFormattingPatch,
   extractDocumentOutline,
   headingPatch,
+  indentSelectedLines,
   listPrefixFor,
   normalizeHref,
   toggleChecklistAtPoint,
@@ -66,6 +67,17 @@ describe('Rich Text: Auto-Markdown, Headings, Lists, Indent & Links', () => {
     expect(t2).toBe('☐ Buy milk\n☐ Ship code');
     // Click far to the right on text body should NOT toggle (allows dragging layer)
     expect(toggleChecklistAtPoint(layer, 220, 110, 240)).toBeNull();
+  });
+
+  it('indents and outdents only the active line without moving other lines', () => {
+    const src = 'Line 1\nLine 2\nLine 3';
+    // Cursor inside "Line 2" (index 10)
+    const inc = indentSelectedLines(src, 10, 10, 1);
+    expect(inc.text).toBe('Line 1\n\u2003Line 2\nLine 3');
+    expect(inc.start).toBe(11);
+    const dec = indentSelectedLines(inc.text, inc.start, inc.end, -1);
+    expect(dec.text).toBe(src);
+    expect(dec.start).toBe(10);
   });
 
   it('converts inline **bold**, *italic*, ~~strike~~ and [label](url) into TextRun[]', () => {

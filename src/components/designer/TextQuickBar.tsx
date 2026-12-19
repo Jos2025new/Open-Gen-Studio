@@ -87,6 +87,14 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
     }
     apply({ listStyle: nextStyle });
   };
+  const stepIndent = (delta: 1 | -1) => {
+    if (typeof document !== 'undefined' && document.querySelector('textarea.text-editor')) {
+      window.dispatchEvent(new CustomEvent('ogs:text-editor-indent', { detail: { delta } }));
+      return;
+    }
+    apply({ indent: clampIndent(indent + delta) });
+  };
+  const canIndentPerLine = Boolean(selectedText);
   const pages = pagesOf(doc);
 
   const commitHref = () => {
@@ -181,8 +189,8 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
       <button type="button" className={`trb-btn${cur.listStyle === 'bullet' ? ' is-on' : ''}`} aria-label="Bulleted list" aria-pressed={cur.listStyle === 'bullet'} data-tip="Bulleted list" onMouseDown={keepFocus} onClick={() => toggleList('bullet')}><BulletListGlyph /></button>
       <button type="button" className={`trb-btn${cur.listStyle === 'number' ? ' is-on' : ''}`} aria-label="Numbered list" aria-pressed={cur.listStyle === 'number'} data-tip="Numbered list" onMouseDown={keepFocus} onClick={() => toggleList('number')}><NumberListGlyph /></button>
       <button type="button" className={`trb-btn${cur.listStyle === 'check' ? ' is-on' : ''}`} aria-label="Checklist" aria-pressed={cur.listStyle === 'check'} data-tip="Checklist" onMouseDown={keepFocus} onClick={() => toggleList('check')}><CheckSquare size={15} /></button>
-      <button type="button" className="trb-btn" aria-label="Increase indent" disabled={indent >= MAX_TEXT_INDENT} data-tip="Increase indent" onMouseDown={keepFocus} onClick={() => apply({ indent: clampIndent(indent + 1) })}><IndentIncGlyph /></button>
-      <button type="button" className="trb-btn" aria-label="Decrease indent" disabled={indent <= 0} data-tip="Decrease indent" onMouseDown={keepFocus} onClick={() => apply({ indent: clampIndent(indent - 1) })}><IndentDecGlyph /></button>
+      <button type="button" className="trb-btn" aria-label="Increase indent" disabled={!canIndentPerLine && indent >= MAX_TEXT_INDENT} data-tip="Increase indent (Tab)" onMouseDown={keepFocus} onClick={() => stepIndent(1)}><IndentIncGlyph /></button>
+      <button type="button" className="trb-btn" aria-label="Decrease indent" disabled={!canIndentPerLine && indent <= 0} data-tip="Decrease indent (Shift+Tab)" onMouseDown={keepFocus} onClick={() => stepIndent(-1)}><IndentDecGlyph /></button>
 
       <span className="trb-sep" aria-hidden="true" />
 

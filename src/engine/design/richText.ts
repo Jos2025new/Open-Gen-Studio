@@ -70,6 +70,15 @@ export function indentOffsetPx(l: Pick<TextLayer, 'indent' | 'fontSize'>): numbe
   return level > 0 ? level * l.fontSize * 1.25 : 0;
 }
 
+/** Prefix string for a paragraph index given a list style (keeps leading per-line indent before the marker). */
+export function formatListParagraph(rawLine: string, listStyle: TextListStyle | undefined, paraIndex: number): string {
+  const indentMatch = /^([\t \u2003]*)(.*)$/.exec(rawLine);
+  const lead = indentMatch ? indentMatch[1] : '';
+  const body = indentMatch ? indentMatch[2] : rawLine;
+  const prefix = listPrefixFor(listStyle, paraIndex, body);
+  return `${lead}${prefix}${body}`;
+}
+
 /** Prefix string for a paragraph index given a list style. */
 export function listPrefixFor(listStyle: TextListStyle | undefined, paraIndex: number, rawLine = ''): string {
   if (!listStyle || listStyle === 'none') return '';
@@ -80,6 +89,48 @@ export function listPrefixFor(listStyle: TextListStyle | undefined, paraIndex: n
     return '☐ ';
   }
   return '';
+}
+
+const INDENT_UNIT = '\u2003';
+
+/** Indent or outdent only the line(s) covered by [selStart, selEnd], returning updated text and selection range. */
+export function indentSelectedLines(
+  text: string,
+  selStart: number,
+  selEnd: number,
+  delta: 1 | -1,
+): { text: string; start: number; end: number } {
+  const s0 = Math.max(0, Math.min(text.length, selStart));
+  const s1 = Math.max(s0, Math.min(text.length, selEnd));
+  const lineStart = text.lastIndexOf('\n', s0 - 1) + 1;
+  const lineEndIdx = text.indexOf('\n', s1);
+  const blockEnd = lineEndIdx === -1 ? text.length : lineEndIdx;
+  const block = text.slice(lineStart, blockEnd);
+  const lines = block.split('\n');
+  let firstDelta = 0;
+  let totalDelta = 0;
+  const updated = lines.map((line, i) => {
+    if (delta > 0) {
+      if (i === 0) firstDelta = INDENT_UNIT.length;
+      totalDelta += INDENT_UNIT.length;
+      return INDENT_UNIT + line;
+    }
+    let removed = 0;
+    let out = line;
+    if (out.startsWith(INDENT_UNIT)) { out = out.slice(INDENT_UNIT.length); removed = INDENT_UNIT.length; }
+    else if (out.startsWith('\t')) { out = out.slice(1); removed = 1; }
+    else if (out.startsWith('  ')) { out = out.slice(2); removed = 2; }
+    else if (out.startsWith(' ')) { out = out.slice(1); removed = 1; }
+    if (i === 0) firstDelta = -removed;
+    totalDelta -= removed;
+    return out;
+  });
+  const nextText = text.slice(0, lineStart) + updated.join('\n') + text.slice(blockEnd);
+  return {
+    text: nextText,
+    start: Math.max(lineStart, s0 + firstDelta),
+    end: Math.max(lineStart, s1 + totalDelta),
+  };
 }
 
 /** Validate and normalize a hyperlink (allows https://, http://, mailto:, or internal #page:<id>). */
@@ -131,15 +182,15 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     }
   }
 
-  // Per-line checklist trigger: matches `- [ ] `, `- [x] `, `[ ] `, `[x] ` on ANY line
+  // Per-line checklist trigger: matches `- [ ] `, `- [x] `, `[ ] `, `[x] ` on ANY line (preserving leading indent)
   const lines = text.split('\n');
   let checkChanged = false;
   const nextLines = lines.map((line) => {
-    const cm = /^(?:-\s+)?\[([ xX])\]\s(.*)$/.exec(line);
+    const cm = /^([\t \u2003]*)(?:-\s+)?\[([ xX])\]\s(.*)$/.exec(line);
     if (!cm) return line;
     checkChanged = true;
-    const checked = cm[1].toLowerCase() === 'x';
-    return `${checked ? '☑ ' : '☐ '}${cm[2]}`;
+    const checked = cm[2].toLowerCase() === 'x';
+    return `${cm[1]}${checked ? '☑ ' : '☐ '}${cm[3]}`;
   });
   if (checkChanged) {
     text = nextLines.join('\n');
@@ -208,12 +259,16 @@ export function toggleChecklistAtPoint(
   if (li < 0 || li >= rawLines.length) return null;
 
   const line = rawLines[li];
-  const isCheckLine = layer.listStyle === 'check' || line.startsWith('☐ ') || line.startsWith('☑ ');
+  const leadMatch = /^([\t \u2003]*)(.*)$/.exec(line);
+  const lead = leadMatch ? leadMatch[1] : '';
+  const body = leadMatch ? leadMatch[2] : line;
+  const isCheckLine = layer.listStyle === 'check' || body.startsWith('☐ ') || body.startsWith('☑ ');
   if (!isCheckLine) return null;
 
-  const indentPx = indentOffsetPx(layer);
-  const totalW = boxWidth ?? (layer.width > 0 ? layer.width : Math.max(layer.fontSize * 2, line.length * layer.fontSize * 0.6 + indentPx));
-  const estLineW = Math.max(layer.fontSize, (line.startsWith('☐ ') || line.startsWith('☑ ') ? line.length : line.length + 2) * layer.fontSize * 0.58);
+  const lineIndentPx = lead.length * layer.fontSize;
+  const indentPx = indentOffsetPx(layer) + lineIndentPx;
+  const totalW = boxWidth ?? (layer.width > 0 ? layer.width : Math.max(layer.fontSize * 2, body.length * layer.fontSize * 0.6 + indentPx));
+  const estLineW = Math.max(layer.fontSize, (body.startsWith('☐ ') || body.startsWith('☑ ') ? body.length : body.length + 2) * layer.fontSize * 0.58);
   const startX = layer.align === 'center'
     ? layer.x + Math.max(0, (totalW - estLineW) / 2)
     : layer.align === 'right'
@@ -224,9 +279,9 @@ export function toggleChecklistAtPoint(
   if (px < startX - 6 || px > startX + hitW) return null;
 
   const next = [...rawLines];
-  if (line.startsWith('☑ ')) next[li] = `☐ ${line.slice(2)}`;
-  else if (line.startsWith('☐ ')) next[li] = `☑ ${line.slice(2)}`;
-  else next[li] = `☑ ${line}`;
+  if (body.startsWith('☑ ')) next[li] = `${lead}☐ ${body.slice(2)}`;
+  else if (body.startsWith('☐ ')) next[li] = `${lead}☑ ${body.slice(2)}`;
+  else next[li] = `${lead}☑ ${body}`;
   return next.join('\n');
 }
 
