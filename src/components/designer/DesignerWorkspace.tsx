@@ -164,7 +164,14 @@ export function DesignerWorkspace() {
         Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
       <span className="topbar-slash" aria-hidden="true">/</span>
-      <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} />
+      <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly={narrow} />
+      {doc && narrow && (
+        <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs, Create, and Chat">
+          <span className="topbar-mobile-sep" aria-hidden="true" />
+          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
+          <CornerButtons sessionId={sessionId} space="designer" size="sm" />
+        </span>
+      )}
       {doc && !narrow && (
         <span className="topbar-history" role="toolbar" aria-label="Document history">
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
@@ -212,11 +219,8 @@ export function DesignerWorkspace() {
       <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       <ToolHelpLine />
       {doc && narrow && (
-        <div className="designer-mobile-history-pill" role="toolbar" aria-label="Designs, history, and zoom">
+        <div className="designer-mobile-history-pill" role="toolbar" aria-label="History and viewport">
           <div className="designer-mobile-history-left">
-            <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
-            <CornerButtons sessionId={sessionId} space="designer" size="sm" />
-            <span className="designer-mobile-history-sep" aria-hidden="true" />
             <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
             <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
           </div>
