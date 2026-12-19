@@ -25,6 +25,13 @@
   flex: 0 0 auto;
   height: 1.875rem;
   border-radius: var(--r-full);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.text-rich-bar > .opt:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-color: transparent;
 }
 .trb-btn {
   flex: 0 0 auto;
@@ -70,10 +77,10 @@
   align-items: center;
   height: 1.875rem;
   border-radius: var(--r-full);
-  background: var(--field-recessed-bg);
-  border: 1px solid var(--field-recessed-border);
+  background: transparent;
+  border: 0;
   overflow: hidden;
-  margin: 0 0.125rem;
+  margin: 0 0.0625rem;
 }
 .trb-size-step {
   width: 1.5rem;
