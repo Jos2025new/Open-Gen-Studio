@@ -37,10 +37,10 @@ describe('the omnicanvas toolbox', () => {
   it('keeps only select, pan, cut, add, fit view, map, undo, redo and zoom in and out', () => {
     const html = bar(true);
     for (const t of ['Select', 'Pan', 'Cut connections', 'ADD', 'Fit view', 'Map', 'Undo', 'Redo', 'Zoom in', 'Zoom out']) expect(html).toContain(t);
-    for (const t of ['Create', 'Conversation', 'Auto layout', 'Delete selected', 'Search canvas']) expect(html).not.toContain(t);
+    for (const t of ['Create', 'Chat', 'Auto layout', 'Delete selected', 'Search canvas']) expect(html).not.toContain(t);
   });
   it('the ordinary Nodes canvas keeps its full toolbox', () => {
     const html = bar(false);
-    for (const t of ['Auto layout', 'Delete selected', 'Search canvas', 'Create', 'Conversation']) expect(html).toContain(t);
+    for (const t of ['Auto layout', 'Delete selected', 'Search canvas', 'Create', 'Chat']) expect(html).toContain(t);
   });
 });

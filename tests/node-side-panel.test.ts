@@ -45,15 +45,15 @@ function mount() {
 
 it('Create and Conversation live in the toolbox: each opens its view, the same button or the X closes it; closed, nothing shows', () => {
   const { host, root, click } = mount();
-  expect([...host.querySelectorAll('.tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Create', 'Conversation']);
+  expect([...host.querySelectorAll('.tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Create', 'Chat']);
   expect(host.querySelector('.node-side')).toBeNull();
   click('.tools [aria-label="Create"]');
   expect(host.querySelector('.side-create')).not.toBeNull();
   expect(host.querySelector('.side-title')?.textContent).toBe('Create');
   expect(host.querySelector('.tools [aria-label="Create"]')?.getAttribute('aria-pressed')).toBe('true');
-  click('.tools [aria-label="Conversation"]');
-  expect(host.querySelector('.side-title')?.textContent).toBe('Conversation');
-  click('.tools [aria-label="Conversation"]');
+  click('.tools [aria-label="Chat"]');
+  expect(host.querySelector('.side-title')?.textContent).toBe('Chat');
+  click('.tools [aria-label="Chat"]');
   expect(host.querySelector('.node-side')).toBeNull();
   click('.tools [aria-label="Create"]');
   click('[aria-label="Close panel"]');
@@ -80,7 +80,7 @@ it('Create uses the prompt box’s own state: kind, prompt and Generate are link
 it('with a Nodes conversation it opens on it; before any, the Conversation view holds the notices (Undo)', () => {
   setSession({ feed: [{ id: 'n', createdAt: 0, type: 'notice', workspace: 'node', undoNodes: { nodes: [], edges: [] } }] });
   const first = mount();
-  first.click('.tools [aria-label="Conversation"]');
+  first.click('.tools [aria-label="Chat"]');
   expect(first.host.textContent).toContain('Undo');
   act(() => first.root.unmount());
   setSession({ feed: [{ ...user, workspace: 'node', mode: 'agent' }] });
@@ -157,7 +157,7 @@ it('the Designer side toolbox opens the same panel: Create offers only Image (wi
   act(() => document.body.querySelector<HTMLElement>('.side-kind')?.click());
   expect(useStore.getState().ui.designerDock).not.toBe('prompt');
   expect(host.querySelector('.designer-corner')).not.toBeNull();
-  act(() => host.querySelector<HTMLElement>('.tools [aria-label="Conversation"]')?.click());
+  act(() => host.querySelector<HTMLElement>('.tools [aria-label="Chat"]')?.click());
   expect(document.querySelector('.designer-corner .feed-mock')).not.toBeNull();
   act(() => root.unmount());
 });

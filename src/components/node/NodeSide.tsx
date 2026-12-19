@@ -65,7 +65,7 @@ export function CornerButtons({ sessionId, space = 'node', showLabels = false, s
           <span>Create</span>
         </button>
         <span className="canvas-nav-badged mbs-quick-badged">
-          <button type="button" className={`mbs-quick-btn${open && view === 'chat' ? ' is-active' : ''}`} aria-label="Conversation" aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')}>
+          <button type="button" className={`mbs-quick-btn${open && view === 'chat' ? ' is-active' : ''}`} aria-label="Chat" aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')}>
             <MessageSquare size={16} />
             <span>Chat</span>
           </button>
@@ -79,7 +79,7 @@ export function CornerButtons({ sessionId, space = 'node', showLabels = false, s
     <>
       <IconButton icon={LayoutGrid} label="Create" size={size} active={open && view === 'create'} aria-pressed={open && view === 'create'} onClick={() => toggle('create')} />
       <span className="canvas-nav-badged">
-        <IconButton icon={MessageSquare} label="Conversation" size={size} active={open && view === 'chat'} aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')} />
+        <IconButton icon={MessageSquare} label="Chat" size={size} active={open && view === 'chat'} aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')} />
         {items.length ? <span className="canvas-nav-badge num">{items.length}</span> : null}
         {pending ? <span className="pulse-dot" /> : null}
       </span>
@@ -327,7 +327,7 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
   const Icon = shown ? Info : view === 'create' ? LayoutGrid : MessageSquare;
   return <FrameBox
     result={Boolean(shown)}
-    label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'}
+    label={shown ? 'Details' : view === 'create' ? 'Create' : 'Chat'}
     view={view}
     pinned={pinned}
     toolbarPlace={toolbarPlace}
@@ -336,7 +336,7 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
     <div className="side-head">
       {view === 'chat' ? headStart : null}
       <Icon size={14} />
-      <span className={`side-title${!shown && view === 'create' ? ' is-create' : ''}`}>{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Conversation'}</span>
+      <span className={`side-title${!shown && view === 'create' ? ' is-create' : ''}`}>{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Chat'}</span>
       {!shown && view === 'create' ? <CreateHeadControls designer={space === 'designer'} /> : null}
       {view === 'chat' && !shown ? headActions : null}
       {shown ? (
