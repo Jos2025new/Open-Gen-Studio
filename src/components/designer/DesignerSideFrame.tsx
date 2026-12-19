@@ -98,18 +98,19 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
 
 /** Designer: Create opens as a compact popup beside the toolbox; Conversation opens as a floating draggable left dialog without moving the toolbar. */
 export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { sessionId: string; toolbarPlace?: ToolbarPlace }) {
+  const cornerOpen = useCorner((s) => s.open);
   useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
   useEffect(() => {
-    if (!open) return;
+    if (!cornerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
         useCorner.setState({ open: false });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [cornerOpen]);
   useEffect(() => {
     let raf = 0;
     const onOpen = (e: Event) => {

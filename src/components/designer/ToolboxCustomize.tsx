@@ -115,10 +115,10 @@ export function ToolboxCustomize({
     document.documentElement.dataset.toolboxScale = prefs.scale;
   }, [prefs.scale]);
 
-  const onDragMove = (e: PointerEvent<HTMLDivElement>, slot: CoreSlotId) => {
-    if (dragSlot !== slot || !listRef.current) return;
+  const onDragMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!dragSlot || !listRef.current) return;
     const rows = [...listRef.current.querySelectorAll<HTMLElement>('.toolbox-order-row')];
-    const fromIdx = prefs.order.indexOf(slot);
+    const fromIdx = prefs.order.indexOf(dragSlot);
     if (fromIdx < 0) return;
     let targetIdx = fromIdx;
     for (let i = 0; i < rows.length; i++) {
@@ -240,7 +240,16 @@ export function ToolboxCustomize({
               {editOrder ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
             </button>
             {editOrder && (
-              <div ref={listRef} className="toolbox-order-list" role="list" aria-label="Toolbox icon order">
+              <div
+                ref={listRef}
+                className="toolbox-order-list"
+                role="list"
+                aria-label="Toolbox icon order"
+                onPointerMove={onDragMove}
+                onPointerUp={() => setDragSlot(null)}
+                onPointerCancel={() => setDragSlot(null)}
+                onLostPointerCapture={() => setDragSlot(null)}
+              >
                 {prefs.order.map((slot) => (
                   <div
                     key={slot}
@@ -250,13 +259,9 @@ export function ToolboxCustomize({
                     aria-label={`${SLOT_LABELS[slot]} — drag or use up/down arrows to reorder`}
                     onPointerDown={(e) => {
                       if (e.button !== 0) return;
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      listRef.current?.setPointerCapture(e.pointerId);
                       setDragSlot(slot);
                     }}
-                    onPointerMove={(e) => onDragMove(e, slot)}
-                    onPointerUp={() => setDragSlot(null)}
-                    onPointerCancel={() => setDragSlot(null)}
-                    onLostPointerCapture={() => setDragSlot(null)}
                     onKeyDown={(e) => {
                       if (e.key === 'ArrowUp') { e.preventDefault(); moveToolboxSlot(slot, -1); }
                       else if (e.key === 'ArrowDown') { e.preventDefault(); moveToolboxSlot(slot, 1); }
