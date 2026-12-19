@@ -48,14 +48,16 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--text-2);
+    color: var(--text-3);
+    opacity: 0.82;
   }
   .app:has(.ws-designer) .topbar :is(.topbar-hub-back, .topbar-menu, .topbar-mobile-designer-nav .icon-btn-sm) svg {
-    width: 1rem;
-    height: 1rem;
+    width: 0.9375rem;
+    height: 0.9375rem;
   }
   .app:has(.ws-designer) .topbar :is(.topbar-hub-back, .topbar-menu, .topbar-mobile-designer-nav .icon-btn-sm):is(:hover, .is-active, [aria-expanded="true"]) {
     color: var(--text);
+    opacity: 1;
   }
   .app:has(.ws-designer) .topbar .save-indicator.is-saved.is-silent {
     display: none;
