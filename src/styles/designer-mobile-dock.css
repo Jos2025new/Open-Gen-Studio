@@ -283,7 +283,7 @@
     right: auto;
     width: calc(100vw - 1rem);
     max-width: none;
-    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0rem));
+    bottom: calc(3.5rem + env(safe-area-inset-bottom, 0rem));
     top: auto;
     max-height: calc(100dvh - 9.5rem);
     z-index: 35;
