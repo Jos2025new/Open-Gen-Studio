@@ -190,6 +190,10 @@ export function designerKey(e: KeyboardEvent, sessionId: string, doc: DesignDoc 
     const ids = layerSelection(doc.id, doc.activeLayerId, doc.layers.map((l) => l.id));
     const kept = deleteLayers(sessionId, doc.id, ids);
     if (kept) toast(kept === ids.length ? `"${layer.name}" is locked. Unlock it to delete it.` : `${kept} locked layer${kept === 1 ? '' : 's'} kept.`, 'info');
+  } else if (!tools && !mod && !e.altKey && !e.shiftKey && k === 'n') {
+    e.preventDefault();
+    if (e.repeat) return;
+    window.dispatchEvent(new Event('ogs:designer-toggle-n-panel'));
   } else if (!mod && !e.altKey && !e.shiftKey && DESIGN_TOOL_KEYS[e.key.toLowerCase()]) {
     const tool = e.key.toLowerCase() === 'p' && tools && !tools.has('bezier') ? 'lineart' : DESIGN_TOOL_KEYS[e.key.toLowerCase()];
     if (tool === 'select' && ui.tool === 'select' && (!tools || tools.has('select'))) {

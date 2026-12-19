@@ -14,6 +14,10 @@
   --surface-3: #333537;
   --surface-hover: #2d2f31;
   --overlay: rgba(19, 19, 20, 0.72);
+  --pill-tabs-bg: color-mix(in srgb, var(--text) 5%, transparent);
+  --pill-tabs-active-bg: color-mix(in srgb, var(--text) 12%, transparent);
+  --pill-tabs-active-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 35%, transparent);
+  --popover-mobile-max-h: 37dvh;
 
   --border: #333537;
   --border-strong: #444746;
@@ -127,7 +131,11 @@
   --field-bg-hover: var(--surface-3);
   --field-border: transparent;
   --field-radius: var(--radius);
-  --field-fill: color-mix(in srgb, var(--text) 10%, transparent);
+  --field-slider-radius: var(--r-full);
+  --field-fill: color-mix(in srgb, var(--text) 11%, transparent);
+  --field-fill-hover: color-mix(in srgb, var(--text) 17%, transparent);
+  --field-recessed-bg: color-mix(in srgb, var(--bg) 68%, transparent);
+  --field-recessed-border: color-mix(in srgb, var(--text) 13%, transparent);
   /* The chosen option inside a field (InlineChoice, a Segmented in a field): a raised step, never the field's hover. */
   --field-on: var(--surface-3);
   /* Feed lines (agent turns, resolved cards): one left edge, icons in a 13px column, text after a 7px gap. */
@@ -163,6 +171,10 @@
   --shadow-float: 0 4px 14px rgba(60, 64, 67, 0.12);
   --bar-shadow: var(--shadow-float);
   --field-on: #ffffff;
+  --field-recessed-bg: var(--surface-2);
+  --field-recessed-border: var(--border);
+  --pill-tabs-active-bg: var(--field-on);
+  --pill-tabs-active-shadow: var(--shadow-card);
   --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
 }
 /* Blanco: white page, cool blue-grey panels (from Google Vids); the light highlight sets, as in Claro. */
@@ -180,6 +192,10 @@
   --shadow-float: 0 4px 14px rgba(60, 64, 67, 0.12);
   --bar-shadow: var(--shadow-float);
   --field-on: #ffffff;
+  --field-recessed-bg: var(--surface-2);
+  --field-recessed-border: var(--border);
+  --pill-tabs-active-bg: var(--field-on);
+  --pill-tabs-active-shadow: var(--shadow-card);
   --accent-ui: color-mix(in srgb, var(--accent) 82%, var(--surface-3));
 }
 /* Original (legacy, to be retired): exactly the values this file had before the bases; today's corners, no pill. */

@@ -155,9 +155,6 @@
 .swatch-panel { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem; }
 .swatch-row { display: flex; align-items: center; gap: 0.375rem; }
 .swatch-row input[type='color'] { width: 2rem; height: 1.75rem; padding: 0; border: none; background: none; }
-.swatch-hex { flex: 1; min-width: 0; font-family: var(--font-mono, monospace); font-size: var(--fs-s); }
-.swatch-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.25rem; }
-.swatch { aspect-ratio: 1; border-radius: 4px; border: 1px solid var(--border); padding: 0; cursor: pointer; }
 .swatch.is-on { outline: 2px solid var(--accent); outline-offset: 1px; }
 .canvas-size { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 .canvas-size-dims { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

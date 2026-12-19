@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type Ref } from 'react';
 import { applyBrushPreset, PENCIL_PRESETS } from '../../engine/design/brushPresets';
-import { EyeOff, AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, GripHorizontal, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
+import { AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import type { DesignTool } from '../../engine/design/rules';
 import { toolBlockReason } from '../../engine/design/rules';
 import { activeLayer } from '../../engine/design/doc';
 import { createPortal } from 'react-dom';
 import { setUi, useStore } from '../../store/store';
-import { MenuItem } from '../ui/primitives';
-import { Popover, usePopover } from '../ui/Popover';
 import { QUICK, QuickControls } from './QuickSettings';
 import { ToolSettings } from './ToolSettings';
 import { CanvasSize } from './CanvasSize';
@@ -21,6 +19,11 @@ import { useObjectSelection } from '../../engine/design/objectSelection';
 import { toolKey } from '../../engine/shortcuts';
 import { TIP_PRESETS } from '../../engine/design/brushEngine';
 import { entryVariant, initialToolboxState, reduceToolboxState, TOOLBOX, TOOLS_GRID_FAMILIES, variantKey, withKey, type ToolboxFamily, type ToolboxVariant } from './toolboxModel';
+import { PinnedToolsList, ToolboxCustomize } from './ToolboxCustomize';
+import { ToolsGridButton } from './ToolsGridPopover';
+import { useToolboxPrefs, type CoreSlotId } from '../../lib/toolboxPrefs';
+import { CornerButtons } from '../node/NodeSide';
+import { useViewportTier } from '../../lib/breakpoints';
 import '../../styles/tool-dock.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -51,20 +54,6 @@ export function useSidePopup(which: SidePopup, close: () => void, active = true)
 function iconButton(name: string, label: string, active: boolean, onClick: () => void, disabled = false, ref?: Ref<HTMLButtonElement>, key?: string) {
   const Icon = iconFor(name);
   return <button ref={ref} type="button" className={`icon-btn icon-btn-md tone-default ${active ? 'is-active' : ''}`} aria-label={label} aria-pressed={active} aria-disabled={label.includes('Soon:') || undefined} title={label.includes('Soon:') ? label : undefined} disabled={disabled} data-tip={withKey(label, key)} onClick={onClick}><Icon size={16} strokeWidth={1.75} /></button>;
-}
-
-/** The Tools button (Designer): the active one of Select, Ruler, Pen, Brush and Eraser as its icon, and a popup grid with every variant of those families. */
-function ToolsGridButton({ icon, label, active, families, isActive, blockedReason, onPick, vertical, side = 'left' }: { icon: string; label: string; active: boolean; families: ToolboxFamily[]; isActive: (family: ToolboxFamily, variant: ToolboxVariant) => boolean; blockedReason: (variant: ToolboxVariant) => string | null | undefined; onPick: (family: ToolboxFamily, variant: ToolboxVariant) => void; vertical: boolean; side?: 'left' | 'right' }) {
-  const pop = usePopover();
-  useSidePopup('tools', pop.close);
-  return <>
-    {iconButton(icon, `Tools · ${label}`, active, () => { if (!pop.open) announceSidePopup('tools'); pop.toggle(); }, false, pop.ref)}
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={vertical ? (side === 'right' ? 'left-start' : 'right-start') : 'top-center'} width="content" label="Tools" className="tools-grid-pop">
-      <div className="menu tool-grid">
-        {families.flatMap((family) => family.variants.filter((variant) => !variant.soon).map((variant) => <MenuItem key={`${family.id}-${variant.id}`} icon={iconFor(variant.icon)} label={variant.label} active={isActive(family, variant)} disabled={family.variants.length > 1 && !!blockedReason(variant)} tip={withKey(variant.label, variantKey(variant))} onClick={() => { pop.close(); onPick(family, variant); }} />))}
-      </div>
-    </Popover>
-  </>;
 }
 
 function toolFor(family: ToolboxFamily, current: DesignTool, shape: string, rulerKind: string, hardness: number): ToolboxVariant | undefined {
@@ -179,7 +168,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   // The eye sits at the bar's very end, after the zoom rail (the composer's slot), not inside the scrolling tool list.
   const [eyeSlot, setEyeSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setEyeSlot(optionsSlot ? document.querySelector<HTMLElement>('.composer-tools-bar > .tool-dock-eye-slot') : null); }, [optionsSlot]);
-  const hideButton = <button type="button" className={`tool-dock-hide-prompt${promptHidden ? ' is-pill' : ''}`} aria-label="Hide prompt box" aria-pressed={promptHidden} data-tip={promptHidden ? 'Show the prompt box' : 'Hide the prompt box'} onClick={() => setUi({ promptHidden: !promptHidden })}><EyeOff size={16} /></button>;
+  const hideButton = <button type="button" className={`tool-dock-hide-prompt${promptHidden ? ' is-pill' : ''}`} aria-label="Hide prompt box" aria-pressed={promptHidden} data-tip={promptHidden ? 'Show toolbar' : 'Hide toolbar'} onClick={() => setUi({ promptHidden: !promptHidden })}>{promptHidden ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>;
   const gear = showGear && <button type="button" className={`icon-btn icon-btn-md tone-default ${depth === 'open' ? 'is-active' : ''}`} aria-label="Settings" aria-pressed={depth === 'open'} data-tip="Advanced settings" onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button>;
   const cardOpen = depth === 'open' && !!selectedVariant && !selectedVariant.soon && !noCard;
   const variantsRow = bottom && selectedFamily && !stripShown && subtools && !inGrid && selectedFamily.id !== 'layout' && selectedFamily.id !== 'elements' && <div className="tool-dock-variants is-fixed" role="toolbar" aria-label={`${selectedFamily.label} variants`} onKeyDown={moveToolbarFocus}>
@@ -191,7 +180,6 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const sameFamily = !selectedFamily || selectedFamily.id === currentFamily?.id;
   // Keep Quick settings visible above the dock across all viewports (scrollable horizontally on narrow/mobile screens).
   const quickRow = bottom && selectedFamily && sameFamily && !stripShown && (hasQuick || (!designer && showGear)) && <div className="tool-dock-variants is-fixed is-quick" role="toolbar" aria-label="Quick settings" onKeyDown={moveToolbarFocus}>
-    {inGrid && subtools && <>{iconButton(selectedVariant?.icon ?? 'brush', `${selectedVariant?.label ?? 'Brush'} tool`, true, () => undefined)}{hasQuick && <span className="tool-dock-separator" aria-hidden="true" />}</>}
     {hasQuick && <QuickControls tool={currentTool} sessionId={sessionId} doc={doc} />}
     {hasQuick && (currentTool === 'brush' || currentTool === 'eraser') && iconButton('eraser', 'Eraser', currentTool === 'eraser', () => { pickTool(currentTool === 'eraser' ? 'brush' : 'eraser', activeLayerValue); }, false, undefined, toolKey('eraser'))}
     {!designer && gear}
@@ -208,6 +196,20 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
     return { icon: shown?.icon ?? 'brush', label: shown?.label ?? 'Brush' };
   })();
   const gridActive = (family: ToolboxFamily, variant: ToolboxVariant) => family.id === currentFamily?.id && !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && toolFor(family, currentTool, currentShape, rulerKind, brushHardness)?.id === variant.id;
+  const toolboxPrefs = useToolboxPrefs();
+  const isMobile = useViewportTier() === 'mobile';
+  const renderToolIcon = (name: string) => { const I = iconFor(name); return <I size={15} />; };
+  const orderedFamilies = useMemo(() => {
+    if (!designer) return shownFamilies;
+    const slotOf = (f: ToolboxFamily): CoreSlotId | null =>
+      f.id === 'edit' || f.id === 'elements' || f.id === 'settings' || f.id === 'text' ? f.id
+      : f.id === gridAnchorId ? 'tools' : null;
+    return [...shownFamilies].sort((a, b) => {
+      const sa = slotOf(a), sb = slotOf(b);
+      if (!sa || !sb) return 0;
+      return toolboxPrefs.order.indexOf(sa) - toolboxPrefs.order.indexOf(sb);
+    });
+  }, [designer, shownFamilies, gridAnchorId, toolboxPrefs.order]);
 
   const placeStack = (stack: ReactElement) => !bottom ? stack : optionsSlot ? createPortal(stack, optionsSlot) : null;
   const pillHome = optionsSlot?.closest('.composer');
@@ -252,34 +254,35 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const move = (next: PointerEvent) => setHeightFrom(startHeight + (vertical ? next.clientY - startY : startY - next.clientY));
           const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', up, { once: true });
-        }}><GripHorizontal size={14} /></button>}
+        }}><span className="sheet-grip-pill" aria-hidden="true" /></button>}
         <div className="tool-dock-settings-grid">
           {selectedVariant.id === 'edit' && <div className="tool-dock-settings tool-dock-edit"><EditCard sessionId={sessionId} doc={doc} /></div>}
           {!selectedVariant.action && selectedVariant.id !== 'edit' && <div className="tool-dock-settings"><ToolSettings sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} card /></div>}
           {selectedVariant.action === 'size' && <div className="tool-dock-actions"><CanvasSize sessionId={sessionId} doc={doc} inline /></div>}
           {selectedVariant.action === 'guides' && <div className="tool-dock-actions"><GuidesCard sessionId={sessionId} doc={doc} /></div>}
-          {selectedVariant.action === 'elements' && <div className="tool-dock-actions"><ElementsCard sessionId={sessionId} doc={doc} /></div>}
+          {selectedVariant.action === 'elements' && <div className="tool-dock-actions"><ElementsCard sessionId={sessionId} doc={doc} onDone={() => { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }} /></div>}
         </div>
       </section>}
     </div>)}
     {bottom && promptHidden && pillHome && createPortal(hideButton, pillHome)}
     <div className="tool-dock-family" {...dragHandlers} role="toolbar" aria-label="Tools" aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
-      {shownFamilies.map((family) => {
+      {(() => {
+        const settingsOpen = designer && showGear && depth === 'open' && selectedFamily?.id !== 'elements' && selectedFamily?.id !== 'layout';
+        return <>
+      {orderedFamilies.map((family) => {
         if (designer && family.id === 'layout') return null;
-        // Designer: the toolbox's Settings button is the active tool's advanced settings (the card the gear opened). Open, it is lit, not
-        // selected: only the current tool wears the selected look.
         if (designer && family.id === 'settings') {
-          return <span key="settings"><button type="button" className="icon-btn icon-btn-md tone-default" aria-label="Settings" aria-expanded={showGear && depth === 'open'} disabled={!showGear} data-tip={showGear ? 'Advanced settings of the active tool' : 'This tool has no advanced settings'} onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button></span>;
+          return <span key="settings"><button type="button" className={`icon-btn icon-btn-md tone-default${settingsOpen ? ' is-active' : ''}`} aria-label="Settings" aria-expanded={settingsOpen} disabled={!showGear} data-tip={showGear ? 'Advanced settings of the active tool' : 'This tool has no advanced settings'} onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button></span>;
         }
         if (gridFamilies.some((f) => f.id === family.id)) {
-          const gridButtonActive = selectedFamily
+          const gridButtonActive = !settingsOpen && (selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
-            : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
-          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
+            : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v))));
+          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;
-        const shownActive = selectedFamily ? family.id === selectedFamily.id : active;
+        const shownActive = !settingsOpen && (selectedFamily ? family.id === selectedFamily.id : active);
         const familyIcon = family.id === 'pan' && activeVariant ? activeVariant.icon : family.icon;
         const familyLabel = family.id === 'pan' && activeVariant ? activeVariant.label : family.label;
         const soonReason = family.variants.every((variant) => variant.soon) ? family.variants.find((variant) => variant.soon)?.soon : undefined;
@@ -287,11 +290,6 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           {iconButton(familyIcon, `${familyLabel}${soonReason ? ` · Soon: ${soonReason}` : ''}`, shownActive, () => {
             if (soonReason) return;
             if (designer) { announceSidePopup('tools'); setUi({ designerDock: 'tools' }); }
-            if (designer && family.id === 'layout') {
-              if (familyId === 'layout' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
-              else dispatch({ type: 'variant', familyId: 'layout', variantId: 'sizes', open: true });
-              return;
-            }
             if (family.id === 'elements') {
               if (familyId === 'elements' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
               else dispatch({ type: 'variant', familyId: 'elements', variantId: 'elements', open: true });
@@ -306,7 +304,12 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           }, false, (element) => { if (element) familyButtons.current.set(family.id, element); else familyButtons.current.delete(family.id); }, variantKey(entryVariant(family, lastVariant) ?? family.variants[0]))}
         </span>;
       })}
-      {!promptHidden && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
+      {designer && <PinnedToolsList families={gridFamilies} isActive={(f, v) => !settingsOpen && gridActive(f, v)} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} />}
+      {designer && isMobile && !vertical && <CornerButtons sessionId={sessionId} space="designer" size="md" />}
+      {designer && <ToolboxCustomize families={gridFamilies} vertical={vertical} side={side} renderIcon={renderToolIcon} />}
+      {!promptHidden && (!designer || toolboxPrefs.showEye) && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
+        </>;
+      })()}
     </div>
   </div>;
 }

@@ -47,18 +47,33 @@ export function drawDocInfinite(
   ctx: CanvasRenderingContext2D,
   doc: DesignDoc,
   deps: {
-    drawLayer: (c: CanvasRenderingContext2D, l: Layer, own?: boolean) => void;
+    drawLayer: (c: CanvasRenderingContext2D, l: Layer, own?: boolean, opts?: { skipFx?: boolean; wireframe?: boolean }) => void;
     layerBox: (l: Layer) => Box | null;
   },
-  opts: { hideLayerId?: string; viewport?: Box; tiles?: boolean } = {},
+  opts: { hideLayerId?: string; viewport?: Box; tiles?: boolean; skipFx?: boolean; wireframe?: boolean } = {},
 ): void {
-  const steps = fxPlan(doc.layers, opts.hideLayerId);
   const vp = opts.viewport;
   const visibleInVp = (l: Layer): boolean => {
     if (!vp) return true;
     const b = padBox(deps.layerBox(l), layerPaintMargin(l));
     return !b || boxesOverlap(b, vp);
   };
+
+  if (opts.skipFx || opts.wireframe) {
+    const drawOpts = { skipFx: opts.skipFx, wireframe: opts.wireframe };
+    for (const l of doc.layers) {
+      if (!l.visible || l.opacity <= 0 || l.type === 'fx' || l.id === opts.hideLayerId) continue;
+      if (!visibleInVp(l)) continue;
+      if (!opts.wireframe && l.fadeMask) {
+        const b = deps.layerBox(l);
+        if (b) { drawLayerWithFadeMask(ctx, l, b, (c) => deps.drawLayer(c, l, false, drawOpts)); continue; }
+      }
+      deps.drawLayer(ctx, l, false, drawOpts);
+    }
+    return;
+  }
+
+  const steps = fxPlan(doc.layers, opts.hideLayerId);
 
   const paintOne = (target: CanvasRenderingContext2D, l: Layer) => {
     if (l.fadeMask) {

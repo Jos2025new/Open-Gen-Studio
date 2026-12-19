@@ -97,6 +97,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [094: navegación unificada Studio | Create | Library, composer cápsula, bottom sheets y auditoría (2026-12-17/18)](094-2026-12-W51-nav-hub-movil-desktop-y-auditoria.md).
 - [095: auditoría UI pantalla a pantalla, arquitectura 3 zonas y panel Frames & Layouts (2026-12-18)](095-ui-audit-frames-layouts.md).
 - [096: Designer — herramienta `Elements`, colecciones vectoriales e importación SVG/JSON (2026-12-18)](096-designer-elements.md).
+- [097: Designer — modos de viewport estilo Blender, reorganización móvil/desktop, toolbox personalizable, Elements 2×2, Color Picker 3 tabs y auditorías (2026-12-18/19)](097-designer-viewport-blender.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

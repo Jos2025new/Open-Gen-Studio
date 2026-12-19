@@ -2,15 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
-import { Info, LayoutGrid, MessageSquare, Plus, X } from '../ui/icons';
+import { ChevronDown, ChevronRight, FolderOpen, Info, LayoutGrid, MessageSquare, Paperclip, Plus, X } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
+import { isListed } from '../../lib/assetFilter';
 import { setComposer, useStore } from '../../store/store';
 import { FeedList, NoticeView } from '../chat/FeedList';
+import { AssetMedia } from '../ui/AssetMedia';
+import { Popover, usePopover } from '../ui/Popover';
 import { IconButton } from '../ui/primitives';
 import { ResultSummary } from './ResultSummary';
-import { AttachStrip, DesignerTargetChip, SendDirect } from '../composer/Composer';
+import { AttachStrip, SendDirect } from '../composer/Composer';
+import { DesignerTargetChip } from '../composer/DesignerTargetChip';
 import { MediaControls, ModelChip } from '../composer/MediaControls';
 import { MODES } from '../composer/ModeMenu';
 
@@ -61,7 +65,7 @@ export function CornerButtons({ sessionId, space = 'node', showLabels = false, s
           <span>Create</span>
         </button>
         <span className="canvas-nav-badged mbs-quick-badged">
-          <button type="button" className={`mbs-quick-btn${open && view === 'chat' ? ' is-active' : ''}`} aria-label="Conversation" aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')}>
+          <button type="button" className={`mbs-quick-btn${open && view === 'chat' ? ' is-active' : ''}`} aria-label="Chat" aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')}>
             <MessageSquare size={16} />
             <span>Chat</span>
           </button>
@@ -75,10 +79,154 @@ export function CornerButtons({ sessionId, space = 'node', showLabels = false, s
     <>
       <IconButton icon={LayoutGrid} label="Create" size={size} active={open && view === 'create'} aria-pressed={open && view === 'create'} onClick={() => toggle('create')} />
       <span className="canvas-nav-badged">
-        <IconButton icon={MessageSquare} label="Conversation" size={size} active={open && view === 'chat'} aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')} />
+        <IconButton icon={MessageSquare} label="Chat" size={size} active={open && view === 'chat'} aria-pressed={open && view === 'chat'} onClick={() => toggle('chat')} />
         {items.length ? <span className="canvas-nav-badge num">{items.length}</span> : null}
         {pending ? <span className="pulse-dot" /> : null}
       </span>
+    </>
+  );
+}
+
+/** Header controls for Create: subtle divider, collapsible media-kind pill, and ModelChip. */
+function CreateHeadControls({ designer = false }: { designer?: boolean }) {
+  const mode = useStore((s) => s.composer.mode);
+  const kind: MediaKind = mode === 'agent' ? lastKind : mode;
+  const kindPop = usePopover();
+  useEffect(() => {
+    if (mode !== 'agent') lastKind = mode;
+  }, [mode]);
+  const pickKind = (id: typeof mode) => {
+    setComposer({ mode: id });
+    kindPop.close();
+  };
+  const activeKind = MODES.find((m) => m.id === kind) ?? MODES[1];
+  const KindIcon = activeKind.icon;
+  return (
+    <div className="side-head-controls">
+      <span className="side-head-sep" aria-hidden="true" />
+      <button
+        ref={kindPop.ref}
+        type="button"
+        className="side-kind-pill"
+        aria-haspopup="menu"
+        aria-expanded={kindPop.open}
+        aria-label={`Kind: ${activeKind.label}`}
+        onClick={kindPop.toggle}
+      >
+        <KindIcon size={13} aria-hidden="true" />
+        <span>{activeKind.label}</span>
+        <ChevronDown size={11} aria-hidden="true" />
+      </button>
+      <Popover open={kindPop.open} anchor={kindPop.ref} onClose={kindPop.close} placement="bottom-start" align="start" width={180} mobileSheet={false} label="Media kind">
+        <div className="menu" role="menu">
+          {MODES.filter((m) => m.id !== 'agent').map((m) => {
+            const off = designer && m.id !== 'image';
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={m.id === kind}
+                disabled={off}
+                className={`menu-item side-kind${m.id === kind ? ' is-active' : ''}`}
+                data-tip={off ? 'Designer layers hold images, text and shapes' : m.desc}
+                onClick={() => pickKind(m.id)}
+              >
+                <m.icon size={14} aria-hidden="true" />
+                <span className="menu-label">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
+      <ModelChip kind={kind} />
+    </div>
+  );
+}
+
+/** "+" button beside the prompt: Attach (file picker) or Library (pick an existing image as reference). */
+function AddReferenceMenu() {
+  const pop = usePopover();
+  const [showLib, setShowLib] = useState(false);
+  const assets = useStore((s) => s.assets);
+  const attachments = useStore((s) => s.composer.attachments);
+  useEffect(() => {
+    if (!pop.open) setShowLib(false);
+  }, [pop.open]);
+  const libraryImages = showLib
+    ? Object.values(assets)
+        .filter((a) => isListed(a) && a.kind === 'image')
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 12)
+    : [];
+  const attachFromLibrary = (id: string) => {
+    setComposer((c) => ({ attachments: c.attachments.includes(id) ? c.attachments : [...c.attachments, id] }));
+    pop.close();
+  };
+  return (
+    <>
+      <button
+        ref={pop.ref}
+        type="button"
+        className={`side-add-btn${pop.open ? ' is-open' : ''}`}
+        aria-label="Add references"
+        aria-haspopup="menu"
+        aria-expanded={pop.open}
+        data-tip="Add references"
+        onClick={pop.toggle}
+      >
+        <Plus size={15} />
+      </button>
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="top-start" align="start" width={232} mobileSheet={false} label="Add references">
+        <div className="menu side-ref-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              pop.close();
+              window.dispatchEvent(new Event('ogs:attach'));
+            }}
+          >
+            <Paperclip size={14} aria-hidden="true" />
+            <span className="menu-label">Attach</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={`menu-item${showLib ? ' is-active' : ''}`}
+            aria-expanded={showLib}
+            onClick={() => setShowLib((v) => !v)}
+          >
+            <FolderOpen size={14} aria-hidden="true" />
+            <span className="menu-label">Library</span>
+            {showLib ? <ChevronDown size={13} className="menu-right" aria-hidden="true" /> : <ChevronRight size={13} className="menu-right" aria-hidden="true" />}
+          </button>
+          {showLib ? (
+            libraryImages.length ? (
+              <div className="side-ref-lib-grid" role="list" aria-label="Library images">
+                {libraryImages.map((a) => {
+                  const picked = attachments.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="listitem"
+                      className={`side-ref-lib-thumb${picked ? ' is-picked' : ''}`}
+                      aria-label={`Attach ${a.name || 'image'} from Library`}
+                      onClick={() => attachFromLibrary(a.id)}
+                    >
+                      <AssetMedia assetId={a.id} hoverPlay={false} autoPlay={false} draggable={false} />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="side-ref-lib-empty">No images in Library yet.</p>
+            )
+          ) : null}
+        </div>
+      </Popover>
     </>
   );
 }
@@ -88,32 +236,46 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   const mode = useStore((s) => s.composer.mode);
   const text = useStore((s) => s.composer.text);
   const attachments = useStore((s) => s.composer.attachments);
+  const assets = useStore((s) => s.assets);
+  const liveAttachments = attachments.filter((id) => Boolean(assets[id]));
   const kind: MediaKind = mode === 'agent' ? lastKind : mode;
+  const taRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (mode !== 'agent') lastKind = mode;
   }, [mode]);
-  const pickKind = (id: typeof mode) => {
-    setComposer({ mode: id });
-  };
+  useEffect(() => {
+    const ta = taRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    const max = 112;
+    const sh = ta.scrollHeight;
+    ta.style.height = `${Math.min(sh, max)}px`;
+    ta.style.overflowY = sh > max ? 'auto' : 'hidden';
+  }, [text]);
   return (
     <div className="side-create">
-      <div className="side-kinds" role="radiogroup" aria-label="Kind">
-        {MODES.filter((m) => m.id !== 'agent').map((m) => {
-          // As in the prompt box: Designer layers hold images, text and shapes.
-          const off = designer && m.id !== 'image';
-          return <button key={m.id} type="button" role="radio" aria-checked={m.id === kind} disabled={off} className={`side-kind ${m.id === kind ? 'is-active' : ''}`} data-tip={off ? 'Designer layers hold images, text and shapes' : m.desc} onClick={() => pickKind(m.id)}>
-            <m.icon size={14} /> {m.label}
-          </button>;
-        })}
+      <AttachStrip ids={liveAttachments} />
+      <div className="side-prompt-row">
+        <AddReferenceMenu />
+        <textarea
+          ref={taRef}
+          className="side-prompt is-auto"
+          rows={1}
+          value={text}
+          placeholder="Describe what you want to create…"
+          aria-label="Prompt"
+          onChange={(e) => setComposer({ text: e.target.value })}
+        />
       </div>
-      <div className="side-row"><ModelChip kind={kind} />{designer && kind === 'image' ? <DesignerTargetChip /> : null}</div>
-      <textarea className="side-prompt" rows={5} value={text} placeholder="Describe what you want to create…" aria-label="Prompt" onChange={(e) => setComposer({ text: e.target.value })} />
-      <AttachStrip ids={attachments} />
-      <button type="button" className="side-add" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
-        <Plus size={14} /> Add references
-      </button>
-      <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
-      <div className="side-generate"><SendDirect kind={kind} /></div>
+      {designer && kind === 'image' ? (
+        <div className="side-ref-row">
+          <DesignerTargetChip checkbox />
+        </div>
+      ) : null}
+      <div className="side-footer-row">
+        <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
+        <div className="side-generate"><SendDirect kind={kind} showCost={false} /></div>
+      </div>
     </div>
   );
 }
@@ -165,7 +327,7 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
   const Icon = shown ? Info : view === 'create' ? LayoutGrid : MessageSquare;
   return <FrameBox
     result={Boolean(shown)}
-    label={shown ? 'Details' : view === 'create' ? 'Create' : 'Conversation'}
+    label={shown ? 'Details' : view === 'create' ? 'Create' : 'Chat'}
     view={view}
     pinned={pinned}
     toolbarPlace={toolbarPlace}
@@ -174,7 +336,8 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
     <div className="side-head">
       {view === 'chat' ? headStart : null}
       <Icon size={14} />
-      <span className="side-title">{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Conversation'}</span>
+      <span className={`side-title${!shown && view === 'create' ? ' is-create' : ''}`}>{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Chat'}</span>
+      {!shown && view === 'create' ? <CreateHeadControls designer={space === 'designer'} /> : null}
       {view === 'chat' && !shown ? headActions : null}
       {shown ? (
         <button type="button" className="side-icon" aria-label="Close details" data-tip="Back" onClick={() => setDismissed(shown.node.id)}>

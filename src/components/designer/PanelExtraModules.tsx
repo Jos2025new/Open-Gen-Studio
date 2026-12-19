@@ -99,10 +99,6 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
 
   return (
     <div className="panel-extra-stack">
-      <details className="layer-details" open>
-        <summary>Align</summary>
-        <div className="panel-extra-pad"><AlignPanelSection sessionId={sessionId} doc={doc} /></div>
-      </details>
       {layer && layer.type !== 'fx' && (
         <details className="layer-details" open>
           <summary>Layer transform · {layer.name}</summary>
@@ -111,6 +107,10 @@ export function TransformModule({ sessionId, doc }: { sessionId: string; doc: De
           </fieldset>
         </details>
       )}
+      <details className="layer-details" open>
+        <summary>Align</summary>
+        <div className="panel-extra-pad"><AlignPanelSection sessionId={sessionId} doc={doc} /></div>
+      </details>
       <details className="layer-details" open>
         <summary>Page &amp; crop</summary>
         <div className="panel-extra-pad">

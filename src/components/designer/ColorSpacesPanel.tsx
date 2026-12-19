@@ -88,11 +88,11 @@ export function ColorSpacesPanel({
       ['a*', 'Green-Red (a*)', lab[1], -128, 127, 1],
       ['b*', 'Blue-Yellow (b*)', lab[2], -128, 127, 2],
     ];
-    return <div className="color-spaces-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div className="color-fields" style={{ display: 'flex', gap: 6 }}>
+    return <div className="color-spaces-panel">
+      <div className="color-fields">
         {fields.map(([short, label, val, min, max, idx]) => (
-          <label key={short} title={label} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{short}</span>
+          <label key={short} title={label}>
+            <span className="muted">{short}</span>
             <input
               className="color-num"
               type="number"
@@ -101,13 +101,12 @@ export function ColorSpacesPanel({
               step={1}
               aria-label={label}
               value={Math.round(val)}
-              style={{ width: '100%', minWidth: 0 }}
               onChange={(e) => setLabChannel(idx, e.target.value)}
             />
           </label>
         ))}
       </div>
-      <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
+      <span className="muted color-spaces-note">
         CIE D50 Lab {colorValue?.model === 'lab' ? '· exact recipe preserved' : '· ICC-derived'}
       </span>
     </div>;
@@ -120,11 +119,11 @@ export function ColorSpacesPanel({
     ['K', 'Key / Black (%)', cmykPct[3], 3],
   ];
 
-  return <div className="color-spaces-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <div className="color-fields" style={{ display: 'flex', gap: 4 }}>
+  return <div className="color-spaces-panel">
+    <div className="color-fields">
       {cmykFields.map(([short, label, val, idx]) => (
-        <label key={short} title={label} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-          <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{short}</span>
+        <label key={short} title={label}>
+          <span className="muted">{short}</span>
           <input
             className="color-num"
             type="number"
@@ -133,7 +132,6 @@ export function ColorSpacesPanel({
             step={1}
             aria-label={label}
             value={val}
-            style={{ width: '100%', minWidth: 0 }}
             onChange={(e) => setCmykChannel(idx, e.target.value)}
           />
         </label>
@@ -147,7 +145,7 @@ export function ColorSpacesPanel({
         onChange={(v) => setDestProfile(v)}
       />
     )}
-    <div style={{ display: 'flex', gap: 4 }}>
+    <div className="color-spaces-actions">
       <Button
         size="sm"
         variant="ghost"
@@ -169,7 +167,7 @@ export function ColorSpacesPanel({
         4-ink black
       </Button>
     </div>
-    <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
+    <span className="muted color-spaces-note">
       {colorValue?.model === 'cmyk'
         ? `Preserved CMYK (${cmykPct.join('/')})`
         : 'ICC-derived CMYK · FOGRA39'}

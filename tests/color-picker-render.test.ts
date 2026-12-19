@@ -21,7 +21,7 @@ describe('color picker row', () => {
     const html = render(37);
     const row = /<div class="color-fields"[^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? '';
     expect((row.match(/class="color-num"/g) ?? []).length).toBe(4);
-    expect(row).toContain('display:flex');
+    expect((row.match(/<label\b/g) ?? []).length).toBe(4);
   });
   it('the hex shows 8 digits below 100 % and 6 at 100 %', () => {
     expect(hexShown('#34ee25', 0.37)).toBe('#34ee255e');

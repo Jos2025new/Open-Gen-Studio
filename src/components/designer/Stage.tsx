@@ -40,6 +40,7 @@ import { trySample } from './tools/eyedropper';
 import { Ruler } from './StageRuler';
 import { pickUnderPointer } from './stageContextPick';
 import { CropOverlay } from './CropOverlay';
+import { useViewportDisplay } from '../../lib/viewportDisplay';
 
 /** `board`: Studio's embedded Designer: the box whose focus gates the keys, and the room the fit leaves at the bottom. */
 export function Stage(props: StageProps) {
@@ -48,6 +49,8 @@ export function Stage(props: StageProps) {
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter));
   const editingPages = useStore((s) => Boolean(s.ui.editingPages));
   const stageBg = useStore((s) => s.ui.stageBg ?? null);
+  const vpDisplay = useViewportDisplay();
+  const overlays = props.board || vpDisplay.overlays;
   const descriptor = getDesignerTool(tool);
   const { objectEditing, overlay: ToolOverlay } = descriptor;
   const state = useStageState(props, tool, !!objectEditing);
@@ -237,12 +240,12 @@ export function Stage(props: StageProps) {
       <BrushCursor point={cursor.point} view={view} indicator={cursor.indicator} />
       <SelectCursor tool={tool} point={cursor.point} view={view} mods={cursor.mods} />
       <SampleLoupe ref={loupe} />
-      <StrokeRulerOverlay view={view} docId={doc.id} placing={descriptor.placeStrokeRuler} />
+      {overlays && <StrokeRulerOverlay view={view} docId={doc.id} placing={descriptor.placeStrokeRuler} />}
       {objectEditing && (!editLayers || shapeEditing) && <ShapeKnots view={view} sessionId={sessionId} doc={doc} />}
       {ToolOverlay && <ToolOverlay view={view} sessionId={sessionId} doc={doc} state={state} />}
       {objectEditing && !editLayers && <GradientKnots view={view} sessionId={sessionId} doc={doc} />}
-      <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />
-      <AgentGlow view={view} doc={doc} />
+      {overlays && <SnapIndicator view={view} measures={guideLines.m} alignments={guideLines.a} />}
+      {overlays && <AgentGlow view={view} doc={doc} />}
       {cropActive && !props.board ? <CropOverlay sessionId={sessionId} doc={doc} view={view} /> : null}
       {beforeAfter && !props.board ? <div className="stage-before-badge" role="status" aria-live="polite">Original (Before)</div> : null}
       {editingLayer ? (
@@ -266,7 +269,7 @@ export function Stage(props: StageProps) {
           dragging={dragging}
         />
       )}
-      {rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
+      {overlays && rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
         <Ruler key={side} side={side} view={view} size={size} guides={doc.guides} pageOrigin={side === 'top' ? activePageOf(doc).x : activePageOf(doc).y}
           onPointerDown={(e) => {
             if (e.button !== 0) return;

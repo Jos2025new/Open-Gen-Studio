@@ -141,7 +141,11 @@
 .brush-tip-fields { display: flex; flex-direction: column; gap: 0.375rem; flex: 1 1 0; min-width: 0; }
 /* Designer, toolbox outside the prompt box (ToolPalette): the same strip turned upright at the left, the canvas view under
    it in one frame; variants and the settings card open at its right, aligned to its top, like the Nodes toolbox menus. */
-.designer-side { position: absolute; z-index: 10; left: 1rem; top: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.1875rem; padding: var(--toolbar-padding); border: 1px solid var(--bar-line); border-radius: var(--r-m); background: var(--bar-bg); }
+.designer-side { position: absolute; z-index: 10; left: 1rem; top: 3.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.1875rem; padding: var(--toolbar-padding); border: 1px solid var(--bar-line); border-radius: var(--r-m); background: var(--bar-bg); }
+.ws-designer .designer-side > button[aria-label^="Designs"],
+.ws-designer .designer-side > button[aria-label="Create"],
+.ws-designer .designer-side > .canvas-nav-badged,
+.ws-designer .designer-side > .tool-dock-separator { display: none; }
 .designer-side > .composer-options-trigger { order: -1; }
 .ws-designer:has(.layers-panel.modular-panel.panel-side-left:not(.is-peek)) .designer-side:not(.is-side-right) { left: calc(var(--layers-w, 0px) + 1.125rem); }
 .ws-designer:has(.panel-rail.is-standalone.panel-side-left) .designer-side:not(.is-side-right) { left: 4.125rem; }
@@ -151,6 +155,8 @@
 .designer-side.is-side-right .designer-palette.is-side .tool-dock-stack { left: auto; right: calc(100% + var(--toolbar-padding) + 1px + var(--canvas-pop-gap)); flex-direction: row-reverse; }
 .designer-side.is-side-right .designer-palette .icon-btn.is-active::after { left: auto; right: -0.3125rem; }
 .ws-designer:has(.designer-side.is-pinned-side) .composer:has(.composer-tools-bar) { display: none; }
+.ws-designer .composer-dock.is-side-toolbar { left: 0; right: var(--layers-w, 0px); width: auto; max-width: none; transform: none; display: flex; justify-content: center; pointer-events: none; }
+.ws-designer .composer-dock.is-side-toolbar .tool-dock-stack.is-fixed { position: static; width: auto; max-width: min(36.25rem, calc(100% - 2rem)); margin: 0 auto; pointer-events: auto; }
 /* Same frame and icon tone as the main bar (.sidebar::before, .side-btn): one grey at rest, nothing dimmed. */
 .designer-side .tool-dock .tool-dock-family .icon-btn:not(.is-active):not([aria-expanded="true"]):not([aria-disabled="true"]) { opacity: 1; }
 .designer-side .icon-btn:not(.is-active, :hover, :focus-visible, [aria-expanded="true"]) svg { color: var(--text-3); }
@@ -169,12 +175,19 @@
 .designer:has(.designer-side) .document-picker { display: none; }
 .popover.designs-pop { width: 13.25rem; }
 body:has(:is(.designs-pop, .tools-grid-pop)) :is(.designer-side, .designer-dock-options) .tool-dock-stack { display: none; }
-/* The Tools popup: Select, Ruler, Pen, Brush and Eraser variants in three columns of cells, the same menu items as every popup. */
+/* The Tools popup: categorized pills (Draw, Vector, Select, Rulers, View) over a compact 3-column grid. */
 .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.1875rem; }
+.tool-grid[hidden] { display: none; }
 /* The Tools popup wears the toolbox's own frame (bar background, line, radius, shadow), centred over its button, so it reads as part of the bar. */
-.popover.tools-grid-pop { padding: var(--toolbar-padding); background: var(--bar-bg); border-color: var(--bar-line); border-radius: var(--toolbar-radius); box-shadow: var(--bar-shadow); }
+.popover.tools-grid-pop { width: 17.5rem; max-width: calc(100vw - 1.5rem); padding: 0.375rem; background: var(--bar-bg); border-color: var(--bar-line); border-radius: var(--toolbar-radius); box-shadow: var(--bar-shadow); }
+.popover.tools-grid-pop.is-tabs-bottom { display: flex; flex-direction: column; }
+.popover.tools-grid-pop.is-tabs-bottom .tools-grid-tabs { order: 2; margin-bottom: 0; margin-top: 0.375rem; }
+.tools-grid-tabs { display: flex; align-items: center; gap: 0.125rem; padding: 0.1875rem; margin-bottom: 0.375rem; border-radius: var(--r-full); background: var(--pill-tabs-bg); border: 0; }
+.tools-grid-tab { flex: 1 1 auto; min-width: 0; padding: 0.25rem 0.4375rem; border: 0; border-radius: var(--r-full); background: transparent; color: var(--text-2); font-size: 0.6875rem; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background 120ms ease, color 120ms ease; }
+.tools-grid-tab:hover { color: var(--text); }
+.tools-grid-tab.is-active { background: var(--pill-tabs-active-bg); color: var(--text); box-shadow: var(--pill-tabs-active-shadow); }
 /* Each cell is a small tile, icon over its name (as ibisPaint's tool panel), in the app's menu-item colours. */
-.tool-grid .menu-item { flex-direction: column; justify-content: center; gap: 0.1875rem; width: 3.875rem; padding: 0.3125rem 0.1875rem; text-align: center; }
+.tool-grid .menu-item { flex-direction: column; justify-content: center; gap: 0.1875rem; width: 100%; padding: 0.375rem 0.25rem; text-align: center; }
 .tool-grid .menu-icon { width: 0.9375rem; height: 0.9375rem; }
 .tool-grid .menu-label { font-size: var(--fs-xs); line-height: 1.15; }
 .popover.designs-pop.is-up { margin: 0; translate: 0 calc(-1 * var(--toolbar-padding)); }

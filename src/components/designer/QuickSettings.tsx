@@ -64,7 +64,7 @@ function Control({ kind, sessionId, doc }: { kind: QuickKind; sessionId: string;
     case 'gradientOpacity': return <InlineSlider label="Opacity" unit="%" scale={100} min={0.01} max={1} step={0.01} value={gradient.opacity} onChange={(v) => setUi({ gradient: { ...gradient, opacity: v } })} />;
     case 'gradientShape': return <InlineSelect label="Shape" value={gradient.shape} options={[{ value: 'linear' as const, label: 'Linear' }, { value: 'radial' as const, label: 'Radial' }]} onChange={(v) => setUi({ gradient: { ...gradient, shape: v } })} />;
     case 'gradientColors': return <>
-      <ColorPair compact dimSecondary={gradient.mode !== 'two'} />
+      <ColorPair compact dual dimSecondary={gradient.mode !== 'two'} />
       <InlineToggle label="Second" tip="Off: from the color to transparent" checked={gradient.mode === 'two'} onChange={(on) => setUi({ gradient: { ...gradient, mode: on ? 'two' : 'fade' } })} />
     </>;
     case 'flow': return <FlowMenu />;

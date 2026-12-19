@@ -30,6 +30,7 @@ import { beginRender, type RenderOrigin, type RenderTrace } from '../../lib/rend
 import { GCO } from './renderBlend';
 import { hitTestPixelWith, hitTestWith } from './renderHit';
 import { drawDocInfinite } from './renderInfinite';
+import { drawWireframeLayer, drawWireframeShape } from './renderWireframe';
 
 /* One renderer for both the editor view and exports, so what you see is what you export. */
 
@@ -77,8 +78,14 @@ function untransformedBox(l: Layer): Box | null {
   }
 }
 
-function drawShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
-  if (s.blur && s.blur > 0) { drawBlurredShape(ctx, s); return; }
+export interface DrawOptions {
+  skipFx?: boolean;
+  wireframe?: boolean;
+}
+
+function drawShape(ctx: CanvasRenderingContext2D, s: VectorShape, opts?: DrawOptions): void {
+  if (opts?.wireframe) { drawWireframeShape(ctx, s); return; }
+  if (s.blur && s.blur > 0 && !opts?.skipFx) { drawBlurredShape(ctx, s); return; }
   ctx.save();
   paintShape(ctx, s);
   ctx.restore();
@@ -154,10 +161,15 @@ function drawBlurredShape(ctx: CanvasRenderingContext2D, s: VectorShape): void {
 
 
 /** `plain`: at full opacity and normal blend, for FX that filter the layer before it is composited. */
-export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false): void {
+export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false, opts?: DrawOptions): void {
   // FX layers have no pixels of their own: drawDoc applies them (fx/plan.ts).
   if (!l.visible || l.opacity <= 0 || l.type === 'fx') return;
   ctx.save();
+  if (opts?.wireframe) {
+    drawWireframeLayer(ctx, l);
+    ctx.restore();
+    return;
+  }
   ctx.globalAlpha = plain ? 1 : l.opacity;
   ctx.globalCompositeOperation = plain ? 'source-over' : GCO[l.blend] ?? 'source-over';
   if (l.transform && l.type !== 'vector') ctx.transform(...l.transform);
@@ -175,7 +187,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, plain = false
       end();
     }
   } else if (l.type === 'vector') {
-    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l), draw = clipDrawer(l.shapes, drawShape); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, draw, (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => draw(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
+    const paint = (c: CanvasRenderingContext2D) => { const sh = shownLayer(l), draw = clipDrawer(l.shapes, (dc, s) => drawShape(dc, s, opts)); if (hasGroupLook(sh)) paintShapeTree(c, sh, sh.shapes, draw, (g) => GCO[g.blend!] ?? 'source-over'); else shapesIn(sh.shapes, visibleArea(c)).forEach(s => draw(c, s)); l.strokes?.forEach(s => drawStroke(c, s)); };
     // Opacity and blend belong to the layer as a whole, as SVG groups them (W3C Compositing): with more than one
     // paint operation (two shapes, or one with fill and stroke) they are composed first and blended once. One
     // operation, full opacity and Normal stay direct. A pixel mask already composes the layer.
@@ -223,16 +235,29 @@ function drawGrouped(ctx: CanvasRenderingContext2D, l: VectorLayer, paint: (c: C
 }
 
 /** Draw the document in doc coordinates (caller sets the transform). */
-export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number; unclipped?: boolean; viewport?: Box } = {}): void {
+export function drawDoc(ctx: CanvasRenderingContext2D, doc: DesignDoc, opts: { hideLayerId?: string; origin?: RenderOrigin; resolution?: 'preview' | 'document'; exportScale?: number; unclipped?: boolean; viewport?: Box; skipFx?: boolean; wireframe?: boolean } = {}): void {
   if (opts.unclipped) {
     const tiles = !!(ctx.canvas as HTMLCanvasElement | undefined)?.classList?.contains('stage-canvas');
-    drawDocInfinite(ctx, doc, { drawLayer, layerBox }, { hideLayerId: opts.hideLayerId, viewport: opts.viewport, tiles });
+    drawDocInfinite(ctx, doc, { drawLayer, layerBox }, { hideLayerId: opts.hideLayerId, viewport: opts.viewport, tiles, skipFx: opts.skipFx, wireframe: opts.wireframe });
     return;
   }
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, doc.width, doc.height);
   ctx.clip();
+  if (opts.skipFx || opts.wireframe) {
+    if (doc.background && !opts.wireframe) {
+      ctx.fillStyle = doc.background;
+      ctx.fillRect(0, 0, doc.width, doc.height);
+    }
+    const drawOpts: DrawOptions = { skipFx: opts.skipFx, wireframe: opts.wireframe };
+    for (const l of doc.layers) {
+      if (!l.visible || l.opacity <= 0 || l.type === 'fx' || l.id === opts.hideLayerId) continue;
+      drawLayer(ctx, l, false, drawOpts);
+    }
+    ctx.restore();
+    return;
+  }
   const steps = fxPlan(doc.layers, opts.hideLayerId);
   // Editor latency is independent of the domains selected for recording.
   // The editor's stage (retained page) whether or not a trace is recording; the trace only adds its timing.

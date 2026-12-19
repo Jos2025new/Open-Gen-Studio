@@ -29,6 +29,9 @@ import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
 import { DocumentMenu } from './DocumentMenu';
 import { GuidesMenuButton } from './GuidesCard';
+import { SnapControl } from './SnapControl';
+import { STABILIZER_TOOLS, StabilizerControl } from './StabilizerControl';
+import { ViewportDisplayBar, ViewportDisplayMobileButton } from './ViewportDisplayBar';
 import { Stage } from './Stage';
 import { ToolPalette } from './ToolPalette';
 import { DocumentPicker } from './DocumentPicker';
@@ -89,6 +92,7 @@ export function DesignerWorkspace() {
   const exportMenu = usePopover();
   const docBtnRef = useRef<HTMLButtonElement | null>(null);
   const zoomPlace = useZoomControlPlace();
+  const tool = useStore((s) => s.ui.tool);
   const [selectedCurve, setSelectedCurve] = useState<{ layerId: string; strokeId: string; handles: number[] } | null>(null);
   useEffect(() => {
     setSelectedCurve(null);
@@ -160,7 +164,13 @@ export function DesignerWorkspace() {
         Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
       <span className="topbar-slash" aria-hidden="true">/</span>
-      <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} />
+      <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly={narrow} />
+      {doc && narrow && (
+        <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs">
+          <span className="topbar-mobile-sep" aria-hidden="true" />
+          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
+        </span>
+      )}
       {doc && !narrow && (
         <span className="topbar-history" role="toolbar" aria-label="Document history">
           <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
@@ -172,7 +182,29 @@ export function DesignerWorkspace() {
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
-      {doc && <GuidesMenuButton sessionId={sessionId} doc={doc} />}
+      {doc && narrow && (
+        <span className="topbar-mobile-designer-right" role="toolbar" aria-label="History and viewport">
+          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          <span className="topbar-mobile-sep" aria-hidden="true" />
+          {tool === 'move' && <SnapControl variant="topbar" />}
+          <StabilizerControl />
+          <ViewportDisplayMobileButton />
+        </span>
+      )}
+      {doc && !narrow && (
+        <>
+          {STABILIZER_TOOLS.has(tool) && (
+            <span className="viewport-snap-pill">
+              <StabilizerControl />
+            </span>
+          )}
+          <span className={`viewport-snap-pill${tool !== 'move' ? ' is-inactive-tool' : ''}`}>
+            <SnapControl variant="topbar" />
+          </span>
+          <ViewportDisplayBar guidesSlot={<GuidesMenuButton sessionId={sessionId} doc={doc} />} />
+        </>
+      )}
       {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
         <Popover
@@ -195,16 +227,6 @@ export function DesignerWorkspace() {
       <DocumentPicker sessionId={sessionId} docs={visibleDocs} active={doc} />
       <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       <ToolHelpLine />
-      {doc && narrow && (
-        <div className="designer-mobile-history-pill" role="toolbar" aria-label="Designs, history, and zoom">
-          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
-          <CornerButtons sessionId={sessionId} space="designer" size="sm" />
-          <span className="designer-mobile-history-sep" aria-hidden="true" />
-          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
-          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
-          <ZoomPill docId={doc.id} variant="topbar" />
-        </div>
-      )}
       {doc && !narrow && (
         <div className="designer-desktop-corner-bar" role="toolbar" aria-label="Designs, Create, and Conversation">
           <DesignsButton sessionId={sessionId} active={doc} size="md" placement="bottom-start" />
@@ -213,7 +235,7 @@ export function DesignerWorkspace() {
       )}
       <Stage key={doc.id} sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
       <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(sessionId, doc.id)} />
-      {zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}
+      {!narrow && zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}
       <ValueNotice />
       <BrandSyncNotice sessionId={sessionId} />
       <DrawingChoicePrompt sessionId={sessionId} doc={doc} />

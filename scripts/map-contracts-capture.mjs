@@ -39,7 +39,7 @@ export default [
       ['src/engine/captureLibrary.ts', 'export function saveCaptureStyle'],
       ['src/components/assets/SaveStyleForm.tsx', 'saveCaptureStyle('],
       ['src/components/assets/AssetActions.tsx', '<SaveStyleForm'],
-      ['src/components/composer/CaptureChip.tsx', 'Mis estilos'],
+      ['src/components/composer/CaptureChip.tsx', 'My styles'],
       ['src/engine/captureStyles.ts', 'export function resolveCapture'],
       ['src/engine/agent/captureContext.ts', 'saved capture styles'],
       ['src/engine/types.ts', "import('./captureStyles').CaptureCustom"],

@@ -127,15 +127,22 @@ function cloneShapeScaled(s: VectorShape, ox: number, oy: number, k: number): Sh
 }
 
 /** Insert an element item centered on the active page (~28% of page min-dimension) in 1 undo step and select it. */
-export function insertElementItem(sessionId: string, docId: string, el: ElementItem): string | null {
+export function insertElementItem(
+  sessionId: string,
+  docId: string,
+  el: ElementItem,
+  at?: { x: number; y: number },
+): string | null {
   const doc = getDoc(sessionId, docId);
   if (!doc || !el.shapes.length) return null;
   const ap = activePageOf(doc);
   const vb = el.viewBox ?? { w: 100, h: 100 };
   const target = Math.max(24, Math.round(Math.min(ap.width, ap.height) * 0.28));
   const k = target / Math.max(1, vb.w, vb.h);
-  const ox = ap.x + (ap.width - vb.w * k) / 2;
-  const oy = ap.y + (ap.height - vb.h * k) / 2;
+  const w = vb.w * k;
+  const h = vb.h * k;
+  const ox = at && Number.isFinite(at.x) ? at.x - w / 2 : ap.x + (ap.width - w) / 2;
+  const oy = at && Number.isFinite(at.y) ? at.y - h / 2 : ap.y + (ap.height - h) / 2;
   const layer = newVectorLayer(el.name, el.shapes.map((s) => cloneShapeScaled(s, ox, oy, k)));
   mutateDoc(sessionId, docId, (d) => insertLayer(d, layer, 'above'));
   setObjectPick(docId, { layerId: layer.id, ids: layer.shapes.map((s) => s.id) });

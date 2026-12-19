@@ -24,6 +24,7 @@ import {
   reorderRailModule,
   setModuleHeight,
   toggleEnabledModule,
+  toggleFloatingTransform,
   toggleHoverPeek,
   toggleModule,
   toggleModuleCollapse,
@@ -222,6 +223,16 @@ export function LayersPanel({
     window.addEventListener('ogs:mobile-panels-toggle', toggle);
     return () => window.removeEventListener('ogs:mobile-panels-toggle', toggle);
   }, []);
+
+  useEffect(() => {
+    const toggleNPanel = () => {
+      if (getViewportTier() === 'mobile') return;
+      const rightInset = collapsedRef.current ? 56 : (panelRef.current?.offsetWidth || 280);
+      updateLayout((cur) => toggleFloatingTransform(cur, { w: window.innerWidth, h: window.innerHeight }, rightInset));
+    };
+    window.addEventListener('ogs:designer-toggle-n-panel', toggleNPanel);
+    return () => window.removeEventListener('ogs:designer-toggle-n-panel', toggleNPanel);
+  }, [updateLayout]);
 
   // Escape closes temporary collapsed drawer (only if no inner Popover/input already handled it).
   useEffect(() => {

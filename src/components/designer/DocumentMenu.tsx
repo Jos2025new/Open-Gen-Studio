@@ -1,6 +1,6 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
+  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, FileText, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { deleteDoc, newBlankDoc, renameDoc } from '../../engine/design/actions';
@@ -46,6 +46,7 @@ interface DocumentMenuProps {
   triggerRef?: RefObject<HTMLButtonElement | null>;
   exportOpen?: boolean;
   onCloseExport?: () => void;
+  iconOnly?: boolean;
 }
 
 /**
@@ -53,7 +54,7 @@ interface DocumentMenuProps {
  * groups file/I-O actions (New document, Import image / SVG, Save now, Save to Library, Export)
  * and Document setup (Page & background, Color & Soft-Proof).
  */
-export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, exportOpen, onCloseExport }: DocumentMenuProps) {
+export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, exportOpen, onCloseExport, iconOnly = false }: DocumentMenuProps) {
   const menuPop = usePopover();
   const triggerBtnRef = triggerRef ?? menuPop.ref;
   const [sub, setSub] = useState<DocSubPanel>(null);
@@ -124,10 +125,19 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
           else menuPop.setOpen(true);
         }}
       >
-        {proofActive ? <Eye size={14} className="topbar-doc-proof-icon" aria-hidden="true" /> : null}
-        <span>Document</span>
-        {proof.gamutWarning && doc ? <span className="color-pill-gamut-dot" aria-hidden="true" /> : null}
-        <ChevronDown size={13} aria-hidden="true" />
+        {iconOnly ? (
+          <>
+            <FileText size={16} aria-hidden="true" />
+            {proof.gamutWarning && doc ? <span className="color-pill-gamut-dot" aria-hidden="true" /> : null}
+          </>
+        ) : (
+          <>
+            {proofActive ? <Eye size={14} className="topbar-doc-proof-icon" aria-hidden="true" /> : null}
+            <span>Document</span>
+            {proof.gamutWarning && doc ? <span className="color-pill-gamut-dot" aria-hidden="true" /> : null}
+            <ChevronDown size={13} aria-hidden="true" />
+          </>
+        )}
       </button>
 
       <Popover

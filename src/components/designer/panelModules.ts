@@ -355,6 +355,26 @@ export function floatModule(
   };
 }
 
+/** Blender-style N-panel toggle: floats/closes the Transform module in the top-right corner of the stage without mutating the doc. */
+export function toggleFloatingTransform(
+  layout: PanelLayout,
+  viewport = { w: 1280, h: 800 },
+  rightInset = 300,
+): PanelLayout {
+  if (layout.floating.transform) {
+    return toggleModule(layout, 'transform', viewport);
+  }
+  const meta = MODULE_BY_ID.transform;
+  const inset = layout.panelSide === 'left' ? 0 : rightInset;
+  const x = Math.max(24, viewport.w - inset - meta.defaultFloating.w - 16);
+  const y = 56;
+  const next = floatModule(layout, 'transform', { x, y }, viewport);
+  return {
+    ...next,
+    enabledModules: next.enabledModules.includes('transform') ? next.enabledModules : [...next.enabledModules, 'transform'],
+  };
+}
+
 export function dockModule(layout: PanelLayout, id: PanelModuleId): PanelLayout {
   const floating = { ...layout.floating };
   delete floating[id];

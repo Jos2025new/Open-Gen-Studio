@@ -106,7 +106,8 @@ export function ToolPalette(settings: ComponentProps<typeof ToolSettings>) {
     </div>
   </>, slot.bar) : null;
   const side = toolbarPlace === 'right' ? 'right' : 'left';
-  const sideClass = `designer-side${side === 'right' ? ' is-side-right' : ''}${toolbarPlace !== 'bottom' ? ' is-pinned-side' : ''}`;
+  const pinnedSide = toolbarPlace !== 'bottom';
+  const sideClass = `designer-side${side === 'right' ? ' is-side-right' : ''}${pinnedSide ? ' is-pinned-side' : ''}`;
   const attachAsset = (id: string) => {
     const st = useStore.getState();
     const kind = st.assets[id]?.kind;
@@ -128,7 +129,7 @@ export function ToolPalette(settings: ComponentProps<typeof ToolSettings>) {
     <CornerButtons sessionId={settings.sessionId} space="designer" />
     <span className="tool-dock-separator" aria-hidden="true" />
     <div className="designer-palette is-side">
-      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} vertical side={side} />
+      <ToolDock sessionId={settings.sessionId} doc={settings.doc} selectedCurve={settings.selectedCurve} vertical side={side} designer={pinnedSide} optionsSlot={pinnedSide ? slot.options : null} />
     </div>
     <DesignerCorner sessionId={settings.sessionId} toolbarPlace={toolbarPlace} />
     <ComposerOptions
