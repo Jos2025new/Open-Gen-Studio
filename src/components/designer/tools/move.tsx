@@ -13,7 +13,8 @@ import { editableShapeAt } from '../../../engine/design/shapeLook';
 import { commitEdit, getRasterSurface } from '../../../engine/design/raster';
 import { commitPaintedMove, dragGroups, otherGroups, snapBox, topObjectLayer } from '../stageObjMove';
 import { record } from '../../../engine/design/history';
-import { getDoc, rebasePaintLayer, setActiveLayer } from '../../../engine/design/actions';
+import { getDoc, patchLayer, rebasePaintLayer, setActiveLayer } from '../../../engine/design/actions';
+import { toggleChecklistAtPoint } from '../../../engine/design/richText';
 import { setDoc, toast, useStore, setUi } from '../../../store/store';
 import { gestureBuffers } from '../../../engine/design/affine';
 import { editShape, isPicked, objectPicks, pickedIn, pickObject, setObjectPick, setObjectPicks } from '../../../engine/design/objectSelection';
@@ -33,12 +34,24 @@ import { HANDLE, type StageState } from '../stageState';
 import type { Drag, GestureMap, PointerHover, PointerPress, ToolDescriptor, ToolSettingsProps } from './types';
 import { AutoSelectToggle, EditModeToggle, EditOps, curveStyle } from '../ToolSettingsFields';
 
+function pickHandle(
+  handles: StageState['handles'],
+  p: { x: number; y: number },
+  tBox: StageState['tBox'],
+  zoom: number,
+) {
+  const baseTol = (HANDLE + 4) / zoom;
+  // Inside the selection box, cap handle reach to 22% of the shortest side so small text/shapes stay easy to grab & move.
+  const inside = Boolean(tBox && p.x >= tBox.x && p.x <= tBox.x + tBox.w && p.y >= tBox.y && p.y <= tBox.y + tBox.h);
+  const tol = inside && tBox ? Math.min(baseTol, Math.min(tBox.w, tBox.h) * 0.22) : baseTol;
+  return [...handles].reverse().find((h) => Math.abs(p.x - h.x) <= tol && Math.abs(p.y - h.y) <= tol);
+}
+
 function beginMove({ state, current, act, p, e }: PointerPress) {
   const { sessionId, doc, drag, view, handles, tBox, pivotAt, xformTargets, selectedCurve, influence, editLayers, setSelectedCurve, setEditMarquee, setDismissedFor, dismissed } = state;
   const move = startPixelMove(sessionId, current, p, 3 / view.zoom);
   if (move) { if (move !== true) drag.current = { kind: 'pixelMove', move, start: p }; return; }
-  const tol = (HANDLE + 4) / view.zoom;
-  const hHit = [...handles].reverse().find((h) => Math.abs(p.x - h.x) <= tol && Math.abs(p.y - h.y) <= tol);
+  const hHit = pickHandle(handles, p, tBox, view.zoom);
   if (hHit && tBox && pivotAt) {
     const ts = xformTargets(current);
     drag.current = { kind: 'xform', pre: current, op: hHit.op, h: hHit, startX: p.x, startY: p.y, cx: pivotAt.x, cy: pivotAt.y, box: tBox, bases: ts.map((t) => ({ ...t, buffers: gestureBuffers(t.layer) })) };
@@ -57,7 +70,18 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   setSelectedCurve(null);
   setDismissedFor(null);
 
-  const marquee = beginEditMarquee({ doc: current, point: p, layersMode: editLayers, shift: e.shiftKey, alt: e.altKey, autoSelect: useStore.getState().ui.autoSelect ?? false });
+  // Interactive checklist toggle: clicking directly on a ☐ / ☑ glyph in Edit mode toggles it.
+  const checkHit = hitTest(current, p.x, p.y);
+  if (checkHit?.type === 'text' && checkHit.visible && !checkHit.locked && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const toggled = toggleChecklistAtPoint(checkHit, p.x, p.y, layerBox(checkHit)?.w);
+    if (toggled !== null) {
+      setActiveLayer(sessionId, doc.id, checkHit.id);
+      patchLayer(sessionId, doc.id, checkHit.id, { text: toggled });
+      return;
+    }
+  }
+
+  const marquee = beginEditMarquee({ doc: current, point: p, layersMode: editLayers, shift: e.shiftKey, alt: e.altKey, autoSelect: useStore.getState().ui.autoSelect ?? true });
   if (marquee) {
     drag.current = marquee;
     setEditMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
@@ -69,7 +93,7 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   if (!editLayers) {
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
     const owner = (l: Layer | null | undefined) => (l && l.visible && !l.locked ? l : null);
-    const top = clickCandidate(useStore.getState().ui.autoSelect ?? false, hitTestPixel(current, p.x, p.y), act ?? undefined, (l) => !!objectAt(l, p.x, p.y));
+    const top = clickCandidate(useStore.getState().ui.autoSelect ?? true, hitTestPixel(current, p.x, p.y), act ?? undefined, (l) => !!objectAt(l, p.x, p.y));
     let layer: Layer | null = null;
     const picks = objectPicks(doc.id);
     const pickedLayerIds = pickedLayers(doc.id, current.layers.map((l) => l.id));
@@ -114,7 +138,7 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
       return;
     }
     // A layer with no parts (image, text, a painted layer without strokes): its content is the object.
-    const auto = useStore.getState().ui.autoSelect ?? false;
+    const auto = useStore.getState().ui.autoSelect ?? true;
     const whole = auto ? hitTestPixel(current, p.x, p.y) : pixelTarget(current, p.x, p.y, false);
     if (!whole && !auto && hitTestPixel(current, p.x, p.y)) return;
     setObjectPick(doc.id, null);
@@ -182,10 +206,9 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   return;
 }
 
-function hoverMove({ state: { view, handles, hoverHandle, setHoverHandle }, p }: PointerHover) {
+function hoverMove({ state: { view, handles, tBox, hoverHandle, setHoverHandle }, p }: PointerHover) {
   // The cursor says what a handle does before it is pressed.
-  const tol = (HANDLE + 4) / view.zoom;
-  const h = [...handles].reverse().find((k) => Math.abs(p.x - k.x) <= tol && Math.abs(p.y - k.y) <= tol);
+  const h = pickHandle(handles, p, tBox, view.zoom);
   if (!sameHandle(h, hoverHandle)) setHoverHandle(h ?? null);
 }
 

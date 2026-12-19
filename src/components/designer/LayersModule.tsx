@@ -15,6 +15,7 @@ import {
   Lock,
   Merge,
   MoreHorizontal,
+  Plus,
   RotateCcw,
   Shapes,
   Sparkles,
@@ -54,6 +55,8 @@ import { FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
 import { RasterLimitControls } from './RasterLimitControls';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
 import { paintThumb, type SlicedPaint } from './thumbSlices';
+import { OutlinePanel } from './OutlinePanel';
+import { extractDocumentOutline } from '../../engine/design/richText';
 
 const BLENDS: Layer['blend'][] = BLEND_MODES;
 
@@ -183,8 +186,19 @@ export function LayersModule({
     setDrag(null);
   };
 
+  const [viewTab, setViewTab] = useState<'layers' | 'outline'>('layers');
+  const addPop = usePopover();
+  const outlineCount = extractDocumentOutline(doc).length;
+
   return (
     <div className="layers-module-wrap">
+      <div className="layers-view-tabs" role="tablist" aria-label="Layers or Outline">
+        <button type="button" role="tab" aria-selected={viewTab === 'layers'} className={`layers-view-tab${viewTab === 'layers' ? ' is-active' : ''}`} onClick={() => setViewTab('layers')}>Layers</button>
+        <button type="button" role="tab" aria-selected={viewTab === 'outline'} className={`layers-view-tab${viewTab === 'outline' ? ' is-active' : ''}`} onClick={() => setViewTab('outline')}>
+          Outline{outlineCount > 0 ? <span className="layers-view-count">{outlineCount}</span> : null}
+        </button>
+      </div>
+      {viewTab === 'outline' ? <OutlinePanel sessionId={sessionId} doc={doc} /> : <>
       {layer && (
         <fieldset className="layer-appearance" disabled={layer.locked} aria-label="Selected layer appearance">
           <div className="prop-row">
@@ -251,22 +265,30 @@ export function LayersModule({
                     {l.type === 'fx' ? <Icon size={16} /> : <LayerThumb doc={doc} layer={l} />}
                   </span>
                   {l.type === 'fx' && <span className="layer-fx-target" data-tip="What this FX layer acts on">→ {l.scope === 'layer' ? fxTarget(doc.layers, l.id)?.name ?? 'no layer under it' : 'everything below'}</span>}
-                  {layer?.id !== l.id && <LayerName name={l.name} onRename={(name) => { if (!l.locked) patchLayer(sessionId, doc.id, l.id, { name }); }} />}
+                  {layer?.id !== l.id && (
+                    <span className="layer-info">
+                      <LayerName name={l.name} onRename={(name) => { if (!l.locked) patchLayer(sessionId, doc.id, l.id, { name }); }} />
+                      <span className="layer-meta num">{Math.round((l.opacity ?? 1) * 100)}% · {(l.blend ?? 'normal').replace('-', ' ')}</span>
+                    </span>
+                  )}
                 </button>
                 {layer?.id === l.id && (
-                  <input
-                    key={l.id + l.name}
-                    className="layer-name-inline"
-                    aria-label="Name"
-                    defaultValue={l.name}
-                    disabled={l.locked}
-                    onBlur={(e) => { if (e.target.value.trim() && e.target.value !== l.name && !l.locked) patchLayer(sessionId, doc.id, l.id, { name: e.target.value.trim() }); }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') e.currentTarget.blur();
-                      if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); }
-                      e.stopPropagation();
-                    }}
-                  />
+                  <span className="layer-info is-active">
+                    <input
+                      key={l.id + l.name}
+                      className="layer-name-inline"
+                      aria-label="Name"
+                      defaultValue={l.name}
+                      disabled={l.locked}
+                      onBlur={(e) => { if (e.target.value.trim() && e.target.value !== l.name && !l.locked) patchLayer(sessionId, doc.id, l.id, { name: e.target.value.trim() }); }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                        if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); }
+                        e.stopPropagation();
+                      }}
+                    />
+                    <span className="layer-meta num">{Math.round((l.opacity ?? 1) * 100)}% · {(l.blend ?? 'normal').replace('-', ' ')}</span>
+                  </span>
                 )}
                 <span className="layer-kind" data-tip={l.type === 'fx' ? `${l.group} layer` : `${l.type} layer`} aria-label={l.type === 'fx' ? `${l.group} layer` : `${l.type} layer`}><Icon size={13} /></span>
                 <LayerUnreadable layer={l} />
@@ -282,22 +304,55 @@ export function LayersModule({
         })}
         {!doc.layers.length && <p className="empty-block">Add a layer, draw a shape, or drag an image here.</p>}
       </div>
-      <div className="layer-actions">
-        <IconButton icon={Image} label="New raster layer · pixels: paint, images" size="sm" onClick={() => addEmptyLayer(sessionId, doc.id, 'raster')} />
-        <IconButton icon={Shapes} label="New vector layer · shapes and lineart" size="sm" onClick={() => addEmptyLayer(sessionId, doc.id, 'vector')} />
-        <IconButton icon={Type} label="New text layer" size="sm" onClick={() => addEmptyLayer(sessionId, doc.id, 'text')} />
-        <FxMenu sessionId={sessionId} doc={doc} layer={layer} />
+      <div className="layer-actions" role="toolbar" aria-label="Layer actions">
+        <div className="layer-actions-group">
+          <button
+            ref={addPop.ref}
+            type="button"
+            className={`layer-add-trigger${addPop.open ? ' is-open' : ''}`}
+            aria-label="Add layer"
+            aria-haspopup="menu"
+            aria-expanded={addPop.open}
+            onClick={addPop.toggle}
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span className="layer-add-label">Add</span>
+            <ChevronDown size={12} className="layer-add-caret" aria-hidden="true" />
+          </button>
+          <Popover open={addPop.open} anchor={addPop.ref} onClose={addPop.close} placement="top-start" width={205} label="Add layer">
+            <div className="menu" role="menu">
+              <MenuItem icon={Image} label="Raster layer" detail="Pixels, paint & images" onClick={() => { addEmptyLayer(sessionId, doc.id, 'raster'); addPop.close(); }} />
+              <MenuItem icon={Shapes} label="Vector layer" detail="Shapes & lineart" onClick={() => { addEmptyLayer(sessionId, doc.id, 'vector'); addPop.close(); }} />
+              <MenuItem icon={Type} label="Text layer" detail="Headings, lists & rich text" onClick={() => { addEmptyLayer(sessionId, doc.id, 'text'); addPop.close(); }} />
+            </div>
+          </Popover>
+          <FxMenu sessionId={sessionId} doc={doc} layer={layer} />
+          {layer && (
+            <>
+              <span className="layer-actions-sep" aria-hidden="true" />
+              <IconButton icon={Copy} label="Duplicate layer" size="sm" onClick={() => duplicateLayer(sessionId, doc.id, layer.id)} />
+              {layer.type === 'raster' && (
+                <IconButton ref={pop.ref} size="sm" icon={Sparkles} label="Operations" className="layer-ops-btn" disabled={layer.locked} data-tip="Operations · relight, upscale, remove background…" onClick={() => { setOp(null); pop.toggle(); }} />
+              )}
+              <IconButton icon={ArrowUp} label="Move layer up" size="sm" disabled={index === doc.layers.length - 1} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, 1); }} />
+              <IconButton icon={ArrowDown} label="Move layer down" size="sm" disabled={index === 0} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, -1); }} />
+              <IconButton icon={Merge} label="Merge down (Ctrl+E)" size="sm" disabled={index === 0 || layer.locked} onClick={() => { void mergeDown(sessionId, doc.id, layer.id); }} />
+              {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId) ? (
+                <IconButton icon={FolderOutput} label="Ungroup layers" size="sm" onClick={() => ungroup(sessionId, doc.id, layer.groupId!)} />
+              ) : (
+                <IconButton icon={FolderInput} label="Group layers (Ctrl+G)" size="sm" disabled={picked.length < 2} onClick={() => groupLayers(sessionId, doc.id, picked)} />
+              )}
+            </>
+          )}
+        </div>
         {layer && (
-          <>
-            <IconButton icon={Copy} label="Duplicate layer" size="sm" onClick={() => duplicateLayer(sessionId, doc.id, layer.id)} />
-            {layer.type === 'raster' && (
-              <IconButton ref={pop.ref} size="sm" icon={Sparkles} label="Operations" className="layer-ops-btn" disabled={layer.locked} data-tip="Operations · relight, upscale, remove background…" onClick={() => { setOp(null); pop.toggle(); }} />
-            )}
-            <IconButton icon={ArrowUp} label="Move layer up" size="sm" disabled={index === doc.layers.length - 1} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, 1); }} />
-            <IconButton icon={ArrowDown} label="Move layer down" size="sm" disabled={index === 0} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, -1); }} />
+          <div className="layer-actions-end">
+            <IconButton ref={morePop.ref} icon={MoreHorizontal} label="More layer actions" size="sm" aria-haspopup="menu" aria-expanded={morePop.open} data-tip="Rasterize, panel layout" onClick={morePop.toggle} />
             <IconButton icon={Trash} label={picked.length > 1 ? `Delete ${picked.length} layers` : 'Delete layer'} size="sm" tone="danger" disabled={picked.every((id) => doc.layers.find((l) => l.id === id)?.locked)} onClick={() => deleteLayers(sessionId, doc.id, picked)} />
-            <IconButton ref={morePop.ref} icon={MoreHorizontal} label="More layer actions" size="sm" aria-haspopup="menu" aria-expanded={morePop.open} data-tip="Merge down, rasterize, group · panel layout" onClick={morePop.toggle} />
-            <Popover open={morePop.open} anchor={morePop.ref} onClose={() => { setConfirmRestore(false); morePop.close(); }} placement="top-start" width={230} label="More layer actions">
+          </div>
+        )}
+        {layer && (
+          <Popover open={morePop.open} anchor={morePop.ref} onClose={() => { setConfirmRestore(false); morePop.close(); }} placement="top-start" align="end" width={230} label="More layer actions">
               <div className="menu" role="menu">
                 {confirmRestore ? (
                   <MenuConfirm
@@ -317,8 +372,7 @@ export function LayersModule({
                   </>
                 )}
               </div>
-            </Popover>
-          </>
+          </Popover>
         )}
       </div>
       {layer && (
@@ -327,6 +381,7 @@ export function LayersModule({
         </Popover>
       )}
       {(() => { const f = doc.layers.find((l) => l.id === fxEdit); return f?.type === 'fx' ? <FxEditorPopover sessionId={sessionId} doc={doc} layer={f} anchor={fxRow} onClose={() => setFxEdit(null)} /> : null; })()}
+      </>}
     </div>
   );
 }

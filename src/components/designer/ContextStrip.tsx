@@ -1,7 +1,10 @@
-import { Settings2 } from '../ui/icons';
-import type { DesignDoc, VectorShape } from '../../engine/types';
+import { Crop, Eraser, Settings2, SlidersHorizontal, Sparkles } from '../ui/icons';
+import type { DesignDoc, OpId, VectorShape } from '../../engine/types';
 import { activeLayer } from '../../engine/design/doc';
 import { TOOL_NAMES } from '../../engine/shortcuts';
+import { setUi } from '../../store/store';
+import { requestInspectorFocus } from './inspectorBus';
+import { TextQuickBar } from './TextQuickBar';
 import { EditOps, ToolSettings } from './ToolSettings';
 import { NodeDoneButton, NodeModeButtons, NodeMoreMenu } from './NodeEditBar';
 import { SelectModeButtons } from './SelectModeButtons';
@@ -65,7 +68,8 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   const strokePick = usePickedStrokes(doc);
   if (descriptor.hideContext) return null;
   const target = editTarget(doc, tool);
-  const selectedText = TextContext && active?.type === 'text' ? active : null;
+  const multiLayerPick = (layerPicks?.filter((id) => doc.layers.some((l) => l.id === id)).length ?? 0) > 1;
+  const selectedText = (TextContext || (descriptor.selectionContext && variant === 'strip')) && !multiLayerPick && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
   const selectedShape = descriptor.selectionContext && mode === 'objects' && !selectedText ? picked : null;
   const editing = !!selectedShape && edit?.shapeId === selectedShape.shape.id;
   const strokes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape && strokePick && (variant === 'strip' || edit?.strokes) ? strokePick : null, strokeEditing = !!strokes && !!edit?.strokes;
@@ -73,10 +77,25 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   // Several picked shapes, in one layer or many: their look is edited together (MultiShapeLook).
   const pickedShapes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape ? summaryShapes : [];
   const multiShapes = pickedShapes.length > 1 ? pickedShapes : null;
+  const selectedRaster = descriptor.selectionContext && variant === 'strip' && !multiLayerPick && !selectedText && !selectedShape && !multiShapes && !strokes && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;
+  const openPanel = (mod: 'ai' | 'props', aiOp?: OpId) => requestInspectorFocus(mod, { mode: 'panel', ...(aiOp ? { aiOp } : {}) });
   const editShapeButton = selectedShape && (selectedShape.shape.type === 'rect' || selectedShape.shape.type === 'ellipse' || isPath) ? <button type="button" className="opt" data-tip={isPath ? 'Its nodes and curve handles (or double-click the path)' : 'Corner radius and blur handles (or double-click the shape)'} onClick={() => editShape(doc.id, selectedShape.layerId, selectedShape.shape.id)}>{isPath ? 'Edit nodes' : 'Edit shape'}</button> : null;
   const row = variant === 'strip' || strokeEditing || (editing && !multiNodeEdit);
   const objectName = ((selectedShape || strokes) && doc.layers.find((l) => l.id === (selectedShape?.layerId ?? strokes!.layerId))?.name) || target || 'Selection';
-  return <div className={`context-strip${row ? ' context-row' : ''}`} role="toolbar" aria-label={editing || strokeEditing ? 'Node editing' : variant === 'strip' ? 'Selection controls' : `${TOOL_NAMES[tool]} quick settings`}>
+  return <div
+    className={`context-strip${row ? ' context-row' : ''}`}
+    role="toolbar"
+    aria-label={editing || strokeEditing ? 'Node editing' : variant === 'strip' ? 'Selection controls' : `${TOOL_NAMES[tool]} quick settings`}
+    onWheel={(e) => {
+      if (!row) return;
+      const cur = e.currentTarget;
+      const el = cur.scrollWidth > cur.clientWidth ? cur : (cur.closest('.tool-dock-strip') as HTMLElement | null);
+      if (!el || el.scrollWidth <= el.clientWidth) return;
+      if ((e.target as HTMLElement).closest('.opt-slider')) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (delta !== 0) { el.scrollLeft += delta; e.preventDefault(); e.stopPropagation(); }
+    }}
+  >
     {row
       ? <span className="context-target" data-tip="The selected object"><strong>{objectName}</strong></span>
       : <span className="context-target" data-tip="What the next action changes"><strong>{TOOL_NAMES[tool]}</strong>{target && <> → <span>{target}</span></>}</span>}
@@ -85,7 +104,12 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
       {multiNodeEdit
         ? <button type="button" className="opt node-done is-primary" onClick={() => setShapeEdit(doc.id, null)}>Done</button>
         : <button type="button" className="opt" onClick={() => setShapeEdit(doc.id, { layerId: nodeTargets[0].layerId, shapeId: nodeTargets[0].shapeId, paths: nodeTargets.map((t) => ({ layerId: t.layerId, shapeId: t.shapeId, nodes: [] })) })}>Edit nodes</button>}
-    </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedShape ? <div className="tool-settings" role="group" aria-label={editing ? 'Editing shape' : 'Selected shape'}>
+    </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedText ? <TextQuickBar sessionId={sessionId} doc={doc} mode="edit" /> : selectedRaster ? <div className="tool-settings" role="group" aria-label="Selected image">
+      <button type="button" className="opt" onClick={() => openPanel('props')}><SlidersHorizontal size={13} />Develop</button>
+      <button type="button" className="opt" onClick={() => setUi({ designerCropActive: true, designerBeforeAfter: false })}><Crop size={13} />Crop</button>
+      <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_bg')}><Sparkles size={13} />Remove BG</button>
+      <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_object')}><Eraser size={13} />Remove object</button>
+    </div> : selectedShape ? <div className="tool-settings" role="group" aria-label={editing ? 'Editing shape' : 'Selected shape'}>
       {/* One click transforms; double-click or «Edit shape» edits (docs/plan-edicion-formas.md). */}
       {editing ? <>
         {isPath && !selectedShape.shape.prim && <SelectModeButtons docId={doc.id} shape={selectedShape.shape as VectorShape} />}

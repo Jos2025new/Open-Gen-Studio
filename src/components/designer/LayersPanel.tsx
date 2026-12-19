@@ -102,7 +102,7 @@ export function LayersPanel({
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileSheetDetent, setMobileSheetDetent] = useState<SheetDetent>('half');
-  const [mobileSheetModule, setMobileSheetModule] = useState<PanelModuleId>('layers');
+  const [mobileSheetModule, setMobileSheetModule] = usePref<PanelModuleId>('ogs:mbs-module', 'layers');
 
   // Ephemeral drawer when collapsed: hover previews without mutating openModules; click locks the drawer open without auto-pinning.
   const [drawerModule, setDrawerModule] = useState<PanelModuleId | null>(null);

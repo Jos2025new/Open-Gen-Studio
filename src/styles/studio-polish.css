@@ -9,6 +9,7 @@
 .zoom-pill-group,
 .mbs-sheet,
 .mbs-quickbar,
+.mbs-floating-exit,
 .popover {
   backdrop-filter: blur(12px) saturate(1.15);
   -webkit-backdrop-filter: blur(12px) saturate(1.15);
@@ -22,6 +23,7 @@ html[data-contrast="high"] :is(
   .zoom-pill-group,
   .mbs-sheet,
   .mbs-quickbar,
+  .mbs-floating-exit,
   .popover
 ) {
   backdrop-filter: none;

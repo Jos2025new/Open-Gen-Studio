@@ -17,11 +17,10 @@ describe('color picker row', () => {
     expect(html).toContain('aria-label="Alpha"');
     expect(html).toContain('aria-label="A"');
   });
-  it('the four number fields sit in one row container', () => {
+  it('the four number fields sit inline beside each channel slider', () => {
     const html = render(37);
-    const row = /<div class="color-fields"[^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? '';
-    expect((row.match(/class="color-num"/g) ?? []).length).toBe(4);
-    expect((row.match(/<label\b/g) ?? []).length).toBe(4);
+    expect((html.match(/class="color-channel"/g) ?? []).length).toBe(4);
+    expect((html.match(/class="color-num"/g) ?? []).length).toBe(4);
   });
   it('the hex shows 8 digits below 100 % and 6 at 100 %', () => {
     expect(hexShown('#34ee25', 0.37)).toBe('#34ee255e');

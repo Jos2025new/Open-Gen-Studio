@@ -176,16 +176,26 @@ export default [
   tests: ['tests/f1-photo-mode.test.ts', 'tests/f1-before-after-mount.test.ts', 'tests/adversarial-ux-f1-develop.test.ts', 'tests/ux-f1-audit-regressions.test.ts'],
 }, {
   id: 'designer-contextual-and-bezier',
-  what: 'ContextualActionStrip aislada fuera de tablero embebido y Pluma Bézier (P) punto a punto con tiradores.',
+  what: 'Tira contextual unificada en ContextStrip (texto/raster) y Pluma Bézier (P) punto a punto con tiradores.',
   sides: [
+    ['src/components/designer/ContextStrip.tsx', '<TextQuickBar'],
     ['src/components/designer/ContextualActionStrip.tsx', 'export function ContextualActionStrip'],
-    ['src/components/designer/Stage.tsx', '<ContextualActionStrip'],
     ['src/components/designer/tools/bezierSession.ts', 'export function useBezierSession'],
     ['src/components/designer/tools/bezierOverlay.tsx', 'export function BezierOverlay'],
     ['src/components/designer/tools/registry.ts', 'bezier: {'],
     ['src/engine/shortcuts.ts', "p: 'bezier'"],
   ],
   tests: ['tests/f1-designer-contextual.test.ts', 'tests/ux-f1-designer-bezier.test.ts', 'tests/adversarial-ux-f1-designer.test.ts'],
+}, {
+  id: 'designer-rich-text-outline-pdf',
+  what: 'Rich Text (H1–H4, B/I/U/S, listas, indent por línea, Auto-Markdown, checkboxes en Edit), Outline navegable y PDF interactivo (/Annot Link + /Outlines UTF-16BE).',
+  sides: [
+    ['src/engine/design/richText.ts', 'export function applyAutoMarkdown'],
+    ['src/components/designer/TextQuickBar.tsx', 'export function TextQuickBar'],
+    ['src/components/designer/OutlinePanel.tsx', 'export function OutlinePanel'],
+    ['src/engine/color/pdfInteractive.ts', 'export function buildPdfOutlines'],
+  ],
+  tests: ['tests/rich-text-outline-pdf.test.ts'],
 }, {
   id: 'designer-mobile-touch',
   what: 'Ergonomía móvil/tablet: MobileBottomSheet (1 fila), ogs:panel-focus-module móvil, ThumbQuickRail Zurdo/Diestro y rechazo de palma.',

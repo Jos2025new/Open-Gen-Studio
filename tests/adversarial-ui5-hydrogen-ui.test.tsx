@@ -245,14 +245,11 @@ describe('Hydrogen Adversarial QA — UI5 React UI, Tools, Canvas & Sidebar CSS'
 
       // 4. Changing fontSize alone via QuickControls does NOT set textColorCustom
       mount(createElement(QuickControls, { tool: 'text', sessionId: sid, doc: whiteDoc }));
-      const sizeInput = document.body.querySelector('input[type="range"], input[type="number"]') as HTMLInputElement | null;
-      expect(sizeInput).toBeTruthy();
-      act(() => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-        setter.call(sizeInput!, '72');
-        sizeInput!.dispatchEvent(new Event('input', { bubbles: true }));
-        sizeInput!.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      const sizeUp = document.body.querySelector('button[aria-label="Increase font size"]') as HTMLButtonElement | null;
+      expect(sizeUp).toBeTruthy();
+      const prevSize = useStore.getState().ui.text.fontSize;
+      act(() => { sizeUp!.click(); });
+      expect(useStore.getState().ui.text.fontSize).toBeGreaterThan(prevSize);
       expect(useStore.getState().ui.textColorCustom).toBe(false);
 
       // 5. Explicit custom white stays white on white page

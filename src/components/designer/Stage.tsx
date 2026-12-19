@@ -2,7 +2,6 @@ import { hasCameraTransform, normalizeAngle, stageCanvasPadding, unprojectViewpo
 import { canDragGuides } from './drawGuides';
 import { useEffect, useRef, useState } from 'react';
 import type { Layer, TextLayer } from '../../engine/types';
-import { ContextualActionStrip } from './ContextualActionStrip';
 import { StageContextMenu } from './StageContextMenu';
 import { endDragPreview } from '../../engine/design/render';
 import { activeLayer } from '../../engine/design/doc';
@@ -252,6 +251,7 @@ export function Stage(props: StageProps) {
         <TextEditor
           layer={editingLayer}
           view={view}
+          onPatch={(p) => patchLayer(sessionId, doc.id, editingLayer.id, p as Partial<Layer>)}
           onDone={(text) => {
             setEditingText(null);
             if (text !== editingLayer.text) patchLayer(sessionId, doc.id, editingLayer.id, { text } as Partial<Layer>);
@@ -259,16 +259,6 @@ export function Stage(props: StageProps) {
         />
       ) : null}
       </div>
-      {!props.board && !editingText && !editMarquee && !cropActive && (
-        <ContextualActionStrip
-          sessionId={sessionId}
-          doc={doc}
-          view={view}
-          size={size}
-          tBox={tBox}
-          dragging={dragging}
-        />
-      )}
       {overlays && rulers && !cameraActive && (['top', 'left'] as const).map((side) => (
         <Ruler key={side} side={side} view={view} size={size} guides={doc.guides} pageOrigin={side === 'top' ? activePageOf(doc).x : activePageOf(doc).y}
           onPointerDown={(e) => {

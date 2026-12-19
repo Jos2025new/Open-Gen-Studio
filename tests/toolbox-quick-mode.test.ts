@@ -176,7 +176,7 @@ describe('subtoolbox row for every tool', () => {
 
   it('Text row comes from the mapping: font size and color; the toolbox Settings button opens the card alone and closes it', async () => {
     await click('Text');
-    expect(labels(row())).toEqual(expect.arrayContaining(['Size', expect.stringMatching(/^Color/)]));
+    expect(labels(row())).toEqual(expect.arrayContaining(['Heading level', 'Bold', 'Italic', 'Link', expect.stringMatching(/^Color/)]));
     expect(host.querySelector('.tool-dock-card')).toBeNull();
     await click('Settings');
     expect(host.querySelector('[aria-label="Text settings"]')).toBeTruthy();

@@ -29,6 +29,11 @@ export interface TextRun {
   color?: string;
   colorValue?: ColorValue;
   colorOpacity?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  href?: string;
 }
 
 export const PAINT_SLOTS = ['text', 'fill', 'stroke', 'fill_stop', 'stroke_stop'] as const;

@@ -18,6 +18,7 @@ import {
 } from './pdfx4Geometry';
 import { PdfWriter, pdfEscape, pdfNum } from './pdfx4Objects';
 import { preflightPdfX4, type PdfX4PreflightReport } from './pdfx4Preflight';
+import { buildPageLinkAnnots, buildPdfOutlines, type PdfPageMeta } from './pdfInteractive';
 
 export type { FxRasterRequest, FxRasterResult };
 
@@ -239,9 +240,13 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
   const multi = hasMultiplePages(doc);
   const steps = fxPlan(doc.layers);
   const pagesId = writer.alloc();
-  const pageIds: number[] = [];
+  const pageIds = targetPages.map(() => writer.alloc());
+  const pageIdBySpecId = new Map(targetPages.map((p, i) => [p.id, pageIds[i]]));
+  const exportedMetas: PdfPageMeta[] = [];
 
-  for (const page of targetPages) {
+  for (let pageIdx = 0; pageIdx < targetPages.length; pageIdx++) {
+    const page = targetPages[pageIdx];
+    const pageId = pageIds[pageIdx];
     const trimW = page.width * PX_TO_PT;
     const trimH = page.height * PX_TO_PT;
     const mediaW = trimW + marginPt * 2;
@@ -506,18 +511,22 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     if (shadings.size) resEntries.push(`/Shading << ${[...shadings].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
     if (xObjects.size) resEntries.push(`/XObject << ${[...xObjects].map(([n, id]) => `/${n} ${id} 0 R`).join(' ')} >>`);
 
-    const pageId = writer.addObj([
+    const meta: PdfPageMeta = { page, pageObjId: pageId, marginPt, scalePt: PX_TO_PT };
+    exportedMetas.push(meta);
+    const annotIds = buildPageLinkAnnots(writer, doc, meta, pageIdBySpecId);
+    writer.setObj(pageId, [
       `<< /Type /Page /Parent ${pagesId} 0 R`,
       `/MediaBox [0 0 ${pdfNum(mediaW)} ${pdfNum(mediaH)}]`,
       `/BleedBox [${pdfNum(marginPt - bleedPt)} ${pdfNum(marginPt - bleedPt)} ${pdfNum(marginPt + trimW + bleedPt)} ${pdfNum(marginPt + trimH + bleedPt)}]`,
       `/TrimBox [${pdfNum(marginPt)} ${pdfNum(marginPt)} ${pdfNum(marginPt + trimW)} ${pdfNum(marginPt + trimH)}]`,
       `/Group << /Type /Group /S /Transparency /CS ${colorCtx.mode === 'cmyk' ? '/DeviceCMYK' : `${csRgbId} 0 R`} >>`,
       `/Resources << ${resEntries.join(' ')} >>`,
+      ...(annotIds.length ? [`/Annots [${annotIds.map((id) => `${id} 0 R`).join(' ')}]`] : []),
       `/Contents ${contentId} 0 R >>`,
     ].join(' '));
-    pageIds.push(pageId);
   }
   writer.setObj(pagesId, `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);
+  const outlinesId = buildPdfOutlines(writer, doc, exportedMetas);
 
   const destName = profileSummaryOf(destCmykProfile)?.name ?? destCmykProfile;
   const outputIntentId = writer.addObj(
@@ -530,7 +539,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     `<< /Title (${pdfEscape(doc.name || 'Design')}) /Creator (Open Gen Studio) /Trapped /False /GTS_PDFXVersion (PDF/X-4) >>`,
   );
   const catalogId = writer.addObj(
-    `<< /Type /Catalog /Pages ${pagesId} 0 R /Metadata ${metadataId} 0 R /OutputIntents [${outputIntentId} 0 R] >>`,
+    `<< /Type /Catalog /Pages ${pagesId} 0 R${outlinesId ? ` /Outlines ${outlinesId} 0 R` : ''} /Metadata ${metadataId} 0 R /OutputIntents [${outputIntentId} 0 R] >>`,
   );
 
   const idSeed = `${doc.id}:${doc.updatedAt}:${opts.colorMode}:${destCmykProfile}:${targetPages.map((p) => p.id).join(',')}`;

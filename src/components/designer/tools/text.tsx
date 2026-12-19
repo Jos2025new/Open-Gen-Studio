@@ -48,7 +48,7 @@ function SelectedTextControls({ sessionId, docId, layer }: { sessionId: string; 
 export const text = {
   down: beginText,
   cursor: () => 'text',
-  quick: ['fontSize', 'textColor'],
+  quick: ['textRichBar'],
   settings: TextSettings,
   textContext: SelectedTextControls,
   contextTarget: (layer) => layer?.type === 'text' ? `${layer.name} (selected)` : 'new text',

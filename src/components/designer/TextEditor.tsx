@@ -2,13 +2,26 @@ import { useEffect, useRef, useState } from 'react';
 import type { TextLayer } from '../../engine/types';
 import type { View } from '../../engine/design/viewCoordinates';
 import { layoutText } from '../../engine/design/render';
-import { fontFor } from '../../engine/design/textLayout';
+import { fontStack } from '../../engine/design/doc';
+import { applyAutoMarkdown, indentOffsetPx, indentSelectedLines } from '../../engine/design/richText';
 import { hexShown } from '../../lib/color';
 
 /* The in-place text editor over the canvas: a textarea placed and transformed like the text it edits (Stage.tsx). */
-export function TextEditor({ layer, view, onDone }: { layer: TextLayer; view: View; onDone: (text: string) => void }) {
+export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer; view: View; onDone: (text: string) => void; onPatch?: (patch: Partial<TextLayer>) => void }) {
   const [text, setText] = useState(layer.text);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const prevListStyle = useRef(layer.listStyle);
+  const prevLayerText = useRef(layer.text);
+  useEffect(() => {
+    const listChanged = layer.listStyle !== prevListStyle.current;
+    const textChangedExternally = layer.text !== prevLayerText.current && layer.text !== textRef.current;
+    prevListStyle.current = layer.listStyle;
+    prevLayerText.current = layer.text;
+    if (listChanged && textChangedExternally) {
+      setText(layer.text);
+      textRef.current = layer.text;
+    }
+  }, [layer.listStyle, layer.text]);
   useEffect(() => {
     // Focus after the canvas mousedown has moved focus to <body>, or it would blur us at once. Keys typed before
     // that frame (a heavy page can delay it) are kept and written once focused, so the first letters are not lost.
@@ -34,19 +47,83 @@ export function TextEditor({ layer, view, onDone }: { layer: TextLayer; view: Vi
     });
     return () => { cancelAnimationFrame(t); window.removeEventListener('keydown', keep, true); };
   }, []);
+
+  const textRef = useRef(text);
+  textRef.current = text;
+  const onPatchRef = useRef(onPatch);
+  onPatchRef.current = onPatch;
+
+  const applyLineIndent = (delta: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    const res = indentSelectedLines(textRef.current, el.selectionStart, el.selectionEnd, delta);
+    if (res.text === textRef.current) return;
+    setText(res.text);
+    textRef.current = res.text;
+    onPatchRef.current?.({ text: res.text });
+    requestAnimationFrame(() => {
+      if (ref.current) ref.current.setSelectionRange(res.start, res.end);
+    });
+  };
+
+  useEffect(() => {
+    const onIndent = (e: Event) => {
+      const detail = (e as CustomEvent<{ delta: 1 | -1; layerId?: string }>).detail;
+      if (detail?.layerId && detail.layerId !== layer.id) return;
+      if (detail?.delta === 1 || detail?.delta === -1) applyLineIndent(detail.delta);
+    };
+    window.addEventListener('ogs:text-editor-indent', onIndent);
+    return () => window.removeEventListener('ogs:text-editor-indent', onIndent);
+  }, [layer.id]);
+
+  const handleTextChange = (next: string) => {
+    if (onPatch) {
+      const md = applyAutoMarkdown(next, layer);
+      if (md.changed) {
+        setText(md.text);
+        onPatch({ ...md.patch, text: md.text });
+        return;
+      }
+    }
+    setText(next);
+  };
+
   const lay = layoutText({ ...layer, text });
   const z = view.zoom;
+  const indentPx = indentOffsetPx(layer) * z;
   return (
     <textarea
       ref={ref}
       className="text-editor"
       value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => onDone(text)}
+      onChange={(e) => handleTextChange(e.target.value)}
+      onBlur={() => {
+        if (onPatch) {
+          const md = applyAutoMarkdown(text, layer);
+          if (md.changed) {
+            onPatch(md.patch);
+            onDone(md.text);
+            return;
+          }
+        }
+        onDone(text);
+      }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
+        if (e.key === 'Escape') {
+          if (document.querySelector('.popover')) return;
           e.preventDefault();
           (e.target as HTMLTextAreaElement).blur();
+        } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          (e.target as HTMLTextAreaElement).blur();
+        } else if (onPatch && (e.metaKey || e.ctrlKey)) {
+          const k = e.key.toLowerCase();
+          if (k === 'b') { e.preventDefault(); onPatch({ fontWeight: layer.fontWeight >= 600 ? 400 : 700 }); }
+          else if (k === 'i') { e.preventDefault(); onPatch({ italic: !layer.italic }); }
+          else if (k === 'u') { e.preventDefault(); onPatch({ underline: !layer.underline }); }
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          applyLineIndent(e.shiftKey ? -1 : 1);
         }
         e.stopPropagation();
       }}
@@ -60,12 +137,16 @@ export function TextEditor({ layer, view, onDone }: { layer: TextLayer; view: Vi
         } : {}),
         width: Math.max(8, lay.width * z) + layer.fontSize * 0.3 * z,
         height: lay.height * z + 2,
+        paddingLeft: indentPx || undefined,
         whiteSpace: layer.width > 0 ? 'pre-wrap' : 'pre',
-        font: fontFor({ ...layer, fontSize: layer.fontSize * z }),
+        fontFamily: fontStack(layer.fontFamily),
+        fontSize: layer.fontSize * z,
+        fontWeight: layer.fontWeight,
+        fontStyle: layer.italic ? 'italic' : 'normal',
         lineHeight: `${layer.lineHeight}`,
         letterSpacing: `${layer.letterSpacing * z}px`,
         textTransform: layer.textCase === 'upper' ? 'uppercase' : layer.textCase === 'lower' ? 'lowercase' : layer.textCase === 'title' ? 'capitalize' : undefined,
-        textDecoration: [layer.underline && 'underline', layer.strike && 'line-through'].filter(Boolean).join(' ') || undefined,
+        textDecoration: [layer.underline || layer.href ? 'underline' : '', layer.strike ? 'line-through' : ''].filter(Boolean).join(' ') || undefined,
         color: hexShown(layer.color, layer.colorOpacity),
         textAlign: layer.align,
         paddingTop: ((layer.fontSize * layer.lineHeight - layer.fontSize) / 2) * z,

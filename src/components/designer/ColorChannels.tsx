@@ -51,9 +51,6 @@ export function ColorChannels({
     if (i === 0) onHueChange(v);
     onChange(hslHex(result));
   };
-  const fields = mode === 'hsl'
-    ? [['H', 'Hue', hue, 359, 0], ['S', 'Saturation', hsl[1], 100, 1], ['L', 'Lightness', hsl[2], 100, 2]] as const
-    : [['R', 'Red', rgb[0], 255, 0], ['G', 'Green', rgb[1], 255, 1], ['B', 'Blue', rgb[2], 255, 2]] as const;
   return <div className="color-channels">
     <div className="color-channel-mode" role="group" aria-label="Color channels">
       <Segmented
@@ -77,27 +74,21 @@ export function ColorChannels({
         onChange={onChange}
         onColorValueChange={onColorValueChange}
       />
-    ) : <>
-    {channels.map((c, i) => <label key={c.label} className="color-channel" title={c.label}>
-      <span>{c.short}</span><input className="color-track" type="range" min={0} max={c.max} step={1} value={Math.round(c.value)} aria-label={c.label} style={{ background: c.gradient }} onChange={(e) => {
+    ) : <div className="color-channel-list">
+    {channels.map((c, i) => <div key={c.label} className="color-channel" title={`${c.label} (0–${c.max})`}>
+      <span className="muted">{c.short}</span>
+      <input className="color-track" type="range" min={0} max={c.max} step={1} value={Math.round(c.value)} aria-label={c.label} style={{ background: c.gradient }} onChange={(e) => {
         const next = Number(e.target.value);
         if (mode === 'rgb') { const result = [...rgb]; result[i] = next; onChange(rgbHex(result)); }
         else { const result = [hue, hsl[1], hsl[2]]; result[i] = next; if (i === 0) onHueChange(next); onChange(hslHex(result)); }
       }} />
-    </label>)}
-    {onAlphaChange && alpha !== undefined && <label className="color-channel" title="Opacity (A)">
-      <span>A</span><input className="color-track" type="range" min={0} max={100} step={1} value={alpha} aria-label="Alpha" style={{ background: `linear-gradient(to right,${value}00,${value}),conic-gradient(#bbb 25%,#fff 0 50%,#bbb 0 75%,#fff 0) 0 0/8px 8px` }} onChange={(e) => onAlphaChange(Number(e.target.value))} />
-    </label>}
-    <div className="color-fields">
-      {fields.map(([short, name, v, max, index]) => <label key={short} title={`${name} (0–${max})`}>
-        <span className="muted">{short}</span>
-        <input className="color-num" type="number" min={0} max={max} step={1} aria-label={name} value={Math.round(v)} onChange={(e) => setChannel(index, e.target.value)} />
-      </label>)}
-      {onAlphaChange && alpha !== undefined && <label title="Opacity (0–100)">
-        <span className="muted">A</span>
-        <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
-      </label>}
-    </div>
-    </>}
+      <input className="color-num" type="number" min={0} max={c.max} step={1} aria-label={`${c.label} value`} value={Math.round(c.value)} onChange={(e) => setChannel(i, e.target.value)} />
+    </div>)}
+    {onAlphaChange && alpha !== undefined && <div className="color-channel" title="Opacity (0–100)">
+      <span className="muted">A</span>
+      <input className="color-track" type="range" min={0} max={100} step={1} value={alpha} aria-label="Alpha" style={{ background: `linear-gradient(to right,${value}00,${value}),conic-gradient(#bbb 25%,#fff 0 50%,#bbb 0 75%,#fff 0) 0 0/8px 8px` }} onChange={(e) => onAlphaChange(Number(e.target.value))} />
+      <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
+    </div>}
+    </div>}
   </div>;
 }

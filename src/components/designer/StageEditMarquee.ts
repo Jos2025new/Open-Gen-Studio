@@ -32,7 +32,7 @@ export function updateEditMarquee(drag: EditMarqueeDrag, point: { x: number; y: 
   return { x0: drag.startX, y0: drag.startY, x1: point.x, y1: point.y };
 }
 
-export function editAreaOccupied(doc: DesignDoc, p: { x: number; y: number }, mode: EditMarqueeDrag['mode'], autoSelect = false): boolean {
+export function editAreaOccupied(doc: DesignDoc, p: { x: number; y: number }, mode: EditMarqueeDrag['mode'], autoSelect = true): boolean {
   if (mode === 'objects') {
     return doc.layers.some((l) => l.visible && !l.locked && (autoSelect || !wholeLayerObject(l) || l.id === doc.activeLayerId) && objectAt(l, p.x, p.y) != null) || pixelTarget(doc, p.x, p.y, autoSelect) != null;
   }

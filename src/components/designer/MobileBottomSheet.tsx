@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Layers, Plus, X } from '../ui/icons';
 import { useViewportTier } from '../../lib/breakpoints';
 import { IconButton, MenuItem } from '../ui/primitives';
@@ -52,15 +52,33 @@ export function MobileBottomSheet({
   initialModule = 'layers',
 }: MobileBottomSheetProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(initialOpen);
+  const [folded, setFolded] = useState(false);
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
+  const [draggingSheet, setDraggingSheet] = useState(false);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const suppressClickRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
   const [uncontrolledDetent, setUncontrolledDetent] = useState<SheetDetent>(initialDetent);
   const [uncontrolledModule, setUncontrolledModule] = useState<PanelModuleId>(initialModule);
   const morePop = usePopover();
 
   const isOpen = controlledOpen ?? uncontrolledOpen;
+  const cardOpen = isOpen && !folded;
   const detent = controlledDetent ?? uncontrolledDetent;
   const rawModule = controlledModule ?? uncontrolledModule;
   const activeModule: PanelModuleId = ALL_MODULE_IDS.includes(rawModule) ? rawModule : 'layers';
-  const extraActive = isOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
+  const extraActive = cardOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
+
+  // Only auto-unfold when a different module is explicitly requested (e.g. deep-link to Develop / AI),
+  // never when reopening Panels so the user's last folded/unfolded state is preserved.
+  const prevControlledModule = useRef(controlledModule);
+  useEffect(() => {
+    if (controlledModule !== prevControlledModule.current) {
+      prevControlledModule.current = controlledModule;
+      if (isOpen) setFolded(false);
+    }
+  }, [controlledModule, isOpen]);
 
   const setOpen = (next: boolean) => {
     if (controlledOpen === undefined) setUncontrolledOpen(next);
@@ -85,11 +103,12 @@ export function MobileBottomSheet({
   }, [isOpen]);
 
   const handleTabClick = (id: PanelModuleId) => {
-    if (isOpen && activeModule === id) {
-      setOpen(false);
+    if (cardOpen && activeModule === id) {
+      setFolded(true);
       return;
     }
     setModule(id);
+    setFolded(false);
     if (!isOpen) {
       setDetent(detent === 'peek' ? 'peek' : 'half');
       setOpen(true);
@@ -97,17 +116,71 @@ export function MobileBottomSheet({
   };
 
   const cycleDetent = () => {
+    if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+    setCustomHeight(null);
     setDetent(nextSheetDetent(detent));
+  };
+
+  const startHandleDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    const sheetEl = sheetRef.current;
+    if (!sheetEl) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startY = e.clientY;
+    const startH = sheetEl.getBoundingClientRect().height;
+    const vh = window.innerHeight || 800;
+    const maxH = Math.max(200, vh - 96);
+    let moved = false;
+    let latestH = startH;
+
+    const onMove = (ev: PointerEvent) => {
+      const dy = startY - ev.clientY;
+      if (!moved && Math.abs(dy) < 5) return;
+      if (!moved) { moved = true; setDraggingSheet(true); }
+      latestH = Math.max(72, Math.min(maxH, startH + dy));
+      setCustomHeight(latestH);
+    };
+    let timerId: number | null = null;
+    const detach = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      if (timerId !== null) { window.clearTimeout(timerId); timerId = null; }
+      dragCleanupRef.current = null;
+    };
+    const finish = () => {
+      detach();
+      setDraggingSheet(false);
+      if (!moved) return;
+      suppressClickRef.current = true;
+      timerId = window.setTimeout(() => { suppressClickRef.current = false; timerId = null; }, 50);
+      if (latestH < 105) {
+        setCustomHeight(null);
+        setFolded(true);
+      } else {
+        setCustomHeight(Math.round(latestH));
+        const ratio = latestH / vh;
+        setDetent(ratio < 0.30 ? 'peek' : ratio < 0.58 ? 'half' : 'full');
+      }
+    };
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = detach;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
   };
 
   const activeMeta = MODULE_BY_ID[activeModule];
   const nextStop = nextSheetDetent(detent);
 
   return (
-    <div className="mbs-root" data-open={isOpen ? 'true' : 'false'} data-detent={isOpen ? detent : 'closed'}>
-      {isOpen && (
+    <div className="mbs-root" data-open={isOpen ? 'true' : 'false'} data-card-open={cardOpen ? 'true' : 'false'} data-detent={cardOpen ? detent : 'closed'}>
+      {cardOpen && (
         <section
-          className={`mbs-sheet is-${detent}`}
+          ref={sheetRef}
+          className={`mbs-sheet is-${detent}${draggingSheet ? ' is-dragging' : ''}`}
+          style={customHeight !== null ? { height: `${Math.round(customHeight)}px`, minHeight: 0, maxHeight: 'calc(100dvh - 5rem)', ...(draggingSheet ? { transition: 'none' } : {}) } : undefined}
           role="dialog"
           aria-label={`${activeMeta.label} sheet`}
           data-detent={detent}
@@ -117,8 +190,9 @@ export function MobileBottomSheet({
             <button
               type="button"
               className="mbs-handle"
-              aria-label={`Cycle sheet height (${detent} to ${nextStop})`}
+              aria-label={`Drag or tap to resize sheet (${detent} to ${nextStop})`}
               data-detent-next={nextStop}
+              onPointerDown={startHandleDrag}
               onClick={cycleDetent}
             >
               <span className="mbs-handle-pill" aria-hidden="true" />
@@ -131,10 +205,10 @@ export function MobileBottomSheet({
               <span className="mbs-detent-tag" aria-hidden="true">{detent}</span>
               <IconButton
                 icon={X}
-                label="Close inspector sheet"
+                label="Fold inspector sheet"
                 size="sm"
                 className="mbs-close"
-                onClick={() => setOpen(false)}
+                onClick={() => setFolded(true)}
               />
             </div>
           </header>
@@ -144,10 +218,21 @@ export function MobileBottomSheet({
         </section>
       )}
 
+      {isOpen && folded && (
+        <button
+          type="button"
+          className="mbs-floating-exit"
+          aria-label="Close panels"
+          onClick={() => setOpen(false)}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
+
       <nav className="mbs-quickbar" aria-label="Mobile inspector quick bar">
         {MOBILE_SHEET_MODULES.map((id) => {
           const meta = MODULE_BY_ID[id];
-          const selected = isOpen && activeModule === id;
+          const selected = cardOpen && activeModule === id;
           return (
             <button
               key={id}
