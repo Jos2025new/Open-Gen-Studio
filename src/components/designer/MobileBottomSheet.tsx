@@ -52,17 +52,24 @@ export function MobileBottomSheet({
   initialModule = 'layers',
 }: MobileBottomSheetProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(initialOpen);
+  const [folded, setFolded] = useState(false);
   const [uncontrolledDetent, setUncontrolledDetent] = useState<SheetDetent>(initialDetent);
   const [uncontrolledModule, setUncontrolledModule] = useState<PanelModuleId>(initialModule);
   const morePop = usePopover();
 
   const isOpen = controlledOpen ?? uncontrolledOpen;
+  const cardOpen = isOpen && !folded;
   const detent = controlledDetent ?? uncontrolledDetent;
   const rawModule = controlledModule ?? uncontrolledModule;
   const activeModule: PanelModuleId = ALL_MODULE_IDS.includes(rawModule) ? rawModule : 'layers';
-  const extraActive = isOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
+  const extraActive = cardOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
+
+  useEffect(() => {
+    if (isOpen) setFolded(false);
+  }, [isOpen, controlledModule]);
 
   const setOpen = (next: boolean) => {
+    if (next) setFolded(false);
     if (controlledOpen === undefined) setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
@@ -85,11 +92,12 @@ export function MobileBottomSheet({
   }, [isOpen]);
 
   const handleTabClick = (id: PanelModuleId) => {
-    if (isOpen && activeModule === id) {
-      setOpen(false);
+    if (cardOpen && activeModule === id) {
+      setFolded(true);
       return;
     }
     setModule(id);
+    setFolded(false);
     if (!isOpen) {
       setDetent(detent === 'peek' ? 'peek' : 'half');
       setOpen(true);
@@ -104,8 +112,8 @@ export function MobileBottomSheet({
   const nextStop = nextSheetDetent(detent);
 
   return (
-    <div className="mbs-root" data-open={isOpen ? 'true' : 'false'} data-detent={isOpen ? detent : 'closed'}>
-      {isOpen && (
+    <div className="mbs-root" data-open={isOpen ? 'true' : 'false'} data-card-open={cardOpen ? 'true' : 'false'} data-detent={cardOpen ? detent : 'closed'}>
+      {cardOpen && (
         <section
           className={`mbs-sheet is-${detent}`}
           role="dialog"
@@ -131,10 +139,10 @@ export function MobileBottomSheet({
               <span className="mbs-detent-tag" aria-hidden="true">{detent}</span>
               <IconButton
                 icon={X}
-                label="Close inspector sheet"
+                label="Fold inspector sheet"
                 size="sm"
                 className="mbs-close"
-                onClick={() => setOpen(false)}
+                onClick={() => setFolded(true)}
               />
             </div>
           </header>
@@ -144,10 +152,21 @@ export function MobileBottomSheet({
         </section>
       )}
 
+      {isOpen && folded && (
+        <button
+          type="button"
+          className="mbs-floating-exit"
+          aria-label="Close panels"
+          onClick={() => setOpen(false)}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
+
       <nav className="mbs-quickbar" aria-label="Mobile inspector quick bar">
         {MOBILE_SHEET_MODULES.map((id) => {
           const meta = MODULE_BY_ID[id];
-          const selected = isOpen && activeModule === id;
+          const selected = cardOpen && activeModule === id;
           return (
             <button
               key={id}
