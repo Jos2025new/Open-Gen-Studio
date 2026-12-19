@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Layers, Plus, X } from '../ui/icons';
 import { useViewportTier } from '../../lib/breakpoints';
 import { IconButton, MenuItem } from '../ui/primitives';
@@ -64,12 +64,17 @@ export function MobileBottomSheet({
   const activeModule: PanelModuleId = ALL_MODULE_IDS.includes(rawModule) ? rawModule : 'layers';
   const extraActive = cardOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
 
+  // Only auto-unfold when a different module is explicitly requested (e.g. deep-link to Develop / AI),
+  // never when reopening Panels so the user's last folded/unfolded state is preserved.
+  const prevControlledModule = useRef(controlledModule);
   useEffect(() => {
-    if (isOpen) setFolded(false);
-  }, [isOpen, controlledModule]);
+    if (controlledModule !== prevControlledModule.current) {
+      prevControlledModule.current = controlledModule;
+      if (isOpen) setFolded(false);
+    }
+  }, [controlledModule, isOpen]);
 
   const setOpen = (next: boolean) => {
-    if (next) setFolded(false);
     if (controlledOpen === undefined) setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
