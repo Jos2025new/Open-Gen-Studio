@@ -202,7 +202,7 @@ export async function attachFiles(all: File[]): Promise<void> {
   if (inputs.length) {
     setComposer((c) => ({ attachments: [...c.attachments, ...inputs] }));
     if (get().ui.workspace === 'designer' && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: get().composer.mode === 'agent' ? 'chat' : 'create' }));
+      window.dispatchEvent(new CustomEvent('ogs:designer-corner', { detail: { view: get().composer.mode === 'agent' ? 'chat' : 'create', ifClosed: true } }));
     }
   }
 }

@@ -102,8 +102,11 @@ export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { session
   useEffect(() => {
     let raf = 0;
     const onOpen = (e: Event) => {
-      const target = (e as CustomEvent<View>).detail;
+      const raw = (e as CustomEvent<View | { view: View; ifClosed?: boolean }>).detail;
+      const target = typeof raw === 'string' ? raw : raw?.view;
+      const ifClosed = typeof raw === 'object' && Boolean(raw?.ifClosed);
       if (target !== 'chat' && target !== 'create') return;
+      if (ifClosed && useCorner.getState().open) return;
       if (target === 'create') announceSidePopup('corner');
       openCorner(target);
       cancelAnimationFrame(raf);

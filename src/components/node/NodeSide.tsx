@@ -147,6 +147,8 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   const mode = useStore((s) => s.composer.mode);
   const text = useStore((s) => s.composer.text);
   const attachments = useStore((s) => s.composer.attachments);
+  const assets = useStore((s) => s.assets);
+  const liveAttachments = attachments.filter((id) => Boolean(assets[id]));
   const kind: MediaKind = mode === 'agent' ? lastKind : mode;
   const taRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -163,22 +165,26 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   }, [text]);
   return (
     <div className="side-create">
-      <textarea
-        ref={taRef}
-        className="side-prompt is-auto"
-        rows={1}
-        value={text}
-        placeholder="Describe what you want to create…"
-        aria-label="Prompt"
-        onChange={(e) => setComposer({ text: e.target.value })}
-      />
-      <AttachStrip ids={attachments} />
-      <div className="side-ref-row">
-        <button type="button" className="side-add" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
-          <Plus size={14} /> Add references
+      <AttachStrip ids={liveAttachments} />
+      <div className="side-prompt-row">
+        <button type="button" className="side-add-btn" aria-label="Add references" data-tip="Add references" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
+          <Plus size={15} />
         </button>
-        {designer && kind === 'image' ? <DesignerTargetChip checkbox /> : null}
+        <textarea
+          ref={taRef}
+          className="side-prompt is-auto"
+          rows={1}
+          value={text}
+          placeholder="Describe what you want to create…"
+          aria-label="Prompt"
+          onChange={(e) => setComposer({ text: e.target.value })}
+        />
       </div>
+      {designer && kind === 'image' ? (
+        <div className="side-ref-row">
+          <DesignerTargetChip checkbox />
+        </div>
+      ) : null}
       <div className="side-footer-row">
         <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
         <div className="side-generate"><SendDirect kind={kind} showCost={false} /></div>
