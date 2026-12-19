@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
-import { ChevronDown, Info, LayoutGrid, MessageSquare, Plus, X } from '../ui/icons';
+import { ChevronDown, ChevronRight, FolderOpen, Info, LayoutGrid, MessageSquare, Paperclip, Plus, X } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
+import { isListed } from '../../lib/assetFilter';
 import { setComposer, useStore } from '../../store/store';
 import { FeedList, NoticeView } from '../chat/FeedList';
+import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, usePopover } from '../ui/Popover';
 import { IconButton } from '../ui/primitives';
 import { ResultSummary } from './ResultSummary';
@@ -142,6 +144,93 @@ function CreateHeadControls({ designer = false }: { designer?: boolean }) {
   );
 }
 
+/** "+" button beside the prompt: Attach (file picker) or Library (pick an existing image as reference). */
+function AddReferenceMenu() {
+  const pop = usePopover();
+  const [showLib, setShowLib] = useState(false);
+  const assets = useStore((s) => s.assets);
+  const attachments = useStore((s) => s.composer.attachments);
+  useEffect(() => {
+    if (!pop.open) setShowLib(false);
+  }, [pop.open]);
+  const libraryImages = showLib
+    ? Object.values(assets)
+        .filter((a) => isListed(a) && a.kind === 'image')
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 12)
+    : [];
+  const attachFromLibrary = (id: string) => {
+    setComposer((c) => ({ attachments: c.attachments.includes(id) ? c.attachments : [...c.attachments, id] }));
+    pop.close();
+  };
+  return (
+    <>
+      <button
+        ref={pop.ref}
+        type="button"
+        className={`side-add-btn${pop.open ? ' is-open' : ''}`}
+        aria-label="Add references"
+        aria-haspopup="menu"
+        aria-expanded={pop.open}
+        data-tip="Add references"
+        onClick={pop.toggle}
+      >
+        <Plus size={15} />
+      </button>
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="top-start" align="start" width={232} mobileSheet={false} label="Add references">
+        <div className="menu side-ref-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              pop.close();
+              window.dispatchEvent(new Event('ogs:attach'));
+            }}
+          >
+            <Paperclip size={14} aria-hidden="true" />
+            <span className="menu-label">Attach</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={`menu-item${showLib ? ' is-active' : ''}`}
+            aria-expanded={showLib}
+            onClick={() => setShowLib((v) => !v)}
+          >
+            <FolderOpen size={14} aria-hidden="true" />
+            <span className="menu-label">Library</span>
+            {showLib ? <ChevronDown size={13} className="menu-right" aria-hidden="true" /> : <ChevronRight size={13} className="menu-right" aria-hidden="true" />}
+          </button>
+          {showLib ? (
+            libraryImages.length ? (
+              <div className="side-ref-lib-grid" role="list" aria-label="Library images">
+                {libraryImages.map((a) => {
+                  const picked = attachments.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="listitem"
+                      className={`side-ref-lib-thumb${picked ? ' is-picked' : ''}`}
+                      aria-label={`Attach ${a.name || 'image'} from Library`}
+                      onClick={() => attachFromLibrary(a.id)}
+                    >
+                      <AssetMedia assetId={a.id} hoverPlay={false} autoPlay={false} draggable={false} />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="side-ref-lib-empty">No images in Library yet.</p>
+            )
+          ) : null}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
 /** Create: the composer's direct controls, stacked inline so opening Create never swaps or moves the Designer toolbox. */
 function CreateForm({ designer = false }: { designer?: boolean }) {
   const mode = useStore((s) => s.composer.mode);
@@ -167,9 +256,7 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
     <div className="side-create">
       <AttachStrip ids={liveAttachments} />
       <div className="side-prompt-row">
-        <button type="button" className="side-add-btn" aria-label="Add references" data-tip="Add references" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
-          <Plus size={15} />
-        </button>
+        <AddReferenceMenu />
         <textarea
           ref={taRef}
           className="side-prompt is-auto"
