@@ -144,6 +144,18 @@
   padding: 0.5rem 0.625rem 0.625rem;
 }
 
+.viewport-pop-body .opt.opt-slider {
+  height: 2.125rem;
+  padding: 0 0.625rem;
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: var(--radius-s);
+}
+
+.viewport-pop-body .opt.opt-slider .opt-ticks {
+  display: none;
+}
+
 .viewport-pop-row {
   display: flex;
   align-items: center;

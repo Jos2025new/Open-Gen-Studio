@@ -56,7 +56,7 @@ export function StabilizerControl() {
         />
         <div className="viewport-pop-body">
           <InlineSlider
-            label="Stabilize"
+            label="Strength"
             min={0}
             max={10}
             value={stabilization}
