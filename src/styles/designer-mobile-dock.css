@@ -195,6 +195,19 @@
     max-height: calc(100dvh - 9.5rem);
     z-index: 35;
   }
+  .ws-designer .designer-side {
+    top: 3.5rem;
+    left: 0.5rem;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--surface, var(--bg)) 82%, transparent);
+    backdrop-filter: blur(1.25rem) saturate(150%);
+    border: 1px solid color-mix(in srgb, var(--text) 11%, transparent);
+    box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--bg) 45%, transparent);
+  }
+  .ws-designer .designer-side.is-side-right {
+    left: auto;
+    right: 0.5rem;
+  }
   .ws-designer .designer-side .node-side.designer-corner {
     position: fixed;
     left: 0.5rem;
