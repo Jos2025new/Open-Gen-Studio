@@ -1,5 +1,8 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { DesignDoc, VectorShape } from '../../engine/types';
+import { screenToDocument, stageOriginRect } from '../../engine/design/viewCoordinates';
+import { getStageViewSnapshot } from './stageViewBus';
 import {
   addSelectedToCollection,
   BASIC_SHAPES,
@@ -120,6 +123,8 @@ function ElementThumb({ item, mono = false }: { item: ElementItem; mono?: boolea
   );
 }
 
+type DragGhost = { item: ElementItem; mono: boolean; x: number; y: number; touch: boolean };
+
 export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; doc: DesignDoc; onDone?: () => void }) {
   const [tab, setTab] = useState<ElementsTab>('shapes');
   const [newName, setNewName] = useState('');
@@ -127,16 +132,113 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
   const [busy, setBusy] = useState(false);
   const [confirmDeleteDocCol, setConfirmDeleteDocCol] = useState<string | null>(null);
   const [confirmDeleteLibId, setConfirmDeleteLibId] = useState<string | null>(null);
+  const [ghost, setGhost] = useState<DragGhost | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const suppressClickRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
 
   const library = useStore((s) => s.library);
   const docCollections = doc.elementPacks ?? [];
   const savedCollections = elementSetsOf(library);
 
-  const onInsert = (el: ElementItem) => {
-    const id = insertElementItem(sessionId, doc.id, el);
+  const onInsert = (el: ElementItem, at?: { x: number; y: number }) => {
+    const id = insertElementItem(sessionId, doc.id, el, at);
     if (!id) toast('Could not insert element.', 'error');
     else onDone?.();
+  };
+
+  const onTileClick = (el: ElementItem) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    onInsert(el);
+  };
+
+  const startElementDrag = (e: ReactPointerEvent<HTMLButtonElement>, item: ElementItem, mono: boolean) => {
+    if (e.button !== 0 && e.pointerType !== 'touch') return;
+    dragCleanupRef.current?.();
+    const isTouch = e.pointerType === 'touch';
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let lastX = startX;
+    let lastY = startY;
+    let active = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const activate = () => {
+      if (active) return;
+      active = true;
+      suppressClickRef.current = true;
+      document.body.classList.add('is-dragging-element');
+      if (isTouch) navigator.vibrate?.(12);
+      setGhost({ item, mono, x: lastX, y: lastY, touch: isTouch });
+    };
+
+    const cleanup = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('blur', onCancel);
+      document.body.classList.remove('is-dragging-element');
+      setGhost(null);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
+    };
+
+    const onTouchMove = (ev: TouchEvent) => {
+      if (active) ev.preventDefault();
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      const dist = Math.hypot(lastX - startX, lastY - startY);
+      if (!active) {
+        if (isTouch) {
+          if (dist > 8) cleanup();
+        } else if (dist > 6) {
+          activate();
+        }
+        return;
+      }
+      setGhost({ item, mono, x: lastX, y: lastY, touch: isTouch });
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const wasActive = active;
+      const dropX = ev.clientX;
+      const dropY = ev.clientY - (isTouch ? 28 : 0);
+      cleanup();
+      if (!wasActive) return;
+      const stageEl = document.querySelector<HTMLElement>('.ws-designer .stage');
+      if (!stageEl) {
+        onInsert(item);
+        return;
+      }
+      const rect = stageEl.getBoundingClientRect();
+      const overStage = dropX >= rect.left && dropX <= rect.right && dropY >= rect.top && dropY <= rect.bottom;
+      if (!overStage) return;
+      const snap = getStageViewSnapshot();
+      const pt = screenToDocument({ x: dropX, y: dropY }, snap.view, stageOriginRect(stageEl));
+      onInsert(item, pt);
+    };
+
+    const onCancel = () => { cleanup(); };
+
+    if (isTouch) timer = setTimeout(activate, 220);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('blur', onCancel);
+    dragCleanupRef.current = cleanup;
   };
 
   const onCreateCollection = async () => {
@@ -220,7 +322,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
         <div className="elements-grid" role="list" aria-label="Basic shapes">
           {BASIC_SHAPES.map((el) => (
             <div key={el.id} className="elements-tile-wrap" role="listitem">
-              <button type="button" className="elements-tile" onClick={() => onInsert(el)}>
+              <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
                 <span className="elements-preview">
                   <ElementThumb item={el} mono />
                 </span>
@@ -240,7 +342,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
           <div className="elements-grid" role="list" aria-label="Decorative elements">
             {DECORATIVE_ELEMENTS.map((el) => (
               <div key={el.id} className="elements-tile-wrap" role="listitem">
-                <button type="button" className="elements-tile" onClick={() => onInsert(el)}>
+                <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
                   <span className="elements-preview">
                     <ElementThumb item={el} mono />
                   </span>
@@ -260,7 +362,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
                 <div className="elements-grid" role="list">
                   {col.items.map((el) => (
                     <div key={el.id} className="elements-tile-wrap" role="listitem">
-                      <button type="button" className="elements-tile" onClick={() => onInsert(el)}>
+                      <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
                         <span className="elements-preview">
                           <ElementThumb item={el} />
                         </span>
@@ -434,6 +536,16 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
             </Button>
           </div>
         </div>
+      )}
+      {ghost && createPortal(
+        <div
+          className={`elements-drag-ghost${ghost.touch ? ' is-touch' : ''}`}
+          style={{ left: `${ghost.x}px`, top: `${ghost.y}px` }}
+          aria-hidden="true"
+        >
+          <ElementThumb item={ghost.item} mono={ghost.mono} />
+        </div>,
+        document.body,
       )}
     </div>
   );
