@@ -252,6 +252,7 @@ export function Stage(props: StageProps) {
         <TextEditor
           layer={editingLayer}
           view={view}
+          onPatch={(p) => patchLayer(sessionId, doc.id, editingLayer.id, p as Partial<Layer>)}
           onDone={(text) => {
             setEditingText(null);
             if (text !== editingLayer.text) patchLayer(sessionId, doc.id, editingLayer.id, { text } as Partial<Layer>);

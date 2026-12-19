@@ -17,10 +17,11 @@ import { SampleRadiusField, SampleSourceField } from './SamplerSettings';
 import { BrushSizeField } from './BrushSizeField';
 import { tokenPatch, tokenOf } from '../../engine/design/tokenBind';
 import { InlineColor, InlineSelect, InlineSlider, InlineToggle } from './InlineControls';
+import { TextQuickBar } from './TextQuickBar';
 import { designerTools, getDesignerTool } from './tools/registry';
 
 /** What each control of the subtoolbox's quick settings edits. All of them exist in the tool's card already. */
-export type QuickKind = 'gradientShape' | 'gradientColors' | 'selectMode' | 'wandTolerance' | 'wandExpand' | 'selectOps' | 'selectActions' | 'gradientReverse' | 'editMode' | 'autoSelect' | 'size' | 'opacity' | 'color' | 'threshold' | 'gradientOpacity' | 'lineartSize' | 'lineartOpacity' | 'lineartColor' | 'strokeWidth' | 'stroke' | 'fill' | 'fontSize' | 'textColor' | 'rulerSnap' | 'rulerClear' | 'flow' | 'blend' | 'lockAlpha' | 'colorPair' | 'fillGap' | 'fillSource' | 'sampleRadius' | 'sampleSource';
+export type QuickKind = 'gradientShape' | 'gradientColors' | 'selectMode' | 'wandTolerance' | 'wandExpand' | 'selectOps' | 'selectActions' | 'gradientReverse' | 'editMode' | 'autoSelect' | 'size' | 'opacity' | 'color' | 'threshold' | 'gradientOpacity' | 'lineartSize' | 'lineartOpacity' | 'lineartColor' | 'strokeWidth' | 'stroke' | 'fill' | 'fontSize' | 'textColor' | 'textRichBar' | 'rulerSnap' | 'rulerClear' | 'flow' | 'blend' | 'lockAlpha' | 'colorPair' | 'fillGap' | 'fillSource' | 'sampleRadius' | 'sampleSource';
 // Compatibility for the dock's quick-mode availability check.
 export const QUICK: Partial<Record<DesignTool, readonly QuickKind[]>> = Object.fromEntries(
   Object.entries(designerTools).flatMap(([tool, descriptor]) => descriptor.quick ? [[tool, descriptor.quick]] : []),
@@ -83,6 +84,7 @@ function Control({ kind, sessionId, doc }: { kind: QuickKind; sessionId: string;
     case 'fill': return <InlineColor label="Fill" value={shape.fill ?? '#d4f25a'} iconOnly token={tokenOf(shape, 'fill')} onChange={(c, t, p) => setShape(tokenPatch('fill', c, t, p))} />;
     case 'fontSize': return <InlineSlider label="Size" unit="px" min={1} max={500} value={text.fontSize} onChange={(v) => setUi({ text: { ...useStore.getState().ui.text, fontSize: v } })} />;
     case 'textColor': return <InlineColor label="Color" value={text.color} iconOnly alpha={{ value: text.colorOpacity ?? 1, onChange: (o) => setUi({ text: { ...useStore.getState().ui.text, colorOpacity: o < 1 ? o : undefined } }) }} token={tokenOf(text, 'color')} onChange={(c, t, p) => setUi({ text: { ...useStore.getState().ui.text, ...tokenPatch('color', c, t, p) }, textColorCustom: true })} />;
+    case 'textRichBar': return <TextQuickBar sessionId={sessionId} doc={doc} />;
     case 'rulerSnap': return <InlineToggle label="Snap" tip="Brush strokes follow the ruler guide" checked={!!r?.on} onChange={(on) => r && setRuler({ ...r, on })} />;
     case 'rulerClear': return <button type="button" className="opt" disabled={!r} onClick={() => setRuler(null)} data-tip="Removes the guide from the page">Clear</button>;
   }

@@ -54,6 +54,8 @@ import { FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
 import { RasterLimitControls } from './RasterLimitControls';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
 import { paintThumb, type SlicedPaint } from './thumbSlices';
+import { OutlinePanel } from './OutlinePanel';
+import { extractDocumentOutline } from '../../engine/design/richText';
 
 const BLENDS: Layer['blend'][] = BLEND_MODES;
 
@@ -183,8 +185,18 @@ export function LayersModule({
     setDrag(null);
   };
 
+  const [viewTab, setViewTab] = useState<'layers' | 'outline'>('layers');
+  const outlineCount = extractDocumentOutline(doc).length;
+
   return (
     <div className="layers-module-wrap">
+      <div className="layers-view-tabs" role="tablist" aria-label="Layers or Outline">
+        <button type="button" role="tab" aria-selected={viewTab === 'layers'} className={`layers-view-tab${viewTab === 'layers' ? ' is-active' : ''}`} onClick={() => setViewTab('layers')}>Layers</button>
+        <button type="button" role="tab" aria-selected={viewTab === 'outline'} className={`layers-view-tab${viewTab === 'outline' ? ' is-active' : ''}`} onClick={() => setViewTab('outline')}>
+          Outline{outlineCount > 0 ? <span className="layers-view-count">{outlineCount}</span> : null}
+        </button>
+      </div>
+      {viewTab === 'outline' ? <OutlinePanel sessionId={sessionId} doc={doc} /> : <>
       {layer && (
         <fieldset className="layer-appearance" disabled={layer.locked} aria-label="Selected layer appearance">
           <div className="prop-row">
@@ -327,6 +339,7 @@ export function LayersModule({
         </Popover>
       )}
       {(() => { const f = doc.layers.find((l) => l.id === fxEdit); return f?.type === 'fx' ? <FxEditorPopover sessionId={sessionId} doc={doc} layer={f} anchor={fxRow} onClose={() => setFxEdit(null)} /> : null; })()}
+      </>}
     </div>
   );
 }

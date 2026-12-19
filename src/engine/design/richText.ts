@@ -1,0 +1,227 @@
+import type { DesignDoc, TextLayer, TextStyle } from '../types';
+import type { HeadingLevel, TextListStyle } from '../shapeSpec';
+import type { TextRun } from '../color/paintTypes';
+import { pagesOf } from './pages';
+
+export interface HeadingPreset {
+  level: HeadingLevel | null;
+  label: string;
+  short: string;
+  fontSize: number;
+  fontWeight: number;
+}
+
+export const HEADING_PRESETS: readonly HeadingPreset[] = [
+  { level: 1, label: 'Heading 1', short: 'H1', fontSize: 48, fontWeight: 700 },
+  { level: 2, label: 'Heading 2', short: 'H2', fontSize: 36, fontWeight: 700 },
+  { level: 3, label: 'Heading 3', short: 'H3', fontSize: 26, fontWeight: 600 },
+  { level: 4, label: 'Heading 4', short: 'H4', fontSize: 20, fontWeight: 600 },
+  { level: null, label: 'Body', short: 'Body', fontSize: 16, fontWeight: 400 },
+];
+
+export const MAX_TEXT_INDENT = 6;
+
+function headingPresetFor(level: HeadingLevel | null | undefined): HeadingPreset {
+  if (!level) return HEADING_PRESETS[HEADING_PRESETS.length - 1];
+  return HEADING_PRESETS.find((p) => p.level === level) ?? {
+    level,
+    label: `Heading ${level}`,
+    short: `H${level}`,
+    fontSize: Math.max(14, 24 - (level - 3) * 3),
+    fontWeight: 600,
+  };
+}
+
+/** Patch to apply a semantic heading level (or Body when level is null). */
+export function headingPatch(level: HeadingLevel | null): Partial<TextStyle> {
+  const p = headingPresetFor(level);
+  return {
+    headingLevel: level ?? undefined,
+    fontSize: p.fontSize,
+    fontWeight: p.fontWeight,
+  };
+}
+
+/** Reset rich text formatting back to clean body text while keeping text content & position. */
+export function clearTextFormattingPatch(): Partial<TextStyle> {
+  return {
+    headingLevel: undefined,
+    fontWeight: 400,
+    italic: false,
+    underline: false,
+    strike: false,
+    textCase: undefined,
+    listStyle: undefined,
+    indent: 0,
+    href: undefined,
+    runs: undefined,
+  };
+}
+
+/** Clamp indentation level to [0, MAX_TEXT_INDENT]. */
+export function clampIndent(indent: number | undefined): number {
+  if (!Number.isFinite(indent)) return 0;
+  return Math.max(0, Math.min(MAX_TEXT_INDENT, Math.round(indent!)));
+}
+
+/** Horizontal indent offset in page px for a text layer. */
+export function indentOffsetPx(l: Pick<TextLayer, 'indent' | 'fontSize'>): number {
+  const level = clampIndent(l.indent);
+  return level > 0 ? level * l.fontSize * 1.25 : 0;
+}
+
+/** Prefix string for a paragraph index given a list style. */
+export function listPrefixFor(listStyle: TextListStyle | undefined, paraIndex: number, rawLine = ''): string {
+  if (!listStyle || listStyle === 'none') return '';
+  if (listStyle === 'bullet') return '• ';
+  if (listStyle === 'number') return `${paraIndex + 1}. `;
+  if (listStyle === 'check') {
+    if (rawLine.startsWith('☑ ') || rawLine.startsWith('☐ ')) return '';
+    return '☐ ';
+  }
+  return '';
+}
+
+/** Validate and normalize a hyperlink (allows https://, http://, mailto:, or internal #page:<id>). */
+export function normalizeHref(raw: string | undefined | null): string | undefined {
+  const s = (raw ?? '').trim();
+  if (!s) return undefined;
+  if (/^#page:[a-zA-Z0-9_-]+$/.test(s)) return s;
+  if (/^(https?:\/\/|mailto:)/i.test(s)) return s;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(s)) return `https://${s}`;
+  return undefined;
+}
+
+export interface AutoMarkdownResult {
+  changed: boolean;
+  text: string;
+  patch: Partial<TextStyle>;
+}
+
+/**
+ * Convert Obsidian/Markdown shortcuts typed or pasted into a text layer into real TextStyle + runs[].
+ * - Block triggers (only on first line when single-line or leading): `# `..`###### `, `- ` / `* `, `1. `, `- [ ] ` / `- [x] `
+ * - Inline triggers: `**bold**`, `*italic*`, `~~strike~~`, `[label](url)`
+ */
+export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): AutoMarkdownResult {
+  let text = input;
+  const patch: Partial<TextStyle> = {};
+  let changed = false;
+
+  // 1. Block-level prefix on first line (heading / list)
+  const headingMatch = /^(#{1,6})\s+(.*)$/s.exec(text);
+  if (headingMatch) {
+    const level = headingMatch[1].length as HeadingLevel;
+    text = headingMatch[2];
+    Object.assign(patch, headingPatch(level));
+    changed = true;
+  } else {
+    const checkMatch = /^-\s+\[([ xX])\]\s+(.*)$/s.exec(text);
+    if (checkMatch) {
+      const checked = checkMatch[1].toLowerCase() === 'x';
+      text = `${checked ? '☑ ' : '☐ '}${checkMatch[2]}`;
+      patch.listStyle = 'check';
+      changed = true;
+    } else {
+      const bulletMatch = /^[-*]\s+(.*)$/s.exec(text);
+      if (bulletMatch && (!current?.listStyle || current.listStyle === 'none')) {
+        text = bulletMatch[1];
+        patch.listStyle = 'bullet';
+        changed = true;
+      } else {
+        const numMatch = /^1\.\s+(.*)$/s.exec(text);
+        if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
+          text = numMatch[1];
+          patch.listStyle = 'number';
+          changed = true;
+        }
+      }
+    }
+  }
+
+  // 2. Inline Markdown parsing: [label](url), **bold**, ~~strike~~, *italic*
+  const tokenRe = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|~~([^~\n]+)~~|\*([^*\n]+)\*/g;
+  if (tokenRe.test(text)) {
+    tokenRe.lastIndex = 0;
+    const runs: TextRun[] = [];
+    let out = '';
+    let last = 0;
+    let runIdx = 0;
+    let m: RegExpExecArray | null;
+    while ((m = tokenRe.exec(text)) !== null) {
+      if (m.index > last) out += text.slice(last, m.index);
+      const start = out.length;
+      if (m[1] !== undefined && m[2] !== undefined) {
+        const href = normalizeHref(m[2]);
+        out += m[1];
+        if (href) {
+          runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, underline: true, href });
+        }
+      } else if (m[3] !== undefined) {
+        out += m[3];
+        runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, bold: true });
+      } else if (m[4] !== undefined) {
+        out += m[4];
+        runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, strike: true });
+      } else if (m[5] !== undefined) {
+        out += m[5];
+        runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, italic: true });
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out += text.slice(last);
+    if (out !== text || runs.length > 0) {
+      text = out;
+      changed = true;
+      if (runs.length === 1 && runs[0].start === 0 && runs[0].end === out.length && runs[0].href) {
+        patch.href = runs[0].href;
+        patch.underline = true;
+      }
+      if (runs.length > 0) patch.runs = runs;
+    }
+  }
+
+  return { changed, text, patch };
+}
+
+export interface OutlineEntry {
+  layerId: string;
+  pageId: string;
+  pageName: string;
+  pageIndex: number;
+  level: HeadingLevel;
+  title: string;
+  x: number;
+  y: number;
+}
+
+/** Extract all visible heading text layers across pages, ordered by page then top-to-bottom, left-to-right. */
+export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
+  const pages = pagesOf(doc);
+  const entries: OutlineEntry[] = [];
+  for (const layer of doc.layers) {
+    if (layer.type !== 'text' || !layer.visible || !layer.headingLevel) continue;
+    const title = layer.text.replace(/\s+/g, ' ').trim() || layer.name || `Heading ${layer.headingLevel}`;
+    let pageIndex = 0;
+    for (let i = 0; i < pages.length; i++) {
+      const pg = pages[i];
+      if (layer.x >= pg.x - 20 && layer.x <= pg.x + pg.width + 20 && layer.y >= pg.y - 20 && layer.y <= pg.y + pg.height + 20) {
+        pageIndex = i;
+        break;
+      }
+    }
+    const pg = pages[pageIndex] ?? pages[0];
+    entries.push({
+      layerId: layer.id,
+      pageId: pg.id,
+      pageName: pg.name || `Page ${pageIndex + 1}`,
+      pageIndex,
+      level: layer.headingLevel,
+      title,
+      x: layer.x,
+      y: layer.y,
+    });
+  }
+  entries.sort((a, b) => a.pageIndex - b.pageIndex || a.y - b.y || a.x - b.x);
+  return entries;
+}

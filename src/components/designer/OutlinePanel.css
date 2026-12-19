@@ -1,0 +1,104 @@
+.layers-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  margin: 0 0 0.5rem;
+  border-radius: var(--r-full);
+  background: var(--pill-tabs-bg);
+}
+.layers-view-tab {
+  flex: 1;
+  height: 1.625rem;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+.layers-view-tab.is-active {
+  background: var(--pill-tabs-active-bg);
+  color: var(--text);
+  box-shadow: var(--pill-tabs-active-shadow);
+}
+.layers-view-count {
+  font-size: 0.6875rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.outline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.125rem 0;
+}
+.outline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 1.875rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.outline-row:hover {
+  background: var(--surface-hover);
+}
+.outline-row.is-active {
+  background: color-mix(in srgb, var(--accent-ui, var(--accent)) 18%, transparent);
+  color: var(--accent-ui, var(--accent));
+}
+.outline-badge {
+  flex: 0 0 auto;
+  font-size: 0.625rem;
+  font-weight: 700;
+  padding: 0.0625rem 0.25rem;
+  border-radius: var(--r-xs, 0.25rem);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.outline-row.is-active .outline-badge {
+  background: color-mix(in srgb, var(--accent-ui, var(--accent)) 22%, transparent);
+  color: var(--accent-ui, var(--accent));
+}
+.outline-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outline-page {
+  flex: 0 0 auto;
+  font-size: 0.625rem;
+  color: var(--text-3);
+}
+.outline-empty {
+  padding: 1rem 0.75rem;
+  text-align: center;
+  color: var(--text-2);
+}
+.outline-empty-title {
+  margin: 0 0 0.375rem;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.outline-empty-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-3);
+}

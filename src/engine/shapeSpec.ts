@@ -89,12 +89,23 @@ export interface ShapeSpec extends ObjectMeta {
   scaleStroke?: boolean;
 }
 
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export type TextListStyle = 'none' | 'bullet' | 'number' | 'check';
+
 /** Optional text-style fields (absent = off / as typed, so older text is unchanged); see design/textLayout.ts. */
 export interface TextExtras {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
   textCase?: 'upper' | 'lower' | 'title';
+  /** Semantic heading level (1–6); absent = body text. Drives Outline & PDF /Outlines bookmarks. */
+  headingLevel?: HeadingLevel;
+  /** Paragraph list style; absent or 'none' = plain paragraph. */
+  listStyle?: TextListStyle;
+  /** Paragraph indentation level (0..6). */
+  indent?: number;
+  /** Interactive hyperlink (https://..., mailto:..., or #page:<pageId>) exported as PDF /Annot /Subtype /Link. */
+  href?: string;
   colorOpacity?: number;
   colorValue?: ColorValue;
   /** Styled character ranges addressable by stable id (T2). */
