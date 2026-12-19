@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type Ref } from 'react';
 import { applyBrushPreset, PENCIL_PRESETS } from '../../engine/design/brushPresets';
-import { EyeOff, AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
+import { AirVent, Blend, Brush, ChartPie, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleDashed, CircleHelp, Crop, DraftingCompass, Eraser, Eye, Grid3X3, Hand, LayoutPanelTop, LayoutTemplate, Lasso, LassoSelect, Minus, MousePointer2, MoveUpRight, PaintBucket, PenTool, Pentagon, Pencil, Pipette, Ruler, Scissors, Settings2, Shapes, Square, SquareDashed, Star, Spline, Type, WandSparkles, SquaresUnite, ZoomIn, type LucideIcon } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import type { DesignTool } from '../../engine/design/rules';
 import { toolBlockReason } from '../../engine/design/rules';
@@ -166,7 +166,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   // The eye sits at the bar's very end, after the zoom rail (the composer's slot), not inside the scrolling tool list.
   const [eyeSlot, setEyeSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setEyeSlot(optionsSlot ? document.querySelector<HTMLElement>('.composer-tools-bar > .tool-dock-eye-slot') : null); }, [optionsSlot]);
-  const hideButton = <button type="button" className={`tool-dock-hide-prompt${promptHidden ? ' is-pill' : ''}`} aria-label="Hide prompt box" aria-pressed={promptHidden} data-tip={promptHidden ? 'Show the prompt box' : 'Hide the prompt box'} onClick={() => setUi({ promptHidden: !promptHidden })}><EyeOff size={16} /></button>;
+  const hideButton = <button type="button" className={`tool-dock-hide-prompt${promptHidden ? ' is-pill' : ''}`} aria-label="Hide prompt box" aria-pressed={promptHidden} data-tip={promptHidden ? 'Show toolbar' : 'Hide toolbar'} onClick={() => setUi({ promptHidden: !promptHidden })}>{promptHidden ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>;
   const gear = showGear && <button type="button" className={`icon-btn icon-btn-md tone-default ${depth === 'open' ? 'is-active' : ''}`} aria-label="Settings" aria-pressed={depth === 'open'} data-tip="Advanced settings" onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button>;
   const cardOpen = depth === 'open' && !!selectedVariant && !selectedVariant.soon && !noCard;
   const variantsRow = bottom && selectedFamily && !stripShown && subtools && !inGrid && selectedFamily.id !== 'layout' && selectedFamily.id !== 'elements' && <div className="tool-dock-variants is-fixed" role="toolbar" aria-label={`${selectedFamily.label} variants`} onKeyDown={moveToolbarFocus}>

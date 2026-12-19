@@ -213,11 +213,13 @@ export function DesignerWorkspace() {
       <ToolHelpLine />
       {doc && narrow && (
         <div className="designer-mobile-history-pill" role="toolbar" aria-label="Designs, history, and zoom">
-          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
-          <CornerButtons sessionId={sessionId} space="designer" size="sm" />
-          <span className="designer-mobile-history-sep" aria-hidden="true" />
-          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
-          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          <div className="designer-mobile-history-left">
+            <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
+            <CornerButtons sessionId={sessionId} space="designer" size="sm" />
+            <span className="designer-mobile-history-sep" aria-hidden="true" />
+            <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+            <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          </div>
           <div className="designer-mobile-history-right">
             {tool === 'move' && <SnapControl variant="topbar" />}
             <StabilizerControl />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronRight, GripVertical, Plus } from '../ui/icons';
+import { Check, ChevronDown, ChevronRight, GripVertical } from '../ui/icons';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Segmented } from '../ui/primitives';
 import { setUi, useStore } from '../../store/store';
@@ -101,14 +101,14 @@ export function ToolboxCustomize({
   const prefs = useToolboxPrefs();
   const place = useDesignerToolbarPlace();
   const promptHidden = useStore((s) => Boolean(s.ui.promptHidden));
-  const pinPop = usePopover();
   const cfgPop = usePopover();
+  const [pinOpen, setPinOpen] = useState(false);
   const [editOrder, setEditOrder] = useState(false);
   const [dragSlot, setDragSlot] = useState<CoreSlotId | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!cfgPop.open) { setEditOrder(false); setDragSlot(null); }
+    if (!cfgPop.open) { setPinOpen(false); setEditOrder(false); setDragSlot(null); }
   }, [cfgPop.open]);
 
   useEffect(() => {
@@ -141,142 +141,136 @@ export function ToolboxCustomize({
   };
 
   return (
-    <>
-      <span>
-        <button
-          ref={pinPop.ref}
-          type="button"
-          className={`icon-btn icon-btn-md tone-default toolbox-util-btn${pinPop.open ? ' is-active' : ''}`}
-          aria-label="Add tool to toolbox"
-          aria-haspopup="dialog"
-          aria-expanded={pinPop.open}
-          data-tip="Pin tools to toolbox"
-          onClick={pinPop.toggle}
-        >
-          <Plus size={15} />
-        </button>
-        <Popover open={pinPop.open} anchor={pinPop.ref} onClose={pinPop.close} placement={placement} align="end" width={248} mobileSheet={false} label="Pin tools">
-          <PopoverHeader title="Pin tools" />
-          <div className="toolbox-pin-grid">
-            {pinnable.map(({ variant }) => {
-              const on = prefs.pinned.includes(variant.id);
-              return (
-                <button
-                  key={variant.id}
-                  type="button"
-                  className={`toolbox-pin-item${on ? ' is-on' : ''}`}
-                  aria-pressed={on}
-                  onClick={() => togglePinnedTool(variant.id)}
-                >
-                  {renderIcon(variant.icon)}
-                  <span className="truncate">{variant.label}</span>
-                  {on ? <Check size={12} className="toolbox-pin-check" aria-hidden="true" /> : null}
-                </button>
-              );
-            })}
+    <span>
+      <button
+        ref={cfgPop.ref}
+        type="button"
+        className={`icon-btn icon-btn-md tone-default toolbox-util-btn${cfgPop.open ? ' is-active' : ''}`}
+        aria-label="Toolbox settings"
+        aria-haspopup="dialog"
+        aria-expanded={cfgPop.open}
+        data-tip="Toolbox settings"
+        onClick={cfgPop.toggle}
+      >
+        <DotsVertical />
+      </button>
+      <Popover open={cfgPop.open} anchor={cfgPop.ref} onClose={cfgPop.close} placement={placement} align="end" width={248} mobileSheet={false} label="Toolbox settings" className="toolbox-pop">
+        <PopoverHeader
+          title="Toolbox"
+          right={
+            <button
+              type="button"
+              className="viewport-pop-reset"
+              onClick={() => {
+                resetToolboxPrefs();
+                setDesignerToolbarPlace('bottom');
+              }}
+            >
+              Reset
+            </button>
+          }
+        />
+        <div className="toolbox-cfg-body">
+          <div className="toolbox-cfg-row">
+            <span className="toolbox-cfg-label">Layout</span>
+            <Segmented<ToolbarPlace>
+              size="sm"
+              value={place}
+              options={[
+                { value: 'bottom', label: 'Bar' },
+                { value: 'left', label: 'Left' },
+                { value: 'right', label: 'Right' },
+              ]}
+              onChange={setDesignerToolbarPlace}
+            />
           </div>
-        </Popover>
-      </span>
-      <span>
-        <button
-          ref={cfgPop.ref}
-          type="button"
-          className={`icon-btn icon-btn-md tone-default toolbox-util-btn${cfgPop.open ? ' is-active' : ''}`}
-          aria-label="Toolbox settings"
-          aria-haspopup="dialog"
-          aria-expanded={cfgPop.open}
-          data-tip="Toolbox settings"
-          onClick={cfgPop.toggle}
-        >
-          <DotsVertical />
-        </button>
-        <Popover open={cfgPop.open} anchor={cfgPop.ref} onClose={cfgPop.close} placement={placement} align="end" width={248} mobileSheet={false} label="Toolbox settings">
-          <PopoverHeader
-            title="Toolbox"
-            right={
-              <button
-                type="button"
-                className="viewport-pop-reset"
-                onClick={() => {
-                  resetToolboxPrefs();
-                  setDesignerToolbarPlace('bottom');
-                }}
-              >
-                Reset
-              </button>
-            }
-          />
-          <div className="toolbox-cfg-body">
-            <div className="toolbox-cfg-row">
-              <span className="toolbox-cfg-label">Layout</span>
-              <Segmented<ToolbarPlace>
-                size="sm"
-                value={place}
-                options={[
-                  { value: 'bottom', label: 'Bar' },
-                  { value: 'left', label: 'Left' },
-                  { value: 'right', label: 'Right' },
-                ]}
-                onChange={setDesignerToolbarPlace}
-              />
-            </div>
-            <div className="toolbox-cfg-row">
-              <span className="toolbox-cfg-label">Size</span>
-              <Segmented<ToolboxScale>
-                size="sm"
-                value={prefs.scale}
-                options={[
-                  { value: 'sm', label: 'S' },
-                  { value: 'md', label: 'M' },
-                  { value: 'lg', label: 'L' },
-                ]}
-                onChange={setToolboxScale}
-              />
-            </div>
-            <InlineToggle label="Hide-bar eye" checked={prefs.showEye} onChange={toggleShowEye} />
-            <div className="toolbox-order-section">
-              <button
-                type="button"
-                className="toolbox-order-toggle"
-                aria-expanded={editOrder}
-                onClick={() => setEditOrder((v) => !v)}
-              >
-                <span>Edit order</span>
-                {editOrder ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-              </button>
-              {editOrder && (
-                <div ref={listRef} className="toolbox-order-list" role="list" aria-label="Toolbox icon order">
-                  {prefs.order.map((slot) => (
-                    <div
-                      key={slot}
-                      role="listitem"
-                      tabIndex={0}
-                      className={`toolbox-order-row${dragSlot === slot ? ' is-dragging' : ''}`}
-                      aria-label={`${SLOT_LABELS[slot]} — drag or use up/down arrows to reorder`}
-                      onPointerDown={(e) => {
-                        if (e.button !== 0) return;
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        setDragSlot(slot);
-                      }}
-                      onPointerMove={(e) => onDragMove(e, slot)}
-                      onPointerUp={() => setDragSlot(null)}
-                      onPointerCancel={() => setDragSlot(null)}
-                      onLostPointerCapture={() => setDragSlot(null)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowUp') { e.preventDefault(); moveToolboxSlot(slot, -1); }
-                        else if (e.key === 'ArrowDown') { e.preventDefault(); moveToolboxSlot(slot, 1); }
-                      }}
+          <div className="toolbox-cfg-row">
+            <span className="toolbox-cfg-label">Size</span>
+            <Segmented<ToolboxScale>
+              size="sm"
+              value={prefs.scale}
+              options={[
+                { value: 'sm', label: 'S' },
+                { value: 'md', label: 'M' },
+                { value: 'lg', label: 'L' },
+              ]}
+              onChange={setToolboxScale}
+            />
+          </div>
+          <InlineToggle label="Collapse button" checked={prefs.showEye} onChange={toggleShowEye} />
+          <div className="toolbox-order-section">
+            <button
+              type="button"
+              className="toolbox-order-toggle"
+              aria-expanded={pinOpen}
+              onClick={() => setPinOpen((v) => !v)}
+            >
+              <span>Pin tools{prefs.pinned.length ? ` (${prefs.pinned.length})` : ''}</span>
+              {pinOpen ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+            </button>
+            {pinOpen && (
+              <div className="toolbox-pin-grid">
+                {pinnable.map(({ variant }) => {
+                  const on = prefs.pinned.includes(variant.id);
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      className={`toolbox-pin-item${on ? ' is-on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => togglePinnedTool(variant.id)}
                     >
-                      <GripVertical size={13} className="toolbox-order-grip" aria-hidden="true" />
-                      <span>{SLOT_LABELS[slot]}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                      {renderIcon(variant.icon)}
+                      <span className="truncate">{variant.label}</span>
+                      {on ? <Check size={12} className="toolbox-pin-check" aria-hidden="true" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </Popover>
-      </span>
-    </>
+          <div className="toolbox-order-section">
+            <button
+              type="button"
+              className="toolbox-order-toggle"
+              aria-expanded={editOrder}
+              onClick={() => setEditOrder((v) => !v)}
+            >
+              <span>Edit order</span>
+              {editOrder ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+            </button>
+            {editOrder && (
+              <div ref={listRef} className="toolbox-order-list" role="list" aria-label="Toolbox icon order">
+                {prefs.order.map((slot) => (
+                  <div
+                    key={slot}
+                    role="listitem"
+                    tabIndex={0}
+                    className={`toolbox-order-row${dragSlot === slot ? ' is-dragging' : ''}`}
+                    aria-label={`${SLOT_LABELS[slot]} — drag or use up/down arrows to reorder`}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setDragSlot(slot);
+                    }}
+                    onPointerMove={(e) => onDragMove(e, slot)}
+                    onPointerUp={() => setDragSlot(null)}
+                    onPointerCancel={() => setDragSlot(null)}
+                    onLostPointerCapture={() => setDragSlot(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp') { e.preventDefault(); moveToolboxSlot(slot, -1); }
+                      else if (e.key === 'ArrowDown') { e.preventDefault(); moveToolboxSlot(slot, 1); }
+                    }}
+                  >
+                    <GripVertical size={13} className="toolbox-order-grip" aria-hidden="true" />
+                    <span>{SLOT_LABELS[slot]}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </Popover>
+    </span>
   );
 }

@@ -341,25 +341,40 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
       <div className="elements-tabs">
         <Segmented
           size="sm"
-          value={tab}
-          onChange={(next) => { setTab(next); setOpenColId(null); }}
+          value={tab === 'more' ? '' : tab}
+          onChange={(next) => { if (next) { setTab(next as ElementsTab); setOpenColId(null); } }}
           options={[
             { value: 'shapes', label: 'Shapes' },
             { value: 'collections', label: 'Collections' },
-            { value: 'more', label: '+ More' },
           ]}
         />
+        <button
+          type="button"
+          className={`elements-more-btn${tab === 'more' ? ' is-active' : ''}`}
+          aria-label="New or import collection"
+          aria-pressed={tab === 'more'}
+          title="New or import collection"
+          onClick={() => { setTab(tab === 'more' ? 'collections' : 'more'); setOpenColId(null); }}
+        >
+          <Plus size={14} />
+        </button>
       </div>
 
       {tab === 'shapes' && (
-        <div className="elements-grid" role="list" aria-label="Basic shapes">
+        <div className="elements-grid is-glyph" role="list" aria-label="Basic shapes">
           {BASIC_SHAPES.map((el) => (
             <div key={el.id} className="elements-tile-wrap" role="listitem">
-              <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
+              <button
+                type="button"
+                className="elements-tile"
+                aria-label={el.name}
+                title={el.name}
+                onPointerDown={(e) => startElementDrag(e, el, true)}
+                onClick={() => onTileClick(el)}
+              >
                 <span className="elements-preview">
                   <ElementThumb item={el} mono />
                 </span>
-                <span className="elements-tile-label">{el.name}</span>
               </button>
             </div>
           ))}
