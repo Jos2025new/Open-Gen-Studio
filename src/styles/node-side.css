@@ -26,7 +26,11 @@ body:has(.canvas-nav-pop, .node-lib-pop) .react-flow__panel.node-side, .react-fl
 .node-side .side-new-layer-check { display: inline-flex; align-items: center; gap: 0.3125rem; font-size: var(--fs-xs); color: var(--text-2); cursor: pointer; user-select: none; margin-left: auto; }
 .node-side .side-new-layer-check.is-disabled { opacity: 0.6; cursor: default; }
 .node-side .side-new-layer-check input { accent-color: var(--accent); margin: 0; }
-.node-side .side-prompt.is-auto { min-height: 2.25rem; max-height: 7rem; resize: none; padding: 0.4375rem 0.625rem; overflow-y: auto; }
+.node-side .side-prompt.is-auto { min-height: 2.25rem; max-height: 7rem; resize: none; padding: 0.4375rem 0.625rem; overflow-y: hidden; }
+.node-side .side-footer-row { display: flex; align-items: center; gap: 0.375rem; }
+.node-side .side-footer-row .side-chips { flex: 1 1 auto; min-width: 0; }
+.node-side .side-footer-row .side-generate { flex: 0 0 auto; }
+.node-side .side-footer-row .side-generate .send-btn { width: auto; height: 2rem; padding: 0 0.75rem; white-space: nowrap; }
 .node-side .side-kind { display: inline-flex; align-items: center; gap: 0.3125rem; height: 1.75rem; padding: 0 0.5625rem; border-radius: var(--chip-radius); font-size: var(--fs-xs); color: var(--text-2); }
 .node-side .side-kind:hover { color: var(--text); background: var(--surface-3); }
 .node-side .side-kind.is-active { color: var(--active-text); background: var(--active-bg); }

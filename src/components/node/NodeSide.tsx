@@ -156,7 +156,10 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
     const ta = taRef.current;
     if (!ta) return;
     ta.style.height = 'auto';
-    ta.style.height = `${Math.min(ta.scrollHeight, 112)}px`;
+    const max = 112;
+    const sh = ta.scrollHeight;
+    ta.style.height = `${Math.min(sh, max)}px`;
+    ta.style.overflowY = sh > max ? 'auto' : 'hidden';
   }, [text]);
   return (
     <div className="side-create">
@@ -176,8 +179,10 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
         </button>
         {designer && kind === 'image' ? <DesignerTargetChip checkbox /> : null}
       </div>
-      <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
-      <div className="side-generate"><SendDirect kind={kind} /></div>
+      <div className="side-footer-row">
+        <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
+        <div className="side-generate"><SendDirect kind={kind} showCost={false} /></div>
+      </div>
     </div>
   );
 }
