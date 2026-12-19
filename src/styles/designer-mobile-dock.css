@@ -22,23 +22,43 @@
   :root.sidebar-folded .app:has(.ws-designer) .topbar {
     height: 2.75rem;
     min-height: 2.75rem;
-    padding-left: 0.5rem;
+    padding-inline: 0.5rem;
+  }
+  .app:has(.ws-designer) .topbar .topbar-left,
+  .app:has(.ws-designer) .topbar .topbar-slot-start {
+    gap: 0.1875rem;
   }
   .app:has(.ws-designer) .topbar .topbar-mobile-designer-nav {
     display: inline-flex;
     align-items: center;
-    gap: 0.125rem;
+    gap: 0.1875rem;
   }
   .app:has(.ws-designer) .topbar .topbar-mobile-sep {
     width: 1px;
     height: 0.875rem;
-    margin: 0 0.1875rem;
+    margin: 0 0.25rem;
     background: color-mix(in srgb, var(--text) 14%, transparent);
   }
-  .app:has(.ws-designer) .topbar .topbar-mobile-designer-nav .icon-btn-sm {
+  .app:has(.ws-designer) .topbar :is(.topbar-hub-back, .topbar-menu, .topbar-mobile-designer-nav .icon-btn-sm) {
     width: 2rem;
     height: 2rem;
+    min-width: 2rem;
+    padding: 0;
     border-radius: var(--r-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-2);
+  }
+  .app:has(.ws-designer) .topbar :is(.topbar-hub-back, .topbar-menu, .topbar-mobile-designer-nav .icon-btn-sm) svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .app:has(.ws-designer) .topbar :is(.topbar-hub-back, .topbar-menu, .topbar-mobile-designer-nav .icon-btn-sm):is(:hover, .is-active, [aria-expanded="true"]) {
+    color: var(--text);
+  }
+  .app:has(.ws-designer) .topbar .save-indicator.is-saved.is-silent {
+    display: none;
   }
   .designer-mobile-history-pill {
     position: absolute;
