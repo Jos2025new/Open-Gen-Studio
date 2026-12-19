@@ -193,17 +193,37 @@
     max-width: none;
     min-width: 0;
     height: min(44dvh, 22rem);
-    min-height: 12rem;
-    max-height: calc(100dvh - 8rem);
+    min-height: 10rem;
+    max-height: calc(100dvh - 6.5rem);
     z-index: 45;
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    backdrop-filter: blur(1.25rem);
+    border-color: var(--border-strong);
+    box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--bg) 60%, transparent);
+  }
+  .node-side.designer-corner.is-chat-float .chat-sheet-handle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0.4375rem 0 0.125rem;
+    cursor: ns-resize;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+  .node-side.designer-corner.is-chat-float .chat-sheet-grip {
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--text) 24%, transparent);
+  }
+  .node-side.designer-corner.is-chat-float .side-head {
+    height: 2.25rem;
+    cursor: default;
+    padding-left: 0.75rem;
   }
   .node-side.designer-corner.is-chat-float .side-drag-grip,
   .node-side.designer-corner.is-chat-float .side-pin-btn {
     display: none;
-  }
-  .node-side.designer-corner.is-chat-float .side-head {
-    cursor: default;
-    padding-left: 0.75rem;
   }
   body:has(.node-side.designer-corner.is-chat-float) .ws-designer .designer-dock-options {
     display: none;

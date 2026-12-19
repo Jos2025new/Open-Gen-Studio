@@ -185,6 +185,8 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
   const setRect = (next: { x: number; y: number; w: number; h: number } | null) => useDesignerChatUi.setState({ rect: next });
   const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number; wasPinned: boolean } | null>(null);
   const sizeDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
+  const sheetDrag = useRef<{ sy: number; h: number } | null>(null);
+  const [mobileH, setMobileH] = useState<number | null>(null);
   const secRef = useRef<HTMLElement>(null);
   const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight, tick: 0 }));
   const zIndex = useSyncExternalStore(subscribeFloatingOrder, () => floatingSurfaceZ('chat', 5));
@@ -220,7 +222,9 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
   const baseStyle = !isMobile && !pinned
     ? (clampedRect ? { left: clampedRect.x, top: clampedRect.y, bottom: 'auto' as const, width: clampedRect.w, height: clampedRect.h } : defaultChatFloatStyle())
     : undefined;
-  const style = isMobile ? { zIndex: Math.max(zIndex, 45) } : { ...baseStyle, zIndex };
+  const style = isMobile
+    ? { zIndex: Math.max(zIndex, 45), ...(mobileH != null ? { height: `${mobileH}px` } : {}) }
+    : { ...baseStyle, zIndex };
   const dialog = (
     <section
       ref={secRef}
@@ -237,6 +241,12 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
         moveDrag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: pinned ? Math.min(448, Math.max(280, window.innerHeight - 128)) : r.height, wasPinned: Boolean(pinned) };
       }}
       onPointerMove={(e) => {
+        const sh = sheetDrag.current;
+        if (sh) {
+          const maxH = Math.max(220, window.innerHeight - 104);
+          setMobileH(Math.round(Math.min(maxH, Math.max(160, sh.h + (sh.sy - e.clientY)))));
+          return;
+        }
         const m = moveDrag.current;
         if (m) {
           if (m.wasPinned && Math.hypot(e.clientX - m.sx, e.clientY - m.sy) < 6) return;
@@ -264,12 +274,33 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
           setRect({ x: next.x, y: next.y, w: next.w, h: next.h });
         }
       }}
-      onPointerUp={() => { moveDrag.current = null; sizeDrag.current = null; }}
-      onPointerCancel={() => { moveDrag.current = null; sizeDrag.current = null; }}
+      onPointerUp={() => { moveDrag.current = null; sizeDrag.current = null; sheetDrag.current = null; }}
+      onPointerCancel={() => { moveDrag.current = null; sizeDrag.current = null; sheetDrag.current = null; }}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest('.side-head') && !(e.target as HTMLElement).closest('button')) setRect(null);
       }}
     >
+      {isMobile && (
+        <div
+          className="chat-sheet-handle"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize chat height"
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !secRef.current) return;
+            e.stopPropagation();
+            const r = secRef.current.getBoundingClientRect();
+            secRef.current.setPointerCapture(e.pointerId);
+            sheetDrag.current = { sy: e.clientY, h: r.height };
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            setMobileH(null);
+          }}
+        >
+          <span className="chat-sheet-grip" aria-hidden="true" />
+        </div>
+      )}
       {children}
       {!pinned && !isMobile && (
         <div
