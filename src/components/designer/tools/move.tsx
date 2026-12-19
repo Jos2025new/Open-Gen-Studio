@@ -13,7 +13,8 @@ import { editableShapeAt } from '../../../engine/design/shapeLook';
 import { commitEdit, getRasterSurface } from '../../../engine/design/raster';
 import { commitPaintedMove, dragGroups, otherGroups, snapBox, topObjectLayer } from '../stageObjMove';
 import { record } from '../../../engine/design/history';
-import { getDoc, rebasePaintLayer, setActiveLayer } from '../../../engine/design/actions';
+import { getDoc, patchLayer, rebasePaintLayer, setActiveLayer } from '../../../engine/design/actions';
+import { toggleChecklistAtPoint } from '../../../engine/design/richText';
 import { setDoc, toast, useStore, setUi } from '../../../store/store';
 import { gestureBuffers } from '../../../engine/design/affine';
 import { editShape, isPicked, objectPicks, pickedIn, pickObject, setObjectPick, setObjectPicks } from '../../../engine/design/objectSelection';
@@ -56,6 +57,17 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   }
   setSelectedCurve(null);
   setDismissedFor(null);
+
+  // Interactive checklist toggle: clicking directly on a ☐ / ☑ glyph in Edit mode toggles it.
+  const checkHit = hitTest(current, p.x, p.y);
+  if (checkHit?.type === 'text' && checkHit.visible && !checkHit.locked && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const toggled = toggleChecklistAtPoint(checkHit, p.x, p.y, layerBox(checkHit)?.w);
+    if (toggled !== null) {
+      setActiveLayer(sessionId, doc.id, checkHit.id);
+      patchLayer(sessionId, doc.id, checkHit.id, { text: toggled });
+      return;
+    }
+  }
 
   const marquee = beginEditMarquee({ doc: current, point: p, layersMode: editLayers, shift: e.shiftKey, alt: e.altKey, autoSelect: useStore.getState().ui.autoSelect ?? false });
   if (marquee) {

@@ -108,7 +108,7 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   const patch: Partial<TextStyle> = {};
   let changed = false;
 
-  // 1. Block-level prefix on first line (heading / list)
+  // 1. Block-level prefix on first line (heading / bullet / numbered) + per-line checklist triggers on ANY line
   const headingMatch = /^(#{1,6})\s+(.*)$/s.exec(text);
   if (headingMatch) {
     const level = headingMatch[1].length as HeadingLevel;
@@ -116,27 +116,35 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     Object.assign(patch, headingPatch(level));
     changed = true;
   } else {
-    const checkMatch = /^-\s+\[([ xX])\]\s+(.*)$/s.exec(text);
-    if (checkMatch) {
-      const checked = checkMatch[1].toLowerCase() === 'x';
-      text = `${checked ? '☑ ' : '☐ '}${checkMatch[2]}`;
-      patch.listStyle = 'check';
+    const bulletMatch = /^[-*]\s+(?!\[[ xX]\])(.*)$/s.exec(text);
+    if (bulletMatch && (!current?.listStyle || current.listStyle === 'none')) {
+      text = bulletMatch[1];
+      patch.listStyle = 'bullet';
       changed = true;
     } else {
-      const bulletMatch = /^[-*]\s+(.*)$/s.exec(text);
-      if (bulletMatch && (!current?.listStyle || current.listStyle === 'none')) {
-        text = bulletMatch[1];
-        patch.listStyle = 'bullet';
+      const numMatch = /^1\.\s+(.*)$/s.exec(text);
+      if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
+        text = numMatch[1];
+        patch.listStyle = 'number';
         changed = true;
-      } else {
-        const numMatch = /^1\.\s+(.*)$/s.exec(text);
-        if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
-          text = numMatch[1];
-          patch.listStyle = 'number';
-          changed = true;
-        }
       }
     }
+  }
+
+  // Per-line checklist trigger: matches `- [ ] `, `- [x] `, `[ ] `, `[x] ` on ANY line
+  const lines = text.split('\n');
+  let checkChanged = false;
+  const nextLines = lines.map((line) => {
+    const cm = /^(?:-\s+)?\[([ xX])\]\s(.*)$/.exec(line);
+    if (!cm) return line;
+    checkChanged = true;
+    const checked = cm[1].toLowerCase() === 'x';
+    return `${checked ? '☑ ' : '☐ '}${cm[2]}`;
+  });
+  if (checkChanged) {
+    text = nextLines.join('\n');
+    patch.listStyle = 'check';
+    changed = true;
   }
 
   // 2. Inline Markdown parsing: [label](url), **bold**, ~~strike~~, *italic*
@@ -182,6 +190,44 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   }
 
   return { changed, text, patch };
+}
+
+/** Toggle a checklist item (`☐ ` ↔ `☑ `) if `(px, py)` hits its checkbox box on a TextLayer. Returns new text or null. */
+export function toggleChecklistAtPoint(
+  layer: TextLayer,
+  px: number,
+  py: number,
+  boxWidth?: number,
+): string | null {
+  const rawLines = layer.text.split('\n');
+  const hasChecks = layer.listStyle === 'check' || rawLines.some((l) => l.startsWith('☐ ') || l.startsWith('☑ '));
+  if (!hasChecks) return null;
+
+  const lineH = layer.fontSize * (layer.lineHeight || 1.2);
+  const li = Math.floor((py - layer.y) / lineH);
+  if (li < 0 || li >= rawLines.length) return null;
+
+  const line = rawLines[li];
+  const isCheckLine = layer.listStyle === 'check' || line.startsWith('☐ ') || line.startsWith('☑ ');
+  if (!isCheckLine) return null;
+
+  const indentPx = indentOffsetPx(layer);
+  const totalW = boxWidth ?? (layer.width > 0 ? layer.width : Math.max(layer.fontSize * 2, line.length * layer.fontSize * 0.6 + indentPx));
+  const estLineW = Math.max(layer.fontSize, (line.startsWith('☐ ') || line.startsWith('☑ ') ? line.length : line.length + 2) * layer.fontSize * 0.58);
+  const startX = layer.align === 'center'
+    ? layer.x + Math.max(0, (totalW - estLineW) / 2)
+    : layer.align === 'right'
+      ? layer.x + Math.max(0, totalW - indentPx - estLineW)
+      : layer.x + indentPx;
+
+  const hitW = Math.max(20, layer.fontSize * 1.25);
+  if (px < startX - 6 || px > startX + hitW) return null;
+
+  const next = [...rawLines];
+  if (line.startsWith('☑ ')) next[li] = `☐ ${line.slice(2)}`;
+  else if (line.startsWith('☐ ')) next[li] = `☑ ${line.slice(2)}`;
+  else next[li] = `☑ ${line}`;
+  return next.join('\n');
 }
 
 export interface OutlineEntry {

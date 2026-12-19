@@ -75,7 +75,18 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
 
   const isBold = (cur.fontWeight ?? 400) >= 600;
   const indent = clampIndent(cur.indent);
-  const toggleList = (style: TextListStyle) => apply({ listStyle: cur.listStyle === style ? undefined : style });
+  const toggleList = (style: TextListStyle) => {
+    const nextStyle = cur.listStyle === style ? undefined : style;
+    if (selectedText && (style === 'check' || cur.listStyle === 'check')) {
+      const lines = selectedText.text.split('\n');
+      const nextText = nextStyle === 'check'
+        ? lines.map((l) => (l.startsWith('☐ ') || l.startsWith('☑ ') || !l.trim() ? l : `☐ ${l}`)).join('\n')
+        : lines.map((l) => (l.startsWith('☐ ') || l.startsWith('☑ ') ? l.slice(2) : l)).join('\n');
+      patchLayer(sessionId, doc.id, selectedText.id, { listStyle: nextStyle, text: nextText } as Partial<Layer>);
+      return;
+    }
+    apply({ listStyle: nextStyle });
+  };
   const pages = pagesOf(doc);
 
   const commitHref = () => {

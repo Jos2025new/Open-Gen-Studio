@@ -10,6 +10,13 @@ import { hexShown } from '../../lib/color';
 export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer; view: View; onDone: (text: string) => void; onPatch?: (patch: Partial<TextLayer>) => void }) {
   const [text, setText] = useState(layer.text);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const prevListStyle = useRef(layer.listStyle);
+  useEffect(() => {
+    if (layer.listStyle !== prevListStyle.current) {
+      prevListStyle.current = layer.listStyle;
+      setText(layer.text);
+    }
+  }, [layer.listStyle, layer.text]);
   useEffect(() => {
     // Focus after the canvas mousedown has moved focus to <body>, or it would blur us at once. Keys typed before
     // that frame (a heavy page can delay it) are kept and written once focused, so the first letters are not lost.

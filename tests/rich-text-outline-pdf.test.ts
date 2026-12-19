@@ -7,6 +7,7 @@ import {
   headingPatch,
   listPrefixFor,
   normalizeHref,
+  toggleChecklistAtPoint,
 } from '../src/engine/design/richText';
 import { createDoc, newTextLayer } from '../src/engine/design/doc';
 import { buildPageLinkAnnots, buildPdfOutlines } from '../src/engine/color/pdfInteractive';
@@ -43,6 +44,28 @@ describe('Rich Text: Auto-Markdown, Headings, Lists, Indent & Links', () => {
     expect(check.changed).toBe(true);
     expect(check.text).toBe('☑ Done task');
     expect(check.patch.listStyle).toBe('check');
+
+    // Multiline and shorthand [x] / [ ] followed by space on line 2
+    const multiCheck = applyAutoMarkdown('Text\n[x] ');
+    expect(multiCheck.changed).toBe(true);
+    expect(multiCheck.text).toBe('Text\n☑ ');
+    expect(multiCheck.patch.listStyle).toBe('check');
+
+    const multiUncheck = applyAutoMarkdown('☐ First\n[ ] Second');
+    expect(multiUncheck.changed).toBe(true);
+    expect(multiUncheck.text).toBe('☐ First\n☐ Second');
+  });
+
+  it('toggles checklist item when clicking its checkbox in Edit mode', () => {
+    const layer = newTextLayer('Todo', '☐ Buy milk\n☑ Ship code', { x: 100, y: 100, width: 240 }, { fontSize: 20, lineHeight: 1.2, listStyle: 'check' });
+    // Click on line 0 checkbox (x ≈ 108, y ≈ 110)
+    const t1 = toggleChecklistAtPoint(layer, 108, 110, 240);
+    expect(t1).toBe('☑ Buy milk\n☑ Ship code');
+    // Click on line 1 checkbox (x ≈ 108, y ≈ 134)
+    const t2 = toggleChecklistAtPoint(layer, 108, 134, 240);
+    expect(t2).toBe('☐ Buy milk\n☐ Ship code');
+    // Click far to the right on text body should NOT toggle (allows dragging layer)
+    expect(toggleChecklistAtPoint(layer, 220, 110, 240)).toBeNull();
   });
 
   it('converts inline **bold**, *italic*, ~~strike~~ and [label](url) into TextRun[]', () => {
