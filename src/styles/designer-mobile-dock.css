@@ -51,10 +51,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.0625rem;
-    padding: 0.1875rem 0.25rem;
+    padding: 0.125rem 0.25rem;
     border-radius: var(--r-full);
     background: var(--floating-bar-bg);
-    backdrop-filter: blur(1.125rem) saturate(150%);
+    backdrop-filter: blur(0.75rem) saturate(135%);
     border: 1px solid var(--floating-bar-border);
     box-shadow: var(--floating-bar-shadow);
   }
