@@ -466,8 +466,101 @@
   .ws-designer .mbs-sheet {
     bottom: 2.875rem;
     border: 0;
-    border-radius: 1.25rem 1.25rem 0 0;
+    border-radius: 1rem 1rem 0 0;
     box-shadow: 0 -0.75rem 2rem color-mix(in srgb, var(--bg) 60%, transparent);
+  }
+  .ws-designer .mbs-header {
+    padding: 0.125rem 0.625rem 0.125rem;
+    gap: 0.0625rem;
+  }
+  .ws-designer .mbs-handle {
+    height: 0.75rem;
+    min-height: 0.75rem;
+    padding: 0.125rem 0;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  .ws-designer .mbs-title-row {
+    min-height: 1.375rem;
+  }
+  .ws-designer .mbs-title-row .mbs-close {
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+  }
+  .ws-designer .mbs-body {
+    padding: 0.1875rem 0.5rem 0.1875rem;
+  }
+  .ws-designer .mbs-sheet .layers-view-tabs {
+    margin: 0 0 0.25rem;
+    padding: 0.125rem;
+  }
+  .ws-designer .mbs-sheet .layers-view-tab {
+    height: 1.375rem;
+    min-height: 1.375rem;
+  }
+  .ws-designer .mbs-sheet .layer-appearance {
+    padding: 0 0 0.1875rem;
+    margin: 0 0 0.1875rem;
+  }
+  .ws-designer .mbs-sheet .layer-appearance .opt-slider,
+  .ws-designer .mbs-sheet .layer-appearance select {
+    height: 1.75rem;
+    min-height: 1.75rem;
+    padding: 0 0.5rem;
+    line-height: 1.75rem;
+    font-size: var(--fs-xs);
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-row {
+    min-height: 2rem;
+    padding: 0.125rem 0.25rem;
+    margin: 1px 0;
+    gap: 0.25rem;
+  }
+  .ws-designer .mbs-sheet .layer-select {
+    padding: 0.0625rem 0.25rem;
+    min-height: 1.75rem;
+  }
+  .ws-designer .mbs-sheet .layer-row .icon-btn,
+  .ws-designer .mbs-sheet .layer-row .layer-toggle,
+  .ws-designer .mbs-sheet .layer-row .layer-expand {
+    width: 1.625rem;
+    height: 1.625rem;
+    min-width: 1.625rem;
+    min-height: 1.625rem;
+  }
+  .ws-designer .mbs-sheet .layer-thumb-wrap {
+    width: 2rem;
+    height: 1.375rem;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.125rem;
+    padding: 0.1875rem 0.125rem 0.0625rem;
+    margin-top: 0.125rem;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-actions .icon-btn {
+    width: 1.875rem;
+    height: 1.875rem;
+    min-width: 1.875rem;
+    min-height: 1.875rem;
+  }
+  .ws-designer .mbs-sheet .layer-add-trigger {
+    height: 1.875rem;
+    min-height: 1.875rem;
+    padding: 0 0.5rem;
+    font-size: var(--fs-xs);
   }
   .ws-designer .mbs-header {
     background: transparent;
@@ -476,10 +569,6 @@
   .ws-designer .mbs-detent-tag {
     border: 0;
     background: color-mix(in srgb, var(--text) 7%, transparent);
-  }
-  .ws-designer .mbs-handle {
-    cursor: ns-resize;
-    touch-action: none;
   }
   .ws-designer .mbs-quickbar {
     display: grid;
