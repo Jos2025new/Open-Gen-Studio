@@ -1,4 +1,4 @@
-import { type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 
 function hsv(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -13,28 +13,75 @@ function hex(h: number, s: number, v: number) {
   return '#' + rgb.map((n) => Math.round((n + m) * 255).toString(16).padStart(2, '0')).join('');
 }
 
-export function ColorPlane({ value, hue, onChange }: { value: string; hue: number; onChange: (color: string) => void }) {
-  const color = hsv(value);
+export function ColorPlane({ value, hue, onHueChange, onChange }: { value: string; hue: number; onHueChange?: (hue: number) => void; onChange: (color: string) => void }) {
+  const parsed = hsv(value);
+  // Keep exact (s, v) locally when the hex matches our own output so low-brightness 8-bit quantization never snaps the dot left.
+  const [exact, setExact] = useState<{ s: number; v: number; hex: string } | null>(null);
+  const draggingPlane = useRef(false);
+  const draggingHue = useRef(false);
+  const activeS = exact && exact.hex === value.toLowerCase() ? exact.s : parsed.s;
+  const activeV = exact && exact.hex === value.toLowerCase() ? exact.v : parsed.v;
+
+  const commitSV = (s: number, v: number, h = hue) => {
+    const next = hex(h, s, v);
+    setExact({ s, v, hex: next });
+    onChange(next);
+  };
+
   const point = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const v = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
-    onChange(hex(hue, s, v));
+    commitSV(s, v);
   };
+
+  const pickHue = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const nextHue = Math.round(Math.min(360, Math.max(0, ((e.clientX - r.left) / r.width) * 360)));
+    onHueChange?.(nextHue);
+    commitSV(activeS, activeV, nextHue);
+  };
+
   return <div className="color-plane-controls">
-    <div className="color-plane" role="group" tabIndex={0} aria-roledescription="Two-axis color control" aria-label={`Color saturation and brightness, ${Math.round(color.s * 100)} and ${Math.round(color.v * 100)} percent. Use left and right arrows for saturation, up and down for brightness.`} style={{ backgroundColor: `hsl(${hue} 100% 50%)` }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); point(e); }}
-      onPointerMove={(e) => { if (e.buttons & 1) point(e); }}
+    <div className="color-plane" role="group" tabIndex={0} aria-roledescription="Two-axis color control" aria-label={`Color saturation and brightness, ${Math.round(activeS * 100)} and ${Math.round(activeV * 100)} percent. Use left and right arrows for saturation, up and down for brightness.`} style={{ backgroundColor: `hsl(${hue} 100% 50%)` }}
+      onPointerDown={(e) => { if (e.button !== 0) return; draggingPlane.current = true; e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); point(e); }}
+      onPointerMove={(e) => { if (draggingPlane.current) point(e); }}
+      onPointerUp={() => { draggingPlane.current = false; }}
+      onPointerCancel={() => { draggingPlane.current = false; }}
       onKeyDown={(e) => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
         const step = e.shiftKey ? 0.1 : 0.01;
-        const s = Math.min(1, Math.max(0, color.s + (e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0)));
-        const v = Math.min(1, Math.max(0, color.v + (e.key === 'ArrowDown' ? -step : e.key === 'ArrowUp' ? step : 0)));
-        onChange(hex(hue, s, v));
+        const s = Math.min(1, Math.max(0, activeS + (e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0)));
+        const v = Math.min(1, Math.max(0, activeV + (e.key === 'ArrowDown' ? -step : e.key === 'ArrowUp' ? step : 0)));
+        commitSV(s, v);
       }}>
-      <span className="color-plane-point" style={{ left: `${color.s * 100}%`, top: `${(1 - color.v) * 100}%` }} />
+      <span className="color-plane-point" style={{ left: `${activeS * 100}%`, top: `${(1 - activeV) * 100}%` }} />
     </div>
-
+    {onHueChange && (
+      <div
+        className="color-hue-bar"
+        role="slider"
+        tabIndex={0}
+        aria-label="Hue"
+        aria-valuemin={0}
+        aria-valuemax={360}
+        aria-valuenow={Math.round(hue)}
+        onPointerDown={(e) => { if (e.button !== 0) return; draggingHue.current = true; e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); pickHue(e); }}
+        onPointerMove={(e) => { if (draggingHue.current) pickHue(e); }}
+        onPointerUp={() => { draggingHue.current = false; }}
+        onPointerCancel={() => { draggingHue.current = false; }}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          const nextHue = (Math.round(hue) + (e.key === 'ArrowRight' ? step : -step) + 360) % 360;
+          onHueChange(nextHue);
+          commitSV(activeS, activeV, nextHue);
+        }}
+      >
+        <span className="color-hue-thumb" style={{ left: `${(Math.min(360, Math.max(0, hue)) / 360) * 100}%`, backgroundColor: `hsl(${hue} 100% 50%)` }} />
+      </div>
+    )}
   </div>;
 }

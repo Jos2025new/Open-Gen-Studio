@@ -164,6 +164,9 @@
 .swatch-close:hover { color: var(--text); background: var(--surface-3); }
 .swatch-palettes-scroll { display: flex; flex-direction: column; gap: 0.375rem; max-height: 13.5rem; overflow-y: auto; }
 .swatch-panel .color-plane { height: 8.5rem; }
+.swatch-panel .color-plane-controls { display: flex; flex-direction: column; gap: 0.5rem; }
+.swatch-panel .color-hue-bar { position: relative; height: 0.875rem; border-radius: var(--r-full); background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%); cursor: ew-resize; touch-action: none; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
+.swatch-panel .color-hue-thumb { position: absolute; top: 50%; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); transform: translate(-50%, -50%); pointer-events: none; }
 .swatch-panel .color-ch-fields input { height: 1.75rem; font-size: var(--fs-xs); }
 .swatch-panel .swatch-hex { height: 1.875rem; }
 .swatch-row { display: flex; align-items: center; gap: 0.375rem; }

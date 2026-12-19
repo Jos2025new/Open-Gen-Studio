@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, X } from '../ui/icons';
 import { MenuItem, Range } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
@@ -75,13 +75,18 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const [hex, setHex] = useState(() => hexShown(value, alpha?.value));
   const [hue, setHue] = useState(() => colorHsl(value)[0]);
   const [tab, setTab] = useState<'sliders' | 'picker' | 'palettes'>('sliders');
-  useEffect(() => { const [h, s] = colorHsl(value); if (s > 0) setHue(h); }, [value]);
+  const lastPickedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastPickedRef.current === value.toLowerCase()) { lastPickedRef.current = null; return; }
+    const [h, s] = colorHsl(value);
+    if (s > 0) setHue(h);
+  }, [value]);
   const kit = useStore(activeKit), library = useStore((s) => s.library), kitColors = useStore(useShallow(activeKitColors)), [mode, own] = useTokenMode();
   const pickedStyle = useStore(activeStyle), styleSwatches = useStore(useShallow(activeStyleColors));
   const tokens = useMemo(() => (pop.open ? tokenChoices('color', mode, own).filter((t) => !opaque || String(t.ref.value).length === 7) : []), [pop.open, kit, library, mode, own, opaque]);
   const plain = kitColors.filter((c) => (!opaque || c.length === 7) && !tokens.some((t) => t.ref.value === c));
   const close = () => { rememberColor(value); pop.close(); };
-  const pick = (c: string) => { onChange(c); setHex(hexShown(c, alpha?.value)); };
+  const pick = (c: string) => { lastPickedRef.current = c.toLowerCase(); onChange(c); setHex(hexShown(c, alpha?.value)); };
   const choose = (raw: string, ref?: TokenRef) => {
     const p = parseHexAlpha(raw);
     if (!p) return;
@@ -112,7 +117,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
           </div>
           <button type="button" className="swatch-close" onClick={close} aria-label={`Close ${label} color picker`}><X size={14} /></button>
         </div>
-        {tab === 'picker' && <ColorPlane value={value} hue={hue} onChange={pick} />}
+        {tab === 'picker' && <ColorPlane value={value} hue={hue} onHueChange={setHue} onChange={pick} />}
         {tab === 'sliders' && <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />}
         {tab === 'palettes' && (
           <div className="swatch-palettes-scroll">
