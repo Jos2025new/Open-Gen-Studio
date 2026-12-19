@@ -263,22 +263,23 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
     </div>)}
     {bottom && promptHidden && pillHome && createPortal(hideButton, pillHome)}
     <div className="tool-dock-family" {...dragHandlers} role="toolbar" aria-label="Tools" aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
+      {(() => {
+        const settingsOpen = designer && showGear && depth === 'open' && selectedFamily?.id !== 'elements' && selectedFamily?.id !== 'layout';
+        return <>
       {orderedFamilies.map((family) => {
         if (designer && family.id === 'layout') return null;
-        // Designer: the toolbox's Settings button is the active tool's advanced settings (the card the gear opened). Open, it is lit, not
-        // selected: only the current tool wears the selected look.
         if (designer && family.id === 'settings') {
-          return <span key="settings"><button type="button" className="icon-btn icon-btn-md tone-default" aria-label="Settings" aria-expanded={showGear && depth === 'open'} disabled={!showGear} data-tip={showGear ? 'Advanced settings of the active tool' : 'This tool has no advanced settings'} onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button></span>;
+          return <span key="settings"><button type="button" className={`icon-btn icon-btn-md tone-default${settingsOpen ? ' is-active' : ''}`} aria-label="Settings" aria-expanded={settingsOpen} disabled={!showGear} data-tip={showGear ? 'Advanced settings of the active tool' : 'This tool has no advanced settings'} onClick={() => dispatch({ type: 'settings', familyId: selectedFamily?.id ?? currentFamily?.id ?? '' })}><Settings2 size={16} /></button></span>;
         }
         if (gridFamilies.some((f) => f.id === family.id)) {
-          const gridButtonActive = selectedFamily
+          const gridButtonActive = !settingsOpen && (selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
-            : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
+            : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v))));
           return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} usePopupClose={(close) => useSidePopup('tools', close)} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;
-        const shownActive = selectedFamily ? family.id === selectedFamily.id : active;
+        const shownActive = !settingsOpen && (selectedFamily ? family.id === selectedFamily.id : active);
         const familyIcon = family.id === 'pan' && activeVariant ? activeVariant.icon : family.icon;
         const familyLabel = family.id === 'pan' && activeVariant ? activeVariant.label : family.label;
         const soonReason = family.variants.every((variant) => variant.soon) ? family.variants.find((variant) => variant.soon)?.soon : undefined;
@@ -305,9 +306,11 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           }, false, (element) => { if (element) familyButtons.current.set(family.id, element); else familyButtons.current.delete(family.id); }, variantKey(entryVariant(family, lastVariant) ?? family.variants[0]))}
         </span>;
       })}
-      {designer && <PinnedToolsList families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} />}
+      {designer && <PinnedToolsList families={gridFamilies} isActive={(f, v) => !settingsOpen && gridActive(f, v)} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} />}
       {designer && <ToolboxCustomize families={gridFamilies} vertical={vertical} side={side} renderIcon={renderToolIcon} />}
       {!promptHidden && (!designer || toolboxPrefs.showEye) && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
+        </>;
+      })()}
     </div>
   </div>;
 }
