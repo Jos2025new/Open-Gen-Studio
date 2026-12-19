@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Crop, Eraser, Pin, PinOff, SlidersHorizontal, Sparkles } from '../ui/icons';
 import type { DesignDoc, Layer, OpId, RasterLayer, TextLayer, VectorShape } from '../../engine/types';
 import { patchLayer } from '../../engine/design/actions';
@@ -107,6 +107,20 @@ export function ContextualActionStrip({
     multiLayerCount,
   } = useDesignerSelectionSummary(doc);
   const [pinned, setPinned] = useState(readPinned);
+  const [frozenPos, setFrozenPos] = useState<StripPos | null>(null);
+
+  useEffect(() => {
+    if (!frozenPos) return;
+    const release = () => setFrozenPos(null);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', release);
+    };
+  }, [frozenPos]);
 
   if (tool !== 'move' || !tBox || shapeEdit) return null;
 
@@ -118,8 +132,10 @@ export function ContextualActionStrip({
 
   if (!selectedText && !selectedVector && !selectedRaster && !isMulti) return null;
 
-  const pos = computeContextualStripPos(tBox, view, size, pinned);
+  const computedPos = computeContextualStripPos(tBox, view, size, pinned);
+  const pos = frozenPos ?? computedPos;
   const togglePin = () => {
+    setFrozenPos(null);
     setPinned((cur) => {
       const next = !cur;
       try { localStorage.setItem(PIN_KEY, next ? '1' : '0'); } catch { /* ignore */ }
@@ -149,7 +165,10 @@ export function ContextualActionStrip({
       role="toolbar"
       aria-label="Contextual object actions"
       style={style}
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (!pinned) setFrozenPos(computedPos);
+      }}
     >
       {selectedText && (
         <>
