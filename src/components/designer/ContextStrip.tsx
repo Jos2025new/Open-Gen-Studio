@@ -87,8 +87,9 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
     aria-label={editing || strokeEditing ? 'Node editing' : variant === 'strip' ? 'Selection controls' : `${TOOL_NAMES[tool]} quick settings`}
     onWheel={(e) => {
       if (!row) return;
-      const el = e.currentTarget.closest('.tool-dock-strip') as HTMLElement | null ?? e.currentTarget;
-      if (el.scrollWidth <= el.clientWidth) return;
+      const cur = e.currentTarget;
+      const el = cur.scrollWidth > cur.clientWidth ? cur : (cur.closest('.tool-dock-strip') as HTMLElement | null);
+      if (!el || el.scrollWidth <= el.clientWidth) return;
       if ((e.target as HTMLElement).closest('.opt-slider')) return;
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (delta !== 0) { el.scrollLeft += delta; e.preventDefault(); e.stopPropagation(); }
