@@ -77,13 +77,14 @@
 .toolbox-cfg-body { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem 0.625rem 0.625rem; }
 .toolbox-cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .toolbox-cfg-label { font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); }
-.toolbox-order-section { display: flex; flex-direction: column; gap: 0.3125rem; padding-top: 0.375rem; border-top: 1px solid var(--border); }
-.toolbox-order-list { display: flex; flex-direction: column; gap: 0.1875rem; }
-.toolbox-order-row { display: flex; align-items: center; justify-content: space-between; height: 1.75rem; padding: 0 0.375rem 0 0.5rem; border-radius: var(--radius-s); background: var(--field-recessed-bg); border: 1px solid var(--field-recessed-border); font-size: var(--fs-xs); color: var(--text); }
-.toolbox-order-btns { display: inline-flex; gap: 0.125rem; }
-.toolbox-order-btns button { width: 1.375rem; height: 1.375rem; display: grid; place-items: center; border-radius: var(--radius-s); color: var(--text-2); cursor: pointer; }
-.toolbox-order-btns button:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
-.toolbox-order-btns button:disabled { opacity: 0.3; cursor: default; }
+.toolbox-order-section { display: flex; flex-direction: column; gap: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--border); }
+.toolbox-order-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 1.875rem; padding: 0 0.375rem; border-radius: var(--radius-s); font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); cursor: pointer; }
+.toolbox-order-toggle:hover { color: var(--text); background: var(--surface-3); }
+.toolbox-order-list { display: flex; flex-direction: column; gap: 0.25rem; }
+.toolbox-order-row { display: flex; align-items: center; gap: 0.375rem; height: 1.875rem; padding: 0 0.5rem; border-radius: var(--radius-s); background: var(--field-recessed-bg); border: 1px solid var(--field-recessed-border); font-size: var(--fs-xs); color: var(--text); cursor: grab; user-select: none; touch-action: none; }
+.toolbox-order-row:hover { border-color: var(--border-strong); }
+.toolbox-order-row.is-dragging { cursor: grabbing; background: var(--field-on); border-color: var(--border-strong); }
+.toolbox-order-grip { color: var(--text-3); flex-shrink: 0; }
 :root[data-toolbox-scale="sm"] .ws-designer .composer-tools-bar .icon-btn,
 :root[data-toolbox-scale="sm"] .ws-designer .composer-tools-bar .tool-dock-family .icon-btn,
 :root[data-toolbox-scale="sm"] .ws-designer .composer-tools-bar .tool-dock-hide-prompt,

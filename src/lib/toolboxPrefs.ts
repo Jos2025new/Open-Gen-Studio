@@ -89,8 +89,15 @@ export function moveToolboxSlot(id: CoreSlotId, dir: -1 | 1): void {
   const idx = cur.order.indexOf(id);
   const nextIdx = idx + dir;
   if (idx < 0 || nextIdx < 0 || nextIdx >= cur.order.length) return;
+  reorderToolboxSlot(idx, nextIdx);
+}
+
+export function reorderToolboxSlot(fromIdx: number, toIdx: number): void {
+  const cur = read();
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= cur.order.length || toIdx >= cur.order.length) return;
   const order = [...cur.order];
-  [order[idx], order[nextIdx]] = [order[nextIdx], order[idx]];
+  const [item] = order.splice(fromIdx, 1);
+  order.splice(toIdx, 0, item);
   write({ ...cur, order });
 }
 
