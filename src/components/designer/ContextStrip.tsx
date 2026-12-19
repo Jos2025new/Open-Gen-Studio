@@ -103,7 +103,7 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
       {multiNodeEdit
         ? <button type="button" className="opt node-done is-primary" onClick={() => setShapeEdit(doc.id, null)}>Done</button>
         : <button type="button" className="opt" onClick={() => setShapeEdit(doc.id, { layerId: nodeTargets[0].layerId, shapeId: nodeTargets[0].shapeId, paths: nodeTargets.map((t) => ({ layerId: t.layerId, shapeId: t.shapeId, nodes: [] })) })}>Edit nodes</button>}
-    </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedText ? <TextQuickBar sessionId={sessionId} doc={doc} /> : selectedRaster ? <div className="tool-settings" role="group" aria-label="Selected image">
+    </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedText ? <TextQuickBar sessionId={sessionId} doc={doc} mode="edit" /> : selectedRaster ? <div className="tool-settings" role="group" aria-label="Selected image">
       <button type="button" className="opt" onClick={() => openPanel('props')}><SlidersHorizontal size={13} />Develop</button>
       <button type="button" className="opt" onClick={() => setUi({ designerCropActive: true, designerBeforeAfter: false })}><Crop size={13} />Crop</button>
       <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_bg')}><Sparkles size={13} />Remove BG</button>

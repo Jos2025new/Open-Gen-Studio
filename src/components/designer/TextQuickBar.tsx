@@ -49,8 +49,8 @@ const IndentDecGlyph = () => <SvgIcon><polyline points="7 8 3 12 7 16" /><line x
 
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
-/** Canva / Adobe Express-style scrollable rich text quick bar: H1–H4, B/I/U/S, Align, Lists, Indent, Link, Size, Color, Clear. */
-export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+/** Canva / Adobe Express-style scrollable rich text quick bar: H1–H4, B/I/U/S, Align, Lists, Indent, Link, Size, Color, Font, Weight, Clear. */
+export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: string; doc: DesignDoc; mode?: 'text' | 'edit' }) {
   const active = activeLayer(doc);
   const selectedText: TextLayer | null = active?.type === 'text' && !active.locked ? active : null;
   const uiText = useStore((s) => s.ui.text);
@@ -106,6 +106,26 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
     linkPop.close();
   };
 
+  const typographyControls = (
+    <>
+      <FontField value={cur} onChange={apply} />
+      <InlineSelect label="Weight" value={String(cur.fontWeight)} options={WEIGHT_OPTIONS} onChange={(v) => apply({ fontWeight: Number(v) })} />
+      <div className="trb-size" role="group" aria-label="Font size">
+        <button type="button" className="trb-size-step" aria-label="Decrease font size" onMouseDown={keepFocus} onClick={() => apply({ fontSize: Math.max(6, Math.round(cur.fontSize - (cur.fontSize > 24 ? 4 : 2))) })}>−</button>
+        <span className="trb-size-val">{Math.round(cur.fontSize)}</span>
+        <button type="button" className="trb-size-step" aria-label="Increase font size" onMouseDown={keepFocus} onClick={() => apply({ fontSize: Math.min(500, Math.round(cur.fontSize + (cur.fontSize >= 24 ? 4 : 2))) })}>+</button>
+      </div>
+      <InlineColor
+        label="Color"
+        value={cur.color}
+        iconOnly
+        alpha={{ value: cur.colorOpacity ?? 1, onChange: (o) => apply({ colorOpacity: o < 1 ? o : undefined }) }}
+        token={tokenOf(cur, 'color')}
+        onChange={(c, t, p) => apply(tokenPatch('color', c, t, p))}
+      />
+    </>
+  );
+
   return (
     <div
       className="text-rich-bar"
@@ -118,6 +138,12 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
         if (delta !== 0) { el.scrollLeft += delta; e.preventDefault(); e.stopPropagation(); }
       }}
     >
+      {mode === 'edit' && (
+        <>
+          {typographyControls}
+          <span className="trb-sep" aria-hidden="true" />
+        </>
+      )}
       <button
         ref={headingPop.ref}
         type="button"
@@ -267,25 +293,12 @@ export function TextQuickBar({ sessionId, doc }: { sessionId: string; doc: Desig
         </div>
       </Popover>
 
-      <div className="trb-size" role="group" aria-label="Font size">
-        <button type="button" className="trb-size-step" aria-label="Decrease font size" onMouseDown={keepFocus} onClick={() => apply({ fontSize: Math.max(6, Math.round(cur.fontSize - (cur.fontSize > 24 ? 4 : 2))) })}>−</button>
-        <span className="trb-size-val">{Math.round(cur.fontSize)}</span>
-        <button type="button" className="trb-size-step" aria-label="Increase font size" onMouseDown={keepFocus} onClick={() => apply({ fontSize: Math.min(500, Math.round(cur.fontSize + (cur.fontSize >= 24 ? 4 : 2))) })}>+</button>
-      </div>
-
-      <InlineColor
-        label="Color"
-        value={cur.color}
-        iconOnly
-        alpha={{ value: cur.colorOpacity ?? 1, onChange: (o) => apply({ colorOpacity: o < 1 ? o : undefined }) }}
-        token={tokenOf(cur, 'color')}
-        onChange={(c, t, p) => apply(tokenPatch('color', c, t, p))}
-      />
-
-      <span className="trb-sep" aria-hidden="true" />
-
-      <FontField value={cur} onChange={apply} />
-      <InlineSelect label="Weight" value={String(cur.fontWeight)} options={WEIGHT_OPTIONS} onChange={(v) => apply({ fontWeight: Number(v) })} />
+      {mode !== 'edit' && (
+        <>
+          <span className="trb-sep" aria-hidden="true" />
+          {typographyControls}
+        </>
+      )}
 
       <button type="button" className="trb-btn" aria-label="Clear formatting" data-tip="Clear formatting" onMouseDown={keepFocus} onClick={() => apply(clearTextFormattingPatch())}><Eraser size={15} /></button>
     </div>
