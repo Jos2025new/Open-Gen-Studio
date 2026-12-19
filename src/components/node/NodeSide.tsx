@@ -85,13 +85,69 @@ export function CornerButtons({ sessionId, space = 'node', showLabels = false, s
   );
 }
 
+/** Header controls for Create: subtle divider, collapsible media-kind pill, and ModelChip. */
+function CreateHeadControls({ designer = false }: { designer?: boolean }) {
+  const mode = useStore((s) => s.composer.mode);
+  const kind: MediaKind = mode === 'agent' ? lastKind : mode;
+  const kindPop = usePopover();
+  useEffect(() => {
+    if (mode !== 'agent') lastKind = mode;
+  }, [mode]);
+  const pickKind = (id: typeof mode) => {
+    setComposer({ mode: id });
+    kindPop.close();
+  };
+  const activeKind = MODES.find((m) => m.id === kind) ?? MODES[1];
+  const KindIcon = activeKind.icon;
+  return (
+    <div className="side-head-controls">
+      <span className="side-head-sep" aria-hidden="true" />
+      <button
+        ref={kindPop.ref}
+        type="button"
+        className="side-kind-pill"
+        aria-haspopup="menu"
+        aria-expanded={kindPop.open}
+        aria-label={`Kind: ${activeKind.label}`}
+        onClick={kindPop.toggle}
+      >
+        <KindIcon size={13} aria-hidden="true" />
+        <span>{activeKind.label}</span>
+        <ChevronDown size={11} aria-hidden="true" />
+      </button>
+      <Popover open={kindPop.open} anchor={kindPop.ref} onClose={kindPop.close} placement="bottom-start" align="start" width={180} mobileSheet={false} label="Media kind">
+        <div className="menu" role="menu">
+          {MODES.filter((m) => m.id !== 'agent').map((m) => {
+            const off = designer && m.id !== 'image';
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={m.id === kind}
+                disabled={off}
+                className={`menu-item side-kind${m.id === kind ? ' is-active' : ''}`}
+                data-tip={off ? 'Designer layers hold images, text and shapes' : m.desc}
+                onClick={() => pickKind(m.id)}
+              >
+                <m.icon size={14} aria-hidden="true" />
+                <span className="menu-label">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
+      <ModelChip kind={kind} />
+    </div>
+  );
+}
+
 /** Create: the composer's direct controls, stacked inline so opening Create never swaps or moves the Designer toolbox. */
 function CreateForm({ designer = false }: { designer?: boolean }) {
   const mode = useStore((s) => s.composer.mode);
   const text = useStore((s) => s.composer.text);
   const attachments = useStore((s) => s.composer.attachments);
   const kind: MediaKind = mode === 'agent' ? lastKind : mode;
-  const kindPop = usePopover();
   const taRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (mode !== 'agent') lastKind = mode;
@@ -102,53 +158,8 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight, 112)}px`;
   }, [text]);
-  const pickKind = (id: typeof mode) => {
-    setComposer({ mode: id });
-    kindPop.close();
-  };
-  const activeKind = MODES.find((m) => m.id === kind) ?? MODES[1];
-  const KindIcon = activeKind.icon;
   return (
     <div className="side-create">
-      <div className="side-row side-controls-row">
-        <button
-          ref={kindPop.ref}
-          type="button"
-          className="side-kind-pill"
-          aria-haspopup="menu"
-          aria-expanded={kindPop.open}
-          aria-label={`Kind: ${activeKind.label}`}
-          onClick={kindPop.toggle}
-        >
-          <KindIcon size={13} aria-hidden="true" />
-          <span>{activeKind.label}</span>
-          <ChevronDown size={11} aria-hidden="true" />
-        </button>
-        <Popover open={kindPop.open} anchor={kindPop.ref} onClose={kindPop.close} placement="bottom-start" align="start" width={180} mobileSheet={false} label="Media kind">
-          <div className="menu" role="menu">
-            {MODES.filter((m) => m.id !== 'agent').map((m) => {
-              const off = designer && m.id !== 'image';
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={m.id === kind}
-                  disabled={off}
-                  className={`menu-item side-kind${m.id === kind ? ' is-active' : ''}`}
-                  data-tip={off ? 'Designer layers hold images, text and shapes' : m.desc}
-                  onClick={() => pickKind(m.id)}
-                >
-                  <m.icon size={14} aria-hidden="true" />
-                  <span className="menu-label">{m.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Popover>
-        <ModelChip kind={kind} />
-        {designer && kind === 'image' ? <DesignerTargetChip checkbox /> : null}
-      </div>
       <textarea
         ref={taRef}
         className="side-prompt is-auto"
@@ -159,9 +170,12 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
         onChange={(e) => setComposer({ text: e.target.value })}
       />
       <AttachStrip ids={attachments} />
-      <button type="button" className="side-add" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
-        <Plus size={14} /> Add references
-      </button>
+      <div className="side-ref-row">
+        <button type="button" className="side-add" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
+          <Plus size={14} /> Add references
+        </button>
+        {designer && kind === 'image' ? <DesignerTargetChip checkbox /> : null}
+      </div>
       <div className="side-row side-chips"><MediaControls kind={kind} showModel={false} /></div>
       <div className="side-generate"><SendDirect kind={kind} /></div>
     </div>
@@ -224,7 +238,8 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
     <div className="side-head">
       {view === 'chat' ? headStart : null}
       <Icon size={14} />
-      <span className="side-title">{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Conversation'}</span>
+      <span className={`side-title${!shown && view === 'create' ? ' is-create' : ''}`}>{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Conversation'}</span>
+      {!shown && view === 'create' ? <CreateHeadControls designer={space === 'designer'} /> : null}
       {view === 'chat' && !shown ? headActions : null}
       {shown ? (
         <button type="button" className="side-icon" aria-label="Close details" data-tip="Back" onClick={() => setDismissed(shown.node.id)}>
