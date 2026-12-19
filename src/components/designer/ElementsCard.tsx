@@ -20,7 +20,8 @@ import {
   type ElementItem,
 } from '../../engine/design/elementPacks';
 import { DIAGRAM_COLLECTIONS } from '../../engine/design/elementDiagrams';
-import { toast, useStore } from '../../store/store';
+import { setUi, toast, useStore } from '../../store/store';
+import type { DesignTool } from '../../engine/design/rules';
 import { Button, Segmented } from '../ui/primitives';
 import { Plus, Trash2, Upload, X } from '../ui/icons';
 import './ElementsCard.css';
@@ -126,6 +127,26 @@ function ElementThumb({ item, mono = false }: { item: ElementItem; mono?: boolea
 
 type DragGhost = { item: ElementItem; mono: boolean; x: number; y: number; touch: boolean };
 
+function activateBasicShapeTool(itemId: string): boolean {
+  const cur = useStore.getState().ui.shape;
+  const pick = (tool: DesignTool, patch?: Partial<typeof cur>) => {
+    setUi(patch ? { tool, shape: { ...cur, ...patch } } : { tool });
+    return true;
+  };
+  switch (itemId) {
+    case 'basic-rect': return pick('rect', { radius: 0, rx: undefined, ry: undefined });
+    case 'basic-rounded': return pick('rect', { radius: Math.max(cur.radius || 0, 14), rx: undefined, ry: undefined });
+    case 'basic-circle': return pick('ellipse');
+    case 'basic-triangle': return pick('polygon', { sides: 3 });
+    case 'basic-pentagon': return pick('polygon', { sides: 5 });
+    case 'basic-hexagon': return pick('polygon', { sides: 6 });
+    case 'basic-star': return pick('star', { sides: 5, primParams: { ...cur.primParams, inner: 0.45 } });
+    case 'basic-line': return pick('line');
+    case 'basic-arrow': return pick('arrow');
+    default: return false;
+  }
+}
+
 export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; doc: DesignDoc; onDone?: () => void }) {
   const [tab, setTab] = useState<ElementsTab>('shapes');
   const [newName, setNewName] = useState('');
@@ -146,13 +167,21 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
 
   const onInsert = (el: ElementItem, at?: { x: number; y: number }) => {
     const id = insertElementItem(sessionId, doc.id, el, at);
-    if (!id) toast('Could not insert element.', 'error');
-    else onDone?.();
+    if (!id) {
+      toast('Could not insert element.', 'error');
+      return;
+    }
+    setUi({ tool: 'move' });
+    onDone?.();
   };
 
   const onTileClick = (el: ElementItem) => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
+      return;
+    }
+    if (activateBasicShapeTool(el.id)) {
+      onDone?.();
       return;
     }
     onInsert(el);
