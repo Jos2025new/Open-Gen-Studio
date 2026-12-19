@@ -113,7 +113,7 @@ export function ToolsGridButton({
       placement={vertical ? (side === 'right' ? 'left-start' : 'right-start') : 'top-center'}
       width="content"
       label="Tools"
-      className="tools-grid-pop"
+      className={`tools-grid-pop${vertical ? '' : ' is-tabs-bottom'}`}
     >
       {groups.length > 1 && (
         <div className="tools-grid-tabs" role="tablist" aria-label="Tool categories" onKeyDown={onTabKey}>
