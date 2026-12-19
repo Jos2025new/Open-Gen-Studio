@@ -134,8 +134,8 @@
     left: 0;
     right: 0;
     bottom: calc(100% + 0.5rem);
-    width: calc(100vw - 1rem);
-    max-width: calc(100vw - 1rem);
+    width: 100%;
+    max-width: 100%;
   }
   .ws-designer .designer-mobile-panels-btn {
     flex: 0 0 auto;
@@ -209,9 +209,9 @@
   }
   .ws-designer .composer-tools-bar .node-side.designer-corner {
     position: fixed;
-    left: 0;
+    left: -0.0625rem;
     right: auto;
-    width: calc(100vw - 1rem);
+    width: calc(100% + 3.5rem + 0.125rem);
     max-width: none;
     bottom: calc(3.5rem + env(safe-area-inset-bottom, 0rem));
     top: auto;
@@ -250,7 +250,7 @@
     position: fixed;
     left: 0.5rem;
     right: 0.5rem;
-    width: calc(100vw - 1rem);
+    width: auto;
     max-width: none;
     bottom: calc(4.25rem + env(safe-area-inset-bottom, 0rem));
     top: auto;
@@ -263,7 +263,7 @@
     right: 0.5rem;
     bottom: calc(0.5rem + env(safe-area-inset-bottom, 0rem));
     top: auto;
-    width: calc(100vw - 1rem);
+    width: auto;
     max-width: none;
     min-width: 0;
     height: min(44dvh, 22rem);
@@ -348,11 +348,11 @@
     min-width: 0;
   }
   .ws-designer .tool-dock-stack.is-fixed {
-    left: 0;
+    left: -0.0625rem;
     right: auto;
     transform: none;
-    width: calc(100vw - 1rem);
-    max-width: calc(100vw - 1rem);
+    width: calc(100% + 3.5rem + 0.125rem);
+    max-width: none;
     min-width: 0;
     margin-inline: 0;
     margin-bottom: 0.5rem;
