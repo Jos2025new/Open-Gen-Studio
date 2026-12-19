@@ -265,22 +265,30 @@ export function LayersModule({
                     {l.type === 'fx' ? <Icon size={16} /> : <LayerThumb doc={doc} layer={l} />}
                   </span>
                   {l.type === 'fx' && <span className="layer-fx-target" data-tip="What this FX layer acts on">→ {l.scope === 'layer' ? fxTarget(doc.layers, l.id)?.name ?? 'no layer under it' : 'everything below'}</span>}
-                  {layer?.id !== l.id && <LayerName name={l.name} onRename={(name) => { if (!l.locked) patchLayer(sessionId, doc.id, l.id, { name }); }} />}
+                  {layer?.id !== l.id && (
+                    <span className="layer-info">
+                      <LayerName name={l.name} onRename={(name) => { if (!l.locked) patchLayer(sessionId, doc.id, l.id, { name }); }} />
+                      <span className="layer-meta num">{Math.round(l.opacity * 100)}% · {l.blend.replace('-', ' ')}</span>
+                    </span>
+                  )}
                 </button>
                 {layer?.id === l.id && (
-                  <input
-                    key={l.id + l.name}
-                    className="layer-name-inline"
-                    aria-label="Name"
-                    defaultValue={l.name}
-                    disabled={l.locked}
-                    onBlur={(e) => { if (e.target.value.trim() && e.target.value !== l.name && !l.locked) patchLayer(sessionId, doc.id, l.id, { name: e.target.value.trim() }); }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') e.currentTarget.blur();
-                      if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); }
-                      e.stopPropagation();
-                    }}
-                  />
+                  <span className="layer-info is-active">
+                    <input
+                      key={l.id + l.name}
+                      className="layer-name-inline"
+                      aria-label="Name"
+                      defaultValue={l.name}
+                      disabled={l.locked}
+                      onBlur={(e) => { if (e.target.value.trim() && e.target.value !== l.name && !l.locked) patchLayer(sessionId, doc.id, l.id, { name: e.target.value.trim() }); }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                        if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); }
+                        e.stopPropagation();
+                      }}
+                    />
+                    <span className="layer-meta num">{Math.round(l.opacity * 100)}% · {l.blend.replace('-', ' ')}</span>
+                  </span>
                 )}
                 <span className="layer-kind" data-tip={l.type === 'fx' ? `${l.group} layer` : `${l.type} layer`} aria-label={l.type === 'fx' ? `${l.group} layer` : `${l.type} layer`}><Icon size={13} /></span>
                 <LayerUnreadable layer={l} />
@@ -308,8 +316,8 @@ export function LayersModule({
             onClick={addPop.toggle}
           >
             <Plus size={14} aria-hidden="true" />
-            <span>Add</span>
-            <ChevronDown size={12} aria-hidden="true" />
+            <span className="layer-add-label">Add</span>
+            <ChevronDown size={12} className="layer-add-caret" aria-hidden="true" />
           </button>
           <Popover open={addPop.open} anchor={addPop.ref} onClose={addPop.close} placement="top-start" width={205} label="Add layer">
             <div className="menu" role="menu">

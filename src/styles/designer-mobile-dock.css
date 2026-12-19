@@ -466,8 +466,12 @@
   .ws-designer .mbs-sheet {
     bottom: 2.875rem;
     border: 0;
-    border-radius: 1rem 1rem 0 0;
-    box-shadow: 0 -0.75rem 2rem color-mix(in srgb, var(--bg) 60%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    border-radius: 1.125rem 1.125rem 0 0;
+    background: color-mix(in srgb, var(--surface) 76%, transparent);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    box-shadow: 0 -0.75rem 2.25rem color-mix(in srgb, var(--bg) 62%, transparent);
   }
   .ws-designer .mbs-header {
     padding: 0.125rem 0.625rem 0.125rem;
@@ -490,42 +494,131 @@
     min-height: 1.75rem;
   }
   .ws-designer .mbs-body {
-    padding: 0.1875rem 0.5rem 0.1875rem;
+    padding: 0.25rem 0.5rem 0.375rem;
+    overflow: hidden;
+  }
+  /* ibisPaint-inspired 2-column spatial layout for Layers on mobile:
+     scrollable high-contrast layer cards on the left + vertical action rail on the right + Opacity/Blend thumb bar at the bottom */
+  .ws-designer .mbs-sheet .layers-module-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.375rem;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tabs tabs"
+      "list rail"
+      "appear appear";
+    column-gap: 0.375rem;
+    row-gap: 0.3125rem;
+    height: 100%;
+    min-height: 0;
   }
   .ws-designer .mbs-sheet .layers-view-tabs {
-    margin: 0 0 0.25rem;
+    grid-area: tabs;
+    margin: 0;
     padding: 0.125rem;
+    background: color-mix(in srgb, var(--bg) 42%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
   }
   .ws-designer .mbs-sheet .layers-view-tab {
     height: 1.375rem;
     min-height: 1.375rem;
-  }
-  .ws-designer .mbs-sheet .layer-appearance {
-    padding: 0 0 0.1875rem;
-    margin: 0 0 0.1875rem;
-  }
-  .ws-designer .mbs-sheet .layer-appearance .opt-slider,
-  .ws-designer .mbs-sheet .layer-appearance select {
-    height: 1.75rem;
-    min-height: 1.75rem;
-    padding: 0 0.5rem;
-    line-height: 1.75rem;
     font-size: var(--fs-xs);
   }
+  .ws-designer .mbs-sheet .layers-module-wrap > .outline-panel {
+    grid-column: 1 / -1;
+    grid-row: 2 / -1;
+    min-height: 0;
+  }
+  .ws-designer .mbs-sheet .layers-picked-bar {
+    grid-column: 1 / -1;
+    padding: 0.125rem 0.25rem;
+    border-bottom: 0;
+  }
   .ws-designer .mbs-sheet .layers-module-wrap .layer-list {
-    flex: 1 1 auto;
+    grid-area: list;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3125rem;
     min-height: 0;
     max-height: none;
+    overflow-y: auto;
+    padding-right: 0.0625rem;
   }
   .ws-designer .mbs-sheet .layers-module-wrap .layer-row {
-    min-height: 2rem;
-    padding: 0.125rem 0.25rem;
-    margin: 1px 0;
-    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.3125rem;
+    margin: 0;
+    gap: 0.3125rem;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--bg) 38%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow: none;
   }
-  .ws-designer .mbs-sheet .layer-select {
-    padding: 0.0625rem 0.25rem;
-    min-height: 1.75rem;
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-row.is-active {
+    background: color-mix(in srgb, var(--accent) 14%, color-mix(in srgb, var(--bg) 46%, transparent));
+    border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-row > .layer-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0;
+    gap: 0.4375rem;
+    min-height: 2.125rem;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-row.is-active > .layer-select {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+  .ws-designer .mbs-sheet .layer-thumb-wrap {
+    width: 2.5rem;
+    height: 1.875rem;
+    border-radius: 0.375rem;
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    flex-shrink: 0;
+  }
+  .ws-designer .mbs-sheet .layer-row.is-active .layer-thumb-wrap {
+    border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+  .ws-designer .mbs-sheet .layer-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0.0625rem;
+    text-align: left;
+  }
+  .ws-designer .mbs-sheet .layer-info .layer-name,
+  .ws-designer .mbs-sheet .layer-info .layer-name-inline {
+    width: 100%;
+    text-align: left;
+    font-size: var(--fs-s);
+    font-weight: 500;
+    line-height: 1.15;
+    padding: 0 !important;
+    color: var(--text);
+  }
+  .ws-designer .mbs-sheet .layer-info .layer-meta {
+    display: block;
+    font-size: 0.65rem;
+    line-height: 1.1;
+    color: var(--text-3, var(--text-2));
+    opacity: 0.78;
+    text-transform: capitalize;
+  }
+  .ws-designer .mbs-sheet .layer-row .layer-kind {
+    opacity: 0.5;
+    margin-right: 0.0625rem;
+  }
+  .ws-designer .mbs-sheet .layer-row .layer-toggle {
+    opacity: 0.58;
+  }
+  .ws-designer .mbs-sheet .layer-row.is-active .layer-toggle,
+  .ws-designer .mbs-sheet .layer-row .layer-toggle.is-on {
+    opacity: 1;
   }
   .ws-designer .mbs-sheet .layer-row .icon-btn,
   .ws-designer .mbs-sheet .layer-row .layer-toggle,
@@ -535,32 +628,84 @@
     min-width: 1.625rem;
     min-height: 1.625rem;
   }
-  .ws-designer .mbs-sheet .layer-thumb-wrap {
-    width: 2rem;
-    height: 1.375rem;
-  }
+  /* Vertical right action rail */
   .ws-designer .mbs-sheet .layers-module-wrap .layer-actions {
+    grid-area: rail;
+    display: flex;
+    flex-direction: column;
     flex-wrap: nowrap;
-    overflow-x: auto;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-y: auto;
+    overflow-x: hidden;
     scrollbar-width: none;
     gap: 0.125rem;
-    padding: 0.1875rem 0.125rem 0.0625rem;
-    margin-top: 0.125rem;
+    padding: 0.25rem 0;
+    margin: 0;
+    border-top: 0;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--bg) 42%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
   }
   .ws-designer .mbs-sheet .layers-module-wrap .layer-actions::-webkit-scrollbar {
     display: none;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-actions-group,
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-actions-end {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    width: 100%;
+  }
+  .ws-designer .mbs-sheet .layers-module-wrap .layer-actions-sep {
+    width: 1.25rem;
+    height: 1px;
+    margin: 0.125rem 0;
   }
   .ws-designer .mbs-sheet .layers-module-wrap .layer-actions .icon-btn {
     width: 1.875rem;
     height: 1.875rem;
     min-width: 1.875rem;
     min-height: 1.875rem;
+    border-radius: 0.4375rem;
   }
   .ws-designer .mbs-sheet .layer-add-trigger {
+    width: 1.875rem;
+    height: 1.875rem;
+    min-width: 1.875rem;
+    min-height: 1.875rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 0.4375rem;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--text);
+  }
+  .ws-designer .mbs-sheet .layer-add-trigger .layer-add-label,
+  .ws-designer .mbs-sheet .layer-add-trigger .layer-add-caret {
+    display: none;
+  }
+  /* Bottom thumb-zone Opacity + Blend bar */
+  .ws-designer .mbs-sheet .layer-appearance {
+    grid-area: appear;
+    padding: 0.25rem 0 0;
+    margin: 0;
+    border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .ws-designer .mbs-sheet .layer-appearance .prop-row {
+    gap: 0.375rem;
+  }
+  .ws-designer .mbs-sheet .layer-appearance .opt-slider,
+  .ws-designer .mbs-sheet .layer-appearance select {
     height: 1.875rem;
     min-height: 1.875rem;
-    padding: 0 0.5rem;
+    padding: 0 0.625rem;
+    line-height: 1.875rem;
     font-size: var(--fs-xs);
+    background: color-mix(in srgb, var(--bg) 42%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+    border-radius: 0.5rem;
   }
   .ws-designer .mbs-header {
     background: transparent;
