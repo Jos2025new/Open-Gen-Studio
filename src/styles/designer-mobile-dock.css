@@ -297,8 +297,10 @@
   }
   .ws-designer .designer-dock-options .tool-dock-variants.is-fixed.is-quick,
   .ws-designer .tool-dock-variants.is-quick {
-    width: fit-content;
+    width: 100%;
     max-width: 100%;
+    box-sizing: border-box;
+    justify-content: space-between;
     height: auto;
     min-height: 2.5rem;
     padding: 0.25rem;
