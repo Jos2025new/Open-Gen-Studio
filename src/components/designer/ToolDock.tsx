@@ -21,6 +21,8 @@ import { useObjectSelection } from '../../engine/design/objectSelection';
 import { toolKey } from '../../engine/shortcuts';
 import { TIP_PRESETS } from '../../engine/design/brushEngine';
 import { entryVariant, initialToolboxState, reduceToolboxState, TOOLBOX, TOOLS_GRID_FAMILIES, variantKey, withKey, type ToolboxFamily, type ToolboxVariant } from './toolboxModel';
+import { PinnedToolsList, ToolboxCustomize } from './ToolboxCustomize';
+import { useToolboxPrefs, type CoreSlotId } from '../../lib/toolboxPrefs';
 import '../../styles/tool-dock.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -207,6 +209,19 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
     return { icon: shown?.icon ?? 'brush', label: shown?.label ?? 'Brush' };
   })();
   const gridActive = (family: ToolboxFamily, variant: ToolboxVariant) => family.id === currentFamily?.id && !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && toolFor(family, currentTool, currentShape, rulerKind, brushHardness)?.id === variant.id;
+  const toolboxPrefs = useToolboxPrefs();
+  const renderToolIcon = (name: string) => { const I = iconFor(name); return <I size={15} />; };
+  const orderedFamilies = useMemo(() => {
+    if (!designer) return shownFamilies;
+    const slotOf = (f: ToolboxFamily): CoreSlotId | null =>
+      f.id === 'edit' || f.id === 'elements' || f.id === 'settings' || f.id === 'text' ? f.id
+      : f.id === gridAnchorId ? 'tools' : null;
+    return [...shownFamilies].sort((a, b) => {
+      const sa = slotOf(a), sb = slotOf(b);
+      if (!sa || !sb) return 0;
+      return toolboxPrefs.order.indexOf(sa) - toolboxPrefs.order.indexOf(sb);
+    });
+  }, [designer, shownFamilies, gridAnchorId, toolboxPrefs.order]);
 
   const placeStack = (stack: ReactElement) => !bottom ? stack : optionsSlot ? createPortal(stack, optionsSlot) : null;
   const pillHome = optionsSlot?.closest('.composer');
@@ -263,7 +278,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
     </div>)}
     {bottom && promptHidden && pillHome && createPortal(hideButton, pillHome)}
     <div className="tool-dock-family" {...dragHandlers} role="toolbar" aria-label="Tools" aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
-      {shownFamilies.map((family) => {
+      {orderedFamilies.map((family) => {
         if (designer && family.id === 'layout') return null;
         // Designer: the toolbox's Settings button is the active tool's advanced settings (the card the gear opened). Open, it is lit, not
         // selected: only the current tool wears the selected look.
@@ -305,7 +320,9 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           }, false, (element) => { if (element) familyButtons.current.set(family.id, element); else familyButtons.current.delete(family.id); }, variantKey(entryVariant(family, lastVariant) ?? family.variants[0]))}
         </span>;
       })}
-      {!promptHidden && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
+      {designer && <PinnedToolsList families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} />}
+      {designer && <ToolboxCustomize families={gridFamilies} vertical={vertical} side={side} renderIcon={renderToolIcon} />}
+      {!promptHidden && (!designer || toolboxPrefs.showEye) && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
     </div>
   </div>;
 }

@@ -21,19 +21,19 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 585 | 485 |
-| [store.ts](../src/store/store.ts) | 409 | 520 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 203 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 152 | 1 |
+| [store.ts](../src/store/store.ts) | 410 | 520 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 204 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 153 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 114 | 127 |
 | [doc.ts](../src/engine/design/doc.ts) | 98 | 170 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 94 | 10 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 95 | 10 |
 | [id.ts](../src/lib/id.ts) | 81 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 47 |
 | [media.ts](../src/lib/media.ts) | 70 | 100 |
 | [raster.ts](../src/engine/design/raster.ts) | 64 | 52 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 55 | 3 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 56 | 3 |
 | [index.ts](../src/engine/params/index.ts) | 52 | 21 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 50 | 15 |
 | [pages.ts](../src/engine/design/pages.ts) | 45 | 17 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 13 |
 | `src/components/chat` | 23 | 28 |
 | `src/components/composer` | 20 | 25 |
-| `src/components/designer` | 176 | 109 |
+| `src/components/designer` | 177 | 109 |
 | `src/components/gallery` | 16 | 16 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
@@ -73,10 +73,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 102 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 48 | 590 |
+| `src/lib` | 49 | 590 |
 | `src/store` | 20 | 524 |
 
-322 de 1016 módulos no tienen ningún test que los importe directamente.
+324 de 1018 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

@@ -153,6 +153,29 @@
     border: 1px solid color-mix(in srgb, var(--text) 11%, transparent);
     box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--bg) 45%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
   }
+  .ws-designer .composer.is-prompt-hidden,
+  .ws-designer .composer.is-prompt-hidden:has(.composer-tools-bar) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    pointer-events: none;
+  }
+  .ws-designer .composer.is-prompt-hidden .tool-dock-stack.is-fixed {
+    display: none;
+  }
+  .ws-designer .composer.is-prompt-hidden .tool-dock-hide-prompt.is-pill {
+    pointer-events: auto;
+    bottom: 0;
+    right: 0;
+    width: 2.875rem;
+    height: 2.875rem;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--surface, var(--bg)) 82%, transparent);
+    backdrop-filter: blur(1.25rem) saturate(150%);
+    border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+    box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--bg) 45%, transparent);
+  }
   .ws-designer .composer-tools-bar {
     width: 100%;
     max-width: 100%;
@@ -234,8 +257,8 @@
   .ws-designer .composer-tools-bar .icon-btn,
   .ws-designer .composer-tools-bar .tool-dock-family .icon-btn,
   .ws-designer .composer-tools-bar .tool-dock-hide-prompt {
-    width: 2.375rem;
-    height: 2.375rem;
+    width: 2.125rem;
+    height: 2.125rem;
     border-radius: var(--r-full);
   }
   .ws-designer .composer-tools-bar > button:first-child,
