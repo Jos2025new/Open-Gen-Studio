@@ -7,8 +7,6 @@ import { toolBlockReason } from '../../engine/design/rules';
 import { activeLayer } from '../../engine/design/doc';
 import { createPortal } from 'react-dom';
 import { setUi, useStore } from '../../store/store';
-import { MenuItem } from '../ui/primitives';
-import { Popover, usePopover } from '../ui/Popover';
 import { QUICK, QuickControls } from './QuickSettings';
 import { ToolSettings } from './ToolSettings';
 import { CanvasSize } from './CanvasSize';
@@ -22,6 +20,7 @@ import { toolKey } from '../../engine/shortcuts';
 import { TIP_PRESETS } from '../../engine/design/brushEngine';
 import { entryVariant, initialToolboxState, reduceToolboxState, TOOLBOX, TOOLS_GRID_FAMILIES, variantKey, withKey, type ToolboxFamily, type ToolboxVariant } from './toolboxModel';
 import { PinnedToolsList, ToolboxCustomize } from './ToolboxCustomize';
+import { ToolsGridButton } from './ToolsGridPopover';
 import { useToolboxPrefs, type CoreSlotId } from '../../lib/toolboxPrefs';
 import '../../styles/tool-dock.css';
 
@@ -53,20 +52,6 @@ export function useSidePopup(which: SidePopup, close: () => void, active = true)
 function iconButton(name: string, label: string, active: boolean, onClick: () => void, disabled = false, ref?: Ref<HTMLButtonElement>, key?: string) {
   const Icon = iconFor(name);
   return <button ref={ref} type="button" className={`icon-btn icon-btn-md tone-default ${active ? 'is-active' : ''}`} aria-label={label} aria-pressed={active} aria-disabled={label.includes('Soon:') || undefined} title={label.includes('Soon:') ? label : undefined} disabled={disabled} data-tip={withKey(label, key)} onClick={onClick}><Icon size={16} strokeWidth={1.75} /></button>;
-}
-
-/** The Tools button (Designer): the active one of Select, Ruler, Pen, Brush and Eraser as its icon, and a popup grid with every variant of those families. */
-function ToolsGridButton({ icon, label, active, families, isActive, blockedReason, onPick, vertical, side = 'left' }: { icon: string; label: string; active: boolean; families: ToolboxFamily[]; isActive: (family: ToolboxFamily, variant: ToolboxVariant) => boolean; blockedReason: (variant: ToolboxVariant) => string | null | undefined; onPick: (family: ToolboxFamily, variant: ToolboxVariant) => void; vertical: boolean; side?: 'left' | 'right' }) {
-  const pop = usePopover();
-  useSidePopup('tools', pop.close);
-  return <>
-    {iconButton(icon, `Tools · ${label}`, active, () => { if (!pop.open) announceSidePopup('tools'); pop.toggle(); }, false, pop.ref)}
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={vertical ? (side === 'right' ? 'left-start' : 'right-start') : 'top-center'} width="content" label="Tools" className="tools-grid-pop">
-      <div className="menu tool-grid">
-        {families.flatMap((family) => family.variants.filter((variant) => !variant.soon).map((variant) => <MenuItem key={`${family.id}-${variant.id}`} icon={iconFor(variant.icon)} label={variant.label} active={isActive(family, variant)} disabled={family.variants.length > 1 && !!blockedReason(variant)} tip={withKey(variant.label, variantKey(variant))} onClick={() => { pop.close(); onPick(family, variant); }} />))}
-      </div>
-    </Popover>
-  </>;
 }
 
 function toolFor(family: ToolboxFamily, current: DesignTool, shape: string, rulerKind: string, hardness: number): ToolboxVariant | undefined {
@@ -245,7 +230,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       {/* Designer: the advanced settings show alone while open, never stacked over the variants and quick rows. */}
       {!(designer && cardOpen) && variantsRow}
       {!(designer && cardOpen) && quickRow}
-      {!bottom && !inGrid && depth !== 'closed' && selectedFamily && !stripShown && !(designer && (selectedFamily.id === 'layout' || selectedFamily.id === 'elements')) && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
+      {!bottom && depth !== 'closed' && selectedFamily && !stripShown && !(designer && (selectedFamily.id === 'layout' || selectedFamily.id === 'elements')) && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
         {selectedFamily.variants.map((variant) => {
           const active = !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && selectedVariant?.id === variant.id;
           return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => active ? dispatch({ type: 'settings', familyId: selectedFamily.id }) : chooseVariant(variant), !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
@@ -289,7 +274,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const gridButtonActive = selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
             : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v)));
-          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
+          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} usePopupClose={(close) => useSidePopup('tools', close)} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;
