@@ -68,8 +68,8 @@ export const useTokenMode = () => useStore(useShallow((s) => { const x = s.sessi
  * A color in the bar: click for the picker, a hex field, the recent colors and the saved ones (shared by every tool).
  * The color is remembered as recent when the panel closes, so dragging in the picker does not fill the list.
  */
-export function InlineColor(props: { label: string; value: string; /** Exact managed color recipe (RGB/HSL/Lab/CMYK + profile). */ colorValue?: import('../../engine/color/paintTypes').ColorValue; onColorValueChange?: (cv: import('../../engine/color/paintTypes').ColorValue, hex: string) => void; workingProfile?: import('../../engine/color/types').ProfileId; /** The brand token the value comes from. */ token?: TokenRef; /** Only opaque 6-digit colors fit this field (page background). */ opaque?: boolean; /** CSS background of the swatch when it is not just the value (a gradient). */ preview?: string; showValue?: boolean; /** The tool's opacity (0–1) as alpha: A and #RRGGBBAA read and write it. */ alpha?: { value: number; onChange: (opacity: number) => void }; /** Just the swatch, as a round button (the brush row). */ iconOnly?: boolean; children?: ReactNode; onChange: (v: string, token?: TokenRef, prev?: TokenRef) => void }) {
-  const { label, value, onChange, showValue = false, iconOnly = false, alpha, children, preview, token, opaque, colorValue, onColorValueChange, workingProfile } = props, binds = 'token' in props;
+export function InlineColor(props: { label: string; value: string; /** Exact managed color recipe (RGB/HSL/Lab/CMYK + profile). */ colorValue?: import('../../engine/color/paintTypes').ColorValue; onColorValueChange?: (cv: import('../../engine/color/paintTypes').ColorValue, hex: string) => void; workingProfile?: import('../../engine/color/types').ProfileId; /** The brand token the value comes from. */ token?: TokenRef; /** Only opaque 6-digit colors fit this field (page background). */ opaque?: boolean; /** CSS background of the swatch when it is not just the value (a gradient). */ preview?: string; showValue?: boolean; /** The tool's opacity (0–1) as alpha: A and #RRGGBBAA read and write it. */ alpha?: { value: number; onChange: (opacity: number) => void }; /** Just the swatch, as a round button (the brush row). */ iconOnly?: boolean; /** Called when the popover closes. */ onClose?: () => void; children?: ReactNode; onChange: (v: string, token?: TokenRef, prev?: TokenRef) => void }) {
+  const { label, value, onChange, onClose, showValue = false, iconOnly = false, alpha, children, preview, token, opaque, colorValue, onColorValueChange, workingProfile } = props, binds = 'token' in props;
   const pop = usePopover();
   const sw = useStore((s) => s.ui.swatches) ?? { recent: [], saved: [] };
   const [hex, setHex] = useState(() => hexShown(value, alpha?.value));
@@ -77,11 +77,17 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const [tab, setTab] = useState<'sliders' | 'picker' | 'palettes'>('sliders');
   const [copied, setCopied] = useState(false);
   const lastPickedRef = useRef<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimerRef.current) clearTimeout(copyTimerRef.current); }, []);
   const copyHex = () => {
     const text = hexShown(value, alpha?.value);
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    const clip = navigator.clipboard?.writeText;
+    if (!clip) return;
+    void navigator.clipboard.writeText(text).then(() => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      setCopied(true);
+      copyTimerRef.current = setTimeout(() => { setCopied(false); copyTimerRef.current = null; }, 1200);
+    }).catch(() => undefined);
   };
   useEffect(() => {
     if (lastPickedRef.current === value.toLowerCase()) { lastPickedRef.current = null; return; }
@@ -92,7 +98,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const pickedStyle = useStore(activeStyle), styleSwatches = useStore(useShallow(activeStyleColors));
   const tokens = useMemo(() => (pop.open ? tokenChoices('color', mode, own).filter((t) => !opaque || String(t.ref.value).length === 7) : []), [pop.open, kit, library, mode, own, opaque]);
   const plain = kitColors.filter((c) => (!opaque || c.length === 7) && !tokens.some((t) => t.ref.value === c));
-  const close = () => { rememberColor(value); pop.close(); };
+  const close = () => { rememberColor(value); pop.close(); onClose?.(); };
   const pick = (c: string) => { lastPickedRef.current = c.toLowerCase(); onChange(c); setHex(hexShown(c, alpha?.value)); };
   const choose = (raw: string, ref?: TokenRef) => {
     const p = parseHexAlpha(raw);
@@ -117,10 +123,23 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
     <Popover open={pop.open} anchor={pop.ref} onClose={close} placement="bottom-start" width={260} label={label}>
       <div className="swatch-panel">
         <div className="swatch-head">
-          <div className="swatch-tabs" role="tablist" aria-label="Color view">
-            <button type="button" role="tab" aria-selected={tab === 'sliders'} className={`swatch-tab${tab === 'sliders' ? ' is-on' : ''}`} onClick={() => setTab('sliders')}>Sliders</button>
-            <button type="button" role="tab" aria-selected={tab === 'picker'} className={`swatch-tab${tab === 'picker' ? ' is-on' : ''}`} onClick={() => setTab('picker')}>Picker</button>
-            <button type="button" role="tab" aria-selected={tab === 'palettes'} className={`swatch-tab${tab === 'palettes' ? ' is-on' : ''}`} onClick={() => setTab('palettes')}>Palettes</button>
+          <div
+            className="swatch-tabs"
+            role="tablist"
+            aria-label="Color view"
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault();
+              const order = ['sliders', 'picker', 'palettes'] as const;
+              const next = order[(order.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length];
+              setTab(next);
+              const btns = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              btns[order.indexOf(next)]?.focus();
+            }}
+          >
+            <button type="button" role="tab" tabIndex={tab === 'sliders' ? 0 : -1} aria-selected={tab === 'sliders'} className={`swatch-tab${tab === 'sliders' ? ' is-on' : ''}`} onClick={() => setTab('sliders')}>Sliders</button>
+            <button type="button" role="tab" tabIndex={tab === 'picker' ? 0 : -1} aria-selected={tab === 'picker'} className={`swatch-tab${tab === 'picker' ? ' is-on' : ''}`} onClick={() => setTab('picker')}>Picker</button>
+            <button type="button" role="tab" tabIndex={tab === 'palettes' ? 0 : -1} aria-selected={tab === 'palettes'} className={`swatch-tab${tab === 'palettes' ? ' is-on' : ''}`} onClick={() => setTab('palettes')}>Palettes</button>
           </div>
           <button type="button" className="swatch-close" onClick={close} aria-label={`Close ${label} color picker`}><X size={14} /></button>
         </div>

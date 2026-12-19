@@ -37,7 +37,7 @@ export function ColorPlane({ value, hue, onHueChange, onChange }: { value: strin
 
   const pickHue = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const nextHue = Math.round(Math.min(360, Math.max(0, ((e.clientX - r.left) / r.width) * 360)));
+    const nextHue = Math.round(Math.min(359, Math.max(0, ((e.clientX - r.left) / r.width) * 359)));
     onHueChange?.(nextHue);
     commitSV(activeS, activeV, nextHue);
   };
@@ -48,6 +48,7 @@ export function ColorPlane({ value, hue, onHueChange, onChange }: { value: strin
       onPointerMove={(e) => { if (draggingPlane.current) point(e); }}
       onPointerUp={() => { draggingPlane.current = false; }}
       onPointerCancel={() => { draggingPlane.current = false; }}
+      onLostPointerCapture={() => { draggingPlane.current = false; }}
       onKeyDown={(e) => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
@@ -65,12 +66,13 @@ export function ColorPlane({ value, hue, onHueChange, onChange }: { value: strin
         tabIndex={0}
         aria-label="Hue"
         aria-valuemin={0}
-        aria-valuemax={360}
+        aria-valuemax={359}
         aria-valuenow={Math.round(hue)}
         onPointerDown={(e) => { if (e.button !== 0) return; draggingHue.current = true; e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); pickHue(e); }}
         onPointerMove={(e) => { if (draggingHue.current) pickHue(e); }}
         onPointerUp={() => { draggingHue.current = false; }}
         onPointerCancel={() => { draggingHue.current = false; }}
+        onLostPointerCapture={() => { draggingHue.current = false; }}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           e.preventDefault();

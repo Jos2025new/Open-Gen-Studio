@@ -17,11 +17,12 @@ export function ColorPair({ compact = false, dual = false, dimSecondary = false 
     const editingSecondary = slot === 'secondary';
     return (
       <InlineColor
-        label={editingSecondary ? 'Second color' : 'Color'}
+        label="Color"
         value={editingSecondary ? secondary : brush.color}
         preview={brush.color}
         iconOnly
         alpha={editingSecondary ? undefined : { value: brush.opacity, onChange: (o) => setUi({ brush: { ...useStore.getState().ui.brush, opacity: Math.max(0.01, o) } }) }}
+        onClose={() => setSlot('primary')}
         onChange={(v) => (editingSecondary ? setSecondary(v, false) : setUi({ brush: { ...useStore.getState().ui.brush, color: v } }))}
       >
         <div className="color-pair-pop" role="group" aria-label="Primary and secondary color">
