@@ -223,7 +223,6 @@ export function DesignerWorkspace() {
           <div className="designer-mobile-history-right">
             {tool === 'move' && <SnapControl variant="topbar" />}
             <StabilizerControl />
-            <ZoomPill docId={doc.id} variant="topbar" />
             <ViewportDisplayMobileButton />
           </div>
         </div>
