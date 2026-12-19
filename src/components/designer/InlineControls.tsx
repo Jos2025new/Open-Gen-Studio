@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown, X } from '../ui/icons';
+import { Check, ChevronDown, Copy, X } from '../ui/icons';
 import { MenuItem, Range } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { useShallow } from 'zustand/react/shallow';
@@ -75,7 +75,14 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const [hex, setHex] = useState(() => hexShown(value, alpha?.value));
   const [hue, setHue] = useState(() => colorHsl(value)[0]);
   const [tab, setTab] = useState<'sliders' | 'picker' | 'palettes'>('sliders');
+  const [copied, setCopied] = useState(false);
   const lastPickedRef = useRef<string | null>(null);
+  const copyHex = () => {
+    const text = hexShown(value, alpha?.value);
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  };
   useEffect(() => {
     if (lastPickedRef.current === value.toLowerCase()) { lastPickedRef.current = null; return; }
     const [h, s] = colorHsl(value);
@@ -130,6 +137,9 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
         <div className="swatch-row">
           <span className="picker-preview" style={{ background: hexShown(value, alpha?.value) }} aria-hidden="true" />
           <input className="swatch-hex" value={hex} aria-label="Hex" spellCheck={false} onChange={(e) => { setHex(e.target.value); const raw = e.target.value.trim(), p = parseHexAlpha(raw); if (p) { if (binds && alpha && raw.replace(/^#/, '').length === 8) onChange(raw.startsWith('#') ? raw : `#${raw}`); else { onChange(p.color); if (alpha && raw.replace(/^#/, '').length === 8) alpha.onChange(opacityFromAlpha(p.alpha)); } } }} />
+          <button type="button" className="swatch-copy" aria-label={copied ? 'Copied hex' : 'Copy hex'} data-tip={copied ? 'Copied' : 'Copy hex'} onClick={copyHex}>
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+          </button>
           <button type="button" className="sb-link" onClick={() => saveSwatch(value)} disabled={sw.saved.includes(value.toLowerCase())}>Save</button>
         </div>
         {sw.recent.length > 0 && <><span className="field-label">Recent</span><div className="swatch-grid">{sw.recent.map((c) => chip(c, false))}</div></>}

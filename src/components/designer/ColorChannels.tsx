@@ -88,14 +88,14 @@ export function ColorChannels({
     {onAlphaChange && alpha !== undefined && <label className="color-channel" title="Opacity (A)">
       <span>A</span><input className="color-track" type="range" min={0} max={100} step={1} value={alpha} aria-label="Alpha" style={{ background: `linear-gradient(to right,${value}00,${value}),conic-gradient(#bbb 25%,#fff 0 50%,#bbb 0 75%,#fff 0) 0 0/8px 8px` }} onChange={(e) => onAlphaChange(Number(e.target.value))} />
     </label>}
-    <div className="color-fields" style={{ display: 'flex', gap: 6 }}>
-      {fields.map(([short, name, v, max, index]) => <label key={short} title={`${name} (0–${max})`} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-        <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{short}</span>
-        <input className="color-num" type="number" min={0} max={max} step={1} aria-label={name} value={Math.round(v)} style={{ width: '100%', minWidth: 0 }} onChange={(e) => setChannel(index, e.target.value)} />
+    <div className="color-fields">
+      {fields.map(([short, name, v, max, index]) => <label key={short} title={`${name} (0–${max})`}>
+        <span className="muted">{short}</span>
+        <input className="color-num" type="number" min={0} max={max} step={1} aria-label={name} value={Math.round(v)} onChange={(e) => setChannel(index, e.target.value)} />
       </label>)}
-      {onAlphaChange && alpha !== undefined && <label title="Opacity (0–100)" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-        <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>A</span>
-        <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} style={{ width: '100%', minWidth: 0 }} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
+      {onAlphaChange && alpha !== undefined && <label title="Opacity (0–100)">
+        <span className="muted">A</span>
+        <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
       </label>}
     </div>
     </>}
