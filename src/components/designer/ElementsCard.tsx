@@ -23,7 +23,7 @@ import { DIAGRAM_COLLECTIONS } from '../../engine/design/elementDiagrams';
 import { setUi, toast, useStore } from '../../store/store';
 import type { DesignTool } from '../../engine/design/rules';
 import { Button, Segmented } from '../ui/primitives';
-import { Plus, Trash2, Upload, X } from '../ui/icons';
+import { ChevronLeft, Plus, Trash2, Upload, X } from '../ui/icons';
 import './ElementsCard.css';
 
 export type ElementsTab = 'shapes' | 'collections' | 'more';
@@ -149,6 +149,7 @@ function activateBasicShapeTool(itemId: string): boolean {
 
 export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; doc: DesignDoc; onDone?: () => void }) {
   const [tab, setTab] = useState<ElementsTab>('shapes');
+  const [openColId, setOpenColId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [saveDirectToLib, setSaveDirectToLib] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -287,6 +288,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
       }
       setNewName('');
       setTab('collections');
+      setOpenColId(col.id);
     } finally {
       setBusy(false);
     }
@@ -326,6 +328,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
       }
       toast(`Imported "${res.collection.name}" (${res.collection.items.length} ${res.collection.items.length === 1 ? 'element' : 'elements'}).`, 'info');
       setTab('collections');
+      setOpenColId(res.collection.id);
     } catch {
       toast('Could not read file.', 'error');
     } finally {
@@ -339,7 +342,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
         <Segmented
           size="sm"
           value={tab}
-          onChange={setTab}
+          onChange={(next) => { setTab(next); setOpenColId(null); }}
           options={[
             { value: 'shapes', label: 'Shapes' },
             { value: 'collections', label: 'Collections' },
@@ -363,114 +366,108 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
         </div>
       )}
 
-      {tab === 'collections' && (
-        <div className="elements-section">
-          {DIAGRAM_COLLECTIONS.map((col) => (
-            <div key={col.id} className="elements-section">
-              <div className="elements-section-head">
-                <span className="elements-section-title">{col.name}</span>
-                <span className="elements-section-count">{col.items.length}</span>
-              </div>
-              <div className="elements-grid" role="list" aria-label={`${col.name} elements`}>
-                {col.items.map((el) => (
-                  <div key={el.id} className="elements-tile-wrap" role="listitem">
-                    <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
-                      <span className="elements-preview">
-                        <ElementThumb item={el} mono />
+      {tab === 'collections' && (() => {
+        const builtinCols: Array<{ col: ElementCollection; mono: boolean; kind: 'builtin' | 'doc' }> = [
+          ...DIAGRAM_COLLECTIONS.map((col) => ({ col, mono: true, kind: 'builtin' as const })),
+          { col: { id: 'builtin-decorative', name: 'Decorative', items: [...DECORATIVE_ELEMENTS] }, mono: true, kind: 'builtin' as const },
+          ...docCollections.map((col) => ({ col, mono: false, kind: 'doc' as const })),
+        ];
+        const opened = openColId ? builtinCols.find((c) => c.col.id === openColId) ?? null : null;
+        return (
+          <div className="elements-section">
+            {opened ? (
+              <>
+                <div className="elements-collection-nav">
+                  <button type="button" className="elements-back-btn" onClick={() => setOpenColId(null)}>
+                    <ChevronLeft size={14} /> Collections
+                  </button>
+                  <span className="elements-section-title">{opened.col.name}</span>
+                  <span className="elements-section-count">{opened.col.items.length}</span>
+                </div>
+                {opened.col.items.length > 0 ? (
+                  <div className="elements-grid" role="list" aria-label={`${opened.col.name} elements`}>
+                    {opened.col.items.map((el) => (
+                      <div key={el.id} className="elements-tile-wrap" role="listitem">
+                        <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, opened.mono)} onClick={() => onTileClick(el)}>
+                          <span className="elements-preview">
+                            <ElementThumb item={el} mono={opened.mono} />
+                          </span>
+                          <span className="elements-tile-label">{el.name}</span>
+                        </button>
+                        {opened.kind === 'doc' && (
+                          <button
+                            type="button"
+                            className="elements-item-del"
+                            aria-label={`Remove ${el.name}`}
+                            onClick={() => removeItemFromCollection(sessionId, doc.id, opened.col.id, el.id)}
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="elements-empty-hint">Empty collection — select a vector shape and add it below.</div>
+                )}
+                {opened.kind === 'doc' && (
+                  <div className="elements-collection-actions">
+                    <Button size="sm" variant="ghost" onClick={() => onAddSelected(opened.col)}>
+                      <Plus size={12} /> Add selected
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSaveCollectionToLib(opened.col)}>
+                      Save to Library
+                    </Button>
+                    {confirmDeleteDocCol === opened.col.id ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => {
+                            deleteElementCollection(sessionId, doc.id, opened.col.id);
+                            setConfirmDeleteDocCol(null);
+                            setOpenColId(null);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteDocCol(null)}>
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Delete ${opened.col.name}`}
+                        onClick={() => setConfirmDeleteDocCol(opened.col.id)}
+                      >
+                        <Trash2 size={12} />
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="elements-grid" role="list" aria-label="Element collections">
+                {builtinCols.map(({ col, mono }) => (
+                  <div key={col.id} className="elements-tile-wrap" role="listitem">
+                    <button type="button" className="elements-tile elements-folder-tile" onClick={() => setOpenColId(col.id)}>
+                      <span className="elements-preview elements-folder-mosaic" aria-hidden="true">
+                        {col.items.length > 0 ? col.items.slice(0, 4).map((el) => (
+                          <span key={el.id} className="elements-folder-cell">
+                            <ElementThumb item={el} mono={mono} />
+                          </span>
+                        )) : <span className="elements-folder-empty">Empty</span>}
                       </span>
-                      <span className="elements-tile-label">{el.name}</span>
+                      <span className="elements-tile-label">{col.name}</span>
                     </button>
                   </div>
                 ))}
               </div>
-            </div>
-          ))}
+            )}
 
-          <div className="elements-section-head">
-            <span className="elements-section-title">Decorative</span>
-            <span className="elements-section-count">{DECORATIVE_ELEMENTS.length}</span>
-          </div>
-          <div className="elements-grid" role="list" aria-label="Decorative elements">
-            {DECORATIVE_ELEMENTS.map((el) => (
-              <div key={el.id} className="elements-tile-wrap" role="listitem">
-                <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
-                  <span className="elements-preview">
-                    <ElementThumb item={el} mono />
-                  </span>
-                  <span className="elements-tile-label">{el.name}</span>
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {docCollections.map((col) => (
-            <div key={col.id} className="elements-collection-card" aria-label={`Collection ${col.name}`}>
-              <div className="elements-section-head">
-                <span className="elements-section-title">{col.name}</span>
-                <span className="elements-section-count">{col.items.length}</span>
-              </div>
-              {col.items.length > 0 ? (
-                <div className="elements-grid" role="list">
-                  {col.items.map((el) => (
-                    <div key={el.id} className="elements-tile-wrap" role="listitem">
-                      <button type="button" className="elements-tile" onPointerDown={(e) => startElementDrag(e, el, true)} onClick={() => onTileClick(el)}>
-                        <span className="elements-preview">
-                          <ElementThumb item={el} />
-                        </span>
-                        <span className="elements-tile-label">{el.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="elements-item-del"
-                        aria-label={`Remove ${el.name}`}
-                        onClick={() => removeItemFromCollection(sessionId, doc.id, col.id, el.id)}
-                      >
-                        <X size={11} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="elements-empty-hint">Empty collection — select a vector shape and add it below.</div>
-              )}
-              <div className="elements-collection-actions">
-                <Button size="sm" variant="ghost" onClick={() => onAddSelected(col)}>
-                  <Plus size={12} /> Add selected
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSaveCollectionToLib(col)}>
-                  Save to Library
-                </Button>
-                {confirmDeleteDocCol === col.id ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => {
-                        deleteElementCollection(sessionId, doc.id, col.id);
-                        setConfirmDeleteDocCol(null);
-                      }}
-                    >
-                      Delete
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteDocCol(null)}>
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete ${col.name}`}
-                    onClick={() => setConfirmDeleteDocCol(col.id)}
-                  >
-                    <Trash2 size={12} />
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {savedCollections.length > 0 && (
+          {!opened && savedCollections.length > 0 && (
             <div className="elements-section">
               <div className="elements-section-head">
                 <span className="elements-section-title">Saved in Library</span>
@@ -537,8 +534,9 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
               ))}
             </div>
           )}
-        </div>
-      )}
+          </div>
+        );
+      })()}
 
       {tab === 'more' && (
         <div className="elements-more-panel">
