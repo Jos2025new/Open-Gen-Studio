@@ -490,19 +490,19 @@
   .ws-designer .mbs-floating-exit {
     pointer-events: auto;
     align-self: flex-start;
-    margin: 0 0 0.5rem 0.75rem;
-    width: 2.25rem;
-    height: 2.25rem;
+    margin: 0 0 0.375rem 0.75rem;
+    width: 2rem;
+    height: 2rem;
     padding: 0;
     border-radius: var(--r-full);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--surface, var(--bg)) 82%, transparent);
-    backdrop-filter: blur(1.25rem) saturate(150%);
-    border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-    box-shadow: var(--bar-shadow);
-    color: var(--text);
+    background: color-mix(in srgb, var(--surface, var(--bg)) 62%, transparent);
+    backdrop-filter: blur(1.25rem) saturate(140%);
+    border: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
+    box-shadow: none;
+    color: var(--text-2);
     cursor: pointer;
     z-index: 35;
   }
