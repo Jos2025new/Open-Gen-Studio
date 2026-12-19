@@ -166,10 +166,9 @@ export function DesignerWorkspace() {
       <span className="topbar-slash" aria-hidden="true">/</span>
       <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly={narrow} />
       {doc && narrow && (
-        <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs, Create, and Chat">
+        <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs">
           <span className="topbar-mobile-sep" aria-hidden="true" />
           <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
-          <CornerButtons sessionId={sessionId} space="designer" size="sm" />
         </span>
       )}
       {doc && !narrow && (
@@ -183,6 +182,16 @@ export function DesignerWorkspace() {
     </TopbarActions>
     <TopbarActions>
       {doc && <SelectionChip docId={doc.id} />}
+      {doc && narrow && (
+        <span className="topbar-mobile-designer-right" role="toolbar" aria-label="History and viewport">
+          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          <span className="topbar-mobile-sep" aria-hidden="true" />
+          {tool === 'move' && <SnapControl variant="topbar" />}
+          <StabilizerControl />
+          <ViewportDisplayMobileButton />
+        </span>
+      )}
       {doc && !narrow && (
         <>
           {STABILIZER_TOOLS.has(tool) && (
@@ -218,19 +227,6 @@ export function DesignerWorkspace() {
       <DocumentPicker sessionId={sessionId} docs={visibleDocs} active={doc} />
       <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       <ToolHelpLine />
-      {doc && narrow && (
-        <div className="designer-mobile-history-pill" role="toolbar" aria-label="History and viewport">
-          <div className="designer-mobile-history-left">
-            <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
-            <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
-          </div>
-          <div className="designer-mobile-history-right">
-            {tool === 'move' && <SnapControl variant="topbar" />}
-            <StabilizerControl />
-            <ViewportDisplayMobileButton />
-          </div>
-        </div>
-      )}
       {doc && !narrow && (
         <div className="designer-desktop-corner-bar" role="toolbar" aria-label="Designs, Create, and Conversation">
           <DesignsButton sessionId={sessionId} active={doc} size="md" placement="bottom-start" />
