@@ -290,11 +290,6 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           {iconButton(familyIcon, `${familyLabel}${soonReason ? ` · Soon: ${soonReason}` : ''}`, shownActive, () => {
             if (soonReason) return;
             if (designer) { announceSidePopup('tools'); setUi({ designerDock: 'tools' }); }
-            if (designer && family.id === 'layout') {
-              if (familyId === 'layout' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
-              else dispatch({ type: 'variant', familyId: 'layout', variantId: 'sizes', open: true });
-              return;
-            }
             if (family.id === 'elements') {
               if (familyId === 'elements' && depth === 'open') { dispatch({ type: 'escape' }); dispatch({ type: 'escape' }); }
               else dispatch({ type: 'variant', familyId: 'elements', variantId: 'elements', open: true });
@@ -310,7 +305,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
         </span>;
       })}
       {designer && <PinnedToolsList families={gridFamilies} isActive={(f, v) => !settingsOpen && gridActive(f, v)} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} />}
-      {designer && isMobile && <CornerButtons sessionId={sessionId} space="designer" size="md" />}
+      {designer && isMobile && !vertical && <CornerButtons sessionId={sessionId} space="designer" size="md" />}
       {designer && <ToolboxCustomize families={gridFamilies} vertical={vertical} side={side} renderIcon={renderToolIcon} />}
       {!promptHidden && (!designer || toolboxPrefs.showEye) && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
         </>;

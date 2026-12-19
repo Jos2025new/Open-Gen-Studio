@@ -235,7 +235,7 @@ export function DesignerWorkspace() {
       )}
       <Stage key={doc.id} sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
       <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(sessionId, doc.id)} />
-      {zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}
+      {!narrow && zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}
       <ValueNotice />
       <BrandSyncNotice sessionId={sessionId} />
       <DrawingChoicePrompt sessionId={sessionId} doc={doc} />

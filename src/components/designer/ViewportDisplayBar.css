@@ -150,6 +150,12 @@
   pointer-events: none;
 }
 
+.viewport-mobile-btn.has-zoom .viewport-mobile-dot {
+  position: static;
+  flex-shrink: 0;
+  margin-left: 0.0625rem;
+}
+
 .viewport-pop-body {
   display: flex;
   flex-direction: column;

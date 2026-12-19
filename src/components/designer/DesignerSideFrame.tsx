@@ -100,6 +100,17 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
 export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { sessionId: string; toolbarPlace?: ToolbarPlace }) {
   useSidePopup('corner', () => useCorner.setState((s) => (s.view === 'create' ? { open: false } : s)));
   useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        useCorner.setState({ open: false });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  useEffect(() => {
     let raf = 0;
     const onOpen = (e: Event) => {
       const raw = (e as CustomEvent<View | { view: View; ifClosed?: boolean }>).detail;

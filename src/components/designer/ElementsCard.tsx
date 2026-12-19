@@ -190,6 +190,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
 
   const startElementDrag = (e: ReactPointerEvent<HTMLButtonElement>, item: ElementItem, mono: boolean) => {
     if (e.button !== 0 && e.pointerType !== 'touch') return;
+    suppressClickRef.current = false;
     dragCleanupRef.current?.();
     const isTouch = e.pointerType === 'touch';
     const pointerId = e.pointerId;
@@ -218,6 +219,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
       window.removeEventListener('blur', onCancel);
       document.body.classList.remove('is-dragging-element');
       setGhost(null);
+      if (active) setTimeout(() => { suppressClickRef.current = false; }, 0);
       if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
     };
 

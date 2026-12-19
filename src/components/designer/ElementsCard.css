@@ -22,7 +22,7 @@ body.is-dragging-element .tool-dock .tool-dock-stack > .tool-dock-card:has(.elem
   border-radius: var(--r-m);
   background: color-mix(in srgb, var(--surface-2) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
-  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--bg) 65%, transparent);
+  box-shadow: var(--shadow-pop);
   pointer-events: none;
   transform: translate(-50%, -50%);
 }
@@ -60,6 +60,7 @@ body.is-dragging-element .tool-dock .tool-dock-stack > .tool-dock-card:has(.elem
   padding: 0.125rem;
   border-radius: var(--r-xs, 0.25rem);
   background: color-mix(in srgb, var(--text) 4%, transparent);
+  overflow: hidden;
 }
 
 .elements-folder-cell svg {
@@ -204,7 +205,7 @@ body.is-dragging-element .tool-dock .tool-dock-stack > .tool-dock-card:has(.elem
 
 .elements-section-count {
   font-size: 0.6875rem;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .elements-grid {
@@ -361,7 +362,7 @@ body.is-dragging-element .tool-dock .tool-dock-stack > .tool-dock-card:has(.elem
 
 .elements-empty-hint {
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--text-3);
   padding: 0.25rem 0;
 }
 
@@ -394,7 +395,7 @@ body.is-dragging-element .tool-dock .tool-dock-stack > .tool-dock-card:has(.elem
 
 .elements-library-sub {
   font-size: 0.6875rem;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .elements-library-btns {
