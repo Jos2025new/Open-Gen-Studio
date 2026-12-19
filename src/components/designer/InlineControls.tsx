@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown } from '../ui/icons';
+import { ChevronDown, X } from '../ui/icons';
 import { MenuItem, Range } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { useShallow } from 'zustand/react/shallow';
@@ -110,7 +110,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
             <button type="button" role="tab" aria-selected={tab === 'picker'} className={`swatch-tab${tab === 'picker' ? ' is-on' : ''}`} onClick={() => setTab('picker')}>Picker</button>
             <button type="button" role="tab" aria-selected={tab === 'palettes'} className={`swatch-tab${tab === 'palettes' ? ' is-on' : ''}`} onClick={() => setTab('palettes')}>Palettes</button>
           </div>
-          <button type="button" className="swatch-done" onClick={close} aria-label={`Close ${label} color picker`}>Done</button>
+          <button type="button" className="swatch-close" onClick={close} aria-label={`Close ${label} color picker`}><X size={14} /></button>
         </div>
         {tab === 'picker' && <ColorPlane value={value} hue={hue} onChange={pick} />}
         {tab === 'sliders' && <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />}
