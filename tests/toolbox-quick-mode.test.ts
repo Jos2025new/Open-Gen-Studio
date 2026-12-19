@@ -37,14 +37,14 @@ const grid = async (label: string) => { // the Tools button opens the popup grid
 const enter = async () => grid('Brush');
 
 describe('quick settings above the toolbox', () => {
-  it('the row is always there for a tool with settings: the tool icon, Size, Opacity, Flow, Color and Eraser in that order; Settings is in the main toolbox, not the row', async () => {
+  it('the row is always there for a tool with settings: Size, Opacity, Color and Eraser in that order; Settings is in the main toolbox, not the row', async () => {
     await enter();
     expect(quick()).toBeTruthy();
     expect(quick()!.classList.contains('tool-dock-variants')).toBe(true);
     expect(host.querySelector('[aria-label="Tools"] [aria-label="Text"]')).toBeTruthy();
     const parts = [...quick()!.querySelectorAll('button, .opt-label')].map((e) => e.getAttribute('aria-label') ?? e.textContent);
     const at = (name: string) => parts.findIndex((p) => p === name || p?.startsWith(name));
-    const order = ['Brush tool', 'Size', 'Opacity', 'Flow', 'Color', 'Eraser'].map(at);
+    const order = ['Size', 'Opacity', 'Color', 'Eraser'].map(at);
     expect(order.every((i) => i >= 0), JSON.stringify(parts)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(parts).not.toContain('Settings');
@@ -212,9 +212,9 @@ describe('subtoolbox row for every tool', () => {
     expect(row()!.querySelector('[aria-label="Settings"]')).toBeNull();
   });
 
-  it('the brush row keeps Size, Opacity, Flow and the colors, with Blend and Lock alpha in the card', async () => {
+  it('the brush row keeps Size, Opacity and the color swatch, with Flow, Blend and Lock alpha in the card', async () => {
     const { QUICK } = await import('../src/components/designer/QuickSettings');
-    expect(QUICK.brush).toEqual(['size', 'opacity', 'flow', 'colorPair']);
+    expect(QUICK.brush).toEqual(['size', 'opacity', 'colorPair']);
   });
 
   it('QUICK maps every control to at most 2 long sliders', async () => {

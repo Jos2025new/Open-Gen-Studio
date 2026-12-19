@@ -191,7 +191,6 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   const sameFamily = !selectedFamily || selectedFamily.id === currentFamily?.id;
   // Keep Quick settings visible above the dock across all viewports (scrollable horizontally on narrow/mobile screens).
   const quickRow = bottom && selectedFamily && sameFamily && !stripShown && (hasQuick || (!designer && showGear)) && <div className="tool-dock-variants is-fixed is-quick" role="toolbar" aria-label="Quick settings" onKeyDown={moveToolbarFocus}>
-    {inGrid && subtools && <>{iconButton(selectedVariant?.icon ?? 'brush', `${selectedVariant?.label ?? 'Brush'} tool`, true, () => undefined)}{hasQuick && <span className="tool-dock-separator" aria-hidden="true" />}</>}
     {hasQuick && <QuickControls tool={currentTool} sessionId={sessionId} doc={doc} />}
     {hasQuick && (currentTool === 'brush' || currentTool === 'eraser') && iconButton('eraser', 'Eraser', currentTool === 'eraser', () => { pickTool(currentTool === 'eraser' ? 'brush' : 'eraser', activeLayerValue); }, false, undefined, toolKey('eraser'))}
     {!designer && gear}

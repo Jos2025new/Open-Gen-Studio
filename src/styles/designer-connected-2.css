@@ -22,6 +22,12 @@
 .path-nodes .segment-hit { pointer-events: stroke; }
 /* Fields sit on --surface (strip, panel, rail) so the --field-bg capsule always reads; one hover; a Segmented inside a field looks like InlineChoice. */
 .opt:is(.opt-slider, .opt-toggle, .opt-pick, .opt-color):not(.is-icon, .is-disabled):hover, .tool-setting:not(.is-on):hover { background: var(--field-bg-hover); }
+.color-pair-pop { display: flex; align-items: center; gap: 0.25rem; }
+.color-pair-slot { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 1.875rem; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); cursor: pointer; }
+.color-pair-slot.is-on { border-color: var(--accent); color: var(--text); background: var(--surface-3); }
+.color-pair-slot .opt-swatch { width: 0.875rem; height: 0.875rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); flex-shrink: 0; }
+.color-pair-swap { width: 1.875rem; height: 1.875rem; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-2); color: var(--text-2); cursor: pointer; }
+.color-pair-swap:hover { color: var(--text); background: var(--surface-3); }
 .opt .segmented { padding: 0; background: transparent; }
 .opt .segmented button.is-active { background: var(--field-on); color: var(--text); box-shadow: none; }
 

@@ -102,7 +102,7 @@ function paintTool(erase: boolean) {
     gestures,
     showBlockReason: true,
     cursor: (blocked) => blocked ? 'not-allowed' : 'none',
-    quick: erase ? ['size', 'opacity'] : ['size', 'opacity', 'flow', 'colorPair'],
+    quick: erase ? ['size', 'opacity'] : ['size', 'opacity', 'colorPair'],
     settings: ({ card, modeToggle, sessionId, doc, compact }) => card
       ? <BrushSettings erase={erase} card head={modeToggle ? <PaintModeToggle sessionId={sessionId} doc={doc} /> : null} />
       : <>{modeToggle ? <PaintModeToggle sessionId={sessionId} doc={doc} /> : null}<BrushSettings erase={erase} compact={compact} /></>,
