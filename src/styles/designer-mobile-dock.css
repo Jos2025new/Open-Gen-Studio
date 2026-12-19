@@ -114,6 +114,13 @@
     width: calc(100% - 1rem);
     max-width: none;
   }
+  .ws-designer .composer-dock.is-side-toolbar {
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .ws-designer .composer-dock.is-side-toolbar > * {
+    pointer-events: auto;
+  }
   .ws-designer .designer-mobile-panels-btn {
     flex: 0 0 auto;
     display: inline-flex;
