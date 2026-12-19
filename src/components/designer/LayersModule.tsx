@@ -15,6 +15,7 @@ import {
   Lock,
   Merge,
   MoreHorizontal,
+  Plus,
   RotateCcw,
   Shapes,
   Sparkles,
@@ -186,6 +187,7 @@ export function LayersModule({
   };
 
   const [viewTab, setViewTab] = useState<'layers' | 'outline'>('layers');
+  const addPop = usePopover();
   const outlineCount = extractDocumentOutline(doc).length;
 
   return (
@@ -197,15 +199,6 @@ export function LayersModule({
         </button>
       </div>
       {viewTab === 'outline' ? <OutlinePanel sessionId={sessionId} doc={doc} /> : <>
-      <div className="layer-add-bar" role="toolbar" aria-label="Add layer">
-        <span className="layer-add-label">Add</span>
-        <div className="layer-add-btns">
-          <IconButton icon={Image} label="New raster layer · pixels: paint, images" size="sm" onClick={() => addEmptyLayer(sessionId, doc.id, 'raster')} />
-          <IconButton icon={Shapes} label="New vector layer · shapes and lineart" size="sm" onClick={() => addEmptyLayer(sessionId, doc.id, 'vector')} />
-          <IconButton icon={Type} label="New text layer" size="sm" onClick={() => addEmptyLayer(sessionId, doc.id, 'text')} />
-          <FxMenu sessionId={sessionId} doc={doc} layer={layer} />
-        </div>
-      </div>
       {layer && (
         <fieldset className="layer-appearance" disabled={layer.locked} aria-label="Selected layer appearance">
           <div className="prop-row">
@@ -303,26 +296,54 @@ export function LayersModule({
         })}
         {!doc.layers.length && <p className="empty-block">Add a layer, draw a shape, or drag an image here.</p>}
       </div>
-      {layer && (
-        <div className="layer-actions" role="toolbar" aria-label="Selected layer actions">
-          <div className="layer-actions-group">
-            <IconButton icon={Copy} label="Duplicate layer" size="sm" onClick={() => duplicateLayer(sessionId, doc.id, layer.id)} />
-            {layer.type === 'raster' && (
-              <IconButton ref={pop.ref} size="sm" icon={Sparkles} label="Operations" className="layer-ops-btn" disabled={layer.locked} data-tip="Operations · relight, upscale, remove background…" onClick={() => { setOp(null); pop.toggle(); }} />
-            )}
-            <IconButton icon={ArrowUp} label="Move layer up" size="sm" disabled={index === doc.layers.length - 1} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, 1); }} />
-            <IconButton icon={ArrowDown} label="Move layer down" size="sm" disabled={index === 0} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, -1); }} />
-            <IconButton icon={Merge} label="Merge down (Ctrl+E)" size="sm" disabled={index === 0 || layer.locked} onClick={() => { void mergeDown(sessionId, doc.id, layer.id); }} />
-            {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId) ? (
-              <IconButton icon={FolderOutput} label="Ungroup layers" size="sm" onClick={() => ungroup(sessionId, doc.id, layer.groupId!)} />
-            ) : (
-              <IconButton icon={FolderInput} label="Group layers (Ctrl+G)" size="sm" disabled={picked.length < 2} onClick={() => groupLayers(sessionId, doc.id, picked)} />
-            )}
-          </div>
+      <div className="layer-actions" role="toolbar" aria-label="Layer actions">
+        <div className="layer-actions-group">
+          <button
+            ref={addPop.ref}
+            type="button"
+            className={`layer-add-trigger${addPop.open ? ' is-open' : ''}`}
+            aria-label="Add layer"
+            aria-haspopup="menu"
+            aria-expanded={addPop.open}
+            onClick={addPop.toggle}
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>Add</span>
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
+          <Popover open={addPop.open} anchor={addPop.ref} onClose={addPop.close} placement="top-start" width={205} label="Add layer">
+            <div className="menu" role="menu">
+              <MenuItem icon={Image} label="Raster layer" detail="Pixels, paint & images" onClick={() => { addEmptyLayer(sessionId, doc.id, 'raster'); addPop.close(); }} />
+              <MenuItem icon={Shapes} label="Vector layer" detail="Shapes & lineart" onClick={() => { addEmptyLayer(sessionId, doc.id, 'vector'); addPop.close(); }} />
+              <MenuItem icon={Type} label="Text layer" detail="Headings, lists & rich text" onClick={() => { addEmptyLayer(sessionId, doc.id, 'text'); addPop.close(); }} />
+            </div>
+          </Popover>
+          <FxMenu sessionId={sessionId} doc={doc} layer={layer} />
+          {layer && (
+            <>
+              <span className="layer-actions-sep" aria-hidden="true" />
+              <IconButton icon={Copy} label="Duplicate layer" size="sm" onClick={() => duplicateLayer(sessionId, doc.id, layer.id)} />
+              {layer.type === 'raster' && (
+                <IconButton ref={pop.ref} size="sm" icon={Sparkles} label="Operations" className="layer-ops-btn" disabled={layer.locked} data-tip="Operations · relight, upscale, remove background…" onClick={() => { setOp(null); pop.toggle(); }} />
+              )}
+              <IconButton icon={ArrowUp} label="Move layer up" size="sm" disabled={index === doc.layers.length - 1} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, 1); }} />
+              <IconButton icon={ArrowDown} label="Move layer down" size="sm" disabled={index === 0} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, -1); }} />
+              <IconButton icon={Merge} label="Merge down (Ctrl+E)" size="sm" disabled={index === 0 || layer.locked} onClick={() => { void mergeDown(sessionId, doc.id, layer.id); }} />
+              {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId) ? (
+                <IconButton icon={FolderOutput} label="Ungroup layers" size="sm" onClick={() => ungroup(sessionId, doc.id, layer.groupId!)} />
+              ) : (
+                <IconButton icon={FolderInput} label="Group layers (Ctrl+G)" size="sm" disabled={picked.length < 2} onClick={() => groupLayers(sessionId, doc.id, picked)} />
+              )}
+            </>
+          )}
+        </div>
+        {layer && (
           <div className="layer-actions-end">
-            <IconButton ref={morePop.ref} icon={MoreHorizontal} label="More layer actions" size="sm" aria-haspopup="menu" aria-expanded={morePop.open} data-tip="Merge down, rasterize, group · panel layout" onClick={morePop.toggle} />
+            <IconButton ref={morePop.ref} icon={MoreHorizontal} label="More layer actions" size="sm" aria-haspopup="menu" aria-expanded={morePop.open} data-tip="Rasterize, panel layout" onClick={morePop.toggle} />
             <IconButton icon={Trash} label={picked.length > 1 ? `Delete ${picked.length} layers` : 'Delete layer'} size="sm" tone="danger" disabled={picked.every((id) => doc.layers.find((l) => l.id === id)?.locked)} onClick={() => deleteLayers(sessionId, doc.id, picked)} />
           </div>
+        )}
+        {layer && (
           <Popover open={morePop.open} anchor={morePop.ref} onClose={() => { setConfirmRestore(false); morePop.close(); }} placement="top-start" align="end" width={230} label="More layer actions">
               <div className="menu" role="menu">
                 {confirmRestore ? (
@@ -344,8 +365,8 @@ export function LayersModule({
                 )}
               </div>
           </Popover>
-        </div>
-      )}
+        )}
+      </div>
       {layer && (
         <Popover open={pop.open && layer.type === 'raster' && !layer.locked} anchor={pop.ref} onClose={pop.close} label="Layer operations" width={320}>
           {op ? <OpForm key={`${layer.id}:${op}`} op={op} target={{ kind: 'layer', sessionId, docId: doc.id, layerId: layer.id }} onClose={pop.close} onBack={() => setOp(null)} /> : Object.values(OPS).filter((o) => o.input === 'image' && o.output === 'image' && o.id !== 'fx').map((o) => <MenuItem key={o.id} label={o.label} tip={o.description} onClick={() => setOp(o.id)} />)}
