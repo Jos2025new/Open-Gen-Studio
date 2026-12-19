@@ -151,7 +151,7 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
       </div>
       <textarea
         ref={taRef}
-        className="side-prompt is-compact"
+        className="side-prompt is-auto"
         rows={1}
         value={text}
         placeholder="Describe what you want to create…"

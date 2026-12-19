@@ -161,7 +161,17 @@
     scrollbar-width: none;
     justify-content: space-between;
   }
-  .ws-designer .composer-tools-bar .node-side.designer-corner,
+  .ws-designer .composer-tools-bar .node-side.designer-corner {
+    position: fixed;
+    left: 0;
+    right: auto;
+    width: calc(100vw - 1rem);
+    max-width: none;
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0rem));
+    top: auto;
+    max-height: calc(100dvh - 9.5rem);
+    z-index: 35;
+  }
   .ws-designer .designer-side .node-side.designer-corner {
     position: fixed;
     left: 0.5rem;
