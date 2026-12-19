@@ -1,0 +1,62 @@
+name: Reportar un error
+description: Informa sobre un fallo en Open Gen Studio (Desktop, Tablet o Móvil)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar este problema. Incluye solo los datos necesarios para reproducirlo (nunca pegues claves API ni archivos de `data/`).
+  - type: input
+    id: version
+    attributes:
+      label: Versión o commit
+      placeholder: "v0.6.0 (o salida de git log -1 --oneline)"
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Dispositivo / tamaño de pantalla
+      options:
+        - Desktop
+        - Tablet
+        - Móvil (≤ 767 px)
+    validations:
+      required: true
+  - type: dropdown
+    id: space
+    attributes:
+      label: Espacio afectado
+      options:
+        - Studio / Chat
+        - Create / Tools
+        - Node
+        - Designer
+        - Library
+        - Settings / Persistencia
+        - CLI externo (ogs)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir...
+        2. Pulsar en...
+        3. Observar el error...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Qué esperabas y qué ocurrió
+      placeholder: Describe el comportamiento esperado frente al real.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Navegador, SO y capturas (opcional)
+      placeholder: "Ej. Chrome 131 en Linux / Safari iOS"

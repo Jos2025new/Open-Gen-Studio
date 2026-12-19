@@ -1,26 +1,46 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [091](docs/history/091-2026-12-W50-designer-kiss-p0.md) (`v0.5.0`, 2026-12-15).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [098](docs/history/098-designer-rich-text-outline-pdf.md) (`v0.6.0`, 2026-12-19).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
+## v0.6.0 — Diciembre 2026
+
+### Designer: Rich Text, Outline navegable, PDF interactivo y Layers móvil estilo ibisPaint (2026-12-19, `task/rich-text`) · [098](docs/history/098-designer-rich-text-outline-pdf.md)
+- **Texto enriquecido y Auto-Markdown en vivo:** encabezados `H1–H6`, negrita, cursiva, subrayado y tachado (`B/I/U/S`), listas con viñetas, numeradas y checklists (`- [ ]` / `- [x]`) con casillas clicables directo en modo `Edit`, sangría por línea (`Tab` / `Shift+Tab`) y enlaces externos (`https://`, `mailto:`) o internos entre páginas (`#page:`).
+- **Barra contextual unificada:** las acciones de texto y ráster se unifican en la tira inferior (`ContextStrip`) con prioridad tipográfica en modo `Edit`; `autoSelect` queda activo por defecto y facilita arrastrar cajas pequeñas.
+- **Panel `Outline` y PDF interactivo:** nueva pestaña `Layers | Outline` que lista los encabezados por página y centra la cámara al hacer clic; al exportar PDF se emiten enlaces clicables (`/Annot /Subtype /Link`) y marcadores (`/Outlines`) con soporte Unicode completo.
+- **Móvil renovado (`Layers`, `MobileBottomSheet` y `Color Picker`):** panel `Layers` de 2 columnas con acabado *frosted glass*, menú compacto `+ Add`, `Merge down` y `Group/Ungroup` visibles en la barra inferior; `MobileBottomSheet` con arrastre libre de altura sin rebote, plegado rápido en `×` conservando la barra `Panels` y memoria de estado; `Color Picker` con fondo transparente para evaluar colores reales sobre el lienzo y valores `H/S/L/A` alineados junto a cada deslizador.
+
+### Designer: Viewport estilo Blender, Toolbox personalizable, Elements 2×2 y Color Picker 3 pestañas (2026-12-18/19, `task/viewport-modes`) · [097](docs/history/097-designer-viewport-blender.md)
+- **Modos de viewport no destructivos:** cápsula `Wireframe | FX | Overlays | Ruler` estilo Blender que cambia la vista sin tocar el documento ni las exportaciones; imán de snap y estabilizador de trazo contextuales.
+- **Barra superior móvil de 1 fila:** topbar flotante y traslúcida (`← 📄 | Designs` a la izquierda; `↶ ↷`, control contextual, `Viewport %` con zoom integrado y `☰` a la derecha) sin segunda fila.
+- **Toolbox personalizable y `Tools` categorizado:** botón `⋮` para elegir disposición (`Bar`, `Left`, `Right`), tamaño en escritorio, fijar herramientas y reordenar por arrastre o teclado; `Create` y `Chat` accesibles directo desde la toolbox móvil; popover `Tools` agrupado por categorías (`Draw · Vector · Select · Rulers · View`).
+- **Elements 2×2 y Color Picker 3 pestañas:** formas básicas en 4 columnas con drag-and-drop al lienzo, colecciones 2×2 con navegación interna (`Flowchart`, `Block diagrams`, `Arrows`, `Decorative`) y selector de color en 3 pestañas (`Sliders | Picker | Palettes`).
+
+### Designer: herramienta `Elements`, Frames & Layouts y arquitectura de 3 zonas (2026-12-18) · [095](docs/history/095-ui-audit-frames-layouts.md), [096](docs/history/096-designer-elements.md)
+- **Biblioteca `Elements`:** acceso directo en 1 clic a formas geométricas, elementos decorativos y colecciones vectoriales propias con captura desde el lienzo (`+ Add selected`), guardado en Library e importación desde `.svg` o `.json`.
+- **Panel `Frames & Layouts` y 3 zonas:** presets de formato/página integrados y auditoría pantalla a pantalla para limpiar solapamientos en móvil (`≤ 767 px`), Omnicanvas, Studio Hub, Composer, Settings y Command Palette.
+
+### Navegación unificada `Studio | Create | Library`, Composer cápsula y bottom sheets móviles (2026-12-17/18, `task/nav-hub`) · [094](docs/history/094-2026-12-W51-nav-hub-movil-desktop-y-auditoria.md)
+- **Tres pilares unificados:** navegación consistente **`Studio | Create | Library`** en la barra inferior móvil (`MobileHubBar`) y el rail lateral de escritorio, con Hub compartido (`Recents | Projects | Browse`) y vista `Gallery | Collections`.
+- **Composer en cápsula y bottom sheets nativos:** cuadro de entrada compacto de 1 línea expandible en móvil y escritorio (chip de medio descartable, píldoras `Auto / Options / Models` y menú `+` en acordeón); popovers amplios convertidos automáticamente en *bottom sheets* táctiles en móvil.
+
+### PDF/X-4 multipágina, `ExportPanel` y estilos visuales (2026-12-16) · [092](docs/history/092-2026-12-W50-b4-export-pdfx4-multipage.md), [093](docs/history/093-2026-12-W51-auditoria-nodal-visual-styles-limpieza.md)
+- **PDF/X-4 multipágina:** exportación de documentos con varias mesas de trabajo a PDF/X-4 manteniendo preflight, sangrado y perfiles de color, junto con mejoras en `ExportPanel`.
+- **Estilos visuales (`visual-styles`):** integración de estilos de captura y acabados visuales listos para usar en el flujo creativo.
+
+### Designer: páginas infinitas, Papelera, blindaje multipágina y menús de objeto (2026-12-13 a 2026-12-15) · [089](docs/history/089-2026-12-W50-designer-menus.md), [090](docs/history/090-2026-12-W50-pages-trash-lote7.md), [091](docs/history/091-2026-12-W50-designer-kiss-p0.md)
+- **Páginas infinitas y Papelera:** lienzo multipágina al estilo Inkscape con `PagesStrip`, intercambio SVG (`<inkscape:page>` y artboards de Illustrator), `Pathfinder` ampliado (`trim`, `minusBack`, `crop`, `outline`), cuadrículas de columnas/filas e importación de paletas (`.gpl`, `.json`, `.hex`). Los documentos borrados pasan a **Papelera** con opción de restaurar o vaciar.
+- **Menú de clic derecho, máscaras, cuchillo y Shape Builder:** clic derecho sobre objetos para ordenar, aplicar booleanas, recortar con máscaras (incluyendo máscara inversa), copiar/pegar propiedades y guardar en Assets; cuchillo (`Shift+K`), Shape Builder (`Shift+M`), plantillas y paletas en Library con miniaturas reales y 36 comandos nuevos para el agente.
+- **Blindaje multipágina y contratos:** exportación e importación multipágina fiel (SVG, PNG, JPG, WebP), efectos FX y soft-proof sin recortes en lienzo infinito, protección de objetos y guías bloqueadas y estabilidad al salir durante trazos o edición de texto.
+
+### Escala vectorial, guardado fuera del hilo y limpieza KISS (2026-12-10 a 2026-12-12) · [086](docs/history/086-2026-12-W50-kiss-cleanup.md), [087](docs/history/087-2026-12-W50-escala-vectorial-render.md), [088](docs/history/088-2026-12-W50-guardado-fuera-del-hilo.md)
+- **Rendimiento con miles de vectores:** caché `Path2D` de escena, repintado solo de zonas modificadas, *culling* y miniaturas en bloques cortos para mover escenas grandes sin tirones.
+- **Guardado al soltar sin bloquear la interfaz:** los commits grandes en formato 2 (`store-v2`) se arman en un *Web Worker* (bajando el bloqueo en el hilo principal de ~330 ms a ~12 ms en escenas de 10.000 trazados) reutilizando el texto de objetos sin cambios.
+- **Limpieza interna KISS:** reducción de archivos sobredimensionados, eliminación de código/CSS muerto y 29 nuevos tests adversariales.
+
 ## v0.5.0 — Diciembre 2026
-
-### Designer: blindaje multipágina, estabilidad y contratos de edición (2026-12-15, `task/designer-kiss-p0`) · [091](docs/history/091-2026-12-W50-designer-kiss-p0.md)
-- **Exportación e importación multipágina fiel:** exportar Página 2 (o cualquier mesa desplazada) a SVG, PNG, JPG, WebP o vista previa ya no sale en blanco ni recortado a Página 1; importar SVG multipágina (Inkscape/artboards) conserva textos, imágenes y filtros de las páginas 2..N; `New artboard like` toma las dimensiones y fondo de la página activa.
-- **Efectos, soft-proof y lienzo infinito:** los FX (`blur`, sombras, glow) ya no se cortan al borde del viewport al hacer pan y el soft-proof/gamut cubre todas las páginas; se eliminó el doble contorno en documentos de 1 página.
-- **Protección de objetos bloqueados, guías y máscaras:** `Lock guides` bloquea mover o borrar guías existentes (manteniendo crear nuevas); recolorear y vincular colores globales respetan formas bloqueadas u ocultas, mientras actualizar un color global sigue actualizando sus instancias; las plantillas con máscara de píxeles, las booleanas vivas con recorte, agrupar entre capas y copiar/pegar objetos con degradados o booleanas conservan su integridad sin huérfanos.
-- **Estabilidad de edición:** salir del Designer en medio de un trazo o editar texto al borrar/ocultar la capa ya no congela el guardado automático ni deja controles colgados; las herramientas de recorte/cuchillo de lienzo de 1 página protegen documentos multipágina con un aviso claro.
-
-### Designer: menú del objeto, recorte, cuchillo, plantillas y paletas (2026-12-13, `task/designer-menus`) · [089](docs/history/089-2026-12-W50-designer-menus.md)
-- **Menú de clic derecho sobre cada objeto:** ordenar (al frente, al fondo), combinar con `Union`, `Subtract`, `Intersect`, `Exclude` y `Divide`, agrupar, copiar y pegar el objeto o solo sus propiedades, cambiarlo por una imagen reciente y guardarlo en Assets, sin buscar el botón.
-- **Máscaras de recorte:** recorta una forma con la de abajo o con la de arriba, y suéltala cuando quieras; el recorte sale igual al exportar a SVG.
-- **Cuchillo (Shift+K) y Shape Builder renovado (Shift+M):** corta varios objetos de una pasada, o parte el documento en dos. El Shape Builder trabaja con formas de varias capas, elige por caja, une o borra zonas y toma el color de arriba, de abajo o el actual, sin dejar fragmentos finos.
-- **Páginas del documento:** dos iconos sobre la página; `+` crea una mesa de trabajo nueva y `…` ofrece renombrar, duplicar, copiar como imagen, guardar como plantilla, extraer la paleta de colores o borrar.
-- **Plantillas y paletas en la Library:** guarda documentos y guías como plantillas y empieza un diseño desde ellas; extrae una paleta de una imagen, un asset o el documento, y aplícala a otra imagen o al documento. Seis paletas incluidas. Filtros `Templates` y `Palettes`.
-- **Reglas, guías y cuadrícula:** clic derecho sobre una regla o guía (propiedades, guardar como plantilla, borrar), y cuadrícula con espaciado y ajuste.
-- **Miniaturas reales en la Library:** tus diseños, plantillas y paletas se reconocen de un vistazo; las cifras de las tarjetas ya no se cortan.
-- **Todo también para el agente:** 36 comandos nuevos, para que el agente haga lo mismo que tú con las mismas reglas.
 
 ### Auditoría Core + Visual: PDF/X-4 real, ZIP en `store-v2`, tokens y breakpoints (2026-12-10) · [085](docs/history/085-2026-12-W50-audit-fixes-pdfx4-zip-tokens.md)
 - **PDF/X-4 completo:** las formas `path` (curvas, `evenodd`, escala `box0` y rotación) salen como vectores PDF reales y las capas `fx` (`layer` y `below`) se rasterizan al DPI objetivo respetando sangrado y preservando capas vectoriales/K-only superiores, con reporte en `preflight`.

@@ -1,6 +1,11 @@
 # Open Gen Studio
 
-**Un estudio creativo con IA que corre en tu ordenador.** Le dices lo que quieres, una foto de producto, la hoja de un personaje, un vídeo corto o un póster, y un agente lo convierte en un plan: qué se va a generar, con qué modelo y cuánto cuesta. Tú lo apruebas y la app lo ejecuta.
+[![Versión](https://img.shields.io/badge/versión-v0.6.0-111827?style=flat-square)](CHANGELOG.md)
+[![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-2563eb?style=flat-square)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-22+-16a34a?style=flat-square)](#empezar-en-tres-pasos)
+[![Mobile & Desktop](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#experiencia-móvil-y-tablet)
+
+**Un estudio creativo con IA que corre en tu ordenador — listo para escritorio, tablet y móvil.** Le dices lo que quieres —una foto de producto, la hoja de un personaje, un vídeo corto, un diagrama o un póster multipágina— y un agente lo convierte en un plan: qué se va a generar, con qué modelo y cuánto cuesta. Tú lo apruebas y la app lo ejecuta.
 
 Imagen, vídeo, música, voz, efectos de sonido y 3D, con tus propias claves de **OpenRouter, fal.ai, NanoGPT y Atlas Cloud**. Sin claves también arranca: trae modelos de demostración para conocerla gratis.
 
@@ -21,17 +26,31 @@ Necesitas Node.js 22.
 
 ---
 
-## Tres espacios, una misma sesión
+## Navegación unificada y tres espacios de trabajo
 
-Cada sesión tiene tres lienzos. Pasas de uno a otro sin perder nada, y el agente sabe lo que hiciste en los demás.
+Toda la app se organiza en tres pilares consistentes tanto en escritorio como en móvil: **`Studio`** (sesiones, archivos recientes y proyectos), **`Create`** (generación directa y herramientas rápidas) y **`Library`** (galería, colecciones, kits de marca, plantillas y paletas).
+
+Dentro de cada sesión tienes tres lienzos. Pasas de uno a otro sin perder nada, y el agente sabe lo que hiciste en los demás.
 
 | Espacio | Para qué sirve |
 | --- | --- |
-| **Chat** | Conversar con el agente. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
+| **Chat** | Conversar con el agente desde un compositor en cápsula de 1 línea expandible. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
 | **Node** | Ver el trabajo como un flujo de tarjetas conectadas: cambiar un ajuste, volver a ejecutar un paso, ramificar. Cada nodo guarda sus propios ajustes. |
-| **Designer** | Componer con capas raster, vectoriales y de texto, y con capas de filtros y efectos no destructivas (botón FX). Ajusta el color con perfiles ICC, previsualiza cómo quedará en impresión y exporta en PNG, JPG, SVG, PDF o PDF/X‑4. El inspector es modular: lo reordenas y lo acoplas a izquierda o derecha. Clic derecho sobre un objeto para ordenar, combinar (booleanas), recortar con máscaras, copiar o guardarlo; cuchillo, Shape Builder, plantillas y paletas guardadas en la Library. |
+| **Designer** | Editor creativo multipágina con capas ráster, vectoriales, texto enriquecido (**Rich Text** `H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checkboxes clicables y enlaces), panel **`Outline`** navegable y capas **FX** no destructivas. Incluye modos de viewport estilo Blender (`Wireframe`, `FX`, `Overlays`, `Ruler`), **`Frames & Layouts`**, biblioteca **`Elements`** 2×2 (formas, diagramas, flechas e importación SVG/JSON), color profesional con perfiles ICC y **Color Picker** de 3 pestañas, **Toolbox** personalizable, Papelera y exportación a PNG, JPG, SVG, **PDF interactivo** (enlaces y marcadores) y **PDF/X‑4 multipágina**. |
 
 Puedes pedirle al agente que se mueva por ti: «llévalo a nodos», «mándalo al Designer», «vuelve al chat». Los resultados viajan contigo y no se generan de nuevo.
+
+---
+
+## Experiencia móvil y tablet
+
+La interfaz está diseñada para usarse también en pantallas pequeñas (`≤ 767 px`) y tablets sin perder herramientas:
+
+- **Navegación inferior unificada:** barra **`Studio | Create | Library`** con acceso directo y pestañas `Chat | Board` en Studio.
+- **Designer móvil de 1 sola fila superior:** cápsulas flotantes traslúcidas (`← 📄 | Designs` a la izquierda; `Undo/Redo`, imán/estabilizador contextual, `Viewport %` con zoom integrado y menú `☰` a la derecha) dejando el máximo lienzo libre.
+- **Toolbox personalizable + `Create` / `Chat` integrados:** reordena y fija herramientas desde `⋮`, cambia entre disposición horizontal o lateral y abre `Create` o `Chat` sin salir del lienzo.
+- **`MobileBottomSheet` y `Layers` estilo ibisPaint:** hoja inferior con arrastre libre de altura (sin rebote), plegado rápido en `×` conservando la barra flotante `Panels`, y panel `Layers` de 2 columnas con acabado *frosted glass*, menú compacto `+ Add`, `Merge down` y `Group/Ungroup` al alcance del pulgar.
+- **`Color Picker` sobre lienzo real y bottom sheets nativos:** fondo sin oscurecer detrás del selector para evaluar colores reales, valores `H/S/L/A` en columna junto a cada deslizador y popovers convertidos automáticamente en hojas táctiles.
 
 ---
 
@@ -268,9 +287,13 @@ Si borras el almacenamiento del navegador, todo vuelve desde `data/` al recargar
 
 ---
 
-## Qué hay de nuevo
+## Qué hay de nuevo en v0.6.0
 
-Marca sincronizada en vivo, color profesional, claves en el llavero, panel modular y CLI externo, entre otras cosas. Mira el [**CHANGELOG**](CHANGELOG.md).
+- **Rich Text, `Outline` y PDF interactivo:** texto enriquecido (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checklists clicables), navegación por encabezados y exportación PDF con enlaces y marcadores.
+- **Móvil renovado:** navegación `Studio | Create | Library`, topbar flotante de 1 fila, `MobileBottomSheet` con arrastre libre, `Layers` en 2 columnas *frosted glass* y `Color Picker` sin oscurecer el lienzo.
+- **Designer más completo y rápido:** modos de viewport estilo Blender (`Wireframe`/`FX`/`Overlays`), `Elements` 2×2 con diagramas e importación SVG/JSON, `Frames & Layouts`, páginas infinitas, Papelera, PDF/X‑4 multipágina, caché vectorial y guardado en *Web Worker*.
+
+Consulta el detalle por entrega en el [**CHANGELOG**](CHANGELOG.md).
 
 ---
 

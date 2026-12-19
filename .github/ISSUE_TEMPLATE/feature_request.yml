@@ -1,0 +1,33 @@
+name: Proponer una mejora
+description: Sugiere una nueva función o mejora de flujo en Open Gen Studio
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: space
+    attributes:
+      label: Área principal
+      options:
+        - Designer
+        - Studio / Chat / Agente
+        - Create / Tools
+        - Node
+        - Library
+        - Experiencia móvil / tablet
+        - Rendimiento / Persistencia
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qué problema resuelve
+      placeholder: Describe qué intentas hacer hoy y qué te frena.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      placeholder: Cómo te gustaría que funcionara.
+    validations:
+      required: true

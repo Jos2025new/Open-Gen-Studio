@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Changelog público
+    url: https://github.com/Jos2025new/Open-Gen-Studio/blob/main/CHANGELOG.md
+    about: Revisa los cambios recientes antes de abrir un issue
