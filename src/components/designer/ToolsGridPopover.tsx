@@ -54,15 +54,20 @@ export type ToolsGridPopoverProps = {
   side?: 'left' | 'right';
   iconFor: (name: string) => LucideIcon;
   announce: () => void;
-  usePopupClose: (close: () => void) => void;
 };
 
 /** The Tools button (Designer): categorized compact grid popover (Draw, Vector, Select, Rulers, View) that opens on the active tool's category. */
 export function ToolsGridButton({
-  icon, label, active, families, isActive, blockedReason, onPick, vertical, side = 'left', iconFor, announce, usePopupClose,
+  icon, label, active, families, isActive, blockedReason, onPick, vertical, side = 'left', iconFor, announce,
 }: ToolsGridPopoverProps) {
   const pop = usePopover();
-  usePopupClose(pop.close);
+  const closeRef = useRef(pop.close);
+  closeRef.current = pop.close;
+  useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent<string>).detail !== 'tools') closeRef.current(); };
+    window.addEventListener('ogs:side-popup', on);
+    return () => window.removeEventListener('ogs:side-popup', on);
+  }, []);
   const groups = useMemo(() => groupFamilies(families), [families]);
   const activeCatId = useMemo<ToolsCategoryId>(() => {
     for (const g of groups) {

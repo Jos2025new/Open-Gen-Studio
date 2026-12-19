@@ -39,7 +39,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [pages.ts](../src/engine/design/pages.ts) | 45 | 17 |
 | [render.ts](../src/engine/design/render.ts) | 45 | 23 |
 | [actions.ts](../src/engine/actions.ts) | 44 | 44 |
-| [graph.ts](../src/engine/flow/graph.ts) | 40 | 35 |
+| [viewCoordinates.ts](../src/engine/design/viewCoordinates.ts) | 40 | 5 |
 
 ## Por área
 

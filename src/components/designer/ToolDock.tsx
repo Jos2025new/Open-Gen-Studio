@@ -278,7 +278,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
           const gridButtonActive = !settingsOpen && (selectedFamily
             ? gridFamilies.some((f) => f.id === selectedFamily.id)
             : gridFamilies.some((f) => f.variants.some((v) => gridActive(f, v))));
-          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} usePopupClose={(close) => useSidePopup('tools', close)} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} /></span> : null;
+          return family.id === gridAnchorId ? <span key="tools-grid"><ToolsGridButton icon={gridIcon.icon} label={gridIcon.label} active={gridButtonActive} families={gridFamilies} isActive={gridActive} blockedReason={disabledReason} vertical={vertical} side={side} iconFor={iconFor} announce={() => announceSidePopup('tools')} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} /></span> : null;
         }
         const activeVariant = toolFor(family, currentTool, currentShape, rulerKind, brushHardness);
         const active = !!activeVariant;

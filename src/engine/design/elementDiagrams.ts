@@ -31,7 +31,7 @@ const pathShape = (
   extra: Partial<Pick<ShapeSpec, 'fill' | 'stroke' | 'strokeWidth' | 'cap' | 'join'>> = {},
 ) => mk(id, { type: 'path', d, box0: box, ...box, ...extra });
 
-export const FLOWCHART_ELEMENTS: readonly ElementItem[] = [
+const FLOWCHART_ELEMENTS: readonly ElementItem[] = [
   item('fc-process', 'Process', [
     mk('s1', { type: 'rect', x: 8, y: 24, w: 84, h: 52, radius: 6, rx: 6, ry: 6, fill: null, stroke: STROKE, strokeWidth: 3.5 }),
   ]),
@@ -53,7 +53,7 @@ export const FLOWCHART_ELEMENTS: readonly ElementItem[] = [
   ]),
 ];
 
-export const BLOCK_DIAGRAM_ELEMENTS: readonly ElementItem[] = [
+const BLOCK_DIAGRAM_ELEMENTS: readonly ElementItem[] = [
   item('bd-block', 'Block', [
     mk('s1', { type: 'rect', x: 10, y: 20, w: 80, h: 60, radius: 8, rx: 8, ry: 8, fill: null, stroke: STROKE, strokeWidth: 3.5 }),
     mk('s2', { type: 'line', x: 10, y: 36, w: 80, h: 0, fill: null, stroke: STROKE, strokeWidth: 2.5 }),
@@ -80,7 +80,7 @@ export const BLOCK_DIAGRAM_ELEMENTS: readonly ElementItem[] = [
   ]),
 ];
 
-export const ARROW_ELEMENTS: readonly ElementItem[] = [
+const ARROW_ELEMENTS: readonly ElementItem[] = [
   item('arr-right', 'Right arrow', [
     pathShape('s1', 'M 10 38 L 58 38 L 58 20 L 90 50 L 58 80 L 58 62 L 10 62 Z', { x: 10, y: 20, w: 80, h: 60 }),
   ]),

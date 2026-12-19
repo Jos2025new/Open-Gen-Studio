@@ -56,7 +56,7 @@ afterEach(() => {
 describe('Blender viewport controls (Priorities 2, 3, 4)', () => {
   it('mobile ViewportDisplayMobileButton popover includes Snap toggle', () => {
     const el = mount(createElement(ViewportDisplayMobileButton));
-    const trigger = el.querySelector('button[aria-label="Viewport display"]') as HTMLButtonElement;
+    const trigger = el.querySelector('button[aria-label^="Viewport"]') as HTMLButtonElement;
     expect(trigger).toBeTruthy();
 
     act(() => {

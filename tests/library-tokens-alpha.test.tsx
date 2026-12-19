@@ -105,9 +105,15 @@ describe('color tokens with alpha across UI, sync, storage, exports and agent', 
     const kit = useStore.getState().library.find((s) => s.id === kitId)!;
     expect(kitColors(kit)).toContain('#0a4d6880');
 
+    const openPalettes = async () => {
+      const tab = [...document.body.querySelectorAll<HTMLElement>('button[role="tab"]')].find((b) => b.textContent?.trim() === 'Palettes');
+      if (tab) await act(async () => { tab.click(); });
+    };
+
     const tid = addTextLayer(sid, docId, 'Hola', { x: 10, y: 10, width: 120 }, {})!;
     await act(async () => root.render(createElement(TextLayerFields, { layer: layer<TextLayer>(0), onChange: (p) => patchLayer(sid, docId, tid, p) })));
     await act(async () => { host.querySelector<HTMLElement>('.opt-color')!.click(); });
+    await openPalettes();
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="glass"]')!.click(); });
     expect(layer<TextLayer>(0)).toMatchObject({ color: '#0a4d68', colorOpacity: 0.5, opacity: 1, colorToken: { kit: kitId, token: 'glass', value: '#0a4d6880' } });
 
@@ -121,12 +127,14 @@ describe('color tokens with alpha across UI, sync, storage, exports and agent', 
     const s0 = () => (doc().layers.find((l) => l.id === vid) as VectorLayer).shapes[0];
     await act(async () => root.render(createElement(PaintSwatch, { sessionId: sid, docId, layerId: vid, shape: s0(), side: 'fill' })));
     await act(async () => { host.querySelector<HTMLElement>('.opt-color')!.click(); });
+    await openPalettes();
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="glass"]')!.click(); });
     expect(s0()).toMatchObject({ fill: '#0a4d68', fillOpacity: 0.5, fillToken: { token: 'glass', value: '#0a4d6880' } });
 
     // Switch to Linear gradient inside the open PaintSwatch popover, then pick `glass` for the first stop.
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="Linear gradient"]')!.click(); });
     await act(async () => root.render(createElement(PaintSwatch, { sessionId: sid, docId, layerId: vid, shape: s0(), side: 'fill' })));
+    await openPalettes();
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="glass"]')!.click(); });
     expect(s0().fillGradient!.stops[0]).toMatchObject({ color: '#0a4d68', alpha: 0.5, colorToken: { token: 'glass', value: '#0a4d6880' } });
 
@@ -134,6 +142,7 @@ describe('color tokens with alpha across UI, sync, storage, exports and agent', 
     let strokeStyle = { ...DEFAULT_STROKE_STYLE };
     await act(async () => root.render(createElement(StrokeStyleFields, { value: strokeStyle, onChange: (p) => { strokeStyle = { ...strokeStyle, ...p }; } })));
     await act(async () => { host.querySelector<HTMLElement>('.opt-color')!.click(); });
+    await openPalettes();
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="glass"]')!.click(); });
     expect(strokeStyle).toMatchObject({ color: '#0a4d68', opacity: 0.5, colorToken: { token: 'glass', value: '#0a4d6880' } });
 
@@ -157,17 +166,20 @@ describe('color tokens with alpha across UI, sync, storage, exports and agent', 
     setUi({ brush: { ...useStore.getState().ui.brush, color: '#ffffff', opacity: 1 } });
     await act(async () => root.render(createElement(BrushSettings, { erase: false, compact: true })));
     await act(async () => { host.querySelector<HTMLElement>('.opt-color')!.click(); });
+    await openPalettes();
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="glass"]')!.click(); });
     expect(useStore.getState().ui.brush).toMatchObject({ color: '#0a4d68', opacity: 0.5 });
 
     let fxColor = '#ffffff';
     await act(async () => root.render(createElement(InlineColor, { label: 'Glow', value: fxColor, onChange: (v) => { fxColor = v; } })));
     await act(async () => { host.querySelector<HTMLElement>('.opt-color')!.click(); });
+    await openPalettes();
     await act(async () => { document.body.querySelector<HTMLElement>('button[aria-label="glass"]')!.click(); });
     expect(fxColor).toBe('#0a4d68');
 
     await act(async () => root.render(createElement(CanvasSize, { sessionId: sid, doc: doc(), inline: true })));
     await act(async () => { host.querySelector<HTMLElement>('.opt-color')!.click(); });
+    await openPalettes();
     expect(document.body.querySelector('button[aria-label="sea"]')).toBeTruthy();
     expect(document.body.querySelector('button[aria-label="glass"]')).toBeNull();
   });
