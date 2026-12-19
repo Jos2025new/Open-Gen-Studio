@@ -74,6 +74,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const sw = useStore((s) => s.ui.swatches) ?? { recent: [], saved: [] };
   const [hex, setHex] = useState(() => hexShown(value, alpha?.value));
   const [hue, setHue] = useState(() => colorHsl(value)[0]);
+  const [tab, setTab] = useState<'sliders' | 'picker' | 'palettes'>('sliders');
   useEffect(() => { const [h, s] = colorHsl(value); if (s > 0) setHue(h); }, [value]);
   const kit = useStore(activeKit), library = useStore((s) => s.library), kitColors = useStore(useShallow(activeKitColors)), [mode, own] = useTokenMode();
   const pickedStyle = useStore(activeStyle), styleSwatches = useStore(useShallow(activeStyleColors));
@@ -103,19 +104,30 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
     </button>
     <Popover open={pop.open} anchor={pop.ref} onClose={close} placement="bottom-start" width={260} label={label}>
       <div className="swatch-panel">
-        <button type="button" className="opt" onClick={close} aria-label={`Close ${label} color picker`}>Done</button>
-        <ColorPlane value={value} hue={hue} onChange={pick} />
-        <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />
+        <div className="swatch-head">
+          <div className="swatch-tabs" role="tablist" aria-label="Color view">
+            <button type="button" role="tab" aria-selected={tab === 'sliders'} className={`swatch-tab${tab === 'sliders' ? ' is-on' : ''}`} onClick={() => setTab('sliders')}>Sliders</button>
+            <button type="button" role="tab" aria-selected={tab === 'picker'} className={`swatch-tab${tab === 'picker' ? ' is-on' : ''}`} onClick={() => setTab('picker')}>Picker</button>
+            <button type="button" role="tab" aria-selected={tab === 'palettes'} className={`swatch-tab${tab === 'palettes' ? ' is-on' : ''}`} onClick={() => setTab('palettes')}>Palettes</button>
+          </div>
+          <button type="button" className="swatch-done" onClick={close} aria-label={`Close ${label} color picker`}>Done</button>
+        </div>
+        {tab === 'picker' && <ColorPlane value={value} hue={hue} onChange={pick} />}
+        {tab === 'sliders' && <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />}
+        {tab === 'palettes' && (
+          <div className="swatch-palettes-scroll">
+            <ColorSections onPick={(c) => choose(c)} brandName={kit?.name ?? tokens[0]?.kit} brand={tokens.length + plain.length > 0 ? <div className="swatch-grid">{tokens.map(tokenChip)}{plain.map((c) => chip(c, false))}</div> : undefined} />
+            {styleSwatches.length > 0 && <><span className="field-label">{`Style · ${pickedStyle?.name ?? 'Active'}`}</span><div className="swatch-grid">{styleSwatches.map((c) => chip(c, false))}</div></>}
+            {sw.saved.length > 0 && <><span className="field-label">Saved</span><div className="swatch-grid">{sw.saved.map((c) => chip(c, true))}</div></>}
+          </div>
+        )}
         {children}
         <div className="swatch-row">
           <span className="picker-preview" style={{ background: hexShown(value, alpha?.value) }} aria-hidden="true" />
           <input className="swatch-hex" value={hex} aria-label="Hex" spellCheck={false} onChange={(e) => { setHex(e.target.value); const raw = e.target.value.trim(), p = parseHexAlpha(raw); if (p) { if (binds && alpha && raw.replace(/^#/, '').length === 8) onChange(raw.startsWith('#') ? raw : `#${raw}`); else { onChange(p.color); if (alpha && raw.replace(/^#/, '').length === 8) alpha.onChange(opacityFromAlpha(p.alpha)); } } }} />
           <button type="button" className="sb-link" onClick={() => saveSwatch(value)} disabled={sw.saved.includes(value.toLowerCase())}>Save</button>
         </div>
-        <ColorSections onPick={(c) => choose(c)} brandName={kit?.name ?? tokens[0]?.kit} brand={tokens.length + plain.length > 0 ? <div className="swatch-grid">{tokens.map(tokenChip)}{plain.map((c) => chip(c, false))}</div> : undefined} />
-        {styleSwatches.length > 0 && <><span className="field-label">{`Style · ${pickedStyle?.name ?? 'Active'}`}</span><div className="swatch-grid">{styleSwatches.map((c) => chip(c, false))}</div></>}
         {sw.recent.length > 0 && <><span className="field-label">Recent</span><div className="swatch-grid">{sw.recent.map((c) => chip(c, false))}</div></>}
-        {sw.saved.length > 0 && <><span className="field-label">Saved</span><div className="swatch-grid">{sw.saved.map((c) => chip(c, true))}</div></>}
       </div>
     </Popover>
   </>;

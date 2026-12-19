@@ -152,7 +152,18 @@
 .document-picker-panel .document-choice { background: var(--surface); }
 .document-picker-panel .document-choice.is-active { background: var(--surface-2); }
 .opt-swatch { width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid var(--border-strong, #55555e); display: inline-block; }
-.swatch-panel { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem; }
+.swatch-panel { display: flex; flex-direction: column; gap: 0.4375rem; padding: 0.5rem; }
+.swatch-head { display: flex; align-items: center; gap: 0.375rem; }
+.swatch-tabs { display: flex; flex: 1 1 auto; gap: 0.125rem; padding: 0.125rem; border-radius: var(--radius-s); background: var(--surface-2); border: 1px solid var(--border); }
+.swatch-tab { flex: 1 1 0; height: 1.625rem; border-radius: calc(var(--radius-s) - 0.125rem); font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); cursor: pointer; }
+.swatch-tab:hover { color: var(--text); }
+.swatch-tab.is-on { background: var(--surface-3); color: var(--text); }
+.swatch-done { height: 1.875rem; padding: 0 0.5rem; border-radius: var(--radius-s); font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); cursor: pointer; flex-shrink: 0; }
+.swatch-done:hover { color: var(--text); background: var(--surface-3); }
+.swatch-palettes-scroll { display: flex; flex-direction: column; gap: 0.375rem; max-height: 13.5rem; overflow-y: auto; }
+.swatch-panel .color-plane { height: 8.5rem; }
+.swatch-panel .color-ch-fields input { height: 1.75rem; font-size: var(--fs-xs); }
+.swatch-panel .swatch-hex { height: 1.875rem; }
 .swatch-row { display: flex; align-items: center; gap: 0.375rem; }
 .swatch-row input[type='color'] { width: 2rem; height: 1.75rem; padding: 0; border: none; background: none; }
 .swatch-hex { flex: 1; min-width: 0; font-family: var(--font-mono, monospace); font-size: var(--fs-s); }
