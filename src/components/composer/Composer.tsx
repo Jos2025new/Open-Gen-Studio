@@ -3,20 +3,19 @@ import { useRecipientThread } from '../../engine/agent/useThread';
 import { referenceChoices, spaceImages, useReferenceMentions } from '../ui/ReferenceMentions';
 import { isSpaceSession } from '../../store/spaceSession';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Layers, Pencil, X } from '../ui/icons';
+import { Pencil, X } from '../ui/icons';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
 import { sendAgentMessage, stopAgent } from '../../engine/agent/runtime';
 import { recipientOf } from '../../engine/agent/recipient';
 import { attachFiles, checkDirect, generateDirect, addAsReference } from '../../engine/actions';
 import { lineRoutes, modelSummary, pickComposerModel, sentModelRef } from '../../engine/catalog';
-import { activeLayer } from '../../engine/design/doc';
 import { activeDoc } from '../../engine/design/actions';
+import { DesignerTargetChip } from './DesignerTargetChip';
 import { clipTrim, paramByRole, placeKeyframes, routeVideoInputs } from '../../engine/params';
 import { beginJourney, recordJourneyEvent } from '../../lib/journeyTrace';
 import { PICTURE_ACCEPT } from '../../lib/imports';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
-import { Chip } from '../ui/primitives';
 import { SendDirect } from './SendDirect';
 import { VideoDirectorBar } from './VideoDirectorBar';
 import { ThreadPeek } from './ThreadPeek';
@@ -136,57 +135,6 @@ const PLACEHOLDER = {
   audio: 'Describe the music: genre, mood, tempo, instruments, voice…',
   model3d: 'Describe the object, material and shape…',
 };
-
-export function DesignerTargetChip() {
-  const sessionId = useStore((s) => s.activeSessionId);
-  const target = useStore((s) => s.composer.designerTarget);
-  const doc = useStore(() => activeDoc(sessionId));
-  const layer = activeLayer(doc);
-  const pop = usePopover();
-  const canReplace = layer?.type === 'raster' && !layer.locked;
-  const effective = target === 'replace' && canReplace ? 'replace' : 'new';
-  return (
-    <>
-      <Chip ref={pop.ref} icon={Layers} active={pop.open} onClick={pop.toggle} data-tip="Where the generated image goes">
-        {!doc?.layers.length ? 'Layer 1' : effective === 'replace' ? `Replace “${layer?.name}”` : 'New layer'}
-      </Chip>
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={280} label="Target layer">
-        <PopoverHeader title="Target" sub="Generated images only go on raster layers." />
-        <div className="menu">
-          <button
-            type="button"
-            className={`menu-item ${effective === 'new' ? 'is-active' : ''}`}
-            onClick={() => {
-              setComposer({ designerTarget: 'new' });
-              pop.close();
-            }}
-          >
-            <span className="menu-text">
-              <span className="menu-label">New raster layer</span>
-              <span className="menu-detail">{doc?.layers.length ? 'Above the active layer' : 'Becomes layer 1'}</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`menu-item ${effective === 'replace' ? 'is-active' : ''}`}
-            disabled={!canReplace}
-            onClick={() => {
-              setComposer({ designerTarget: 'replace' });
-              pop.close();
-            }}
-          >
-            <span className="menu-text">
-              <span className="menu-label">Replace active layer</span>
-              <span className="menu-detail">
-                {canReplace ? `Pixels of “${layer!.name}”` : layer ? `“${layer.name}” is a ${layer.locked ? 'locked' : layer.type} layer` : 'No active layer'}
-              </span>
-            </span>
-          </button>
-        </div>
-      </Popover>
-    </>
-  );
-}
 
 export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
   const mode = useStore((s) => s.composer.mode);

@@ -7,7 +7,8 @@ import { createRoot } from 'react-dom/client';
 vi.mock('@xyflow/react', () => ({ Panel: ({ children, className }: { children: ReactNode; className?: string }) => createElement('div', { className }, children) }));
 vi.mock('../src/components/chat/FeedList', () => ({ FeedList: () => createElement('div', { className: 'feed-mock' }), NoticeView: () => createElement('button', null, 'Undo') }));
 vi.mock('../src/components/node/ResultSummary', () => ({ ResultSummary: () => createElement('div', { className: 'info-mock' }) }));
-vi.mock('../src/components/composer/Composer', () => ({ AttachStrip: () => null, DesignerTargetChip: () => createElement('span', { className: 'target-mock' }, 'New layer'), SendDirect: ({ kind }: { kind: string }) => createElement('button', { className: 'send-mock' }, `Generate ${kind}`) }));
+vi.mock('../src/components/composer/Composer', () => ({ AttachStrip: () => null, SendDirect: ({ kind }: { kind: string }) => createElement('button', { className: 'send-mock' }, `Generate ${kind}`) }));
+vi.mock('../src/components/composer/DesignerTargetChip', () => ({ DesignerTargetChip: () => createElement('span', { className: 'target-mock' }, 'New layer') }));
 vi.mock('../src/components/composer/MediaControls', () => ({ ModelChip: ({ kind }: { kind: string }) => createElement('span', { className: 'model-mock' }, kind), MediaControls: () => null }));
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined }, cacheDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined } }));
 import { CornerButtons, NodeSide, useCorner } from '../src/components/node/NodeSide';
@@ -16,15 +17,27 @@ import { setNodeSelection } from '../src/engine/flow/selection';
 import { useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
 const initial = useStore.getState();
 const id = initial.activeSessionId;
-afterEach(() => { useStore.setState(initial, true); useCorner.setState({ view: 'create', open: false }); });
+afterEach(() => {
+  document.body.innerHTML = '';
+  useStore.setState(initial, true);
+  useCorner.setState({ view: 'create', open: false });
+});
 
 const setSession = (patch: object) => useStore.setState({ sessions: { ...initial.sessions, [id]: { ...initial.sessions[id], ...patch } as never } });
 const user = { id: 'u', createdAt: 0, type: 'user', text: 'hello', attachments: [] };
 
 function mount() {
   const host = document.createElement('div');
+  document.body.appendChild(host);
   const root = createRoot(host);
   act(() => root.render(createElement('div', null, createElement('nav', { className: 'tools' }, createElement(CornerButtons, { sessionId: id })), createElement(NodeSide, { sessionId: id }))));
   return { host, root, click: (sel: string) => act(() => host.querySelector<HTMLElement>(sel)?.click()) };
@@ -52,8 +65,10 @@ it('Create uses the prompt box’s own state: kind, prompt and Generate are link
   useStore.setState({ composer: { ...initial.composer, mode: 'agent', text: '' } });
   const { host, root, click } = mount();
   click('.tools [aria-label="Create"]');
-  expect(host.querySelector('.side-kind.is-active')?.textContent).toContain('Image');
-  act(() => [...host.querySelectorAll<HTMLElement>('.side-kind')].find((b) => b.textContent?.includes('Video'))?.click());
+  expect(host.querySelector('.side-kind-pill')?.textContent).toContain('Image');
+  click('.side-kind-pill');
+  expect(document.body.querySelector('.side-kind.is-active')?.textContent).toContain('Image');
+  act(() => [...document.body.querySelectorAll<HTMLElement>('.side-kind')].find((b) => b.textContent?.includes('Video'))?.click());
   expect(useStore.getState().composer.mode).toBe('video');
   expect(host.querySelector('.model-mock')?.textContent).toBe('video');
   expect(host.querySelector('.send-mock')?.textContent).toBe('Generate video');
@@ -128,14 +143,18 @@ it('the Designer side toolbox opens the same panel: Create offers only Image (wi
   setSession({ feed: [{ ...user, workspace: 'designer' }] });
   useStore.setState({ composer: { ...initial.composer, mode: 'image', text: '' } });
   const host = document.createElement('div');
+  document.body.appendChild(host);
   const root = createRoot(host);
   act(() => root.render(createElement('div', null, createElement('nav', { className: 'tools' }, createElement(CornerButtons, { sessionId: id, space: 'designer' })), createElement(DesignerCorner, { sessionId: id }))));
   expect(host.querySelector('.designer-corner')).toBeNull();
   expect(host.querySelector('.tools .canvas-nav-badge')?.textContent).toBe('1');
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Create"]')?.click());
-  expect([...host.querySelectorAll<HTMLButtonElement>('.designer-corner .side-kind')].map((b) => `${b.textContent?.trim()}${b.disabled ? ' off' : ''}`)).toEqual(['Image', 'Video off', 'Audio off', '3D off']);
+  const kindPill = host.querySelector<HTMLButtonElement>('.designer-corner .side-kind-pill');
+  expect(kindPill).not.toBeNull();
+  act(() => kindPill?.click());
+  expect([...document.body.querySelectorAll<HTMLButtonElement>('.side-kind')].map((b) => `${b.textContent?.trim()}${b.disabled ? ' off' : ''}`)).toEqual(['Image', 'Video off', 'Audio off', '3D off']);
   expect(host.querySelector('.designer-corner .side-prompt')).not.toBeNull();
-  act(() => host.querySelector<HTMLElement>('.designer-corner .side-kind')?.click());
+  act(() => document.body.querySelector<HTMLElement>('.side-kind')?.click());
   expect(useStore.getState().ui.designerDock).not.toBe('prompt');
   expect(host.querySelector('.designer-corner')).not.toBeNull();
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Conversation"]')?.click());

@@ -2,15 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
-import { Info, LayoutGrid, MessageSquare, Plus, X } from '../ui/icons';
+import { ChevronDown, Info, LayoutGrid, MessageSquare, Plus, X } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
 import { setComposer, useStore } from '../../store/store';
 import { FeedList, NoticeView } from '../chat/FeedList';
+import { Popover, usePopover } from '../ui/Popover';
 import { IconButton } from '../ui/primitives';
 import { ResultSummary } from './ResultSummary';
-import { AttachStrip, DesignerTargetChip, SendDirect } from '../composer/Composer';
+import { AttachStrip, SendDirect } from '../composer/Composer';
+import { DesignerTargetChip } from '../composer/DesignerTargetChip';
 import { MediaControls, ModelChip } from '../composer/MediaControls';
 import { MODES } from '../composer/ModeMenu';
 
@@ -89,25 +91,73 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   const text = useStore((s) => s.composer.text);
   const attachments = useStore((s) => s.composer.attachments);
   const kind: MediaKind = mode === 'agent' ? lastKind : mode;
+  const kindPop = usePopover();
+  const taRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (mode !== 'agent') lastKind = mode;
   }, [mode]);
+  useEffect(() => {
+    const ta = taRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, 112)}px`;
+  }, [text]);
   const pickKind = (id: typeof mode) => {
     setComposer({ mode: id });
+    kindPop.close();
   };
+  const activeKind = MODES.find((m) => m.id === kind) ?? MODES[1];
+  const KindIcon = activeKind.icon;
   return (
     <div className="side-create">
-      <div className="side-kinds" role="radiogroup" aria-label="Kind">
-        {MODES.filter((m) => m.id !== 'agent').map((m) => {
-          // As in the prompt box: Designer layers hold images, text and shapes.
-          const off = designer && m.id !== 'image';
-          return <button key={m.id} type="button" role="radio" aria-checked={m.id === kind} disabled={off} className={`side-kind ${m.id === kind ? 'is-active' : ''}`} data-tip={off ? 'Designer layers hold images, text and shapes' : m.desc} onClick={() => pickKind(m.id)}>
-            <m.icon size={14} /> {m.label}
-          </button>;
-        })}
+      <div className="side-row side-controls-row">
+        <button
+          ref={kindPop.ref}
+          type="button"
+          className="side-kind-pill"
+          aria-haspopup="menu"
+          aria-expanded={kindPop.open}
+          aria-label={`Kind: ${activeKind.label}`}
+          onClick={kindPop.toggle}
+        >
+          <KindIcon size={13} aria-hidden="true" />
+          <span>{activeKind.label}</span>
+          <ChevronDown size={11} aria-hidden="true" />
+        </button>
+        <Popover open={kindPop.open} anchor={kindPop.ref} onClose={kindPop.close} placement="bottom-start" align="start" width={180} mobileSheet={false} label="Media kind">
+          <div className="menu" role="menu">
+            {MODES.filter((m) => m.id !== 'agent').map((m) => {
+              const off = designer && m.id !== 'image';
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={m.id === kind}
+                  disabled={off}
+                  className={`menu-item side-kind${m.id === kind ? ' is-active' : ''}`}
+                  data-tip={off ? 'Designer layers hold images, text and shapes' : m.desc}
+                  onClick={() => pickKind(m.id)}
+                >
+                  <m.icon size={14} aria-hidden="true" />
+                  <span className="menu-label">{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Popover>
+        <ModelChip kind={kind} />
+        {designer && kind === 'image' ? <DesignerTargetChip checkbox /> : null}
       </div>
-      <div className="side-row"><ModelChip kind={kind} />{designer && kind === 'image' ? <DesignerTargetChip /> : null}</div>
-      <textarea className="side-prompt" rows={5} value={text} placeholder="Describe what you want to create…" aria-label="Prompt" onChange={(e) => setComposer({ text: e.target.value })} />
+      <textarea
+        ref={taRef}
+        className="side-prompt is-compact"
+        rows={1}
+        value={text}
+        placeholder="Describe what you want to create…"
+        aria-label="Prompt"
+        onChange={(e) => setComposer({ text: e.target.value })}
+      />
       <AttachStrip ids={attachments} />
       <button type="button" className="side-add" onClick={() => window.dispatchEvent(new Event('ogs:attach'))}>
         <Plus size={14} /> Add references
