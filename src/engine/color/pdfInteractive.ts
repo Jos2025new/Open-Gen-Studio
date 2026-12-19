@@ -82,6 +82,17 @@ function collectLayerHrefs(layer: TextLayer): string[] {
   return [...seen];
 }
 
+/** Encode a PDF text string: ASCII literal `(...)` or UTF-16BE hex `<FEFF...>` for full Unicode (accents, ñ, emoji). */
+function pdfTextString(raw: string): string {
+  const clean = raw.replace(/[\r\n]+/g, ' ');
+  if (/^[\x20-\x7e]*$/.test(clean)) return `(${pdfEscape(clean)})`;
+  let hex = 'FEFF';
+  for (let i = 0; i < clean.length; i++) {
+    hex += clean.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0');
+  }
+  return `<${hex}>`;
+}
+
 /** Build a PDF /Outlines bookmark dictionary from semantic document headings (H1–H6) targeting exported pages. */
 export function buildPdfOutlines(
   writer: PdfWriter,
@@ -102,7 +113,7 @@ export function buildPdfOutlines(
     const xPt = meta.marginPt + (h.x - meta.page.x) * meta.scalePt;
     const yPt = meta.marginPt + (meta.page.height - (h.y - meta.page.y)) * meta.scalePt;
     const parts = [
-      `/Title (${pdfEscape(h.title)})`,
+      `/Title ${pdfTextString(h.title)}`,
       `/Parent ${rootId} 0 R`,
       `/Dest [${meta.pageObjId} 0 R /XYZ ${pdfNum(xPt)} ${pdfNum(yPt)} null]`,
     ];

@@ -57,6 +57,8 @@ export function MobileBottomSheet({
   const [draggingSheet, setDraggingSheet] = useState(false);
   const sheetRef = useRef<HTMLElement | null>(null);
   const suppressClickRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
   const [uncontrolledDetent, setUncontrolledDetent] = useState<SheetDetent>(initialDetent);
   const [uncontrolledModule, setUncontrolledModule] = useState<PanelModuleId>(initialModule);
   const morePop = usePopover();
@@ -139,14 +141,20 @@ export function MobileBottomSheet({
       latestH = Math.max(72, Math.min(maxH, startH + dy));
       setCustomHeight(latestH);
     };
-    const finish = () => {
+    let timerId: number | null = null;
+    const detach = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
+      if (timerId !== null) { window.clearTimeout(timerId); timerId = null; }
+      dragCleanupRef.current = null;
+    };
+    const finish = () => {
+      detach();
       setDraggingSheet(false);
       if (!moved) return;
       suppressClickRef.current = true;
-      setTimeout(() => { suppressClickRef.current = false; }, 50);
+      timerId = window.setTimeout(() => { suppressClickRef.current = false; timerId = null; }, 50);
       if (latestH < 105) {
         setCustomHeight(null);
         setFolded(true);
@@ -156,6 +164,8 @@ export function MobileBottomSheet({
         setDetent(ratio < 0.30 ? 'peek' : ratio < 0.58 ? 'half' : 'full');
       }
     };
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = detach;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', finish);
     window.addEventListener('pointercancel', finish);
@@ -170,7 +180,7 @@ export function MobileBottomSheet({
         <section
           ref={sheetRef}
           className={`mbs-sheet is-${detent}${draggingSheet ? ' is-dragging' : ''}`}
-          style={customHeight !== null ? { height: `${Math.round(customHeight)}px`, minHeight: 0, maxHeight: 'none', ...(draggingSheet ? { transition: 'none' } : {}) } : undefined}
+          style={customHeight !== null ? { height: `${Math.round(customHeight)}px`, minHeight: 0, maxHeight: 'calc(100dvh - 5rem)', ...(draggingSheet ? { transition: 'none' } : {}) } : undefined}
           role="dialog"
           aria-label={`${activeMeta.label} sheet`}
           data-detent={detent}

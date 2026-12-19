@@ -145,9 +145,18 @@ export function drawText(ctx: CanvasRenderingContext2D, l: TextLayer): void {
     let searchFrom = 0;
     ctx.textAlign = 'left';
     t.lines.forEach((line, i) => {
-      const idx = rawText.indexOf(line, searchFrom);
-      const lineOff = idx >= 0 ? idx : searchFrom;
-      if (idx >= 0) searchFrom = idx + line.length;
+      const stripped = line.replace(/^([\t \u2003]*)(?:• |\d+\. |☐ |☑ )/, '$1');
+      const prefixDelta = line.length - stripped.length;
+      let idx = rawText.indexOf(line, searchFrom);
+      let lineOff: number;
+      if (idx >= 0) {
+        lineOff = idx;
+        searchFrom = idx + line.length;
+      } else {
+        idx = rawText.indexOf(stripped, searchFrom);
+        lineOff = idx >= 0 ? idx - prefixDelta : searchFrom - prefixDelta;
+        if (idx >= 0) searchFrom = idx + stripped.length;
+      }
       const segs = splitLineRuns(line, lineOff, runs);
       const widths = segs.map((s) => {
         ctx.font = fontFor({

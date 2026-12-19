@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TextLayer } from '../../engine/types';
 import type { View } from '../../engine/design/viewCoordinates';
 import { layoutText } from '../../engine/design/render';
-import { fontFor } from '../../engine/design/textLayout';
+import { fontStack } from '../../engine/design/doc';
 import { applyAutoMarkdown, indentOffsetPx, indentSelectedLines } from '../../engine/design/richText';
 import { hexShown } from '../../lib/color';
 
@@ -11,10 +11,15 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
   const [text, setText] = useState(layer.text);
   const ref = useRef<HTMLTextAreaElement>(null);
   const prevListStyle = useRef(layer.listStyle);
+  const prevLayerText = useRef(layer.text);
   useEffect(() => {
-    if (layer.listStyle !== prevListStyle.current) {
-      prevListStyle.current = layer.listStyle;
+    const listChanged = layer.listStyle !== prevListStyle.current;
+    const textChangedExternally = layer.text !== prevLayerText.current && layer.text !== textRef.current;
+    prevListStyle.current = layer.listStyle;
+    prevLayerText.current = layer.text;
+    if (listChanged && textChangedExternally) {
       setText(layer.text);
+      textRef.current = layer.text;
     }
   }, [layer.listStyle, layer.text]);
   useEffect(() => {
@@ -63,12 +68,13 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
 
   useEffect(() => {
     const onIndent = (e: Event) => {
-      const delta = (e as CustomEvent<{ delta: 1 | -1 }>).detail?.delta;
-      if (delta === 1 || delta === -1) applyLineIndent(delta);
+      const detail = (e as CustomEvent<{ delta: 1 | -1; layerId?: string }>).detail;
+      if (detail?.layerId && detail.layerId !== layer.id) return;
+      if (detail?.delta === 1 || detail?.delta === -1) applyLineIndent(detail.delta);
     };
     window.addEventListener('ogs:text-editor-indent', onIndent);
     return () => window.removeEventListener('ogs:text-editor-indent', onIndent);
-  }, []);
+  }, [layer.id]);
 
   const handleTextChange = (next: string) => {
     if (onPatch) {
@@ -103,7 +109,11 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
         onDone(text);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
+        if (e.key === 'Escape') {
+          if (document.querySelector('.popover')) return;
+          e.preventDefault();
+          (e.target as HTMLTextAreaElement).blur();
+        } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
           (e.target as HTMLTextAreaElement).blur();
         } else if (onPatch && (e.metaKey || e.ctrlKey)) {
@@ -129,7 +139,10 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
         height: lay.height * z + 2,
         paddingLeft: indentPx || undefined,
         whiteSpace: layer.width > 0 ? 'pre-wrap' : 'pre',
-        font: fontFor({ ...layer, fontSize: layer.fontSize * z }),
+        fontFamily: fontStack(layer.fontFamily),
+        fontSize: layer.fontSize * z,
+        fontWeight: layer.fontWeight,
+        fontStyle: layer.italic ? 'italic' : 'normal',
         lineHeight: `${layer.lineHeight}`,
         letterSpacing: `${layer.letterSpacing * z}px`,
         textTransform: layer.textCase === 'upper' ? 'uppercase' : layer.textCase === 'lower' ? 'lowercase' : layer.textCase === 'title' ? 'capitalize' : undefined,

@@ -25,7 +25,7 @@
 .settings-text .tool-settings > :nth-child(7) { grid-column: span 5; }
 .dock-designer { left: 50%; }
 .layer-appearance { border: 0; margin: 0; padding: 0.625rem 0.5rem; min-width: 0; }
-.layer-appearance .prop-row { grid-template-columns: minmax(6.25rem,1fr) minmax(0,1fr); gap: 0.5rem; align-items: center; }
+.layer-appearance .prop-row { grid-template-columns: minmax(7.25rem, 1.25fr) minmax(4.75rem, 0.85fr); gap: 0.5rem; align-items: center; }
 .layer-appearance .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .layer-appearance .opacity-field { gap: 0.25rem; }
 .layer-appearance .opacity-field input[type=range] { flex: 1; min-width: 1.25rem; width: 2.25rem; }

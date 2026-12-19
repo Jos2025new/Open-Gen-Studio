@@ -182,7 +182,8 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     }
   }
 
-  // Per-line checklist trigger: matches `- [ ] `, `- [x] `, `[ ] `, `[x] ` on ANY line (preserving leading indent)
+  // Per-line checklist trigger: matches `- [ ] `, `- [x] `, `[ ] `, `[x] ` on ANY line (preserving leading indent).
+  // Only set layer-wide listStyle='check' if every non-empty line is a checklist item so headings/body lines stay clean.
   const lines = text.split('\n');
   let checkChanged = false;
   const nextLines = lines.map((line) => {
@@ -194,7 +195,9 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   });
   if (checkChanged) {
     text = nextLines.join('\n');
-    patch.listStyle = 'check';
+    const nonEmpty = nextLines.filter((l) => l.trim().length > 0);
+    const allCheck = nonEmpty.length > 0 && nonEmpty.every((l) => /^[\t \u2003]*(?:☐|☑)\s/.test(l));
+    if (allCheck) patch.listStyle = 'check';
     changed = true;
   }
 
@@ -212,9 +215,11 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
       const start = out.length;
       if (m[1] !== undefined && m[2] !== undefined) {
         const href = normalizeHref(m[2]);
-        out += m[1];
         if (href) {
+          out += m[1];
           runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, underline: true, href });
+        } else {
+          out += m[0];
         }
       } else if (m[3] !== undefined) {
         out += m[3];
@@ -302,7 +307,8 @@ export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
   const entries: OutlineEntry[] = [];
   for (const layer of doc.layers) {
     if (layer.type !== 'text' || !layer.visible || !layer.headingLevel) continue;
-    const title = layer.text.replace(/\s+/g, ' ').trim() || layer.name || `Heading ${layer.headingLevel}`;
+    const firstLine = (layer.text.split('\n')[0] ?? '').replace(/^[\t \u2003]*(?:☐|☑)\s*/, '');
+    const title = firstLine.replace(/\s+/g, ' ').trim() || layer.name || `Heading ${layer.headingLevel}`;
     let pageIndex = 0;
     for (let i = 0; i < pages.length; i++) {
       const pg = pages[i];

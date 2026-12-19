@@ -13,7 +13,7 @@ import {
   normalizeHref,
 } from '../../engine/design/richText';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
-import { setUi, useStore } from '../../store/store';
+import { setUi, toast, useStore } from '../../store/store';
 import { CheckSquare, Eraser, Link2, Link2Off } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
 import { InlineColor, InlineSelect } from './InlineControls';
@@ -83,8 +83,13 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
     if (selectedText && (style === 'check' || cur.listStyle === 'check')) {
       const lines = selectedText.text.split('\n');
       const nextText = nextStyle === 'check'
-        ? lines.map((l) => (l.startsWith('☐ ') || l.startsWith('☑ ') || !l.trim() ? l : `☐ ${l}`)).join('\n')
-        : lines.map((l) => (l.startsWith('☐ ') || l.startsWith('☑ ') ? l.slice(2) : l)).join('\n');
+        ? lines.map((l) => {
+          const m = /^([\t \u2003]*)(.*)$/.exec(l);
+          const lead = m ? m[1] : '';
+          const body = m ? m[2] : l;
+          return !body.trim() || body.startsWith('☐ ') || body.startsWith('☑ ') ? l : `${lead}☐ ${body}`;
+        }).join('\n')
+        : lines.map((l) => l.replace(/^([\t \u2003]*)(?:☐|☑)\s/, '$1')).join('\n');
       patchLayer(sessionId, doc.id, selectedText.id, { listStyle: nextStyle, text: nextText } as Partial<Layer>);
       return;
     }
@@ -92,7 +97,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
   };
   const stepIndent = (delta: 1 | -1) => {
     if (typeof document !== 'undefined' && document.querySelector('textarea.text-editor')) {
-      window.dispatchEvent(new CustomEvent('ogs:text-editor-indent', { detail: { delta } }));
+      window.dispatchEvent(new CustomEvent('ogs:text-editor-indent', { detail: { delta, layerId: selectedText?.id } }));
       return;
     }
     apply({ indent: clampIndent(indent + delta) });
@@ -101,9 +106,41 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
   const pages = pagesOf(doc);
 
   const commitHref = () => {
-    const normalized = normalizeHref(hrefDraft);
-    apply({ href: normalized, ...(normalized ? { underline: true } : {}) });
+    const raw = hrefDraft.trim();
+    if (!raw) {
+      apply({ href: undefined });
+      linkPop.close();
+      return;
+    }
+    const normalized = normalizeHref(raw);
+    if (!normalized) {
+      toast('Enter a valid URL (https://...) or #page:id', 'error');
+      return;
+    }
+    apply({ href: normalized, underline: true });
     linkPop.close();
+  };
+
+  const toggleRunProp = (prop: 'bold' | 'italic' | 'underline' | 'strike', patch: Partial<TextStyle>) => {
+    if (selectedText?.runs?.length) {
+      const runs = selectedText.runs.map((r) => ({ ...r, [prop]: undefined }));
+      apply({ ...patch, runs });
+      return;
+    }
+    apply(patch);
+  };
+
+  const clearFormatting = () => {
+    const base = clearTextFormattingPatch();
+    if (selectedText) {
+      const cleanedText = selectedText.text
+        .split('\n')
+        .map((l) => l.replace(/^([\t \u2003]*)(?:☐|☑)\s/, '$1'))
+        .join('\n');
+      patchLayer(sessionId, doc.id, selectedText.id, { ...base, text: cleanedText, runs: undefined } as Partial<Layer>);
+      return;
+    }
+    apply(base);
   };
 
   const typographyControls = (
@@ -157,7 +194,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
       >
         {cur.headingLevel ? <span className="trb-badge">H{cur.headingLevel}</span> : <HeadingGlyph />}
       </button>
-      <Popover open={headingPop.open} anchor={headingPop.ref} onClose={headingPop.close} width={170} placement="top-start" label="Heading level">
+      <Popover open={headingPop.open} anchor={headingPop.ref} onClose={headingPop.close} width={170} align="start" placement="top-start" label="Heading level">
         <div className="trb-heading-menu" role="menu">
           {HEADING_PRESETS.map((p) => {
             const on = (cur.headingLevel ?? null) === p.level;
@@ -180,10 +217,10 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
         </div>
       </Popover>
 
-      <button type="button" className={`trb-btn${isBold ? ' is-on' : ''}`} aria-label="Bold" aria-pressed={isBold} data-tip="Bold (Ctrl+B)" onMouseDown={keepFocus} onClick={() => apply({ fontWeight: isBold ? 400 : 700 })}><BoldGlyph /></button>
-      <button type="button" className={`trb-btn${cur.italic ? ' is-on' : ''}`} aria-label="Italic" aria-pressed={!!cur.italic} data-tip="Italic (Ctrl+I)" onMouseDown={keepFocus} onClick={() => apply({ italic: !cur.italic })}><ItalicGlyph /></button>
-      <button type="button" className={`trb-btn${cur.underline ? ' is-on' : ''}`} aria-label="Underline" aria-pressed={!!cur.underline} data-tip="Underline (Ctrl+U)" onMouseDown={keepFocus} onClick={() => apply({ underline: !cur.underline })}><UnderlineGlyph /></button>
-      <button type="button" className={`trb-btn${cur.strike ? ' is-on' : ''}`} aria-label="Strikethrough" aria-pressed={!!cur.strike} data-tip="Strikethrough" onMouseDown={keepFocus} onClick={() => apply({ strike: !cur.strike })}><StrikeGlyph /></button>
+      <button type="button" className={`trb-btn${isBold ? ' is-on' : ''}`} aria-label="Bold" aria-pressed={isBold} data-tip="Bold (Ctrl+B)" onMouseDown={keepFocus} onClick={() => toggleRunProp('bold', { fontWeight: isBold ? 400 : 700 })}><BoldGlyph /></button>
+      <button type="button" className={`trb-btn${cur.italic ? ' is-on' : ''}`} aria-label="Italic" aria-pressed={!!cur.italic} data-tip="Italic (Ctrl+I)" onMouseDown={keepFocus} onClick={() => toggleRunProp('italic', { italic: !cur.italic })}><ItalicGlyph /></button>
+      <button type="button" className={`trb-btn${cur.underline ? ' is-on' : ''}`} aria-label="Underline" aria-pressed={!!cur.underline} data-tip="Underline (Ctrl+U)" onMouseDown={keepFocus} onClick={() => toggleRunProp('underline', { underline: !cur.underline })}><UnderlineGlyph /></button>
+      <button type="button" className={`trb-btn${cur.strike ? ' is-on' : ''}`} aria-label="Strikethrough" aria-pressed={!!cur.strike} data-tip="Strikethrough" onMouseDown={keepFocus} onClick={() => toggleRunProp('strike', { strike: !cur.strike })}><StrikeGlyph /></button>
 
       <span className="trb-sep" aria-hidden="true" />
 
@@ -200,7 +237,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
       >
         <AlignGlyph align={cur.align} />
       </button>
-      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={144} placement="top-start" label="Text alignment">
+      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={144} align="start" placement="top-start" label="Text alignment">
         <div className="trb-heading-menu" role="menu">
           {([
             ['left', 'Align left'],
@@ -300,7 +337,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
         </>
       )}
 
-      <button type="button" className="trb-btn" aria-label="Clear formatting" data-tip="Clear formatting" onMouseDown={keepFocus} onClick={() => apply(clearTextFormattingPatch())}><Eraser size={15} /></button>
+      <button type="button" className="trb-btn" aria-label="Clear formatting" data-tip="Clear formatting" onMouseDown={keepFocus} onClick={clearFormatting}><Eraser size={15} /></button>
     </div>
   );
 }

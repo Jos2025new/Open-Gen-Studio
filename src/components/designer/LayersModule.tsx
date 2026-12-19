@@ -268,7 +268,7 @@ export function LayersModule({
                   {layer?.id !== l.id && (
                     <span className="layer-info">
                       <LayerName name={l.name} onRename={(name) => { if (!l.locked) patchLayer(sessionId, doc.id, l.id, { name }); }} />
-                      <span className="layer-meta num">{Math.round(l.opacity * 100)}% · {l.blend.replace('-', ' ')}</span>
+                      <span className="layer-meta num">{Math.round((l.opacity ?? 1) * 100)}% · {(l.blend ?? 'normal').replace('-', ' ')}</span>
                     </span>
                   )}
                 </button>
@@ -287,7 +287,7 @@ export function LayersModule({
                         e.stopPropagation();
                       }}
                     />
-                    <span className="layer-meta num">{Math.round(l.opacity * 100)}% · {l.blend.replace('-', ' ')}</span>
+                    <span className="layer-meta num">{Math.round((l.opacity ?? 1) * 100)}% · {(l.blend ?? 'normal').replace('-', ' ')}</span>
                   </span>
                 )}
                 <span className="layer-kind" data-tip={l.type === 'fx' ? `${l.group} layer` : `${l.type} layer`} aria-label={l.type === 'fx' ? `${l.group} layer` : `${l.type} layer`}><Icon size={13} /></span>

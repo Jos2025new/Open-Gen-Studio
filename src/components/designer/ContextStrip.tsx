@@ -68,7 +68,8 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   const strokePick = usePickedStrokes(doc);
   if (descriptor.hideContext) return null;
   const target = editTarget(doc, tool);
-  const selectedText = (TextContext || (descriptor.selectionContext && variant === 'strip')) && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
+  const multiLayerPick = (layerPicks?.filter((id) => doc.layers.some((l) => l.id === id)).length ?? 0) > 1;
+  const selectedText = (TextContext || (descriptor.selectionContext && variant === 'strip')) && !multiLayerPick && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
   const selectedShape = descriptor.selectionContext && mode === 'objects' && !selectedText ? picked : null;
   const editing = !!selectedShape && edit?.shapeId === selectedShape.shape.id;
   const strokes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape && strokePick && (variant === 'strip' || edit?.strokes) ? strokePick : null, strokeEditing = !!strokes && !!edit?.strokes;
@@ -76,7 +77,7 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   // Several picked shapes, in one layer or many: their look is edited together (MultiShapeLook).
   const pickedShapes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape ? summaryShapes : [];
   const multiShapes = pickedShapes.length > 1 ? pickedShapes : null;
-  const selectedRaster = descriptor.selectionContext && variant === 'strip' && !selectedText && !selectedShape && !multiShapes && !strokes && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;
+  const selectedRaster = descriptor.selectionContext && variant === 'strip' && !multiLayerPick && !selectedText && !selectedShape && !multiShapes && !strokes && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;
   const openPanel = (mod: 'ai' | 'props', aiOp?: OpId) => requestInspectorFocus(mod, { mode: 'panel', ...(aiOp ? { aiOp } : {}) });
   const editShapeButton = selectedShape && (selectedShape.shape.type === 'rect' || selectedShape.shape.type === 'ellipse' || isPath) ? <button type="button" className="opt" data-tip={isPath ? 'Its nodes and curve handles (or double-click the path)' : 'Corner radius and blur handles (or double-click the shape)'} onClick={() => editShape(doc.id, selectedShape.layerId, selectedShape.shape.id)}>{isPath ? 'Edit nodes' : 'Edit shape'}</button> : null;
   const row = variant === 'strip' || strokeEditing || (editing && !multiNodeEdit);

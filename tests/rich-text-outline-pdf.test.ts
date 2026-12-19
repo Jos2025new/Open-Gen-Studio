@@ -50,7 +50,7 @@ describe('Rich Text: Auto-Markdown, Headings, Lists, Indent & Links', () => {
     const multiCheck = applyAutoMarkdown('Text\n[x] ');
     expect(multiCheck.changed).toBe(true);
     expect(multiCheck.text).toBe('Text\n☑ ');
-    expect(multiCheck.patch.listStyle).toBe('check');
+    expect(multiCheck.patch.listStyle).toBeUndefined();
 
     const multiUncheck = applyAutoMarkdown('☐ First\n[ ] Second');
     expect(multiUncheck.changed).toBe(true);
@@ -189,5 +189,33 @@ describe('Outline extraction & Interactive PDF (/Subtype /Link and /Outlines)', 
     expect(text).toContain('/Type /Outlines');
     expect(text).toContain('/Title (Welcome)');
     expect(text).toContain('/Title (Appendix)');
+  });
+
+  it('keeps mixed multiline headings/checklists clean, preserves invalid links, uses first line in outline, and UTF-16BE encodes Unicode PDF titles', () => {
+    const mixed = applyAutoMarkdown('## Titulo\n- [ ] Tarea uno\nSubitem');
+    expect(mixed.changed).toBe(true);
+    expect(mixed.text).toBe('Titulo\n☐ Tarea uno\nSubitem');
+    expect(mixed.patch.listStyle).toBeUndefined();
+
+    const invalidLink = applyAutoMarkdown('Ver [enlace](javascript:alert(1)) aqui');
+    expect(invalidLink.text).toBe('Ver [enlace](javascript:alert(1)) aqui');
+
+    const doc = createDoc('Unicode PDF', 800, 600);
+    doc.pages = [{ id: 'page-1', name: 'P1', x: 0, y: 0, width: 800, height: 600, background: '#ffffff' }];
+    const heading = newTextLayer('H1', 'Diseño Español\nCuerpo debajo', { x: 40, y: 40, width: 300 }, { headingLevel: 1 });
+    doc.layers = [heading];
+
+    const outline = extractDocumentOutline(doc);
+    expect(outline[0].title).toBe('Diseño Español');
+
+    const writer = new PdfWriter();
+    const p1Obj = writer.alloc();
+    const m1 = { page: doc.pages[0], pageObjId: p1Obj, marginPt: 0, scalePt: 0.75 };
+    const outlinesId = buildPdfOutlines(writer, doc, [m1]);
+    writer.setObj(p1Obj, '<< /Type /Page >>');
+    const catalogId = writer.addObj(`<< /Type /Catalog /Outlines ${outlinesId} 0 R >>`);
+    const infoId = writer.addObj('<< /Title (Unicode) >>');
+    const text = new TextDecoder('latin1').decode(writer.finish(catalogId, infoId, '0'.repeat(64)));
+    expect(text).toContain('/Title <FEFF');
   });
 });

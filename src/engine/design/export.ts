@@ -12,6 +12,7 @@ import { shapeMatrix } from './shapeTransform';
 import { multiply } from './matrix';
 import { inkscapePrimAttrs } from './inkscapeShape';
 import { decorationRects } from './textLayout';
+import { indentOffsetPx } from './richText';
 import { base64, canOutline, textPathData, type FontLoader } from './exportText';
 import { blurFilterSvg, blurRegion, cornerRadii, roundRectPath, strokeAlignOf, strokeLookSvg } from './shapeLook';
 import { linkedBrandHref } from '../brandExportFolder';
@@ -152,8 +153,9 @@ function shapeBody(s: VectorShape): string {
 }
 
 export function textSvg(l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number }, ascent: number, paths?: string[]): string {
+  const indentPx = indentOffsetPx(l);
   const anchor = l.align === 'center' ? 'middle' : l.align === 'right' ? 'end' : 'start';
-  const ax = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width : l.x;
+  const ax = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width - indentPx : l.x + indentPx;
   // Same vertical placement as the canvas renderer: glyphs centered in each line box.
   const pad = (t.lineHeightPx - l.fontSize) / 2;
   const spans = t.lines.map((line, i) => `<tspan x="${n(ax)}" y="${n(l.y + i * t.lineHeightPx + pad + ascent)}">${xmlEscape(line)}</tspan>`).join('');

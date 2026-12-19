@@ -591,6 +591,12 @@
   text-align: left;
 }
 
+.layers-module-wrap .layer-info .layer-name-inline {
+  width: 100%;
+  flex: 0 0 auto;
+  text-align: left;
+}
+
 .layers-module-wrap .layer-info .layer-meta {
   display: none;
 }
