@@ -378,6 +378,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
             e.target.value = '';
           }}
         />
+        {designDoc ? <DockSlot at="options" /> : null}
         {designDoc ? <MobilePanelsButton /> : null}
       </div>
     );

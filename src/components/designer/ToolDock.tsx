@@ -245,7 +245,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
       {/* Designer: the advanced settings show alone while open, never stacked over the variants and quick rows. */}
       {!(designer && cardOpen) && variantsRow}
       {!(designer && cardOpen) && quickRow}
-      {!bottom && depth !== 'closed' && selectedFamily && !stripShown && !(designer && (selectedFamily.id === 'layout' || selectedFamily.id === 'elements')) && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
+      {!bottom && !inGrid && depth !== 'closed' && selectedFamily && !stripShown && !(designer && (selectedFamily.id === 'layout' || selectedFamily.id === 'elements')) && <div className={`tool-dock-variants${bottom ? ' is-fixed' : ''}`} role="toolbar" aria-label={`${selectedFamily.label} variants`} aria-orientation={vertical ? 'vertical' : undefined} onKeyDown={moveToolbarFocus}>
         {selectedFamily.variants.map((variant) => {
           const active = !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && selectedVariant?.id === variant.id;
           return <span key={variant.id}>{iconButton(variant.icon, `${variant.label}${variant.soon ? ` · Soon: ${variant.soon}` : ''}`, active, () => active ? dispatch({ type: 'settings', familyId: selectedFamily.id }) : chooseVariant(variant), !variant.soon && !!disabledReason(variant), undefined, variantKey(variant))}</span>;
