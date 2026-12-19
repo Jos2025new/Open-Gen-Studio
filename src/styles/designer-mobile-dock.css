@@ -498,8 +498,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--surface, var(--bg)) 62%, transparent);
-    backdrop-filter: blur(1.25rem) saturate(140%);
+    background: transparent;
     border: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
     box-shadow: none;
     color: var(--text-2);
