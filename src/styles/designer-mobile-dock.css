@@ -62,13 +62,20 @@
     margin-left: 0;
     margin-right: 0.125rem;
   }
-  .designer-mobile-history-pill .viewport-snap-btn,
-  .designer-mobile-history-pill .viewport-stabilizer-btn {
+  .designer-mobile-history-pill .viewport-snap-btn {
     width: 2.25rem;
     height: 2.25rem;
     border: 0;
     border-radius: var(--r-s);
     background: transparent;
+    color: color-mix(in srgb, var(--text) 78%, transparent);
+  }
+  .designer-mobile-history-pill .designer-mobile-history-right .viewport-stabilizer-btn {
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--surface, var(--bg)) 76%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
     color: color-mix(in srgb, var(--text) 78%, transparent);
   }
   .designer-mobile-history-pill .viewport-snap-btn.is-snap-on,

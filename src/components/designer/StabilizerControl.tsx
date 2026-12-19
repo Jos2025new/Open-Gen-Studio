@@ -28,9 +28,8 @@ export function StabilizerControl() {
         title={`Stabilizer · ${stabilization}`}
         onClick={pop.toggle}
       >
-        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.25" />
-          <path d="M6.5 12 C8.4 7.8, 10.4 7.8, 12 12 C13.6 16.2, 15.6 16.2, 17.5 12" />
+        <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden="true">
+          <path d="M2.5 12 C5.5 5, 9 5, 12 12 C15 19, 18.5 19, 21.5 12" />
         </svg>
       </button>
       <Popover
