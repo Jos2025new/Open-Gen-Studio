@@ -53,6 +53,9 @@ export function MobileBottomSheet({
 }: MobileBottomSheetProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(initialOpen);
   const [folded, setFolded] = useState(false);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const suppressClickRef = useRef(false);
   const [uncontrolledDetent, setUncontrolledDetent] = useState<SheetDetent>(initialDetent);
   const [uncontrolledModule, setUncontrolledModule] = useState<PanelModuleId>(initialModule);
   const morePop = usePopover();
@@ -110,7 +113,45 @@ export function MobileBottomSheet({
   };
 
   const cycleDetent = () => {
+    if (suppressClickRef.current) { suppressClickRef.current = false; return; }
     setDetent(nextSheetDetent(detent));
+  };
+
+  const startHandleDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    const sheetEl = sheetRef.current;
+    if (!sheetEl) return;
+    const startY = e.clientY;
+    const startH = sheetEl.getBoundingClientRect().height;
+    const vh = window.innerHeight || 800;
+    const maxH = Math.max(200, vh - 96);
+    let moved = false;
+    let latestH = startH;
+
+    const onMove = (ev: PointerEvent) => {
+      const dy = startY - ev.clientY;
+      if (!moved && Math.abs(dy) < 6) return;
+      moved = true;
+      latestH = Math.max(80, Math.min(maxH, startH + dy));
+      setDragHeight(latestH);
+    };
+    const finish = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      setDragHeight(null);
+      if (!moved) return;
+      suppressClickRef.current = true;
+      setTimeout(() => { suppressClickRef.current = false; }, 0);
+      const ratio = latestH / vh;
+      if (ratio < 0.14) setFolded(true);
+      else if (ratio < 0.30) setDetent('peek');
+      else if (ratio < 0.58) setDetent('half');
+      else setDetent('full');
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
   };
 
   const activeMeta = MODULE_BY_ID[activeModule];
@@ -120,7 +161,9 @@ export function MobileBottomSheet({
     <div className="mbs-root" data-open={isOpen ? 'true' : 'false'} data-card-open={cardOpen ? 'true' : 'false'} data-detent={cardOpen ? detent : 'closed'}>
       {cardOpen && (
         <section
-          className={`mbs-sheet is-${detent}`}
+          ref={sheetRef}
+          className={`mbs-sheet is-${detent}${dragHeight !== null ? ' is-dragging' : ''}`}
+          style={dragHeight !== null ? { height: `${Math.round(dragHeight)}px`, maxHeight: 'none', transition: 'none' } : undefined}
           role="dialog"
           aria-label={`${activeMeta.label} sheet`}
           data-detent={detent}
@@ -130,8 +173,9 @@ export function MobileBottomSheet({
             <button
               type="button"
               className="mbs-handle"
-              aria-label={`Cycle sheet height (${detent} to ${nextStop})`}
+              aria-label={`Drag or tap to resize sheet (${detent} to ${nextStop})`}
               data-detent-next={nextStop}
+              onPointerDown={startHandleDrag}
               onClick={cycleDetent}
             >
               <span className="mbs-handle-pill" aria-hidden="true" />

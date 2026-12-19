@@ -47,19 +47,19 @@
 }
 
 .mbs-sheet.is-peek {
-  height: 22vh;
-  min-height: 7.5rem;
-  max-height: 25vh;
+  height: 19vh;
+  min-height: 6.5rem;
+  max-height: 22vh;
 }
 
 .mbs-sheet.is-half {
-  height: 48vh;
-  min-height: 14rem;
+  height: 41vh;
+  min-height: 12rem;
 }
 
 .mbs-sheet.is-full {
-  height: 82vh;
-  max-height: calc(100dvh - 6.5rem);
+  height: 74vh;
+  max-height: calc(100dvh - 6rem);
 }
 
 .mbs-header {
