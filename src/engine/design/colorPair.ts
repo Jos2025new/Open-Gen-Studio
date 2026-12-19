@@ -24,10 +24,10 @@ export function resetColors(): void {
   setUi({ brush: { ...brush, color: DEFAULT_COLORS.primary, secondary: DEFAULT_COLORS.secondary } });
 }
 
-/** A secondary color the user chose; it joins the recent colors like any other. */
-export function setSecondary(color: string): void {
+/** A secondary color the user chose; it joins the recent colors unless `remember` is false (live drag in a picker). */
+export function setSecondary(color: string, remember = true): void {
   if (!HEX.test(color)) return;
   const { brush } = useStore.getState().ui;
   setUi({ brush: { ...brush, secondary: color.toLowerCase() } });
-  rememberColor(color);
+  if (remember) rememberColor(color);
 }

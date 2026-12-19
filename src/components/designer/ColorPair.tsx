@@ -22,7 +22,7 @@ export function ColorPair({ compact = false, dual = false, dimSecondary = false 
         preview={brush.color}
         iconOnly
         alpha={editingSecondary ? undefined : { value: brush.opacity, onChange: (o) => setUi({ brush: { ...useStore.getState().ui.brush, opacity: Math.max(0.01, o) } }) }}
-        onChange={(v) => (editingSecondary ? setSecondary(v) : setUi({ brush: { ...useStore.getState().ui.brush, color: v } }))}
+        onChange={(v) => (editingSecondary ? setSecondary(v, false) : setUi({ brush: { ...useStore.getState().ui.brush, color: v } }))}
       >
         <div className="color-pair-pop" role="group" aria-label="Primary and secondary color">
           <button type="button" className={`color-pair-slot${!editingSecondary ? ' is-on' : ''}`} aria-pressed={!editingSecondary} onClick={() => setSlot('primary')}>
@@ -44,7 +44,7 @@ export function ColorPair({ compact = false, dual = false, dimSecondary = false 
     <InlineColor label="Color" value={brush.color} iconOnly={compact} alpha={{ value: brush.opacity, onChange: (o) => setUi({ brush: { ...useStore.getState().ui.brush, opacity: Math.max(0.01, o) } }) }} onChange={(v) => setUi({ brush: { ...useStore.getState().ui.brush, color: v } })} />
     <button type="button" className="opt" aria-label="Swap colors" data-tip="Swap the two colors (X)" onClick={swapColors}><ArrowLeftRight size={13} /></button>
     <span style={dimSecondary ? { opacity: 0.45 } : undefined} data-tip={dimSecondary ? 'Not used while the gradient fades to transparent' : undefined}>
-      <InlineColor label="Second color" value={secondary} iconOnly={compact} onChange={setSecondary} />
+      <InlineColor label="Second color" value={secondary} iconOnly={compact} onChange={(v) => setSecondary(v, false)} />
     </span>
   </>;
   return compact ? <span className="quick-color-pair">{parts}</span> : parts;
