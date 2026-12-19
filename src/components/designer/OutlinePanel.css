@@ -32,6 +32,38 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+.layer-add-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.125rem 0.25rem 0.375rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.layer-add-label {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-3);
+  padding-left: 0.25rem;
+}
+.layer-add-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.layers-module-wrap .layer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.layer-actions-group,
+.layer-actions-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
 .outline-list {
   display: flex;
   flex-direction: column;
