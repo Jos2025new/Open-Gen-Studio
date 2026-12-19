@@ -99,6 +99,8 @@
     border-radius: var(--r-full);
     background: transparent;
     box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .designer-mobile-history-pill .zoom-pill-wrap.is-topbar .zoom-pill-btn {
     padding: 0 0.25rem;
