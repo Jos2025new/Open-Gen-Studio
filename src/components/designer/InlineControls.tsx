@@ -137,10 +137,10 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
         <div className="swatch-row">
           <span className="picker-preview" style={{ background: hexShown(value, alpha?.value) }} aria-hidden="true" />
           <input className="swatch-hex" value={hex} aria-label="Hex" spellCheck={false} onChange={(e) => { setHex(e.target.value); const raw = e.target.value.trim(), p = parseHexAlpha(raw); if (p) { if (binds && alpha && raw.replace(/^#/, '').length === 8) onChange(raw.startsWith('#') ? raw : `#${raw}`); else { onChange(p.color); if (alpha && raw.replace(/^#/, '').length === 8) alpha.onChange(opacityFromAlpha(p.alpha)); } } }} />
-          <button type="button" className="swatch-copy" aria-label={copied ? 'Copied hex' : 'Copy hex'} data-tip={copied ? 'Copied' : 'Copy hex'} onClick={copyHex}>
+          <button type="button" className="swatch-action is-icon" aria-label={copied ? 'Copied hex' : 'Copy hex'} data-tip={copied ? 'Copied' : 'Copy hex'} onClick={copyHex}>
             {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
-          <button type="button" className="sb-link" onClick={() => saveSwatch(value)} disabled={sw.saved.includes(value.toLowerCase())}>Save</button>
+          <button type="button" className="swatch-action" onClick={() => saveSwatch(value)} disabled={sw.saved.includes(value.toLowerCase())}>Save</button>
         </div>
         {sw.recent.length > 0 && <><span className="field-label">Recent</span><div className="swatch-grid">{sw.recent.map((c) => chip(c, false))}</div></>}
       </div>
