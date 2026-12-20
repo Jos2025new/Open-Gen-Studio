@@ -13,7 +13,7 @@
   max-height: 88dvh;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
   border-radius: 0.875rem;
   background: var(--surface);
   box-shadow: var(--shadow-pop);
@@ -27,7 +27,7 @@
   gap: 0.75rem;
   padding: 0.9375rem 1.125rem;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent-ui, var(--accent)) 14%, var(--surface-2)), var(--surface));
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 26%, transparent);
 }
 
 .welcome-brand { display: flex; align-items: center; gap: 0.625rem; }
@@ -56,7 +56,7 @@
   display: flex;
   gap: 0.25rem;
   padding: 0.4375rem 0.75rem 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 26%, transparent);
   background: var(--surface-2);
 }
 .welcome-tab {
@@ -75,7 +75,7 @@
 .welcome-copy { margin: 0; font-size: var(--fs-s); color: var(--text-2); line-height: 1.5; }
 .welcome-copy kbd {
   padding: 0.0625rem 0.3125rem;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
   border-radius: 0.25rem;
   background: var(--surface-2);
   font-size: var(--fs-xs);
@@ -88,7 +88,7 @@
   flex-wrap: wrap;
   gap: 0.625rem;
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 0.625rem;
   background: var(--surface-2);
 }
@@ -96,7 +96,7 @@
 .welcome-themes { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .welcome-chip {
   padding: 0.3125rem 0.6875rem;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
   border-radius: 0.4375rem;
   background: var(--surface);
   color: var(--text-2);
@@ -114,7 +114,7 @@
   align-items: flex-start;
   gap: 0.625rem;
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 0.625rem;
   background: var(--surface-2);
   font-size: var(--fs-s);
@@ -129,7 +129,7 @@
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.5625rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 0.625rem;
   background: var(--surface-2);
   font-size: var(--fs-xs);
@@ -145,7 +145,7 @@
   align-items: flex-start;
   gap: 0.25rem;
   padding: 0.8125rem 0.875rem;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 0.625rem;
   background: var(--surface-2);
   color: var(--text-2);
@@ -153,7 +153,7 @@
   font-size: var(--fs-xs);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-.welcome-launch:hover { border-color: var(--accent-ui, var(--accent)); background: var(--surface-hover); color: var(--text); }
+.welcome-launch:hover { border-color: color-mix(in srgb, var(--accent-ui, var(--accent)) 55%, transparent); background: var(--surface-hover); color: var(--text); }
 .welcome-launch svg { color: var(--accent-ui, var(--accent)); margin-bottom: 0.125rem; }
 .welcome-launch strong { font-size: var(--fs-s); color: var(--text); }
 
@@ -162,14 +162,14 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 0.75rem;
-  border: 1px dashed var(--border);
+  border: 1px dashed color-mix(in srgb, var(--border) 42%, transparent);
   border-radius: 0.625rem;
   background: transparent;
   color: var(--text-2);
   font-size: var(--fs-xs);
   text-align: left;
 }
-.welcome-key-bar:hover { border-color: var(--accent-ui, var(--accent)); background: var(--surface-2); color: var(--text); }
+.welcome-key-bar:hover { border-color: color-mix(in srgb, var(--accent-ui, var(--accent)) 55%, transparent); background: var(--surface-2); color: var(--text); }
 .welcome-key-bar strong { color: var(--text); }
 .welcome-key-bar svg:last-child { margin-left: auto; flex-shrink: 0; }
 
@@ -179,7 +179,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid color-mix(in srgb, var(--border) 26%, transparent);
 }
 .welcome-always { display: inline-flex; align-items: center; gap: 0.4375rem; font-size: var(--fs-xs); color: var(--text-2); cursor: pointer; }
 .welcome-nav { display: inline-flex; align-items: center; gap: 0.5rem; }
@@ -199,7 +199,7 @@
   align-items: center;
   gap: 0.3125rem;
   padding: 0.4375rem 0.8125rem;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
   border-radius: 0.5rem;
   background: var(--surface-2);
   color: var(--text-2);
