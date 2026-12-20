@@ -61,6 +61,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NO_STRIP: true
+          APPIMAGE_EXTRACT_AND_RUN: 1
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
           releaseName: 'Open Gen Studio ${{ inputs.tag || github.ref_name }}'

@@ -64,19 +64,28 @@ function prepareSidecar(triple) {
   return dest;
 }
 
-function collectRuntimeDeps(rootPkgName, visited = new Set()) {
+function matchesTargetImgPkg(dep, triple) {
+  if (!dep.startsWith('@img/sharp-')) return true;
+  if (triple.includes('windows')) return dep.includes('win32');
+  if (triple.includes('linux')) return dep.includes('linux-') && !dep.includes('linuxmusl');
+  if (triple.includes('darwin')) return dep.includes('darwin');
+  return true;
+}
+
+function collectRuntimeDeps(rootPkgName, triple, visited = new Set()) {
   if (visited.has(rootPkgName)) return visited;
+  if (!matchesTargetImgPkg(rootPkgName, triple)) return visited;
   const pkgDir = join(NODE_MODULES, rootPkgName);
   const pkgJsonPath = join(pkgDir, 'package.json');
   if (!existsSync(pkgJsonPath)) return visited;
   visited.add(rootPkgName);
   const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
   const deps = { ...(pkg.dependencies || {}), ...(pkg.optionalDependencies || {}) };
-  for (const dep of Object.keys(deps)) collectRuntimeDeps(dep, visited);
+  for (const dep of Object.keys(deps)) collectRuntimeDeps(dep, triple, visited);
   return visited;
 }
 
-function prepareRuntime() {
+function prepareRuntime(triple) {
   const distSrc = join(ROOT, 'dist');
   if (!existsSync(distSrc)) throw new Error('dist/ not found — run `npm run build` first');
   rmSync(RUNTIME_DIR, { recursive: true, force: true });
@@ -89,7 +98,7 @@ function prepareRuntime() {
   copyFileSync(join(ROOT, 'src', 'lib', 'mediaHosts.ts'), join(RUNTIME_DIR, 'src', 'lib', 'mediaHosts.ts'));
   writeFileSync(join(RUNTIME_DIR, 'package.json'), JSON.stringify({ name: 'ogs-runtime', private: true, type: 'module' }, null, 2) + '\n');
 
-  const deps = collectRuntimeDeps('sharp');
+  const deps = collectRuntimeDeps('sharp', triple);
   for (const dep of deps) {
     const src = join(NODE_MODULES, dep);
     const dst = join(RUNTIME_DIR, 'node_modules', dep);
@@ -102,5 +111,5 @@ function prepareRuntime() {
 const triple = detectTargetTriple();
 await generateIcons();
 const sidecar = prepareSidecar(triple);
-const depCount = prepareRuntime();
+const depCount = prepareRuntime(triple);
 console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount})`);
