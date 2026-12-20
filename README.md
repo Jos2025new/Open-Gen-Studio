@@ -5,9 +5,34 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22+-16a34a?style=flat-square)](#o-ejecutarla-desde-el-código-fuente)
 [![Mobile & Desktop](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#experiencia-móvil-y-tablet)
 
-**Un estudio creativo con IA que corre en tu ordenador — listo para escritorio, tablet y móvil.** Le dices lo que quieres —una foto de producto, la hoja de un personaje, un vídeo corto, un diagrama o un póster multipágina— y un agente lo convierte en un plan: qué se va a generar, con qué modelo y cuánto cuesta. Tú lo apruebas y la app lo ejecuta.
+**Estudio creativo multimodal con IA, local y de código abierto — para escritorio, tablet y móvil.** Une en una sola sesión tres formas de trabajar que normalmente viven en plataformas separadas: **producción y edición automatizada con agente**, **lienzo visual de flujos nodales** y **edición directa por capas para el acabado final**.
 
-Imagen, vídeo, música, voz, efectos de sonido y 3D, con tus propias claves de **OpenRouter, fal.ai, NanoGPT y Atlas Cloud**. Sin claves también arranca: trae modelos de demostración para conocerla gratis.
+Genera, dirige y edita imagen, vídeo, voz, efectos de sonido, música y 3D con tus propias claves de **OpenRouter, fal.ai, NanoGPT y Atlas Cloud** — sin suscripciones cerradas ni cajas negras de créditos, y con aprobación explícita de coste antes de gastar un solo centavo. Sin claves también arranca con modelos de demostración gratuitos.
+
+---
+
+## Qué hace Open Gen Studio
+
+Toda la app se organiza en tres pilares consistentes en escritorio y móvil (**`Studio`**, **`Create`** y **`Library`**). Dentro de cada sesión trabajas sobre **tres motores integrados** que comparten galería, biblioteca de personajes/marca y contexto sin volver a generar nada:
+
+### 1. Producción y edición automatizada con agente (`Studio` / `Chat`)
+Pensado para pasar de una idea a piezas completas sin saltar entre diez herramientas:
+- **Encargos completos de principio a fin:** sesiones de producto, vídeos cortos/UGC, storyboards, secuencias de planos encadenados, historias/series con continuidad, tours arquitectónicos, hojas de personaje y pósteres.
+- **Edición multimodal dirigida:** cambia iluminación (*Relight*), ángulo de cámara, fondo o regiones pintadas, anima imágenes, continúa planos, extiende o edita vídeos por instrucciones, une clips con música, genera narración con control de tono (*Delivery*), efectos de sonido o transcribe audio.
+- **Consistencia y control de costes:** guarda personajes, productos o kits de marca y llámalos con `@Nombre` en cualquier paso; el agente propone el plan, los modelos y el presupuesto exacto, y **nunca ejecuta un paso de pago sin tu aprobación**.
+
+### 2. Lienzo visual y pipelines nodales (`Node` y `Omnicanvas`)
+Pensado para idear, iterar y construir flujos visuales repetibles:
+- **Grafos multimodales conectados:** enlaza modelos de imagen, vídeo, audio y 3D con nodos de edición, referencias y variaciones dentro de un tablero infinito.
+- **Iteración no destructiva por pasos:** cada nodo guarda sus propios ajustes y resultados; cambia un modelo, ajusta un parámetro, ramifica una variante o re-ejecuta un único paso sin rehacer el resto del flujo.
+- **Escala y fluidez:** grupos anidados, selección múltiple, corte rápido de conexiones, varios agentes trabajando en paralelo y persistencia exacta de posición y vista.
+
+### 3. Edición directa y acabado profesional (`Designer`)
+Pensado para terminar, maquetar y retocar tus piezas a mano dentro de la misma sesión:
+- **Capas ráster, vectoriales y texto enriquecido:** pinceles y lápices, pluma Bézier, operaciones booleanas, máscaras de recorte, cuchillo, Shape Builder, **Rich Text** (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checkboxes clicables y enlaces) y panel **`Outline`** navegable.
+- **Composición, color y exportación:** páginas infinitas, **`Frames & Layouts`**, biblioteca **`Elements`** 2×2 (formas, diagramas, flechas e importación SVG/JSON), modos de vista no destructivos (`Wireframe`, `FX`, `Overlays`, `Ruler`), revelado fotográfico no destructivo, capas **FX**, perfiles ICC, Papelera y exportación a PNG, JPG, SVG, **PDF interactivo** y **PDF/X‑4 multipágina**.
+
+Puedes pedirle al agente que mueva el trabajo entre espacios («llévalo a nodos», «mándalo al Designer», «vuelve al chat»): tus archivos, referencias y sesiones viajan contigo.
 
 ---
 
@@ -36,30 +61,14 @@ Necesitas Node.js 22. Para compilar los instaladores de escritorio localmente (T
 
 ---
 
-## Navegación unificada y tres espacios de trabajo
-
-Toda la app se organiza en tres pilares consistentes tanto en escritorio como en móvil: **`Studio`** (sesiones, archivos recientes y proyectos), **`Create`** (generación directa y herramientas rápidas) y **`Library`** (galería, colecciones, kits de marca, plantillas y paletas).
-
-Dentro de cada sesión tienes tres lienzos. Pasas de uno a otro sin perder nada, y el agente sabe lo que hiciste en los demás.
-
-| Espacio | Para qué sirve |
-| --- | --- |
-| **Chat** | Conversar con el agente desde un compositor en cápsula de 1 línea expandible. Ves sus preguntas, el plan, el coste y los resultados como tarjetas. |
-| **Node** | Ver el trabajo como un flujo de tarjetas conectadas: cambiar un ajuste, volver a ejecutar un paso, ramificar. Cada nodo guarda sus propios ajustes. |
-| **Designer** | Editor creativo multipágina con capas ráster, vectoriales, texto enriquecido (**Rich Text** `H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checkboxes clicables y enlaces), panel **`Outline`** navegable y capas **FX** no destructivas. Incluye modos de viewport estilo Blender (`Wireframe`, `FX`, `Overlays`, `Ruler`), **`Frames & Layouts`**, biblioteca **`Elements`** 2×2 (formas, diagramas, flechas e importación SVG/JSON), color profesional con perfiles ICC y **Color Picker** de 3 pestañas, **Toolbox** personalizable, Papelera y exportación a PNG, JPG, SVG, **PDF interactivo** (enlaces y marcadores) y **PDF/X‑4 multipágina**. |
-
-Puedes pedirle al agente que se mueva por ti: «llévalo a nodos», «mándalo al Designer», «vuelve al chat». Los resultados viajan contigo y no se generan de nuevo.
-
----
-
 ## Experiencia móvil y tablet
 
 La interfaz está diseñada para usarse también en pantallas pequeñas (`≤ 767 px`) y tablets sin perder herramientas:
 
 - **Navegación inferior unificada:** barra **`Studio | Create | Library`** con acceso directo y pestañas `Chat | Board` en Studio.
-- **Designer móvil de 1 sola fila superior:** cápsulas flotantes traslúcidas (`← 📄 | Designs` a la izquierda; `Undo/Redo`, imán/estabilizador contextual, `Viewport %` con zoom integrado y menú `☰` a la derecha) dejando el máximo lienzo libre.
+- **Barra superior flotante de 1 fila en Designer:** cápsulas traslúcidas (`← 📄 | Designs` a la izquierda; `Undo/Redo`, imán/estabilizador contextual, `Viewport %` con zoom integrado y menú `☰` a la derecha) dejando el máximo lienzo libre.
 - **Toolbox personalizable + `Create` / `Chat` integrados:** reordena y fija herramientas desde `⋮`, cambia entre disposición horizontal o lateral y abre `Create` o `Chat` sin salir del lienzo.
-- **`MobileBottomSheet` y `Layers` estilo ibisPaint:** hoja inferior con arrastre libre de altura (sin rebote), plegado rápido en `×` conservando la barra flotante `Panels`, y panel `Layers` de 2 columnas con acabado *frosted glass*, menú compacto `+ Add`, `Merge down` y `Group/Ungroup` al alcance del pulgar.
+- **Hoja inferior táctil y `Layers` de 2 columnas:** `MobileBottomSheet` con arrastre libre de altura (sin rebote), plegado rápido en `×` conservando la barra flotante `Panels`, y panel `Layers` de 2 columnas con acabado *frosted glass*, menú compacto `+ Add`, `Merge down` y `Group/Ungroup` al alcance del pulgar.
 - **`Color Picker` sobre lienzo real y bottom sheets nativos:** fondo sin oscurecer detrás del selector para evaluar colores reales, valores `H/S/L/A` en columna junto a cada deslizador y popovers convertidos automáticamente en hojas táctiles.
 
 ---
@@ -301,7 +310,7 @@ Si borras el almacenamiento del navegador, todo vuelve desde `data/` al recargar
 
 - **Rich Text, `Outline` y PDF interactivo:** texto enriquecido (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checklists clicables), navegación por encabezados y exportación PDF con enlaces y marcadores.
 - **Móvil renovado:** navegación `Studio | Create | Library`, topbar flotante de 1 fila, `MobileBottomSheet` con arrastre libre, `Layers` en 2 columnas *frosted glass* y `Color Picker` sin oscurecer el lienzo.
-- **Designer más completo y rápido:** modos de viewport estilo Blender (`Wireframe`/`FX`/`Overlays`), `Elements` 2×2 con diagramas e importación SVG/JSON, `Frames & Layouts`, páginas infinitas, Papelera, PDF/X‑4 multipágina, caché vectorial y guardado en *Web Worker*.
+- **Designer más completo y rápido:** modos de viewport no destructivos (`Wireframe`/`FX`/`Overlays`), `Elements` 2×2 con diagramas e importación SVG/JSON, `Frames & Layouts`, páginas infinitas, Papelera, PDF/X‑4 multipágina, caché vectorial y guardado en *Web Worker*.
 
 Consulta el detalle por entrega en el [**CHANGELOG**](CHANGELOG.md).
 

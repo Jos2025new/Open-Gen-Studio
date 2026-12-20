@@ -131,18 +131,18 @@ export function WelcomeModal() {
               <div className="welcome-cards">
                 <div className="welcome-card">
                   <MessageSquare size={18} aria-hidden />
-                  <strong>Studio &amp; Chat</strong>
-                  <span>Describe what you want; the agent proposes a plan with exact cost before running.</span>
+                  <strong>Automated Studio</strong>
+                  <span>Describe campaigns, reels, storyboards or edits; the agent plans every step with exact cost before running.</span>
                 </div>
                 <div className="welcome-card">
                   <Network size={18} aria-hidden />
-                  <strong>Node</strong>
-                  <span>Tweak parameters, branch ideas and re-run individual steps visually.</span>
+                  <strong>Node Canvas</strong>
+                  <span>Connect image, video, audio &amp; 3D models into visual pipelines, branch ideas and re-run single steps.</span>
                 </div>
                 <div className="welcome-card">
                   <PenTool size={18} aria-hidden />
                   <strong>Designer</strong>
-                  <span>Multipage raster &amp; vector editor with Rich Text, FX layers, Outline and PDF/X-4.</span>
+                  <span>Finish work directly with multipage raster &amp; vector layers, Rich Text, FX, Outline and PDF/X-4.</span>
                 </div>
               </div>
               <div className="welcome-trust">
