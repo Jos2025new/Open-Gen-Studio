@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to attach installers to (e.g. v0.6.0)'
+        description: 'Optional release tag to publish installers to (leave empty for artifact-only test build)'
         required: false
         type: string
 
@@ -20,9 +20,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: ubuntu-24.04
+          - name: linux
+            platform: ubuntu-24.04
             args: '--bundles appimage,deb'
-          - platform: windows-latest
+          - name: windows
+            platform: windows-latest
             args: '--bundles nsis,msi'
 
     runs-on: ${{ matrix.platform }}
@@ -57,7 +59,27 @@ jobs:
       - name: Build frontend and prepare Tauri sidecar/runtime
         run: npm run desktop:prepare
 
+      - name: Build Tauri installers (artifact-only test build)
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        env:
+          NO_STRIP: true
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: npx -y @tauri-apps/cli@2 build ${{ matrix.args }}
+
+      - name: Upload installer artifacts
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-gen-studio-${{ matrix.name }}-installers
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
       - name: Build Tauri installers and attach to GitHub Release
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
