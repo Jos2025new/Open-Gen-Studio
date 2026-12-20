@@ -24,18 +24,17 @@ export function openWelcomeGuide(): void {
 }
 
 function readAlwaysShow(): boolean {
-  try { return localStorage.getItem(WELCOME_ALWAYS_KEY) === '1'; } catch { return false; }
+  try { return localStorage.getItem(WELCOME_ALWAYS_KEY) !== '0'; } catch { return true; }
+}
+
+function isFirstBoot(): boolean {
+  try { return localStorage.getItem(WELCOME_SEEN_KEY) !== '1'; } catch { return true; }
 }
 
 function shouldShowOnBoot(): boolean {
   if (typeof window === 'undefined') return false;
   if (import.meta.env.MODE === 'test') return false;
-  try {
-    if (localStorage.getItem(WELCOME_ALWAYS_KEY) === '1') return true;
-    return localStorage.getItem(WELCOME_SEEN_KEY) !== '1';
-  } catch {
-    return false;
-  }
+  return readAlwaysShow() || isFirstBoot();
 }
 
 function markSeen(): void {
@@ -60,7 +59,7 @@ const ACCENT_LABELS: Record<AccentChoice, string> = {
 
 export function WelcomeModal() {
   const [open, setOpen] = useState<boolean>(shouldShowOnBoot);
-  const [tab, setTab] = useState<WelcomeTab>(() => (readAlwaysShow() ? 'start' : 'setup'));
+  const [tab, setTab] = useState<WelcomeTab>(() => (isFirstBoot() ? 'setup' : 'start'));
   const [alwaysShow, setAlwaysShow] = useState<boolean>(readAlwaysShow);
   const base = useSyncExternalStore(subscribePrefs, () => readTheme().base);
   const accent = useSyncExternalStore(subscribePrefs, () => readTheme().accent);
@@ -95,8 +94,7 @@ export function WelcomeModal() {
   const toggleAlways = (checked: boolean) => {
     setAlwaysShow(checked);
     try {
-      if (checked) localStorage.setItem(WELCOME_ALWAYS_KEY, '1');
-      else localStorage.removeItem(WELCOME_ALWAYS_KEY);
+      localStorage.setItem(WELCOME_ALWAYS_KEY, checked ? '1' : '0');
     } catch { /* ignore */ }
   };
 
@@ -281,13 +279,14 @@ export function WelcomeModal() {
             <span>Show on startup</span>
           </label>
           <div className="welcome-nav">
+            {tabIndex < TABS.length - 1 ? (
+              <button type="button" className="welcome-skip" onClick={dismiss}>Skip</button>
+            ) : null}
             {tabIndex > 0 ? (
               <button type="button" className="welcome-btn" onClick={() => setTab(TABS[tabIndex - 1].id)}>
                 <ArrowLeft size={14} aria-hidden /> Back
               </button>
-            ) : (
-              <button type="button" className="welcome-btn" onClick={dismiss}>Skip</button>
-            )}
+            ) : null}
             {tabIndex < TABS.length - 1 ? (
               <button type="button" className="welcome-btn is-primary" onClick={() => setTab(TABS[tabIndex + 1].id)}>
                 Next <ArrowRight size={14} aria-hidden />
