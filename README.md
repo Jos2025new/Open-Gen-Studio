@@ -2,7 +2,7 @@
 
 [![Versión](https://img.shields.io/badge/versión-v0.6.0-111827?style=flat-square)](CHANGELOG.md)
 [![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-2563eb?style=flat-square)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-22+-16a34a?style=flat-square)](#empezar-en-tres-pasos)
+[![Node.js](https://img.shields.io/badge/Node.js-22+-16a34a?style=flat-square)](#o-ejecutarla-desde-el-código-fuente)
 [![Mobile & Desktop](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#experiencia-móvil-y-tablet)
 
 **Un estudio creativo con IA que corre en tu ordenador — listo para escritorio, tablet y móvil.** Le dices lo que quieres —una foto de producto, la hoja de un personaje, un vídeo corto, un diagrama o un póster multipágina— y un agente lo convierte en un plan: qué se va a generar, con qué modelo y cuánto cuesta. Tú lo apruebas y la app lo ejecuta.
@@ -11,7 +11,17 @@ Imagen, vídeo, música, voz, efectos de sonido y 3D, con tus propias claves de 
 
 ---
 
-## Empezar en tres pasos
+## Descargar e instalar (Windows y Linux)
+
+La forma más rápida, sin instalar Node.js ni usar terminal:
+
+1. Entra a [**GitHub Releases**](https://github.com/Jos2025new/Open-Gen-Studio/releases/latest).
+2. Descarga el instalador para tu sistema:
+   - **Windows:** `.exe` (instalador) o `.msi` *(si Windows SmartScreen muestra aviso por ser una app open-source sin firma comercial, pulsa **Más información → Ejecutar de todas formas**)*.
+   - **Linux:** `.AppImage` (portable, dale permiso de ejecución) o `.deb` (Ubuntu / Debian).
+3. Abre **Open Gen Studio**, ve a **Settings** (el engranaje) y pega tu clave API — o pruébala gratis con los modelos de demostración.
+
+### O ejecutarla desde el código fuente
 
 ```bash
 npm install
@@ -22,7 +32,7 @@ npm run dev
 2. En **Settings** (el engranaje), pega la clave de al menos un proveedor.
 3. Escribe en el cuadro de abajo lo que quieres crear y pulsa **Enter**.
 
-Necesitas Node.js 22.
+Necesitas Node.js 22. Para compilar los instaladores de escritorio localmente (Tauri v2, requiere Rust): `npm run desktop:prepare && npm run desktop:build`.
 
 ---
 

@@ -1,0 +1,106 @@
+// Prepares Tauri v2 sidecar (Node 22 binary), icons (from public/favicon.svg), and minimal server runtime (dist + server + sharp).
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const TAURI_DIR = join(ROOT, 'src-tauri');
+const ICONS_DIR = join(TAURI_DIR, 'icons');
+const BIN_DIR = join(TAURI_DIR, 'binaries');
+const RUNTIME_DIR = join(TAURI_DIR, 'runtime');
+const NODE_MODULES = join(ROOT, 'node_modules');
+
+function detectTargetTriple() {
+  if (process.env.TAURI_TARGET_TRIPLE) return process.env.TAURI_TARGET_TRIPLE.trim();
+  const out = execFileSync('rustc', ['-vV'], { encoding: 'utf8' });
+  const m = /^host:\s*(\S+)/m.exec(out);
+  if (!m) throw new Error('Could not detect rustc host target triple');
+  return m[1];
+}
+
+function pngToIco(pngBuffer, width = 256, height = 256) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // ICO type
+  header.writeUInt16LE(1, 4); // 1 image
+  const entry = Buffer.alloc(16);
+  entry.writeUInt8(width >= 256 ? 0 : width, 0);
+  entry.writeUInt8(height >= 256 ? 0 : height, 1);
+  entry.writeUInt8(0, 2); // palette
+  entry.writeUInt8(0, 3); // reserved
+  entry.writeUInt16LE(1, 4); // color planes
+  entry.writeUInt16LE(32, 6); // bpp
+  entry.writeUInt32LE(pngBuffer.length, 8);
+  entry.writeUInt32LE(22, 12); // offset
+  return Buffer.concat([header, entry, pngBuffer]);
+}
+
+async function generateIcons() {
+  mkdirSync(ICONS_DIR, { recursive: true });
+  const svg = readFileSync(join(ROOT, 'public', 'favicon.svg'));
+  const sizes = [
+    ['32x32.png', 32],
+    ['128x128.png', 128],
+    ['128x128@2x.png', 256],
+    ['icon.png', 512],
+  ];
+  let png256 = null;
+  for (const [name, size] of sizes) {
+    const buf = await sharp(svg, { density: 512 }).resize(size, size).png().toBuffer();
+    writeFileSync(join(ICONS_DIR, name), buf);
+    if (size === 256) png256 = buf;
+  }
+  writeFileSync(join(ICONS_DIR, 'icon.ico'), pngToIco(png256, 256, 256));
+}
+
+function prepareSidecar(triple) {
+  mkdirSync(BIN_DIR, { recursive: true });
+  const ext = triple.includes('windows') ? '.exe' : '';
+  const dest = join(BIN_DIR, `ogs-node-${triple}${ext}`);
+  copyFileSync(process.execPath, dest);
+  if (!ext) chmodSync(dest, 0o755);
+  return dest;
+}
+
+function collectRuntimeDeps(rootPkgName, visited = new Set()) {
+  if (visited.has(rootPkgName)) return visited;
+  const pkgDir = join(NODE_MODULES, rootPkgName);
+  const pkgJsonPath = join(pkgDir, 'package.json');
+  if (!existsSync(pkgJsonPath)) return visited;
+  visited.add(rootPkgName);
+  const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  const deps = { ...(pkg.dependencies || {}), ...(pkg.optionalDependencies || {}) };
+  for (const dep of Object.keys(deps)) collectRuntimeDeps(dep, visited);
+  return visited;
+}
+
+function prepareRuntime() {
+  const distSrc = join(ROOT, 'dist');
+  if (!existsSync(distSrc)) throw new Error('dist/ not found — run `npm run build` first');
+  rmSync(RUNTIME_DIR, { recursive: true, force: true });
+  mkdirSync(RUNTIME_DIR, { recursive: true });
+
+  cpSync(distSrc, join(RUNTIME_DIR, 'dist'), { recursive: true });
+  cpSync(join(ROOT, 'server'), join(RUNTIME_DIR, 'server'), { recursive: true });
+  cpSync(join(ROOT, 'public', 'icc'), join(RUNTIME_DIR, 'public', 'icc'), { recursive: true });
+  mkdirSync(join(RUNTIME_DIR, 'src', 'lib'), { recursive: true });
+  copyFileSync(join(ROOT, 'src', 'lib', 'mediaHosts.ts'), join(RUNTIME_DIR, 'src', 'lib', 'mediaHosts.ts'));
+  writeFileSync(join(RUNTIME_DIR, 'package.json'), JSON.stringify({ name: 'ogs-runtime', private: true, type: 'module' }, null, 2) + '\n');
+
+  const deps = collectRuntimeDeps('sharp');
+  for (const dep of deps) {
+    const src = join(NODE_MODULES, dep);
+    const dst = join(RUNTIME_DIR, 'node_modules', dep);
+    mkdirSync(resolve(dst, '..'), { recursive: true });
+    cpSync(src, dst, { recursive: true });
+  }
+  return deps.size;
+}
+
+const triple = detectTargetTriple();
+await generateIcons();
+const sidecar = prepareSidecar(triple);
+const depCount = prepareRuntime();
+console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount})`);

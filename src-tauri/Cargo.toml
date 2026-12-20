@@ -1,0 +1,15 @@
+[package]
+name = "open-gen-studio"
+version = "0.6.0"
+description = "Open Gen Studio — local AI creative studio"
+authors = ["Samuel"]
+license = "Apache-2.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
