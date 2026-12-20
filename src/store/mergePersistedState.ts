@@ -6,7 +6,7 @@ import { restoreSnapGrid, sanitizeUi, type PersistedUi } from './persistUi';
 import type { AppState } from './store';
 import type { ComposerState, Settings } from './storeTypes';
 
-export type Persisted = Pick<AppState, 'settings' | 'spentUsd' | 'spendLog' | 'sessions' | 'activeSessionId' | 'generations' | 'tickets' | 'assets' | 'library'> & {
+export type Persisted = Pick<AppState, 'settings' | 'spentUsd' | 'spendLog' | 'sessions' | 'activeSessionId' | 'generations' | 'tickets' | 'assets' | 'library' | 'projects' | 'documents'> & {
   composer: Omit<ComposerState, 'editing'>;
   ui: PersistedUi;
 };
@@ -46,6 +46,8 @@ export function mergePersistedState(
     tickets: compactApprovalTickets(p.tickets ?? {}, generations, sessions),
     assets,
     library: p.library ?? legacySubjects(restored),
+    projects: p.projects ?? {},
+    documents: p.documents ?? {},
     composer: { ...current.composer, ...p.composer, editing: null },
     ui,
   };

@@ -13,6 +13,8 @@ import { PLACE_LABEL } from '../../engine/placeTypes';
 import type { Asset, Generation } from '../../engine/types';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Button, CostTag } from '../ui/primitives';
+import { ProjectBadge } from '../projects/ProjectIcons';
+import { openProjects } from '../shell/navModel';
 
 // Sections the user opened stay open the next time Details shows (this app session only).
 const opened = { details: false, trace: false };
@@ -77,6 +79,7 @@ export function openInputs(ids: string[], index: number): void {
 
 export function GenerationInfo({ generation: g, asset, defaultDetailsOpen = false }: { generation?: Generation; asset?: Asset; defaultDetailsOpen?: boolean }) {
   const title = useStore((s) => (g ? s.sessions[g.sessionId]?.title : asset ? s.sessions[asset.sessionId]?.title : undefined));
+  const project = useStore((s) => (asset?.projectId ? s.projects[asset.projectId] : undefined));
   const place = g?.place ?? asset?.place;
   // A Space result names its Space, never the hidden container.
   const session = place === 'space-create' || place === 'space-tools' ? PLACE_LABEL[place] : title;
@@ -115,6 +118,18 @@ export function GenerationInfo({ generation: g, asset, defaultDetailsOpen = fals
     if (!asset.stored) rows.push(['Storage', 'Provider URL only (may expire)']);
   }
   if (session) rows.push(['Session', session]);
+  if (project) {
+    rows.push([
+      'Project',
+      <ProjectBadge
+        project={project}
+        onClick={() => {
+          setUi({ lightbox: null });
+          openProjects(project.id);
+        }}
+      />,
+    ]);
+  }
   const text = g ? generationTitle(g) : '';
   useLayoutEffect(() => {
     const el = textRef.current;

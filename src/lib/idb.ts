@@ -237,12 +237,12 @@ let sendChain: Promise<void> = Promise.resolve();
 // Sessions sent (or removed) in failed commits whose server outcome is uncertain until the next 204.
 const unconfirmedSessions = new Map<string, string>();
 
-async function sendCommit(key: string, rev: number, at: number, parts: V2Parts, keep: boolean): Promise<DiskWriteResult> {
+async function sendCommit(key: string, rev: number, at: number, parts: V2Parts, keep: boolean, bypassDiscarding = false): Promise<DiskWriteResult> {
   // The lock is asked again at send time: a tab that lost it while this send waited sends nothing (pending stays, so
   // the next holder resends it from IndexedDB).
   if (!holdsWriterLock()) return 'browser-only';
   // The disk version is being adopted: a send queued before that must not reach the disk.
-  if (guard.discarding) return 'fail';
+  if (guard.discarding && !bypassDiscarding) return 'fail';
   if (guard.held) return 'conflict';
   const differs = (id: string) => guard.acked.get(id) !== parts.sessions.get(id)
     || (unconfirmedSessions.has(id) && unconfirmedSessions.get(id) !== parts.sessions.get(id));
@@ -392,6 +392,90 @@ export const stateDb = {
       throw err;
     }
     guard.pending = undefined;
+  },
+  /**
+   * "Use this tab (overwrite disk)": serialized on `sendChain` while blocking concurrent `set()` writes (`discarding`)
+   * so no autosave can slip in between `disk.reset()` and `disk.getState()`. Captures a fresh snapshot AFTER reading
+   * the disk, backs up the overwritten disk state locally, advances `savedAt` monotonically, and syncs blobs on `'ok'`.
+   * If the disk server is unreachable (network/5xx), aborts without corrupting `guard` or `pending.baseAt`.
+   */
+  async forceUseLocal(key: string, getCurrent: () => string | StateJson): Promise<DiskWriteResult> {
+    if (!holdsWriterLock()) return 'browser-only';
+    guard.discarding = true;
+    const turn = sendChain.then(async (): Promise<DiskWriteResult> => {
+      try {
+        const prevDiskAt = guard.diskAt;
+        const prevAcked = new Map(guard.acked);
+        const prevPending = guard.pending;
+        const prevHeld = guard.held;
+        const prevProblem = guard.problem;
+        const prevDisk = disk.snapshot();
+        const rollback = () => {
+          disk.restore(prevDisk);
+          Object.assign(guard, { acked: prevAcked, held: prevHeld, pending: prevPending, diskAt: prevDiskAt });
+          setProblem(prevProblem);
+        };
+
+        disk.reset();
+        const fetched = await disk.fetchStateStrict();
+        if (!fetched.ok) {
+          // Server unreachable or returned 5xx: abort cleanly without mutating guard, disk stale flag, or pending.baseAt.
+          rollback();
+          return 'fail';
+        }
+        const onDisk = fetched.text;
+
+        const diskParts = (() => { try { return onDisk ? splitText(onDisk) : null; } catch { return null; } })();
+        const diskAtNow = savedAt(onDisk);
+        const at = Math.max(Date.now(), diskAtNow + 1);
+        if (onDisk) {
+          // Persistence contract: never overwrite disk state if its safety backup copy fails to write.
+          try {
+            await set(`${key}:overwritten-disk-${at}`, onDisk, stateStore);
+          } catch {
+            rollback();
+            return 'fail';
+          }
+        }
+
+        unconfirmedSessions.clear();
+        Object.assign(guard, {
+          acked: diskParts ? new Map(diskParts.sessions) : new Map(),
+          ackedRev: 0,
+          held: false,
+          pending: undefined,
+          diskAt: diskAtNow,
+        });
+        setProblem(null);
+
+        const current = getCurrent();
+        const parts: V2Parts = typeof current === 'string'
+          ? { ...splitText(current), savedAt: at }
+          : current.v2
+            ? { savedAt: at, version: current.v2.version, globals: current.v2.globals, globalsObj: current.v2.globalsObj, order: current.v2.order, sessions: current.v2.sessions }
+            : { ...splitText(current.text()), savedAt: at };
+        const rev = ++guard.rev;
+        const pend: Pending = { rev, baseAt: diskAtNow };
+        guard.pending = pend;
+        // Do NOT clear `committed` or pre-clear `pending`: `commitV2` updates IDB atomically in one transaction.
+        if (!(await commitV2(parts, pend))) {
+          rollback();
+          return 'fail';
+        }
+        const res = await sendCommit(key, rev, at, parts, false, true);
+        if (res === 'ok') {
+          void syncBlobsToDisk().catch(() => undefined);
+        } else if (res === 'fail') {
+          rollback();
+          await writePending(prevPending).catch(() => undefined);
+        }
+        return res;
+      } finally {
+        guard.discarding = false;
+      }
+    });
+    sendChain = turn.then(() => undefined, () => undefined);
+    return turn;
   },
   del: async (key: string) => { if (holdsWriterLock()) await del(`${key}:b`, stateStore); },
 };

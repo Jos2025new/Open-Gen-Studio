@@ -6,6 +6,7 @@ import { useAnyThread } from '../../engine/agent/useThread';
 import { sendAgentMessage, stopAgent } from '../../engine/agent/runtime';
 import { recipientOf } from '../../engine/agent/recipient';
 import { fontById } from '../../engine/fontFiles';
+import { docById } from '../../engine/documentFiles';
 import { useStore } from '../../store/store';
 import { AttachStrip } from '../composer/Composer';
 import { announceSidePopup, useSidePopup } from './ToolDock';
@@ -29,7 +30,7 @@ function DesignerChatInput({ sessionId }: { sessionId: string }) {
   const setText = (next: string) => setDesignerChatDraft(sessionId, next);
   const attachments = useStore((s) => s.composer.attachments);
   const assets = useStore((s) => s.assets);
-  const liveAttachments = attachments.filter((id) => Boolean(assets[id] || fontById(id)));
+  const liveAttachments = attachments.filter((id) => Boolean(assets[id] || fontById(id) || docById(id)));
   const busy = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
   const canSend = Boolean(text.trim() || liveAttachments.length) && !busy;
   const inputRef = useRef<HTMLTextAreaElement>(null);

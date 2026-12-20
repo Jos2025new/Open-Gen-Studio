@@ -51,7 +51,7 @@ it('View offers Grid, Cards and List; Cards shows horizontal tiles with details,
   click(cherry.querySelector('.pc-card-actions .attach-toggle'));
   expect(useStore.getState().composer.attachments).toContain('c');
   click(cherry.querySelector('[aria-label="More actions"]'));
-  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Download', 'Hide', 'Delete']);
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Send to…', 'Download', 'Hide', 'Delete']);
 });
 
 it('list rows keep one reference control, the paperclip; Reusar is the pill only when the generation can run again', () => {
@@ -71,5 +71,5 @@ it('saved items follow the same views: Open is the main action and the menu keep
   click(tile.querySelector('.pc-card-actions .btn'));
   expect(useStore.getState().ui.lightbox?.assetIds).toEqual(['a', 'c']);
   click(tile.querySelector('[aria-label="More actions for @Zed"]'));
-  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Hide', 'Remove @Zed from the library']);
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Hide', 'Remove @Zed from the library']);
 });

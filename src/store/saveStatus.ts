@@ -55,6 +55,11 @@ export function hasPendingSave(): boolean {
   // A refused save and unsent work (also from before a reload) count: closing the page would lose or hide them.
   return s.phase !== 'saved' || s.confirmed < s.version || pixels.size > 0 || s.reason === 'conflict' || s.reason === 'possible-loss' || guardPending();
 }
+/** Clears only the conflict/problem flags while preserving monotonic version, confirmed and in-flight pixel tracking. */
+export function clearSaveConflict(): void {
+  saveStatus.setState({ conflict: false, error: null, reason: null, rejected: null });
+  refresh();
+}
 /** Test reset; this store is transient and is never itself persisted. */
 export function resetSaveStatus(): void { pixels.clear(); saving.clear(); saveStatus.setState({ ...initial }); }
 

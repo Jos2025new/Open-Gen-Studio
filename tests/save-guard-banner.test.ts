@@ -69,11 +69,11 @@ describe('13: the save notice', () => {
     expect(labels()).toContain('Keep this version (sessions and Library items removed)');
   });
 
-  it('conflict: says another tab saved, without "Keep this version"', async () => {
+  it('conflict: says another tab saved and offers Download, Use this tab (overwrite), and Revert', async () => {
     failSave('Another tab saved changes', true, undefined, { reason: 'conflict', rejected: null });
     await render();
     expect(host.textContent).toContain('Another tab saved more recent changes');
-    expect(labels()).toEqual(['Download copy', 'Revert to disk version']);
+    expect(labels()).toEqual(['Download copy', 'Use this tab', 'Revert to disk version']);
   });
 
   it('Download copy hands over the in-memory state without the API keys', async () => {

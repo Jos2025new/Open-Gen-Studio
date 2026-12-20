@@ -65,8 +65,8 @@ describe('rendering', () => {
     for (const t of ['Image', 'Video', 'Audio', '3D']) expect(html).toMatch(new RegExp(`<span class="home-app-title">${t}</span>`));
     expect(html).toMatch(/<button type="button" class="home-app pc-inked t-model3d" aria-label="3D"/);
     expect(html).toMatch(/<span class="home-app-icon">/);
-    for (const t of ['Canvas', 'Designer']) expect(html).toContain(`<span class="home-space-title">${t}</span>`);
-    expect(html).toMatch(/<button type="button" class="home-space pc-inked" disabled="" aria-label="Projects — soon">/);
+    for (const t of ['Canvas', 'Designer', 'Projects']) expect(html).toContain(`<span class="home-space-title">${t}</span>`);
+    expect(html).toMatch(/<button type="button" class="home-space pc-inked" aria-label="Projects">/);
     expect(html).not.toContain('grid-area');
     expect(html).toContain('Make more with AI tools');
     expect(html).not.toContain('home-kicker');
@@ -89,12 +89,12 @@ describe('rendering', () => {
     const order = ['Studio', 'Create', 'Library', 'Canvas', 'Designer'].map((t) => html.indexOf(`>${t}<`));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  it('the narrow bar shows Studio, Create, Library, the remaining spaces and library links as icons with no text of its own', () => {
+  it('the narrow bar shows Studio, Create, Library, Projects, the remaining spaces and library links as icons with no text of its own', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: false }));
-    for (const s of ['Studio', 'Create', 'Library', 'Canvas', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library']) {
+    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Canvas', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library']) {
       expect(html).toContain(`aria-label="${s}"`);
     }
-    expect(html.match(/<button/g)).toHaveLength(8);
+    expect(html.match(/<button/g)).toHaveLength(9);
     expect(html.replace(/<[^>]+>/g, '')).toBe('');
   });
 });

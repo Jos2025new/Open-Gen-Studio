@@ -15,6 +15,7 @@ export function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement |
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || !dialogRef.current) return;
+      if (document.activeElement?.closest('.popover')) return;
       const items = [...dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => n.offsetParent !== null);
       if (!items.length) {
         e.preventDefault();

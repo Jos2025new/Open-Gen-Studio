@@ -13,6 +13,7 @@ import { useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { AssetMedia } from '../ui/AssetMedia';
 import { fontById } from '../../engine/fontFiles';
+import { docById } from '../../engine/documentFiles';
 import { FontThumb } from '../ui/FontThumb';
 import { StudioGeneration } from './StudioGeneration';
 import { GenerationCard } from './GenerationCard';
@@ -93,11 +94,24 @@ function UserMessage({ item, sessionId }: { item: Extract<FeedItem, { type: 'use
       <div className={`bubble ${item.text.includes('\n') ? 'is-multiline' : ''}`}>
         {item.attachments.length ? (
           <div className="bubble-attachments">
-            {item.attachments.map((id) => (
-              <span key={id} className="attach-thumb small">
-                {fontById(id) ? <FontThumb font={fontById(id)!} /> : <AssetMedia assetId={id} hoverPlay={false} />}
-              </span>
-            ))}
+            {item.attachments.map((id) => {
+              const doc = docById(id);
+              return (
+                <span key={id} className="attach-thumb small">
+                  {fontById(id) ? <FontThumb font={fontById(id)!} /> : doc ? (
+                    <span className="attach-doc-chip" title={doc.name}>
+                      <span className="attach-doc-ext">{doc.format.toUpperCase()}</span>
+                      <span className="attach-doc-name">{doc.name}</span>
+                    </span>
+                  ) : id.startsWith('docf_') ? (
+                    <span className="attach-doc-chip" title="Deleted document">
+                      <span className="attach-doc-ext">DOC</span>
+                      <span className="attach-doc-name">Document</span>
+                    </span>
+                  ) : <AssetMedia assetId={id} hoverPlay={false} />}
+                </span>
+              );
+            })}
           </div>
         ) : null}
         {editing ? (

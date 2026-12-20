@@ -75,7 +75,7 @@ it('rows show Hide and Archive beside the pin; the row menu keeps only what is n
   const tools = () => [...row('Alpha').querySelectorAll('.pc-tools > button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
   expect(tools()).toEqual(['Continue', 'Hide', 'Archive session', 'Pin', 'Session actions']);
   click(row('Alpha').querySelector('[aria-label="Session actions"]'));
-  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Rename', 'Delete']);
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Rename', 'Delete']);
   act(() => document.body.click());
   click(row('Alpha').querySelector('[aria-label="Archive session"]'));
   expect(useStore.getState().sessions[ids.Alpha].archived).toBe(true);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, CheckSquare, Eye, EyeOff, Grid2X2, LayoutGrid, Maximize2, Minimize2, Pin, PinOff, Plus, Trash, X } from '../ui/icons';
+import { Archive, ArchiveRestore, CheckSquare, Eye, EyeOff, Folder, Grid2X2, LayoutGrid, Maximize2, Minimize2, Pin, PinOff, Plus, Trash, X } from '../ui/icons';
 import { newSession, setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
 import { groupByDate } from '../../lib/format';
@@ -8,18 +8,22 @@ import { Popover, usePopover } from '../ui/Popover';
 import type { Session, Workspace } from '../../engine/types';
 import { usePanelExpanded } from './panelEmbed';
 import { useViewportTier } from '../../lib/breakpoints';
-import { SessionsBrowse, SessionsFloatDock } from './SessionsBrowse';
+import { BrowseFilterContent, BrowseHeaderActions, SessionsBrowse, SessionsFloatDock, browseHeaderMeta, type BrowseFileType, type BrowsePath, type BrowseSort, type BrowseViewMode } from './SessionsBrowse';
+import { useSessionMatcher } from './BrowseChrome';
 import { visibleSessions } from '../../store/spaceSession';
 import { setSessionsArchived } from '../../store/sessionArchive';
 import { setUserHidden } from '../../store/userHidden';
 import { usePref } from '../ui/hooks';
 import { GridSizeSlider, GroupCheck, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, SourceSelect, ToggleRow, asItemView, type RailItem } from '../ui/PanelControls';
 import { BrowserHeader, BrowserSearchBar, BrowserSelectBar } from '../ui/BrowserChrome';
+import { SendToProjectList } from '../projects/SendToProjectMenu';
+import { ProjectsPanel } from '../projects/ProjectsPanel';
+import { setStudioHubTab, useStudioHub, useStudioHubTab, type StudioHubTab } from '../../lib/studioHub';
 import { ListHeader, widthVars, type ColumnWidths } from '../gallery/ListColumns';
 import { CANVAS, QUICK_MODES, RunningNote, SESSION_HEADS, SessionRow, sessionCanvases, sessionStats, sessionMode, type QuickMode, type SessionSortKey } from './SessionRow';
 import './SessionsLayout.css';
 
-export { sessionCanvases };
+export { sessionCanvases, useSessionMatcher };
 type CanvasFilter = 'all' | Workspace;
 /** Canvas sources of the selector; the chat workspace is the Studio. */
 const SOURCES: RailItem<CanvasFilter>[] = [{ id: 'all', label: 'All', icon: Grid2X2 }, { id: 'chat', label: 'Studio', icon: CANVAS.chat.icon }, { id: 'node', label: 'Nodes', icon: CANVAS.node.icon }, { id: 'designer', label: 'Designer', icon: CANVAS.designer.icon }];
@@ -51,6 +55,7 @@ export function SessionsPanel(props: {
   const activeId = useStore((s) => s.activeSessionId);
   const assets = useStore((s) => s.assets);
   const generations = useStore((s) => s.generations);
+  const projects = useStore((s) => s.projects);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ by: SessionSortKey; asc: boolean }>({ by: 'date', asc: false });
   const [colWidths, setColWidths] = usePref<ColumnWidths>('ogs.sessionsColumns', {});
@@ -67,14 +72,27 @@ export function SessionsPanel(props: {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [selectingMode, setSelectingMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [tab, setTab] = useState<'recents' | 'browse'>('recents');
-  const [fromBrowse, setFromBrowse] = useState(false);
-  const [browseTitle, setBrowseTitle] = useState('Sessions');
+  const studioHubOpen = useStudioHub();
+  const hubTab = useStudioHubTab();
+  const [localTab, setLocalTab] = useState<StudioHubTab>('recents');
+  const tab = studioHubOpen ? hubTab : localTab;
+  const setTab = (next: StudioHubTab) => {
+    if (studioHubOpen) setStudioHubTab(next);
+    else setLocalTab(next);
+  };
+  const [browsePath, setBrowsePath] = useState<BrowsePath>({ kind: 'root' });
+  const [browseView, setBrowseView] = usePref<BrowseViewMode>('ogs.browseView', 'grid');
+  const [browseSort, setBrowseSort] = useState<BrowseSort>({ by: 'date', asc: false });
+  const [browseCols, setBrowseCols] = usePref<number>('ogs.browseCols', 3);
+  const [browseType, setBrowseType] = useState<BrowseFileType>('all');
+  const [browseEditorOpen, setBrowseEditorOpen] = useState(false);
+  const [browseOpenDocId, setBrowseOpenDocId] = useState<string | null>(null);
   const narrow = useViewportTier() === 'mobile';
   const effectiveCols = narrow ? Math.min(Math.max(mobileCols, 1), 2) : cols;
   const selecting = selectingMode || selected.size > 0;
   const headerNewPop = usePopover();
   const bulkDel = usePopover();
+  const bulkProject = usePopover();
   const newPop = usePopover();
   const { expanded, embedded } = usePanelExpanded();
   useEffect(() => setCols((c) => (expanded ? Math.max(c, 5) : Math.min(c, 4))), [expanded]);
@@ -150,27 +168,54 @@ export function SessionsPanel(props: {
 
   const anyFilter = canvas !== 'all' || quickMode !== 'all' || pinnedOnly || showHidden || shelf === 'archived';
   const clearAllFilters = () => { setCanvas('all'); setQuickMode('all'); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); setSelected(new Set()); };
-  const pinnedCount = useMemo(() => visibleSessions(sessions).filter((s) => s.pinned && !s.archived && (showHidden || !s.userHidden)).length, [sessions, showHidden]);
-  const openRecentsTab = () => { setTab('recents'); setFromBrowse(false); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); };
-  const openBrowseTab = () => { setTab('browse'); setFromBrowse(false); stopSelecting(); };
+  const pinnedCount = useMemo(() => visibleSessions(sessions).filter((s) => s.pinned && !s.archived && !s.userHidden).length, [sessions]);
+  const openRecentsTab = () => { setTab('recents'); setUi({ activeProjectId: null }); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); };
+  const openProjectsTab = () => { setTab('projects'); setUi({ activeProjectId: null }); stopSelecting(); };
+  const openBrowseTab = () => { setTab('browse'); setBrowsePath({ kind: 'root' }); setUi({ activeProjectId: null }); stopSelecting(); };
   const desktopTabs = (
     <div className="browser-seg browser-desktop-seg" role="tablist" aria-label="Sessions view">
       <button type="button" role="tab" aria-selected={tab === 'recents'} className={tab === 'recents' ? 'is-on' : ''} onClick={openRecentsTab}>Recents</button>
-      <button type="button" role="tab" aria-selected={false} className="studio-seg-soon" disabled title="Coming soon">Projects</button>
+      <button type="button" role="tab" aria-selected={tab === 'projects'} className={tab === 'projects' ? 'is-on' : ''} onClick={openProjectsTab}>Projects</button>
       <button type="button" role="tab" aria-selected={tab === 'browse'} className={tab === 'browse' ? 'is-on' : ''} onClick={openBrowseTab}>Browse</button>
     </div>
   );
-  const backToBrowse = fromBrowse ? () => { openBrowseTab(); setPinnedOnly(false); setShowHidden(false); setShelf('recent'); } : undefined;
+  const browseMeta = browseHeaderMeta(browsePath, projects);
+
+  if (tab === 'projects') {
+    return (
+      <div role="region" aria-label="Sessions" className="sessions is-projects-tab">
+        <ProjectsPanel
+          titleOverride={titleOverride}
+          headerLeftExtra={desktopTabs}
+          onOpenSession={onOpenSession}
+        />
+        <SessionsFloatDock
+          tab="projects"
+          searchOpen={false}
+          onRecents={openRecentsTab}
+          onProjects={openProjectsTab}
+          onBrowse={openBrowseTab}
+          onSearch={openProjectsTab}
+          rightSlot={rightDockSlot}
+        />
+      </div>
+    );
+  }
 
   return (
     <div role="region" aria-label="Sessions" className={`sessions layout-${layout}${selecting ? ' is-selecting' : ''}`}>
       <BrowserHeader
-        title={tab === 'browse' ? 'Browse' : fromBrowse ? browseTitle : titleOverride ?? (shelf === 'archived' ? 'Archived' : 'Sessions')}
+        title={tab === 'browse' ? browseMeta.title : titleOverride ?? (shelf === 'archived' ? 'Archived' : 'Sessions')}
         subtitle={tab === 'browse' ? undefined : `${list.length} session${list.length === 1 ? '' : 's'}`}
-        onBack={backToBrowse}
-        backLabel="Browse"
         leftExtra={desktopTabs}
-        actions={narrow ? undefined : (
+        actions={tab === 'browse' ? (
+          <BrowseHeaderActions
+            path={browsePath}
+            onCreateProject={() => setBrowseEditorOpen(true)}
+            onOpenSession={onOpenSession}
+            onCreatedDoc={(id) => setBrowseOpenDocId(id)}
+          />
+        ) : narrow ? undefined : (
           <>
             <button ref={headerNewPop.ref} type="button" className="browser-icon-pill" aria-label="New session" aria-expanded={headerNewPop.open} onClick={headerNewPop.toggle}>
               <Plus size={16} />
@@ -189,25 +234,45 @@ export function SessionsPanel(props: {
             </Popover>
           </>
         )}
-        filterActive={anyFilter}
-        filterContent={(close) => (
+        filterActive={tab === 'browse' ? false : anyFilter}
+        filterContent={(close) => tab === 'browse' ? (
+          <BrowseFilterContent
+            view={browseView}
+            onChangeView={setBrowseView}
+            sort={browseSort}
+            onChangeSort={setBrowseSort}
+            cols={browseCols}
+            onChangeCols={setBrowseCols}
+            hasActive={browseSort.by !== 'date' || browseSort.asc || browseType !== 'all' || browseCols !== 3}
+            onClear={() => { setBrowseSort({ by: 'date', asc: false }); setBrowseType('all'); setBrowseCols(3); }}
+          />
+        ) : (
           <>
             <div className="sv-row">
               <span className="sv-label">Source</span>
-              <div className="pc-flags browser-filter-wrap">
-                {SOURCES.map(({ id, label, icon: Icon }) => (
-                  <button key={id} type="button" className={`canvas-tab${canvas === id ? ' is-on' : ''}`} aria-pressed={canvas === id} onClick={() => { setCanvas(id); setSelected(new Set()); }}>
-                    <Icon size={13} /> {label}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                value={canvas}
+                size="sm"
+                onChange={(id) => { setCanvas(id); setSelected(new Set()); }}
+                options={SOURCES.map(({ id, label }) => ({ value: id, label }))}
+              />
             </div>
             <div className="sv-row">
               <span className="sv-label">Mode</span>
-              <div className="pc-flags">
-                <button type="button" className={`canvas-tab${quickMode === 'all' ? ' is-on' : ''}`} aria-pressed={quickMode === 'all'} onClick={() => { setQuickMode('all'); setSelected(new Set()); }}>All</button>
-                {QUICK_MODES.map(({ id, label, icon: Icon }) => (
-                  <IconButton key={id} icon={Icon} label={label} size="sm" active={quickMode === id} aria-pressed={quickMode === id} onClick={() => { setQuickMode(quickMode === id ? 'all' : id); setSelected(new Set()); }} />
+              <div className="segmented seg-sm sv-mode-seg" role="group" aria-label="Filter sessions by mode">
+                <button type="button" className={quickMode === 'all' ? 'is-active' : ''} aria-pressed={quickMode === 'all'} onClick={() => { setQuickMode('all'); setSelected(new Set()); }}>All</button>
+                {QUICK_MODES.filter((m) => m.id !== 'agent').map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={quickMode === id ? 'is-active' : ''}
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={quickMode === id}
+                    onClick={() => { setQuickMode(quickMode === id ? 'all' : id); setSelected(new Set()); }}
+                  >
+                    <Icon size={14} />
+                  </button>
                 ))}
               </div>
             </div>
@@ -271,13 +336,23 @@ export function SessionsPanel(props: {
       />
       {tab === 'browse' ? (
         <SessionsBrowse
+          path={browsePath}
+          view={browseView}
+          sort={browseSort}
+          cols={browseCols}
+          fileType={browseType}
+          onChangeFileType={setBrowseType}
+          query={q}
           pinnedCount={pinnedCount}
           archivedCount={archivedCount}
           hiddenCount={hiddenCount}
-          onOpenFavorites={() => { setTab('recents'); setFromBrowse(true); setBrowseTitle('Favorites'); setPinnedOnly(true); setShowHidden(false); setShelf('recent'); }}
-          onOpenArchived={() => { setTab('recents'); setFromBrowse(true); setBrowseTitle('Archived'); setShelf('archived'); setPinnedOnly(false); setShowHidden(false); }}
-          onOpenHidden={() => { setTab('recents'); setFromBrowse(true); setBrowseTitle('Hidden'); setShowHidden(true); setPinnedOnly(false); setShelf('recent'); }}
-          onSelectSessions={() => { setTab('recents'); setFromBrowse(false); setSelectingMode(true); }}
+          onNavigate={setBrowsePath}
+          onOpenSession={onOpenSession}
+          createOpen={browseEditorOpen}
+          onCloseCreate={() => setBrowseEditorOpen(false)}
+          onRequestCreate={() => setBrowseEditorOpen(true)}
+          openDocId={browseOpenDocId}
+          onCloseOpenDoc={() => setBrowseOpenDocId(null)}
         />
       ) : (
       <>
@@ -395,6 +470,10 @@ export function SessionsPanel(props: {
         }
         right={
           <>
+            <IconButton ref={bulkProject.ref} icon={Folder} label="Move to project" size="sm" onClick={bulkProject.toggle} />
+            <Popover open={bulkProject.open} anchor={bulkProject.ref} onClose={bulkProject.close} width={240} label="Move to project">
+              <SendToProjectList kind="session" ids={picked.map((x) => x.id)} onDone={() => { bulkProject.close(); stopSelecting(); }} />
+            </Popover>
             <IconButton icon={allHidden ? Eye : EyeOff} label={allHidden ? 'Unhide' : 'Hide'} size="sm" onClick={() => { setUserHidden('session', picked.map((x) => x.id), !allHidden); stopSelecting(); }} />
             <IconButton icon={allPinned ? PinOff : Pin} label={allPinned ? 'Unpin' : 'Pin'} size="sm" onClick={() => picked.forEach((x) => { if (x.pinned === allPinned) togglePinSession(x.id); })} />
             <IconButton icon={shelf === 'archived' ? ArchiveRestore : Archive} label={shelf === 'archived' ? 'Restore selected' : 'Archive selected'} size="sm" onClick={() => { setSessionsArchived(picked.map((x) => x.id), shelf === 'recent'); stopSelecting(); }} />
@@ -413,28 +492,11 @@ export function SessionsPanel(props: {
         tab={tab}
         searchOpen={searchOpen}
         onRecents={openRecentsTab}
+        onProjects={openProjectsTab}
         onBrowse={openBrowseTab}
-        onSearch={() => { if (tab === 'browse') setTab('recents'); setSearchOpen((v) => !v); }}
+        onSearch={() => setSearchOpen((v) => !v)}
         rightSlot={rightDockSlot}
       />
     </div>
   );
-}
-
-/** Session search shared by the panel and the top-bar switcher: title, conversation text and generation prompts. */
-export function useSessionMatcher(query: string): (s: Session) => boolean {
-  const generations = useStore((s) => s.generations);
-  const prompts = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const g of Object.values(generations)) m.set(g.sessionId, `${m.get(g.sessionId) ?? ''} ${g.prompt ?? ''}`.toLowerCase());
-    return m;
-  }, [generations]);
-  return useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return () => true;
-    return (s: Session) =>
-      s.title.toLowerCase().includes(needle) ||
-      s.feed.some((f) => 'text' in f && typeof f.text === 'string' && f.text.toLowerCase().includes(needle)) ||
-      (prompts.get(s.id)?.includes(needle) ?? false);
-  }, [query, prompts]);
 }

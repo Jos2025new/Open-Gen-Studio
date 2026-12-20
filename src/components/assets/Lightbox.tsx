@@ -12,6 +12,8 @@ import { AssetActions, AttachButton, DownloadButton, FavoriteButton, SendToMenu 
 import { GenerationInfo } from './GenerationInfo';
 import { QuickMediaTrim } from './QuickMediaTrim';
 import { Viewer3DControls, Viewer3DDock } from './Viewer3DControls';
+import { ProjectBadge } from '../projects/ProjectIcons';
+import { openProjects } from '../shell/navModel';
 
 function VersionThumb({ assetId }: { assetId: string }) {
   const [url, setUrl] = useState<string | null>(() => peekAssetUrl(assetId) ?? null);
@@ -42,6 +44,7 @@ export function Lightbox() {
   const assetId = ids[index];
   const asset = useStore((s) => (assetId ? s.assets[assetId] : undefined));
   const generation = useStore((s) => (asset?.generationId ? s.generations[asset.generationId] : undefined));
+  const project = useStore((s) => (asset?.projectId ? s.projects[asset.projectId] : undefined));
 
   useEffect(() => {
     setHistoryOpen(false);
@@ -107,6 +110,15 @@ export function Lightbox() {
           </span>
         ) : null}
         <div className="lb-top-actions">
+          {project ? (
+            <ProjectBadge
+              project={project}
+              onClick={() => {
+                setUi({ lightbox: null });
+                openProjects(project.id);
+              }}
+            />
+          ) : null}
           {hasHistory ? (
             <>
               <IconButton icon={Undo2} label="Deshacer versión" size="sm" disabled={revIndex <= 0 || revBusy} onClick={() => void runRev(() => undoAssetRevision(assetId))} />

@@ -7,7 +7,7 @@ import { visibleSessions } from './spaceSession';
 
 registerStateSnapshot(() => {
   const before = useStore.getState();
-  const { sessions, activeSessionId, library, composer, settings, assets, generations, ui } = before;
+  const { sessions, activeSessionId, library, projects, documents, composer, settings, assets, generations, ui } = before;
   return () => {
     const cur = useStore.getState();
     const restoredSessions: typeof sessions = {};
@@ -19,7 +19,7 @@ registerStateSnapshot(() => {
         ? { ...s, ...(commandCards.length ? { feed: [...s.feed, ...commandCards] } : {}), ...(noAskChanged ? { noAskOverLimit: live.noAskOverLimit } : {}) }
         : s;
     }
-    useStore.setState({ sessions: restoredSessions, activeSessionId, library, composer, settings, assets, generations, ui });
+    useStore.setState({ sessions: restoredSessions, activeSessionId, library, projects, documents, composer, settings, assets, generations, ui });
   };
 });
 

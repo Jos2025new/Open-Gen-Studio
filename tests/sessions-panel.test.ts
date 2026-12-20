@@ -207,7 +207,7 @@ describe('Sessions cards', () => {
     click([...card('Charlie').querySelectorAll('.pc-card-actions .btn')].find((b) => b.textContent === 'Continue'));
     expect(useStore.getState().activeSessionId).toBe(ids.Charlie);
     click(card('Alpha').querySelector('[aria-label="Session actions"]'));
-    expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Rename', 'Archive session', 'Hide', 'Delete']);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Rename', 'Archive session', 'Hide', 'Delete']);
     click(item('Archive session'));
     expect(useStore.getState().sessions[ids.Alpha].archived).toBe(true);
     click(card('Charlie').querySelector('[aria-label="Session actions"]'));

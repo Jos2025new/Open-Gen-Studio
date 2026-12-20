@@ -77,8 +77,9 @@ export function App() {
     if (home) setPrevHubRoute(homeTab === 'gallery' ? 'library' : 'home');
     else if (space === 'create') setPrevHubRoute('create');
     else if (space === 'tools') setPrevHubRoute('tools');
+    else if (studioHubOpen) setPrevHubRoute('studio');
     if (home || space || omni || workspace !== 'chat' || panel === 'gallery') setStudioHub(false);
-  }, [home, homeTab, space, omni, workspace, panel]);
+  }, [home, homeTab, space, omni, workspace, panel, studioHubOpen]);
 
   const inStudio = !home && !space && !omni && workspace === 'chat';
   const inStudioSession = inStudio && !studioHubOpen;

@@ -45,6 +45,11 @@ export const TOOLS_MORE: ToolItem[] = [...restOf('image', MAIN_IMAGE), ...restOf
 export function openHome(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'home' }); }
 /** The Library as a full page: Home with its Library tab active. */
 export function openLibrary(): void { setStudioHub(false); setUi({ home: true, space: undefined, panel: null, homeTab: 'gallery', libraryCategory: 'all' }); }
+/** Projects inside the unified Studio sessions hub (or directly into a specific project folder). */
+export function openProjects(projectId: string | null = null): void {
+  setUi({ workspace: 'chat', home: false, space: undefined, omni: false, panel: null, activeProjectId: projectId });
+  setStudioHub(true, 'projects');
+}
 /** Quick access to the Library filtered to a specific category (e.g. Designs or Brand Library). */
 function openLibraryCategory(category: string): void {
   setStudioHub(false);
@@ -59,7 +64,8 @@ export function openSpace(item: SpaceItem): void {
 /** Studio pillar (mobile bar and desktop sidebar): the sessions hub, from anywhere, including from inside a session. */
 export function openStudioHub(): void {
   openSpace(SPACES[0]);
-  setStudioHub(true);
+  setUi({ activeProjectId: null });
+  setStudioHub(true, 'recents');
 }
 /** Create pillar (mobile bar and desktop sidebar): CreateSpace with its Create | Tools switcher. */
 export function openCreateSpace(): void {

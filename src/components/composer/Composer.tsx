@@ -26,19 +26,27 @@ import { DockSlot, useDesignerToolbarPlace } from '../designer/ToolPalette';
 import { MobilePanelsButton } from '../designer/MobileBottomSheet';
 import { ScrollRail } from './ScrollRail';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
+import { DOC_ACCEPT, docById } from '../../engine/documentFiles';
 import { FontThumb } from '../ui/FontThumb';
 
 export { SendDirect };
 
 export function AttachStrip({ ids }: { ids: string[] }) {
   if (!ids.length) return null;
-  const media = ids.filter((id) => !fontById(id));
+  const media = ids.filter((id) => !fontById(id) && !docById(id));
   const remove = (id: string) => setComposer((c) => ({ attachments: c.attachments.filter((a) => a !== id) }));
   return (
     <div className="composer-attachments" role="list" aria-label={`${ids.length} attached`}>
-        {ids.map((id, index) => (
+        {ids.map((id, index) => {
+          const doc = docById(id);
+          return (
           <span key={id} className="attach-thumb" role="listitem">
-            {fontById(id) ? <FontThumb font={fontById(id)!} /> : <button type="button" className="attachment-preview-button" aria-label={`Preview attachment ${index + 1}`} onClick={() => setUi({ lightbox: { assetIds: media, index: media.indexOf(id) } })}>
+            {fontById(id) ? <FontThumb font={fontById(id)!} /> : doc ? (
+              <span className="attach-doc-chip" title={doc.name}>
+                <span className="attach-doc-ext">{doc.format.toUpperCase()}</span>
+                <span className="attach-doc-name">{doc.name}</span>
+              </span>
+            ) : <button type="button" className="attachment-preview-button" aria-label={`Preview attachment ${index + 1}`} onClick={() => setUi({ lightbox: { assetIds: media, index: media.indexOf(id) } })}>
               <AssetMedia assetId={id} hoverPlay={false} draggable={false} />
             </button>}
             <AttachTiming id={id} />
@@ -46,7 +54,8 @@ export function AttachStrip({ ids }: { ids: string[] }) {
               <X size={11} />
             </button>
           </span>
-        ))}
+          );
+        })}
     </div>
   );
 }
@@ -288,7 +297,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
   // A text-only variant still takes images when its line has an image route: attaching switches to it (above).
   const lineTwin = !acceptsImages && (mode === 'image' || mode === 'video') && currentRef ? sentModelRef(currentRef, mode, true) : undefined;
   const takesImages = acceptsImages || Boolean(lineTwin && lineTwin !== currentRef);
-  const canSendAgent = !busy && (text.trim().length > 0 || liveAttachments.length > 0 || attachments.some((id) => fontById(id)));
+  const canSendAgent = !busy && (text.trim().length > 0 || liveAttachments.length > 0 || attachments.some((id) => fontById(id) || docById(id)));
 
   const submit = () => {
     if (mode === 'agent') {
@@ -370,7 +379,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         <input
           ref={fileRef}
           type="file"
-          accept={[PICTURE_ACCEPT, mode === 'agent' || videoRefs.videos ? 'video/mp4,video/webm' : '', mode === 'agent' ? FONT_ACCEPT : '', takesAudio ? 'audio/*' : '', mode === 'model3d' ? '.glb,model/gltf-binary' : ''].filter(Boolean).join(',')}
+          accept={[PICTURE_ACCEPT, mode === 'agent' || videoRefs.videos ? 'video/mp4,video/webm' : '', mode === 'agent' ? FONT_ACCEPT : '', mode === 'agent' ? DOC_ACCEPT : '', takesAudio ? 'audio/*' : '', mode === 'model3d' ? '.glb,model/gltf-binary' : ''].filter(Boolean).join(',')}
           multiple={mode !== 'video' || videoRefs.multiple}
           hidden
           onChange={(e) => {
@@ -463,7 +472,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         <input
           ref={fileRef}
           type="file"
-          accept={[PICTURE_ACCEPT, mode === 'agent' || videoRefs.videos ? 'video/mp4,video/webm' : '', mode === 'agent' ? FONT_ACCEPT : '', takesAudio ? 'audio/*' : '', mode === 'model3d' ? '.glb,model/gltf-binary' : ''].filter(Boolean).join(',')}
+          accept={[PICTURE_ACCEPT, mode === 'agent' || videoRefs.videos ? 'video/mp4,video/webm' : '', mode === 'agent' ? FONT_ACCEPT : '', mode === 'agent' ? DOC_ACCEPT : '', takesAudio ? 'audio/*' : '', mode === 'model3d' ? '.glb,model/gltf-binary' : ''].filter(Boolean).join(',')}
           multiple={mode !== 'video' || videoRefs.multiple}
           hidden
           onChange={(e) => {
@@ -477,7 +486,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
           <ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />
           <ScrollRail className="composer-tools-rail" backLabel="Previous tools" onLabel="More tools"><DockSlot at="bar" /></ScrollRail><span className="tool-dock-eye-slot" />
         </div></> : <>
-        <AttachStrip ids={mode === 'agent' ? attachments.filter((id) => assets[id] || fontById(id)) : liveAttachments} />
+        <AttachStrip ids={mode === 'agent' ? attachments.filter((id) => assets[id] || fontById(id) || docById(id)) : liveAttachments} />
         {mode === 'video' ? <VideoDirectorBar compact /> : null}
         <div className="composer-prompt-row is-compact">
           <ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />

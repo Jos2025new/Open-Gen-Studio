@@ -259,7 +259,9 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(browseBtn).toBeTruthy();
     act(() => { browseBtn!.click(); });
     expect(host.querySelector('.browser-title')?.textContent).toBe('Browse');
-    expect(host.querySelector('.lib-col-card.is-disabled')?.textContent).toContain('Projects');
+    const projCard = [...host.querySelectorAll<HTMLButtonElement>('.lib-col-card')].find((b) => b.textContent?.includes('Projects'));
+    expect(projCard).toBeTruthy();
+    expect(projCard?.disabled).toBe(false);
     const favBtn = [...host.querySelectorAll<HTMLButtonElement>('.lib-col-card')].find((b) => b.textContent?.includes('Favorites'));
     expect(favBtn).toBeTruthy();
     act(() => { favBtn!.click(); });

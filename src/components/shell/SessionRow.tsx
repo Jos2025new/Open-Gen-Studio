@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, ArchiveRestore, Box, Eye, EyeOff, Image, MessageSquare, Music, Pencil, PenTool, Pin, PinOff, Trash, Video, Workflow } from '../ui/icons';
+import { Archive, ArchiveRestore, Box, Eye, EyeOff, Folder, Image, MessageSquare, Music, Pencil, PenTool, Pin, PinOff, Trash, Video, Workflow } from '../ui/icons';
 import { renameSession, selectSession, setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
 import { isRunning } from '../../engine/jobs';
@@ -12,6 +12,8 @@ import { setUserHidden } from '../../store/userHidden';
 import { setSessionsArchived } from '../../store/sessionArchive';
 import type { Asset, ComposerMode, Generation, Session, Workspace } from '../../engine/types';
 import type { HeadDef } from '../gallery/ListColumns';
+import { ProjectBadge } from '../projects/ProjectIcons';
+import { SendToProjectList } from '../projects/SendToProjectMenu';
 
 export type QuickMode = 'all' | ComposerMode;
 export const QUICK_MODES = [{ id: 'agent', label: 'Agent', icon: Workflow }, { id: 'image', label: 'Images', icon: Image }, { id: 'video', label: 'Videos', icon: Video }, { id: 'audio', label: 'Audio', icon: Music }, { id: 'model3d', label: '3D', icon: Box }] as const;
@@ -112,6 +114,8 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(session.title);
   const [confirming, setConfirming] = useState(false);
+  const [movingProject, setMovingProject] = useState(false);
+  const project = useStore((s) => (session.projectId ? s.projects[session.projectId] : undefined));
   const docs = session.docs.length;
   const nodes = session.graph.nodes.filter((n) => n.data?.kind !== 'ref' && !n.omni).length;
   const canvases = sessionCanvases(session);
@@ -146,9 +150,12 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
     <IconButton icon={session.userHidden ? Eye : EyeOff} label={session.userHidden ? 'Unhide' : 'Hide'} size="sm" onClick={(e) => { e.stopPropagation(); hide(); }} />
     <IconButton icon={session.archived ? ArchiveRestore : Archive} label={session.archived ? 'Restore session' : 'Archive session'} size="sm" onClick={(e) => { e.stopPropagation(); archive(); }} />
   </>;
-  const menu = <CardMenu label="Session actions" className="pc-hover">{(close) => confirming
+  const menu = <CardMenu label="Session actions" className="pc-hover">{(close) => movingProject
+    ? <SendToProjectList kind="session" ids={[session.id]} currentProjectId={session.projectId} onBack={() => setMovingProject(false)} onDone={() => { setMovingProject(false); close(); }} />
+    : confirming
     ? <MenuConfirm text={`Delete “${session.title}” with its conversation, nodes, designs and assets?`} extra={<RunningNote ids={[session.id]} />} action="Delete" onCancel={() => setConfirming(false)} onConfirm={() => { close(); deleteSession(session.id); }} />
     : <>
+      <MenuItem icon={Folder} onClick={() => setMovingProject(true)}>{project ? `Project: ${project.name}` : 'Move to project'}</MenuItem>
       <MenuItem icon={Pencil} onClick={() => { close(); setDraft(session.title); window.setTimeout(() => setEditing(true), 0); }}>Rename</MenuItem>
       {inRow ? null : <>
         <MenuItem icon={session.archived ? ArchiveRestore : Archive} onClick={() => { close(); archive(); }}>{session.archived ? 'Restore session' : 'Archive session'}</MenuItem>
@@ -174,7 +181,7 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
         {onToggle ? <CardCheck checked={selected} label={`Select ${session.title}`} onToggle={onToggle} /> : null}
         <span className="pc-thumb sess-cover" aria-hidden="true">{cover}</span>
         <div role="button" tabIndex={0} className="session-main pc-text" onClick={open} onDoubleClick={rename} onKeyDown={keys}>
-          <span className="pc-title-line">{title}{openTag}</span>
+          <span className="pc-title-line">{title}{openTag}{project ? <ProjectBadge project={project} compact /> : null}</span>
           <span className="pc-info-sub num pc-cols-alt">{[modeLabel, ...details].filter(Boolean).join(' · ') || 'empty'}</span>
         </div>
         {hiddenMark}
@@ -208,7 +215,7 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
     return (
       <div className={`sess-tile pc-card pc-tile${flags}${tap.armed ? ' is-armed' : ''}${editing ? ' is-editing' : ''}`}>
         {coverButton}{check}{hiddenMark}
-        <div className="pc-info">{title}{meta}{figures}{actions}</div>
+        <div className="pc-info">{title}{project ? <ProjectBadge project={project} compact /> : null}{meta}{figures}{actions}</div>
       </div>
     );
   }
@@ -216,7 +223,7 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
   return (
     <div className={`sess-card pc-card pc-fade${flags}${tap.armed ? ' is-armed' : ''}${editing ? ' is-editing' : ''}`}>
       {coverButton}{check}{hiddenMark}
-      <div className="pc-info">{title}{meta}{figures}{actions}</div>
+      <div className="pc-info">{title}{project ? <ProjectBadge project={project} compact /> : null}{meta}{figures}{actions}</div>
     </div>
   );
 }

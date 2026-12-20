@@ -47,6 +47,10 @@ const MIME_EXT = {
   'audio/ogg': 'ogg',
   'audio/flac': 'flac',
   'audio/webm': 'weba',
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'text/markdown': 'md',
+  'text/plain': 'txt',
 };
 const EXT_MIME = Object.fromEntries(Object.entries(MIME_EXT).map(([m, e]) => [e, m]));
 const SAFE = /^[A-Za-z0-9_-]+$/;

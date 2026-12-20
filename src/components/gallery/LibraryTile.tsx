@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  Box, Eye, EyeOff, Palette, Pencil, Shapes, Sparkles, Tag, Trash, UserRound, type LucideIcon,
+  Box, Eye, EyeOff, Folder, Palette, Pencil, Shapes, Sparkles, Tag, Trash, UserRound, type LucideIcon,
 } from '../ui/icons';
 import { setUi, toast, useStore } from '../../store/store';
 import { setUserHidden } from '../../store/userHidden';
@@ -23,6 +23,8 @@ import { AssetMedia } from '../ui/AssetMedia';
 import type { Asset, Subject, SubjectKind, Workspace } from '../../engine/types';
 import { CardActions, Figures } from './GalleryTiles';
 import { CardMenu, MenuConfirm, MenuItem, useTapReveal, type ItemView } from '../ui/PanelControls';
+import { ProjectBadge } from '../projects/ProjectIcons';
+import { SendToProjectList } from '../projects/SendToProjectMenu';
 
 export type OpenSpace = 'studio' | 'designer' | 'nodes';
 export type OpenStyle = (next: 'new' | { id: string; edit?: boolean } | null) => void;
@@ -68,6 +70,7 @@ export async function openKitIn(sessionId: string, id: string, space: OpenSpace)
 export function LibraryTile({ item, view, cells, onOpenKit, onOpenStyle, kitMenu }: { item: Subject; view: ItemView; /** Its columns in a list that has them. */ cells?: ReactNode; onOpenKit: (id: string) => void; onOpenStyle: OpenStyle; kitMenu: (item: Subject, close: () => void) => ReactNode }) {
   const assets = useStore((s) => s.assets), sessionId = useStore((s) => s.activeSessionId), workspace = useStore((s) => s.ui.workspace);
   const usingStyle = useStore((s) => s.composer.styleId === item.id);
+  const project = useStore((s) => (item.projectId ? s.projects[item.projectId] : undefined));
   const kit = isKit(item), isStyle = !kit && isVisualStyle(item), cover = coverOf(item, assets), title = kit || isStyle ? item.name : `@${item.name}`;
   const open = () => {
     if (hasSections(item)) onOpenKit(item.id);
@@ -77,14 +80,20 @@ export function LibraryTile({ item, view, cells, onOpenKit, onOpenStyle, kitMenu
     } else if (isStyle) onOpenStyle({ id: item.id });
     else if (cover) setUi({ lightbox: { assetIds: [cover, ...item.refAssetIds], index: 0 } });
   };
-  const tap = useTapReveal(open), [confirming, setConfirming] = useState(false);
+  const tap = useTapReveal(open), [confirming, setConfirming] = useState(false), [movingProject, setMovingProject] = useState(false);
   const kindLabel = kit ? KIT_META[item.kind as KitKind].singular : SUBJECT_KINDS.find((k) => k.value === (item.kind ?? 'character'))?.label;
   const KindIcon = kit ? KIT_META[item.kind as KitKind].icon : SUBJECT_ICONS[(item.kind as SubjectKind | undefined) ?? 'character'];
   const hiddenMark = item.userHidden ? <span className="pc-hidden-badge" title="Hidden"><EyeOff size={12} /></span> : null;
   const subRemoveText = `Remove ${title} from the library? Its images stay in Generated.`;
-  const menu = <CardMenu label={`More actions for ${title}`} className="pc-hover">{(close) => kit ? kitMenu(item, close)
+  const menu = <CardMenu label={`More actions for ${title}`} className="pc-hover">{(close) => movingProject
+    ? <SendToProjectList kind="subject" ids={[item.id]} currentProjectId={item.projectId} onBack={() => setMovingProject(false)} onDone={() => { setMovingProject(false); close(); }} />
+    : kit ? <>
+      <MenuItem icon={Folder} onClick={() => setMovingProject(true)}>{project ? `Project: ${project.name}` : 'Move to project'}</MenuItem>
+      {kitMenu(item, close)}
+    </>
     : confirming ? <MenuConfirm text={subRemoveText} action="Remove" onCancel={() => setConfirming(false)} onConfirm={() => { deleteSubject(item.id); close(); }} />
       : <>
+        <MenuItem icon={Folder} onClick={() => setMovingProject(true)}>{project ? `Project: ${project.name}` : 'Move to project'}</MenuItem>
         {isStyle ? <>
           <MenuItem icon={Sparkles} selected={usingStyle} onClick={() => { selectVisualStyle(usingStyle ? null : item.id); close(); }}>Use style</MenuItem>
           <MenuItem icon={Pencil} onClick={() => { onOpenStyle({ id: item.id, edit: true }); close(); }}>Edit style</MenuItem>
@@ -104,6 +113,7 @@ export function LibraryTile({ item, view, cells, onOpenKit, onOpenStyle, kitMenu
     return <div className={`g-tile lib-tile pc-row${item.userHidden ? ' is-hidden-item' : ''}`}>
       <button type="button" className="g-open pc-thumb" style={glyphStyle} aria-label={`Open ${title}`} onClick={open}>{thumb}</button>
       <span className="pc-text"><span className="pc-info-title">{title}</span><span className="pc-info-sub">{item.description || kindLabel}</span></span>
+      {project ? <ProjectBadge project={project} compact /> : null}
       {hiddenMark}{cells}<span className="pc-tools">{openButton('pc-go')}{menu}</span>
     </div>;
   }
@@ -117,6 +127,7 @@ export function LibraryTile({ item, view, cells, onOpenKit, onOpenStyle, kitMenu
       {hiddenMark}
       <div className={`pc-info${view === 'card' ? ' pc-hover' : ''}`}>
         <span className="pc-info-title">{title}</span>
+        {project ? <ProjectBadge project={project} compact /> : null}
         {item.description ? <span className="pc-info-sub">{item.description}</span> : null}
         {figures}
         <CardActions main={openButton()}>{menu}</CardActions>

@@ -20,26 +20,26 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 590 | 485 |
-| [store.ts](../src/store/store.ts) | 413 | 520 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 207 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 154 | 1 |
-| [actions.ts](../src/engine/design/actions.ts) | 116 | 127 |
-| [doc.ts](../src/engine/design/doc.ts) | 100 | 171 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 95 | 10 |
-| [id.ts](../src/lib/id.ts) | 81 | 0 |
+| [types.ts](../src/engine/types.ts) | 593 | 485 |
+| [store.ts](../src/store/store.ts) | 425 | 525 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 218 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 162 | 1 |
+| [actions.ts](../src/engine/design/actions.ts) | 117 | 127 |
+| [doc.ts](../src/engine/design/doc.ts) | 101 | 171 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 97 | 10 |
+| [id.ts](../src/lib/id.ts) | 83 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 47 |
-| [media.ts](../src/lib/media.ts) | 70 | 100 |
-| [raster.ts](../src/engine/design/raster.ts) | 64 | 52 |
+| [media.ts](../src/lib/media.ts) | 71 | 100 |
+| [raster.ts](../src/engine/design/raster.ts) | 65 | 52 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 58 | 3 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 57 | 3 |
 | [index.ts](../src/engine/params/index.ts) | 52 | 21 |
+| [pages.ts](../src/engine/design/pages.ts) | 50 | 17 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 50 | 15 |
-| [pages.ts](../src/engine/design/pages.ts) | 49 | 17 |
+| [actions.ts](../src/engine/actions.ts) | 46 | 44 |
 | [render.ts](../src/engine/design/render.ts) | 46 | 23 |
-| [actions.ts](../src/engine/actions.ts) | 44 | 44 |
-| [viewCoordinates.ts](../src/engine/design/viewCoordinates.ts) | 40 | 5 |
+| [format.ts](../src/lib/format.ts) | 43 | 1 |
 
 ## Por área
 
@@ -53,15 +53,16 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/gallery` | 16 | 16 |
 | `src/components/node` | 34 | 47 |
 | `src/components/omni` | 6 | 6 |
-| `src/components/shell` | 43 | 44 |
+| `src/components/projects` | 9 | 1 |
+| `src/components/shell` | 45 | 44 |
 | `src/components/space` | 10 | 10 |
 | `src/components/studio` | 9 | 9 |
 | `src/components/ui` | 29 | 38 |
-| `src/engine` | 115 | 577 |
-| `src/engine/agent` | 67 | 190 |
+| `src/engine` | 116 | 579 |
+| `src/engine/agent` | 67 | 191 |
 | `src/engine/color` | 24 | 26 |
 | `src/engine/commands` | 7 | 77 |
-| `src/engine/design` | 231 | 364 |
+| `src/engine/design` | 232 | 366 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 15 |
 | `src/engine/gpu` | 6 | 1 |
@@ -73,10 +74,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 102 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 49 | 590 |
-| `src/store` | 20 | 524 |
+| `src/lib` | 49 | 591 |
+| `src/store` | 22 | 530 |
 
-330 de 1027 módulos no tienen ningún test que los importe directamente.
+340 de 1042 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

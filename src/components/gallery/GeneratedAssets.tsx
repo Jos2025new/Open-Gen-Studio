@@ -17,6 +17,7 @@ import { JustifiedGrid } from '../ui/JustifiedGrid';
 import { rowHeightFor } from '../../lib/justifiedRows';
 import { GridSizeSlider, GroupCheck, LayoutSegmented, PanelPopover, SearchToggle, SortSegmented, ToggleRow, type ItemView } from '../ui/PanelControls';
 import { BrowserHeader, BrowserSearchBar, BrowserSelectBar } from '../ui/BrowserChrome';
+import { SendToProjectList } from '../projects/SendToProjectMenu';
 import { setUserHidden } from '../../store/userHidden';
 import { generationTitle } from '../assets/GenerationInfo';
 import { usePref } from '../ui/hooks';
@@ -93,6 +94,7 @@ export function GeneratedAssets({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectingMode, setSelectingMode] = useState(false);
   const del = usePopover();
+  const bulkProject = usePopover();
 
   useEffect(() => {
     if (!filterSeed) return;
@@ -297,6 +299,10 @@ export function GeneratedAssets({
           }
           right={
             <>
+              <IconButton ref={bulkProject.ref} icon={Folder} label="Move to project" size="sm" onClick={bulkProject.toggle} />
+              <Popover open={bulkProject.open} anchor={bulkProject.ref} onClose={bulkProject.close} width={240} label="Move to project">
+                <SendToProjectList kind="asset" ids={ids} onDone={() => { bulkProject.close(); setSelectingMode(false); setSelected(new Set()); }} />
+              </Popover>
               <IconButton icon={allHidden ? Eye : EyeOff} label={allHidden ? 'Unhide' : 'Hide'} size="sm" onClick={() => { setUserHidden('asset', ids, !allHidden); setSelectingMode(false); setSelected(new Set()); }} />
               <IconButton icon={Paperclip} label="Use as references" size="sm" onClick={() => ids.forEach((id) => addAsReference(id))} />
               <IconButton icon={Download} label="Download" size="sm" onClick={() => ids.forEach((id) => void downloadAsset(id))} />

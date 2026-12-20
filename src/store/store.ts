@@ -41,7 +41,10 @@ import type {
 // State shape
 
 import type { CatalogState, CatalogStatus, ComposerState, Settings, Toast } from './storeTypes';
+import type { Project } from './projects';
+import type { ProjectDocument } from './documents';
 export type { CatalogState, CatalogStatus, ComposerState, Settings, Toast };
+export type { Project, ProjectDocument };
 
 export interface UiState extends PageUiPrefs {
   workspace: Workspace;
@@ -59,6 +62,8 @@ export interface UiState extends PageUiPrefs {
   textView?: string | null;
   /** Which Home section shows; set from outside to open Home on it (the Library icon of a Space). Default 'home'. */
   homeTab?: 'home' | 'projects' | 'sessions' | 'gallery';
+  /** Active project shown inside the Projects view; null/undefined shows the Projects grid. */
+  activeProjectId?: string | null;
   /** Unsent text in the Home prompt, per session (keyed by session id); kept across tabs and reloads, pruned of deleted sessions. */
   homeDrafts?: Record<string, string>;
   panel: 'gallery' | 'sessions' | 'spending' | null;
@@ -155,6 +160,10 @@ export interface AppState {
   assets: Record<string, Asset>;
   /** Saved characters, objects, products and styles, shared by every session (@Name). */
   library: Subject[];
+  /** User-created project folders grouping sessions and Library items. */
+  projects: Record<string, Project>;
+  /** Imported or created documents (.md, .txt, .docx, .pdf, .svg) for Projects, Chat and Designer. */
+  documents: Record<string, ProjectDocument>;
   composer: ComposerState;
   catalog: CatalogState;
   ui: UiState;
@@ -218,6 +227,8 @@ const initial: AppState = {
   tickets: {},
   assets: {},
   library: [],
+  projects: {},
+  documents: {},
   composer: {
     mode: 'agent',
     agentStyle: 'auto',
@@ -274,6 +285,8 @@ export const useStore = create<AppState>()(
       tickets: compactApprovalTickets(s.tickets, s.generations, s.sessions),
       assets: s.assets,
       library: s.library,
+      projects: s.projects,
+      documents: s.documents,
       composer: { ...s.composer, editing: undefined } as Omit<ComposerState, 'editing'>,
       ui: pickUi(s.ui),
     }),

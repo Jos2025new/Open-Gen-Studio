@@ -13,6 +13,7 @@ import { editCompound } from './nodecore/edit';
 import { clearGenerationPass } from './budget';
 import { libraryAssetOwners } from './libraryGraph';
 import { isFontFile, keepInLibrary, keepInSession, storeFonts } from './fontFiles';
+import { isDocumentFile, storeDocuments } from './documentFiles';
 import { extractIccFromImage } from './color/iccParse';
 import { registerProfile } from './color/profiles';
 import type { AssetColorMeta } from './color/types';
@@ -185,13 +186,25 @@ export async function uploadFiles(files: File[]): Promise<string[]> {
 }
 
 export async function attachFiles(all: File[]): Promise<void> {
-  const files = all.filter((f) => !isFontFile(f)), fontFiles = all.filter(isFontFile), sessionId = get().activeSessionId, keep = get().settings.keepAttachments !== false;
+  const fontFiles = all.filter(isFontFile);
+  const docFiles = all.filter((f) => !isFontFile(f) && isDocumentFile(f));
+  const files = all.filter((f) => !isFontFile(f) && !isDocumentFile(f));
+  const sessionId = get().activeSessionId, keep = get().settings.keepAttachments !== false;
+  const activeProjectId = get().sessions[sessionId]?.projectId;
   if (fontFiles.length) try {
     const fonts = await storeFonts(fontFiles);
     keepInSession(sessionId, fonts);
     if (keep) keepInLibrary(fonts);
     setComposer((c) => ({ attachments: [...c.attachments, ...fonts.map((f) => f.id)] }));
   } catch (err) { toast((err as Error).message, 'error'); }
+  if (docFiles.length) {
+    if (get().composer.mode !== 'agent') {
+      toast('Documents (.md, .txt, .docx, .pdf) can only be attached in Studio (Agent) mode.', 'info');
+    } else try {
+      const docs = await storeDocuments(docFiles, { projectId: activeProjectId });
+      setComposer((c) => ({ attachments: [...c.attachments, ...docs.map((d) => d.id)] }));
+    } catch (err) { toast((err as Error).message, 'error'); }
+  }
   if (!files.length) return;
   const ids = await uploadFiles(files);
   if (keep && ids.length) useStore.setState((st) => ({ assets: { ...st.assets, ...Object.fromEntries(ids.flatMap((id) => (st.assets[id] ? [[id, { ...st.assets[id], kept: true }]] : []))) } }));

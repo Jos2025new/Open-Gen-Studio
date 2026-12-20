@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
-import { Frame, Images, Sparkles, SwatchBook, type LucideIcon } from '../ui/icons';
+import { Folder, Frame, Images, Sparkles, SwatchBook, type LucideIcon } from '../ui/icons';
 import { useStore } from '../../store/store';
+import { useStudioHub, useStudioHubTab } from '../../lib/studioHub';
 import {
   OMNI_ITEM,
   SPACES,
@@ -9,9 +10,11 @@ import {
   openDesigns,
   openLibrary,
   openOmni,
+  openProjects,
   openSpace,
   openStudioHub,
 } from './navModel';
+import { SidebarProjects } from './SidebarProjects';
 import { SidebarSessions } from './SidebarSessions';
 
 /*
@@ -175,6 +178,8 @@ function WideNav({ onNavigate }: { onNavigate?: () => void }) {
         {libraryLinks.map((e) => <Item key={e.key} e={e} variant="row" after={onNavigate} />)}
       </div>
       <hr className="nav-sep" />
+      <SidebarProjects onNavigate={onNavigate} />
+      <hr className="nav-sep" />
       <SidebarSessions onNavigate={onNavigate} />
     </>
   );
@@ -199,11 +204,27 @@ function Direct({ e, onNavigate }: { e: Entry; onNavigate?: () => void }) {
 
 function NarrowNav({ onNavigate }: { onNavigate?: () => void }) {
   const { studio, spaces, libraryLinks } = useEntries();
+  const home = useStore((s) => !!s.ui.home);
+  const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
+  const studioHubOpen = useStudioHub();
+  const studioHubTab = useStudioHubTab();
+  const projectsActive = (studioHubOpen && studioHubTab === 'projects') || (home && homeTab === 'projects');
   return (
     <>
       <Direct e={studio} onNavigate={onNavigate} />
       <CreateNavButton wide={false} onNavigate={onNavigate} />
       <LibraryNavButton wide={false} onNavigate={onNavigate} />
+      <button
+        type="button"
+        className={`side-btn nav-icon ${projectsActive ? 'is-active' : ''}`}
+        aria-label="Projects"
+        aria-current={projectsActive ? 'page' : undefined}
+        data-tip="Projects — group sessions and Library files"
+        data-tip-side="right"
+        onClick={() => { openProjects(null); onNavigate?.(); }}
+      >
+        <Folder size={18} strokeWidth={1.7} />
+      </button>
       <span className="side-sep" aria-hidden="true" />
       {spaces.map((e) => <Direct key={e.key} e={e} onNavigate={onNavigate} />)}
       <span className="side-sep" aria-hidden="true" />

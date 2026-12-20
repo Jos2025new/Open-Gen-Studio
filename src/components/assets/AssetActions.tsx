@@ -17,6 +17,7 @@ import {
   FastForward,
   FileText,
   Film,
+  Folder,
   Frame,
   Grid3x3,
   IdCard,
@@ -55,6 +56,7 @@ import { DOCK_GROUP_LABEL, DOCK_GROUP_ORDER, opGroup, type OpGroupId } from './o
 import { OpForm } from './OpForm';
 import { SaveStyleForm } from './SaveStyleForm';
 import { captureOfAsset } from '../../engine/captureLibrary';
+import { SendToProjectList } from '../projects/SendToProjectMenu';
 
 export const OP_ICONS: Record<OpId, LucideIcon> = {
   relight: Sun,
@@ -240,9 +242,10 @@ export function AssetActions({ assetId, parentId, compact = false, menuOnly = fa
 export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: 'sm' | 'md' }) {
   const asset = useStore((s) => s.assets[assetId]), sessionId = useStore((s) => s.activeSessionId);
   const library = useStore((s) => s.library), workspace = useStore((s) => s.ui.workspace);
+  const currentProject = useStore((s) => (asset?.projectId ? s.projects[asset.projectId] : undefined));
   const pop = usePopover();
   const [subject, setSubject] = useState(false), [styleForm, setStyleForm] = useState(false);
-  const [mood, setMood] = useState(false), [moodBusy, setMoodBusy] = useState(false), moodRef = useRef(false);
+  const [mood, setMood] = useState(false), [projectMenu, setProjectMenu] = useState(false), [moodBusy, setMoodBusy] = useState(false), moodRef = useRef(false);
   const [subjectName, setSubjectName] = useState('');
   const [subjectKind, setSubjectKind] = useState<SubjectKind>('character');
   // A reference sheet can be saved as its four views (Grid-split); on by default for sheets only.
@@ -254,7 +257,7 @@ export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: '
   const taken = subjectName.trim() ? libraryItem(subjectName) : undefined;
   if (!asset) return null;
   const kits = library.filter((s) => isKit(s) && !s.userHidden);
-  const close = () => { pop.close(); setSubject(false); setStyleForm(false); setMood(false); };
+  const close = () => { pop.close(); setSubject(false); setStyleForm(false); setMood(false); setProjectMenu(false); };
   const addToKit = async (target?: Subject, kind: KitKind = 'moodboard') => {
     if (moodRef.current) return;
     if (target?.graph?.nodes.some((n) => n.data.kind === 'asset' && n.data.assetId === assetId)) { toast(`Already in "${target.name}".`, 'info'); close(); return; }
@@ -278,9 +281,11 @@ export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: '
   };
   return (
     <>
-      <IconButton ref={pop.ref} icon={Send} label="Send to" size={size} active={pop.open} onClick={() => { setSubject(false); setMood(false); pop.toggle(); }} />
+      <IconButton ref={pop.ref} icon={Send} label="Send to" size={size} active={pop.open} onClick={() => { setSubject(false); setMood(false); setProjectMenu(false); pop.toggle(); }} />
       <Popover open={pop.open} anchor={pop.ref} onClose={close} width={subject || styleForm ? 320 : 240} label="Send to">
-        {mood ? (
+        {projectMenu ? (
+          <SendToProjectList kind="asset" ids={[assetId]} currentProjectId={asset.projectId} onBack={() => setProjectMenu(false)} onDone={close} />
+        ) : mood ? (
           <div className="menu">
             <MenuItem icon={ChevronLeft} label="Add to moodboard or kit" onClick={() => setMood(false)} />
             {kits.map((m) => <MenuItem key={m.id} icon={KIT_META[m.kind as KitKind].icon} label={m.name} disabled={moodBusy} onClick={() => void addToKit(m)} />)}
@@ -321,6 +326,12 @@ export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: '
         ) : (
           <div className="menu">
             <div className="menu-sep-label">Send to</div>
+            <MenuItem
+              icon={Folder}
+              label={currentProject ? `Project: ${currentProject.name}` : 'Move to project'}
+              tip="Organize this file in a Project folder"
+              onClick={() => setProjectMenu(true)}
+            />
             {asset.kind === 'image' ? (
               <>
                 <MenuItem

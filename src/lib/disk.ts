@@ -129,6 +129,20 @@ export const disk = {
     return text || null;
   },
 
+  /** Strict read for conflict recovery: distinguishes HTTP 5xx/network failure (`ok: false`) from a real empty disk (`ok: true, text: null`). */
+  async fetchStateStrict(): Promise<{ ok: true; text: string | null } | { ok: false }> {
+    if (!(await diskAvailable())) return { ok: false };
+    const res = await fetch('/x/store/state', { cache: 'no-store' }).catch(() => null);
+    if (!res || (!res.ok && res.status !== 404)) return { ok: false };
+    const text = res.ok ? await res.text().catch(() => null) : '';
+    if (text === null) return { ok: false };
+    baseAt = savedAtOf(text);
+    clearUnconfirmed();
+    if (text) seedDeltaFromText(text);
+    else deltaClient = createDeltaClient();
+    return { ok: true, text: text || null };
+  },
+
   /**
    * One write that says it was built on the disk state `base`; 'conflict' when the disk holds another one.
    * Used at load time for a browser copy newer than the disk's.
@@ -156,6 +170,23 @@ export const disk = {
     deltaClient = createDeltaClient();
     clearUnconfirmed();
   },
+
+  /** Captures internal sync/conflict state so failed recovery attempts can roll back without clearing `stale`. */
+  snapshot() {
+    return { stale, lastRejection, available, baseAt, deltaClient, unconfirmedCommits: [...unconfirmedCommits] };
+  },
+
+  restore(snap: { stale: boolean; lastRejection: Rejection | null; available: Promise<boolean> | null; baseAt: number; deltaClient: ReturnType<typeof createDeltaClient>; unconfirmedCommits: string[] }): void {
+    stale = snap.stale;
+    lastRejection = snap.lastRejection;
+    available = snap.available;
+    baseAt = snap.baseAt;
+    deltaClient = snap.deltaClient;
+    unconfirmedCommits = [...snap.unconfirmedCommits];
+  },
+
+  /** True when the local disk server responds to ping. */
+  isAvailable: (): Promise<boolean> => diskAvailable(),
 
   /** True once another tab saved newer work: this tab stops sending to the disk (it keeps saving in the browser). */
   isStale: () => stale,

@@ -317,7 +317,7 @@ describe('Library cards', () => {
     click(tile.querySelector('.pc-card-actions .attach-toggle'));
     expect(useStore.getState().composer.attachments).toEqual(['c']);
     click([...host.querySelectorAll('.g-tile')][1].querySelector('[aria-label="More actions"]'));
-    expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Download', 'Hide', 'Delete']);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Send to…', 'Download', 'Hide', 'Delete']);
     click([...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === 'Delete') ?? null);
     expect(document.querySelector('.confirm')?.textContent).toContain('Delete this asset?');
     click([...document.querySelectorAll('.confirm button')].find((b) => b.textContent === 'Cancel') ?? null);

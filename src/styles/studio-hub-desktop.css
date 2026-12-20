@@ -19,9 +19,9 @@
 @media (min-width: 768px) {
   .sidebar::before,
   .sidebar:not(.is-folded):not(.is-peek)::before {
-    background: color-mix(in oklab, var(--surface) 38%, transparent);
+    background: color-mix(in oklab, var(--surface) 64%, transparent);
     backdrop-filter: blur(1rem);
-    border-color: color-mix(in oklab, var(--border) 42%, transparent);
+    border-color: color-mix(in oklab, var(--border) 58%, transparent);
   }
 
   .studio-sessions-hub {

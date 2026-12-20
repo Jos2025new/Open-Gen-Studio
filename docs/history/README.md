@@ -100,6 +100,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [097: Designer — modos de viewport estilo Blender, reorganización móvil/desktop, toolbox personalizable, Elements 2×2, Color Picker 3 tabs y auditorías (2026-12-18/19)](097-designer-viewport-blender.md).
 - [098: Designer — Rich Text, Outline navegable, PDF interactivo, Color Picker, MobileBottomSheet y Layers 2 columnas (2026-12-19)](098-designer-rich-text-outline-pdf.md).
 - [099: Desktop Tauri v2, Settings modal, Sidebar redimensionable, Welcome launcher y SEO GitHub (2026-12-19/20)](099-desktop-tauri-settings-welcome-seo.md).
+- [100: Projects en Studio, Documentos (.md/.txt/.docx/.pdf/.svg), Browse file manager y recuperación de conflictos `Use this tab` (2026-12-20)](100-projects-documents-browse-save-recovery.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

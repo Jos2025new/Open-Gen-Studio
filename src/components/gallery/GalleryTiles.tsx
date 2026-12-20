@@ -1,7 +1,8 @@
 import { useState, type MouseEvent, type ReactNode } from 'react';
-import { AudioLines, Box, Clock, Copy, Download, Eye, EyeOff, FileText, Film, MessageSquare, Paperclip, RotateCcw, Star, Trash } from '../ui/icons';
+import { AudioLines, Box, ChevronLeft, Clock, Copy, Download, Eye, EyeOff, FileText, Film, Folder, MessageSquare, Paperclip, PenTool, RotateCcw, Send, Star, Trash, Workflow } from '../ui/icons';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
-import { copyText, deleteAssets, downloadAsset, toggleFavorite } from '../../engine/actions';
+import { addAsReference, copyText, deleteAssets, downloadAsset, sendToNodes, toggleFavorite } from '../../engine/actions';
+import { openAssetInDesigner } from '../../engine/design/actions';
 import { canReuse, reuseGeneration } from '../../engine/reuse';
 import { setUserHidden } from '../../store/userHidden';
 import { formatDuration, formatRelative } from '../../lib/format';
@@ -11,6 +12,8 @@ import { AgentAttachToggle } from '../assets/AgentAttachToggle';
 import { CardCheck, CardMenu, MenuConfirm, MenuItem, useTapReveal, type ItemView } from '../ui/PanelControls';
 import { generationTitle } from '../assets/GenerationInfo';
 import { TextResult } from '../assets/TextResult';
+import { ProjectBadge } from '../projects/ProjectIcons';
+import { SendToProjectList } from '../projects/SendToProjectMenu';
 import type { Asset, Generation } from '../../engine/types';
 import { ColumnCells, columnValues } from './ListColumns';
 import '../assets/text-result.css';
@@ -28,10 +31,26 @@ export const assetTitle = (asset: Asset, g?: Generation) => g?.prompt || asset.n
 function AssetMenuItems({ asset, close, inRow }: { asset: Asset; close: () => void; inRow: boolean }) {
   useStore((s) => s.assets);
   useStore((s) => s.catalog.models);
+  const sessionId = useStore((s) => s.activeSessionId);
+  const currentProject = useStore((s) => (asset.projectId ? s.projects[asset.projectId] : undefined));
   const [confirming, setConfirming] = useState(false);
+  const [sub, setSub] = useState<'root' | 'send' | 'project'>('root');
   if (confirming) return <MenuConfirm text="Delete this asset? The file is removed from this browser." action="Delete" onCancel={() => setConfirming(false)} onConfirm={() => { deleteAssets([asset.id]); close(); }} />;
+  if (sub === 'project') {
+    return <SendToProjectList kind="asset" ids={[asset.id]} currentProjectId={asset.projectId} onBack={() => setSub('send')} onDone={close} />;
+  }
   const run = (f: () => void) => () => { f(); close(); };
+  if (sub === 'send') {
+    return <>
+      <MenuItem icon={ChevronLeft} onClick={() => setSub('root')}>Send to</MenuItem>
+      <MenuItem icon={Folder} onClick={() => setSub('project')}>{currentProject ? `Project: ${currentProject.name}` : 'Move to project'}</MenuItem>
+      {asset.kind === 'image' ? <MenuItem icon={PenTool} onClick={run(() => void openAssetInDesigner(sessionId, asset.id))}>Open in Designer</MenuItem> : null}
+      <MenuItem icon={Paperclip} onClick={run(() => addAsReference(asset.id))}>Use as reference</MenuItem>
+      <MenuItem icon={Workflow} onClick={run(() => sendToNodes(asset.id))}>Add to Node canvas</MenuItem>
+    </>;
+  }
   return <>
+    <MenuItem icon={Send} onClick={() => setSub('send')}>Send to…</MenuItem>
     {inRow ? null : <>
       <MenuItem icon={Download} onClick={run(() => void downloadAsset(asset.id))}>Download</MenuItem>
       <MenuItem icon={asset.userHidden ? Eye : EyeOff} onClick={run(() => setUserHidden('asset', [asset.id], !asset.userHidden))}>{asset.userHidden ? 'Unhide' : 'Hide'}</MenuItem>
@@ -52,6 +71,7 @@ const stop = (f: () => void) => (e: MouseEvent) => { e.stopPropagation(); f(); }
  *  a Cards tile (image on the left fading into the details) or a list row. */
 export function GalleryTile({ asset, selected, selecting, view, onOpen, onToggle }: { asset: Asset; selected: boolean; selecting: boolean; view: ItemView; onOpen: () => void; onToggle: () => void }) {
   const g = useStore((s) => asset.generationId ? s.generations[asset.generationId] : undefined);
+  const project = useStore((s) => (asset.projectId ? s.projects[asset.projectId] : undefined));
   const tap = useTapReveal(onOpen);
   const title = assetTitle(asset, g);
   const details = tileDetails(asset, g);
@@ -72,6 +92,7 @@ export function GalleryTile({ asset, selected, selecting, view, onOpen, onToggle
       <CardCheck checked={selected} label={`Select ${title}`} onToggle={onToggle} />
       <button type="button" className="g-open pc-thumb" onClick={onOpen} aria-label="Open"><AssetMedia assetId={asset.id} hoverPlay={false} /></button>
       <span className="pc-text"><span className="pc-info-title" title={title}>{title}</span><span className="pc-info-sub pc-cols-alt">{details}</span></span>
+      {project ? <ProjectBadge project={project} compact /> : null}
       {remote}{hiddenMark}<ColumnCells v={v} />{when}
       <span className="pc-tools">
         {use('pc-go')}
@@ -84,6 +105,7 @@ export function GalleryTile({ asset, selected, selecting, view, onOpen, onToggle
   }
   const info = <div className={`pc-info${view === 'card' ? ' pc-hover' : ''}`}>
     <span className="pc-info-title" title={title}>{title}</span>
+    {project ? <ProjectBadge project={project} compact /> : null}
     {/* The Grid card leaves the image room: the model and parameters fit one line; the Cards tile shows them as figures. */}
     {view === 'card' ? <span className="pc-info-sub num">{[details, formatRelative(asset.createdAt)].filter(Boolean).join(' · ')}</span> : <>
       <span className="pc-info-sub num">{g?.modelName ? <><span>{g.modelName}</span><span aria-hidden="true">·</span></> : null}{when}</span>

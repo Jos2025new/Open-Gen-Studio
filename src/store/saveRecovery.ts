@@ -1,9 +1,10 @@
+import type { DiskWriteResult } from '../lib/disk';
 import { downloadBlob } from '../lib/media';
 import { stateDb } from '../lib/idb';
 import { holdsWriterLock } from '../lib/writerLock';
 import { persistState } from './persistJson';
-import { beginStateSave, failSave, markStateDirty, reportSave, resetSaveStatus, saveStatus } from './saveStatus';
-import { useStore } from './store';
+import { beginStateSave, clearSaveConflict, failSave, markStateDirty, reportSave, resetSaveStatus, saveStatus } from './saveStatus';
+import { dismissToast, useStore } from './store';
 
 /** What the app would save right now (the store's `partialize`), without the API keys. */
 export function currentCopy(): Record<string, unknown> {
@@ -35,6 +36,47 @@ export async function keepThisVersion(): Promise<void> {
     console.error('Could not keep this version', err);
     failSave('Could not save to browser storage', false, version);
   } finally { keeping = false; }
+}
+
+let overwriting = false;
+/**
+ * "Use this tab (overwrite disk)": discards the conflict with another tab, re-syncs with disk's current baseAt,
+ * and saves this tab's version so normal autosaving resumes immediately.
+ */
+export async function overwriteDiskWithThisTab(): Promise<DiskWriteResult> {
+  if (overwriting || !holdsWriterLock()) return 'browser-only';
+  overwriting = true;
+  const prevStatus = saveStatus.getState();
+  const prevReason = prevStatus.reason === 'possible-loss' ? 'possible-loss' : 'conflict';
+  const prevRejected = prevStatus.reason === 'possible-loss' ? prevStatus.rejected : null;
+  const version = markStateDirty();
+  beginStateSave(version);
+  try {
+    const opts = useStore.persist.getOptions();
+    const result = await stateDb.forceUseLocal(opts.name!, () =>
+      persistState({ state: opts.partialize!(useStore.getState()), version: opts.version }),
+    );
+    if (result === 'ok' || result === 'browser-only' || result === 'rejected') {
+      // Clear stale conflict flag only AFTER forceUseLocal resolved, so the banner never disappears on HTTP 500/'fail'.
+      clearSaveConflict();
+      for (const t of useStore.getState().ui.toasts) {
+        if (t.text.includes('Another tab saved newer work')) dismissToast(t.id);
+      }
+    }
+    if (result === 'fail') {
+      // Keep the current guard banner visible instead of downgrading reason to 'disk' or overwriting possible-loss.
+      failSave('Could not reach the disk server to overwrite.', prevReason === 'conflict', version, { reason: prevReason, rejected: prevRejected });
+    } else {
+      reportSave(version, result);
+    }
+    return result;
+  } catch (err) {
+    console.error('Could not overwrite disk with this tab version', err);
+    failSave('Could not overwrite disk version.', prevReason === 'conflict', version, { reason: prevReason, rejected: prevRejected });
+    return 'fail';
+  } finally {
+    overwriting = false;
+  }
 }
 
 /** Replaceable in tests: reloading is the last step of a revert. */

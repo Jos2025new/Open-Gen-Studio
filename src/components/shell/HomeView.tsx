@@ -5,11 +5,12 @@ import type { AssetKind } from '../../engine/types';
 import { connectedProviders, modelsOf } from '../../engine/catalog';
 import { groupVariants } from '../../engine/variants';
 import { AssetMedia } from '../ui/AssetMedia';
-import { CREATE, SPACES, TOOLS_MAIN, TOOLS_MORE, openCreate, openSpace, openTool, type CreateItem, type ToolItem } from './navModel';
+import { CREATE, SPACES, TOOLS_MAIN, TOOLS_MORE, openCreate, openProjects, openSpace, openTool, type CreateItem, type ToolItem } from './navModel';
 import { isListed } from '../../lib/assetFilter';
 import { PanelEmbed } from './panelEmbed';
 import { SessionsPanel } from './SessionsPanel';
 import { GalleryPanel } from '../gallery/GalleryPanel';
+import { ProjectsPanel } from '../projects/ProjectsPanel';
 import { HomeHero } from './HomeHero';
 import { visibleSessions } from '../../store/spaceSession';
 import { SessionRow, sessionStats } from './SessionRow';
@@ -107,7 +108,13 @@ export function HomeView() {
   const families = useMemo(() => Object.fromEntries(CREATE.map((c) => [c.kind as AssetKind, groupVariants(modelsOf(c.kind), connectedProviders()).length])) as Record<AssetKind, number>, [catalog, keys]);
 
   return <div className="home" role="region" aria-label="Home"><div className="home-inner">
-    {tab === 'sessions' || tab === 'gallery' ? <PanelEmbed.Provider value><div className={`side-panel is-expanded home-embed panel-${tab}`}>{tab === 'sessions' ? <SessionsPanel /> : <GalleryPanel />}</div></PanelEmbed.Provider> : <>
+    {tab === 'sessions' || tab === 'gallery' || tab === 'projects' ? (
+      <PanelEmbed.Provider value>
+        <div className={`side-panel is-expanded home-embed panel-${tab}`}>
+          {tab === 'sessions' ? <SessionsPanel /> : tab === 'projects' ? <ProjectsPanel /> : <GalleryPanel />}
+        </div>
+      </PanelEmbed.Provider>
+    ) : <>
     <HomeHero />
 
     <section className="home-section" aria-label="Latest">
@@ -140,7 +147,7 @@ export function HomeView() {
       <div className="home-deep">
         <SpaceCard icon={SPACES[1].icon} title="Canvas" hint={SPACES[1].hint} cover={covers.node} onClick={() => openSpace(SPACES[1])} />
         <SpaceCard icon={SPACES[2].icon} title="Designer" hint={SPACES[2].hint} cover={covers.designer} onClick={() => openSpace(SPACES[2])} />
-        <SpaceCard icon={Folder} title="Projects" hint="Group sessions and files" disabled />
+        <SpaceCard icon={Folder} title="Projects" hint="Group sessions and files" onClick={() => openProjects(null)} />
       </div>
     </section>
   </>}
