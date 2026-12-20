@@ -1,8 +1,17 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [098](docs/history/098-designer-rich-text-outline-pdf.md) (`v0.6.0`, 2026-12-19).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [099](docs/history/099-desktop-tauri-settings-welcome-seo.md) (`v0.6.0+`, 2026-12-20).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
+
+## En preparación (tras `v0.6.0`)
+
+### Desktop Tauri v2, Settings centrado, Sidebar redimensionable, Welcome launcher y README bilingüe (2026-12-19/20) · [099](docs/history/099-desktop-tauri-settings-welcome-seo.md)
+- **Instaladores de escritorio (Tauri v2):** servidor local autónomo sin Vite (`server/standalone.mjs`) y empaquetado con Node 22 + `sharp` para **Windows** (`.exe` NSIS / `.msi`) y **Linux** (`.AppImage` / `.deb`), con workflow automático en GitHub Actions.
+- **Settings centrado y accesible:** diálogo modal centrado con redimensionamiento lateral (ya no se cierra al cambiar pestaña ni al escalar el texto) y layout responsive que evita aplastamientos o recortes al 150–200 % y en móvil.
+- **Sidebar más amplio y redimensionable:** ancho expandido por defecto +8 % (`16.25rem`) con tirador derecho y persistencia en `localStorage`.
+- **Accesibilidad por teclado y guía de inicio:** atajos `Ctrl` + `+` / `-` / `0` para escalar el tamaño de texto fuera del lienzo de Designer, y `WelcomeModal` en 3 pestañas (`Quick setup` con tema, `Highlight colour` y tamaño de texto; `How it works`; `Start creating` con acceso directo a Chat, Node Canvas, Designer y Quick Generate).
+- **Documentación y SEO:** `README.md` principal en inglés (con `README.es.md` en español) y plantillas de issues en `.github/ISSUE_TEMPLATE/`.
 
 ## v0.6.0 — Diciembre 2026
 
