@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Wallet, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Settings, X } from '../ui/icons';
 import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
@@ -10,6 +10,19 @@ import { SidebarNav } from './SidebarNav';
 import { openHome } from './navModel';
 import { remainingBudget } from '../../engine/budget';
 import { formatSpendAmount } from '../../engine/spending';
+
+const SIDEBAR_WIDTH_KEY = 'ogs:sidebar-width';
+const SIDEBAR_DEFAULT_W = 260; // 16.25rem (+8% wider than previous 15rem / 240px)
+const SIDEBAR_MIN_W = 216;
+const SIDEBAR_MAX_W = 420;
+
+function readSidebarWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+    if (Number.isFinite(raw) && raw >= SIDEBAR_MIN_W && raw <= SIDEBAR_MAX_W) return raw;
+  } catch { /* storage unavailable */ }
+  return SIDEBAR_DEFAULT_W;
+}
 
 /** The house icon, shared by the sidebar's Home item and the top bar's Home button. */
 export function HomeIcon({ size = 18 }: { size?: number }) {
@@ -39,6 +52,8 @@ export function Sidebar() {
   const narrow = tier === 'mobile';
   const sidebarRef = useRef<HTMLElement>(null);
   const [wide, setWide] = usePref('ogs:sidebar-wide', false);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(readSidebarWidth);
+  const [resizing, setResizing] = useState(false);
   const [savedFolded, setSavedFolded] = usePref('ogs:sidebar-folded', false);
   const [mobileFolded, setMobileFolded] = useState(true);
   const folded = narrow ? mobileFolded : savedFolded;
@@ -71,6 +86,44 @@ export function Sidebar() {
       document.documentElement.classList.remove('sidebar-wide', 'sidebar-folded');
     };
   }, [wide, folded, narrow, peeking]);
+
+  useEffect(() => {
+    if (narrow) {
+      document.documentElement.style.removeProperty('--sidebar-wide-w');
+      return;
+    }
+    document.documentElement.style.setProperty('--sidebar-wide-w', `${sidebarWidth / 16}rem`);
+    return () => {
+      document.documentElement.style.removeProperty('--sidebar-wide-w');
+    };
+  }, [sidebarWidth, narrow]);
+
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    let latest = startW;
+    setResizing(true);
+    const onMove = (ev: PointerEvent) => {
+      latest = Math.round(Math.max(SIDEBAR_MIN_W, Math.min(SIDEBAR_MAX_W, startW + (ev.clientX - startX))));
+      setSidebarWidth(latest);
+    };
+    const onUp = () => {
+      setResizing(false);
+      try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(latest)); } catch { /* ignore */ }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const resetSidebarWidth = () => {
+    setSidebarWidth(SIDEBAR_DEFAULT_W);
+    try { localStorage.removeItem(SIDEBAR_WIDTH_KEY); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     const sidebar = sidebarRef.current;
@@ -111,7 +164,7 @@ export function Sidebar() {
         onClick={() => setFolded(true)}
       />
     )}
-    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''}`} aria-label="Main"
+    <nav ref={sidebarRef} className={`sidebar ${folded && !peeking ? 'is-folded' : ''} ${peeking ? 'is-peek' : ''} ${showWide ? 'is-wide' : ''} ${resizing ? 'is-resizing' : ''}`} aria-label="Main"
       onMouseEnter={peeking ? showPeek : undefined} onMouseLeave={peeking ? hidePeek : undefined}
       onBlur={peeking ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hidePeek(); } : undefined}>
       <div className="brand">
@@ -196,6 +249,17 @@ export function Sidebar() {
         </button>
         <SettingsDialog open={settingsOpen} onClose={() => setUi({ settingsOpen: false })} />
       </div>
+      {showWide && !narrow ? (
+        <div
+          className="sidebar-resize-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar width"
+          title="Drag to resize · Double-click to reset"
+          onPointerDown={startResize}
+          onDoubleClick={resetSidebarWidth}
+        />
+      ) : null}
     </nav>
     </>
   );
