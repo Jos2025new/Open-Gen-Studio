@@ -37,6 +37,9 @@ import { setStudioBoard, useStudioBoard } from './lib/studioBoard';
 import { CreateSpace } from './components/space/CreateSpace';
 import { TraceControl } from './components/shell/TraceControl';
 import { WriterLockPanel } from './components/shell/WriterLockPanel';
+import { WelcomeModal } from './components/shell/WelcomeModal';
+import { resetTextScale, stepTextScale } from './lib/theme';
+import { toast } from './store/toasts';
 import './store/writerHandoff';
 
 export function App() {
@@ -114,6 +117,30 @@ export function App() {
     void syncBlobsToDisk();
     void navigator.storage?.persist?.().catch(() => false);
   }, [hydrated]); // hydrated is true only after this tab took the writer lock (store.ts), so none of this runs without it
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
+      const ui = useStore.getState().ui;
+      const inDesignerCanvas = ui.workspace === 'designer' && !ui.home && !ui.space && !ui.omni && !ui.settingsOpen;
+      if (inDesignerCanvas) return;
+      if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        const next = stepTextScale(1);
+        toast(`Text size: ${Math.round(next * 100)} %`);
+      } else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        const next = stepTextScale(-1);
+        toast(`Text size: ${Math.round(next * 100)} %`);
+      } else if (e.key === '0' || e.code === 'Numpad0') {
+        e.preventDefault();
+        resetTextScale();
+        toast('Text size: 100 %');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (!hydrated) {
     return (
@@ -196,6 +223,7 @@ export function App() {
         <SketchEditor />
         <TraceControl />
         <CommandPalette />
+        <WelcomeModal />
         <Toasts />
         <TooltipLayer />
         <WriterLockPanel />

@@ -125,6 +125,15 @@ export function stepTextScale(dir: -1 | 1): number {
   return next;
 }
 
+/** Resets text size back to 100 % (1). */
+export function resetTextScale(): number {
+  memScale = 1;
+  try { store()?.removeItem(TEXT_SCALE_KEY); } catch { /* applied for this session only */ }
+  applyTextScale(1);
+  notifyPrefs();
+  return 1;
+}
+
 /** Reduce motion and stronger focus outline: root classes (src/styles/accessibility.css). Reduce motion follows
  *  prefers-reduced-motion until the user chooses ('on' / 'off' stored); an explicit off sets data-motion="full". */
 export const MOTION_KEY = 'ogs-motion';

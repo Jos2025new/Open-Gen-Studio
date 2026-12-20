@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Bot, Database, Keyboard, Palette, Plug, Wallet, Workflow, X } from '../ui/icons';
+import { Bot, Database, HelpCircle, Keyboard, Palette, Plug, Wallet, Workflow, X } from '../ui/icons';
 import type { LucideIcon } from '../ui/icons';
 import { loadCatalogs } from '../../engine/catalog';
 import { setUi } from '../../store/store';
@@ -12,6 +12,7 @@ import { BudgetTab } from './settings/BudgetTab';
 import { DataTab, ShortcutsTab } from './settings/DataTab';
 import { OpsTab } from './settings/OpsTab';
 import { ProvidersTab } from './settings/ProvidersTab';
+import { openWelcomeGuide } from './WelcomeModal';
 import './settings/Settings.css';
 
 type Tab = 'providers' | 'agent' | 'ops' | 'budget' | 'look' | 'data' | 'keys';
@@ -35,7 +36,16 @@ export function SettingsPanel() {
 
   return (
     <div className="settings set-shell">
-      <PopoverHeader title="Settings" sub="Keys are kept on this computer and sent only to their provider." right={<IconButton icon={X} label="Close settings" size="sm" onClick={() => setUi({ settingsOpen: false })} />} />
+      <PopoverHeader
+        title="Settings"
+        sub="Keys are kept on this computer and sent only to their provider."
+        right={
+          <span className="set-head-actions">
+            <IconButton icon={HelpCircle} label="Welcome guide" size="sm" onClick={() => { setUi({ settingsOpen: false }); openWelcomeGuide(); }} />
+            <IconButton icon={X} label="Close settings" size="sm" onClick={() => setUi({ settingsOpen: false })} />
+          </span>
+        }
+      />
       <div className="set-body">
         <nav className="set-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
           {TABS.map(({ value, label, icon: Icon }) => (

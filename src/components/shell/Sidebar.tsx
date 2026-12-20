@@ -4,8 +4,7 @@ import { newSession, setUi, useStore } from '../../store/store';
 import { formatUsd } from '../../lib/format';
 import { useViewportTier } from '../../lib/breakpoints';
 import { ProviderPool } from './ProviderPool';
-import { SettingsPanel } from './SettingsPanel';
-import { Popover } from '../ui/Popover';
+import { SettingsDialog } from './SettingsDialog';
 import { usePref } from '../ui/hooks';
 import { SidebarNav } from './SidebarNav';
 import { openHome } from './navModel';
@@ -36,7 +35,6 @@ export function Sidebar() {
   const home = useStore((s) => !!s.ui.home);
   const homeTab = useStore((s) => s.ui.homeTab ?? 'home');
   const settingsOpen = useStore((s) => s.ui.settingsOpen);
-  const settingsRef = useRef<HTMLButtonElement>(null);
   const tier = useViewportTier();
   const narrow = tier === 'mobile';
   const sidebarRef = useRef<HTMLElement>(null);
@@ -182,7 +180,6 @@ export function Sidebar() {
         </button>
         <ProviderPool wide={showWide} />
         <button
-          ref={settingsRef}
           type="button"
           className={`side-btn side-settings ${settingsOpen ? 'is-open' : ''}`}
           data-tip="Settings"
@@ -197,18 +194,7 @@ export function Sidebar() {
           <Settings size={18} strokeWidth={1.7} />
           <span className="side-label">Settings</span>
         </button>
-        {settingsOpen && !narrow ? <div className="settings-backdrop" aria-hidden="true" onClick={() => setUi({ settingsOpen: false })} /> : null}
-        <Popover
-          open={settingsOpen}
-          anchor={settingsRef}
-          onClose={() => setUi({ settingsOpen: false })}
-          placement="right-end"
-          width={520}
-          label="Settings"
-          className="pop-scroll settings-popover"
-        >
-          <SettingsPanel />
-        </Popover>
+        <SettingsDialog open={settingsOpen} onClose={() => setUi({ settingsOpen: false })} />
       </div>
     </nav>
     </>
