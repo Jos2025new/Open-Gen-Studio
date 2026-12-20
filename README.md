@@ -1,106 +1,107 @@
 # Open Gen Studio
 
-[![Versión](https://img.shields.io/badge/versión-v0.6.0-111827?style=flat-square)](CHANGELOG.md)
-[![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-2563eb?style=flat-square)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-22+-16a34a?style=flat-square)](#o-ejecutarla-desde-el-código-fuente)
-[![Mobile & Desktop](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#experiencia-móvil-y-tablet)
+> **Language:** **English** · [Español](README.es.md)
 
-**Estudio creativo multimodal con IA, local y de código abierto — para escritorio, tablet y móvil.** Une en una sola sesión tres formas de trabajar que normalmente viven en plataformas separadas: **producción y edición automatizada con agente**, **lienzo visual de flujos nodales** y **edición directa por capas para el acabado final**.
+[![Version](https://img.shields.io/badge/version-v0.6.0-111827?style=flat-square)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-Apache--2.0-2563eb?style=flat-square)](LICENSE)
+[![Desktop](https://img.shields.io/badge/desktop-Windows%20%26%20Linux%20(Tauri)-16a34a?style=flat-square)](#download--install-windows--linux)
+[![UI](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#mobile--tablet-experience)
 
-Genera, dirige y edita imagen, vídeo, voz, efectos de sonido, música y 3D con tus propias claves de **OpenRouter, fal.ai, NanoGPT y Atlas Cloud** — sin suscripciones cerradas ni cajas negras de créditos, y con aprobación explícita de coste antes de gastar un solo centavo. Sin claves también arranca con modelos de demostración gratuitos.
+**Stop tool-hopping. Go beyond one-shot prompts.**  
+Open Gen Studio is a **local-first, open-source multimodal AI creative studio (BYOK)** that brings together three full creative engines in one shared session: **agentic end-to-end production**, **node-based visual AI pipelines**, and a **multipage layer Designer** — built for Windows, Linux, tablet, and mobile.
 
----
-
-## Qué hace Open Gen Studio
-
-Toda la app se organiza en tres pilares consistentes en escritorio y móvil (**`Studio`**, **`Create`** y **`Library`**). Dentro de cada sesión trabajas sobre **tres motores integrados** que comparten galería, biblioteca de personajes/marca y contexto sin volver a generar nada:
-
-### 1. Producción y edición automatizada con agente (`Studio` / `Chat`)
-Pensado para pasar de una idea a piezas completas sin saltar entre diez herramientas:
-- **Encargos completos de principio a fin:** sesiones de producto, vídeos cortos/UGC, storyboards, secuencias de planos encadenados, historias/series con continuidad, tours arquitectónicos, hojas de personaje y pósteres.
-- **Edición multimodal dirigida:** cambia iluminación (*Relight*), ángulo de cámara, fondo o regiones pintadas, anima imágenes, continúa planos, extiende o edita vídeos por instrucciones, une clips con música, genera narración con control de tono (*Delivery*), efectos de sonido o transcribe audio.
-- **Consistencia y control de costes:** guarda personajes, productos o kits de marca y llámalos con `@Nombre` en cualquier paso; el agente propone el plan, los modelos y el presupuesto exacto, y **nunca ejecuta un paso de pago sin tu aprobación**.
-
-### 2. Lienzo visual y pipelines nodales (`Node` y `Omnicanvas`)
-Pensado para idear, iterar y construir flujos visuales repetibles:
-- **Grafos multimodales conectados:** enlaza modelos de imagen, vídeo, audio y 3D con nodos de edición, referencias y variaciones dentro de un tablero infinito.
-- **Iteración no destructiva por pasos:** cada nodo guarda sus propios ajustes y resultados; cambia un modelo, ajusta un parámetro, ramifica una variante o re-ejecuta un único paso sin rehacer el resto del flujo.
-- **Escala y fluidez:** grupos anidados, selección múltiple, corte rápido de conexiones, varios agentes trabajando en paralelo y persistencia exacta de posición y vista.
-
-### 3. Edición directa y acabado profesional (`Designer`)
-Pensado para terminar, maquetar y retocar tus piezas a mano dentro de la misma sesión:
-- **Capas ráster, vectoriales y texto enriquecido:** pinceles y lápices, pluma Bézier, operaciones booleanas, máscaras de recorte, cuchillo, Shape Builder, **Rich Text** (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checkboxes clicables y enlaces) y panel **`Outline`** navegable.
-- **Composición, color y exportación:** páginas infinitas, **`Frames & Layouts`**, biblioteca **`Elements`** 2×2 (formas, diagramas, flechas e importación SVG/JSON), modos de vista no destructivos (`Wireframe`, `FX`, `Overlays`, `Ruler`), revelado fotográfico no destructivo, capas **FX**, perfiles ICC, Papelera y exportación a PNG, JPG, SVG, **PDF interactivo** y **PDF/X‑4 multipágina**.
-
-Puedes pedirle al agente que mueva el trabajo entre espacios («llévalo a nodos», «mándalo al Designer», «vuelve al chat»): tus archivos, referencias y sesiones viajan contigo.
+Generate, direct, and edit **images, video, voice, sound effects, music, and 3D** using your own API keys from **OpenRouter, fal.ai, NanoGPT, and Atlas Cloud** — with no closed subscriptions, no opaque credit buckets, and **human-in-the-loop cost approval** before a single cent is spent. No keys yet? It starts right away with built-in free demo models.
 
 ---
 
-## Descargar e instalar (Windows y Linux)
+## Three Integrated Creative Engines
 
-La forma más rápida, sin instalar Node.js ni usar terminal:
+The app is organized around three consistent pillars across desktop and mobile (**`Studio`**, **`Create`**, and **`Library`**). Inside every session, you move freely between **three workspaces** that share your gallery, characters, brand kits, and context without regenerating anything:
 
-1. Entra a [**GitHub Releases**](https://github.com/Jos2025new/Open-Gen-Studio/releases/latest).
-2. Descarga el instalador para tu sistema:
-   - **Windows:** `.exe` (instalador) o `.msi` *(si Windows SmartScreen muestra aviso por ser una app open-source sin firma comercial, pulsa **Más información → Ejecutar de todas formas**)*.
-   - **Linux:** `.AppImage` (portable, dale permiso de ejecución) o `.deb` (Ubuntu / Debian).
-3. Abre **Open Gen Studio**, ve a **Settings** (el engranaje) y pega tu clave API — o pruébala gratis con los modelos de demostración.
+### 1. Agentic Production & Directed Editing (`Studio` / `Chat`)
+Turn plain-language ideas into complete creative deliverables instead of isolated prompts:
+- **End-to-end production pipelines:** product photoshoots, vertical UGC & short-form videos, storyboards, chained shot sequences, multi-scene stories/series with character continuity, architectural walkthroughs & tours, character sheets, and layered posters.
+- **Directed multimodal editing:** relight scenes, change camera angles, replace backgrounds, inpaint or remove objects, animate stills, continue or extend video shots, edit clips by prompt, join clips with background music, generate expressive voiceovers (*Delivery* tone control), sound effects, and audio transcription.
+- **Character & brand consistency + strict budget gates:** save characters, products, locations, or brand kits in your Library and invoke them with `@Name` at every step. The agent proposes a full plan with exact pricing and **never executes a paid step without your explicit approval**.
 
-### O ejecutarla desde el código fuente
+### 2. Visual Canvas & Node-Based AI Workflows (`Node` & `Omnicanvas`)
+Wire models and editing tools together into repeatable, non-destructive visual pipelines:
+- **Multi-model node graphs:** connect image, video, audio, and 3D generation nodes with editing steps, references, and variations on an infinite canvas.
+- **Step-by-step non-destructive iteration:** every node keeps its own settings and outputs — swap models, tweak parameters, branch variations, or re-run a single step without redoing the entire graph.
+- **Built for scale:** nested groups, multi-select, quick link cutting, parallel agent threads, and persistent canvas position and zoom across reloads.
+
+### 3. Direct Editing & Professional Finishing (`Designer`)
+Retouch, lay out, and finish assets by hand without leaving your session:
+- **Multipage raster, vector & Rich Text editing:** brushes & pencils, Bézier pen, boolean operations, clipping masks, Knife, Shape Builder, **Rich Text** (`H1–H6`, `B/I/U/S`, lists, live Auto-Markdown, clickable checklists, links), and a navigable **`Outline`** panel.
+- **Layout, color & print-ready export:** infinite pages, **`Frames & Layouts`**, **`Elements`** 2×2 library (shapes, flowcharts, diagrams, arrows, `.svg`/`.json` import), non-destructive viewport display modes (`Wireframe`, `FX`, `Overlays`, `Ruler`), non-destructive photo Develop, **FX** layers, ICC color profiles, Trash recovery, and export to PNG, JPG, SVG, **interactive PDF** (links & Unicode bookmarks), and **multipage PDF/X-4**.
+
+Ask the agent to move work across spaces at any time (*"send this to nodes"*, *"open in Designer"*, *"back to chat"*): your assets, references, and session state travel with you.
+
+---
+
+## Download & Install (Windows & Linux)
+
+No Node.js or terminal required:
+
+1. Go to [**GitHub Releases**](https://github.com/Jos2025new/Open-Gen-Studio/releases/latest).
+2. Download the installer for your OS:
+   - **Windows:** `.exe` (NSIS installer) or `.msi` *(if Windows SmartScreen shows an unsigned open-source warning, click **More info → Run anyway**)*.
+   - **Linux:** `.AppImage` (portable — mark as executable) or `.deb` (Ubuntu / Debian).
+3. Launch **Open Gen Studio**, open **Settings**, and paste your API key — or start free with the built-in demo models.
+
+### Or run from source
 
 ```bash
 npm install
 npm run dev
 ```
 
-1. Abre <http://localhost:5173>.
-2. En **Settings** (el engranaje), pega la clave de al menos un proveedor.
-3. Escribe en el cuadro de abajo lo que quieres crear y pulsa **Enter**.
+1. Open <http://localhost:5173>.
+2. In **Settings** (gear icon), add at least one provider API key.
+3. Describe what you want to create and press **Enter**.
 
-Necesitas Node.js 22. Para compilar los instaladores de escritorio localmente (Tauri v2, requiere Rust): `npm run desktop:prepare && npm run desktop:build`.
-
----
-
-## Experiencia móvil y tablet
-
-La interfaz está diseñada para usarse también en pantallas pequeñas (`≤ 767 px`) y tablets sin perder herramientas:
-
-- **Navegación inferior unificada:** barra **`Studio | Create | Library`** con acceso directo y pestañas `Chat | Board` en Studio.
-- **Barra superior flotante de 1 fila en Designer:** cápsulas traslúcidas (`← 📄 | Designs` a la izquierda; `Undo/Redo`, imán/estabilizador contextual, `Viewport %` con zoom integrado y menú `☰` a la derecha) dejando el máximo lienzo libre.
-- **Toolbox personalizable + `Create` / `Chat` integrados:** reordena y fija herramientas desde `⋮`, cambia entre disposición horizontal o lateral y abre `Create` o `Chat` sin salir del lienzo.
-- **Hoja inferior táctil y `Layers` de 2 columnas:** `MobileBottomSheet` con arrastre libre de altura (sin rebote), plegado rápido en `×` conservando la barra flotante `Panels`, y panel `Layers` de 2 columnas con acabado *frosted glass*, menú compacto `+ Add`, `Merge down` y `Group/Ungroup` al alcance del pulgar.
-- **`Color Picker` sobre lienzo real y bottom sheets nativos:** fondo sin oscurecer detrás del selector para evaluar colores reales, valores `H/S/L/A` en columna junto a cada deslizador y popovers convertidos automáticamente en hojas táctiles.
+Requires Node.js 22. To build desktop installers locally (Tauri v2, requires Rust): `npm run desktop:prepare && npm run desktop:build`.
 
 ---
 
-## El agente, en tres modos
+## Mobile & Tablet Experience
 
-Eliges el modo junto al cuadro de texto. Cambia cuánto te pregunta, nunca lo que se gasta sin tu permiso.
+Designed to work cleanly on phones (`≤ 767 px`) and tablets without stripping away tools:
 
-| Modo | Cómo trabaja | Cuándo usarlo |
+- **Unified bottom navigation:** **`Studio | Create | Library`** bar with direct access and `Chat | Board` tabs inside Studio.
+- **Single-row floating Designer topbar:** translucent capsules (`← 📄 | Designs` on the left; `Undo/Redo`, contextual snap/stabilizer, `Viewport %` with integrated zoom, and `☰` menu on the right) maximizing canvas area.
+- **Customizable Toolbox + built-in `Create` / `Chat`:** pin and reorder tools via `⋮`, switch between horizontal bar and side layouts, and open `Create` or `Chat` directly from the canvas.
+- **Free-drag bottom sheets & 2-column frosted-glass `Layers`:** `MobileBottomSheet` with free height dragging, quick fold (`×`) keeping the floating `Panels` bar visible, and a 2-column frosted-glass `Layers` sheet with compact `+ Add`, `Merge down`, and `Group/Ungroup`.
+- **True-canvas `Color Picker` & native bottom sheets:** transparent backdrop so you judge colors against the real canvas, vertical `H/S/L/A` numeric fields beside each slider, and touch-friendly bottom sheets across popovers.
+
+---
+
+## Agent Modes & Cost Control
+
+Choose your mode next to the prompt box. It controls how much the agent asks — never how much it spends without your permission.
+
+| Mode | How it works | Best for |
 | --- | --- | --- |
-| **Auto** | Decide por ti. Solo pregunta si falta algo que cambia el resultado, como la foto de tu producto. Confirma el modelo una vez por sesión. | El día a día. |
-| **Guided** | Siempre te hace unas preguntas antes del plan y te ofrece opciones creativas. Confirmas los ajustes en cada petición. | Cuando quieres decidir los detalles. |
-| **Direct** | No pregunta nada: usa los modelos que elegiste en el selector. Lo único que apruebas es el plan. | Cuando ya sabes exactamente qué quieres. |
+| **Auto** | Decides for you. Only asks when something of yours is missing (product photo, character, copy). Confirms the model once per session. | Everyday production. |
+| **Guided** | Always asks brief clarifying questions and proposes creative directions before building the plan. | Fine-grained creative direction. |
+| **Direct** | No questions: runs directly with the models chosen in the picker. You only approve the plan. | When you already know the exact setup. |
 
-### Cómo avanza una petición
-
-```
-Tu mensaje
-  → preguntas (solo si falta algo tuyo: tu producto, tu personaje, tu texto)
-  → tarjeta de ajustes (modelo, resolución, duración, formato)
-  → plan con su coste
-  → apruebas
-  → resultados
+```text
+Your prompt
+  → questions (only if something of yours is missing)
+  → settings card (model, resolution, duration, format)
+  → plan with exact cost estimate
+  → you approve
+  → results
 ```
 
-**El dinero nunca se gasta solo.** Todo plan con coste espera tu aprobación, también en Auto. Ajustas un límite de gasto en Settings, y si un paso se va a encarecer antes de enviarse, la app se detiene y te pregunta.
+**Money is never spent automatically.** Every paid plan waits for your approval, even in Auto mode. You can set a spending limit in Settings, and if any step's price increases before dispatch, the app pauses and asks again.
 
 ---
 
-## Herramientas sobre tus resultados
+## Built-in Tools & Editing Operations
 
-Sobre cualquier imagen o vídeo puedes pedir, con palabras o desde el menú, una de estas operaciones. Las que dicen «gratis, local» no llaman a ningún proveedor. Si pides algo que una herramienta no alcanza, por ejemplo 8K con upscale, la tarjeta del plan te lo dice antes de aprobar.
+Run any of these on an image, video, or audio result by prompt or from the result menu. Local (`gratis, local`) operations never call a paid provider.
 
 <!-- tools:start -->
 | Herramienta | De → a | Qué hace |
@@ -130,9 +131,9 @@ Sobre cualquier imagen o vídeo puedes pedir, con palabras o desde el menú, una
 | Filters & effects | imagen → imagen · gratis, local | Un filtro (brillo, saturación, tono, blanco y negro, desenfoque…) o un efecto (glow, sombra, destello) en una imagen nueva; en el Designer son capas FX editables. |
 <!-- tools:end -->
 
-## Flujos listos
+## Ready-to-Run Production Flows
 
-Encargos completos que el agente sabe organizar paso a paso. Pídelos con tus palabras («hazme un tour de esta casa») o elígelos en el compositor.
+Complete multi-step workflows the agent orchestrates automatically. Ask in plain language (*"make a walkthrough of this house"*) or pick them from the composer.
 
 <!-- flows:start -->
 | Flujo | Qué produce |
@@ -152,24 +153,23 @@ Encargos completos que el agente sabe organizar paso a paso. Pídelos con tus pa
 | Poster layout | Póster por capas: fondo, titular y acentos editables. |
 <!-- flows:end -->
 
-## Voz y efectos de sonido
+## Voice, Sound Effects & Music
 
-En el modo **Audio** del compositor, o pidiéndoselo al agente:
+From the **Audio** mode in the composer, or by asking the agent:
 
-- **Voz:** escribe exactamente lo que se dice. Elige la voz y, con Gemini o GPT-4o mini, describe el tono en **Delivery** («cálida, pausada»). Si no eliges modelo, se usa **Gemini 3.8 Flash TTS**, uno de los mejor valorados, a 0,05 USD por cada 1000 caracteres. También están GPT-4o mini TTS (el más barato), ElevenLabs v4 y MiniMax Speech 2.8.
-- **Efectos:** describe el sonido («olas suaves en la orilla»). Se usa **ElevenLabs Sound Effects v2**. Como la duración la decide el modelo, el coste se presupuesta a su máximo, 22 s.
+- **Voice (TTS):** write the exact script, pick a voice, and guide the tone in **Delivery** (*"warm, unhurried"*). Supports **Gemini 3.8 Flash TTS**, GPT-4o mini TTS, ElevenLabs v4, and MiniMax Speech 2.8.
+- **Sound effects:** describe the sound (*"soft ocean waves on shore"*) powered by **ElevenLabs Sound Effects v2** (budgeted safely up to its 22 s maximum).
+- **Music:** powered by MiniMax on Atlas Cloud, with local WAV trimming and video+music joining.
 
-Funcionan con una clave de **NanoGPT**. La música sigue con MiniMax en Atlas Cloud.
+## Consistent Characters, Products & Brand Kits
 
-## Tus personajes y productos, siempre iguales
-
-Guarda un personaje, un producto o un lugar en la **biblioteca** con un nombre y llámalo con `@Nombre` en cualquier sesión. La app envía su imagen a cada paso que lo menciona, para que no cambie de un plano a otro. Una imagen que solo usas como referencia no se guarda en la biblioteca si no lo pides.
+Save any character, product, location, or brand kit in **Library** and reference it with `@Name` in any session. The app attaches its reference automatically to every step that mentions it so identity stays consistent across shots.
 
 ---
 
-## Atajos de teclado
+## Keyboard Shortcuts
 
-También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mientras escribes en un campo, los atajos no se activan.
+Also available in **Settings → Shortcuts** (and press `Ctrl` + `+` / `-` / `0` outside the Designer canvas to scale interface text size).
 
 <!-- shortcuts:start -->
 **Testing**
@@ -292,74 +292,48 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 
 ---
 
-## Dónde quedan tus datos
+## Local-First Storage & Privacy
 
-La app se ejecuta en tu navegador. Mientras corre `npm run dev`, el servidor local guarda además una copia en la carpeta **`data/`**:
+Your app runs locally on your machine. Both the desktop app and `npm run dev` keep a local disk copy in **`data/`**:
 
-- `data/ogs.sqlite` (en carpetas nuevas) o `data/store-v2/` (JSON por sesiones en carpetas existentes, con `data/state.json` heredado): sesiones, ajustes, historial y biblioteca. **No incluyen tus claves**: viven en el llavero del sistema (`secret-tool`). Si tu sistema no lo tiene o falla, se guardan en `data/keys.json` (permisos 600) y Settings → Providers te lo avisa.
-- `data/asset/`: tus imágenes y vídeos como archivos normales.
-- `data/raster/`: las capas del Designer.
+- `data/ogs.sqlite` (new setups) or `data/store-v2/` (per-session JSON): sessions, settings, history, and Library. **API keys are never stored in session state** — they live in the OS keyring (`secret-tool` on Linux; fallback `data/keys.json` with mode `600`).
+- `data/asset/`: your generated images, videos, audio, and 3D assets as regular files.
+- `data/raster/`: Designer raster layers.
 
-Si borras el almacenamiento del navegador, todo vuelve desde `data/` al recargar. Para hacer una copia de seguridad, copia esa carpeta, o descárgala desde **Settings → Download all as ZIP** (sale sin tus claves). «Wipe all data» no la borra: la aparta como `data.bak-<fecha>`. La app también guarda copias automáticas y rechaza un guardado que perdería de golpe gran parte de tus sesiones.
+You can back up everything at any time from **Settings → Download all as ZIP** (exported without API keys). Automatic backups and save-guards reject any write that would unexpectedly drop existing sessions.
 
-`data/` está fuera de git. Si venías de una versión anterior, la primera vez que arranca mueve tus claves al llavero y deja copias (`*.bak-keys-<fecha>`, `backups/`, `data.bak-*` e instantáneas de `store-v2`) que **todavía pueden contener las claves antiguas**: bórralas a mano cuando verifiques que todo funciona.
+### Security in short
 
----
-
-## Qué hay de nuevo en v0.6.0
-
-- **Rich Text, `Outline` y PDF interactivo:** texto enriquecido (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checklists clicables), navegación por encabezados y exportación PDF con enlaces y marcadores.
-- **Móvil renovado:** navegación `Studio | Create | Library`, topbar flotante de 1 fila, `MobileBottomSheet` con arrastre libre, `Layers` en 2 columnas *frosted glass* y `Color Picker` sin oscurecer el lienzo.
-- **Designer más completo y rápido:** modos de viewport no destructivos (`Wireframe`/`FX`/`Overlays`), `Elements` 2×2 con diagramas e importación SVG/JSON, `Frames & Layouts`, páginas infinitas, Papelera, PDF/X‑4 multipágina, caché vectorial y guardado en *Web Worker*.
-
-Consulta el detalle por entrega en el [**CHANGELOG**](CHANGELOG.md).
+- **API keys stay out of the browser state:** provider requests go through a local proxy with a strict host allowlist.
+- **Local loopback isolation:** other websites cannot read or erase your data, and even with `--host` no other device on your network can touch them — the local store only responds to your own computer.
+- Full security model and test evidence: [docs/seguridad.md](docs/seguridad.md).
 
 ---
 
-## Probar sin tocar tus datos
+## What's New in v0.6.0
+
+- **Rich Text, `Outline`, and interactive PDF:** `H1–H6`, `B/I/U/S`, lists, live Auto-Markdown, clickable checklists, heading navigation, and PDF export with links and Unicode bookmarks.
+- **Redesigned mobile & desktop UX:** unified `Studio | Create | Library` navigation, centered & resizable Settings dialog, resizable Sidebar (+8 % default width), `Ctrl` + `+`/`-`/`0` text scaling, onboarding Welcome guide, free-drag `MobileBottomSheet`, and 2-column frosted-glass `Layers`.
+- **Desktop installers (Tauri v2):** standalone local server with Windows (`.exe` / `.msi`) and Linux (`.AppImage` / `.deb`) builds.
+- **Faster, deeper Designer:** non-destructive viewport modes (`Wireframe`/`FX`/`Overlays`), `Elements` 2×2 with diagrams & SVG/JSON import, `Frames & Layouts`, infinite pages, Trash, multipage PDF/X-4, `Path2D` scene cache, and Web Worker disk commits.
+
+See the full release history in [**CHANGELOG.md**](CHANGELOG.md).
+
+---
+
+## For Developers
 
 ```bash
-npm run dev:sandbox
+npm run dev:sandbox   # Isolated sandbox on http://localhost:5183 (.sandbox/data)
+npm test              # All 22 safeguard checks + full Vitest suite
+npm run typecheck     # TypeScript check
+npm run build         # Production frontend build
 ```
 
-Arranca una copia aislada en <http://localhost:5183> con su propia carpeta, `.sandbox/data`. Es el lugar para probar cambios y automatizaciones: lo que pase ahí no llega a tus sesiones reales.
+- [**Code map**](docs/map.md) · [**CHANGELOG**](CHANGELOG.md) · [**Documentation**](docs/README.md) · [**AGENTS.md**](AGENTS.md)
 
-Solo en el sandbox hay un **CLI externo** (piloto): `npm run cli -- --help` (`find`, `run`, `status`, `fetch`, `upload`) deja que un agente de fuera use los mismos comandos que el agente interno, sobre una pestaña que tú vinculas y con tu aprobación para escribir, gastar o borrar ([ADR 0030](docs/decisions/0030-nucleo-de-comandos.md)).
+Built with React 19, Vite, TypeScript, Tauri v2 (Rust), Zustand, `@xyflow/react`, IndexedDB, SQLite, Zod, and Vitest.
 
----
+## License
 
-## Para quien lee o cambia el código
-
-| Comando | Qué hace |
-| --- | --- |
-| `npm test` | Salvaguardas, documentación, tamaños, mapa del código y la suite completa. |
-| `npm run test:related` | Solo los tests que alcanzan los archivos que cambiaste. |
-| `npm run typecheck` | Comprueba los tipos. |
-| `npm run build` | Compila; `npm run preview` sirve la versión compilada. |
-
-Por dónde empezar:
-
-- [**Mapa del código**](docs/map.md): qué depende de qué y qué lugares deben decir lo mismo. Léelo antes de cambiar nada.
-- [**CHANGELOG**](CHANGELOG.md): qué cambió y cuándo, en lenguaje de usuario.
-- [**Documentación**](docs/README.md): cada función con su código y su test, las decisiones tomadas y el historial.
-- [**AGENTS.md**](AGENTS.md): las reglas para agentes de IA que trabajan en este repositorio.
-
-Hecho con React 19, Vite, TypeScript, zustand, @xyflow/react, IndexedDB, zod y Vitest.
-
-## Seguridad, en corto
-
-- **Tus claves están en el llavero del sistema**, no en `data/state.json` ni en la página (que solo guarda un marcador `ogs:****1234`). Las llamadas a los proveedores pasan por un proxy local con lista cerrada de hosts. Sin llavero, quedan en `data/keys.json` con permisos 600. Como siempre, conviene no compartir `data/` ni sus copias.
-- **Otra web que visites no puede leer ni borrar tus datos**, y con `--host` ningún otro dispositivo de tu red puede tocarlos: el almacén solo responde a tu propio ordenador.
-- El detalle, con la prueba de cada punto, está en [docs/seguridad.md](docs/seguridad.md).
-
-## Alcance y límites
-
-- **Hecha para trabajar en tu ordenador, tú solo.** Por eso no pide usuarios ni contraseña. Si la publicas como web estática, pierdes la copia en disco y las rutas auxiliares `/x/*`.
-- **Precios de Atlas Cloud:** antes de generar, la app pide a Atlas el precio exacto. Si esa consulta falla, muestra un mínimo (`≥`) y el plan sigue esperando tu aprobación: un mínimo nunca se toma como precio cerrado.
-- **Vídeos de entrada grandes:** fal y NanoGPT los reciben embebidos, así que conviene usar clips ligeros.
-
-## Licencia
-
-[Apache License 2.0](LICENSE). Puedes usar, modificar y distribuir la app, también con fines comerciales, si conservas el aviso de copyright y el archivo [`NOTICE`](NOTICE) e indicas los cambios. La licencia no permite usar el nombre del proyecto ni del autor para promocionar derivados.
-
-Copyright 2026 Samuel.
+[Apache License 2.0](LICENSE). Copyright 2026 Samuel. See [`NOTICE`](NOTICE).

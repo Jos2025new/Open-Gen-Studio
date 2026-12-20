@@ -307,7 +307,8 @@ export default [
     sides: [
       ['server/local-store.js', "if (!isLoopback(req.socket?.remoteAddress)) return send(403, 'only from this computer')"],
       ['docs/seguridad.md', 'only from this computer'],
-      ['README.md', 'el almacén solo responde a tu propio ordenador'],
+      ['README.md', 'the local store only responds to your own computer'],
+      ['README.es.md', 'el almacén solo responde a tu propio ordenador'],
     ],
     tests: ['tests/store-server.test.ts'],
   },
