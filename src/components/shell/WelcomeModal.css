@@ -104,6 +104,8 @@
 }
 .welcome-chip:hover { background: var(--surface-hover); color: var(--text); }
 .welcome-chip.is-on { border-color: var(--accent-ui, var(--accent)); background: var(--surface-3); color: var(--text); font-weight: 600; }
+.welcome-swatches { display: flex; flex-wrap: wrap; gap: 0.4375rem; align-items: center; }
+.welcome-swatches .accent-swatch { flex: 0 0 auto; width: 1.375rem; height: 1.375rem; min-width: 1.375rem; min-height: 1.375rem; }
 .welcome-scale { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--fs-s); }
 
 .welcome-bullets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5625rem; }

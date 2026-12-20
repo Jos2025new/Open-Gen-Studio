@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Image as ImageIcon, Lock, MessageSquare, Minus, PenTool, Plug, Plus, Sparkles, Workflow, X } from '../ui/icons';
-import { TEXT_SCALES, currentTextScale, readTheme, setBase, stepTextScale, subscribePrefs, type BaseChoice } from '../../lib/theme';
+import { ArrowLeft, ArrowRight, Check, Image as ImageIcon, Lock, MessageSquare, Minus, PenTool, Plug, Plus, Sparkles, Workflow, X } from '../ui/icons';
+import { ACCENT_CHOICES, TEXT_SCALES, currentTextScale, readTheme, setAccent, setBase, stepTextScale, subscribePrefs, type AccentChoice, type BaseChoice } from '../../lib/theme';
 import { setUi } from '../../store/store';
 import { setStudioHub } from '../../lib/studioHub';
 import { IconButton } from '../ui/primitives';
@@ -49,11 +49,21 @@ const QUICK_BASES: Array<{ value: BaseChoice; label: string }> = [
   { value: 'blanco', label: 'White' },
 ];
 
+const ACCENT_LABELS: Record<AccentChoice, string> = {
+  lima: 'Default (lime)',
+  azul: 'Blue',
+  violeta: 'Violet',
+  rosa: 'Pink',
+  agua: 'Aqua',
+  aurora: 'Aurora',
+};
+
 export function WelcomeModal() {
   const [open, setOpen] = useState<boolean>(shouldShowOnBoot);
   const [tab, setTab] = useState<WelcomeTab>(() => (readAlwaysShow() ? 'start' : 'setup'));
   const [alwaysShow, setAlwaysShow] = useState<boolean>(readAlwaysShow);
   const base = useSyncExternalStore(subscribePrefs, () => readTheme().base);
+  const accent = useSyncExternalStore(subscribePrefs, () => readTheme().accent);
   const scale = useSyncExternalStore(subscribePrefs, currentTextScale);
 
   useEffect(() => {
@@ -173,6 +183,25 @@ export function WelcomeModal() {
                       onClick={() => setBase(opt.value)}
                     >
                       {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="welcome-field">
+                <span className="welcome-label">Highlight colour</span>
+                <div className="accent-swatches welcome-swatches" role="group" aria-label="Highlight colour">
+                  {ACCENT_CHOICES.map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      data-accent={choice}
+                      aria-pressed={accent === choice}
+                      aria-label={ACCENT_LABELS[choice]}
+                      title={ACCENT_LABELS[choice]}
+                      className={`accent-swatch ${accent === choice ? 'is-on' : ''}`}
+                      onClick={() => setAccent(choice)}
+                    >
+                      {accent === choice ? <Check size={12} strokeWidth={3} /> : null}
                     </button>
                   ))}
                 </div>
