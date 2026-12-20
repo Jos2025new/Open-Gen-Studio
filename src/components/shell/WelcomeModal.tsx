@@ -1,22 +1,37 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Lock, MessageSquare, Minus, Network, PenTool, Plug, Plus, Sparkles, X } from '../ui/icons';
+import { ArrowLeft, ArrowRight, Image as ImageIcon, Lock, MessageSquare, Minus, PenTool, Plug, Plus, Sparkles, Workflow, X } from '../ui/icons';
 import { TEXT_SCALES, currentTextScale, readTheme, setBase, stepTextScale, subscribePrefs, type BaseChoice } from '../../lib/theme';
 import { setUi } from '../../store/store';
+import { setStudioHub } from '../../lib/studioHub';
 import { IconButton } from '../ui/primitives';
+import { SPACES, newCanvas, newDesign, openSpace } from './navModel';
 import './WelcomeModal.css';
 
 export const WELCOME_SEEN_KEY = 'ogs:welcome-seen';
+const WELCOME_ALWAYS_KEY = 'ogs:welcome-always';
 const OPEN_EVENT = 'ogs:open-welcome';
+
+type WelcomeTab = 'setup' | 'overview' | 'start';
+const TABS: Array<{ id: WelcomeTab; label: string }> = [
+  { id: 'setup', label: 'Quick setup' },
+  { id: 'overview', label: 'How it works' },
+  { id: 'start', label: 'Start creating' },
+];
 
 export function openWelcomeGuide(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(OPEN_EVENT));
+}
+
+function readAlwaysShow(): boolean {
+  try { return localStorage.getItem(WELCOME_ALWAYS_KEY) === '1'; } catch { return false; }
 }
 
 function shouldShowOnBoot(): boolean {
   if (typeof window === 'undefined') return false;
   if (import.meta.env.MODE === 'test') return false;
   try {
+    if (localStorage.getItem(WELCOME_ALWAYS_KEY) === '1') return true;
     return localStorage.getItem(WELCOME_SEEN_KEY) !== '1';
   } catch {
     return false;
@@ -36,12 +51,13 @@ const QUICK_BASES: Array<{ value: BaseChoice; label: string }> = [
 
 export function WelcomeModal() {
   const [open, setOpen] = useState<boolean>(shouldShowOnBoot);
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [tab, setTab] = useState<WelcomeTab>(() => (readAlwaysShow() ? 'start' : 'setup'));
+  const [alwaysShow, setAlwaysShow] = useState<boolean>(readAlwaysShow);
   const base = useSyncExternalStore(subscribePrefs, () => readTheme().base);
   const scale = useSyncExternalStore(subscribePrefs, currentTextScale);
 
   useEffect(() => {
-    const onOpen = () => { setStep(0); setOpen(true); };
+    const onOpen = () => { setTab('setup'); setOpen(true); };
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
@@ -66,12 +82,45 @@ export function WelcomeModal() {
     setOpen(false);
   };
 
+  const toggleAlways = (checked: boolean) => {
+    setAlwaysShow(checked);
+    try {
+      if (checked) localStorage.setItem(WELCOME_ALWAYS_KEY, '1');
+      else localStorage.removeItem(WELCOME_ALWAYS_KEY);
+    } catch { /* ignore */ }
+  };
+
+  const goChat = () => {
+    dismiss();
+    setStudioHub(false);
+    openSpace(SPACES[0]);
+  };
+
+  const goNodes = () => {
+    dismiss();
+    setStudioHub(false);
+    newCanvas();
+  };
+
+  const goDesigner = () => {
+    dismiss();
+    setStudioHub(false);
+    newDesign();
+  };
+
+  const goCreate = () => {
+    dismiss();
+    setStudioHub(false);
+    setUi({ workspace: 'chat', home: false, space: 'create', omni: false, panel: null });
+  };
+
   const openProviders = () => {
-    markSeen();
-    setOpen(false);
+    dismiss();
     try { localStorage.setItem('ogs:settings-tab', JSON.stringify('providers')); } catch { /* ignore */ }
     setUi({ settingsOpen: true });
   };
+
+  const tabIndex = TABS.findIndex((t) => t.id === tab);
 
   return createPortal(
     <div
@@ -84,18 +133,33 @@ export function WelcomeModal() {
           <div className="welcome-brand">
             <span className="welcome-badge" aria-hidden><Sparkles size={16} /></span>
             <div>
-              <h2>Open Gen Studio</h2>
-              <p className="welcome-sub">Local AI creative studio · Desktop &amp; Mobile</p>
+              <h2>Open Gen Studio <span className="welcome-ver">v0.6</span></h2>
+              <p className="welcome-sub">Local-first AI creative studio · Chat, Nodes &amp; Designer</p>
             </div>
           </div>
           <IconButton icon={X} label="Close welcome guide" size="sm" onClick={dismiss} />
         </div>
 
-        <div className="welcome-body">
-          {step === 0 && (
+        <nav className="welcome-tabs" role="tablist" aria-label="Welcome sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`welcome-tab${tab === t.id ? ' is-on' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="welcome-body" role="tabpanel">
+          {tab === 'setup' && (
             <div className="welcome-step">
               <h3>Make it comfortable</h3>
-              <p className="welcome-copy">Choose your look and text scale. You can change these anytime in Settings or with <kbd>Ctrl</kbd> + <kbd>+</kbd>/<kbd>−</kbd>.</p>
+              <p className="welcome-copy">Pick your theme and text size. Adjust anytime in Settings or with <kbd>Ctrl</kbd> + <kbd>+</kbd>/<kbd>−</kbd>.</p>
               <div className="welcome-field">
                 <span className="welcome-label">Theme</span>
                 <div className="welcome-themes" role="radiogroup" aria-label="Theme">
@@ -124,85 +188,83 @@ export function WelcomeModal() {
             </div>
           )}
 
-          {step === 1 && (
+          {tab === 'overview' && (
             <div className="welcome-step">
-              <h3>Three spaces, one session</h3>
-              <p className="welcome-copy">Move seamlessly between chat, visual workflows and page design without losing context.</p>
-              <div className="welcome-cards">
-                <div className="welcome-card">
-                  <MessageSquare size={18} aria-hidden />
-                  <strong>Automated Studio</strong>
-                  <span>Describe campaigns, reels, storyboards or edits; the agent plans every step with exact cost before running.</span>
-                </div>
-                <div className="welcome-card">
-                  <Network size={18} aria-hidden />
-                  <strong>Node Canvas</strong>
-                  <span>Connect image, video, audio &amp; 3D models into visual pipelines, branch ideas and re-run single steps.</span>
-                </div>
-                <div className="welcome-card">
-                  <PenTool size={18} aria-hidden />
-                  <strong>Designer</strong>
-                  <span>Finish work directly with multipage raster &amp; vector layers, Rich Text, FX, Outline and PDF/X-4.</span>
-                </div>
-              </div>
+              <h3>Everything in one session</h3>
+              <ul className="welcome-bullets">
+                <li>
+                  <MessageSquare size={16} aria-hidden />
+                  <span><strong>Automated Studio (Chat):</strong> describe campaigns, reels, storyboards or edits — the agent builds a plan with exact cost before running.</span>
+                </li>
+                <li>
+                  <Workflow size={16} aria-hidden />
+                  <span><strong>Visual Node Canvas:</strong> connect image, video, audio &amp; 3D models into repeatable pipelines, branch variations and re-run single steps.</span>
+                </li>
+                <li>
+                  <PenTool size={16} aria-hidden />
+                  <span><strong>Multipage Designer:</strong> retouch photos, paint, edit vectors and Rich Text, apply non-destructive FX and export interactive PDF or PDF/X-4.</span>
+                </li>
+              </ul>
               <div className="welcome-trust">
-                <Lock size={16} aria-hidden />
-                <span><strong>Local-first &amp; safe:</strong> API keys stay on your computer and paid plans always wait for your approval.</span>
+                <Lock size={15} aria-hidden />
+                <span><strong>Local-first &amp; BYOK:</strong> your files and API keys stay on your computer, and paid steps always wait for your approval.</span>
               </div>
             </div>
           )}
 
-          {step === 2 && (
+          {tab === 'start' && (
             <div className="welcome-step">
-              <h3>Ready to create</h3>
-              <p className="welcome-copy">Connect a key from OpenRouter, fal.ai, NanoGPT or Atlas Cloud — or jump right in using the built-in free demo models.</p>
-              <div className="welcome-actions-grid">
-                <button type="button" className="welcome-cta is-primary" onClick={openProviders}>
-                  <Plug size={16} aria-hidden />
-                  <span>
-                    <strong>Connect a provider</strong>
-                    <small>Open Settings → Providers to add your API key</small>
-                  </span>
+              <h3>Where would you like to start?</h3>
+              <div className="welcome-launch-grid">
+                <button type="button" className="welcome-launch" onClick={goChat}>
+                  <MessageSquare size={18} aria-hidden />
+                  <strong>Create in Chat</strong>
+                  <span>Plan &amp; generate with the AI agent</span>
                 </button>
-                <button type="button" className="welcome-cta" onClick={dismiss}>
-                  <Sparkles size={16} aria-hidden />
-                  <span>
-                    <strong>Start free with demo models</strong>
-                    <small>Explore Studio, Nodes and Designer with no key needed</small>
-                  </span>
+                <button type="button" className="welcome-launch" onClick={goNodes}>
+                  <Workflow size={18} aria-hidden />
+                  <strong>Open Node Canvas</strong>
+                  <span>Wire multi-model visual workflows</span>
+                </button>
+                <button type="button" className="welcome-launch" onClick={goDesigner}>
+                  <PenTool size={18} aria-hidden />
+                  <strong>Design or Edit Photos</strong>
+                  <span>Layers, vectors, Rich Text &amp; FX</span>
+                </button>
+                <button type="button" className="welcome-launch" onClick={goCreate}>
+                  <ImageIcon size={18} aria-hidden />
+                  <strong>Quick Generate</strong>
+                  <span>Image, video, audio &amp; 3D tools</span>
                 </button>
               </div>
+              <button type="button" className="welcome-key-bar" onClick={openProviders}>
+                <Plug size={15} aria-hidden />
+                <span><strong>Have an API key?</strong> Connect OpenRouter, fal.ai, NanoGPT or Atlas Cloud</span>
+                <ArrowRight size={14} aria-hidden />
+              </button>
             </div>
           )}
         </div>
 
         <div className="welcome-foot">
-          <div className="welcome-dots" aria-label={`Step ${step + 1} of 3`}>
-            {[0, 1, 2].map((i) => (
-              <button
-                key={i}
-                type="button"
-                className={`welcome-dot${step === i ? ' is-on' : ''}`}
-                aria-label={`Step ${i + 1}`}
-                aria-current={step === i ? 'step' : undefined}
-                onClick={() => setStep(i as 0 | 1 | 2)}
-              />
-            ))}
-          </div>
+          <label className="welcome-always">
+            <input type="checkbox" checked={alwaysShow} onChange={(e) => toggleAlways(e.target.checked)} />
+            <span>Show on startup</span>
+          </label>
           <div className="welcome-nav">
-            {step === 0 ? (
-              <button type="button" className="welcome-btn" onClick={dismiss}>Skip</button>
-            ) : (
-              <button type="button" className="welcome-btn" onClick={() => setStep((step - 1) as 0 | 1 | 2)}>
+            {tabIndex > 0 ? (
+              <button type="button" className="welcome-btn" onClick={() => setTab(TABS[tabIndex - 1].id)}>
                 <ArrowLeft size={14} aria-hidden /> Back
               </button>
+            ) : (
+              <button type="button" className="welcome-btn" onClick={dismiss}>Skip</button>
             )}
-            {step < 2 ? (
-              <button type="button" className="welcome-btn is-primary" onClick={() => setStep((step + 1) as 0 | 1 | 2)}>
+            {tabIndex < TABS.length - 1 ? (
+              <button type="button" className="welcome-btn is-primary" onClick={() => setTab(TABS[tabIndex + 1].id)}>
                 Next <ArrowRight size={14} aria-hidden />
               </button>
             ) : (
-              <button type="button" className="welcome-btn is-primary" onClick={dismiss}>Get started</button>
+              <button type="button" className="welcome-btn is-primary" onClick={dismiss}>Done</button>
             )}
           </div>
         </div>
