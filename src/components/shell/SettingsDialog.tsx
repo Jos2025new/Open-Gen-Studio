@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../ui/useDialogFocus';
 import { SettingsPanel } from './SettingsPanel';
 
 const WIDTH_KEY = 'ogs:settings-width';
@@ -24,15 +25,20 @@ interface SettingsDialogProps {
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const [width, setWidth] = useState<number>(readSavedWidth);
   const [resizing, setResizing] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useDialogFocus(open, dialogRef);
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      // Let nested popovers inside Settings close first.
-      if (document.querySelector('.popover')) return;
+      // Let nested popovers or overlays above Settings close first.
+      if (document.querySelector('.popover, .cmd-palette')) return;
       e.preventDefault();
       onCloseRef.current();
     };
@@ -44,6 +50,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
   const startResize = (side: -1 | 1) => (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    dragCleanupRef.current?.();
     const startX = e.clientX;
     const startW = width;
     const maxW = Math.min(MAX_WIDTH, Math.floor(window.innerWidth * 0.94));
@@ -56,13 +63,18 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
       latest = Math.round(Math.max(MIN_WIDTH, Math.min(maxW, startW + delta)));
       setWidth(latest);
     };
-    const onUp = () => {
+    const cleanup = () => {
       setResizing(false);
-      try { localStorage.setItem(WIDTH_KEY, String(latest)); } catch { /* ignore */ }
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
     };
+    const onUp = () => {
+      try { localStorage.setItem(WIDTH_KEY, String(latest)); } catch { /* ignore */ }
+      cleanup();
+    };
+    dragCleanupRef.current = cleanup;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
@@ -82,6 +94,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`settings-modal${resizing ? ' is-resizing' : ''}`}
         role="dialog"
         aria-modal="true"

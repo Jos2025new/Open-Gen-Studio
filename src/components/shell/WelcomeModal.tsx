@@ -1,10 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, Image as ImageIcon, Lock, MessageSquare, Minus, PenTool, Plug, Plus, Sparkles, Workflow, X } from '../ui/icons';
 import { ACCENT_CHOICES, TEXT_SCALES, currentTextScale, readTheme, setAccent, setBase, stepTextScale, subscribePrefs, type AccentChoice, type BaseChoice } from '../../lib/theme';
 import { setUi } from '../../store/store';
 import { setStudioHub } from '../../lib/studioHub';
 import { IconButton } from '../ui/primitives';
+import { useDialogFocus } from '../ui/useDialogFocus';
 import { SPACES, newCanvas, newDesign, openSpace } from './navModel';
 import './WelcomeModal.css';
 
@@ -61,9 +62,12 @@ export function WelcomeModal() {
   const [open, setOpen] = useState<boolean>(shouldShowOnBoot);
   const [tab, setTab] = useState<WelcomeTab>(() => (isFirstBoot() ? 'setup' : 'start'));
   const [alwaysShow, setAlwaysShow] = useState<boolean>(readAlwaysShow);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const base = useSyncExternalStore(subscribePrefs, () => readTheme().base);
   const accent = useSyncExternalStore(subscribePrefs, () => readTheme().accent);
   const scale = useSyncExternalStore(subscribePrefs, currentTextScale);
+
+  useDialogFocus(open, dialogRef);
 
   useEffect(() => {
     const onOpen = () => { setTab('setup'); setOpen(true); };
@@ -74,11 +78,11 @@ export function WelcomeModal() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        markSeen();
-        setOpen(false);
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.popover, .cmd-palette, .settings-modal')) return;
+      e.preventDefault();
+      markSeen();
+      setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -136,7 +140,7 @@ export function WelcomeModal() {
       role="presentation"
       onPointerDown={(e) => { if (e.target === e.currentTarget) dismiss(); }}
     >
-      <div className="welcome-dialog" role="dialog" aria-modal="true" aria-label="Welcome to Open Gen Studio">
+      <div ref={dialogRef} tabIndex={-1} className="welcome-dialog" role="dialog" aria-modal="true" aria-label="Welcome to Open Gen Studio">
         <div className="welcome-head">
           <div className="welcome-brand">
             <span className="welcome-badge" aria-hidden><Sparkles size={16} /></span>

@@ -54,6 +54,7 @@ export function Sidebar() {
   const [wide, setWide] = usePref('ogs:sidebar-wide', false);
   const [sidebarWidth, setSidebarWidth] = useState<number>(readSidebarWidth);
   const [resizing, setResizing] = useState(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const [savedFolded, setSavedFolded] = usePref('ogs:sidebar-folded', false);
   const [mobileFolded, setMobileFolded] = useState(true);
   const folded = narrow ? mobileFolded : savedFolded;
@@ -98,8 +99,11 @@ export function Sidebar() {
     };
   }, [sidebarWidth, narrow]);
 
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
+
   const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    dragCleanupRef.current?.();
     const startX = e.clientX;
     const startW = sidebarWidth;
     let latest = startW;
@@ -108,13 +112,18 @@ export function Sidebar() {
       latest = Math.round(Math.max(SIDEBAR_MIN_W, Math.min(SIDEBAR_MAX_W, startW + (ev.clientX - startX))));
       setSidebarWidth(latest);
     };
-    const onUp = () => {
+    const cleanup = () => {
       setResizing(false);
-      try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(latest)); } catch { /* ignore */ }
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
     };
+    const onUp = () => {
+      try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(latest)); } catch { /* ignore */ }
+      cleanup();
+    };
+    dragCleanupRef.current = cleanup;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
