@@ -429,9 +429,9 @@ describe('Hydrogen Adversarial QA — UI5 React UI, Tools, Canvas & Sidebar CSS'
       const navCss = readFileSync('src/styles/sidebar-nav.css', 'utf8');
       const tabletCss = readFileSync('src/styles/tablet-layout.css', 'utf8');
 
-      expect(navCss).toMatch(/\.sidebar\.is-wide\s*\{[^}]*width:\s*15rem;/);
+      expect(navCss).toMatch(/\.sidebar\.is-wide\s*\{[^}]*width:\s*(?:var\(--sidebar-wide-w,\s*)?16\.25rem\)?;/);
       expect(navCss).toMatch(/\.sidebar\.is-wide\s+\.side-collapse\s*\{[^}]*position:\s*static;/);
-      expect(navCss).toMatch(/:root\s+\.sidebar\.is-peek\.is-wide\s*\{[^}]*width:\s*15\.5rem;/);
+      expect(navCss).toMatch(/:root\s+\.sidebar\.is-peek\.is-wide\s*\{[^}]*width:\s*calc\(var\(--sidebar-wide-w,\s*16\.25rem\)\s*\+\s*0\.5rem\);/);
       expect(tabletCss).toMatch(/\.sidebar\.is-tablet-overlay\s*\{[^}]*z-index:\s*80;/);
       expect(tabletCss).toMatch(/\.sidebar\.is-tablet-overlay::before\s*\{[^}]*background:\s*var\(--surface\);/);
     });
