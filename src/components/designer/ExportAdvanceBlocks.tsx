@@ -64,14 +64,156 @@ export interface ExportAdvanceBlocksProps {
   onClearFolder: () => void;
 }
 
-export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
-  const { settings, paper } = p;
-  const rows = exportRows(settings);
-  const has = (...formats: ExportFormat[]) => rows.some((r) => formats.includes(r.format));
+export function ExportScopeBlock(p: Pick<
+  ExportAdvanceBlocksProps,
+  | 'doc'
+  | 'settings'
+  | 'professional'
+  | 'targetChanged'
+  | 'picked'
+  | 'pixels'
+  | 'pageScope'
+  | 'setPageScope'
+  | 'selectedPageId'
+  | 'setSelectedPageId'
+  | 'onPatch'
+>) {
+  const { settings } = p;
   const pages = pagesOf(p.doc);
   const multiPage = pages.length > 1;
   const activePage = activePageOf(p.doc);
   const areaTab = settings.area === 'objects' ? 'selection' : settings.area;
+  const showPdfxOpts = settings.format === 'pdfx4';
+
+  if (p.professional && !(showPdfxOpts && multiPage)) return null;
+
+  const scopeOptions: Array<{ value: ExportPageScope; label: string }> = [
+    { value: 'active-export', label: multiPage ? 'Active page' : 'Current export' },
+    ...(multiPage ? [{ value: 'all' as const, label: `All pages (${pages.length})` }] : []),
+    ...(multiPage ? [{ value: 'single' as const, label: 'Single page…' }] : []),
+    ...(p.picked ? [{ value: 'objects' as const, label: 'Selected objects (unclamped)' }] : []),
+  ];
+
+  return (
+    <div className="new-doc-block">
+      <div className="new-doc-block-head">
+        <span className="new-doc-field-label">Scope &amp; Pages</span>
+      </div>
+
+      {!p.professional && (
+        <>
+          <div className="export-area-tabs">
+            <Segmented<'canvas' | 'content' | 'selection' | 'layer'>
+              size="sm"
+              value={areaTab}
+              onChange={(t) =>
+                p.onPatch({ area: t === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : t })
+              }
+              options={[
+                { value: 'canvas', label: 'Canvas' },
+                { value: 'content', label: 'Drawing' },
+                {
+                  value: 'selection',
+                  label: 'Selection',
+                  disabled: !p.picked && !p.pixels && areaTab !== 'selection',
+                  tip: 'Select objects or an area first',
+                },
+                { value: 'layer', label: 'Layer' },
+              ]}
+            />
+          </div>
+
+          {areaTab === 'selection' && p.picked && p.pixels && (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Selection</span>
+                <OptionSelect<ExportArea>
+                  value={settings.area}
+                  ariaLabel="Selection type"
+                  options={[
+                    { value: 'objects', label: 'Objects' },
+                    { value: 'selection', label: 'Pixels' },
+                  ]}
+                  onChange={(area) => p.onPatch({ area })}
+                />
+              </div>
+            </div>
+          )}
+
+          {p.targetChanged && (
+            <button
+              type="button"
+              className="new-doc-chip-btn"
+              onClick={() => p.onPatch({ area: settings.area })}
+            >
+              Use current {settings.area === 'layer' ? 'layer' : settings.area === 'objects' ? 'objects' : 'selection'}
+            </button>
+          )}
+
+          {(multiPage || p.picked) && (
+            <div className="new-doc-adv-row pages-export-section">
+              <div className="new-doc-field is-grow">
+                <span className="new-doc-field-label">
+                  Pages &amp; Objects ({pages.length} {pages.length === 1 ? 'page' : 'pages'})
+                </span>
+                <OptionSelect
+                  value={p.pageScope}
+                  ariaLabel="Page scope"
+                  options={scopeOptions}
+                  onChange={(nextScope) => {
+                    p.setPageScope(nextScope);
+                    if (
+                      nextScope !== 'active-export'
+                      && !['png', 'jpg', 'webp', 'svg'].includes(settings.format)
+                    ) {
+                      p.onPatch({ format: 'png' });
+                    }
+                  }}
+                />
+              </div>
+              {p.pageScope === 'single' && multiPage && (
+                <div className="new-doc-field is-grow">
+                  <span className="new-doc-field-label">Page</span>
+                  <OptionSelect
+                    value={p.selectedPageId}
+                    ariaLabel="Target page"
+                    options={pages.map((pg) => ({
+                      value: pg.id,
+                      label: `${pg.name} (${pg.width}×${pg.height})`,
+                    }))}
+                    onChange={p.setSelectedPageId}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {showPdfxOpts && multiPage && (
+        <div className="new-doc-adv-row">
+          <div className="new-doc-field is-grow">
+            <span className="new-doc-field-label">PDF pages</span>
+            <OptionSelect<'active' | 'all'>
+              value={settings.pdfxPages ?? 'active'}
+              ariaLabel="PDF pages"
+              options={[
+                { value: 'active', label: `Active page (${activePage.name})` },
+                { value: 'all', label: `All pages (${pages.length})` },
+              ]}
+              onChange={(pdfxPages) => p.onPatch({ pdfxPages })}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
+  const { settings, paper } = p;
+  const rows = exportRows(settings);
+  const has = (...formats: ExportFormat[]) => rows.some((r) => formats.includes(r.format));
 
   const pdfMode: 'screen' | 'paper' | 'print' = !paper ? 'screen' : settings.print ? 'print' : 'paper';
   const qualityLevel: 'compress' | 'high' | 'limit' =
@@ -90,129 +232,8 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
   const showFormatBlock = showQuality || showPdfOpts || showPdfxOpts || showSvgOpts || showExrOpts || showTiffCmyk || showOtherPro;
   const showPrefix = rows.length > 1 || !!settings.prefix;
 
-  const scopeOptions: Array<{ value: ExportPageScope; label: string }> = [
-    { value: 'active-export', label: multiPage ? 'Active page' : 'Current export' },
-    ...(multiPage ? [{ value: 'all' as const, label: `All pages (${pages.length})` }] : []),
-    ...(multiPage ? [{ value: 'single' as const, label: 'Single page…' }] : []),
-    ...(p.picked ? [{ value: 'objects' as const, label: 'Selected objects (unclamped)' }] : []),
-  ];
-
   return (
     <>
-      {(!p.professional || (showPdfxOpts && multiPage)) && (
-        <div className="new-doc-block">
-          <div className="new-doc-block-head">
-            <span className="new-doc-field-label">Scope &amp; Pages</span>
-          </div>
-
-          {!p.professional && (
-            <>
-              <div className="export-area-tabs">
-                <Segmented<'canvas' | 'content' | 'selection' | 'layer'>
-                  size="sm"
-                  value={areaTab}
-                  onChange={(t) =>
-                    p.onPatch({ area: t === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : t })
-                  }
-                  options={[
-                    { value: 'canvas', label: 'Canvas' },
-                    { value: 'content', label: 'Drawing' },
-                    {
-                      value: 'selection',
-                      label: 'Selection',
-                      disabled: !p.picked && !p.pixels && areaTab !== 'selection',
-                      tip: 'Select objects or an area first',
-                    },
-                    { value: 'layer', label: 'Layer' },
-                  ]}
-                />
-              </div>
-
-              {areaTab === 'selection' && p.picked && p.pixels && (
-                <div className="new-doc-adv-row">
-                  <div className="new-doc-field">
-                    <span className="new-doc-field-label">Selection</span>
-                    <OptionSelect<ExportArea>
-                      value={settings.area}
-                      ariaLabel="Selection type"
-                      options={[
-                        { value: 'objects', label: 'Objects' },
-                        { value: 'selection', label: 'Pixels' },
-                      ]}
-                      onChange={(area) => p.onPatch({ area })}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {p.targetChanged && (
-                <button
-                  type="button"
-                  className="new-doc-chip-btn"
-                  onClick={() => p.onPatch({ area: settings.area })}
-                >
-                  Use current {settings.area === 'layer' ? 'layer' : settings.area === 'objects' ? 'objects' : 'selection'}
-                </button>
-              )}
-
-              {(multiPage || p.picked) && (
-                <div className="new-doc-adv-row pages-export-section">
-                  <div className="new-doc-field is-grow">
-                    <span className="new-doc-field-label">
-                      Pages &amp; Objects ({pages.length} {pages.length === 1 ? 'page' : 'pages'})
-                    </span>
-                    <OptionSelect
-                      value={p.pageScope}
-                      ariaLabel="Page scope"
-                      options={scopeOptions}
-                      onChange={(nextScope) => {
-                        p.setPageScope(nextScope);
-                        if (
-                          nextScope !== 'active-export'
-                          && !['png', 'jpg', 'webp', 'svg'].includes(settings.format)
-                        ) {
-                          p.onPatch({ format: 'png' });
-                        }
-                      }}
-                    />
-                  </div>
-                  {p.pageScope === 'single' && multiPage && (
-                    <div className="new-doc-field is-grow">
-                      <span className="new-doc-field-label">Page</span>
-                      <OptionSelect
-                        value={p.selectedPageId}
-                        ariaLabel="Target page"
-                        options={pages.map((pg) => ({
-                          value: pg.id,
-                          label: `${pg.name} (${pg.width}×${pg.height})`,
-                        }))}
-                        onChange={p.setSelectedPageId}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-
-          {showPdfxOpts && multiPage && (
-            <div className="new-doc-adv-row">
-              <div className="new-doc-field is-grow">
-                <span className="new-doc-field-label">PDF pages</span>
-                <OptionSelect<'active' | 'all'>
-                  value={settings.pdfxPages ?? 'active'}
-                  ariaLabel="PDF pages"
-                  options={[
-                    { value: 'active', label: `Active page (${activePage.name})` },
-                    { value: 'all', label: `All pages (${pages.length})` },
-                  ]}
-                  onChange={(pdfxPages) => p.onPatch({ pdfxPages })}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       {showFormatBlock && (
         <div className="new-doc-block">

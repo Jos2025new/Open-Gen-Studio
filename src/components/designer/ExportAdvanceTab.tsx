@@ -22,7 +22,7 @@ import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { AspectGlyph } from '../composer/MediaControls';
 import { ArrowLeft, Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
-import { ExportAdvanceBlocks, type ExportPageScope } from './ExportAdvanceBlocks';
+import { ExportAdvanceBlocks, ExportScopeBlock, type ExportPageScope } from './ExportAdvanceBlocks';
 import { ExportRows, withRows } from './ExportFields';
 import { ExportCanvasPreview, ExportFormatSelect, ExportPresetDropdown } from './ExportPopups';
 import { InlineColor } from './InlineControls';
@@ -131,7 +131,21 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
     >
       <div className="new-doc-body">
         <fieldset disabled={!!p.progress} className="export-fieldset">
-          {/* Row 1: Name + Format + inline Save/Delete preset */}
+          <ExportScopeBlock
+            doc={p.doc}
+            settings={settings}
+            professional={p.professional}
+            targetChanged={p.targetChanged}
+            picked={p.picked}
+            pixels={p.pixels}
+            pageScope={p.pageScope}
+            setPageScope={p.setPageScope}
+            selectedPageId={p.selectedPageId}
+            setSelectedPageId={p.setSelectedPageId}
+            onPatch={p.onPatch}
+          />
+
+          {/* Row 1: Name + .ext + inline Save/Delete preset */}
           <div className="new-doc-adv-row export-top-row">
             <label className="new-doc-field new-doc-name-field">
               <span className="new-doc-field-label">Name</span>
@@ -149,6 +163,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                 <span className="new-doc-field-label">Format</span>
                 <ExportFormatSelect
                   value={settings.format}
+                  compact
                   onChange={(format) => p.onPatch({ format })}
                 />
               </div>

@@ -43,7 +43,6 @@
 }
 
 .export-format-top {
-  width: 7.25rem;
   flex-shrink: 0;
 }
 
@@ -209,26 +208,6 @@
 .export-ext-dd {
   position: relative;
   flex-shrink: 0;
-}
-
-.export-ext-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  height: 2rem;
-  padding: 0 0.4375rem 0 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  border-radius: var(--r-s);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.export-ext-btn:hover {
-  border-color: var(--accent-ui, var(--accent));
 }
 
 .export-preview-box {

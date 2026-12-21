@@ -427,8 +427,8 @@ export function ExportFormatSelect({
       <button
         ref={pop.ref}
         type="button"
-        className={compact ? 'export-ext-btn num' : 'new-doc-select-btn'}
-        aria-label={compact ? `Extension ${extLabel}` : `Format · ${current.label}`}
+        className={compact ? 'new-doc-select-btn is-compact export-ext-btn num' : 'new-doc-select-btn'}
+        aria-label={compact ? `Format · ${current.label} (${extLabel})` : `Format · ${current.label}`}
         aria-haspopup="listbox"
         aria-expanded={pop.open}
         data-tip={compact ? `Format: ${current.label}` : undefined}
