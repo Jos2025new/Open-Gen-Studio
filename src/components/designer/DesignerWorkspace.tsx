@@ -1,6 +1,5 @@
 import { ToolHelpLine } from './ToolHelp';
 import { DesignsButton } from './ToolPalette';
-import { CornerButtons } from '../node/NodeSide';
 import { DrawingChoicePrompt } from './DrawingChoice';
 
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -28,7 +27,6 @@ import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
 import { DocumentMenu } from './DocumentMenu';
-import { GuidesMenuButton } from './GuidesCard';
 import { SnapControl } from './SnapControl';
 import { STABILIZER_TOOLS, StabilizerControl } from './StabilizerControl';
 import { ViewportDisplayBar, ViewportDisplayMobileButton } from './ViewportDisplayBar';
@@ -165,7 +163,7 @@ export function DesignerWorkspace() {
     <TopbarActions side="start">
       <span className="topbar-slash" aria-hidden="true">/</span>
       <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly={narrow} />
-      {doc && narrow && (
+      {doc && (
         <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs">
           <span className="topbar-mobile-sep" aria-hidden="true" />
           <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
@@ -194,15 +192,9 @@ export function DesignerWorkspace() {
       )}
       {doc && !narrow && (
         <>
-          {STABILIZER_TOOLS.has(tool) && (
-            <span className="viewport-snap-pill">
-              <StabilizerControl />
-            </span>
-          )}
-          <span className={`viewport-snap-pill${tool !== 'move' ? ' is-inactive-tool' : ''}`}>
-            <SnapControl variant="topbar" />
-          </span>
-          <ViewportDisplayBar guidesSlot={<GuidesMenuButton sessionId={sessionId} doc={doc} />} />
+          {STABILIZER_TOOLS.has(tool) && <StabilizerControl />}
+          {tool === 'move' && <SnapControl variant="topbar" />}
+          <ViewportDisplayBar />
         </>
       )}
       {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
@@ -227,12 +219,6 @@ export function DesignerWorkspace() {
       <DocumentPicker sessionId={sessionId} docs={visibleDocs} active={doc} />
       <ToolPalette sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />
       <ToolHelpLine />
-      {doc && !narrow && (
-        <div className="designer-desktop-corner-bar" role="toolbar" aria-label="Designs, Create, and Conversation">
-          <DesignsButton sessionId={sessionId} active={doc} size="md" placement="bottom-start" />
-          <CornerButtons sessionId={sessionId} space="designer" size="md" />
-        </div>
-      )}
       <Stage key={doc.id} sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} setSelectedCurve={setSelectedCurve} />
       <ThumbQuickRail canUndo={undoReady} onUndo={() => undoDoc(sessionId, doc.id)} />
       {!narrow && zoomPlace === 'corner' && <ZoomPill docId={doc.id} variant="corner" />}

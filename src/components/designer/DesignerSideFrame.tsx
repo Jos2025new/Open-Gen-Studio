@@ -235,12 +235,19 @@ function DesignerFrame({ label, view, pinned, folded, toolbarPlace = 'bottom', o
   const createDrag = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
 
   if (view !== 'chat') {
-    return (
+    const createDialog = (
       <section
         className={`node-side designer-corner is-create-movable${folded ? ' is-folded' : ''}`}
         aria-label={label}
-        style={createOffset.x || createOffset.y ? { transform: `translate(${createOffset.x}px, ${createOffset.y}px)` } : undefined}
+        style={{
+          ...defaultChatFloatStyle(),
+          bottom: undefined,
+          height: 'auto',
+          zIndex: Math.max(zIndex, 46),
+          ...(createOffset.x || createOffset.y ? { transform: `translate(${createOffset.x}px, ${createOffset.y}px)` } : {}),
+        }}
         onPointerDown={(e) => {
+          bringFloatingSurface('chat');
           if (window.innerWidth <= 767 || e.button !== 0) return;
           const head = (e.target as HTMLElement).closest('.side-head');
           if (!head || (e.target as HTMLElement).closest('button, select, input, [role="combobox"]')) return;
@@ -258,6 +265,7 @@ function DesignerFrame({ label, view, pinned, folded, toolbarPlace = 'bottom', o
         {children}
       </section>
     );
+    return createPortal(createDialog, document.body);
   }
 
   const isMobile = vp.w <= 767;

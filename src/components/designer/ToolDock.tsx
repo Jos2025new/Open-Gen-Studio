@@ -23,7 +23,6 @@ import { PinnedToolsList, ToolboxCustomize } from './ToolboxCustomize';
 import { ToolsGridButton } from './ToolsGridPopover';
 import { useToolboxPrefs, type CoreSlotId } from '../../lib/toolboxPrefs';
 import { CornerButtons } from '../node/NodeSide';
-import { useViewportTier } from '../../lib/breakpoints';
 import '../../styles/tool-dock.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -197,7 +196,6 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
   })();
   const gridActive = (family: ToolboxFamily, variant: ToolboxVariant) => family.id === currentFamily?.id && !!variant.tool && (variant.tool === currentTool || !!variant.also?.includes(currentTool)) && toolFor(family, currentTool, currentShape, rulerKind, brushHardness)?.id === variant.id;
   const toolboxPrefs = useToolboxPrefs();
-  const isMobile = useViewportTier() === 'mobile';
   const renderToolIcon = (name: string) => { const I = iconFor(name); return <I size={15} />; };
   const orderedFamilies = useMemo(() => {
     if (!designer) return shownFamilies;
@@ -305,7 +303,7 @@ export function ToolDock({ sessionId, doc, selectedCurve = null, tools, vertical
         </span>;
       })}
       {designer && <PinnedToolsList families={gridFamilies} isActive={(f, v) => !settingsOpen && gridActive(f, v)} blockedReason={disabledReason} renderIcon={renderToolIcon} onPick={(owner, variant) => { setUi({ designerDock: 'tools' }); chooseVariant(variant, owner.id); if (!variant.soon && variant.tool) dispatch({ type: 'variant', familyId: owner.id, variantId: variant.id, open: false }); }} />}
-      {designer && isMobile && !vertical && <CornerButtons sessionId={sessionId} space="designer" size="md" />}
+      {designer && !vertical && <CornerButtons sessionId={sessionId} space="designer" size="md" />}
       {designer && <ToolboxCustomize families={gridFamilies} vertical={vertical} side={side} renderIcon={renderToolIcon} />}
       {!promptHidden && (!designer || toolboxPrefs.showEye) && eyeSlot && createPortal(<><span className="tool-dock-separator" aria-hidden="true" />{hideButton}</>, eyeSlot)}
         </>;

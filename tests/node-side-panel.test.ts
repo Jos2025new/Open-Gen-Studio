@@ -149,14 +149,14 @@ it('the Designer side toolbox opens the same panel: Create offers only Image (wi
   expect(host.querySelector('.designer-corner')).toBeNull();
   expect(host.querySelector('.tools .canvas-nav-badge')?.textContent).toBe('1');
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Create"]')?.click());
-  const kindPill = host.querySelector<HTMLButtonElement>('.designer-corner .side-kind-pill');
+  const kindPill = document.querySelector<HTMLButtonElement>('.designer-corner .side-kind-pill');
   expect(kindPill).not.toBeNull();
   act(() => kindPill?.click());
   expect([...document.body.querySelectorAll<HTMLButtonElement>('.side-kind')].map((b) => `${b.textContent?.trim()}${b.disabled ? ' off' : ''}`)).toEqual(['Image', 'Video off', 'Audio off', '3D off']);
-  expect(host.querySelector('.designer-corner .side-prompt')).not.toBeNull();
+  expect(document.querySelector('.designer-corner .side-prompt')).not.toBeNull();
   act(() => document.body.querySelector<HTMLElement>('.side-kind')?.click());
   expect(useStore.getState().ui.designerDock).not.toBe('prompt');
-  expect(host.querySelector('.designer-corner')).not.toBeNull();
+  expect(document.querySelector('.designer-corner')).not.toBeNull();
   act(() => host.querySelector<HTMLElement>('.tools [aria-label="Chat"]')?.click());
   expect(document.querySelector('.designer-corner .feed-mock')).not.toBeNull();
   act(() => root.unmount());
