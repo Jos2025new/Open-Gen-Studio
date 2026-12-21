@@ -161,7 +161,6 @@ export function DesignerWorkspace() {
     {/* Left (ultra-clean): Document ▾ (New, Import, Save, Library, Export, Page/Background, Color/Proof), Undo/Redo, silent SaveIndicator.
         Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
-      <span className="topbar-slash" aria-hidden="true">/</span>
       <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly />
       {doc && (
         <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs">
