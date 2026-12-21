@@ -3,6 +3,7 @@ import { DesignsButton } from './ToolPalette';
 import { DrawingChoicePrompt } from './DrawingChoice';
 
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
@@ -22,7 +23,7 @@ import { TopbarActions } from '../shell/TopBar';
 import { useViewportTier } from '../../lib/breakpoints';
 import { SaveIndicator } from '../shell/SaveIndicator';
 import { IconButton } from '../ui/primitives';
-import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
+import { useDialogFocus } from '../ui/useDialogFocus';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
@@ -87,7 +88,7 @@ export function DesignerWorkspace() {
   const doc = visibleDocs.find((d) => d.id === activeDocId) ?? visibleDocs[0];
   const docId = doc?.id;
   const newKit = useNewKit(sessionId, 'designer');
-  const exportMenu = usePopover();
+  const [exportOpen, setExportOpen] = useState(false);
   const docBtnRef = useRef<HTMLButtonElement | null>(null);
   const zoomPlace = useZoomControlPlace();
   const tool = useStore((s) => s.ui.tool);
@@ -120,10 +121,11 @@ export function DesignerWorkspace() {
     return () => window.removeEventListener('keydown', onKey);
   }, [docId, sessionId]);
 
-  const setExportOpen = exportMenu.setOpen;
-  const exportOpenRef = useRef(exportMenu.open);
-  exportOpenRef.current = exportMenu.open;
+  const exportOpenRef = useRef(exportOpen);
+  exportOpenRef.current = exportOpen;
   const exportBtnRef = useRef<HTMLButtonElement>(null);
+  const exportDialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(Boolean(doc && exportOpen), exportDialogRef, exportBtnRef);
   useEffect(() => {
     if (!docId || busy) return;
     const open = () => {
@@ -141,7 +143,19 @@ export function DesignerWorkspace() {
       window.removeEventListener('ogs:designer-export', open);
       window.removeEventListener('ogs:designer-export-close', close);
     };
-  }, [docId, busy, setExportOpen]);
+  }, [docId, busy]);
+  useEffect(() => {
+    if (!doc || !exportOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.popover')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setExportOpen(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [doc, exportOpen]);
 
   const importRef = useRef<HTMLInputElement>(null);
   const importFiles = async (files: File[]) => { if (doc) await importDesignFiles(sessionId, doc.id, files); };
@@ -162,7 +176,7 @@ export function DesignerWorkspace() {
     <TopbarActions side="start">
       <span className="topbar-group-sep" aria-hidden="true" />
       <span className="topbar-doc-group">
-        <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly />
+        <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportOpen} onCloseExport={() => setExportOpen(false)} iconOnly />
         {doc && <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />}
       </span>
       {doc && !narrow && (
@@ -201,31 +215,43 @@ export function DesignerWorkspace() {
         <button
           ref={exportBtnRef}
           type="button"
-          className={`icon-btn is-sm designer-export-btn${exportMenu.open ? ' is-open' : ''}`}
+          className={`icon-btn is-sm designer-export-btn${exportOpen ? ' is-open' : ''}`}
           aria-label="Export"
           aria-haspopup="dialog"
-          aria-expanded={exportMenu.open}
+          aria-expanded={exportOpen}
           data-tip="Export"
           disabled={busy}
-          onClick={exportMenu.toggle}
+          onClick={() => setExportOpen((o) => !o)}
         >
           <ArrowUpFromLine size={15} aria-hidden="true" />
         </button>
       )}
-      {doc && (
-        <Popover
-          open={exportMenu.open}
-          anchor={exportBtnRef}
-          onClose={exportMenu.close}
-          width={350}
-          align="end"
-          edge="slide"
-          placement="bottom-start"
-          label="Export design"
+      {doc && exportOpen && createPortal(
+        <div
+          className="new-doc-backdrop"
+          role="presentation"
+          onPointerDown={(e) => {
+            if (document.querySelector('.popover')) return;
+            if (e.target === e.currentTarget) setExportOpen(false);
+          }}
         >
-          <PopoverHeader title="Export design" />
-          <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} />
-        </Popover>
+          <div
+            ref={exportDialogRef}
+            tabIndex={-1}
+            className="new-doc-dialog export-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Export design"
+          >
+            <ExportPanel
+              key={doc.id}
+              sessionId={sessionId}
+              doc={doc}
+              onClose={() => setExportOpen(false)}
+            />
+          </div>
+        </div>,
+        document.body,
       )}
     </TopbarActions>
     <DesignerChatImport sessionId={sessionId} placedAssetsSig={placedAssetsSig} />

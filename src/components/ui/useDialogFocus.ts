@@ -3,7 +3,11 @@ import { useEffect, type RefObject } from 'react';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Moves focus into a modal dialog on open, traps Tab/Shift+Tab inside it, and restores focus on close. */
-export function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement | null>): void {
+export function useDialogFocus(
+  open: boolean,
+  dialogRef: RefObject<HTMLElement | null>,
+  restoreRef?: RefObject<HTMLElement | null>,
+): void {
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -39,7 +43,9 @@ export function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement |
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
-      if (prev && prev.isConnected) prev.focus({ preventScroll: true });
+      const fallback = restoreRef?.current;
+      const target = prev && prev !== document.body && prev.isConnected ? prev : fallback;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
     };
-  }, [open, dialogRef]);
+  }, [open, dialogRef, restoreRef]);
 }

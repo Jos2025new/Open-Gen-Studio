@@ -1,0 +1,482 @@
+import type { DesignDoc } from '../../engine/types';
+import type { FolderHandle } from '../../engine/design/exportFolder';
+import {
+  DEFAULT_JPEG_QUALITY,
+  DEFAULT_PDF_PAGE,
+  exportRows,
+  type ExportArea,
+  type ExportFormat,
+  type ExportSettings,
+  type PdfPage,
+} from '../../engine/design/exportSettings';
+import { profileSummaryOf } from '../../engine/color/profiles';
+import { activePageOf, pagesOf } from '../../engine/design/pages';
+import { Folder, X } from '../ui/icons';
+import { Segmented } from '../ui/primitives';
+import { InlineToggle } from './InlineControls';
+import { OptionSelect } from './NewDocumentPopups';
+
+export type ExportPageScope = 'active-export' | 'all' | 'single' | 'objects';
+
+const QUALITY_LEVELS: ReadonlyArray<{ value: 'compress' | 'high' | 'limit'; label: string }> = [
+  { value: 'compress', label: 'Compress' },
+  { value: 'high', label: 'High' },
+  { value: 'limit', label: 'Limit size' },
+];
+const QUALITY_MAP = { compress: 75, high: DEFAULT_JPEG_QUALITY };
+const PDF_PAGE_OPTIONS: ReadonlyArray<{ value: 'screen' | 'paper' | 'print'; label: string }> = [
+  { value: 'screen', label: 'Screen' },
+  { value: 'paper', label: 'Paper' },
+  { value: 'print', label: 'Print shop' },
+];
+const TEXT_OPTIONS: ReadonlyArray<{ value: 'fonts' | 'paths'; label: string }> = [
+  { value: 'fonts', label: 'Embed fonts' },
+  { value: 'paths', label: 'Convert to paths' },
+];
+const EXR_OPTIONS: ReadonlyArray<{ value: 'master' | 'rendered'; label: string }> = [
+  { value: 'master', label: 'Scene-linear master' },
+  { value: 'rendered', label: 'Rendered view' },
+];
+const PDFX_COLOR_OPTIONS: ReadonlyArray<{ value: 'managed' | 'cmyk'; label: string }> = [
+  { value: 'managed', label: 'Managed RGB and CMYK' },
+  { value: 'cmyk', label: 'Convert RGB to CMYK' },
+];
+
+export interface ExportAdvanceBlocksProps {
+  doc: DesignDoc;
+  settings: ExportSettings;
+  paper?: PdfPage;
+  professional: boolean;
+  hasText: boolean;
+  targetChanged: boolean;
+  picked: boolean;
+  pixels: boolean;
+  pageScope: ExportPageScope;
+  setPageScope: (scope: ExportPageScope) => void;
+  selectedPageId: string;
+  setSelectedPageId: (id: string) => void;
+  canChooseDest: boolean;
+  folder?: FolderHandle;
+  namesLine: string;
+  invalid?: string;
+  onPatch: (options: Partial<ExportSettings>) => void;
+  onPickFolder: () => void;
+  onClearFolder: () => void;
+}
+
+export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
+  const { settings, paper } = p;
+  const rows = exportRows(settings);
+  const has = (...formats: ExportFormat[]) => rows.some((r) => formats.includes(r.format));
+  const pages = pagesOf(p.doc);
+  const multiPage = pages.length > 1;
+  const activePage = activePageOf(p.doc);
+  const areaTab = settings.area === 'objects' ? 'selection' : settings.area;
+
+  const pdfMode: 'screen' | 'paper' | 'print' = !paper ? 'screen' : settings.print ? 'print' : 'paper';
+  const qualityLevel: 'compress' | 'high' | 'limit' =
+    settings.maxKb !== undefined ? 'limit' : (settings.quality ?? DEFAULT_JPEG_QUALITY) < 90 ? 'compress' : 'high';
+  const svg = settings.svg ?? {};
+  const workingProfileName =
+    profileSummaryOf(p.doc.color?.workingProfile ?? 'builtin:srgb', p.doc.color?.profileDeps)?.name ?? 'sRGB';
+
+  const showQuality = has('jpg', 'webp');
+  const showPdfOpts = has('pdf');
+  const showPdfxOpts = settings.format === 'pdfx4';
+  const showSvgOpts = has('svg');
+  const showExrOpts = settings.format.startsWith('exr');
+  const showTiffCmyk = settings.format === 'tiff-cmyk';
+  const showOtherPro = p.professional && !showPdfxOpts && !showExrOpts && !showTiffCmyk;
+  const showFormatBlock = showQuality || showPdfOpts || showPdfxOpts || showSvgOpts || showExrOpts || showTiffCmyk || showOtherPro;
+  const showPrefix = rows.length > 1 || !!settings.prefix;
+
+  const scopeOptions: Array<{ value: ExportPageScope; label: string }> = [
+    { value: 'active-export', label: multiPage ? 'Active page' : 'Current export' },
+    ...(multiPage ? [{ value: 'all' as const, label: `All pages (${pages.length})` }] : []),
+    ...(multiPage ? [{ value: 'single' as const, label: 'Single page…' }] : []),
+    ...(p.picked ? [{ value: 'objects' as const, label: 'Selected objects (unclamped)' }] : []),
+  ];
+
+  return (
+    <>
+      {(!p.professional || (showPdfxOpts && multiPage)) && (
+        <div className="new-doc-block">
+          <div className="new-doc-block-head">
+            <span className="new-doc-field-label">Scope &amp; Pages</span>
+          </div>
+
+          {!p.professional && (
+            <>
+              <div className="export-area-tabs">
+                <Segmented<'canvas' | 'content' | 'selection' | 'layer'>
+                  size="sm"
+                  value={areaTab}
+                  onChange={(t) =>
+                    p.onPatch({ area: t === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : t })
+                  }
+                  options={[
+                    { value: 'canvas', label: 'Canvas' },
+                    { value: 'content', label: 'Drawing' },
+                    {
+                      value: 'selection',
+                      label: 'Selection',
+                      disabled: !p.picked && !p.pixels && areaTab !== 'selection',
+                      tip: 'Select objects or an area first',
+                    },
+                    { value: 'layer', label: 'Layer' },
+                  ]}
+                />
+              </div>
+
+              {areaTab === 'selection' && p.picked && p.pixels && (
+                <div className="new-doc-adv-row">
+                  <div className="new-doc-field">
+                    <span className="new-doc-field-label">Selection</span>
+                    <OptionSelect<ExportArea>
+                      value={settings.area}
+                      ariaLabel="Selection type"
+                      options={[
+                        { value: 'objects', label: 'Objects' },
+                        { value: 'selection', label: 'Pixels' },
+                      ]}
+                      onChange={(area) => p.onPatch({ area })}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {p.targetChanged && (
+                <button
+                  type="button"
+                  className="new-doc-chip-btn"
+                  onClick={() => p.onPatch({ area: settings.area })}
+                >
+                  Use current {settings.area === 'layer' ? 'layer' : settings.area === 'objects' ? 'objects' : 'selection'}
+                </button>
+              )}
+
+              {(multiPage || p.picked) && (
+                <div className="new-doc-adv-row pages-export-section">
+                  <div className="new-doc-field is-grow">
+                    <span className="new-doc-field-label">
+                      Pages &amp; Objects ({pages.length} {pages.length === 1 ? 'page' : 'pages'})
+                    </span>
+                    <OptionSelect
+                      value={p.pageScope}
+                      ariaLabel="Page scope"
+                      options={scopeOptions}
+                      onChange={(nextScope) => {
+                        p.setPageScope(nextScope);
+                        if (
+                          nextScope !== 'active-export'
+                          && !['png', 'jpg', 'webp', 'svg'].includes(settings.format)
+                        ) {
+                          p.onPatch({ format: 'png' });
+                        }
+                      }}
+                    />
+                  </div>
+                  {p.pageScope === 'single' && multiPage && (
+                    <div className="new-doc-field is-grow">
+                      <span className="new-doc-field-label">Page</span>
+                      <OptionSelect
+                        value={p.selectedPageId}
+                        ariaLabel="Target page"
+                        options={pages.map((pg) => ({
+                          value: pg.id,
+                          label: `${pg.name} (${pg.width}×${pg.height})`,
+                        }))}
+                        onChange={p.setSelectedPageId}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {showPdfxOpts && multiPage && (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field is-grow">
+                <span className="new-doc-field-label">PDF pages</span>
+                <OptionSelect<'active' | 'all'>
+                  value={settings.pdfxPages ?? 'active'}
+                  ariaLabel="PDF pages"
+                  options={[
+                    { value: 'active', label: `Active page (${activePage.name})` },
+                    { value: 'all', label: `All pages (${pages.length})` },
+                  ]}
+                  onChange={(pdfxPages) => p.onPatch({ pdfxPages })}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showFormatBlock && (
+        <div className="new-doc-block">
+          <div className="new-doc-block-head">
+            <span className="new-doc-field-label">Format options</span>
+          </div>
+
+          {showQuality && (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Quality</span>
+                <OptionSelect
+                  value={qualityLevel}
+                  ariaLabel="Quality"
+                  options={QUALITY_LEVELS}
+                  onChange={(lvl) =>
+                    p.onPatch(
+                      lvl === 'limit'
+                        ? { maxKb: settings.maxKb ?? 500 }
+                        : { maxKb: undefined, quality: QUALITY_MAP[lvl] },
+                    )
+                  }
+                />
+              </div>
+              {qualityLevel === 'limit' && (
+                <label className="new-doc-field">
+                  <span className="new-doc-field-label">Max KB</span>
+                  <input
+                    className="new-doc-input new-doc-num"
+                    aria-label="Max KB"
+                    type="number"
+                    min={1}
+                    step={10}
+                    value={settings.maxKb ?? 500}
+                    onChange={(e) => {
+                      const v = Math.round(Number(e.target.value));
+                      if (Number.isFinite(v) && v >= 1) p.onPatch({ maxKb: v });
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
+          {showPdfOpts && (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">PDF page</span>
+                <OptionSelect
+                  value={pdfMode}
+                  ariaLabel="PDF page"
+                  options={PDF_PAGE_OPTIONS}
+                  onChange={(m) =>
+                    p.onPatch({
+                      pdf: m === 'screen' ? 'screen' : paper ?? DEFAULT_PDF_PAGE,
+                      print: m === 'print' ? { bleedMm: 3, marks: false } : undefined,
+                    })
+                  }
+                />
+              </div>
+              {settings.print && (
+                <>
+                  <label className="new-doc-field">
+                    <span className="new-doc-field-label">Bleed (mm)</span>
+                    <input
+                      className="new-doc-input new-doc-num is-xs"
+                      aria-label="Bleed (mm)"
+                      type="number"
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      value={settings.print.bleedMm}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v) && v >= 0 && v <= 10) {
+                          p.onPatch({ print: { ...settings.print!, bleedMm: v } });
+                        }
+                      }}
+                    />
+                  </label>
+                  <div className="export-toggle-wrap">
+                    <InlineToggle
+                      label="Crop marks"
+                      checked={settings.print.marks}
+                      onChange={(marks) => p.onPatch({ print: { ...settings.print!, marks } })}
+                    />
+                  </div>
+                </>
+              )}
+              {paper && (
+                <label className="new-doc-field">
+                  <span className="new-doc-field-label">Raster resolution (ppi)</span>
+                  <input
+                    className="new-doc-input new-doc-num is-sm"
+                    aria-label="Raster resolution"
+                    type="number"
+                    min={72}
+                    max={600}
+                    value={settings.ppi ?? 300}
+                    onChange={(e) => {
+                      const v = Math.round(Number(e.target.value));
+                      if (Number.isFinite(v) && v >= 72 && v <= 1200) p.onPatch({ ppi: v });
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
+          {p.hasText && (showPdfOpts || showSvgOpts) && (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Text</span>
+                <OptionSelect
+                  value={settings.text ?? 'fonts'}
+                  ariaLabel="Text"
+                  options={TEXT_OPTIONS}
+                  onChange={(text) => p.onPatch({ text })}
+                />
+              </div>
+            </div>
+          )}
+
+          {showSvgOpts && (
+            <div className="export-svg-grid">
+              <label className="new-doc-field">
+                <span className="new-doc-field-label">Decimals</span>
+                <input
+                  className="new-doc-input new-doc-num is-xs"
+                  aria-label="Decimals"
+                  type="number"
+                  min={0}
+                  max={6}
+                  value={svg.decimals ?? 3}
+                  onChange={(e) => {
+                    const v = Math.round(Number(e.target.value));
+                    if (Number.isFinite(v) && v >= 0 && v <= 6) p.onPatch({ svg: { ...svg, decimals: v } });
+                  }}
+                />
+              </label>
+              <InlineToggle
+                label="Minify"
+                checked={!!svg.minify}
+                onChange={(minify) => p.onPatch({ svg: { ...svg, minify } })}
+              />
+              <InlineToggle
+                label="Include title"
+                checked={svg.metadata !== false}
+                onChange={(metadata) => p.onPatch({ svg: { ...svg, metadata } })}
+              />
+              <InlineToggle
+                label="Link brand logos"
+                tip="Write vigente/<logo>.png links for Inkscape and sync the local brand-exports folder"
+                checked={!!svg.linkBrandAssets}
+                onChange={(linkBrandAssets) => p.onPatch({ svg: { ...svg, linkBrandAssets } })}
+              />
+            </div>
+          )}
+
+          {showPdfxOpts && (
+            <>
+              <div className="new-doc-adv-row">
+                <div className="new-doc-field is-grow">
+                  <span className="new-doc-field-label">PDF color</span>
+                  <OptionSelect
+                    value={settings.pdfxColorMode ?? 'managed'}
+                    ariaLabel="PDF color"
+                    options={PDFX_COLOR_OPTIONS}
+                    onChange={(pdfxColorMode) => p.onPatch({ pdfxColorMode })}
+                  />
+                </div>
+              </div>
+              <p className="export-hint-text">PDF/X-4 · FOGRA39 output intent · 3 mm bleed</p>
+            </>
+          )}
+
+          {showExrOpts && (
+            <>
+              <div className="new-doc-adv-row">
+                <div className="new-doc-field is-grow">
+                  <span className="new-doc-field-label">EXR output</span>
+                  <OptionSelect
+                    value={settings.renderMode ?? 'master'}
+                    ariaLabel="EXR output"
+                    options={EXR_OPTIONS}
+                    onChange={(renderMode) => p.onPatch({ renderMode })}
+                  />
+                </div>
+              </div>
+              <p className="export-hint-text">Working profile: {workingProfileName} · linear RGB</p>
+            </>
+          )}
+
+          {showTiffCmyk && (
+            <p className="export-hint-text">CMYK 8-bit · FOGRA39 · alpha removed</p>
+          )}
+
+          {showOtherPro && (
+            <p className="export-hint-text">Working profile: {workingProfileName} · rendered RGB</p>
+          )}
+        </div>
+      )}
+
+      <div className="new-doc-block">
+        <div className="new-doc-block-head">
+          <span className="new-doc-field-label">Output &amp; Destination</span>
+        </div>
+
+        {showPrefix && (
+          <label className="new-doc-field">
+            <span className="new-doc-field-label">Prefix</span>
+            <input
+              className="new-doc-input"
+              aria-label="Prefix"
+              maxLength={40}
+              value={settings.prefix ?? ''}
+              onChange={(e) => p.onPatch({ prefix: e.target.value || undefined })}
+            />
+          </label>
+        )}
+
+        {p.canChooseDest && (
+          <div className="export-dest-row">
+            <span className="new-doc-field-label">Save to</span>
+            <div className="export-dest-controls">
+              <button
+                type="button"
+                className="new-doc-select-btn export-folder-btn"
+                onClick={p.onPickFolder}
+              >
+                <span className="export-folder-label">
+                  <Folder size={13} aria-hidden="true" />
+                  <span>{p.folder ? p.folder.name : 'Downloads'}</span>
+                </span>
+                <span className="export-folder-action">{p.folder ? 'Change' : 'Choose folder'}</span>
+              </button>
+              {p.folder && (
+                <button
+                  type="button"
+                  className="new-doc-size-link"
+                  aria-label="Use downloads"
+                  data-tip="Use downloads"
+                  onClick={p.onClearFolder}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {p.folder && (
+              <InlineToggle
+                label="Subfolders by format"
+                checked={!!settings.subfolders}
+                onChange={(subfolders) => p.onPatch({ subfolders })}
+              />
+            )}
+          </div>
+        )}
+
+        {!p.invalid && (
+          <p className="export-names-line num" data-testid="export-names">
+            {p.namesLine}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}

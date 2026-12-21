@@ -27,35 +27,86 @@ const base = { ...createDoc('Doc', 120, 80), layers: [layer], activeLayerId: lay
 let host: HTMLDivElement, root: Root;
 
 const mount = (doc = base) => act(() => { root.render(createElement(ExportPanel, { sessionId: 's', doc })); });
-const text = () => document.body.textContent ?? '';
 const click = (el: Element | null | undefined) => { expect(el).toBeTruthy(); act(() => { (el as HTMLElement).click(); }); };
-const gear = () => { if (!document.querySelector('.design-export-pop')) click(document.querySelector('[aria-label="Format options"]')); };
+const toAdvance = () => {
+  const adv = [...document.body.querySelectorAll('[aria-label="Export mode"] [role="tab"]')].find((b) => b.textContent?.trim() === 'Advance');
+  click(adv);
+};
+const mountAdv = (doc = base) => { mount(doc); toAdvance(); };
+const text = () => document.body.textContent ?? '';
 const byText = (label: string, selector = 'button') => [...document.body.querySelectorAll(selector)].find((e) => e.textContent?.includes(label));
-/** A field menu by its name (InlineSelect / ExportMenu), then the choice. */
-const field = (label: string) => [...document.body.querySelectorAll('button.opt-pick')].find((b) => b.querySelector('.opt-label')?.textContent === label || b.getAttribute('aria-label')?.startsWith(`${label} · `));
-const choose = (label: string, option: string) => { click(field(label)); click([...document.body.querySelectorAll('.menu-item')].find((e) => e.textContent?.startsWith(option))); };
-const nums = () => [...document.querySelectorAll<HTMLInputElement>('.design-export-size .opt-num')];
+const field = (label: string) =>
+  [...document.body.querySelectorAll('button')].find(
+    (b) =>
+      b.getAttribute('aria-label') === label
+      || b.getAttribute('aria-label')?.startsWith(`${label} · `)
+      || b.querySelector('.opt-label')?.textContent === label,
+  );
+const choose = (label: string, option: string) => {
+  click(field(label));
+  const opt = [...document.body.querySelectorAll('[role="option"]')].find((e) => e.textContent?.startsWith(option));
+  click(opt);
+};
+const nums = () =>
+  [
+    document.querySelector<HTMLInputElement>('input[aria-label="Export width"]'),
+    document.querySelector<HTMLInputElement>('input[aria-label="Export height"]'),
+    document.querySelector<HTMLInputElement>('input[aria-label="Export DPI"]'),
+  ].filter((el): el is HTMLInputElement => el !== null);
 
 beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ''; setSettings({ designExportPresets: [], designExportPinned: [] }); });
 
 describe('export panel', () => {
-  it('offers professional formats and restricts them to a native-size canvas', () => {
+  it('Simple mode: shows Simple | Advance tabs, category rail, Saved empty state, Instagram Fit to 4:5 chip, and Color bg footer popover', () => {
     mount();
+    const modeTabs = [...document.querySelectorAll('[aria-label="Export mode"] [role="tab"]')];
+    expect(modeTabs.map((b) => b.textContent?.trim())).toEqual(['Simple', 'Advance']);
+
+    const catTabs = [...document.querySelectorAll('[aria-label="Export categories"] [role="tab"]')];
+    expect(catTabs.map((b) => b.textContent?.trim())).toEqual(['Share', 'Print', 'Work', 'Apps', 'Saved']);
+
+    // Share presets
+    const shareCards = [...document.querySelectorAll('.new-doc-preset-card')];
+    expect(shareCards.map((c) => c.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('WhatsApp'), expect.stringContaining('Instagram'), expect.stringContaining('Lightweight web')]),
+    );
+
+    // Select Instagram -> offers Fit to 4:5 on 120x80 doc, then flips to Use original ratio
+    click(shareCards.find((c) => c.textContent?.includes('Instagram')));
+    expect(text()).toContain('Fit to 4:5');
+    click(byText('Fit to 4:5'));
+    expect(text()).toContain('Use original ratio');
+
+    // Switch to PNG preset via Work -> Portfolio, open Color bg footer popover
+    click(catTabs.find((b) => b.textContent?.trim() === 'Work'));
+    click(byText('Portfolio', '.new-doc-preset-card'));
+    click(document.querySelector('[aria-label="Transparent background"], [aria-label^="Background"]') as Element);
+    expect(document.querySelector('.new-doc-foot-pop')).not.toBeNull();
+    click(document.querySelector('.new-doc-foot-pop [aria-label="White background"]'));
+
+    // Saved empty state when no custom presets exist
+    click(catTabs.find((b) => b.textContent?.trim() === 'Saved'));
+    expect(text()).toContain('No saved presets yet.');
+  });
+
+  it('offers professional formats and restricts them to a native-size canvas', () => {
+    mountAdv();
     choose('Format', 'EXR float');
     expect(text()).toContain('Full canvas · native size · single file');
     expect(text()).toContain('Scene-linear master');
     expect(text()).toContain('Working profile: sRGB (IEC 61966-2.1)');
-    expect(document.querySelector('.design-export-tabs')).toBeNull();
+    expect(document.querySelector('.export-area-tabs')).toBeNull();
     expect(nums()).toHaveLength(0);
     expect(text()).toContain('Doc.exr');
     choose('Format', 'PNG');
-    expect(document.querySelector('.design-export-tabs')).not.toBeNull();
+    expect(document.querySelector('.export-area-tabs')).not.toBeNull();
     expect(nums()).toHaveLength(3);
   });
 
   it('stacks menus opened inside a popover above it', () => {
     act(() => { root.render(createElement('div', { className: 'popover', style: { zIndex: 100 } }, createElement(ExportPanel, { sessionId: 's', doc: base }))); });
+    toAdvance();
     click(field('Format'));
     const menus = [...document.body.querySelectorAll<HTMLElement>('body > .popover')];
     expect(menus).toHaveLength(1);
@@ -63,105 +114,98 @@ describe('export panel', () => {
   });
 
   it('uses the app controls: no native select, format menu with purposes', () => {
-    mount();
+    mountAdv();
     expect(document.querySelectorAll('select').length).toBe(0);
-    expect(document.querySelectorAll('.design-export .opt').length).toBeGreaterThan(5);
     click(field('Format'));
     for (const note of ['Best for sharing', 'Images and complex illustrations', 'Smaller files for websites', 'Scalable, for web and logos', 'Documents and printing']) expect(text()).toContain(note);
     expect(document.querySelectorAll('select').length).toBe(0);
   });
 
-  it('switches the preset label to Custom when a setting differs, and keeps a stable preview box', () => {
-    mount({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, format: 'webp', quality: 80, preset: 'web' } } });
-    const label = () => document.querySelector('button.opt-pick')!.textContent;
+  it('switches the preset label to edited when a setting differs, and keeps a stable preview box', () => {
+    mountAdv({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, format: 'webp', quality: 80, preset: 'web' } } });
+    const label = () => document.querySelector('[aria-label="Export preset"]')!.textContent;
     expect(label()).toContain('Lightweight web');
     choose('Format', 'PNG');
     expect(label()).toContain('Lightweight web (edited)');
-    expect(document.querySelector('.design-export-frame')).not.toBeNull();
-    expect(document.querySelector('.design-export-footer .design-export-buttons')).not.toBeNull();
+    expect(document.querySelector('.export-preview-frame')).not.toBeNull();
+    expect(document.querySelector('.new-doc-foot button[type="submit"]')).not.toBeNull();
   });
 
   it('links width, height and DPI', () => {
-    mount();
+    mountAdv();
     const [w, h, dpi] = nums();
     expect([w.value, h.value, dpi.value]).toEqual(['120', '80', '96']);
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dpi, '192');
       dpi.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const [w2, h2] = nums();
-    expect([w2.value, h2.value, dpi.value, document.querySelector('[role=alert]')?.textContent]).toEqual(['240', '160', '192', undefined]);
+    const [w2, h2, dpi2] = nums();
+    expect([w2.value, h2.value, dpi2.value, document.querySelector('[role=alert]')?.textContent]).toEqual(['240', '160', '192', undefined]);
   });
 
   it('chooses the area with the app tabs', () => {
-    mount();
-    const tabs = [...document.querySelectorAll('.design-export-tabs .segmented button')];
+    mountAdv();
+    const tabs = [...document.querySelectorAll('.export-area-tabs .segmented button')];
     expect(tabs.map((b) => b.textContent)).toEqual(['Canvas', 'Drawing', 'Selection', 'Layer']);
     click(tabs[1]);
-    expect(document.querySelector('.design-export-tabs .is-active')?.textContent).toBe('Drawing');
+    expect(document.querySelector('.export-area-tabs .is-active')?.textContent).toBe('Drawing');
     expect((tabs[2] as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('says edited for a changed preset, and Custom only when none applies', () => {
-    mount({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, format: 'png', base: 'home-print' } } });
-    expect(document.querySelector('button.opt-pick')!.textContent).toContain('Print at home (edited)');
+    mountAdv({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, format: 'png', base: 'home-print' } } });
+    expect(document.querySelector('[aria-label="Export preset"]')!.textContent).toContain('Print at home (edited)');
     act(() => root.unmount());
     root = createRoot(host);
-    mount();
-    expect(document.querySelector('button.opt-pick')!.textContent).toContain('Custom');
+    mountAdv();
+    expect(document.querySelector('[aria-label="Export preset"]')!.textContent).toContain('Custom');
   });
 
-  it('shows one File name with the real result names, and the prefix only in the gear unless set', () => {
-    mount();
+  it('shows one File name with the real result names, and Prefix only when multiple outputs or prefix is set', () => {
+    mountAdv();
     const line = () => document.querySelector('[data-testid="export-names"]')?.textContent;
     expect(line()).toBe('Doc.png');
-    expect(field('Name')).toBeUndefined();
-    expect(document.querySelector('.design-export-bar .opt-text')?.textContent).toContain('Name');
+    expect(document.querySelector('input[aria-label="Name"]')).not.toBeNull();
     expect(text()).not.toContain('Prefix');
-    gear();
-    expect(text()).toContain('Prefix');
     act(() => root.unmount());
     document.body.innerHTML = '';
     host = document.createElement('div'); document.body.append(host); root = createRoot(host);
-    mount({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, prefix: 'app_', outputs: [{ scale: 1, suffix: '', format: 'png' }, { scale: 2, suffix: '@2x', format: 'png' }] } } });
+    mountAdv({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, prefix: 'app_', outputs: [{ scale: 1, suffix: '', format: 'png' }, { scale: 2, suffix: '@2x', format: 'png' }] } } });
     expect(line()).toBe('app_Doc.png, app_Doc@2x.png · ZIP');
-    expect(document.querySelector('.design-export-scroll')?.textContent).toContain('Prefix');
+    expect(document.querySelector('input[aria-label="Prefix"]')).not.toBeNull();
   });
 
-  it('shows Quality in the main panel for JPG only, and pins gear options to the main panel', () => {
-    mount();
+  it('shows Quality for JPG and contextual SVG options directly without a gear', () => {
+    mountAdv();
     expect(field('Quality')).toBeUndefined();
     choose('Format', 'JPG');
     expect(field('Quality')?.textContent).toContain('High');
     choose('Format', 'SVG');
     expect(field('Quality')).toBeUndefined();
-    gear();
-    expect(document.querySelector('.design-export')?.textContent).not.toContain('Minify');
-    click(document.querySelector('[aria-label="Pin Minify"]'));
-    expect(useStore.getState().settings.designExportPinned).toEqual(['minify']);
-    expect(document.querySelector('.design-export')?.textContent).toContain('Minify');
-    expect(document.querySelector('[aria-label="Unpin Minify"]')).not.toBeNull();
+    expect(document.querySelector('.export-panel')?.textContent).toContain('Minify');
+    expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
   });
 
-  it('shows paper, bleed and marks in the main panel only for Print shop, and Prefix for several outputs', () => {
-    mount();
-    const main = () => document.querySelector('.design-export')!.textContent!;
+  it('shows paper, bleed and marks only for Print shop, and Prefix for several outputs', () => {
+    mountAdv();
+    const main = () => document.querySelector('.export-panel')!.textContent!;
     expect(main()).not.toContain('Orientation');
     expect(main()).not.toContain('Bleed');
     act(() => root.unmount());
     root = createRoot(host);
-    mount({ ...base, lastExport: { settings: BUILTIN_EXPORTS.find((p) => p.id === 'print-shop')!.settings } });
-    for (const field of ['Orientation', 'Bleed', 'Crop marks']) expect(main()).toContain(field);
+    mountAdv({ ...base, lastExport: { settings: BUILTIN_EXPORTS.find((p) => p.id === 'print-shop')!.settings } });
+    for (const label of ['Orientation', 'Bleed', 'Crop marks']) expect(main()).toContain(label);
     expect(main()).not.toContain('Prefix');
     act(() => root.unmount());
     root = createRoot(host);
-    mount({ ...base, lastExport: { settings: BUILTIN_EXPORTS.find((p) => p.id === 'ios')!.settings } });
+    mountAdv({ ...base, lastExport: { settings: BUILTIN_EXPORTS.find((p) => p.id === 'ios')!.settings } });
     expect(main()).toContain('Prefix');
   });
 
   it('shows a labelled, readable background', () => {
-    mount({ ...base, background: '#ffffff' });
-    expect(document.querySelector('.design-export-facts .opt-color')?.textContent).toBe('Background#FFFFFF');
+    mountAdv({ ...base, background: '#ffffff' });
+    expect(document.querySelector('.export-preview-bg-btn')?.textContent).toBe('#FFFFFF');
+    expect(document.querySelector('.export-preview-bg-btn')?.getAttribute('aria-label')).toContain('#FFFFFF');
   });
 
   it('judges the rendered preview: a white raster layer on a white page is flagged', async () => {
@@ -179,13 +223,13 @@ describe('export panel', () => {
     try {
       preview.promise = Promise.resolve(document.createElement('canvas'));
       preview.sample = white64;
-      mount(doc);
+      mountAdv(doc);
       await act(async () => { await vi.advanceTimersByTimeAsync(600); });
       expect(document.querySelector('[role="note"]')?.textContent).toContain('white on a white page');
       preview.sample = marked;
       act(() => root.unmount());
       root = createRoot(host);
-      mount(doc);
+      mountAdv(doc);
       await act(async () => { await vi.advanceTimersByTimeAsync(600); });
       expect(document.querySelector('[role="note"]')).toBeNull();
     } finally {
@@ -196,31 +240,32 @@ describe('export panel', () => {
     }
   });
 
-  it('draws no field of its own: the panel CSS never restyles the shared .opt fields', () => {
-    const css = readFileSync('src/styles/designer-export.css', 'utf8');
-    expect(css).not.toMatch(/\.opt\s*\{/);
-    expect(css).not.toMatch(/!important/);
-    expect(css.length).toBeLessThan(5000);
+  it('keeps ExportPanel CSS clean, rem-based, and under 30 KB', () => {
+    const legacyCss = readFileSync('src/styles/designer-export.css', 'utf8');
+    expect(legacyCss).not.toMatch(/\.opt\s*\{/);
+    expect(legacyCss).not.toMatch(/!important/);
+    expect(legacyCss.length).toBeLessThan(5000);
+    const panelCss = readFileSync('src/components/designer/ExportPanel.css', 'utf8');
+    expect(panelCss).not.toMatch(/!important/);
+    expect(panelCss.length).toBeLessThan(30_000);
   });
 
   it('shows the scale unit in rows', () => {
-    mount();
+    mountAdv();
     click(byText('+ Add scale'));
     expect(field('Scale of file 2')?.textContent).toContain('2×');
   });
 
   it('offers the text choice only for SVG or PDF of a document with text', () => {
     const toSvg = () => choose('Format', 'SVG');
-    mount();
+    mountAdv();
     toSvg();
-    gear();
     expect(text()).not.toContain('Convert to paths');
     act(() => root.unmount());
     document.body.innerHTML = '';
     host = document.createElement('div'); document.body.append(host);
     root = createRoot(host);
-    mount({ ...base, layers: [layer, newTextLayer('T', 'Hi', { x: 1, y: 1, width: 10 })] as never });
-    gear();
+    mountAdv({ ...base, layers: [layer, newTextLayer('T', 'Hi', { x: 1, y: 1, width: 10 })] as never });
     expect(text()).not.toContain('Convert to paths');
     toSvg();
     expect(field('Text')?.textContent).toContain('Embed fonts');
@@ -229,14 +274,13 @@ describe('export panel', () => {
   });
 
   it('shows only the fields that apply', () => {
-    mount();
+    mountAdv();
     expect(text()).toContain('Transparent');
     expect(field('Quality')).toBeUndefined();
     choose('Format', 'JPG');
     expect(field('Quality')).toBeDefined();
     expect(text()).not.toContain('Transparent');
     choose('Format', 'PDF');
-    gear();
     choose('PDF page', 'Paper');
     expect(nums()).toHaveLength(0);
     expect(text()).toContain('Orientation');
@@ -245,7 +289,7 @@ describe('export panel', () => {
   });
 
   it('adds and removes scale rows and counts the files', () => {
-    mount();
+    mountAdv();
     click(byText('+ Add scale'));
     expect(text()).toContain('2 files');
     click(byText('Add scale'));
@@ -254,7 +298,6 @@ describe('export panel', () => {
     click(document.querySelector('[aria-label="Remove file 2"]'));
     expect(text()).not.toContain('files ·');
     choose('Format', 'PDF');
-    gear();
     choose('PDF page', 'Paper');
     expect(byText('Add scale')).toBeUndefined();
     expect(document.querySelectorAll('select').length).toBe(0);
@@ -262,8 +305,7 @@ describe('export panel', () => {
 
   it('deletes an own preset only after an inline confirmation', () => {
     setSettings({ designExportPresets: [{ id: 'mine', name: 'Mine', settings: DEFAULT_EXPORT }] });
-    mount({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, preset: 'mine' } } });
-    gear();
+    mountAdv({ ...base, lastExport: { settings: { ...DEFAULT_EXPORT, preset: 'mine' } } });
     click(byText('Delete preset'));
     expect(text()).toContain('Delete “Mine”?');
     click(byText('Cancel'));
@@ -274,14 +316,14 @@ describe('export panel', () => {
   });
 
   it('hides PagesExportSection on single-page docs without picks, and exposes multi-page context + PDF/X-4 page scope (B4)', () => {
-    mount();
+    mountAdv();
     expect(document.querySelector('.pages-export-section')).toBeNull();
 
     const added = addPage(base, { name: 'Page 2', x: 300, y: 0, width: 300, height: 500, background: '#f0f0f0' });
     const multiDoc = { ...added.doc, activePageId: added.page.id };
     act(() => root.unmount());
     root = createRoot(host);
-    mount(multiDoc as never);
+    mountAdv(multiDoc as never);
 
     const section = document.querySelector('.pages-export-section') as HTMLElement | null;
     expect(section).not.toBeNull();
