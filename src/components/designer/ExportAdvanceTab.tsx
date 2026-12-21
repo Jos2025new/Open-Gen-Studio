@@ -285,10 +285,6 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                   </div>
                 </div>
               </div>
-
-              {p.warnings.map((note) => (
-                <p className="export-warn-note" role="note" key={note}>{note}</p>
-              ))}
             </div>
 
             <div className="new-doc-adv-right">
@@ -540,6 +536,10 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
               )}
             </div>
           </div>
+
+          {p.warnings.map((note) => (
+            <p className="export-warn-note" role="note" key={note}>{note}</p>
+          ))}
 
           <ExportAdvanceBlocks
             doc={p.doc}
