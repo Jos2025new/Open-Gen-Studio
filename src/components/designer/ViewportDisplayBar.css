@@ -85,7 +85,8 @@
   color: var(--accent);
 }
 
-.viewport-display-btn.is-dimmed svg {
+.viewport-display-btn.is-dimmed svg,
+.viewport-display-btn.is-dimmed .panel-fx-glyph {
   opacity: 0.65;
 }
 

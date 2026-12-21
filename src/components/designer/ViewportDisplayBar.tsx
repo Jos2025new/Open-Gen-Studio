@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Box, Eye, EyeOff, Layers, Minus, Plus, RotateCcw, Sparkles } from '../ui/icons';
+import { Box, Eye, EyeOff, Minus, Plus, RotateCcw } from '../ui/icons';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Toggle } from '../ui/primitives';
 import { paintModeOf } from '../../engine/design/paintMode';
@@ -19,6 +19,7 @@ import './ViewportDisplayBar.css';
 
 export function ViewportDisplayBar({ guidesSlot }: { guidesSlot?: ReactNode }) {
   const { wireframe, fxEnabled, overlays } = useViewportDisplay();
+  const OverlaysIcon = overlays ? Eye : EyeOff;
 
   return (
     <div className="viewport-display-bar" role="group" aria-label="Viewport display">
@@ -27,7 +28,7 @@ export function ViewportDisplayBar({ guidesSlot }: { guidesSlot?: ReactNode }) {
         className={`viewport-display-btn${wireframe ? ' is-overridden' : ''}`}
         aria-label="Wireframe mode"
         aria-pressed={wireframe}
-        title={wireframe ? 'Wireframe mode (On)' : 'Wireframe mode'}
+        data-tip={wireframe ? 'Wireframe mode (On) · outlines only' : 'Wireframe mode · outlines only'}
         onClick={toggleWireframe}
       >
         <Box size={14} aria-hidden="true" />
@@ -37,10 +38,10 @@ export function ViewportDisplayBar({ guidesSlot }: { guidesSlot?: ReactNode }) {
         className={`viewport-display-btn${!fxEnabled ? ' is-overridden is-dimmed' : ''}`}
         aria-label="Effects preview"
         aria-pressed={fxEnabled}
-        title={fxEnabled ? 'Effects preview (On)' : 'Effects preview (Off)'}
+        data-tip={fxEnabled ? 'Effects (FX) preview: On' : 'Effects (FX) preview: Off'}
         onClick={toggleFxEnabled}
       >
-        <Sparkles size={14} aria-hidden="true" />
+        <span className="panel-fx-glyph" aria-hidden="true">fx</span>
         {!fxEnabled && <span className="viewport-display-slash" aria-hidden="true" />}
       </button>
       <button
@@ -48,10 +49,10 @@ export function ViewportDisplayBar({ guidesSlot }: { guidesSlot?: ReactNode }) {
         className={`viewport-display-btn${!overlays ? ' is-overridden' : ''}`}
         aria-label="Viewport overlays"
         aria-pressed={overlays}
-        title={overlays ? 'Viewport overlays (Shown)' : 'Viewport overlays (Hidden)'}
+        data-tip={overlays ? 'Viewport overlays (guides & grids): Shown' : 'Viewport overlays (guides & grids): Hidden'}
         onClick={toggleOverlays}
       >
-        <Layers size={14} aria-hidden="true" />
+        <OverlaysIcon size={14} aria-hidden="true" />
       </button>
       {guidesSlot && (
         <>
