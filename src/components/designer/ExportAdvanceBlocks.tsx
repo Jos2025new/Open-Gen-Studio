@@ -12,6 +12,7 @@ import {
 import { profileSummaryOf } from '../../engine/color/profiles';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { Check, Folder, X } from '../ui/icons';
+import { ExportFormatSelect } from './ExportPopups';
 import { InlineToggle } from './InlineControls';
 import { OptionSelect } from './NewDocumentPopups';
 import { PageThumb } from './PagesModule';
@@ -44,6 +45,9 @@ const PDFX_COLOR_OPTIONS: ReadonlyArray<{ value: 'managed' | 'cmyk'; label: stri
 
 export interface ExportAdvanceBlocksProps {
   doc: DesignDoc;
+  filename: string;
+  setFilename: (v: string) => void;
+  multiOutputs: boolean;
   settings: ExportSettings;
   paper?: PdfPage;
   professional: boolean;
@@ -525,33 +529,50 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
           </label>
         )}
 
-        {p.canChooseDest && (
-          <div className="export-dest-controls">
-            <button
-              type="button"
-              className="new-doc-select-btn export-folder-btn"
-              aria-label={p.folder ? `Save to ${p.folder.name}` : 'Save to Downloads'}
-              onClick={p.onPickFolder}
-            >
-              <span className="export-folder-label">
-                <Folder size={13} aria-hidden="true" />
-                <span>{p.folder ? p.folder.name : 'Downloads'}</span>
-              </span>
-              <span className="export-folder-action">{p.folder ? 'Change' : 'Folder'}</span>
-            </button>
-            {p.folder && (
+        <div className="export-path-row">
+          {p.canChooseDest && (
+            <div className="export-dest-controls">
               <button
                 type="button"
-                className="new-doc-size-link"
-                aria-label="Use downloads"
-                data-tip="Use downloads"
-                onClick={p.onClearFolder}
+                className="new-doc-select-btn is-compact export-folder-compact"
+                aria-label={p.folder ? `Save to ${p.folder.name}` : 'Save to Downloads'}
+                data-tip={p.folder ? `Folder: ${p.folder.name} (click to change)` : 'Choose folder'}
+                onClick={p.onPickFolder}
               >
-                <X size={13} aria-hidden="true" />
+                <Folder size={13} aria-hidden="true" />
+                <span className="export-folder-name">{p.folder ? p.folder.name : 'Downloads'}</span>
               </button>
-            )}
-          </div>
-        )}
+              {p.folder && (
+                <button
+                  type="button"
+                  className="new-doc-size-link"
+                  aria-label="Use downloads"
+                  data-tip="Use downloads"
+                  onClick={p.onClearFolder}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <input
+            className="new-doc-input export-path-name"
+            aria-label="Name"
+            placeholder={p.doc.name}
+            value={p.filename}
+            onChange={(e) => p.setFilename(e.target.value)}
+          />
+
+          {!p.multiOutputs && (
+            <ExportFormatSelect
+              value={settings.format}
+              compact
+              placement="top-start"
+              onChange={(format) => p.onPatch({ format })}
+            />
+          )}
+        </div>
 
         {p.canChooseDest && p.folder && (
           <InlineToggle

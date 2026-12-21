@@ -24,7 +24,7 @@ import { ArrowLeft, Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { ExportAdvanceBlocks, ExportScopeBlock, type ExportPageScope } from './ExportAdvanceBlocks';
 import { ExportRows, withRows } from './ExportFields';
-import { ExportCanvasPreview, ExportFormatSelect, ExportPresetDropdown } from './ExportPopups';
+import { ExportCanvasPreview, ExportPresetDropdown } from './ExportPopups';
 import { InlineColor } from './InlineControls';
 import { BgColorControls, OptionSelect } from './NewDocumentPopups';
 
@@ -153,111 +153,95 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
             onPatch={p.onPatch}
           />
 
-          {/* Row 1: Name + .ext + inline Save/Delete preset */}
-          <div className="new-doc-adv-row export-top-row">
-            <label className="new-doc-field new-doc-name-field">
-              <span className="new-doc-field-label">Name</span>
-              <input
-                className="new-doc-input"
-                aria-label="Name"
-                placeholder={p.doc.name}
-                value={p.filename}
-                onChange={(e) => p.setFilename(e.target.value)}
-              />
-            </label>
-
-            {!multiOutputs && (
-              <div className="new-doc-field export-format-top">
-                <span className="new-doc-field-label">Format</span>
-                <ExportFormatSelect
-                  value={settings.format}
-                  compact
-                  onChange={(format) => p.onPatch({ format })}
-                />
-              </div>
-            )}
-
-            <div className="export-preset-actions">
-              {presetMode === 'naming' ? (
-                <div className="export-preset-inline">
-                  <input
-                    className="new-doc-input export-preset-name-input"
-                    aria-label="Preset name"
-                    placeholder="Preset name"
-                    maxLength={60}
-                    value={presetName}
-                    onChange={(e) => {
-                      setPresetName(e.target.value);
-                      setPresetErr(undefined);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setPresetMode(undefined);
-                      setPresetErr(undefined);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={!presetName.trim()}
-                    onClick={() => {
-                      const problem = p.onSavePreset(presetName.trim());
-                      if (problem) setPresetErr(problem);
-                      else {
-                        setPresetName('');
-                        setPresetMode(undefined);
-                      }
-                    }}
-                  >
-                    Save preset
-                  </Button>
-                </div>
-              ) : presetMode === 'deleting' && p.own ? (
-                <div className="export-preset-inline">
-                  <span className="export-preset-confirm">Delete “{p.own.name}”?</span>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setPresetMode(undefined)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      p.onDeletePreset();
-                      setPresetMode(undefined);
-                    }}
-                  >
-                    Delete preset
-                  </Button>
-                </div>
-              ) : (
-                <div className="export-preset-inline">
-                  {p.own && (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setPresetMode('deleting')}>
-                      Delete preset
-                    </Button>
-                  )}
-                  <Button type="button" size="sm" variant="secondary" onClick={() => setPresetMode('naming')}>
-                    Save as preset
-                  </Button>
-                </div>
-              )}
-              {presetErr && <p className="export-msg is-error" role="alert">{presetErr}</p>}
-            </div>
-          </div>
-
           {/* 2-Column Core Split */}
           <div className="new-doc-adv-split">
             <div className="new-doc-adv-left">
               <div className="new-doc-field">
-                <span className="new-doc-field-label">Preset</span>
+                <div className="export-preset-head">
+                  <span className="new-doc-field-label">Preset</span>
+                  <div className="export-preset-actions">
+                    {presetMode === 'naming' ? (
+                      <div className="export-preset-inline">
+                        <input
+                          className="new-doc-input export-preset-name-input"
+                          aria-label="Preset name"
+                          placeholder="Preset name"
+                          maxLength={60}
+                          value={presetName}
+                          onChange={(e) => {
+                            setPresetName(e.target.value);
+                            setPresetErr(undefined);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setPresetMode(undefined);
+                            setPresetErr(undefined);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={!presetName.trim()}
+                          onClick={() => {
+                            const problem = p.onSavePreset(presetName.trim());
+                            if (problem) setPresetErr(problem);
+                            else {
+                              setPresetName('');
+                              setPresetMode(undefined);
+                            }
+                          }}
+                        >
+                          Save preset
+                        </Button>
+                      </div>
+                    ) : presetMode === 'deleting' && p.own ? (
+                      <div className="export-preset-inline">
+                        <span className="export-preset-confirm">Delete “{p.own.name}”?</span>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setPresetMode(undefined)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            p.onDeletePreset();
+                            setPresetMode(undefined);
+                          }}
+                        >
+                          Delete preset
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="export-preset-inline">
+                        {p.own && (
+                          <button
+                            type="button"
+                            className="export-preset-link"
+                            onClick={() => setPresetMode('deleting')}
+                          >
+                            Delete preset
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="export-preset-link"
+                          onClick={() => setPresetMode('naming')}
+                        >
+                          Save as preset
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {presetErr && <p className="export-msg is-error" role="alert">{presetErr}</p>}
                 <ExportPresetDropdown
                   value={p.choice}
                   edited={p.edited}
@@ -566,6 +550,9 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
 
           <ExportAdvanceBlocks
             doc={p.doc}
+            filename={p.filename}
+            setFilename={p.setFilename}
+            multiOutputs={multiOutputs}
             settings={settings}
             paper={paper}
             professional={p.professional}
