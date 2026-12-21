@@ -125,13 +125,18 @@ export const BUILTIN_EXPORTS = [
   { id: 'whatsapp', name: 'WhatsApp', group: 'Share', settings: defaults('whatsapp', { format: 'jpg', size: 'long-side', pixels: 1600, quality: 85 }) },
   { id: 'instagram', name: 'Instagram', group: 'Share', settings: defaults('instagram', { format: 'jpg', size: 'width', pixels: 1080, fitInstagram: true }) },
   { id: 'web', name: 'Lightweight web', group: 'Share', settings: defaults('web', { format: 'webp', quality: 80 }) },
+  { id: 'email', name: 'Email / Docs', group: 'Share', settings: defaults('email', { format: 'jpg', size: 'long-side', pixels: 1200, quality: 82, maxKb: 500 }) },
   { id: 'home-print', name: 'Print at home', group: 'Print', settings: defaults('home-print', { format: 'pdf', pdf: DEFAULT_PDF_PAGE }) },
+  { id: 'print-shop', name: 'Print shop', group: 'Print', settings: defaults('print-shop', { format: 'pdf', pdf: DEFAULT_PDF_PAGE, print: { bleedMm: 3, marks: false }, text: 'paths' }) },
+  { id: 'pdfx4-press', name: 'PDF/X-4 Press', group: 'Print', settings: defaults('pdfx4-press', { format: 'pdfx4', pdfxColorMode: 'cmyk' }) },
   { id: 'portfolio', name: 'Portfolio', group: 'Work', settings: defaults('portfolio', { size: 2 }) },
   { id: 'brand', name: 'Logo / brand', group: 'Work', settings: defaults('brand', { format: 'svg', text: 'paths', outputs: [row(1, 'svg'), row(1, 'png'), row(2, 'png', '@2x')] }) },
+  { id: 'svg-clean', name: 'Vector SVG', group: 'Work', settings: defaults('svg-clean', { format: 'svg', svg: { minify: true, metadata: false } }) },
+  { id: 'archive-tiff', name: 'Archive 16-bit', group: 'Work', settings: defaults('archive-tiff', { format: 'tiff16' }) },
   { id: 'ios', name: 'iOS', group: 'Apps', settings: defaults('ios', { outputs: [row(1, 'png'), row(2, 'png', '@2x'), row(3, 'png', '@3x')] }) },
   { id: 'android', name: 'Android', group: 'Apps', settings: defaults('android', { outputs: [
     row(0.75, 'png', '-ldpi'), row(1, 'png', '-mdpi'), row(1.5, 'png', '-hdpi'), row(2, 'png', '-xhdpi'), row(3, 'png', '-xxhdpi'), row(4, 'png', '-xxxhdpi')] }) },
-  { id: 'print-shop', name: 'Print shop', group: 'Print', settings: defaults('print-shop', { format: 'pdf', pdf: DEFAULT_PDF_PAGE, print: { bleedMm: 3, marks: false }, text: 'paths' }) },
+  { id: 'web-retina', name: 'Web Retina', group: 'Apps', settings: defaults('web-retina', { format: 'webp', quality: 84, outputs: [row(1, 'webp'), row(2, 'webp', '@2x')] }) },
 ] as const;
 
 export const DEFAULT_JPEG_QUALITY = 92;

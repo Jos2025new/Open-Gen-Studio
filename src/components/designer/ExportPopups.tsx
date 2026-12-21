@@ -89,16 +89,30 @@ function HomePrinterIcon({ size = 16 }: IconProps) {
   );
 }
 
+function EmailBrandIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </svg>
+  );
+}
+
 const PRESET_ICONS: Record<string, React.ComponentType<IconProps>> = {
   whatsapp: WhatsAppBrandIcon,
   instagram: InstagramBrandIcon,
   web: WebBrandIcon,
+  email: EmailBrandIcon,
   'home-print': HomePrinterIcon,
   'print-shop': SwatchBook,
+  'pdfx4-press': FileText,
   portfolio: Images,
   brand: PenTool,
+  'svg-clean': PenTool,
+  'archive-tiff': Images,
   ios: AppleBrandIcon,
   android: AndroidBrandIcon,
+  'web-retina': WebBrandIcon,
 };
 
 export function presetIcon(id: string, format: ExportFormat): React.ComponentType<IconProps> {
@@ -341,7 +355,7 @@ export function ExportPresetDropdown({
           >
             Custom
           </button>
-          <div className="export-preset-tabs" role="tablist" aria-label="Export preset categories">
+          <div className="page-preset-tabs export-preset-tabs" role="tablist" aria-label="Export preset categories">
             {EXPORT_GROUPS.map((g) => (
               <button
                 key={g}

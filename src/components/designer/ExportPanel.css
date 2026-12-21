@@ -71,11 +71,7 @@
 }
 
 .export-preset-tabs {
-  display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.125rem;
-  padding: 0.25rem 0.375rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
 }
 
 .export-preset-empty {
@@ -258,6 +254,44 @@
   color: var(--warn);
   font-size: var(--fs-xs);
   line-height: 1.35;
+}
+
+.export-preview-box .new-doc-preview-bar {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+
+.export-preview-box .new-doc-preview-caption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-scales-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.export-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 0.4375rem;
+  border: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
+  border-radius: var(--r-s);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.export-back-btn:hover {
+  border-color: var(--accent-ui, var(--accent));
+  color: var(--text);
 }
 
 .export-scales-rows {

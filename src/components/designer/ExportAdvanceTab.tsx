@@ -14,7 +14,7 @@ import {
 } from '../../engine/design/exportSettings';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Link2 } from '../ui/icons';
+import { ArrowLeft, Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { ExportAdvanceBlocks, type ExportPageScope } from './ExportAdvanceBlocks';
 import { ExportRows, withRows } from './ExportFields';
@@ -367,13 +367,34 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
 
               {!p.professional && !paper && (
                 <div className="new-doc-field">
-                  <span className="new-doc-field-label">Scales</span>
                   {multiOutputs ? (
-                    <div className="export-scales-rows">
-                      <ExportRows rows={rows} onChange={(next) => p.onPatch(withRows(next))} />
-                    </div>
+                    <>
+                      <div className="export-scales-head">
+                        <button
+                          type="button"
+                          className="export-back-btn"
+                          aria-label="Back to single file"
+                          onClick={() =>
+                            p.onPatch({
+                              outputs: undefined,
+                              size: rows[0]?.scale ?? 1,
+                              format: rows[0]?.format ?? settings.format,
+                            })
+                          }
+                        >
+                          <ArrowLeft size={13} aria-hidden="true" />
+                          <span>Single file</span>
+                        </button>
+                        <span className="new-doc-field-label">Scales ({rows.length})</span>
+                      </div>
+                      <div className="export-scales-rows">
+                        <ExportRows rows={rows} onChange={(next) => p.onPatch(withRows(next))} />
+                      </div>
+                    </>
                   ) : (
-                    <div className="new-doc-inline-group" role="group" aria-label="Export scales">
+                    <>
+                      <span className="new-doc-field-label">Scales</span>
+                      <div className="new-doc-inline-group" role="group" aria-label="Export scales">
                       {[1, 2].map((s) => (
                         <button
                           key={s}
@@ -401,6 +422,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                         + Add scale
                       </button>
                     </div>
+                    </>
                   )}
                 </div>
               )}
