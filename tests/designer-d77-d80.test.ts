@@ -321,9 +321,9 @@ describe('D78: node editing cleans isClip and runs tidyClips', () => {
 });
 
 describe('D79: buildObjectsExportDoc preserves clip masks for picked shapes', () => {
-  it('includes referenced clipBy mask (and transitive masks) when exporting selected shapes', async () => {
-    const m2 = sq('m2', 0, 0, 150, 150, { isClip: true });
-    const m1 = sq('m1', 10, 10, 100, 100, { isClip: true, clipBy: 'm2' });
+  it('includes direct clipBy mask without inflating or shifting selection box', async () => {
+    const m2 = sq('m2', -50, -50, 600, 600, { isClip: true });
+    const m1 = sq('m1', 0, 0, 500, 500, { isClip: true, clipBy: 'm2', stroke: '#000', strokeWidth: 20, blur: 10 });
     const clipped = sq('a', 20, 20, 200, 200, { clipBy: 'm1' });
     const unpicked = sq('other', 300, 300, 40, 40);
     const layer = { ...newVectorLayer('V'), shapes: [m2, m1, clipped, unpicked] } as VectorLayer;
@@ -332,7 +332,9 @@ describe('D79: buildObjectsExportDoc preserves clip masks for picked shapes', ()
     const built = buildObjectsExportDoc(doc, [{ layerId: layer.id, ids: ['a'] }], null);
     expect(built).not.toBeNull();
     const outShapes = (built!.doc.layers[0] as VectorLayer).shapes;
-    expect(outShapes.map((s) => s.id)).toEqual(['m2', 'm1', 'a']);
+    expect(outShapes.map((s) => s.id)).toEqual(['m1', 'a']);
+    expect(built!.box).toEqual({ x: 20, y: 20, w: 200, h: 200 });
+    expect([built!.doc.width, built!.doc.height]).toEqual([200, 200]);
 
     const svg = await docToSvg(built!.doc, {
       rasterHref: async () => null,
@@ -341,6 +343,7 @@ describe('D79: buildObjectsExportDoc preserves clip masks for picked shapes', ()
     });
     expect(svg).toContain('<clipPath id="clip-m1-a"');
     expect(svg).not.toContain('id="other"');
+    expect(svg).not.toContain('m2');
   });
 });
 

@@ -137,14 +137,10 @@ export function buildObjectsExportDoc(
     if (layer.type === 'vector') {
       const byId = new Map(layer.shapes.map((s) => [s.id, s]));
       const keepIds = new Set(ids);
-      const queue = [...ids];
-      while (queue.length) {
-        const cur = byId.get(queue.pop()!);
-        const mask = cur?.clipBy ? byId.get(cur.clipBy) : undefined;
-        if (mask?.isClip && !keepIds.has(mask.id)) {
-          keepIds.add(mask.id);
-          queue.push(mask.id);
-        }
+      for (const id of ids) {
+        const maskId = byId.get(id)?.clipBy;
+        const mask = maskId ? byId.get(maskId) : undefined;
+        if (mask?.isClip) keepIds.add(mask.id);
       }
       keep.set(layer.id, { ...layer, shapes: layer.shapes.filter((s) => keepIds.has(s.id)), strokes: layer.strokes?.filter((s) => ids.has(s.id)) });
     } else {
@@ -157,7 +153,11 @@ export function buildObjectsExportDoc(
     const target = l.type === 'fx' ? fxTarget(doc.layers, l.id) : undefined;
     return target && keep.has(target.id) ? [l] : [];
   });
-  const box = unionBox([...keep.values()].map(layerVisualExtent).filter((b): b is Box => b != null));
+  const box = unionBox(
+    [...keep.values()]
+      .map((l) => layerVisualExtent(l.type === 'vector' ? { ...l, shapes: l.shapes.filter((s) => !s.isClip) } : l))
+      .filter((b): b is Box => b != null),
+  );
   if (!box || box.w <= 0 || box.h <= 0) return null;
   return { doc: syntheticExportDoc(doc, box, background, layers), box };
 }
