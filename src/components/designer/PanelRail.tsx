@@ -196,8 +196,7 @@ export function PanelRail({
           onClick={onToggleCollapse}
         />
         <span className="panel-rail-sep" aria-hidden="true" />
-        {orderedModules.map((m, idx) => {
-          const prevGroup = idx > 0 ? orderedModules[idx - 1].group : m.group;
+        {orderedModules.map((m) => {
           const isFloating = Boolean(layout.floating[m.id]);
           const isOpen = standalone
             ? drawerModule === m.id || isFloating
@@ -206,7 +205,6 @@ export function PanelRail({
           const dropEdge = railDrag && railDrag.targetId === m.id && railDrag.id !== m.id ? railDrag.edge : null;
           return (
             <Fragment key={m.id}>
-              {idx > 0 && prevGroup !== m.group && <span className="panel-rail-sep" aria-hidden="true" />}
               <button
                 type="button"
                 data-rail-id={m.id}

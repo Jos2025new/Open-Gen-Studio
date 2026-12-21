@@ -397,6 +397,61 @@
   left: auto;
 }
 
+.tqr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: -0.125rem;
+}
+
+.tqr-grip {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 1.5rem;
+  padding-left: 0.125rem;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.tqr-grip:active {
+  cursor: grabbing;
+  color: var(--text);
+}
+
+.tqr-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.tqr-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.tqr-mini-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tqr-mini-btn.is-active {
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
 .tqr-sliders {
   display: flex;
   flex-direction: column;

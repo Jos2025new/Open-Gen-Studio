@@ -136,13 +136,13 @@ describe('ThumbQuickRail (Tablet stylus auxiliary hand)', () => {
       expect(rail.dataset.railEdge).toBe('left');
 
       const handBtn = host.querySelector<HTMLButtonElement>('[data-tqr-action="handedness"]')!;
-      expect(handBtn.textContent).toContain('Right-handed');
+      expect(handBtn.getAttribute('aria-label')).toContain('Right-handed');
 
       // 1-tap switch to Left-handed (panelSide='left', railEdge='right').
       act(() => { handBtn.click(); });
       expect(rail.dataset.panelSide).toBe('left');
       expect(rail.dataset.railEdge).toBe('right');
-      expect(handBtn.textContent).toContain('Left-handed');
+      expect(handBtn.getAttribute('aria-label')).toContain('Left-handed');
       expect(synced.at(-1)?.panelSide).toBe('left');
       const stored = JSON.parse(localStorage.getItem(PANEL_LAYOUT_KEY) ?? '{}') as Partial<PanelLayout>;
       expect(stored.panelSide).toBe('left');

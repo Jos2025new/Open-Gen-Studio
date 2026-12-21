@@ -162,9 +162,10 @@ export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { session
   );
 }
 
-function defaultChatFloatStyle(): { left?: number; right?: number; bottom: number } {
+function defaultChatFloatStyle(): { left?: number; right?: number; top?: number; bottom?: number | 'auto' } {
   const panelOnLeft = Boolean(document.querySelector('.panel-side-left'));
-  const bar = document.querySelector<HTMLElement>('.composer') ?? document.querySelector<HTMLElement>('.composer-tools-bar');
+  const cornerBar = document.querySelector<HTMLElement>('.designer-desktop-corner-bar');
+  const cornerRect = cornerBar?.getBoundingClientRect();
   const root = document.documentElement.classList;
   const sideInset = root.contains('sidebar-folded') ? 10 : root.contains('sidebar-wide') ? 220 : 60;
   const sideEl = document.querySelector<HTMLElement>('.designer-side');
@@ -175,22 +176,26 @@ function defaultChatFloatStyle(): { left?: number; right?: number; bottom: numbe
   const leftInset = Math.max(sideInset, hasLeftSide && sideRect ? Math.round(sideRect.right + 12) : 0);
   const rightInset = Math.max(12, hasRightSide && sideRect ? Math.round(window.innerWidth - sideRect.left + 12) : 12);
   const w = Math.min(340, Math.max(220, window.innerWidth - leftInset - rightInset));
-  if (bar) {
-    const r = bar.getBoundingClientRect();
-    if (r.width > 0) {
-      if (panelOnLeft) {
-        const maxX = window.innerWidth - rightInset - w;
-        const desiredX = r.right + 20;
-        if (desiredX <= maxX && desiredX >= leftInset) return { left: Math.round(desiredX), bottom: 12 };
-        return { right: rightInset, bottom: Math.round(window.innerHeight - r.top + 14) };
-      }
-      const x = r.left - w - 20;
-      if (x >= leftInset) return { left: Math.round(x), bottom: 12 };
-      // Not enough room to the left of the bar: sit right above the left edge of the bar.
-      return { left: Math.max(leftInset, Math.round(r.left)), bottom: Math.round(window.innerHeight - r.top + 14) };
+
+  // Anchor right below the top-left corner pill that invoked Chat (or beside the left side toolbox).
+  if (cornerRect && cornerRect.width > 0) {
+    const top = Math.max(48, Math.round(cornerRect.bottom + 8));
+    if (panelOnLeft) {
+      const maxX = window.innerWidth - rightInset - w;
+      const desiredX = Math.max(leftInset, Math.round(cornerRect.left));
+      if (desiredX <= maxX) return { left: desiredX, top, bottom: 'auto' };
+      return { right: rightInset, top, bottom: 'auto' };
     }
+    const left = Math.min(Math.max(leftInset, Math.round(cornerRect.left)), Math.max(leftInset, window.innerWidth - rightInset - w));
+    return { left, top, bottom: 'auto' };
   }
-  return panelOnLeft ? { right: rightInset, bottom: 12 } : { left: leftInset, bottom: 12 };
+
+  if (sideVisible && sideRect) {
+    const top = Math.max(48, Math.round(sideRect.top));
+    return hasRightSide ? { right: rightInset, top, bottom: 'auto' } : { left: leftInset, top, bottom: 'auto' };
+  }
+
+  return panelOnLeft ? { right: rightInset, top: 64, bottom: 'auto' } : { left: leftInset, top: 64, bottom: 'auto' };
 }
 
 function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) {
@@ -226,8 +231,33 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
     };
   }, [view, toolbarPlace]);
 
+  const [createOffset, setCreateOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const createDrag = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
+
   if (view !== 'chat') {
-    return <section className="node-side designer-corner" aria-label={label}>{children}</section>;
+    return (
+      <section
+        className="node-side designer-corner is-create-movable"
+        aria-label={label}
+        style={createOffset.x || createOffset.y ? { transform: `translate(${createOffset.x}px, ${createOffset.y}px)` } : undefined}
+        onPointerDown={(e) => {
+          if (window.innerWidth <= 767 || e.button !== 0) return;
+          const head = (e.target as HTMLElement).closest('.side-head');
+          if (!head || (e.target as HTMLElement).closest('button, select, input, [role="combobox"]')) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          createDrag.current = { sx: e.clientX, sy: e.clientY, ox: createOffset.x, oy: createOffset.y };
+        }}
+        onPointerMove={(e) => {
+          const d = createDrag.current;
+          if (!d) return;
+          setCreateOffset({ x: d.ox + (e.clientX - d.sx), y: d.oy + (e.clientY - d.sy) });
+        }}
+        onPointerUp={() => { createDrag.current = null; }}
+        onPointerCancel={() => { createDrag.current = null; }}
+      >
+        {children}
+      </section>
+    );
   }
 
   const isMobile = vp.w <= 767;

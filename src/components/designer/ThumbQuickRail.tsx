@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Eraser, Undo2 } from '../ui/icons';
+import { ArrowLeftRight, Eraser, GripHorizontal, Undo2, X } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { useViewportTier } from '../../lib/breakpoints';
 import { BRUSH_MAX_SIZE } from '../../engine/design/brushEngine';
@@ -18,10 +18,20 @@ import {
 } from './panelModules';
 
 const THUMB_RAIL_PREF_KEY = 'ogs:thumb-rail-enabled';
+const THUMB_RAIL_DISMISSED_KEY = 'ogs:thumb-rail-dismissed';
+const DRAW_TOOLS: ReadonlySet<DesignTool> = new Set(['brush', 'lineart', 'eraser']);
 
 function readThumbRailPref(): boolean {
   try {
     return localStorage.getItem(THUMB_RAIL_PREF_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readThumbRailDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(THUMB_RAIL_DISMISSED_KEY) === '1';
   } catch {
     return false;
   }
@@ -36,12 +46,14 @@ export interface ThumbQuickRailProps {
 
 /**
  * Compact auxiliary-hand capsule for Tablet + Stylus (768px–1180px, or manually activated).
- * Sits on the opposite edge of `panelSide`: left edge for right-handed (panelSide='right'),
- * right edge for left-handed (panelSide='left').
+ * Shown only while a drawing tool (brush, lineart, eraser) is active, unless `forceVisible`.
  */
 export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = false }: ThumbQuickRailProps) {
   const [panelSide, setPanelSide] = useState<PanelSide>(() => readStoredPanelLayout().panelSide);
   const [enabledPref] = useState<boolean>(readThumbRailPref);
+  const [dismissed, setDismissed] = useState<boolean>(readThumbRailDismissed);
+  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
   const tier = useViewportTier();
   const prevToolRef = useRef<DesignTool>('brush');
 
@@ -68,10 +80,39 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   const onToggleHandedness = useCallback(() => {
     const nextLayout = togglePanelSide(readStoredPanelLayout());
     setPanelSide(nextLayout.panelSide);
+    setOffset({ x: 0, y: 0 });
     writeStoredPanelLayout(nextLayout);
   }, []);
 
-  if (!forceVisible && !enabledPref && tier !== 'tablet') return null;
+  const onDismiss = useCallback(() => {
+    setDismissed(true);
+    try { sessionStorage.setItem(THUMB_RAIL_DISMISSED_KEY, '1'); } catch { /* ignore */ }
+  }, []);
+
+  const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y };
+    const onMove = (ev: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      setOffset({ x: d.ox + (ev.clientX - d.sx), y: d.oy + (ev.clientY - d.sy) });
+    };
+    const onEnd = () => {
+      dragRef.current = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  }, [offset.x, offset.y]);
+
+  if (!forceVisible) {
+    if (dismissed || !DRAW_TOOLS.has(tool)) return null;
+    if (!enabledPref && tier !== 'tablet') return null;
+  }
 
   // Auxiliary hand sits opposite to the inspector panel side.
   const railEdge = panelSide === 'right' ? 'left' : 'right';
@@ -97,18 +138,41 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
       aria-label="Thumb quick rail"
       data-panel-side={panelSide}
       data-rail-edge={railEdge}
+      style={offset.x || offset.y ? { transform: `translate(${offset.x}px, calc(-50% + ${offset.y}px))` } : undefined}
     >
-      <button
-        type="button"
-        className={`tqr-btn tqr-hand-btn${isLeftHanded ? ' is-active' : ''}`}
-        aria-label={isLeftHanded ? 'Left-handed · switch to right-handed' : 'Right-handed · switch to left-handed'}
-        aria-pressed={isLeftHanded}
-        data-tqr-action="handedness"
-        onClick={onToggleHandedness}
-      >
-        <ArrowLeftRight size={15} />
-        <span className="tqr-label">{isLeftHanded ? 'Left-handed' : 'Right-handed'}</span>
-      </button>
+      <div className="tqr-head">
+        <div
+          className="tqr-grip"
+          role="presentation"
+          data-tip="Drag to move"
+          onPointerDown={startDrag}
+        >
+          <GripHorizontal size={14} aria-hidden="true" />
+        </div>
+        <div className="tqr-head-actions">
+          <button
+            type="button"
+            className={`tqr-mini-btn tqr-hand-btn${isLeftHanded ? ' is-active' : ''}`}
+            aria-label={isLeftHanded ? 'Left-handed · switch to right-handed' : 'Right-handed · switch to left-handed'}
+            aria-pressed={isLeftHanded}
+            data-tip={isLeftHanded ? 'Left-handed · switch side' : 'Right-handed · switch side'}
+            data-tqr-action="handedness"
+            onClick={onToggleHandedness}
+          >
+            <ArrowLeftRight size={13} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="tqr-mini-btn"
+            aria-label="Close quick brush controls"
+            data-tip="Close"
+            data-tqr-action="close"
+            onClick={onDismiss}
+          >
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
       <div className="tqr-sliders">
         <InlineSlider
