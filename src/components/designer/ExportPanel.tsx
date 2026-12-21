@@ -386,7 +386,7 @@ export function ExportPanel({
   ];
 
   function handleFilenameChange(raw: string) {
-    const m = raw.match(/^(.*)\.([a-z0-9]{2,5})$/i);
+    const m = raw.match(/^(.*)\.([a-z0-9]{2,5})\s*$/i);
     if (m) {
       const nextFmt = EXT_TO_FORMAT[m[2].toLowerCase()];
       if (nextFmt) {
