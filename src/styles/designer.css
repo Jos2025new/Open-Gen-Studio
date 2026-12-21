@@ -174,7 +174,7 @@
 .selection-chip { gap: 0.375rem; border: 1px dashed var(--border); }
 .preset { flex-direction: row; align-items: center; gap: 0.75rem; }.preset-glyph { width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }.preset-text { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
 .preset-glyph .aspect-glyph { max-width: none; max-height: none; border-width: 1.5px; }
-.preset-menu-label { display: inline-flex; align-items: center; gap: 0.5rem; }.preset-menu-glyph { width: 1.125rem; display: inline-flex; justify-content: center; }
+.preset-menu-label { display: inline-flex; align-items: center; gap: 0.5rem; }.preset-menu-glyph { width: 1.125rem; display: inline-flex; justify-content: center; opacity: 0.6; }
 /* The layers panel never scrolls sideways: a wide header (several layers picked) used to push every row left. */
 .layers-body { overflow-x: hidden; container-type: inline-size; container-name: layers; }
 .layers-panel .panel-head { min-width: 0; }
