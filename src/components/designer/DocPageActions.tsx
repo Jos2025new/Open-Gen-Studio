@@ -47,12 +47,19 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
     const rawLeft = view.x + pg.x * view.zoom;
     const rawRight = view.x + (pg.x + pg.width) * view.zoom;
     const topY = view.y + pg.y * view.zoom;
-    if (rawRight < 0 || rawLeft > size.w || topY > size.h) return null;
+    const bottomY = view.y + (pg.y + pg.height) * view.zoom;
+    if (rawRight < 0 || rawLeft > size.w || topY > size.h || bottomY < 0) return null;
     const btnsW = isActive ? BTN * 3 + GAP * 2 : 0;
-    const widthPx = rawRight - rawLeft;
     const minW = Math.max(88, btnsW + 44);
-    const left = Math.min(Math.max(4, rawLeft), Math.max(4, size.w - minW - 4));
-    const width = Math.max(minW, Math.min(widthPx, size.w - left - 4));
+    const visLeft = Math.max(4, rawLeft);
+    const visRight = Math.min(size.w - 4, rawRight);
+    const visWidth = Math.max(0, visRight - visLeft);
+    if (pages.length > 1) {
+      if (visWidth < 24) return null;
+      return { left: visLeft, top: Math.max(2, topY - BTN - 4), width: visWidth };
+    }
+    const left = Math.min(visLeft, Math.max(4, size.w - minW - 4));
+    const width = Math.max(minW, Math.min(visRight - left, size.w - left - 4));
     const top = Math.max(2, topY - BTN - 4);
     return { left, top, width };
   };

@@ -82,13 +82,42 @@
 }
 
 @media (min-width: 48rem) {
-  .ws-designer:has(.designer-side:not(.is-side-right)) .composer-dock.is-side-toolbar { left: 4.75rem; }
-  .ws-designer:has(.designer-side.is-side-right) .composer-dock.is-side-toolbar { right: calc(var(--layers-w, 0px) + 4.75rem); }
-  .ws-designer:has(.panel-rail.is-standalone:not(.panel-side-left)) .composer-dock.is-side-toolbar { right: 4.5rem; }
-  .ws-designer:has(.panel-rail.is-standalone:not(.panel-side-left)):has(.designer-side.is-side-right) .composer-dock.is-side-toolbar { right: 8rem; }
-  .ws-designer:has(.layers-panel.modular-panel.panel-side-left:not(.is-peek)) .composer-dock.is-side-toolbar { left: calc(var(--layers-w, 0px) + 0.75rem); right: 0.75rem; }
-  .ws-designer:has(.layers-panel.modular-panel.panel-side-left:not(.is-peek)):has(.designer-side:not(.is-side-right)) .composer-dock.is-side-toolbar { left: calc(var(--layers-w, 0px) + 4.75rem); }
-  .ws-designer:has(.panel-rail.is-standalone.panel-side-left) .composer-dock.is-side-toolbar { left: 4.5rem; right: 0.75rem; }
-  .ws-designer:has(.panel-rail.is-standalone.panel-side-left):has(.designer-side:not(.is-side-right)) .composer-dock.is-side-toolbar { left: 8rem; }
-  .ws-designer:has(.designer-side:not(.is-side-right)) .contextual-action-strip { max-width: calc(100% - var(--layers-w, 0px) - 5.75rem); }
+  .ws-designer .composer-dock.dock-designer.is-side-toolbar {
+    --dock-left: 0.75rem;
+    --dock-right: calc(var(--layers-w, 0px) + 0.75rem);
+    left: var(--dock-left);
+    right: var(--dock-right);
+  }
+  .ws-designer:has(.panel-rail.is-standalone:not(.panel-side-left)) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-right: 4.5rem;
+  }
+  .ws-designer:has(.layers-panel.modular-panel.panel-side-left:not(.is-peek)) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-left: calc(var(--layers-w, 0px) + 0.75rem);
+    --dock-right: 0.75rem;
+  }
+  .ws-designer:has(.panel-rail.is-standalone.panel-side-left) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-left: 4.5rem;
+    --dock-right: 0.75rem;
+  }
+  .ws-designer:has(.designer-side:not(.is-side-right)) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-left: 4.75rem;
+  }
+  .ws-designer:has(.layers-panel.modular-panel.panel-side-left:not(.is-peek)):has(.designer-side:not(.is-side-right)) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-left: calc(var(--layers-w, 0px) + 4.75rem);
+  }
+  .ws-designer:has(.panel-rail.is-standalone.panel-side-left):has(.designer-side:not(.is-side-right)) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-left: 8rem;
+  }
+  .ws-designer:has(.designer-side.is-side-right) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-right: calc(var(--layers-w, 0px) + 4.75rem);
+  }
+  .ws-designer:has(.panel-rail.is-standalone:not(.panel-side-left)):has(.designer-side.is-side-right) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-right: 8rem;
+  }
+  .ws-designer:has(.panel-side-left):has(.designer-side.is-side-right) .composer-dock.dock-designer.is-side-toolbar {
+    --dock-right: 4.75rem;
+  }
+  .ws-designer:has(.designer-side:not(.is-side-right)) .contextual-action-strip {
+    max-width: calc(100% - var(--layers-w, 0px) - 5.75rem);
+  }
 }

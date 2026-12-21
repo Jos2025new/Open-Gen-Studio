@@ -30,7 +30,7 @@
   background: transparent;
   cursor: pointer;
   user-select: none;
-  touch-action: none;
+  touch-action: pan-y;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 

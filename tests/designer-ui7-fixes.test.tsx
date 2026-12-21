@@ -19,7 +19,7 @@ import { PropertiesModule } from '../src/components/designer/PropertiesModule';
 import { ESSENTIAL_MODULE_IDS, MODULE_BY_ID } from '../src/components/designer/panelModules';
 import { addDoc, getDoc } from '../src/engine/design/actions';
 import { addPageAction } from '../src/engine/design/pageOps';
-import { pagesOf } from '../src/engine/design/pages';
+import { activePageOf, pagesOf } from '../src/engine/design/pages';
 import { createDoc, newRasterLayer, newVectorLayer } from '../src/engine/design/doc';
 import { DEFAULT_STROKE_STYLE, newStroke } from '../src/engine/design/strokes';
 import { useStore } from '../src/store/store';
@@ -119,13 +119,58 @@ describe('Designer UI7 visual bug fixes', () => {
     act(() => { el.querySelector<HTMLButtonElement>('button[aria-label="Delete active page"]')!.click(); });
     expect(pagesOf(getDoc(sid, doc.id)!)).toHaveLength(2);
 
-    // Canva-style discrete headers on canvas
+    // Canva-style discrete headers on canvas + single label (no duplicate canvas fillText)
+    const stagePagesSrc = readFileSync('src/components/designer/stagePages.ts', 'utf8');
+    const stageCanvasSrc = readFileSync('src/components/designer/stageCanvas.ts', 'utf8');
+    expect(stagePagesSrc).toMatch(/if\s*\(opts\.showLabels\)\s*\{/);
+    expect(stageCanvasSrc).toMatch(/drawPageChrome\(ctx,\s*doc,\s*view,\s*\{\s*\.\.\.pageOpts,\s*showLabels:/);
+
     mount(createElement(DocPageActions, { sessionId: sid, doc: getDoc(sid, doc.id)!, view: { x: 40, y: 40, zoom: 0.4 }, size: { w: 1200, h: 800 } }));
     const headers = el.querySelectorAll('.doc-page-actions');
     expect(headers).toHaveLength(2);
     expect(el.querySelector('.doc-page-actions.is-active button[aria-label="New page"]')).toBeTruthy();
     expect(el.querySelector('.doc-page-actions.is-active button[aria-label="Duplicate page"]')).toBeTruthy();
     expect(el.querySelector('.doc-page-actions.is-active button[aria-label="Page actions"]')).toBeTruthy();
+
+    // P1(2a): Page panned completely offscreen above (bottomY < 0) renders no header
+    mount(createElement(DocPageActions, { sessionId: sid, doc: getDoc(sid, doc.id)!, view: { x: 40, y: -2000, zoom: 1 }, size: { w: 1200, h: 800 } }));
+    expect(el.querySelectorAll('.doc-page-actions')).toHaveLength(0);
+
+    // P1(2b): Page 1 panned partially offscreen left (rawLeft < 0, rawRight > 0) clamps width strictly to visRight - visLeft
+    mount(createElement(DocPageActions, { sessionId: sid, doc: getDoc(sid, doc.id)!, view: { x: -900, y: 40, zoom: 1 }, size: { w: 1200, h: 800 } }));
+    const p1Header = el.querySelector('.doc-page-actions') as HTMLElement | null;
+    expect(p1Header).toBeTruthy();
+    const p1RightEdge = parseFloat(p1Header!.style.left) + parseFloat(p1Header!.style.width);
+    expect(p1RightEdge).toBeLessThanOrEqual(180);
+
+    // P1(3): PagesModule.css allows vertical touch scrolling (touch-action: pan-y)
+    const pagesCss = readFileSync('src/components/designer/PagesModule.css', 'utf8');
+    expect(pagesCss).toMatch(/\.pages-mod-tile\s*\{[^}]*touch-action:\s*pan-y;/);
+    expect(pagesCss).not.toMatch(/\.pages-mod-tile\s*\{[^}]*touch-action:\s*none;/);
+
+    // P1(1): Drag-to-reorder reorders pages and suppresses trailing click so active page / fitBox does not jump
+    mount(createElement(PagesModule, { sessionId: sid, doc: getDoc(sid, doc.id)! }));
+    const curPages = pagesOf(getDoc(sid, doc.id)!);
+    const activeBeforeDrag = getDoc(sid, doc.id)!.activePageId;
+    const activeNameBeforeDrag = activePageOf(getDoc(sid, doc.id)!).name;
+    const inactiveIdx = curPages[0].id === activeBeforeDrag ? 1 : 0;
+    const dragTiles = el.querySelectorAll<HTMLDivElement>('.pages-mod-tile');
+    const targetTile = dragTiles[inactiveIdx];
+    const startX = inactiveIdx === 0 ? 50 : 150;
+    const endX = inactiveIdx === 0 ? 220 : 10;
+    expect(activeBeforeDrag).not.toBe(curPages[inactiveIdx].id);
+    targetTile.setPointerCapture = vi.fn();
+    vi.spyOn(dragTiles[0], 'getBoundingClientRect').mockReturnValue({ left: 0, right: 100, top: 0, bottom: 100, width: 100, height: 100, x: 0, y: 0, toJSON: () => {} });
+    vi.spyOn(dragTiles[1], 'getBoundingClientRect').mockReturnValue({ left: 110, right: 210, top: 0, bottom: 100, width: 100, height: 100, x: 110, y: 0, toJSON: () => {} });
+    const ptr = (type: string, props: Record<string, unknown>) => Object.assign(new Event(type, { bubbles: true }), props);
+    act(() => {
+      targetTile.dispatchEvent(ptr('pointerdown', { button: 0, clientX: startX, clientY: 50, pointerId: 1, pointerType: 'mouse' }));
+      targetTile.dispatchEvent(ptr('pointermove', { buttons: 1, clientX: endX, clientY: 50, pointerId: 1, pointerType: 'mouse' }));
+      targetTile.dispatchEvent(ptr('pointerup', { button: 0, clientX: endX, clientY: 50, pointerId: 1, pointerType: 'mouse' }));
+      targetTile.click();
+    });
+    expect(pagesOf(getDoc(sid, doc.id)!).map((p) => p.name)).toEqual(['Page 2', 'Page 1']);
+    expect(activePageOf(getDoc(sid, doc.id)!).name).toBe(activeNameBeforeDrag);
   });
 
   it('Bug 2: layer-thumb-wrap uses theme tokens (no dark hardcoded hex) and layer names stay visible in narrow panel', () => {
@@ -196,10 +241,11 @@ describe('Designer UI7 visual bug fixes', () => {
     const textBarCss = readFileSync('src/components/designer/TextQuickBar.css', 'utf8');
 
     expect(toolDockCss).toMatch(/\.tool-dock-strip\s*\{[^}]*overflow-x:\s*auto;/);
-    expect(toolDockCss).toMatch(/\.ws-designer \.composer-dock\.is-side-toolbar \.tool-dock-stack\.is-fixed\s*\{[^}]*min-width:\s*0;/);
+    expect(toolDockCss).toMatch(/\.ws-designer \.composer-dock\.is-side-toolbar \.tool-dock-stack\.is-fixed\s*\{[^}]*min-width:\s*0;[^}]*transform:\s*none;/);
     expect(textBarCss).toMatch(/\.tool-dock-variants\.is-quick \.text-rich-bar\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*100%;[^}]*min-width:\s*0;/);
 
-    expect(stripCss).toMatch(/\.ws-designer:has\(\.designer-side:not\(\.is-side-right\)\) \.composer-dock\.is-side-toolbar\s*\{\s*left:\s*4\.75rem;\s*\}/);
+    expect(stripCss).toMatch(/\.ws-designer:has\(\.designer-side:not\(\.is-side-right\)\) \.composer-dock\.dock-designer\.is-side-toolbar\s*\{\s*--dock-left:\s*4\.75rem;\s*\}/);
+    expect(stripCss).toMatch(/\.ws-designer:has\(\.panel-side-left\):has\(\.designer-side\.is-side-right\) \.composer-dock\.dock-designer\.is-side-toolbar\s*\{\s*--dock-right:\s*4\.75rem;\s*\}/);
     expect(stripCss).toMatch(/\.ws-designer \.dock-designer \.composer:has\(\.composer-tools-bar\)\.is-prompt-hidden\s*\{\s*width:\s*100%;\s*\}/);
     expect(stripCss).toMatch(/\.ws-designer \.dock-designer \.composer\.is-prompt-hidden \.tool-dock-stack\.is-fixed\s*\{[^}]*left:\s*auto;[^}]*right:\s*2\.9375rem;[^}]*transform:\s*none;/);
   });

@@ -8,6 +8,7 @@ import { tok } from './stageTheme';
 
 export interface StagePagesOpts {
   hidePages?: boolean;
+  showLabels?: boolean;
   dpr: number;
   off: number;
   viewport?: Box;
@@ -140,8 +141,10 @@ export function drawPageChrome(
     ctx.strokeStyle = isActive ? activeBorder : borderColor;
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    ctx.fillStyle = isActive ? activeText : textColor;
-    ctx.fillText(pg.name, x, y - 4);
+    if (opts.showLabels) {
+      ctx.fillStyle = isActive ? activeText : textColor;
+      ctx.fillText(pg.name, x, y - 4);
+    }
   }
   ctx.restore();
 }

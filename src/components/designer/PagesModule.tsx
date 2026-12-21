@@ -245,9 +245,20 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
   const editingPages = useStore((s) => Boolean(s.ui.editingPages));
   const tiles = useRef<Array<HTMLDivElement | null>>([]);
+  const justDraggedRef = useRef(false);
+  const dragRef = useRef<{ id: string; from: number; x: number; y: number; active: boolean; slot: number } | null>(null);
   const [drag, setDrag] = useState<{ id: string; from: number; x: number; y: number; active: boolean; slot: number } | null>(null);
 
+  const updateDrag = (next: { id: string; from: number; x: number; y: number; active: boolean; slot: number } | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  };
+
   const selectAndFocus = (pg: Page) => {
+    if (justDraggedRef.current) {
+      justDraggedRef.current = false;
+      return;
+    }
     selectPageAction(sessionId, doc.id, pg.id);
     dispatchStageCommand({ kind: 'fitBox', box: { x: pg.x, y: pg.y, w: pg.width, h: pg.height } });
   };
@@ -264,11 +275,13 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
   };
 
   const endDrag = () => {
-    if (drag?.active) {
-      const target = drag.slot > drag.from ? drag.slot - 1 : drag.slot;
-      if (target !== drag.from) reorderPageAction(sessionId, doc.id, drag.id, target);
+    const cur = dragRef.current;
+    if (cur?.active) {
+      justDraggedRef.current = true;
+      const target = cur.slot > cur.from ? cur.slot - 1 : cur.slot;
+      if (target !== cur.from) reorderPageAction(sessionId, doc.id, cur.id, target);
     }
-    setDrag(null);
+    updateDrag(null);
   };
 
   return (
@@ -287,18 +300,20 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
             tileRef={(el) => { tiles.current[i] = el; }}
             onSelect={selectAndFocus}
             onPointerDown={(e) => {
-              if (e.button !== 0 || (e.target as HTMLElement).closest('button, input')) return;
-              setDrag({ id: pg.id, from: i, x: e.clientX, y: e.clientY, active: false, slot: i });
+              justDraggedRef.current = false;
+              if (e.pointerType === 'touch' || e.button !== 0 || (e.target as HTMLElement).closest('button, input')) return;
+              updateDrag({ id: pg.id, from: i, x: e.clientX, y: e.clientY, active: false, slot: i });
             }}
             onPointerMove={(e) => {
-              if (!drag || drag.id !== pg.id) return;
-              if (!(e.buttons & 1)) { setDrag(null); return; }
-              if (!drag.active && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-              if (!drag.active) e.currentTarget.setPointerCapture(e.pointerId);
-              setDrag({ ...drag, active: true, slot: slotAt(e.clientX, e.clientY) });
+              const cur = dragRef.current;
+              if (!cur || cur.id !== pg.id) return;
+              if (!(e.buttons & 1)) { updateDrag(null); return; }
+              if (!cur.active && Math.hypot(e.clientX - cur.x, e.clientY - cur.y) < 6) return;
+              if (!cur.active) e.currentTarget.setPointerCapture?.(e.pointerId);
+              updateDrag({ ...cur, active: true, slot: slotAt(e.clientX, e.clientY) });
             }}
             onPointerUp={endDrag}
-            onPointerCancel={() => setDrag(null)}
+            onPointerCancel={() => updateDrag(null)}
           />
         ))}
       </div>
