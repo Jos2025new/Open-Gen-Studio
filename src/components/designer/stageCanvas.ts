@@ -303,6 +303,6 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     }
     if (preview?.kind === 'shape') drawShapePreview(ctx, view, preview, shapeStyle);
     if (overlays && !state.board && doc.layoutGrids?.length) drawLayoutGrids(ctx, doc, sx, sy, view.zoom);
-    drawPageChrome(ctx, doc, view, { ...pageOpts, showLabels: Boolean(state.board || hasCameraTransform(view)) });
+    drawPageChrome(ctx, doc, view, { ...pageOpts, showLabels: Boolean(hasCameraTransform(view)) });
   }, [doc, size, view, active, tool, preview, brush.size, shapeStyle, editingText, rv, live, objPick, editLayers, shiftDown, lineartMode, selectedCurve, picked.join(), guideLines, selectMode, selVersion, selDraft, editMarquee, rulers, guidesShown, guidesLocked, guidePreview, grid, paintFrame, objectEditing, curveHandles, targetSig, dismissed, handleMode, pivot, hoverHandle, shapeEditing, gradientSpec.shape, gradientSpec.mode, gradientSpec.color, gradientSpec.color2, gradientSpec.reverse, gradientSpec.opacity, proofVersion, precision.frame, precision.error, beforeAfter, developVersion, clipViewToPages, hidePages, stageBg, wireframe, fxEnabled, overlays]);
 }
