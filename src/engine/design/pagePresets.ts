@@ -1,3 +1,4 @@
+import { MAX_SIDE } from './canvasSize';
 import type { PageUnit } from './pageUnits';
 
 /* Shared document & page preset catalog with localStorage-backed Recent history. */
@@ -79,11 +80,15 @@ function isValidUnit(u: unknown): u is PageUnit {
 function normalizeRecentEntry(raw: unknown): RecentDocPreset | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  const width = typeof r.width === 'number' && Number.isFinite(r.width) ? Math.max(1, Math.round(r.width)) : 0;
-  const height = typeof r.height === 'number' && Number.isFinite(r.height) ? Math.max(1, Math.round(r.height)) : 0;
+  if (typeof r.width !== 'number' || !Number.isFinite(r.width) || r.width <= 0) return null;
+  if (typeof r.height !== 'number' || !Number.isFinite(r.height) || r.height <= 0) return null;
+  const width = Math.min(MAX_SIDE, Math.max(1, Math.round(r.width)));
+  const height = Math.min(MAX_SIDE, Math.max(1, Math.round(r.height)));
   const label = typeof r.label === 'string' ? r.label.trim() : '';
-  if (!width || !height || !label) return null;
-  const dpi = typeof r.dpi === 'number' && Number.isFinite(r.dpi) && r.dpi > 0 ? Math.round(r.dpi) : undefined;
+  if (!label) return null;
+  const dpi = typeof r.dpi === 'number' && Number.isFinite(r.dpi) && r.dpi > 0
+    ? Math.min(2400, Math.max(1, Math.round(r.dpi)))
+    : undefined;
   const unit = isValidUnit(r.unit) ? r.unit : undefined;
   const id = typeof r.id === 'string' && r.id.trim() ? r.id.trim() : `${width}x${height}:${label.toLowerCase()}`;
   return { id, label, width, height, ...(dpi ? { dpi } : {}), ...(unit ? { unit } : {}) };
@@ -119,10 +124,15 @@ export function recordRecentPreset(entry: {
   dpi?: number;
   unit?: PageUnit;
 }): RecentDocPreset[] {
-  const width = Math.max(1, Math.round(entry.width));
-  const height = Math.max(1, Math.round(entry.height));
+  if (!Number.isFinite(entry.width) || entry.width <= 0 || !Number.isFinite(entry.height) || entry.height <= 0) {
+    return readRecentPresets();
+  }
+  const width = Math.min(MAX_SIDE, Math.max(1, Math.round(entry.width)));
+  const height = Math.min(MAX_SIDE, Math.max(1, Math.round(entry.height)));
   const label = entry.label.trim() || `${width}×${height}`;
-  const dpi = entry.dpi && Number.isFinite(entry.dpi) && entry.dpi > 0 ? Math.round(entry.dpi) : undefined;
+  const dpi = entry.dpi && Number.isFinite(entry.dpi) && entry.dpi > 0
+    ? Math.min(2400, Math.max(1, Math.round(entry.dpi)))
+    : undefined;
   const unit = entry.unit && isValidUnit(entry.unit) ? entry.unit : undefined;
   const nextItem: RecentDocPreset = {
     id: `${width}x${height}:${label.toLowerCase()}`,

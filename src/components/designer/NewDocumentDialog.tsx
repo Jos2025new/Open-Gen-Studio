@@ -18,7 +18,7 @@ import {
   type PresetCategory,
   type RecentDocPreset,
 } from '../../engine/design/pagePresets';
-import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
+import { pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { newDocFromTemplate, templatesOf } from '../../engine/libraryTemplate';
 import { toast, useStore } from '../../store/store';
@@ -114,6 +114,8 @@ export function NewDocumentDialog({
     if (!open) return;
     setName('');
     setCategory('recent');
+    setColorTag('');
+    setSelectedResolution(null);
     setBackground(newDocBackground());
     const initialRecent = presetsByCategory('recent');
     if (initialRecent[0]) setSelectedPreset(initialRecent[0]);
@@ -142,12 +144,15 @@ export function NewDocumentDialog({
   if (!open) return null;
 
   const autoPlaceholder = `Design ${sessionDocs(sessionId).length + 1}`;
-  const dpiVal = clampNum(Math.round(Number(dpiStr) || DEFAULT_DPI), DEFAULT_DPI, 1, 2400);
+  const rawDpi = dpiStr.trim() === '' ? NaN : Number(dpiStr);
+  const dpiVal = Number.isFinite(rawDpi) ? clampNum(Math.round(rawDpi), 72, 1, 2400) : 72;
   const rawW = Number(wStr);
   const rawH = Number(hStr);
   const validAdvanceSize = Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawH > 0;
-  const pxW = validAdvanceSize ? Math.min(MAX_SIDE, unitToPx(rawW, unit, dpiVal)) : 0;
-  const pxH = validAdvanceSize ? Math.min(MAX_SIDE, unitToPx(rawH, unit, dpiVal)) : 0;
+  const rawPxW = validAdvanceSize ? unitToPx(rawW, unit, dpiVal) : 0;
+  const rawPxH = validAdvanceSize ? unitToPx(rawH, unit, dpiVal) : 0;
+  const pxW = validAdvanceSize ? Math.min(MAX_SIDE, rawPxW) : 0;
+  const pxH = validAdvanceSize ? Math.min(MAX_SIDE, rawPxH) : 0;
 
   const selectCategory = (nextCat: PresetCategory) => {
     setCategory(nextCat);
@@ -158,6 +163,7 @@ export function NewDocumentDialog({
   const onSelectAdvancePreset = (id: string) => {
     if (id === 'custom') {
       setAdvPresetId('custom');
+      setSelectedResolution(null);
       return;
     }
     const found = recentPresets.find((p) => p.id === id) ?? PAGE_PRESETS.find((p) => p.id === id);
@@ -209,10 +215,10 @@ export function NewDocumentDialog({
   };
 
   const scaleToLongSide = (targetMax: number) => {
-    if (!validAdvanceSize || pxW <= 0 || pxH <= 0) return;
+    if (!validAdvanceSize || rawPxW <= 0 || rawPxH <= 0) return;
     const capped = Math.min(MAX_SIDE, targetMax);
-    const nextW = pxW >= pxH ? capped : Math.max(1, Math.round(capped * (pxW / pxH)));
-    const nextH = pxW >= pxH ? Math.max(1, Math.round(capped * (pxH / pxW))) : capped;
+    const nextW = rawPxW >= rawPxH ? capped : Math.max(1, Math.round(capped * (rawPxW / rawPxH)));
+    const nextH = rawPxW >= rawPxH ? Math.max(1, Math.round(capped * (rawPxH / rawPxW))) : capped;
     setSelectedResolution(capped);
     setWStr(String(pxToUnit(nextW, unit, dpiVal)));
     setHStr(String(pxToUnit(nextH, unit, dpiVal)));
@@ -220,7 +226,7 @@ export function NewDocumentDialog({
 
   const setOrientation = (target: 'landscape' | 'portrait') => {
     if (!validAdvanceSize) return;
-    const shouldSwap = (target === 'landscape' && pxH > pxW) || (target === 'portrait' && pxW > pxH);
+    const shouldSwap = (target === 'landscape' && rawPxH > rawPxW) || (target === 'portrait' && rawPxW > rawPxH);
     if (!shouldSwap) return;
     setAdvPresetId('custom');
     setWStr(hStr);
@@ -533,7 +539,7 @@ export function NewDocumentDialog({
             background={background}
             setBackground={setBackground}
             dpiStr={dpiStr}
-            setDpiStr={setDpiStr}
+            setDpiStr={(v) => { setSelectedResolution(null); setDpiStr(v); }}
             dpiVal={dpiVal}
             longSidePx={validAdvanceSize ? Math.max(pxW, pxH) : 0}
             onScaleToLongSide={scaleToLongSide}
@@ -541,8 +547,8 @@ export function NewDocumentDialog({
             setColorSpace={setColorSpace}
             precision={precision}
             setPrecision={setPrecision}
-            isLandscape={validAdvanceSize && pxW > pxH}
-            isPortrait={validAdvanceSize && pxH >= pxW}
+            isLandscape={validAdvanceSize && rawPxW > rawPxH}
+            isPortrait={validAdvanceSize && rawPxH >= rawPxW}
             onSetOrientation={setOrientation}
             pageCountStr={pageCountStr}
             setPageCountStr={setPageCountStr}

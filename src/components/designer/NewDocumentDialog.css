@@ -607,16 +607,8 @@
 }
 
 .new-doc-preset-pop {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  left: 0;
-  z-index: 30;
-  width: min(21rem, 84vw);
+  z-index: 110;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
-  border-radius: var(--r-s);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 
@@ -769,18 +761,11 @@
 }
 
 .new-doc-foot-pop {
-  position: absolute;
-  bottom: calc(100% + 0.5rem);
-  right: 0;
-  z-index: 35;
+  z-index: 110;
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
   padding: 0.5rem 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
-  border-radius: var(--r-s);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
   min-width: max-content;
 }
 

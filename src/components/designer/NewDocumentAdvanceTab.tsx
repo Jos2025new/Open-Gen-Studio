@@ -10,9 +10,7 @@ import type { PageUnit } from '../../engine/design/pageUnits';
 import { AspectGlyph } from '../composer/MediaControls';
 import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus } from '../ui/icons';
 import { Button } from '../ui/primitives';
-import { TransparentSwatch } from './DocBackgroundChoice';
-import { InlineColor } from './InlineControls';
-import { AdvancePresetDropdown, ColorTagSwatches } from './NewDocumentPopups';
+import { AdvancePresetDropdown, BgColorControls, ColorTagSwatches } from './NewDocumentPopups';
 
 function SideBySideIcon() {
   return (
@@ -112,9 +110,11 @@ export interface NewDocumentAdvanceTabProps {
 
 export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
   const [showMoreRes, setShowMoreRes] = useState(false);
+  const [layerDraft, setLayerDraft] = useState<string | null>(null);
 
   return (
     <form
+      noValidate
       className="new-doc-body-wrap"
       style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}
       onSubmit={(e) => {
@@ -193,24 +193,7 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
         <div className="new-doc-adv-row">
           <div className="new-doc-field">
             <span className="new-doc-field-label">Color bg</span>
-            <div className="new-doc-inline-group" role="group" aria-label="Background color">
-              <TransparentSwatch on={p.background === null} onClick={() => p.setBackground(null)} />
-              <button
-                type="button"
-                className={`new-doc-bg-white ${p.background === '#ffffff' ? 'is-on' : ''}`}
-                aria-label="White background"
-                aria-pressed={p.background === '#ffffff'}
-                data-tip="White"
-                onClick={() => p.setBackground('#ffffff')}
-              />
-              <InlineColor
-                label="Custom background color"
-                iconOnly
-                opaque
-                value={p.background ?? '#ffffff'}
-                onChange={(hex) => p.setBackground(hex)}
-              />
-            </div>
+            <BgColorControls background={p.background} setBackground={p.setBackground} />
           </div>
 
           <div className="new-doc-field">
@@ -523,8 +506,17 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                 type="number"
                 min={1}
                 max={30}
-                value={String(p.totalLayers)}
-                onChange={(e) => p.onTotalLayersChange(e.target.value)}
+                value={layerDraft ?? String(p.totalLayers)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v.trim() === '') {
+                    setLayerDraft('');
+                    return;
+                  }
+                  setLayerDraft(null);
+                  p.onTotalLayersChange(v);
+                }}
+                onBlur={() => setLayerDraft(null)}
               />
             </label>
             <label className="new-doc-field">

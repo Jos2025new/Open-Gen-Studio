@@ -55,17 +55,18 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
   const activePage = activePageOf(doc);
   const activeId = activePage.id;
   const vectorOnly = isPageVectorOnly(doc, activeId);
+  const docDpi = doc.dpi ?? DEFAULT_DPI;
   const [wStr, setWStr] = useState(() => String(activePage.width));
   const [hStr, setHStr] = useState(() => String(activePage.height));
 
   useEffect(() => {
-    setWStr(String(pxToUnit(activePage.width, unit, DEFAULT_DPI)));
-    setHStr(String(pxToUnit(activePage.height, unit, DEFAULT_DPI)));
-  }, [activeId, activePage.width, activePage.height, unit]);
+    setWStr(String(pxToUnit(activePage.width, unit, docDpi)));
+    setHStr(String(pxToUnit(activePage.height, unit, docDpi)));
+  }, [activeId, activePage.width, activePage.height, unit, docDpi]);
 
   const applyCustomSize = () => {
-    const w = Math.round(unitToPx(Number(wStr), unit, DEFAULT_DPI));
-    const h = Math.round(unitToPx(Number(hStr), unit, DEFAULT_DPI));
+    const w = Math.round(unitToPx(Number(wStr), unit, docDpi));
+    const h = Math.round(unitToPx(Number(hStr), unit, docDpi));
     if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return;
     resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent && vectorOnly);
     presetPop.close();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   PAGE_PRESETS,
   PRESET_CATEGORIES,
@@ -7,6 +7,7 @@ import {
 } from '../../engine/design/pagePresets';
 import { AspectGlyph } from '../composer/MediaControls';
 import { ChevronDown, Plus, Tag } from '../ui/icons';
+import { Popover, usePopover } from '../ui/Popover';
 import { TransparentSwatch } from './DocBackgroundChoice';
 import { InlineColor } from './InlineControls';
 
@@ -19,6 +20,35 @@ export const COLOR_TAG_SWATCHES: ReadonlyArray<{ label: string; hex: string }> =
   { label: 'Purple', hex: '#a855f7' },
   { label: 'Gray', hex: '#6b7280' },
 ];
+
+export function BgColorControls({
+  background,
+  setBackground,
+}: {
+  background: string | null;
+  setBackground: (v: string | null) => void;
+}) {
+  return (
+    <div className="new-doc-inline-group" role="group" aria-label="Background color">
+      <TransparentSwatch on={background === null} onClick={() => setBackground(null)} />
+      <button
+        type="button"
+        className={`new-doc-bg-white ${background === '#ffffff' ? 'is-on' : ''}`}
+        aria-label="White background"
+        aria-pressed={background === '#ffffff'}
+        data-tip="White"
+        onClick={() => setBackground('#ffffff')}
+      />
+      <InlineColor
+        label="Custom background color"
+        iconOnly
+        opaque
+        value={background ?? '#ffffff'}
+        onChange={(hex) => setBackground(hex)}
+      />
+    </div>
+  );
+}
 
 export function ColorTagSwatches({
   colorTag,
@@ -68,7 +98,7 @@ export function ColorTagSwatches({
   );
 }
 
-/** OGS-styled preset dropdown for Advance mode (replaces native browser select popup). */
+/** OGS-styled portaled preset dropdown for Advance mode (uses shared Popover stack). */
 export function AdvancePresetDropdown({
   value,
   recentPresets,
@@ -78,29 +108,8 @@ export function AdvancePresetDropdown({
   recentPresets: RecentDocPreset[];
   onSelect: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const pop = usePopover();
   const [cat, setCat] = useState<PresetCategory>('recent');
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('keydown', onKey, true);
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('keydown', onKey, true);
-    };
-  }, [open]);
 
   const current = value === 'custom'
     ? null
@@ -108,14 +117,15 @@ export function AdvancePresetDropdown({
   const items = cat === 'recent' ? recentPresets : PAGE_PRESETS.filter((p) => p.category === cat);
 
   return (
-    <div ref={wrapRef} className="new-doc-preset-dd">
+    <div className="new-doc-preset-dd">
       <button
+        ref={pop.ref}
         type="button"
         className="new-doc-select-btn"
         aria-label="Document preset"
         aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-expanded={pop.open}
+        onClick={pop.toggle}
       >
         <span className="new-doc-select-btn-label">
           {current ? `${current.label} (${current.width}×${current.height})` : 'Custom'}
@@ -123,71 +133,78 @@ export function AdvancePresetDropdown({
         <ChevronDown size={13} aria-hidden="true" />
       </button>
 
-      {open && (
-        <div className="popover new-doc-preset-pop" role="listbox" aria-label="Preset options">
-          <div className="new-doc-preset-pop-head">
-            <button
-              type="button"
-              role="option"
-              aria-selected={value === 'custom'}
-              className={`new-doc-preset-custom-btn ${value === 'custom' ? 'is-active' : ''}`}
-              onClick={() => {
-                onSelect('custom');
-                setOpen(false);
-              }}
-            >
-              Custom
-            </button>
-            <div className="page-preset-tabs" role="tablist" aria-label="Preset category">
-              {PRESET_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={cat === c.id}
-                  className={`page-preset-tab ${cat === c.id ? 'is-active' : ''}`}
-                  onClick={() => setCat(c.id)}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="page-preset-list">
-            {items.map((item) => {
-              const active = value === item.id;
-              return (
-                <button
-                  key={`${cat}-${item.id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  className={`page-preset-item ${active ? 'is-active' : ''}`}
-                  onClick={() => {
-                    onSelect(item.id);
-                    setOpen(false);
-                  }}
-                >
-                  <span style={{ opacity: 0.6, display: 'inline-flex' }}>
-                    <AspectGlyph value={`${item.width}:${item.height}`} size={16} />
-                  </span>
-                  <span className="page-preset-item-text">
-                    <span className="page-preset-item-name">{item.label}</span>
-                    <span className="page-preset-item-dims num">
-                      {item.width} × {item.height}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+      <Popover
+        open={pop.open}
+        anchor={pop.ref}
+        onClose={pop.close}
+        label="Preset options"
+        width={336}
+        align="start"
+        placement="bottom-start"
+        className="new-doc-preset-pop"
+      >
+        <div className="new-doc-preset-pop-head">
+          <button
+            type="button"
+            role="option"
+            aria-selected={value === 'custom'}
+            className={`new-doc-preset-custom-btn ${value === 'custom' ? 'is-active' : ''}`}
+            onClick={() => {
+              onSelect('custom');
+              pop.close();
+            }}
+          >
+            Custom
+          </button>
+          <div className="page-preset-tabs" role="tablist" aria-label="Preset category">
+            {PRESET_CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={cat === c.id}
+                className={`page-preset-tab ${cat === c.id ? 'is-active' : ''}`}
+                onClick={() => setCat(c.id)}
+              >
+                {c.label}
+              </button>
+            ))}
           </div>
         </div>
-      )}
+        <div className="page-preset-list" role="listbox" aria-label="Preset options">
+          {items.map((item) => {
+            const active = value === item.id;
+            return (
+              <button
+                key={`${cat}-${item.id}`}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className={`page-preset-item ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  onSelect(item.id);
+                  pop.close();
+                }}
+              >
+                <span style={{ opacity: 0.6, display: 'inline-flex' }}>
+                  <AspectGlyph value={`${item.width}:${item.height}`} size={16} />
+                </span>
+                <span className="page-preset-item-text">
+                  <span className="page-preset-item-name">{item.label}</span>
+                  <span className="page-preset-item-dims num">
+                    {item.width} × {item.height}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
     </div>
   );
 }
 
-/** Compact single-swatch Color bg + Color tag buttons with popups for Simple mode footer. */
+/** Compact single-swatch Color bg + Color tag buttons with portaled Popovers for Simple mode footer. */
 export function SimpleFooterSwatches({
   background,
   setBackground,
@@ -199,87 +216,69 @@ export function SimpleFooterSwatches({
   colorTag: string;
   setColorTag: (v: string) => void;
 }) {
-  const [openPop, setOpenPop] = useState<'bg' | 'tag' | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!openPop) return;
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (wrapRef.current?.contains(target)) return;
-      if (target?.closest('.popover')) return;
-      setOpenPop(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpenPop(null);
-      }
-    };
-    window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('keydown', onKey, true);
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('keydown', onKey, true);
-    };
-  }, [openPop]);
+  const bgPop = usePopover();
+  const tagPop = usePopover();
 
   return (
-    <div ref={wrapRef} className="new-doc-foot-swatches">
+    <div className="new-doc-foot-swatches">
       <div className="new-doc-swatch-wrap">
         <button
+          ref={bgPop.ref}
           type="button"
-          className={`new-doc-foot-swatch ${background === null ? 'is-transparent' : ''} ${openPop === 'bg' ? 'is-open' : ''}`}
+          className={`new-doc-foot-swatch ${background === null ? 'is-transparent' : ''} ${bgPop.open ? 'is-open' : ''}`}
           style={background ? { background } : undefined}
           aria-label="Background color"
-          aria-expanded={openPop === 'bg'}
+          aria-expanded={bgPop.open}
           data-tip="Background color"
-          onClick={() => setOpenPop((cur) => (cur === 'bg' ? null : 'bg'))}
+          onClick={() => {
+            tagPop.close();
+            bgPop.toggle();
+          }}
         />
-        {openPop === 'bg' && (
-          <div className="popover new-doc-foot-pop" role="dialog" aria-label="Background color">
-            <span className="new-doc-field-label">Color bg</span>
-            <div className="new-doc-inline-group">
-              <TransparentSwatch on={background === null} onClick={() => setBackground(null)} />
-              <button
-                type="button"
-                className={`new-doc-bg-white ${background === '#ffffff' ? 'is-on' : ''}`}
-                aria-label="White background"
-                aria-pressed={background === '#ffffff'}
-                data-tip="White"
-                onClick={() => setBackground('#ffffff')}
-              />
-              <InlineColor
-                label="Custom background color"
-                iconOnly
-                opaque
-                value={background ?? '#ffffff'}
-                onChange={(hex) => setBackground(hex)}
-              />
-            </div>
-          </div>
-        )}
+        <Popover
+          open={bgPop.open}
+          anchor={bgPop.ref}
+          onClose={bgPop.close}
+          label="Background color"
+          width="content"
+          align="end"
+          placement="top-start"
+          className="new-doc-foot-pop"
+        >
+          <span className="new-doc-field-label">Color bg</span>
+          <BgColorControls background={background} setBackground={setBackground} />
+        </Popover>
       </div>
 
       <div className="new-doc-swatch-wrap">
         <button
+          ref={tagPop.ref}
           type="button"
-          className={`new-doc-foot-swatch new-doc-foot-tag-btn ${openPop === 'tag' ? 'is-open' : ''}`}
+          className={`new-doc-foot-swatch new-doc-foot-tag-btn ${tagPop.open ? 'is-open' : ''}`}
           style={colorTag ? { background: colorTag } : undefined}
           aria-label="Color tag"
-          aria-expanded={openPop === 'tag'}
+          aria-expanded={tagPop.open}
           data-tip={colorTag ? 'Color tag (active)' : 'Color tag'}
-          onClick={() => setOpenPop((cur) => (cur === 'tag' ? null : 'tag'))}
+          onClick={() => {
+            bgPop.close();
+            tagPop.toggle();
+          }}
         >
           {!colorTag && <Tag size={12} aria-hidden="true" />}
         </button>
-        {openPop === 'tag' && (
-          <div className="popover new-doc-foot-pop is-tag" role="dialog" aria-label="Color tag">
-            <span className="new-doc-field-label">Color tag</span>
-            <ColorTagSwatches colorTag={colorTag} setColorTag={setColorTag} />
-          </div>
-        )}
+        <Popover
+          open={tagPop.open}
+          anchor={tagPop.ref}
+          onClose={tagPop.close}
+          label="Color tag"
+          width="content"
+          align="end"
+          placement="top-start"
+          className="new-doc-foot-pop is-tag"
+        >
+          <span className="new-doc-field-label">Color tag</span>
+          <ColorTagSwatches colorTag={colorTag} setColorTag={setColorTag} />
+        </Popover>
       </div>
     </div>
   );

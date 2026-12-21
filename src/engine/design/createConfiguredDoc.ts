@@ -1,4 +1,3 @@
-import { createCanvas } from '../../lib/media';
 import { setUi } from '../../store/store';
 import { isValidProfileId, loadProfileBytes } from '../color/profiles';
 import { DEFAULT_DOC_COLOR, type ColorPrecision, type ProfileId } from '../color/types';
@@ -10,6 +9,7 @@ import { readableTextColor } from './exportContrast';
 import { addPage, arrangePages } from './pageOps';
 import { PAGE_1_ID, pagesOf, withPages } from './pages';
 import { setBuffer } from './raster';
+import { emptyBox } from './rasterSurface';
 
 export type DocColorSpaceChoice = 'srgb' | 'display-p3' | 'cmyk';
 export type StarterLayerType = 'raster' | 'vector' | 'text';
@@ -72,11 +72,12 @@ function buildStarterLayer(
   width: number,
   height: number,
   background: string | null,
+  origin: { x: number; y: number },
 ): Layer {
   const label = `Layer ${index + 1}`;
   if (type === 'raster') {
-    const layer = D.newRasterLayer(label, { x: 0, y: 0, width, height }, { width, height });
-    if (typeof document !== 'undefined') setBuffer(layer.id, createCanvas(width, height));
+    const layer = D.newRasterLayer(label, { x: origin.x, y: origin.y, width, height }, { width, height });
+    if (typeof document !== 'undefined') setBuffer(layer.id, emptyBox(width, height));
     return layer;
   }
   if (type === 'vector') return D.newVectorLayer(label);
@@ -84,7 +85,7 @@ function buildStarterLayer(
   return D.newTextLayer(
     label,
     'Your text',
-    { x: Math.round(width * 0.1), y: Math.round(height * 0.1), width: Math.round(width * 0.8) },
+    { x: origin.x + Math.round(width * 0.1), y: origin.y + Math.round(height * 0.1), width: Math.round(width * 0.8) },
     { fontSize: Math.max(12, Math.round(width / 12)), color },
   );
 }
@@ -184,7 +185,9 @@ export function createConfiguredDoc(sessionId: string, options: CreateConfigured
     for (let i = 0; i < layerCount; i++) orderedTypes.push(types[i % types.length]);
   }
   if (orderedTypes.length > 0) {
-    const layers = orderedTypes.map((type, i) => buildStarterLayer(type, i, width, height, background));
+    const firstPg = pagesOf(doc)[0];
+    const origin = { x: firstPg?.x ?? 0, y: firstPg?.y ?? 0 };
+    const layers = orderedTypes.map((type, i) => buildStarterLayer(type, i, width, height, background, origin));
     const startIdx = clampInt(options.startLayer, 1, 1, layers.length) - 1;
     doc = {
       ...doc,
