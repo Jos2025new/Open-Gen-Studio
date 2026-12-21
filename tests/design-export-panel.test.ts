@@ -66,12 +66,9 @@ describe('export panel', () => {
     const catTabs = [...document.querySelectorAll('[aria-label="Export categories"] [role="tab"]')];
     expect(catTabs.map((b) => b.textContent?.trim())).toEqual(['Canvas', 'Share', 'Print', 'Work', 'Apps', 'Saved']);
 
-    // Default tab is Canvas with live preview and extension button
-    const canvasCards = [...document.querySelectorAll('.new-doc-preset-card')];
-    expect(canvasCards.map((c) => c.textContent)).toEqual(
-      expect.arrayContaining([expect.stringContaining('Original'), expect.stringContaining('Retina 2×')]),
-    );
-    expect(document.querySelector('.export-simple-preview .export-preview-frame')).not.toBeNull();
+    // Default tab is Canvas: exports current canvas directly (no preset cards) with live preview and extension button
+    expect(document.querySelectorAll('.new-doc-preset-card')).toHaveLength(0);
+    expect(document.querySelector('.export-simple-preview.is-canvas .export-preview-frame')).not.toBeNull();
     expect(document.querySelector('.export-ext-btn')?.textContent?.trim()).toBe('.png');
 
     // Share presets

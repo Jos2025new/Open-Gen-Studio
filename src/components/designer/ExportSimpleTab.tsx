@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   BUILTIN_EXPORTS,
+  DEFAULT_EXPORT,
   exportRows,
   pageLayout,
   type CustomExportPreset,
@@ -8,7 +9,6 @@ import {
 } from '../../engine/design/exportSettings';
 import { Button } from '../ui/primitives';
 import {
-  CANVAS_EXPORTS,
   ExportBgSwatch,
   ExportCanvasPreview,
   ExportFormatSelect,
@@ -50,7 +50,7 @@ export interface ExportSimpleTabProps {
 }
 
 function initialGroupFor(choice: string, custom: readonly CustomExportPreset[]): SimpleExportGroupTab {
-  if (!choice || CANVAS_EXPORTS.some((p) => p.id === choice)) return 'Canvas';
+  if (!choice) return 'Canvas';
   const builtin = BUILTIN_EXPORTS.find((p) => p.id === choice);
   if (builtin) return builtin.group as SimpleExportGroupTab;
   if (custom.some((p) => p.id === choice)) return 'Saved';
@@ -61,7 +61,7 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
   const [group, setGroup] = useState<SimpleExportGroupTab>(() => initialGroupFor(p.choice, p.custom));
 
   const items = group === 'Canvas'
-    ? CANVAS_EXPORTS
+    ? []
     : group === 'Saved'
       ? p.custom.map((item) => ({ id: item.id, name: item.name, settings: item.settings }))
       : BUILTIN_EXPORTS.filter((item) => item.group === group).map((item) => ({
@@ -81,6 +81,17 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
   const errMsg = p.invalid || p.error || p.previewError;
   const statusMsg = p.progress || p.status;
 
+  function selectGroup(next: SimpleExportGroupTab) {
+    setGroup(next);
+    if (next === 'Canvas' && p.choice) {
+      p.onSelectPreset('', {
+        ...DEFAULT_EXPORT,
+        format: p.settings.format,
+        background: p.settings.background,
+      });
+    }
+  }
+
   return (
     <form
       noValidate
@@ -99,60 +110,61 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
               role="tab"
               aria-selected={group === g}
               className={`new-doc-cat-tab ${group === g ? 'is-active' : ''}`}
-              onClick={() => setGroup(g)}
+              onClick={() => selectGroup(g)}
             >
               {g}
             </button>
           ))}
         </div>
 
-        {group === 'Saved' && items.length === 0 ? (
-          <div className="new-doc-empty-tab">
-            No saved presets yet. Configure an export in Advance and save it as a preset.
-          </div>
-        ) : (
-          <div className="new-doc-preset-rail" role="listbox" aria-label="Export presets">
-            {items.map((item) => {
-              const selected = p.choice === item.id
-                || (group === 'Canvas' && !p.choice && item.id === 'canvas-1x' && p.settings.format === 'png' && p.settings.size === 1);
-              const Icon = presetIcon(item.id, item.settings.format);
-              const box = exportPresetThumbBox(item.id, item.settings, p.docWidth, p.docHeight);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
-                  disabled={!!p.progress}
-                  onClick={() => p.onSelectPreset(item.id, item.settings)}
-                >
-                  <span className="new-doc-preset-preview" aria-hidden="true">
-                    <span
-                      className="new-doc-preset-sheet export-preset-sheet"
-                      style={{ width: box.width, height: box.height }}
-                    >
-                      <Icon size={15} aria-hidden="true" />
+        {group !== 'Canvas' && (
+          group === 'Saved' && items.length === 0 ? (
+            <div className="new-doc-empty-tab">
+              No saved presets yet. Configure an export in Advance and save it as a preset.
+            </div>
+          ) : (
+            <div className="new-doc-preset-rail" role="listbox" aria-label="Export presets">
+              {items.map((item) => {
+                const selected = p.choice === item.id;
+                const Icon = presetIcon(item.id, item.settings.format);
+                const box = exportPresetThumbBox(item.id, item.settings, p.docWidth, p.docHeight);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
+                    disabled={!!p.progress}
+                    onClick={() => p.onSelectPreset(item.id, item.settings)}
+                  >
+                    <span className="new-doc-preset-preview" aria-hidden="true">
+                      <span
+                        className="new-doc-preset-sheet export-preset-sheet"
+                        style={{ width: box.width, height: box.height }}
+                      >
+                        <Icon size={15} aria-hidden="true" />
+                      </span>
                     </span>
-                  </span>
-                  <span className="new-doc-preset-meta">
-                    <span className="new-doc-preset-name">{item.name}</span>
-                    <span className="new-doc-preset-dims num">{presetSummary(item.settings)}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span className="new-doc-preset-meta">
+                      <span className="new-doc-preset-name">{item.name}</span>
+                      <span className="new-doc-preset-dims num">{presetSummary(item.settings)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )
         )}
 
-        <div className="new-doc-preview-box export-simple-preview">
+        <div className={`new-doc-preview-box export-simple-preview ${group === 'Canvas' ? 'is-canvas' : ''}`}>
           <ExportCanvasPreview
             image={p.previewImage}
             transparent={p.pageColor === null && !p.layout}
             ratio={previewRatio}
             stale={p.previewStale}
             layout={p.layout}
-            compact
+            compact={group !== 'Canvas'}
           />
           <div className="export-simple-preview-foot">
             <span className="export-simple-summary num">

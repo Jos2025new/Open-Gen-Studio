@@ -108,6 +108,14 @@
   padding: 0.5rem 0.625rem;
 }
 
+.export-simple-preview.is-canvas {
+  min-height: 12.5rem;
+}
+
+.export-simple-preview.is-canvas .export-preview-frame {
+  height: 10rem;
+}
+
 .export-simple-preview-foot {
   display: flex;
   align-items: center;

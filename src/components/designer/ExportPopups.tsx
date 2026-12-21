@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BUILTIN_EXPORTS,
-  DEFAULT_EXPORT,
   exportExtension,
   exportRows,
   pageLayout,
@@ -29,14 +28,6 @@ export const EXPORT_GROUPS = ['Share', 'Print', 'Work', 'Apps', 'Saved'] as cons
 export type ExportGroupTab = (typeof EXPORT_GROUPS)[number];
 export const SIMPLE_EXPORT_GROUPS = ['Canvas', ...EXPORT_GROUPS] as const;
 export type SimpleExportGroupTab = (typeof SIMPLE_EXPORT_GROUPS)[number];
-
-export const CANVAS_EXPORTS: ReadonlyArray<{ id: string; name: string; settings: ExportSettings }> = [
-  { id: 'canvas-1x', name: 'Original', settings: { ...DEFAULT_EXPORT, format: 'png', size: 1 } },
-  { id: 'canvas-2x', name: 'Retina 2×', settings: { ...DEFAULT_EXPORT, format: 'png', size: 2 } },
-  { id: 'canvas-4x', name: 'Hi-Res 4×', settings: { ...DEFAULT_EXPORT, format: 'png', size: 4 } },
-  { id: 'canvas-svg', name: 'Vector', settings: { ...DEFAULT_EXPORT, format: 'svg', size: 1 } },
-  { id: 'canvas-pdf', name: 'PDF', settings: { ...DEFAULT_EXPORT, format: 'pdf', size: 1, pdf: 'screen' } },
-];
 
 type IconProps = { size?: number; 'aria-hidden'?: boolean | 'true' | 'false' };
 
@@ -88,16 +79,6 @@ function AndroidBrandIcon({ size = 18 }: IconProps) {
   );
 }
 
-function CanvasFrameIcon({ size = 16 }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <path d="M4 15l4.5-4.5a1.5 1.5 0 0 1 2.1 0L16 16" />
-      <circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
 function HomePrinterIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -109,11 +90,6 @@ function HomePrinterIcon({ size = 16 }: IconProps) {
 }
 
 const PRESET_ICONS: Record<string, React.ComponentType<IconProps>> = {
-  'canvas-1x': CanvasFrameIcon,
-  'canvas-2x': CanvasFrameIcon,
-  'canvas-4x': CanvasFrameIcon,
-  'canvas-svg': PenTool,
-  'canvas-pdf': FileText,
   whatsapp: WhatsAppBrandIcon,
   instagram: InstagramBrandIcon,
   web: WebBrandIcon,
