@@ -87,10 +87,11 @@ export function NewDocumentPreview(p: NewDocumentPreviewProps) {
 
   const refW = p.pxW > 0 ? p.pxW : 1;
   const refH = p.pxH > 0 ? p.pxH : 1;
-  const mTop = Math.min(0.5, Math.max(0, p.marginsPx.top / refH)) * baseH;
-  const mBottom = Math.min(0.5, Math.max(0, p.marginsPx.bottom / refH)) * baseH;
-  const mLeft = Math.min(0.5, Math.max(0, p.marginsPx.left / refW)) * baseW;
-  const mRight = Math.min(0.5, Math.max(0, p.marginsPx.right / refW)) * baseW;
+  const margins = p.marginsPx ?? { top: 0, bottom: 0, left: 0, right: 0 };
+  const mTop = Math.min(0.5, Math.max(0, (margins.top || 0) / refH)) * baseH;
+  const mBottom = Math.min(0.5, Math.max(0, (margins.bottom || 0) / refH)) * baseH;
+  const mLeft = Math.min(0.5, Math.max(0, (margins.left || 0) / refW)) * baseW;
+  const mRight = Math.min(0.5, Math.max(0, (margins.right || 0) / refW)) * baseW;
 
   const strokeW = Math.max(0.8, Math.max(vbW, vbH) * 0.006);
   const guideW = Math.max(0.7, Math.max(vbW, vbH) * 0.005);
