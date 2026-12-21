@@ -91,7 +91,7 @@ export const AUTOMATION_POLICY =
   '(without asking) when the user named a model, the plan is a video, or any step asks for several candidates. ' +
   'It asks and blocks when a kind was never confirmed in this session, or (not in Auto) when the plan\'s cost is unknown or above $' +
   LOW_COST_USD.toFixed(2) + '. In Auto a confirmed kind is never asked again for its cost: the plan card shows the price and the user approves the spending there. ' +
-  'The draft choice of a video (Borrador / Alta calidad / the user\'s words) is separate: in Auto there is no settings card: confirm_settings returns at once with the session\'s last choice (Borrador by default) and the user changes it on the plan card; Guided asks on every request.';
+  'The draft choice of a video (Draft / High quality / the user\'s words) is separate: in Auto there is no settings card: confirm_settings returns at once with the session\'s last choice (Draft by default) and the user changes it on the plan card; Guided asks on every request.';
 
 /**
  * The gate before a plan is normalized: a kind that was never confirmed still blocks, as before.
@@ -116,7 +116,8 @@ export const OP_LINES = AGENT_OP_IDS.map(id => {
   const op = OPS[id];
   const fields = op.fields.map(f => f.options ? `${f.key}: ${f.options.map(o => o.value).join('|')}` : f.key).join(', ');
   const execution = op.engine === 'local' ? 'local execution; no provider' : 'provider generation; plan cost/approval applies';
-  return `  ${id} {${fields}} (${op.input} → ${op.output}; ${execution}; engine ${op.engine}) — ${op.description}`;
+  const desc = op.agentNote ? `${op.description} ${op.agentNote}` : op.description;
+  return `  ${id} {${fields}} (${op.input} → ${op.output}; ${execution}; engine ${op.engine}) — ${desc}`;
 }).join('\n');
 
 export const OP_RESOLUTION = 'For edit/animate ops, model accepts an explicit compatible reference or family just as image/video steps do. Keep a model named or selected by the user by passing it explicitly; do not replace it with a workflow recommendation. Omitting model does not mean the composer model: execution uses the node choice, explicit op model, compatible source-generation model, then the configured/default operation model. The app validates compatibility and resolves family variants; an incompatible concrete model can be rejected. Image ops preserve source aspect using match-input or the nearest supported ratio; resolution uses the operation model defaults, not guaranteed source resolution. Global style applies to image/video steps, not op; use the operation note/instruction for an additional requested style. Future sources can leave model/format/cost provisional until they exist; the app revalidates before dispatch. Present the plan for approval; do not describe provisional choices as final.';

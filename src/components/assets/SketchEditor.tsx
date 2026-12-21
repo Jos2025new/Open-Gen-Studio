@@ -200,9 +200,9 @@ export function SketchEditor() {
       if (target.nodeId) {
         const asset = await canvasToAsset(sessionId, out, 'sketch');
         setSketch(sessionId, target.nodeId, asset.id);
-        toast('Boceto aplicado · Restablecer imagen recupera el original', 'success');
+        toast('Sketch applied · Reset image restores the original', 'success');
       } else {
-        const blob = await new Promise<Blob>((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('Error al exportar'))), 'image/png'));
+        const blob = await new Promise<Blob>((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('Export failed'))), 'image/png'));
         const saved = await saveAssetEdit(target.assetId, blob, choice, { width: out.width, height: out.height });
         if (!saved) {
           saveMenu.close();
@@ -239,21 +239,21 @@ export function SketchEditor() {
   const setBrush = (patch: Partial<typeof brush>) => setUi((u) => ({ brush: { ...u.brush, ...patch } }));
 
   return (
-    <div className="sketch" role="dialog" aria-label="Editor de imagen">
+    <div className="sketch" role="dialog" aria-label="Image editor">
       <div className="sketch-bar">
-        <div className="segmented" aria-label="Modo">
-          <button type="button" className={mode === 'paint' ? 'is-active' : ''} aria-pressed={mode === 'paint'} onClick={() => setMode('paint')} data-tip="Pintar sobre la imagen">
-            Pintar
+        <div className="segmented" aria-label="Mode">
+          <button type="button" className={mode === 'paint' ? 'is-active' : ''} aria-pressed={mode === 'paint'} onClick={() => setMode('paint')} data-tip="Paint over the image">
+            Paint
           </button>
-          <button type="button" className={mode === 'mask' ? 'is-active' : ''} aria-pressed={mode === 'mask'} onClick={() => setMode('mask')} data-tip="Marcar un área para cambiar o quitar">
-            Máscara
+          <button type="button" className={mode === 'mask' ? 'is-active' : ''} aria-pressed={mode === 'mask'} onClick={() => setMode('mask')} data-tip="Mark an area to change or remove">
+            Mask
           </button>
         </div>
         <div className="segmented">
-          <button type="button" aria-label="Pincel" className={!erase ? 'is-active' : ''} aria-pressed={!erase} onClick={() => setErase(false)} data-tip="Pincel">
+          <button type="button" aria-label="Brush" className={!erase ? 'is-active' : ''} aria-pressed={!erase} onClick={() => setErase(false)} data-tip="Brush">
             <Brush size={15} />
           </button>
-          <button type="button" aria-label="Borrador" className={erase ? 'is-active' : ''} aria-pressed={erase} onClick={() => setErase(true)} data-tip="Borrador (solo tus trazos)">
+          <button type="button" aria-label="Eraser" className={erase ? 'is-active' : ''} aria-pressed={erase} onClick={() => setErase(true)} data-tip="Eraser (your strokes only)">
             <Eraser size={15} />
           </button>
         </div>
@@ -262,39 +262,39 @@ export function SketchEditor() {
             {SWATCHES.map((c) => (
               <button key={c} type="button" className={`sketch-swatch ${brush.color === c && !erase ? 'is-active' : ''}`} style={{ background: c }} aria-label={`Color ${c}`} onClick={() => (setBrush({ color: c }), setErase(false))} />
             ))}
-            <label className="sketch-swatch sketch-custom" data-tip="Color personalizado">
-              <InlineColor label="Color personalizado" value={brush.color} onChange={(color) => (setBrush({ color }), setErase(false))} />
+            <label className="sketch-swatch sketch-custom" data-tip="Custom color">
+              <InlineColor label="Custom color" value={brush.color} onChange={(color) => (setBrush({ color }), setErase(false))} />
             </label>
           </div>
         ) : null}
-        <label className="sketch-size" data-tip="Tamaño del pincel">
+        <label className="sketch-size" data-tip="Brush size">
           <span className="sketch-dot" style={{ width: Math.min(22, Math.max(4, brush.size / 2)), height: Math.min(22, Math.max(4, brush.size / 2)) }} />
-          <Range min={2} max={120} value={brush.size} onChange={(e) => setBrush({ size: Number(e.target.value) })} aria-label="Tamaño del pincel" />
+          <Range min={2} max={120} value={brush.size} onChange={(e) => setBrush({ size: Number(e.target.value) })} aria-label="Brush size" />
         </label>
-        <IconButton icon={Undo2} label="Deshacer (Ctrl+Z)" size="sm" disabled={!strokes.length} onClick={undo} />
-        <IconButton icon={Redo2} label="Rehacer (Ctrl+Shift+Z)" size="sm" disabled={!redo.length} onClick={redoOne} />
+        <IconButton icon={Undo2} label="Undo (Ctrl+Z)" size="sm" disabled={!strokes.length} onClick={undo} />
+        <IconButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" size="sm" disabled={!redo.length} onClick={redoOne} />
         <span className="spacer" />
         {mode === 'mask' ? (
           <>
-            <input className="sketch-change" placeholder="Describe el cambio (vacío = quitar objeto)" value={change} onChange={(e) => setChange(e.target.value)} aria-label="Cambio para el área marcada" />
+            <input className="sketch-change" placeholder="Describe the change (empty = remove object)" value={change} onChange={(e) => setChange(e.target.value)} aria-label="Change for masked area" />
             <Button
               ref={apply.ref}
               size="sm"
               variant="primary"
               icon={WandSparkles}
               disabled={!dirty || saving || !maskModel}
-              data-tip={maskModel ? undefined : 'Ningún modelo conectado admite máscaras (fal.ai o Atlas GPT Image)'}
+              data-tip={maskModel ? undefined : 'No connected model supports masks (fal.ai or Atlas GPT Image)'}
               onClick={() => void quoteMask()}
             >
-              {change.trim() ? 'Editar región' : 'Quitar objeto'}
+              {change.trim() ? 'Edit region' : 'Remove object'}
             </Button>
-            <Popover open={apply.open} anchor={apply.ref} onClose={apply.close} width={300} label="Aplicar máscara">
+            <Popover open={apply.open} anchor={apply.ref} onClose={apply.close} width={300} label="Apply mask">
               {quote ? (
                 <SpendConfirm
-                  title={change.trim() ? 'Editar el área pintada' : 'Quitar el objeto pintado'}
-                  lines={[quote.modelName, change.trim() || 'Rellenar con el fondo alrededor']}
+                  title={change.trim() ? 'Edit painted area' : 'Remove painted object'}
+                  lines={[quote.modelName, change.trim() || 'Fill with surrounding background']}
                   estimate={quote.estimate}
-                  confirmLabel={change.trim() ? 'Editar región' : 'Quitar objeto'}
+                  confirmLabel={change.trim() ? 'Edit region' : 'Remove object'}
                   sessionId={opSessionId(target.assetId)}
                   resolveSessionId={() => opSessionId(target.assetId, true)}
                   onConfirm={(pass) => (apply.close(), runMask(pass))}
@@ -305,32 +305,32 @@ export function SketchEditor() {
           </>
         ) : target.nodeId ? (
           <Button size="sm" variant="primary" disabled={!dirty || saving} onClick={() => void save('copy')}>
-            {saving ? 'Guardando…' : 'Guardar'}
+            {saving ? 'Saving…' : 'Save'}
           </Button>
         ) : (
           <>
             <Button ref={saveMenu.ref} size="sm" variant="primary" disabled={!dirty || saving} onClick={saveMenu.toggle}>
-              {saving ? 'Guardando…' : 'Guardar'}
+              {saving ? 'Saving…' : 'Save'}
             </Button>
-            <Popover open={saveMenu.open} anchor={saveMenu.ref} onClose={saveMenu.close} width="content" label="Guardar imagen">
+            <Popover open={saveMenu.open} anchor={saveMenu.ref} onClose={saveMenu.close} width="content" label="Save image">
               <div className="menu">
-                <MenuItem active label="Guardar" detail="Se guarda en el historial de versiones" disabled={saving} onClick={() => void save('original')} />
-                <MenuItem label="Guardar como copia" detail="El original no cambia" disabled={saving} onClick={() => void save('copy')} />
+                <MenuItem active label="Save" detail="Saved to version history" disabled={saving} onClick={() => void save('original')} />
+                <MenuItem label="Save as copy" detail="Original stays unchanged" disabled={saving} onClick={() => void save('copy')} />
               </div>
             </Popover>
           </>
         )}
-        <IconButton ref={confirm.ref} icon={X} label="Cerrar" size="sm" onClick={() => (dirty ? confirm.toggle() : close())} />
-        <Popover open={confirm.open} anchor={confirm.ref} onClose={confirm.close} width={280} label="Descartar cambios">
+        <IconButton ref={confirm.ref} icon={X} label="Close" size="sm" onClick={() => (dirty ? confirm.toggle() : close())} />
+        <Popover open={confirm.open} anchor={confirm.ref} onClose={confirm.close} width={280} label="Discard changes">
           <div className="confirm">
-            <p className="spend-title">¿Descartar cambios?</p>
-            <p className="pop-sub">Tus cambios no se guardarán</p>
+            <p className="spend-title">Discard changes?</p>
+            <p className="pop-sub">Your changes will not be saved</p>
             <div className="spend-actions">
               <Button variant="ghost" onClick={confirm.close}>
-                Seguir editando
+                Keep editing
               </Button>
               <Button variant="danger" onClick={() => (confirm.close(), close())}>
-                Descartar
+                Discard
               </Button>
             </div>
           </div>

@@ -293,7 +293,7 @@ export function GenerationCard({ generationId, compact = false, initialOutputInd
         {/* Stop while it runs; Delete once it is over. Both stand apart, at the far end. */}
         {busy && g.remoteJob ? (
           // Submitted: the provider keeps going and charges it, so stopping only stops following it here.
-          <IconButton ref={stopFollowing.ref} icon={CircleStop} label="Dejar de seguir" size="sm" tone="danger" active={stopFollowing.open} className="gen-delete" onClick={stopFollowing.toggle} />
+          <IconButton ref={stopFollowing.ref} icon={CircleStop} label="Stop following" size="sm" tone="danger" active={stopFollowing.open} className="gen-delete" onClick={stopFollowing.toggle} />
         ) : busy ? (
           <IconButton icon={CircleStop} label="Stop" size="sm" tone="danger" className="gen-delete" onClick={() => cancelGeneration(g.id)} />
         ) : (

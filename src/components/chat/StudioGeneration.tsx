@@ -97,7 +97,7 @@ export function StudioGeneration({ generationId, fallback, grouped }: { generati
       {!busy ? <ImproveShotButton g={g} /> : null}
       <IconButton ref={info.ref} icon={Info} label="Details" size="sm" active={info.open || pick === 'info'} onClick={multi ? () => startPick('info') : info.toggle} />{multi ? pickBtn('info', 'Details') : null}
       {g.status === 'running' && g.remoteJob ? <IconButton icon={RefreshCw} label="Check status" size="sm" data-tip={`Ask ${g.remoteJob.provider} about this job now`} onClick={() => checkStatusNow(g.id)} /> : null}
-      {busy && g.remoteJob ? <IconButton ref={stopFollowing.ref} icon={CircleStop} label="Dejar de seguir" size="sm" tone="danger" active={stopFollowing.open} onClick={stopFollowing.toggle} /> : busy ? <IconButton icon={CircleStop} label="Stop" size="sm" tone="danger" onClick={() => cancelGeneration(g.id)} /> : null}
+      {busy && g.remoteJob ? <IconButton ref={stopFollowing.ref} icon={CircleStop} label="Stop following" size="sm" tone="danger" active={stopFollowing.open} onClick={stopFollowing.toggle} /> : busy ? <IconButton icon={CircleStop} label="Stop" size="sm" tone="danger" onClick={() => cancelGeneration(g.id)} /> : null}
     </div>
     <Popover open={regen.open} anchor={regen.ref} onClose={regen.close} width={300} label="Regenerate">
       <SpendConfirm title={g.op ? `Run ${OPS[g.op.id].label} again` : 'Regenerate with a new seed'} estimate={regen.open ? regenerateEstimate(g.id) ?? g.estimate : g.estimate} confirmLabel="Regenerate" onConfirm={(pass) => { regen.close(); return pass ? regenerate(g.id, pass) : regenerate(g.id); }} onCancel={regen.close} sessionId={g.sessionId} />

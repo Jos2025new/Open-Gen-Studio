@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, MessageSquare, PenTool, Workflow, type LucideIcon } from '../ui/icons';
-import { renameSession, setUi, useStore } from '../../store/store';
+import { renameSession, setUi, useStore, type UiState } from '../../store/store';
 import { usePopover } from '../ui/Popover';
 import { SessionSwitcher } from './SessionSwitcher';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
@@ -48,17 +48,26 @@ export function TopbarActions({ children, side = 'right' }: { children: ReactNod
   return target ? createPortal(children, target) : null;
 }
 
-/** On Home: the place the user came from (Home is an overlay, so the workspace and session are still there). */
-function BackToWorkspace({ workspace, title }: { workspace: string; title: string }) {
-  const wsLabel = WORKSPACES.find((w) => w.id === workspace)?.label ?? '';
+function leaveHome(): void {
+  setUi((u) => ({
+    home: false,
+    ...(u.homeReturn?.space ? { space: u.homeReturn.space } : {}),
+    ...(u.homeReturn?.omni ? { omni: true } : {}),
+  }));
+}
+
+/** On Home: the place the user came from (Home is an overlay, so the workspace, Space and session are still there). */
+function BackToWorkspace({ workspace, homeReturn, title }: { workspace: string; homeReturn?: UiState['homeReturn']; title: string }) {
+  const spaceLabel = homeReturn?.space === 'tools' ? 'Create · Tools' : homeReturn?.space === 'create' ? 'Create' : '';
+  const wsLabel = spaceLabel || (homeReturn?.omni ? 'Omnicanvas' : WORKSPACES.find((w) => w.id === workspace)?.label ?? '');
   const sessionTitle = title || 'Untitled';
-  const label = `${wsLabel} · ${sessionTitle}`;
+  const label = spaceLabel ? wsLabel : `${wsLabel} · ${sessionTitle}`;
   const maxTitle = Math.max(8, 28 - wsLabel.length - 3);
   const shortTitle = sessionTitle.length > maxTitle ? `${sessionTitle.slice(0, maxTitle - 1)}…` : sessionTitle;
   return (
-    <button type="button" className="topbar-back" aria-label={`Back to ${label}`} title={`Back to ${label}`} onClick={() => setUi({ home: false })}>
+    <button type="button" className="topbar-back" aria-label={`Back to ${label}`} title={`Back to ${label}`} onClick={leaveHome}>
       <ArrowLeft size={14} />
-      <span>{wsLabel}<span className="topbar-back-title"> · {shortTitle}</span></span>
+      <span>{wsLabel}{spaceLabel ? null : <span className="topbar-back-title"> · {shortTitle}</span>}</span>
     </button>
   );
 }
@@ -77,6 +86,7 @@ export function TopBar({
   const hasSession = useStore((s) => Boolean(s.sessions[s.activeSessionId]));
   const workspace = useStore((s) => s.ui.workspace);
   const home = useStore((s) => s.ui.home);
+  const homeReturn = useStore((s) => s.ui.homeReturn);
   const homeTab = useStore((s) => s.ui.homeTab);
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
@@ -128,7 +138,7 @@ export function TopBar({
       if (el && (el.matches('input, textarea, select') || el.isContentEditable)) return;
       const ui = useStore.getState().ui;
       if (document.querySelector('.popover') || ui.panel || ui.lightbox || ui.sketch || ui.settingsOpen) return;
-      setUi({ home: false });
+      leaveHome();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -163,7 +173,7 @@ export function TopBar({
             <ArrowLeft size={16} />
           </button>
         )}
-        {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} title={title} />}
+        {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} homeReturn={homeReturn} title={title} />}
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
         {!home && !studioHubOpen && !hideSessionChrome && !(narrow && workspace === 'designer' && !omni) && <>
           {editing ? (

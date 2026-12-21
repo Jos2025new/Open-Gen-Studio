@@ -386,7 +386,7 @@ describe('compact generation in Studio chat', () => {
     act(() => btn('Check status')!.click());
     expect(checkStatusNow).toHaveBeenCalledWith('g1');
     expect(btn('Stop')).toBeNull();
-    act(() => btn('Dejar de seguir')!.click());
+    act(() => btn('Stop following')!.click());
     expect(document.body.textContent).toContain('Keep following');
     render(createElement(StudioGeneration, { generationId: 'g2', fallback }));
     expect(btn('Stop')).not.toBeNull();

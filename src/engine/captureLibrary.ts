@@ -24,12 +24,12 @@ export function saveCaptureStyle(assetId: string, name: string, withImage: boole
   if (!clean || !capture) return null;
   const existing = libraryItem(clean);
   if (existing && (existing.kind !== 'style' || !replace)) {
-    toast(existing.kind !== 'style' ? `@${clean} ya existe como otro elemento de la biblioteca.` : `El estilo ${clean} ya existe.`, 'error');
+    toast(existing.kind !== 'style' ? `@${clean} already exists as another library item.` : `Style "${clean}" already exists.`, 'error');
     return null;
   }
   const image = withImage && useStore.getState().assets[assetId]?.kind === 'image' ? assetId : undefined;
   const subject: Subject = { ...existing, id: existing?.id ?? uid('sub'), name: existing?.name ?? clean, kind: 'style', refAssetIds: [], frontalAssetId: image, videoAssetId: undefined, capture };
   saveSubject(subject);
-  toast(`Estilo «${clean}» guardado en Mis estilos`, 'success');
+  toast(`Style "${clean}" saved to My styles`, 'success');
   return subject;
 }

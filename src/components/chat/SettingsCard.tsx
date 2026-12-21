@@ -85,7 +85,7 @@ export function DraftChoice({ draft: d, onSelect, compact }: { draft: DraftMode;
   // On the plan card: a small two-way switch in the chips row (the question and the free text belong to the settings card).
   if (compact) {
     return (
-      <span className="cc-seg" role="group" aria-label="Borrador o alta calidad">
+      <span className="cc-seg" role="group" aria-label="Draft or high quality">
         {(['draft', 'hq'] as const).map((k) => <button key={k} type="button" className={d.kind === k ? 'is-on' : ''} aria-pressed={d.kind === k} onClick={() => onSelect(k)}>{k === 'draft' ? DRAFT : HQ}</button>)}
       </span>
     );
@@ -98,13 +98,13 @@ export function DraftChoice({ draft: d, onSelect, compact }: { draft: DraftMode;
   );
   return (
     <div className="q-block">
-      <div className="q-question">Video: ¿borrador para elegir estilo y sensación, o alta calidad?</div>
+      <div className="q-question">Video: draft to explore style and feel, or high quality?</div>
       <div className="q-options">{opt('draft', DRAFT)}{opt('hq', HQ)}</div>
       <input
         className="q-custom"
         type="text"
-        placeholder="Otra cosa…"
-        aria-label="Otra cosa…"
+        placeholder="Something else…"
+        aria-label="Something else…"
         value={d.kind === 'other' ? d.text ?? '' : ''}
         onChange={(e) => onSelect('other', e.target.value)}
       />
@@ -194,8 +194,8 @@ export function SettingsSectionBlock({ section: item, index, itemId, sessionId, 
       {resShown ? (
         <ChipPop icon={<ResolutionIcon />} label={<>{resNow ?? 'Auto'}{lockable ? <span className="cc-lock">{locked ? <Lock size={11} aria-label="Locked by the draft" /> : <LockOpen size={11} aria-label="Unlocked" />}</span> : null}</>} tip="Resolution">
           <div className="q-question">Resolution
-            {locked ? <button type="button" className="set-lock" title="Bloqueada por el borrador: pulsa para cambiarla" aria-label="Desbloquear la resolución" onClick={() => (onUnlock ? onUnlock() : unlockDraft(sessionId, itemId))}><Lock size={12} /></button>
-              : lockable ? <span className="set-lock faint"><LockOpen size={12} aria-label="Resolución desbloqueada" /></span> : null}
+            {locked ? <button type="button" className="set-lock" title="Locked by draft: click to change" aria-label="Unlock resolution" onClick={() => (onUnlock ? onUnlock() : unlockDraft(sessionId, itemId))}><Lock size={12} /></button>
+              : lockable ? <span className="set-lock faint"><LockOpen size={12} aria-label="Resolution unlocked" /></span> : null}
           </div>
           <div className="q-options">
             {opts.resolutions.length

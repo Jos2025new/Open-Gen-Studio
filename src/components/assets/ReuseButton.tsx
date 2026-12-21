@@ -7,5 +7,5 @@ import { Button } from '../ui/primitives';
 export function ReuseButton({ g }: { g?: Generation }) {
   useStore((s) => s.assets);
   useStore((s) => s.catalog.models);
-  return g && canReuse(g) ? <Button className="reuse-button" size="sm" variant="ghost" onClick={() => void reuseGeneration(g)}>Reusar</Button> : null;
+  return g && canReuse(g) ? <Button className="reuse-button" size="sm" variant="ghost" onClick={() => void reuseGeneration(g)}>Reuse</Button> : null;
 }

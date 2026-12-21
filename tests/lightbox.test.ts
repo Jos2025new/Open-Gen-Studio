@@ -203,19 +203,19 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     const groupBtn = (label: string) => [...dock().querySelectorAll<HTMLButtonElement>(':scope > button')].find((b) => b.textContent === label)!;
     const dockButtons = [...dock().querySelectorAll<HTMLButtonElement>(':scope > button')];
     expect(dockButtons.map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual([
-      'Pintar',
-      'Editar',
-      'Variaciones',
-      'Convertir',
-      'Mejorar',
+      'Paint',
+      'Edit',
+      'Variations',
+      'Convert',
+      'Enhance',
       'More',
     ]);
     expect(dockButtons.slice(0, 5).every((b) => b.classList.contains('lb-tab'))).toBe(true);
     expect(host.querySelector('.lb-dock-back')).toBeNull();
     expect(host.querySelector('.lb-dock-sub')).toBeNull();
 
-    // Tap Editar -> the same row becomes a back arrow plus Editar ops (no second row, no More)
-    act(() => groupBtn('Editar').click());
+    // Tap Edit -> the same row becomes a back arrow plus Edit ops (no second row, no More)
+    act(() => groupBtn('Edit').click());
     expect(host.querySelectorAll('.lb-dock .asset-actions')).toHaveLength(1);
     expect(host.querySelector('.lb-dock-back')).toBeTruthy();
     expect(dock().querySelector('[aria-label="More"]')).toBeNull();
@@ -235,22 +235,22 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     // Back arrow -> the groups come back in the same row
     act(() => host.querySelector<HTMLButtonElement>('.lb-dock-back')!.click());
     expect(host.querySelector('.lb-dock-back')).toBeNull();
-    expect(groupBtn('Editar')).toBeTruthy();
+    expect(groupBtn('Edit')).toBeTruthy();
 
     const moreBtn = dock().querySelector<HTMLButtonElement>('[aria-label="More"]')!;
-    // Open More -> Pintar is NOT hidden in More, while Edit region / Remove object stays
+    // Open More -> Paint is NOT hidden in More, while Edit region / Remove object stays
     moreBtn.getBoundingClientRect = () => ({ left: 100, top: 100, right: 130, bottom: 130, width: 30, height: 30, x: 100, y: 100, toJSON() {} });
     act(() => moreBtn.click());
 
     const menuItems = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Operations"] button')];
-    expect(menuItems.some((b) => b.textContent === 'Pintar' || /Paint \/ Edit image/i.test(b.textContent ?? ''))).toBe(false);
+    expect(menuItems.some((b) => b.textContent === 'Paint' || /Paint \/ Edit image/i.test(b.textContent ?? ''))).toBe(false);
     expect(menuItems.some((b) => b.textContent?.includes('Edit region / Remove object'))).toBe(true);
 
-    // Clicking Pintar directly opens SketchEditor in paint mode
-    act(() => groupBtn('Pintar').click());
+    // Clicking Paint directly opens SketchEditor in paint mode
+    act(() => groupBtn('Paint').click());
     expect(useStore.getState().ui.sketch).toEqual({ assetId: 'img1', mode: 'paint' });
 
-    // Audio asset shows only groups that have audio ops (Convertir)
+    // Audio asset shows only groups that have audio ops (Convert)
     const sessionId = useStore.getState().activeSessionId;
     blobs.set('aud1', new Blob(['aud'], { type: 'audio/mpeg' }));
     act(() => {
@@ -263,7 +263,7 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
       }));
     });
     const audioButtons = [...host.querySelectorAll<HTMLButtonElement>('.lb-dock .asset-actions > button')].map((b) => b.textContent || b.getAttribute('aria-label'));
-    expect(audioButtons).toEqual(['Convertir']);
+    expect(audioButtons).toEqual(['Convert']);
 
     cleanup();
   });
@@ -318,11 +318,11 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     });
 
     const topLabels = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-    expect(topLabels).toEqual(['Deshacer versión', 'Rehacer versión', 'Historial de versiones', 'Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
+    expect(topLabels).toEqual(['Undo version', 'Redo version', 'Version history', 'Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
 
-    const undoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Deshacer versión"]')!;
-    const redoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Rehacer versión"]')!;
-    const histBtn = host.querySelector<HTMLButtonElement>('[aria-label="Historial de versiones"]')!;
+    const undoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Undo version"]')!;
+    const redoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Redo version"]')!;
+    const histBtn = host.querySelector<HTMLButtonElement>('[aria-label="Version history"]')!;
     expect(undoBtn.disabled).toBe(false);
     expect(redoBtn.disabled).toBe(true);
 
@@ -354,7 +354,7 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     expect(items).toHaveLength(3);
     expect(items.map((el) => el.querySelector('.lb-history-label')?.textContent)).toEqual(['Pintura 2', 'Pintura', 'Original']);
     expect(items[0].getAttribute('aria-current')).toBe('true');
-    expect(items[0].textContent).toContain('Actual');
+    expect(items[0].textContent).toContain('Current');
     expect(items[0].querySelector('.lb-history-thumb img')).toBeTruthy();
     expect(items[0].querySelector('.lb-history-time')?.textContent).toBeTruthy();
 
@@ -367,8 +367,8 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     expect(await blobs.get('img1')?.text()).toBe('v1-paint');
     expect(items[1].getAttribute('aria-current')).toBe('true');
 
-    // Click «Volver al original» at bottom of list -> jumps to Original (0), redo still works
-    const origBtn = [...histPanel.querySelectorAll<HTMLButtonElement>('.lb-history-foot button')].find((b) => b.textContent?.includes('Volver al original'))!;
+    // Click «Revert to original» at bottom of list -> jumps to Original (0), redo still works
+    const origBtn = [...histPanel.querySelectorAll<HTMLButtonElement>('.lb-history-foot button')].find((b) => b.textContent?.includes('Revert to original'))!;
     expect(origBtn).toBeTruthy();
     await act(async () => {
       origBtn.click();

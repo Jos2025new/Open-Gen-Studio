@@ -7,7 +7,7 @@ import { Button } from '../ui/primitives';
 /** "Dejar de seguir" for a submitted job: the provider keeps going and charges it, so this only stops following it here. Shared by the full card and Studio's compact row. */
 export function StopFollowingPopover({ g, pop }: { g: Generation; pop: ReturnType<typeof usePopover> }) {
   return (
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={300} label="Dejar de seguir">
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={300} label="Stop following">
       <div className="confirm">
         <p>
           {`${g.remoteJob?.provider ?? 'The provider'} keeps generating this and will charge the estimate (${formatUsd(g.estimate.usd)}). Stopping only stops following it here; Check status can pick it up again.`}
@@ -23,7 +23,7 @@ export function StopFollowingPopover({ g, pop }: { g: Generation; pop: ReturnTyp
               cancelGeneration(g.id);
             }}
           >
-            Dejar de seguir
+            Stop following
           </Button>
         </div>
       </div>

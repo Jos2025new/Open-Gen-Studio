@@ -80,7 +80,7 @@ export function GalleryTile({ asset, selected, selecting, view, onOpen, onToggle
   // The paperclip already adds the asset to the composer's references, so the main action is the other thing one does
   // with a result: run its generation again with the same settings.
   const reusable = useStore((s) => { void s.assets; void s.catalog.models; return Boolean(g && canReuse(g)); });
-  const use = (className?: string) => reusable && g ? <Button size="sm" variant="secondary" icon={RotateCcw} className={className} aria-label="Reusar" data-tip="Run again with the same settings" onClick={stop(() => void reuseGeneration(g))}><span className="btn-label">Reusar</span></Button> : null;
+  const use = (className?: string) => reusable && g ? <Button size="sm" variant="secondary" icon={RotateCcw} className={className} aria-label="Reuse" data-tip="Run again with the same settings" onClick={stop(() => void reuseGeneration(g))}><span className="btn-label">Reuse</span></Button> : null;
   const fav = <IconButton icon={Star} label={asset.favorite ? 'Remove from favorites' : 'Add to favorites'} size="sm" aria-pressed={Boolean(asset.favorite)} className={`pc-fav pc-hover${asset.favorite ? ' is-on' : ''}`} onClick={stop(() => toggleFavorite(asset.id))} />;
   const menu = <CardMenu label="More actions" className="pc-hover">{(close) => <AssetMenuItems asset={asset} close={close} inRow={view === 'list'} />}</CardMenu>;
   const hiddenMark = asset.userHidden ? <span className="pc-hidden-badge" title="Hidden"><EyeOff size={12} /></span> : null;
@@ -134,7 +134,7 @@ export function LibraryTextTile({ g, view }: { g: Generation; view: ItemView }) 
   const menu = <CardMenu label="More actions" className="pc-hover">{(close) => <>
     <MenuItem icon={Copy} disabled={!g.text} onClick={() => { void copyText(g.text ?? ''); close(); }}>Copy</MenuItem>
     <MenuItem icon={MessageSquare} disabled={!g.text} onClick={() => { setComposer({ text: g.text ?? '' }); setUi((u) => ({ focusComposer: u.focusComposer + 1, textView: null })); toast('Text placed in the composer.', 'info'); close(); }}>Use as prompt</MenuItem>
-    {reusable ? <MenuItem icon={RotateCcw} onClick={() => { void reuseGeneration(g); close(); }}>Reusar</MenuItem> : null}
+    {reusable ? <MenuItem icon={RotateCcw} onClick={() => { void reuseGeneration(g); close(); }}>Reuse</MenuItem> : null}
   </>}</CardMenu>;
   const openButton = (className?: string) => <Button size="sm" variant="secondary" className={className} onClick={stop(open)}>Open text</Button>;
   const when = <time className="pc-when" dateTime={new Date(g.createdAt).toISOString()}>{formatRelative(g.createdAt)}</time>;

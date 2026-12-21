@@ -68,8 +68,8 @@ describe('borrador primero (todo video), en la tarjeta de ajustes', () => {
     expect(modeResolution(draftMode('hq'), ['480p', '720p', '1080p'], '720p')).toBe('720p');
     expect(modeResolution(draftMode('hq'), ['480p', '720p'], '480p')).toBe('720p');
     expect(modeResolution(draftMode('other', 'x'), ['480p', '720p'])).toBeUndefined();
-    expect(DRAFT).toBe('Borrador');
-    expect(HQ).toBe('Alta calidad');
+    expect(DRAFT).toBe('Draft');
+    expect(HQ).toBe('High quality');
   });
   it('la nota de desbloqueo es un hecho con la resolución elegida', () => {
     expect(unlockNote('720p')).toMatch(/desbloqueó la resolución de borrador y eligió 720p/);

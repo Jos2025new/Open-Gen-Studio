@@ -142,7 +142,7 @@ export function AssetActions({ assetId, parentId, compact = false, menuOnly = fa
       <div className="asset-actions">
         {!menuOnly && activeGroup ? (
           <>
-            <IconButton icon={ArrowLeft} label="Volver a los grupos" size="sm" className="lb-dock-back" onClick={() => setActiveGroup(null)} />
+            <IconButton icon={ArrowLeft} label="Back to groups" size="sm" className="lb-dock-back" onClick={() => setActiveGroup(null)} />
             {activeOps.map((o) => (
               <OpChip key={o.id} assetId={assetId} op={o.id} parentId={parentId} compact={compact} fullLabel />
             ))}
@@ -151,10 +151,10 @@ export function AssetActions({ assetId, parentId, compact = false, menuOnly = fa
           <>
             {!menuOnly && asset.kind === 'image' ? (
               compact ? (
-                <IconButton icon={Brush} label="Pintar" size="sm" onClick={() => beginAssetEdit(assetId)} />
+                <IconButton icon={Brush} label="Paint" size="sm" onClick={() => beginAssetEdit(assetId)} />
               ) : (
-                <Chip icon={Brush} className="lb-tab" onClick={() => beginAssetEdit(assetId)} data-tip="Pintar sobre la imagen">
-                  Pintar
+                <Chip icon={Brush} className="lb-tab" onClick={() => beginAssetEdit(assetId)} data-tip="Paint over the image">
+                  Paint
                 </Chip>
               )
             ) : null}
@@ -355,7 +355,7 @@ export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: '
                 <MenuItem icon={Images} label="Add to moodboard or kit" onClick={() => setMood(true)} />
               </>
             ) : null}
-            {asset.kind !== 'audio' && asset.kind !== 'model3d' && captureOfAsset(assetId) ? <MenuItem icon={Camera} label="Guardar como estilo" tip="Guarda la cámara, el tono, la luz y la textura de este resultado" onClick={() => setStyleForm(true)} /> : null}
+            {asset.kind !== 'audio' && asset.kind !== 'model3d' && captureOfAsset(assetId) ? <MenuItem icon={Camera} label="Save as style" tip="Save the camera, tone, light and texture of this result" onClick={() => setStyleForm(true)} /> : null}
             <MenuItem
               icon={Workflow}
               label="Add to Node canvas"

@@ -119,16 +119,16 @@ describe('AssetActions and SketchEditor library editing flow', () => {
   };
 
   const openPaintFromDock = () => {
-    const paintBtn = [...host.querySelectorAll<HTMLButtonElement>('.asset-actions > button')].find((b) => b.textContent?.includes('Pintar'));
+    const paintBtn = [...host.querySelectorAll<HTMLButtonElement>('.asset-actions > button')].find((b) => b.textContent?.includes('Paint'));
     expect(paintBtn).toBeTruthy();
     act(() => paintBtn!.click());
   };
 
   const getSaveBtn = () =>
-    [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Editor de imagen"] .sketch-bar > button')]
-      .find((b) => b.textContent?.trim() === 'Guardar')!;
+    [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Image editor"] .sketch-bar > button')]
+      .find((b) => b.textContent?.trim() === 'Save')!;
 
-  it('opens Sketch in paint mode from Pintar, offers Guardar (default, versioned) and Guardar como copia, and offers Deshacer toast', async () => {
+  it('opens Sketch in paint mode from Paint, offers Save (default, versioned) and Save as copy, and offers Undo toast', async () => {
     act(() => {
       root.render(createElement('div', null, createElement(AssetActions, { assetId: 'hero' }), createElement(SketchEditor), createElement(Toasts)));
     });
@@ -138,21 +138,21 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     act(() => moreBtn.click());
 
     const menuButtons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Operations"] button')];
-    expect(menuButtons.some((b) => b.textContent?.includes('Revertir'))).toBe(false);
+    expect(menuButtons.some((b) => b.textContent?.includes('Revert'))).toBe(false);
     expect(menuButtons.some((b) => /paint/i.test(b.textContent ?? '') && !/region/i.test(b.textContent ?? ''))).toBe(false);
     act(() => moreBtn.click());
     openPaintFromDock();
 
     // beginAssetEdit sets ui.sketch to paint mode without mutating the original asset
     expect(useStore.getState().ui.sketch).toEqual({ assetId: 'hero', mode: 'paint' });
-    const sketchDialog = host.querySelector<HTMLElement>('[role="dialog"][aria-label="Editor de imagen"]')!;
+    const sketchDialog = host.querySelector<HTMLElement>('[role="dialog"][aria-label="Image editor"]')!;
     expect(sketchDialog).toBeTruthy();
-    const paintTab = [...sketchDialog.querySelectorAll('button')].find((b) => b.textContent === 'Pintar')!;
+    const paintTab = [...sketchDialog.querySelectorAll('button')].find((b) => b.textContent === 'Paint')!;
     expect(paintTab.classList.contains('is-active')).toBe(true);
     expect(paintTab.getAttribute('aria-pressed')).toBe('true');
-    const maskTab = [...sketchDialog.querySelectorAll('button')].find((b) => b.textContent === 'Máscara')!;
+    const maskTab = [...sketchDialog.querySelectorAll('button')].find((b) => b.textContent === 'Mask')!;
     expect(maskTab.getAttribute('aria-pressed')).toBe('false');
-    expect([...sketchDialog.querySelectorAll('button')].some((b) => b.textContent?.includes('Revertir'))).toBe(false);
+    expect([...sketchDialog.querySelectorAll('button')].some((b) => b.textContent?.includes('Revert'))).toBe(false);
 
     // Save disabled until there are changes and uses muted disabled primary styling
     const saveBtn0 = getSaveBtn();
@@ -166,24 +166,24 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     expect(await blobs.get('hero')?.text()).toBe('original-bytes');
     expect(useStore.getState().assets.hero.revisions).toBeUndefined();
 
-    // Save opens Google Photos style sheet with Guardar (first & default) and Guardar como copia
+    // Save opens Google Photos style sheet with Save (first & default) and Save as copy
     const saveBtn = getSaveBtn();
     expect(saveBtn.disabled).toBe(false);
     saveBtn.getBoundingClientRect = () => ({ left: 200, top: 20, right: 260, bottom: 50, width: 60, height: 30, x: 200, y: 20, toJSON() {} });
     act(() => saveBtn.click());
 
-    const savePop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Guardar imagen"]')!;
+    const savePop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Save image"]')!;
     expect(savePop).toBeTruthy();
     expect(savePop.style.width).toBe('');
     const sheetBtns = [...savePop.querySelectorAll('button')];
     expect(sheetBtns).toHaveLength(2);
-    expect(sheetBtns[0].textContent).toContain('Guardar');
-    expect(sheetBtns[0].textContent).toContain('Se guarda en el historial de versiones');
+    expect(sheetBtns[0].textContent).toContain('Save');
+    expect(sheetBtns[0].textContent).toContain('Saved to version history');
     expect(sheetBtns[0].classList.contains('is-active')).toBe(true);
-    expect(sheetBtns[1].textContent).toContain('Guardar como copia');
-    expect(sheetBtns[1].textContent).toContain('El original no cambia');
+    expect(sheetBtns[1].textContent).toContain('Save as copy');
+    expect(sheetBtns[1].textContent).toContain('Original stays unchanged');
 
-    // 1) Guardar como copia creates a new asset and leaves hero untouched
+    // 1) Save as copy creates a new asset and leaves hero untouched
     await act(async () => {
       sheetBtns[1].click();
       await flush();
@@ -194,13 +194,13 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     expect(copyAsset).toBeTruthy();
     expect(await blobs.get(copyAsset!.id)?.text()).toBe('painted-png-bytes');
 
-    // 2) Guardar appends a new version and keeps verifiable original backup
+    // 2) Save appends a new version and keeps verifiable original backup
     openPaintFromDock();
     await paintStroke();
     const saveBtn2 = getSaveBtn();
     saveBtn2.getBoundingClientRect = () => ({ left: 200, top: 20, right: 260, bottom: 50, width: 60, height: 30, x: 200, y: 20, toJSON() {} });
     act(() => saveBtn2.click());
-    const origBtn2 = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Guardar imagen"] button')][0];
+    const origBtn2 = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Save image"] button')][0];
     await act(async () => {
       origBtn2.click();
       await flush();
@@ -212,55 +212,55 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     expect(heroAfter.revisions).toHaveLength(2);
     expect(await blobs.get(heroAfter.revisions![0].assetId)?.text()).toBe('original-bytes');
 
-    // Toast includes Deshacer action button (and no standalone Revertir button exists in SketchEditor)
+    // Toast includes Undo action button (and no standalone Revert button exists in SketchEditor)
     const toastUndoBtn = host.querySelector<HTMLButtonElement>('.toast-action');
-    expect(toastUndoBtn?.textContent).toBe('Deshacer');
+    expect(toastUndoBtn?.textContent).toBe('Undo');
     openPaintFromDock();
     await act(async () => {
       await flush();
     });
     expect(
-      [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Editor de imagen"] .sketch-bar button')]
-        .some((b) => b.textContent?.includes('Revertir')),
+      [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Image editor"] .sketch-bar button')]
+        .some((b) => b.textContent?.includes('Revert')),
     ).toBe(false);
 
     // Close editor cleanly (no changes)
-    const closeBtn = host.querySelector<HTMLButtonElement>('[role="dialog"][aria-label="Editor de imagen"] [aria-label="Cerrar"]')!;
+    const closeBtn = host.querySelector<HTMLButtonElement>('[role="dialog"][aria-label="Image editor"] [aria-label="Close"]')!;
     act(() => closeBtn.click());
     expect(useStore.getState().ui.sketch).toBeNull();
 
     cleanup();
   });
 
-  it('asks ¿Descartar cambios? when closing with unsaved strokes and never saves implicitly', async () => {
+  it('asks Discard changes? when closing with unsaved strokes and never saves implicitly', async () => {
     act(() => {
       root.render(createElement('div', null, createElement(AssetActions, { assetId: 'hero' }), createElement(SketchEditor)));
     });
     openPaintFromDock();
     await paintStroke();
 
-    const closeBtn = host.querySelector<HTMLButtonElement>('[role="dialog"][aria-label="Editor de imagen"] [aria-label="Cerrar"]')!;
+    const closeBtn = host.querySelector<HTMLButtonElement>('[role="dialog"][aria-label="Image editor"] [aria-label="Close"]')!;
     closeBtn.getBoundingClientRect = () => ({ left: 300, top: 20, right: 330, bottom: 50, width: 30, height: 30, x: 300, y: 20, toJSON() {} });
     act(() => closeBtn.click());
 
-    const discardPop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Descartar cambios"]')!;
+    const discardPop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Discard changes"]')!;
     expect(discardPop).toBeTruthy();
-    expect(discardPop.textContent).toContain('¿Descartar cambios?');
-    expect(discardPop.textContent).toContain('Tus cambios no se guardarán');
-    const keepBtn = [...discardPop.querySelectorAll('button')].find((b) => b.textContent === 'Seguir editando')!;
-    const dropBtn = [...discardPop.querySelectorAll('button')].find((b) => b.textContent === 'Descartar')!;
+    expect(discardPop.textContent).toContain('Discard changes?');
+    expect(discardPop.textContent).toContain('Your changes will not be saved');
+    const keepBtn = [...discardPop.querySelectorAll('button')].find((b) => b.textContent === 'Keep editing')!;
+    const dropBtn = [...discardPop.querySelectorAll('button')].find((b) => b.textContent === 'Discard')!;
     expect(keepBtn).toBeTruthy();
     expect(dropBtn).toBeTruthy();
 
-    // Seguir editando keeps editor open and image untouched
+    // Keep editing keeps editor open and image untouched
     act(() => keepBtn.click());
     expect(useStore.getState().ui.sketch).toEqual({ assetId: 'hero', mode: 'paint' });
     expect(await blobs.get('hero')?.text()).toBe('original-bytes');
 
-    // Descartar closes without saving
+    // Discard closes without saving
     act(() => closeBtn.click());
-    const dropBtn2 = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Descartar cambios"] button')]
-      .find((b) => b.textContent === 'Descartar')!;
+    const dropBtn2 = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Discard changes"] button')]
+      .find((b) => b.textContent === 'Discard')!;
     act(() => dropBtn2.click());
     expect(useStore.getState().ui.sketch).toBeNull();
     expect(await blobs.get('hero')?.text()).toBe('original-bytes');
@@ -281,7 +281,7 @@ describe('AssetActions and SketchEditor library editing flow', () => {
       await flush();
     });
 
-    expect(document.querySelector('[role="dialog"][aria-label="Guardar imagen"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"][aria-label="Save image"]')).toBeNull();
     expect(canvasToAsset).toHaveBeenCalledTimes(1);
     expect(setSketch).toHaveBeenCalledWith(useStore.getState().activeSessionId, 'node-1', 'node-sketch-copy');
     expect(useStore.getState().ui.sketch).toBeNull();
@@ -289,7 +289,7 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     cleanup();
   });
 
-  it('undoes back to the previous version via the toast Deshacer button without deleting versions', async () => {
+  it('undoes back to the previous version via the toast Undo button without deleting versions', async () => {
     act(() => {
       root.render(
         createElement(
@@ -301,14 +301,14 @@ describe('AssetActions and SketchEditor library editing flow', () => {
         ),
       );
     });
-    expect(host.textContent).not.toContain('Revertir');
+    expect(host.textContent).not.toContain('Revert');
 
     openPaintFromDock();
     await paintStroke();
     const saveBtn = getSaveBtn();
     saveBtn.getBoundingClientRect = () => ({ left: 200, top: 20, right: 260, bottom: 50, width: 60, height: 30, x: 200, y: 20, toJSON() {} });
     act(() => saveBtn.click());
-    const origBtn = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Guardar imagen"] button')][0];
+    const origBtn = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Save image"] button')][0];
     await act(async () => {
       origBtn.click();
       await flush();
@@ -316,7 +316,7 @@ describe('AssetActions and SketchEditor library editing flow', () => {
 
     const toastUndoBtn = host.querySelector<HTMLButtonElement>('.toast-action')!;
     expect(toastUndoBtn).toBeTruthy();
-    expect(toastUndoBtn.textContent).toBe('Deshacer');
+    expect(toastUndoBtn.textContent).toBe('Undo');
     await act(async () => {
       toastUndoBtn.click();
       await flush();
@@ -342,7 +342,7 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     const saveBtn = getSaveBtn();
     saveBtn.getBoundingClientRect = () => ({ left: 200, top: 20, right: 260, bottom: 50, width: 60, height: 30, x: 200, y: 20, toJSON() {} });
     act(() => saveBtn.click());
-    const origBtn = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Guardar imagen"] button')][0];
+    const origBtn = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Save image"] button')][0];
     await act(async () => {
       origBtn.click();
       await flush();
@@ -371,7 +371,7 @@ describe('AssetActions and SketchEditor library editing flow', () => {
     saveBtn.getBoundingClientRect = () => ({ left: 900, top: 20, right: 960, bottom: 50, width: 60, height: 30, x: 900, y: 20, toJSON() {} });
     act(() => saveBtn.click());
 
-    const savePop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Guardar imagen"]')!;
+    const savePop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Save image"]')!;
     expect(savePop).toBeTruthy();
     expect(savePop.style.width).toBe('');
     expect(Number.parseFloat(savePop.style.left)).toBeGreaterThanOrEqual(8);
@@ -416,8 +416,8 @@ describe('AssetActions and SketchEditor library editing flow', () => {
       });
       await paintStroke();
 
-      const applyBtn = [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Editor de imagen"] .sketch-bar > button')]
-        .find((b) => b.textContent?.includes('Quitar objeto'))!;
+      const applyBtn = [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Image editor"] .sketch-bar > button')]
+        .find((b) => b.textContent?.includes('Remove object'))!;
       expect(applyBtn).toBeTruthy();
       applyBtn.getBoundingClientRect = () => ({ left: 200, top: 20, right: 300, bottom: 50, width: 100, height: 30, x: 200, y: 20, toJSON() {} });
       await act(async () => {
@@ -425,7 +425,7 @@ describe('AssetActions and SketchEditor library editing flow', () => {
         await flush();
       });
 
-      const confirmPop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Aplicar máscara"]')!;
+      const confirmPop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Apply mask"]')!;
       expect(confirmPop).toBeTruthy();
       const continueBtn = [...confirmPop.querySelectorAll<HTMLButtonElement>('.spend-actions button')]
         .find((b) => b.textContent?.includes('Continue once'))!;

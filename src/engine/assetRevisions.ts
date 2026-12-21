@@ -47,7 +47,7 @@ export async function copyAssetRevision(source: Asset, revision: AssetRevision, 
 function withVersionLabels(list: AssetRevision[]): AssetRevision[] {
   return list.map((r, i) => ({
     ...r,
-    label: r.label ?? (i === 0 ? 'Original' : 'Guardado'),
+    label: r.label ?? (i === 0 ? 'Original' : 'Saved'),
   }));
 }
 
@@ -72,7 +72,7 @@ export function normalizeAssetRevisions(asset: Asset | undefined): { versions: A
         height: asset.height,
         mime: asset.mime,
         createdAt: asset.createdAt,
-        label: 'Guardado',
+        label: 'Saved',
       };
       const versions = [...labeledPrior, currentEntry];
       return { versions, index: versions.length - 1 };
@@ -119,7 +119,7 @@ async function ensureMaterializedRevisions(assetId: string): Promise<{ versions:
     if (!(await writeVerifiedBlob(curRevId, curBlob))) return null;
     const versions: AssetRevision[] = [
       ...labeledPrior,
-      { assetId: curRevId, width: asset.width, height: asset.height, mime: asset.mime, createdAt: Date.now(), label: 'Guardado' },
+      { assetId: curRevId, width: asset.width, height: asset.height, mime: asset.mime, createdAt: Date.now(), label: 'Saved' },
     ];
     const index = versions.length - 1;
     useStore.setState((st) => {
@@ -166,7 +166,7 @@ export function saveAssetEdit(
   editedBlob: Blob,
   choice: 'copy' | 'original' = 'copy',
   dims?: { width: number; height: number },
-  label = 'Pintura',
+  label = 'Paint',
 ): Promise<Asset | null> {
   return enqueueRevision(assetId, () => saveAssetEditNow(assetId, editedBlob, choice, dims, label));
 }
@@ -176,7 +176,7 @@ async function saveAssetEditNow(
   editedBlob: Blob,
   choice: 'copy' | 'original',
   dims?: { width: number; height: number },
-  label = 'Pintura',
+  label = 'Paint',
 ): Promise<Asset | null> {
   const source = useStore.getState().assets[assetId];
   if (!source) return null;
@@ -187,7 +187,7 @@ async function saveAssetEditNow(
     const copyId = uid('ast');
     if (!(await writeVerifiedBlob(copyId, editedBlob))) {
       await deleteAssetBlobs([copyId]).catch(() => undefined);
-      toast('No se pudo guardar la imagen editada', 'error');
+      toast('Could not save the edited image', 'error');
       return null;
     }
     const copy: Asset = {
@@ -206,7 +206,7 @@ async function saveAssetEditNow(
       createdAt: Date.now(),
     };
     addAssets([copy]);
-    toast('Guardado como copia', 'success');
+    toast('Saved as copy', 'success');
     return copy;
   }
 
@@ -216,12 +216,12 @@ async function saveAssetEditNow(
     if (!hasHistory) {
       const prevBlob = await getAssetBlob(assetId);
       if (!prevBlob || prevBlob.size === 0) {
-        toast('Copia original no disponible; guarda como copia', 'error');
+        toast('Original copy unavailable; save as a copy', 'error');
         return null;
       }
       const origRevId = uid('ast');
       if (!(await writeVerifiedBlob(origRevId, prevBlob))) {
-        toast('No se pudo guardar una copia verificable del original', 'error');
+        toast('Could not save a verifiable backup of the original', 'error');
         return null;
       }
       baseVersions = [
@@ -237,18 +237,18 @@ async function saveAssetEditNow(
     } else {
       const mat = await ensureMaterializedRevisions(assetId);
       if (!mat) {
-        toast('Copia original no disponible; guarda como copia', 'error');
+        toast('Original copy unavailable; save as a copy', 'error');
         return null;
       }
       const origBackup = await getAssetBlob(mat.versions[0].assetId);
       if (!origBackup || origBackup.size === 0) {
-        toast('Copia original no disponible; guarda como copia', 'error');
+        toast('Original copy unavailable; save as a copy', 'error');
         return null;
       }
       baseVersions = mat.versions;
     }
   } catch {
-    toast('No se pudo guardar una copia verificable del original', 'error');
+    toast('Could not save a verifiable backup of the original', 'error');
     return null;
   }
 
@@ -259,24 +259,24 @@ async function saveAssetEditNow(
     height,
     mime,
     createdAt: Date.now(),
-    label: label || 'Pintura',
+    label: label || 'Paint',
   };
   const previousVisible = await getAssetBlob(assetId);
   try {
     if (!(await writeVerifiedBlob(newRevId, editedBlob))) {
-      toast('No se pudo guardar la imagen editada', 'error');
+      toast('Could not save the edited image', 'error');
       return null;
     }
     if (!(await writeVerifiedBlob(assetId, editedBlob))) {
       await deleteAssetBlobs([newRevId]).catch(() => undefined);
       if (previousVisible) await writeVerifiedBlob(assetId, previousVisible);
-      toast('No se pudo guardar la imagen editada', 'error');
+      toast('Could not save the edited image', 'error');
       return null;
     }
   } catch {
     await deleteAssetBlobs([newRevId]).catch(() => undefined);
     if (previousVisible) await writeVerifiedBlob(assetId, previousVisible).catch(() => undefined);
-    toast('No se pudo guardar la imagen editada', 'error');
+    toast('Could not save the edited image', 'error');
     return null;
   }
 
@@ -304,8 +304,8 @@ async function saveAssetEditNow(
     await deleteAssetBlobs([newRevId]).catch(() => undefined);
     return null;
   }
-  toast('Guardado', 'success', 5000, {
-    label: 'Deshacer',
+  toast('Saved', 'success', 5000, {
+    label: 'Undo',
     run: () => void undoAssetRevision(assetId),
   });
   return updated;
@@ -329,7 +329,7 @@ async function jumpToAssetRevisionNow(assetId: string, targetIndex: number): Pro
   try {
     const targetBlob = await getAssetBlob(target.assetId);
     if (!targetBlob || targetBlob.size === 0) {
-      toast('Falta la copia de esa versión; se mantiene la versión actual', 'error');
+      toast('The copy for that version is missing; keeping the current version', 'error');
       return false;
     }
     previousBlob = await getAssetBlob(assetId);
@@ -341,7 +341,7 @@ async function jumpToAssetRevisionNow(assetId: string, targetIndex: number): Pro
     if (writeAttempted && previousBlob) {
       try { restored = await writeVerifiedBlob(assetId, previousBlob); } catch { restored = false; }
     }
-    toast(restored ? 'No se pudo restaurar la versión; se mantiene la actual' : 'No se pudo recuperar la imagen actual; las versiones guardadas siguen disponibles', 'error');
+    toast(restored ? 'Could not restore that version; keeping the current one' : 'Could not recover the current image; saved versions remain available', 'error');
     return false;
   }
   let updated = false;
@@ -402,6 +402,6 @@ export async function revertAssetToOriginal(assetId: string): Promise<boolean> {
   const { versions, index } = normalizeAssetRevisions(useStore.getState().assets[assetId]);
   if (versions.length < 2 || index === 0) return false;
   const ok = await jumpToAssetRevision(assetId, 0);
-  if (ok) toast('Original restaurado', 'success');
+  if (ok) toast('Original restored', 'success');
   return ok;
 }
