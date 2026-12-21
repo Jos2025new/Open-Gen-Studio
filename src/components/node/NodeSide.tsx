@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { useAnyThread } from '../../engine/agent/useThread';
 import { create } from 'zustand';
 import { Panel } from '@xyflow/react';
-import { ChevronDown, ChevronRight, FolderOpen, Info, LayoutGrid, MessageSquare, Paperclip, Plus, X } from '../ui/icons';
+import { ChevronDown, ChevronRight, FolderOpen, Info, LayoutGrid, MessageSquare, Minus, Paperclip, Plus, X } from '../ui/icons';
 import type { MediaKind } from '../../engine/types';
 import { nodeAttempt, nodeOutputAsset } from '../../engine/flow/graph';
 import { useNodeSelection } from '../../engine/flow/selection';
@@ -280,7 +280,7 @@ function CreateForm({ designer = false }: { designer?: boolean }) {
   );
 }
 
-export type Frame = (p: { result: boolean; label: string; view: View; pinned?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) => ReactElement;
+export type Frame = (p: { result: boolean; label: string; view: View; pinned?: boolean; folded?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) => ReactElement;
 
 interface SideContentProps {
   sessionId: string;
@@ -303,10 +303,12 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
   const pending = useAnyThread(sessionId, (a) => Boolean(a.pending) || a.busy);
   const selected = useSelectedResult(sessionId, space === 'node' && open);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [foldedByView, setFoldedByView] = useState<{ create: boolean; chat: boolean }>({ create: false, chat: false });
   const notices = items.filter((f) => f.type === 'notice');
   const lastKey = allFeed?.length ? `${allFeed[allFeed.length - 1].id}:${allFeed.length}` : '';
   const body = useRef<HTMLDivElement>(null);
   const shown = space === 'node' && open && selected && dismissed !== selected.node.id ? selected : null;
+  const folded = !shown && foldedByView[view];
 
   // Nodes: a session with a Nodes conversation opens on it. Both: the agent at work brings it up.
   useEffect(() => {
@@ -330,15 +332,28 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
     label={shown ? 'Details' : view === 'create' ? 'Create' : 'Chat'}
     view={view}
     pinned={pinned}
+    folded={folded}
     toolbarPlace={toolbarPlace}
     onTogglePin={onTogglePin}
   >
     <div className="side-head">
-      {view === 'chat' ? headStart : null}
+      {!shown ? headStart : null}
       <Icon size={14} />
       <span className={`side-title${!shown && view === 'create' ? ' is-create' : ''}`}>{shown ? shown.node.data.title : view === 'create' ? 'Create' : 'Chat'}</span>
-      {!shown && view === 'create' ? <CreateHeadControls designer={space === 'designer'} /> : null}
-      {view === 'chat' && !shown ? headActions : null}
+      {!shown && !folded && view === 'create' ? <CreateHeadControls designer={space === 'designer'} /> : null}
+      {!shown && (
+        <button
+          type="button"
+          className="side-icon"
+          aria-label={folded ? 'Expand panel' : 'Collapse panel'}
+          aria-expanded={!folded}
+          data-tip={folded ? 'Expand' : 'Collapse'}
+          onClick={() => setFoldedByView((cur) => ({ ...cur, [view]: !cur[view] }))}
+        >
+          {folded ? <ChevronDown size={14} /> : <Minus size={14} />}
+        </button>
+      )}
+      {view === 'chat' && !shown && !folded ? headActions : null}
       {shown ? (
         <button type="button" className="side-icon" aria-label="Close details" data-tip="Back" onClick={() => setDismissed(shown.node.id)}>
           <X size={14} />
@@ -349,20 +364,22 @@ export function SideContent({ sessionId, space, toolbarPlace = 'bottom', frame: 
         </button>
       )}
     </div>
-    <div className="side-body" ref={body}>
-      {shown ? (
-        <ResultSummary generation={shown.generation} asset={shown.asset} />
-      ) : view === 'create' ? (
-        <CreateForm designer={space === 'designer'} />
-      ) : talked || hasConversation ? (
-        <FeedList sessionId={sessionId} compact />
-      ) : notices.length ? (
-        <div className="composer-alerts">{notices.map((item) => item.type === 'notice' && <NoticeView key={item.id} item={item} sessionId={sessionId} />)}</div>
-      ) : (
-        <p className="faint thread-empty">Ask the agent below; the conversation shows here.</p>
-      )}
-    </div>
-    {view === 'chat' && !shown ? footer : null}
+    {!folded && (
+      <div className="side-body" ref={body}>
+        {shown ? (
+          <ResultSummary generation={shown.generation} asset={shown.asset} />
+        ) : view === 'create' ? (
+          <CreateForm designer={space === 'designer'} />
+        ) : talked || hasConversation ? (
+          <FeedList sessionId={sessionId} compact />
+        ) : notices.length ? (
+          <div className="composer-alerts">{notices.map((item) => item.type === 'notice' && <NoticeView key={item.id} item={item} sessionId={sessionId} />)}</div>
+        ) : (
+          <p className="faint thread-empty">Ask the agent below; the conversation shows here.</p>
+        )}
+      </div>
+    )}
+    {view === 'chat' && !shown && !folded ? footer : null}
   </FrameBox>;
 }
 

@@ -198,7 +198,7 @@ function defaultChatFloatStyle(): { left?: number; right?: number; top?: number;
   return panelOnLeft ? { right: rightInset, top: 64, bottom: 'auto' } : { left: leftInset, top: 64, bottom: 'auto' };
 }
 
-function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) {
+function DesignerFrame({ label, view, pinned, folded, toolbarPlace = 'bottom', onTogglePin, children }: { result: boolean; label: string; view: View; pinned?: boolean; folded?: boolean; toolbarPlace?: ToolbarPlace; onTogglePin?: () => void; children: ReactNode }) {
   const rect = useDesignerChatUi((s) => s.rect);
   const setRect = (next: { x: number; y: number; w: number; h: number } | null) => useDesignerChatUi.setState({ rect: next });
   const moveDrag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number; wasPinned: boolean } | null>(null);
@@ -237,7 +237,7 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
   if (view !== 'chat') {
     return (
       <section
-        className="node-side designer-corner is-create-movable"
+        className={`node-side designer-corner is-create-movable${folded ? ' is-folded' : ''}`}
         aria-label={label}
         style={createOffset.x || createOffset.y ? { transform: `translate(${createOffset.x}px, ${createOffset.y}px)` } : undefined}
         onPointerDown={(e) => {
@@ -271,7 +271,7 @@ function DesignerFrame({ label, view, pinned, toolbarPlace = 'bottom', onToggleP
   const dialog = (
     <section
       ref={secRef}
-      className={`node-side designer-corner is-chat-float${pinned && !isMobile ? ' is-docked-side' : ''}`}
+      className={`node-side designer-corner is-chat-float${pinned && !isMobile ? ' is-docked-side' : ''}${folded ? ' is-folded' : ''}`}
       aria-label={label}
       style={style}
       onPointerDown={(e) => {
