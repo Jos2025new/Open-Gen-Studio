@@ -11,10 +11,10 @@ export interface DraftMode { kind: 'draft' | 'hq' | 'other'; text?: string; lock
  * at confirmation and over every plan step, so the agent cannot change it. The padlock on the card lifts the lock.
  */
 
-export const DRAFT = 'Borrador';
-export const HQ = 'Alta calidad';
+export const DRAFT = 'Draft';
+export const HQ = 'High quality';
 
-export const DRAFT_RULE = `Every video plan: the app puts the draft choice ("${DRAFT}" / "${HQ}" / the user's words) at the top of the video settings card; never ask it yourself and never put a resolution in confirm_settings. "${DRAFT}": the app sets the lowest resolution and locks it; you cannot change or unlock it, and any resolution you write in a step is replaced. If a note says the user unlocked the resolution and chose another, they decided it: acknowledge it briefly, do not question it, and go on with the plan already accepted. Free text: follow it. Auto shows no settings card: confirm_settings returns at once with the session's draft choice (Borrador by default) and the user changes it, the model and the values on the plan card, where the app adapts the prompts itself; never ask it. Guided asks on every request. A finished draft offers "Mejorar esta toma" (same prompt and seed in high quality); never offer it yourself.`;
+export const DRAFT_RULE = `Every video plan: the app puts the draft choice ("${DRAFT}" / "${HQ}" / the user's words) at the top of the video settings card; never ask it yourself and never put a resolution in confirm_settings. "${DRAFT}": the app sets the lowest resolution and locks it; you cannot change or unlock it, and any resolution you write in a step is replaced. If a note says the user unlocked the resolution and chose another, they decided it: acknowledge it briefly, do not question it, and go on with the plan already accepted. Free text: follow it. Auto shows no settings card: confirm_settings returns at once with the session's draft choice (${DRAFT} by default) and the user changes it, the model and the values on the plan card, where the app adapts the prompts itself; never ask it. Guided asks on every request. A finished draft offers "Improve this shot" (same prompt and seed in high quality); never offer it yourself.`;
 
 const pixels = (r: string): number => Number(/(\d{3,4})/.exec(r)?.[1] ?? NaN);
 

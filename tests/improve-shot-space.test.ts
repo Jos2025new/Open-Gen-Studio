@@ -66,7 +66,7 @@ describe('ImproveShotButton in upscale mode from a Space', () => {
 
     try {
       act(() => { root.render(createElement(ImproveShotButton, { g })); });
-      const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Mejorar esta toma"]')!;
+      const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Improve this shot"]')!;
       expect(trigger).toBeTruthy();
       trigger.getBoundingClientRect = () => ({ left: 100, top: 100, right: 130, bottom: 130, width: 30, height: 30, x: 100, y: 100, toJSON() {} });
       await act(async () => {
@@ -74,7 +74,7 @@ describe('ImproveShotButton in upscale mode from a Space', () => {
         await flush();
       });
 
-      const pop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Mejorar esta toma"]')!;
+      const pop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Improve this shot"]')!;
       expect(pop).toBeTruthy();
       const continueBtn = [...pop.querySelectorAll<HTMLButtonElement>('.spend-actions button')]
         .find((b) => b.textContent?.includes('Continue once'))!;

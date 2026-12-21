@@ -90,7 +90,7 @@ describe('borrador en la tarjeta de ajustes', () => {
     await vi.waitFor(() => expect(feed().some((f) => f.type === 'plan')).toBe(true));
     const step = (feed().find((f): f is PlanFeedItem => f.type === 'plan')!).plan.steps[0] as { settings: { resolution?: string } };
     expect(step.settings.resolution).toBe('480p');
-    expect(String(sent.at(-1)!.messages.at(-1)!.content)).toMatch(/Borrador[\s\S]*480p[\s\S]*locked/);
+    expect(String(sent.at(-1)!.messages.at(-1)!.content)).toMatch(/Draft[\s\S]*480p[\s\S]*locked/);
   });
 
   it('Alta calidad deja la resolución libre; volver a Borrador la bloquea otra vez', async () => {

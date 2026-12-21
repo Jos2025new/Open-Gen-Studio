@@ -10,7 +10,7 @@ export const OP_GROUP_LABEL: Record<OpGroupId, string> = { explore: 'Explore', e
 /** Bottom viewer dock tabs, in Google Photos order: Editar, Variaciones, Convertir, Mejorar (common app names). */
 export const DOCK_GROUP_ORDER: OpGroupId[] = ['edit', 'explore', 'reuse', 'finalize'];
 
-export const DOCK_GROUP_LABEL: Record<OpGroupId, string> = { edit: 'Editar', explore: 'Variaciones', reuse: 'Convertir', finalize: 'Mejorar' };
+export const DOCK_GROUP_LABEL: Record<OpGroupId, string> = { edit: 'Edit', explore: 'Variations', reuse: 'Convert', finalize: 'Enhance' };
 
 /** Every op with one input has a section, so a new op cannot silently vanish from the panel (a test checks it). */
 export const OP_GROUPS: Record<Exclude<OpId, 'join_clips'>, OpGroupId> = {

@@ -52,6 +52,8 @@ export interface UiState extends PageUiPrefs {
   home?: boolean;
   /** A Space (Panel + Board) shown over the workspace in place of Home; the workspace stays mounted. */
   space?: 'create' | 'tools';
+  /** Transient return target captured when Home covers a Space or Omnicanvas so BackToWorkspace restores it. */
+  homeReturn?: { space?: 'create' | 'tools'; omni?: boolean };
   /** The omnicanvas (a node canvas of the session's parts) shows over the workspace; not remembered across reloads. Any other destination clears it. */
   omni?: boolean;
   /** The operation selected in the Tools space. */

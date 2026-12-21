@@ -51,8 +51,8 @@ export function unlockDraft(sessionId: string, itemId: string): void {
 export function draftLines(d: DraftMode | undefined, sections: Array<SettingsSection & { chosen: { resolution?: string } }>): string[] {
   const video = sections.find((x) => x.kind === 'video');
   if (!d || !video) return [];
-  const lines = [d.kind === 'draft' ? `- Draft choice: "Borrador". The app set the resolution to ${video.chosen.resolution ?? 'the lowest'} and locked it; do not write or change a resolution.`
-    : d.kind === 'hq' ? '- Draft choice: "Alta calidad" (resolution unlocked, as confirmed below).'
+  const lines = [d.kind === 'draft' ? `- Draft choice: "Draft". The app set the resolution to ${video.chosen.resolution ?? 'the lowest'} and locked it; do not write or change a resolution.`
+    : d.kind === 'hq' ? '- Draft choice: "High quality" (resolution unlocked, as confirmed below).'
       : `- Draft choice, the user's words: ${d.text}`];
   if (d.unlocked) lines.push(`- ${unlockNote(video.chosen.resolution)}`);
   return lines;

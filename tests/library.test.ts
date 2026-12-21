@@ -81,12 +81,12 @@ describe('global library', () => {
     expect(await blobs.get('hero')?.text()).toBe('original-bytes');
     expect(await blobs.get(copied!.id)?.text()).toBe('edited-bytes');
 
-    // 3. «Guardar» ('original') appends versions [Original, Pintura] and moves revisionIndex to 1.
+    // 3. «Save» ('original') appends versions [Original, Paint] and moves revisionIndex to 1.
     const applied = await saveAssetEdit('hero', editedBlob, 'original', { width: 240, height: 160 });
     expect(applied?.id).toBe('hero');
     expect(useStore.getState().assets.hero.width).toBe(240);
     expect(useStore.getState().assets.hero.revisionIndex).toBe(1);
-    expect(useStore.getState().assets.hero.revisions?.map((r) => r.label)).toEqual(['Original', 'Pintura']);
+    expect(useStore.getState().assets.hero.revisions?.map((r) => r.label)).toEqual(['Original', 'Paint']);
     expect(await blobs.get('hero')?.text()).toBe('edited-bytes');
 
     // 4. Undo / Redo / jump to original never delete any version, and saving from an older version appends at the end.
@@ -116,9 +116,9 @@ describe('global library', () => {
     // Saving from an older version (index 0) appends v2 at the end without deleting v1.
     expect(await jumpToAssetRevision('hero', 0)).toBe(true);
     const edit2Blob = new Blob(['edited-2-bytes'], { type: 'image/png' });
-    const saved2 = await saveAssetEdit('hero', edit2Blob, 'original', { width: 320, height: 240 }, 'Pintura 2');
+    const saved2 = await saveAssetEdit('hero', edit2Blob, 'original', { width: 320, height: 240 }, 'Paint 2');
     expect(saved2?.revisionIndex).toBe(2);
-    expect(saved2?.revisions?.map((r) => r.label)).toEqual(['Original', 'Pintura', 'Pintura 2']);
+    expect(saved2?.revisions?.map((r) => r.label)).toEqual(['Original', 'Paint', 'Paint 2']);
     expect(await blobs.get(saved2!.revisions![1].assetId)?.text()).toBe('edited-bytes');
     expect(await blobs.get('hero')?.text()).toBe('edited-2-bytes');
   });

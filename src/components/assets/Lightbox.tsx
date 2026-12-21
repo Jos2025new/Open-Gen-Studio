@@ -121,9 +121,9 @@ export function Lightbox() {
           ) : null}
           {hasHistory ? (
             <>
-              <IconButton icon={Undo2} label="Deshacer versión" size="sm" disabled={revIndex <= 0 || revBusy} onClick={() => void runRev(() => undoAssetRevision(assetId))} />
-              <IconButton icon={Redo2} label="Rehacer versión" size="sm" disabled={revIndex >= versions.length - 1 || revBusy} onClick={() => void runRev(() => redoAssetRevision(assetId))} />
-              <IconButton icon={History} label="Historial de versiones" size="sm" active={historyOpen} aria-pressed={historyOpen} onClick={toggleHistory} />
+              <IconButton icon={Undo2} label="Undo version" size="sm" disabled={revIndex <= 0 || revBusy} onClick={() => void runRev(() => undoAssetRevision(assetId))} />
+              <IconButton icon={Redo2} label="Redo version" size="sm" disabled={revIndex >= versions.length - 1 || revBusy} onClick={() => void runRev(() => redoAssetRevision(assetId))} />
+              <IconButton icon={History} label="Version history" size="sm" active={historyOpen} aria-pressed={historyOpen} onClick={toggleHistory} />
             </>
           ) : null}
           {asset.kind === 'image' ? (
@@ -150,11 +150,11 @@ export function Lightbox() {
           <IconButton icon={X} label="Close (Esc)" size="sm" onClick={close} />
         </div>
         {hasHistory && historyOpen ? (
-          <aside className="lb-info-panel lb-history-panel" aria-label="Historial de versiones">
+          <aside className="lb-info-panel lb-history-panel" aria-label="Version history">
             <div className="info-sect-head">
               <span className="info-sect-title">
                 <History size={13} />
-                Historial
+                History
               </span>
               <span className="faint num">{versions.length}</span>
             </div>
@@ -172,17 +172,17 @@ export function Lightbox() {
                   >
                     <VersionThumb assetId={v.assetId} />
                     <span className="lb-history-meta">
-                      <span className="lb-history-label">{v.label ?? (idx === 0 ? 'Original' : 'Guardado')}</span>
+                      <span className="lb-history-label">{v.label ?? (idx === 0 ? 'Original' : 'Saved')}</span>
                       <span className="lb-history-time">{formatDateTime(v.createdAt)}</span>
                     </span>
-                    {current ? <span className="badge">Actual</span> : null}
+                    {current ? <span className="badge">Current</span> : null}
                   </button>
                 );
               })}
             </div>
             <div className="lb-history-foot">
               <Button size="sm" variant="secondary" icon={RotateCcw} disabled={revIndex === 0 || revBusy} onClick={() => void runRev(() => revertAssetToOriginal(assetId))}>
-                Volver al original
+                Revert to original
               </Button>
             </div>
           </aside>

@@ -19,6 +19,8 @@ export interface OpDef {
   id: OpId;
   label: string;
   description: string;
+  /** Technical parameter/syntax note appended only to the agent's prompt, never shown in UI. */
+  agentNote?: string;
   input: AssetKind;
   /** 'text' = the result is text (transcription), shown in the card and usable as a prompt. */
   output: AssetKind | 'text';
@@ -209,7 +211,8 @@ export const OPS: Record<OpId, OpDef> = {
   reference_sheet: {
     id: 'reference_sheet',
     label: 'Reference sheet',
-    description: 'A reference sheet (turnaround, expressions or outfits) of a character, person or object, never a place, to keep it identical in later steps. A character turnaround has 3 or 4 views, set by panels.',
+    description: 'Create a turnaround, expressions, or outfits reference sheet of a character, person, or object.',
+    agentNote: 'Use only for a character, person, or object — never a place — to keep it identical in later steps. A character turnaround has 3 or 4 views, set by panels.',
     input: 'image',
     output: 'image',
     engine: 'edit',
@@ -302,7 +305,8 @@ export const OPS: Record<OpId, OpDef> = {
   contact_sheet: {
     id: 'contact_sheet',
     label: 'Contact sheet',
-    description: 'A contact sheet: the same scene from 9 camera angles (3×3) or 6 (2×3), set by angles.',
+    description: 'Show the same scene from 6 or 9 camera angles in one grid.',
+    agentNote: '9 camera angles (3×3) or 6 (2×3), set by angles.',
     input: 'image',
     output: 'image',
     engine: 'edit',
@@ -328,7 +332,8 @@ export const OPS: Record<OpId, OpDef> = {
   join_clips: {
     id: 'join_clips',
     label: 'Join clips',
-    description: 'Join clips in order into one video: input is the first clip, more the rest; params.music optionally lays an audio step or asset under the whole video (it ducks under any sound the clips have); params.loudness "social" levels the result to −14 LUFS (free, on this computer).',
+    description: 'Join clips in order into one video, with optional background music and social loudness leveling (free, on this computer).',
+    agentNote: 'input is the first clip, more the rest; params.music optionally lays an audio step or asset under the whole video (it ducks under any sound the clips have); params.loudness "social" levels the result to −14 LUFS.',
     input: 'video',
     output: 'video',
     engine: 'local',
@@ -427,7 +432,8 @@ export const OPS: Record<OpId, OpDef> = {
   fx: {
     id: 'fx',
     label: 'Filters & effects',
-    description: 'Apply one filter (brightness, contrast, saturation, hue, grayscale, sepia, invert, blur) or effect (glow, drop shadow, lens flare) to an image: a new image, the original stays (free, on this computer). params.effect names it; params.amount is its main value; other values by name (radius, x, y, color…).',
+    description: 'Apply a filter (brightness, contrast, saturation, hue, grayscale, sepia, invert, blur) or effect (glow, drop shadow, lens flare) as a new image; the original stays untouched (free, on this computer).',
+    agentNote: 'params.effect names it; params.amount is its main value; other values by name (radius, x, y, color…).',
     input: 'image',
     output: 'image',
     engine: 'local',

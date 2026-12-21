@@ -21,14 +21,14 @@ export function SaveStyleForm({ assetId, onDone }: { assetId: string; onDone: ()
         if (saveCaptureStyle(assetId, name, withImage, replace)) onDone();
       }}
     >
-      <input autoFocus placeholder="Nombre, p. ej. Tarde de skate" value={name} onChange={(e) => setName(e.target.value)} />
+      <input autoFocus placeholder="Name, e.g. Skate afternoon" value={name} onChange={(e) => setName(e.target.value)} />
       {capture ? <p className="faint">{capture.camera} · {capture.tone} · {capture.light} · {capture.texture}</p> : null}
-      {isImage ? <label className="subject-split"><input type="checkbox" checked={withImage} onChange={(e) => setWithImage(e.target.checked)} /> Usar la imagen como referencia de estilo</label> : null}
-      {taken ? <p className="subject-warn">{replace ? `«${taken.name}» ya existe. Guardar lo reemplaza en todas las sesiones.` : `@${taken.name} es otro elemento de la biblioteca: elige otro nombre.`}</p> : null}
+      {isImage ? <label className="subject-split"><input type="checkbox" checked={withImage} onChange={(e) => setWithImage(e.target.checked)} /> Use image as style reference</label> : null}
+      {taken ? <p className="subject-warn">{replace ? `"${taken.name}" already exists. Saving replaces it in all sessions.` : `@${taken.name} is another library item: choose another name.`}</p> : null}
       <Button size="sm" icon={Camera} type="submit" variant={replace ? 'danger' : undefined} disabled={!name.trim() || !capture || (Boolean(taken) && !replace)}>
-        {replace ? `Reemplazar «${taken!.name}»` : 'Guardar estilo'}
+        {replace ? `Replace "${taken!.name}"` : 'Save style'}
       </Button>
-      <p className="faint">Aparece en «Mis estilos» del selector de captura y el agente lo usa con «con mi estilo {name.trim() || 'X'}».</p>
+      <p className="faint">Appears under "My styles" in the capture picker; the agent uses it with "with my style {name.trim() || 'X'}".</p>
     </form>
   );
 }

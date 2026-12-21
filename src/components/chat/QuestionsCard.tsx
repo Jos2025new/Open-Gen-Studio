@@ -145,12 +145,12 @@ export function QuestionsCard({ item, sessionId }: { item: QuestionsFeedItem; se
           );
         })()}
         {q.allowCustom && !typing[q.id] && !custom[q.id] ? (
-          <button type="button" className="q-other" onClick={() => setTyping((t) => ({ ...t, [q.id]: true }))}>Otra respuesta…</button>
+          <button type="button" className="q-other" onClick={() => setTyping((t) => ({ ...t, [q.id]: true }))}>Other answer…</button>
         ) : q.allowCustom ? (
           <input
             autoFocus={typing[q.id]}
             className="q-custom"
-            placeholder="Escribe tu respuesta…"
+            placeholder="Write your answer…"
             value={custom[q.id] ?? ''}
             onChange={(e) => {
               const v = e.target.value;

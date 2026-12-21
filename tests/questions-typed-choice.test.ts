@@ -42,8 +42,8 @@ describe('typing with a questions card open sends what the card shows', () => {
     await sendAgentMessage('que sea mayor de 40');
     expect(answers()?.who).toBe('A chef');
   });
-  it('their own words («Otra respuesta») are sent, not the recommendation', async () => {
-    click('Otra respuesta…');
+  it('their own words («Other answer») are sent, not the recommendation', async () => {
+    click('Other answer…');
     const input = host.querySelector('input.q-custom') as HTMLInputElement;
     act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'a pirate'); input.dispatchEvent(new Event('input', { bubbles: true })); });
     await sendAgentMessage('hola');
