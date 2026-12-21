@@ -121,7 +121,7 @@ describe('presets and delivery', () => {
   it('sets the promised WhatsApp, Instagram, Web and Portfolio dimensions and formats', async () => {
     const cases = [
       ['whatsapp', 1600, 1067, 'image/jpeg', 0.85],
-      ['instagram', 1080, 720, 'image/jpeg', 0.92],
+      ['instagram', 1080, 1350, 'image/jpeg', 0.92],
       ['web', 120, 80, 'image/webp', 0.80],
       ['portfolio', 240, 160, 'image/png', undefined],
     ] as const;
@@ -131,8 +131,10 @@ describe('presets and delivery', () => {
       expect(encodes.at(-1)).toEqual({ width, height, mime, quality });
       expect(await exportDownloadFile(design.name, files)).toBe(files[0]);
     }
-    const fit = { ...settings('instagram'), fitInstagram: true };
+    const fit = settings('instagram');
     expect(exportGeometry(design, fit, {})).toMatchObject({ width: 1080, height: 1350, offsetY: 315 });
+    expect(exportGeometry(design, { ...fit, fitMode: 'cover' }, {})).toMatchObject({ width: 1080, height: 1350, offsetY: 0 });
+    expect(exportGeometry(design, { ...fit, fitInstagram: false }, {})).toMatchObject({ width: 1080, height: 720, offsetY: 0 });
     await exportPlan(design, fit, {}, layout);
     expect(fillColors).toContain('#ffffff');
   });

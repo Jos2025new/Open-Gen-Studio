@@ -312,7 +312,6 @@ export function ExportPanel({
     settings.preset === 'instagram'
     && !!geometry
     && !settings.fitInstagram
-    && geometry.box.w !== geometry.box.h
     && geometry.box.w * 5 !== geometry.box.h * 4;
   const professional = isProfessionalFormat(settings.format);
   const pdfxAll = settings.format === 'pdfx4' && multiPage && settings.pdfxPages === 'all';
@@ -320,7 +319,7 @@ export function ExportPanel({
   const chosen = [...BUILTIN_EXPORTS, ...custom].find((p) => p.id === choice);
   const edited = !!chosen && !sameSettings(settings, chosen.settings);
   const own = custom.find((p) => p.id === choice);
-  const layout = paper && geometry ? pageLayout(paper, geometry.width, geometry.height, settings.print) : undefined;
+  const layout = paper && geometry ? pageLayout(paper, geometry.width, geometry.height, settings.print, settings.fitMode) : undefined;
   const [short, long] = paper ? PDF_PAPERS[paper.paper].mm : [0, 0];
   const trimMm = paper ? (paper.orientation === 'portrait' ? [short, long] : [long, short]) : [0, 0];
   const paperName = paper ? `${PDF_PAPERS[paper.paper].label} ${paper.orientation}` : '';

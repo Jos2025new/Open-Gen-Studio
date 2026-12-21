@@ -78,8 +78,13 @@ describe('export panel', () => {
       expect.arrayContaining([expect.stringContaining('WhatsApp'), expect.stringContaining('Instagram'), expect.stringContaining('Lightweight web')]),
     );
 
-    // Select Instagram -> offers Fit to 4:5 on 120x80 doc, then flips to Use original ratio
+    // Select Instagram -> defaults to 4:5 with Keep content inside checked, can switch to Use original ratio and back
     click(shareCards.find((c) => c.textContent?.includes('Instagram')));
+    expect(text()).toContain('1080 × 1350 px');
+    const keepCheck = document.querySelector('.export-fit-check input') as HTMLInputElement | null;
+    expect(keepCheck?.checked).toBe(true);
+    expect(text()).toContain('Use original ratio');
+    click(byText('Use original ratio'));
     expect(text()).toContain('Fit to 4:5');
     click(byText('Fit to 4:5'));
     expect(text()).toContain('Use original ratio');

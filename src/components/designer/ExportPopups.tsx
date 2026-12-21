@@ -105,7 +105,7 @@ export function presetIcon(id: string, format: ExportFormat): React.ComponentTyp
   return PRESET_ICONS[id] ?? (FORMAT_INFO[format]?.icon as React.ComponentType<IconProps>) ?? FileText;
 }
 
-/** Proportional sheet silhouette dimensions (matching NewDocumentDialog's presetThumbBox). */
+/** Proportional sheet silhouette dimensions (100% honest to what the preset exports). */
 export function exportPresetThumbBox(
   id: string,
   settings: ExportSettings,
@@ -118,18 +118,8 @@ export function exportPresetThumbBox(
   if (paper) {
     const [short, long] = PDF_PAPERS[paper.paper].mm;
     [w, h] = paper.orientation === 'portrait' ? [short, long] : [long, short];
-  } else if (id === 'instagram') {
+  } else if (id === 'instagram' && settings.fitInstagram !== false) {
     w = 4; h = 5;
-  } else if (id === 'web') {
-    w = 16; h = 9;
-  } else if (id === 'whatsapp') {
-    w = 4; h = 3;
-  } else if (id === 'portfolio') {
-    w = 3; h = 2;
-  } else if (id === 'brand') {
-    w = 1; h = 1;
-  } else if (id === 'ios' || id === 'android') {
-    w = 9; h = 16;
   }
   const ratio = w / h;
   const maxW = 40;

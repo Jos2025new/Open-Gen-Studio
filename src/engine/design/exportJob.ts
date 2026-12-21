@@ -120,7 +120,10 @@ export function exportGeometry(doc: DesignDoc, settings: ExportSettings, target:
   const width = Math.max(1, Math.round(box.w * scale)), height = Math.max(1, Math.round(box.h * scale));
   const fit = settings.preset === 'instagram' && settings.fitInstagram;
   const fittedHeight = Math.round(width * 5 / 4);
-  const fittedScale = fit ? Math.min(width / box.w, fittedHeight / box.h) : scale;
+  const contain = settings.fitMode !== 'cover';
+  const fittedScale = fit
+    ? (contain ? Math.min(width / box.w, fittedHeight / box.h) : Math.max(width / box.w, fittedHeight / box.h))
+    : scale;
   return { ...area, width, height: fit ? fittedHeight : height, scale: fittedScale,
     offsetX: fit ? (width - box.w * fittedScale) / 2 : 0,
     offsetY: fit ? (fittedHeight - box.h * fittedScale) / 2 : 0 };
@@ -210,7 +213,7 @@ export function exportPreview(doc: DesignDoc, settings: ExportSettings, target: 
   const output = exportOutputs(settings)[0];
   const { renderDoc, options } = rasterLayout(doc, output, target, signal);
   const paper = output.format === 'pdf' ? pdfPage(output.pdf) : undefined;
-  const layout = paper && pageLayout(paper, options.width, options.height, output.print);
+  const layout = paper && pageLayout(paper, options.width, options.height, output.print, output.fitMode);
   const width = layout?.pageWidth ?? options.width, height = layout?.pageHeight ?? options.height;
   const shrink = Math.min(1, PREVIEW_MAX_SIDE / Math.max(width, height));
   const bleedClip = layout?.trim && ((ctx: CanvasRenderingContext2D) => {
@@ -264,7 +267,7 @@ async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: Ex
   } else {
     // Pixel selections can have arbitrary alpha. Preserve their exact shape in SVG and PDF as an embedded image.
     const page = format === 'pdf' ? pdfPage(settings.pdf) : undefined;
-    const layout = page && pageLayout(page, options.width, options.height, settings.print);
+    const layout = page && pageLayout(page, options.width, options.height, settings.print, settings.fitMode);
     // On paper: pixels the SVG turns into an image are made at the chosen ppi (300) for the printed size; layers keep their own pixels.
     const ppi = settings.ppi ?? 300, ratio = layout ? printPixelRatio(layout.scale, ppi) : 1;
     if (layout) printPreflight(renderDoc, options.scale * layout.scale, deps.rasterSize ?? (() => null), ppi).forEach((m) => deps.notice?.(m));
@@ -310,7 +313,7 @@ async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: Ex
     });
     signal?.throwIfAborted();
     bytes = format === 'pdf' ? await svgToPdf(svg, options.width, options.height, page, settings.print,
-      [...found.values()].map((f) => ({ family: f.family, weight: f.weight, italic: f.italic, sfnt: woffToSfnt(f.woff) }))) : new Blob([svg], { type: 'image/svg+xml' });
+      [...found.values()].map((f) => ({ family: f.family, weight: f.weight, italic: f.italic, sfnt: woffToSfnt(f.woff) })), settings.fitMode) : new Blob([svg], { type: 'image/svg+xml' });
   }
   signal?.throwIfAborted();
   const extension = bytes.type === 'image/jpeg' ? 'jpg' : format;
