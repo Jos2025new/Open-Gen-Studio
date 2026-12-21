@@ -28,6 +28,7 @@ import { X } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { NewDocumentAdvanceTab } from './NewDocumentAdvanceTab';
+import { NewDocumentLibraryTab } from './NewDocumentLibraryTab';
 import { SimpleFooterSwatches } from './NewDocumentPopups';
 import './NewDocumentDialog.css';
 
@@ -467,46 +468,37 @@ export function NewDocumentDialog({
               </div>
 
               {category === 'templates' ? (
-                templates.length > 0 ? (
-                  <div className="new-doc-preset-rail" role="listbox" aria-label="Saved templates">
-                    {templates.map((t) => {
-                      const selected = (selectedTemplateId ?? templates[0]?.id) === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
-                          disabled={tplBusy}
-                          onClick={() => {
-                            setSelectedTemplateId(t.id);
-                            void openTemplate(t.id);
-                          }}
-                        >
-                          <span className="new-doc-preset-preview" aria-hidden="true">
-                            <span className="new-doc-tpl-preview-frame">
-                              <TemplateThumb item={t} guides={false} />
-                            </span>
+                <div className="new-doc-preset-rail" role="listbox" aria-label="Templates">
+                  {templates.map((t) => {
+                    const selected = selectedTemplateId === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
+                        disabled={tplBusy}
+                        onClick={() => {
+                          setSelectedTemplateId(t.id);
+                          void openTemplate(t.id);
+                        }}
+                      >
+                        <span className="new-doc-preset-preview" aria-hidden="true">
+                          <span className="new-doc-tpl-preview-frame">
+                            <TemplateThumb item={t} guides={false} />
                           </span>
-                          <span className="new-doc-preset-meta">
-                            <span className="new-doc-preset-name">{t.name}</span>
-                            <span className="new-doc-preset-dims">Saved template</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="new-doc-empty-tab">
-                    No saved templates yet. Save any design as a template from Document.
-                  </div>
-                )
-              ) : category === 'library' ? (
-                <div className="new-doc-preset-rail" role="listbox" aria-label="Library kits">
+                        </span>
+                        <span className="new-doc-preset-meta">
+                          <span className="new-doc-preset-name">{t.name}</span>
+                          <span className="new-doc-preset-dims">Saved template</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                   {KIT_KIND_LIST.map((k) => {
                     const { icon: Icon, singular } = KIT_META[k];
-                    const selected = selectedKit === k;
+                    const selected = !selectedTemplateId && selectedKit === k;
                     return (
                       <button
                         key={k}
@@ -516,6 +508,7 @@ export function NewDocumentDialog({
                         className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
                         disabled={newKit.busy}
                         onClick={() => {
+                          setSelectedTemplateId(null);
                           setSelectedKit(k);
                           void newKit.create(k);
                         }}
@@ -527,12 +520,19 @@ export function NewDocumentDialog({
                         </span>
                         <span className="new-doc-preset-meta">
                           <span className="new-doc-preset-name">{singular}</span>
-                          <span className="new-doc-preset-dims">Library kit</span>
+                          <span className="new-doc-preset-dims">Kit starter</span>
                         </span>
                       </button>
                     );
                   })}
                 </div>
+              ) : category === 'library' ? (
+                <NewDocumentLibraryTab
+                  sessionId={sessionId}
+                  background={background}
+                  colorTag={colorTag}
+                  onClose={onClose}
+                />
               ) : (
                 <div className="new-doc-preset-rail" role="listbox" aria-label="Document presets">
                   {presets.map((p) => {

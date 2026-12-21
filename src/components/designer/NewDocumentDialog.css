@@ -234,6 +234,38 @@
   color: var(--text-2);
 }
 
+.new-doc-lib-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.new-doc-lib-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  flex-wrap: wrap;
+}
+
+.new-doc-lib-img-frame {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.5rem;
+  border-radius: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.new-doc-lib-img-frame img,
+.new-doc-lib-img-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .new-doc-empty-tab {
   padding: 1.5rem 1rem;
   border: 1px dashed color-mix(in srgb, var(--border) 48%, transparent);
