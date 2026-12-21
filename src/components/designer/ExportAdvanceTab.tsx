@@ -67,6 +67,10 @@ export interface ExportAdvanceTabProps {
   setPageScope: (scope: ExportPageScope) => void;
   selectedPageId: string;
   setSelectedPageId: (id: string) => void;
+  selectedPageIds: string[];
+  setSelectedPageIds: (ids: string[]) => void;
+  targetLayerId?: string;
+  onSelectLayer: (layerId: string) => void;
   invalid?: string;
   error?: string;
   previewError?: string;
@@ -113,7 +117,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
   const statusMsg = p.progress || p.status;
 
   const footerSummary = p.pageScope === 'all'
-    ? `All ${pages.length} pages · ${p.folder ? 'Folder' : 'ZIP'}`
+    ? `${p.selectedPageIds.length} of ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}${p.selectedPageIds.length > 1 ? ` · ${p.folder ? 'Folder' : 'ZIP'}` : ''}`
     : p.pageScope === 'single'
       ? `${pages.find((pg) => pg.id === p.selectedPageId)?.name ?? activePage.name} · 1 file`
       : p.pageScope === 'objects'
@@ -142,6 +146,10 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
             setPageScope={p.setPageScope}
             selectedPageId={p.selectedPageId}
             setSelectedPageId={p.setSelectedPageId}
+            selectedPageIds={p.selectedPageIds}
+            setSelectedPageIds={p.setSelectedPageIds}
+            targetLayerId={p.targetLayerId}
+            onSelectLayer={p.onSelectLayer}
             onPatch={p.onPatch}
           />
 
@@ -569,6 +577,10 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
             setPageScope={p.setPageScope}
             selectedPageId={p.selectedPageId}
             setSelectedPageId={p.setSelectedPageId}
+            selectedPageIds={p.selectedPageIds}
+            setSelectedPageIds={p.setSelectedPageIds}
+            targetLayerId={p.targetLayerId}
+            onSelectLayer={p.onSelectLayer}
             canChooseDest={p.canChooseDest}
             folder={p.folder}
             namesLine={p.namesLine}

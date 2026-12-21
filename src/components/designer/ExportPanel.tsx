@@ -108,6 +108,7 @@ export function ExportPanel({
   const [folder, setFolder] = useState<FolderHandle>();
   const [pageScope, setPageScope] = useState<ExportPageScope>('active-export');
   const [selectedPageId, setSelectedPageId] = useState(() => activePageOf(doc).id);
+  const [selectedPageIds, setSelectedPageIds] = useState<string[]>(() => pagesOf(doc).map((pg) => pg.id));
 
   const custom = useStore((s) => s.settings.designExportPresets) ?? noPresets;
   const selectionVersion = useSelectionVersion();
@@ -204,7 +205,14 @@ export function ExportPanel({
       next.fitInstagram = undefined;
       if (options.format !== 'png' && options.format !== 'webp' && options.format !== 'svg') next.background = undefined;
     }
-    setDraft({ settings: next, target: options.area ? currentExportTarget(doc, next) : draft.target });
+    let nextTarget = options.area ? currentExportTarget(doc, next) : draft.target;
+    if (options.area === 'layer') {
+      const validLayer = doc.layers.find((l) => l.id === nextTarget && l.visible && l.type !== 'fx');
+      if (!validLayer) {
+        nextTarget = doc.layers.find((l) => l.visible && l.type !== 'fx')?.id;
+      }
+    }
+    setDraft({ settings: next, target: nextTarget });
     setError(undefined);
     setStatus(undefined);
   }
@@ -226,7 +234,17 @@ export function ExportPanel({
         const baseName = filename.trim() || doc.name;
         let files;
         if (pageScope === 'all') {
-          files = await exportAllPages(doc, { withBackground: withBg, scale, format: batchFormat });
+          const validIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
+          if (validIds.length === 0) throw new Error('Select at least one page to export.');
+          if (validIds.length === pages.length) {
+            files = await exportAllPages(doc, { withBackground: withBg, scale, format: batchFormat });
+          } else {
+            files = [];
+            for (const pgId of validIds) {
+              controller.signal.throwIfAborted();
+              files.push(await exportSinglePage(doc, pgId, { withBackground: withBg, scale, format: batchFormat }));
+            }
+          }
         } else if (pageScope === 'objects') {
           if (!objectPicks?.length) throw new Error('Pick objects on the canvas first.');
           const built = buildObjectsExportDoc(doc, objectPicks, withBg ? activePage.background : null);
@@ -336,8 +354,9 @@ export function ExportPanel({
   const batchFmt = (['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? settings.format : 'png');
   const currentSelectedPageId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
   const currentSelectedPage = pages.find((pg) => pg.id === currentSelectedPageId) ?? activePage;
+  const validSelectedPageIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
   const namesLine = !professional && pageScope === 'all'
-    ? `${pages.length} pages (.${batchFmt})${!folder ? ' · ZIP' : ''}`
+    ? `${validSelectedPageIds.length} ${validSelectedPageIds.length === 1 ? 'page' : 'pages'} (.${batchFmt})${validSelectedPageIds.length > 1 && !folder ? ' · ZIP' : ''}`
     : !professional && pageScope === 'single'
       ? `${(filename.trim() || doc.name).replace(/\s+/g, '-')}-${currentSelectedPage.name.replace(/\s+/g, '-')}.${batchFmt}`
       : !professional && pageScope === 'objects'
@@ -448,6 +467,14 @@ export function ExportPanel({
           setPageScope={setPageScope}
           selectedPageId={currentSelectedPageId}
           setSelectedPageId={setSelectedPageId}
+          selectedPageIds={validSelectedPageIds}
+          setSelectedPageIds={setSelectedPageIds}
+          targetLayerId={draft.target}
+          onSelectLayer={(layerId) => {
+            setDraft({ settings, target: layerId });
+            setError(undefined);
+            setStatus(undefined);
+          }}
           invalid={invalid}
           error={error}
           previewError={previewError}

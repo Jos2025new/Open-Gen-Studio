@@ -157,10 +157,12 @@ describe('export panel', () => {
   it('chooses the area with the app tabs', () => {
     mountAdv();
     const tabs = [...document.querySelectorAll('.export-area-tabs button')];
-    expect(tabs.map((b) => b.textContent)).toEqual(['Canvas', 'Drawing', 'Selection', 'Layer']);
-    click(tabs[1]);
+    expect(tabs.map((b) => b.textContent)).toEqual(['Canvas', 'Pages', 'Drawing', 'Selection', 'Layer']);
+    click(tabs[2]);
     expect(document.querySelector('.export-area-tabs .is-active')?.textContent).toBe('Drawing');
-    expect((tabs[2] as HTMLButtonElement).disabled).toBe(true);
+    expect((tabs[3] as HTMLButtonElement).disabled).toBe(true);
+    click(tabs[4]);
+    expect(document.querySelector('[aria-label="Target layer"]')).not.toBeNull();
   });
 
   it('says edited for a changed preset, and Custom only when none applies', () => {
@@ -336,10 +338,12 @@ describe('export panel', () => {
     root = createRoot(host);
     mountAdv(multiDoc as never);
 
+    expect(text()).toContain('Page 2 · 300 × 500 px');
+    const pagesTab = [...document.querySelectorAll('.export-area-tabs button')].find((b) => b.textContent?.startsWith('Pages'));
+    click(pagesTab);
     const section = document.querySelector('.pages-export-section') as HTMLElement | null;
     expect(section).not.toBeNull();
-    expect(section?.getAttribute('style')).toBeNull();
-    expect(text()).toContain('Page 2 · 300 × 500 px');
+    expect(section?.querySelectorAll('.export-page-row')).toHaveLength(2);
 
     choose('Format', 'PDF/X-4');
     expect(text()).toContain('Page 2 · native size · single file');

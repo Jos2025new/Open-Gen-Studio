@@ -338,6 +338,85 @@
   cursor: not-allowed;
 }
 
+.export-pages-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+}
+
+.export-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.export-pages-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.export-pages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 7.5rem;
+  overflow-y: auto;
+}
+
+.export-page-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.4375rem;
+  border-radius: var(--r-s);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.export-page-row:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.export-page-row.is-checked {
+  color: var(--text);
+}
+
+.export-page-row input {
+  margin: 0;
+  accent-color: var(--accent-ui, var(--accent));
+}
+
+.export-page-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-page-badge {
+  font-size: 0.625rem;
+  padding: 0.0625rem 0.3125rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-ui, var(--accent)) 14%, transparent);
+  color: var(--accent-ui, var(--accent));
+}
+
+.export-page-dims {
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
 .export-toggle-wrap {
   display: flex;
   align-items: flex-end;

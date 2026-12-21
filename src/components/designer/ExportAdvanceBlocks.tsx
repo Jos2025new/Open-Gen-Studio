@@ -54,6 +54,10 @@ export interface ExportAdvanceBlocksProps {
   setPageScope: (scope: ExportPageScope) => void;
   selectedPageId: string;
   setSelectedPageId: (id: string) => void;
+  selectedPageIds: string[];
+  setSelectedPageIds: (ids: string[]) => void;
+  targetLayerId?: string;
+  onSelectLayer: (layerId: string) => void;
   canChooseDest: boolean;
   folder?: FolderHandle;
   namesLine: string;
@@ -75,31 +79,35 @@ export function ExportScopeBlock(p: Pick<
   | 'setPageScope'
   | 'selectedPageId'
   | 'setSelectedPageId'
+  | 'selectedPageIds'
+  | 'setSelectedPageIds'
+  | 'targetLayerId'
+  | 'onSelectLayer'
   | 'onPatch'
 >) {
   const { settings } = p;
   const pages = pagesOf(p.doc);
   const multiPage = pages.length > 1;
   const activePage = activePageOf(p.doc);
-  const areaTab = settings.area === 'objects' ? 'selection' : settings.area;
+  const visibleLayers = p.doc.layers.filter((l) => l.visible && l.type !== 'fx');
+  const pagesTabActive = p.pageScope === 'all' || p.pageScope === 'single';
+  const areaTab: 'canvas' | 'pages' | 'content' | 'selection' | 'layer' = pagesTabActive
+    ? 'pages'
+    : settings.area === 'objects'
+      ? 'selection'
+      : settings.area;
   const showPdfxOpts = settings.format === 'pdfx4';
 
   if (p.professional && !(showPdfxOpts && multiPage)) return null;
 
-  const scopeOptions: Array<{ value: ExportPageScope; label: string }> = [
-    { value: 'active-export', label: multiPage ? 'Active page' : 'Current export' },
-    ...(multiPage ? [{ value: 'all' as const, label: `All pages (${pages.length})` }] : []),
-    ...(multiPage ? [{ value: 'single' as const, label: 'Single page…' }] : []),
-    ...(p.picked ? [{ value: 'objects' as const, label: 'Selected objects (unclamped)' }] : []),
-  ];
-
   const areaOptions: ReadonlyArray<{
-    value: 'canvas' | 'content' | 'selection' | 'layer';
+    value: 'canvas' | 'pages' | 'content' | 'selection' | 'layer';
     label: string;
     disabled?: boolean;
     tip?: string;
   }> = [
     { value: 'canvas', label: 'Canvas' },
+    { value: 'pages', label: multiPage ? `Pages (${pages.length})` : 'Pages' },
     { value: 'content', label: 'Drawing' },
     {
       value: 'selection',
@@ -109,6 +117,15 @@ export function ExportScopeBlock(p: Pick<
     },
     { value: 'layer', label: 'Layer' },
   ];
+
+  const allChecked = pages.length > 0 && p.selectedPageIds.length === pages.length;
+
+  function togglePageId(id: string) {
+    const next = p.selectedPageIds.includes(id)
+      ? p.selectedPageIds.filter((x) => x !== id)
+      : [...p.selectedPageIds, id];
+    p.setSelectedPageIds(next);
+  }
 
   return (
     <div className="export-scope-bar">
@@ -126,17 +143,91 @@ export function ExportScopeBlock(p: Pick<
                   disabled={opt.disabled}
                   data-tip={opt.disabled ? opt.tip : undefined}
                   className={`new-doc-cat-tab ${active ? 'is-active' : ''}`}
-                  onClick={() =>
+                  onClick={() => {
+                    if (opt.value === 'pages') {
+                      p.setPageScope('all');
+                      if (!['png', 'jpg', 'webp', 'svg'].includes(settings.format)) {
+                        p.onPatch({ format: 'png' });
+                      }
+                      return;
+                    }
+                    p.setPageScope('active-export');
                     p.onPatch({
                       area: opt.value === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : opt.value,
-                    })
-                  }
+                    });
+                  }}
                 >
                   {opt.label}
                 </button>
               );
             })}
           </div>
+
+          {areaTab === 'pages' && (
+            <div className="export-pages-panel pages-export-section">
+              <div className="export-pages-head">
+                <span className="new-doc-field-label">
+                  Pages ({p.selectedPageIds.length} of {pages.length} selected)
+                </span>
+                <div className="export-pages-actions">
+                  <button
+                    type="button"
+                    className={`new-doc-chip-btn ${allChecked ? 'is-active' : ''}`}
+                    onClick={() => p.setSelectedPageIds(pages.map((pg) => pg.id))}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className={`new-doc-chip-btn ${p.selectedPageIds.length === 1 && p.selectedPageIds[0] === activePage.id ? 'is-active' : ''}`}
+                    onClick={() => p.setSelectedPageIds([activePage.id])}
+                  >
+                    Active
+                  </button>
+                </div>
+              </div>
+              <div className="export-pages-list" role="group" aria-label="Pages to export">
+                {pages.map((pg) => {
+                  const checked = p.selectedPageIds.includes(pg.id);
+                  return (
+                    <label key={pg.id} className={`export-page-row ${checked ? 'is-checked' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => togglePageId(pg.id)}
+                      />
+                      <span className="export-page-name">
+                        {pg.name}
+                        {pg.id === activePage.id && <span className="export-page-badge">Active</span>}
+                      </span>
+                      <span className="export-page-dims num">{pg.width} × {pg.height} px</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {areaTab === 'layer' && (
+            <div className="new-doc-adv-row">
+              {visibleLayers.length > 0 ? (
+                <div className="new-doc-field is-grow">
+                  <span className="new-doc-field-label">Layer ({visibleLayers.length})</span>
+                  <OptionSelect
+                    value={visibleLayers.some((l) => l.id === p.targetLayerId) ? p.targetLayerId! : visibleLayers[0].id}
+                    ariaLabel="Target layer"
+                    options={visibleLayers.map((l) => ({
+                      value: l.id,
+                      label: `${l.name} (${l.type})`,
+                    }))}
+                    onChange={p.onSelectLayer}
+                  />
+                </div>
+              ) : (
+                <p className="export-hint-text">No visible layers to export.</p>
+              )}
+            </div>
+          )}
 
           {areaTab === 'selection' && p.picked && p.pixels && (
             <div className="new-doc-adv-row">
@@ -155,7 +246,7 @@ export function ExportScopeBlock(p: Pick<
             </div>
           )}
 
-          {p.targetChanged && (
+          {areaTab !== 'pages' && p.targetChanged && (
             <button
               type="button"
               className="new-doc-chip-btn"
@@ -163,44 +254,6 @@ export function ExportScopeBlock(p: Pick<
             >
               Use current {settings.area === 'layer' ? 'layer' : settings.area === 'objects' ? 'objects' : 'selection'}
             </button>
-          )}
-
-          {(multiPage || p.picked) && (
-            <div className="new-doc-adv-row pages-export-section">
-              <div className="new-doc-field is-grow">
-                <span className="new-doc-field-label">
-                  Pages &amp; Objects ({pages.length} {pages.length === 1 ? 'page' : 'pages'})
-                </span>
-                <OptionSelect
-                  value={p.pageScope}
-                  ariaLabel="Page scope"
-                  options={scopeOptions}
-                  onChange={(nextScope) => {
-                    p.setPageScope(nextScope);
-                    if (
-                      nextScope !== 'active-export'
-                      && !['png', 'jpg', 'webp', 'svg'].includes(settings.format)
-                    ) {
-                      p.onPatch({ format: 'png' });
-                    }
-                  }}
-                />
-              </div>
-              {p.pageScope === 'single' && multiPage && (
-                <div className="new-doc-field is-grow">
-                  <span className="new-doc-field-label">Page</span>
-                  <OptionSelect
-                    value={p.selectedPageId}
-                    ariaLabel="Target page"
-                    options={pages.map((pg) => ({
-                      value: pg.id,
-                      label: `${pg.name} (${pg.width}×${pg.height})`,
-                    }))}
-                    onChange={p.setSelectedPageId}
-                  />
-                </div>
-              )}
-            </div>
           )}
         </>
       )}
