@@ -79,6 +79,7 @@ export function PanelRail({
   onTogglePanelSide,
   onToggleRailSide,
   onToggleHoverPeek,
+  onToggleFlushDock,
   onDockAll,
   onRestoreLayout,
 }: {
@@ -97,6 +98,7 @@ export function PanelRail({
   onTogglePanelSide?: () => void;
   onToggleRailSide: () => void;
   onToggleHoverPeek?: () => void;
+  onToggleFlushDock?: () => void;
   onDockAll: () => void;
   onRestoreLayout: () => void;
 }) {
@@ -184,7 +186,7 @@ export function PanelRail({
 
   return (
     <nav
-      className={`panel-rail panel-side-${layout.panelSide}${standalone ? ' is-standalone' : ''}${dockTarget ? ' is-dock-target' : ''}`}
+      className={`panel-rail panel-side-${layout.panelSide}${standalone ? ' is-standalone' : ''}${layout.flushDock ? ' is-flush' : ''}${dockTarget ? ' is-dock-target' : ''}`}
       aria-label="Inspector modules"
       onMouseLeave={onLeaveRail}
     >
@@ -326,6 +328,15 @@ export function PanelRail({
                     right={<span className="kbd">{layout.hoverPeek ? 'On' : 'Off'}</span>}
                     detail="Preview a floating panel when hovering rail icons"
                     onClick={() => { onToggleHoverPeek(); }}
+                  />
+                )}
+                {onToggleFlushDock && (
+                  <MenuItem
+                    icon={PanelRight}
+                    label="Panel style"
+                    right={<span className="kbd">{layout.flushDock ? 'Flush' : 'Floating'}</span>}
+                    detail="Blend side panel into workspace with a single hairline border"
+                    onClick={() => { onToggleFlushDock(); }}
                   />
                 )}
                 {onTogglePanelSide && (

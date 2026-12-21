@@ -71,6 +71,47 @@
   border-radius: var(--r-m, var(--toolbar-radius));
 }
 
+/* Optional Flush (embedded) mode: removes floating white card & shadow, keeping a single hairline border */
+.panel-rail.is-standalone.is-flush {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  border: 0;
+  border-left: 1px solid var(--panel-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.panel-rail.is-standalone.is-flush.panel-side-left {
+  left: 0;
+  right: auto;
+  border-left: 0;
+  border-right: 1px solid var(--panel-line);
+}
+
+.ws-designer .layers-panel.modular-panel.is-flush:not(.is-peek) {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  border: 0;
+  border-left: 1px solid var(--panel-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ws-designer .layers-panel.modular-panel.is-flush.panel-side-left:not(.is-peek) {
+  left: 0;
+  right: auto;
+  border-left: 0;
+  border-right: 1px solid var(--panel-line);
+}
+
+.layers-panel.modular-panel.is-flush .panel-rail {
+  background: transparent;
+}
+
 .layers-panel.modular-panel.is-peek {
   top: 0;
   bottom: auto;
