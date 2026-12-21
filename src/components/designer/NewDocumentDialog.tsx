@@ -479,8 +479,10 @@ export function NewDocumentDialog({
                           aria-selected={selected}
                           className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
                           disabled={tplBusy}
-                          onClick={() => setSelectedTemplateId(t.id)}
-                          onDoubleClick={() => void openTemplate(t.id)}
+                          onClick={() => {
+                            setSelectedTemplateId(t.id);
+                            void openTemplate(t.id);
+                          }}
                         >
                           <span className="new-doc-preset-preview" aria-hidden="true">
                             <span className="new-doc-tpl-preview-frame">
@@ -513,8 +515,10 @@ export function NewDocumentDialog({
                         aria-selected={selected}
                         className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
                         disabled={newKit.busy}
-                        onClick={() => setSelectedKit(k)}
-                        onDoubleClick={() => void newKit.create(k)}
+                        onClick={() => {
+                          setSelectedKit(k);
+                          void newKit.create(k);
+                        }}
                       >
                         <span className="new-doc-preset-preview" aria-hidden="true">
                           <span className="new-doc-kit-glyph">
