@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import { MAX_EXPORT_SIDE } from '../../engine/design/exportLimits';
 import type { FolderHandle } from '../../engine/design/exportFolder';
@@ -18,7 +18,7 @@ import { Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { ExportAdvanceBlocks, type ExportPageScope } from './ExportAdvanceBlocks';
 import { ExportRows, withRows } from './ExportFields';
-import { ExportBgSwatch, ExportFormatSelect, ExportPresetDropdown } from './ExportPopups';
+import { ExportBgSwatch, ExportCanvasPreview, ExportFormatSelect, ExportPresetDropdown } from './ExportPopups';
 import { OptionSelect } from './NewDocumentPopups';
 
 export type { ExportPageScope } from './ExportAdvanceBlocks';
@@ -516,50 +516,5 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
         </div>
       </div>
     </form>
-  );
-}
-
-function ExportCanvasPreview({
-  image,
-  transparent,
-  ratio,
-  stale,
-  layout,
-}: {
-  image?: HTMLCanvasElement;
-  transparent: boolean;
-  ratio: number;
-  stale: boolean;
-  layout?: ReturnType<typeof pageLayout>;
-}) {
-  const shown = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const target = shown.current;
-    if (!image || !target) return;
-    target.width = image.width;
-    target.height = image.height;
-    target.getContext('2d')?.drawImage(image, 0, 0);
-  }, [image]);
-  const trim = layout?.trim;
-  return (
-    <div className={`design-export-frame export-preview-frame${stale ? ' is-stale' : ''}`} aria-busy={stale}>
-      <div
-        className={`design-export-page${transparent ? ' is-transparent' : ''}`}
-        style={{ '--ratio': ratio } as React.CSSProperties}
-      >
-        {image && <canvas ref={shown} className="design-export-preview" role="img" aria-label="Export preview" />}
-        {layout && trim && (
-          <span
-            className="design-export-trim"
-            style={{
-              left: `${(trim.x / layout.pageWidth) * 100}%`,
-              top: `${(trim.y / layout.pageHeight) * 100}%`,
-              width: `${(trim.w / layout.pageWidth) * 100}%`,
-              height: `${(trim.h / layout.pageHeight) * 100}%`,
-            }}
-          />
-        )}
-      </div>
-    </div>
   );
 }

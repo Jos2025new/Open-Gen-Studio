@@ -64,9 +64,18 @@ describe('export panel', () => {
     expect(modeTabs.map((b) => b.textContent?.trim())).toEqual(['Simple', 'Advance']);
 
     const catTabs = [...document.querySelectorAll('[aria-label="Export categories"] [role="tab"]')];
-    expect(catTabs.map((b) => b.textContent?.trim())).toEqual(['Share', 'Print', 'Work', 'Apps', 'Saved']);
+    expect(catTabs.map((b) => b.textContent?.trim())).toEqual(['Canvas', 'Share', 'Print', 'Work', 'Apps', 'Saved']);
+
+    // Default tab is Canvas with live preview and extension button
+    const canvasCards = [...document.querySelectorAll('.new-doc-preset-card')];
+    expect(canvasCards.map((c) => c.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('Original'), expect.stringContaining('Retina 2×')]),
+    );
+    expect(document.querySelector('.export-simple-preview .export-preview-frame')).not.toBeNull();
+    expect(document.querySelector('.export-ext-btn')?.textContent?.trim()).toBe('.png');
 
     // Share presets
+    click(catTabs.find((b) => b.textContent?.trim() === 'Share'));
     const shareCards = [...document.querySelectorAll('.new-doc-preset-card')];
     expect(shareCards.map((c) => c.textContent)).toEqual(
       expect.arrayContaining([expect.stringContaining('WhatsApp'), expect.stringContaining('Instagram'), expect.stringContaining('Lightweight web')]),

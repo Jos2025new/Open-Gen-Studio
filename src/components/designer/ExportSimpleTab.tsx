@@ -2,19 +2,38 @@ import { useState } from 'react';
 import {
   BUILTIN_EXPORTS,
   exportRows,
+  pageLayout,
   type CustomExportPreset,
   type ExportSettings,
 } from '../../engine/design/exportSettings';
 import { Button } from '../ui/primitives';
-import { EXPORT_GROUPS, ExportBgSwatch, presetIcon, presetSummary, type ExportGroupTab } from './ExportPopups';
+import {
+  CANVAS_EXPORTS,
+  ExportBgSwatch,
+  ExportCanvasPreview,
+  ExportFormatSelect,
+  exportPresetThumbBox,
+  presetIcon,
+  presetSummary,
+  SIMPLE_EXPORT_GROUPS,
+  type SimpleExportGroupTab,
+} from './ExportPopups';
 
 export interface ExportSimpleTabProps {
   docName: string;
+  docWidth: number;
+  docHeight: number;
   filename: string;
   setFilename: (v: string) => void;
   choice: string;
   settings: ExportSettings;
   custom: readonly CustomExportPreset[];
+  geometry?: { width: number; height: number; box: { w: number; h: number } };
+  layout?: ReturnType<typeof pageLayout>;
+  info: string;
+  deliveredKb?: number;
+  previewImage?: HTMLCanvasElement;
+  previewStale: boolean;
   pageColor: string | null;
   professional: boolean;
   instagramFit: boolean;
@@ -30,28 +49,35 @@ export interface ExportSimpleTabProps {
   onCancel: () => void;
 }
 
-function initialGroupFor(choice: string, custom: readonly CustomExportPreset[]): ExportGroupTab {
+function initialGroupFor(choice: string, custom: readonly CustomExportPreset[]): SimpleExportGroupTab {
+  if (!choice || CANVAS_EXPORTS.some((p) => p.id === choice)) return 'Canvas';
   const builtin = BUILTIN_EXPORTS.find((p) => p.id === choice);
-  if (builtin) return builtin.group as ExportGroupTab;
+  if (builtin) return builtin.group as SimpleExportGroupTab;
   if (custom.some((p) => p.id === choice)) return 'Saved';
-  return 'Share';
+  return 'Canvas';
 }
 
 export function ExportSimpleTab(p: ExportSimpleTabProps) {
-  const [group, setGroup] = useState<ExportGroupTab>(() => initialGroupFor(p.choice, p.custom));
+  const [group, setGroup] = useState<SimpleExportGroupTab>(() => initialGroupFor(p.choice, p.custom));
 
-  const items = group === 'Saved'
-    ? p.custom.map((item) => ({ id: item.id, name: item.name, settings: item.settings }))
-    : BUILTIN_EXPORTS.filter((item) => item.group === group).map((item) => ({
-      id: item.id,
-      name: item.name,
-      settings: item.settings,
-    }));
+  const items = group === 'Canvas'
+    ? CANVAS_EXPORTS
+    : group === 'Saved'
+      ? p.custom.map((item) => ({ id: item.id, name: item.name, settings: item.settings }))
+      : BUILTIN_EXPORTS.filter((item) => item.group === group).map((item) => ({
+        id: item.id,
+        name: item.name,
+        settings: item.settings,
+      }));
 
   const rows = exportRows(p.settings);
   const canTransparent = rows.some((r) => r.format === 'png' || r.format === 'webp' || r.format === 'svg');
-  const activeSummary = presetSummary(p.settings);
-  const showIgFit = p.instagramFit || (p.settings.preset === 'instagram' && p.settings.fitInstagram);
+  const previewRatio = p.layout
+    ? p.layout.pageWidth / p.layout.pageHeight
+    : p.geometry
+      ? p.geometry.width / p.geometry.height
+      : Math.max(1, p.docWidth) / Math.max(1, p.docHeight);
+  const activeSummary = p.info || presetSummary(p.settings);
   const errMsg = p.invalid || p.error || p.previewError;
   const statusMsg = p.progress || p.status;
 
@@ -66,7 +92,7 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
     >
       <div className="new-doc-body">
         <div className="new-doc-cats" role="tablist" aria-label="Export categories">
-          {EXPORT_GROUPS.map((g) => (
+          {SIMPLE_EXPORT_GROUPS.map((g) => (
             <button
               key={g}
               type="button"
@@ -87,8 +113,10 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
         ) : (
           <div className="new-doc-preset-rail" role="listbox" aria-label="Export presets">
             {items.map((item) => {
-              const selected = p.choice === item.id;
+              const selected = p.choice === item.id
+                || (group === 'Canvas' && !p.choice && item.id === 'canvas-1x' && p.settings.format === 'png' && p.settings.size === 1);
               const Icon = presetIcon(item.id, item.settings.format);
+              const box = exportPresetThumbBox(item.id, item.settings, p.docWidth, p.docHeight);
               return (
                 <button
                   key={item.id}
@@ -100,8 +128,11 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
                   onClick={() => p.onSelectPreset(item.id, item.settings)}
                 >
                   <span className="new-doc-preset-preview" aria-hidden="true">
-                    <span className="new-doc-kit-glyph">
-                      <Icon size={22} aria-hidden="true" />
+                    <span
+                      className="new-doc-preset-sheet export-preset-sheet"
+                      style={{ width: box.width, height: box.height }}
+                    >
+                      <Icon size={15} aria-hidden="true" />
                     </span>
                   </span>
                   <span className="new-doc-preset-meta">
@@ -114,9 +145,19 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
           </div>
         )}
 
-        {(showIgFit || activeSummary) && (
-          <div className="export-simple-meta">
-            <span className="export-simple-summary num">{activeSummary}</span>
+        <div className="new-doc-preview-box export-simple-preview">
+          <ExportCanvasPreview
+            image={p.previewImage}
+            transparent={p.pageColor === null && !p.layout}
+            ratio={previewRatio}
+            stale={p.previewStale}
+            layout={p.layout}
+            compact
+          />
+          <div className="export-simple-preview-foot">
+            <span className="export-simple-summary num">
+              {activeSummary}{p.deliveredKb ? ` · ${p.deliveredKb} KB` : ''}
+            </span>
             {p.instagramFit && (
               <button
                 type="button"
@@ -138,7 +179,7 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
               </button>
             )}
           </div>
-        )}
+        </div>
 
         {p.warnings.map((note) => (
           <p className="export-warn-note" role="note" key={note}>{note}</p>
@@ -165,6 +206,12 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
               onChange={(e) => p.setFilename(e.target.value)}
             />
           </div>
+          <ExportFormatSelect
+            value={p.settings.format}
+            onChange={(format) => p.onPatch({ format, outputs: undefined })}
+            compact
+            placement="top-start"
+          />
           {!p.professional && (
             <ExportBgSwatch
               background={p.pageColor}

@@ -386,11 +386,19 @@ export function ExportPanel({
       {mode === 'simple' ? (
         <ExportSimpleTab
           docName={doc.name}
+          docWidth={activePage.width}
+          docHeight={activePage.height}
           filename={filename}
           setFilename={(v) => { setFilename(v); setStatus(undefined); }}
           choice={choice}
           settings={settings}
           custom={custom}
+          geometry={geometry}
+          layout={layout}
+          info={info}
+          deliveredKb={delivered?.kb}
+          previewImage={image ?? lastImage}
+          previewStale={!image}
           pageColor={pageColor}
           professional={professional}
           instagramFit={instagramFit}
