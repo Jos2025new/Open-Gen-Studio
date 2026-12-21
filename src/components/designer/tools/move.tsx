@@ -392,7 +392,7 @@ const gestures = {
 function MoveSettings({ sessionId, doc, selectedCurve }: ToolSettingsProps) {
   const influence = useStore((s) => s.ui.lineartInfluence ?? 80);
   const { curve, applyCurveStyle } = curveStyle(sessionId, doc, selectedCurve);
-  return <div className="tool-settings" role="toolbar" aria-label="Edit settings"><EditModeToggle /><AutoSelectToggle />{getSelection(doc.id) && <span className="tool-setting" title="Drag inside the selection to cut it into a movable layer; vectors stay editable">Move selection · drag inside</span>}<SnapControl /><EditOps sessionId={sessionId} doc={doc} /><InlineSlider label="Influence" unit="px" min={1} max={500} value={influence} onChange={(v) => setUi({ lineartInfluence: v })} />{curve && <StrokeStyleFields value={curve} onChange={applyCurveStyle} />}</div>;
+  return <div className="tool-settings" role="toolbar" aria-label="Edit settings"><EditModeToggle /><AutoSelectToggle />{getSelection(doc.id) && <span className="tool-setting" title="Drag inside the selection to cut it into a movable layer; vectors stay editable">Move selection · drag inside</span>}<SnapControl /><EditOps sessionId={sessionId} doc={doc} /><InlineSlider label="Influence" unit="px" min={1} max={500} value={influence} onChange={(v) => setUi({ lineartInfluence: v })} />{curve && <StrokeStyleFields docId={doc.id} value={curve} onChange={applyCurveStyle} />}</div>;
 }
 
 function corners(b: { x: number; y: number; w: number; h: number }): Array<[number, number]> {

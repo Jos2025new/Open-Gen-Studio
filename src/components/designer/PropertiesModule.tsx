@@ -78,6 +78,7 @@ export function PropertiesModule({
                     : `No stroke picked: changes apply to all ${layer.strokes.length} strokes. Pick one with Edit (click; Ctrl-click for more) to style it alone.`}
                 </p>
                 <StrokeStyleFields
+                  docId={doc.id}
                   value={targets[targets.length - 1]}
                   onChange={(p) => patch({ strokes: layer.strokes!.map((st) => (ids.has(st.id) ? { ...st, ...p } : st)) })}
                 />
