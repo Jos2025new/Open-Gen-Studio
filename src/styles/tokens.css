@@ -26,7 +26,7 @@
   --text: #e3e3e3;
   --text-2: #c4c7c5;
   --text-3: #8d908e;
-  --text-4: #747775;
+  --text-4: #848785;
 
   /* Accent and selection tokens live in accents.css (lima by default).
      --accent-ui subordinates secondary controls (sliders, toggles, rail ticks, bars) to --accent
@@ -155,7 +155,7 @@
   --surface: #232327; --surface-2: #2a2a2e; --surface-3: #313135; --surface-hover: #2a2a2e;
   --overlay: rgba(12, 12, 13, 0.72);
   --border: #313135; --border-strong: #3f3f44; --border-focus: #8d8d8f;
-  --text: #e8e8ea; --text-2: #cbccd0; --text-3: #8d8d8f; --text-4: #6b6b70;
+  --text: #e8e8ea; --text-2: #cbccd0; --text-3: #8d8d8f; --text-4: #8a8a8d;
 }
 [data-base="claro"] {
   color-scheme: light;
@@ -163,7 +163,7 @@
   --surface: #fbfaf8; --surface-2: #e9e6e1; --surface-3: #dedad4; --surface-hover: #ebe8e3;
   --overlay: rgba(241, 239, 236, 0.72);
   --border: #d8d4ce; --border-strong: #bdb8b0; --border-focus: #6e6b67;
-  --text: #111111; --text-2: #4a4846; --text-3: #6e6b67; --text-4: #9a968f;
+  --text: #111111; --text-2: #4a4846; --text-3: #6e6b67; --text-4: #6f6c68;
   --danger: #b3261e; --danger-soft: rgba(179, 38, 30, 0.1); --warn: #8a5a00; --ok: #1e6b3a;
   /* Light bases: soft grey shadows (Material-like); the dark ones read as smudges on white. */
   --shadow-pop: 0 8px 24px rgba(60, 64, 67, 0.12), 0 2px 6px rgba(60, 64, 67, 0.08);
@@ -184,7 +184,7 @@
   --surface: #f0f4f9; --surface-2: #e9eef6; --surface-3: #dde3ea; --surface-hover: #e6ebf2;
   --overlay: rgba(255, 255, 255, 0.72);
   --border: #d3dbe5; --border-strong: #c4c7c5; --border-focus: #747775;
-  --text: #1f1f1f; --text-2: #444746; --text-3: #5f6368; --text-4: #80868b;
+  --text: #1f1f1f; --text-2: #444746; --text-3: #5f6368; --text-4: #6b7075;
   --danger: #b3261e; --danger-soft: rgba(179, 38, 30, 0.1); --warn: #7a5300; --ok: #146c2e;
   /* Light bases: soft grey shadows (Material-like); the dark ones read as smudges on white. */
   --shadow-pop: 0 8px 24px rgba(60, 64, 67, 0.12), 0 2px 6px rgba(60, 64, 67, 0.08);
@@ -204,7 +204,7 @@
   --bg: #0a0a0b; --bg-canvas: #0d0d0f; --surface: #151518; --surface-2: #1d1d21; --surface-3: #28282d; --surface-hover: #232328;
   --overlay: rgba(6, 6, 8, 0.72);
   --border: #2a2a30; --border-strong: #3a3a42; --border-focus: #575761;
-  --text: #ececf0; --text-2: #c3c3cb; --text-3: #8e8e98; --text-4: #61616a;
+  --text: #ececf0; --text-2: #c3c3cb; --text-3: #8e8e98; --text-4: #7f7f89;
   --danger: #f06a6a; --danger-soft: rgba(240, 106, 106, 0.12); --warn: #ffc25e; --ok: #86e3a5;
   --r-s: 6px; --r-m: 16px; --r-l: 24px;
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 8px 24px rgba(0, 0, 0, 0.25);

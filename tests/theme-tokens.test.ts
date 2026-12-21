@@ -99,13 +99,18 @@ describe('theme tokens: contrast (WCAG >= 4.5) for every base x accent', () => {
   for (const base of BASES) for (const accent of ACCENTS) {
     it(`${base} + ${accent}`, () => {
       const t = themeOf(base, accent);
-      for (const k of ['--surface', '--bg-canvas', '--text', '--text-2', '--text-3', '--accent', '--accent-ink', '--select-on']) {
+      for (const k of ['--surface', '--bg', '--bg-canvas', '--text', '--text-2', '--text-3', '--text-4', '--accent', '--accent-ink', '--select-on']) {
         expect(t[k], `${k} is a hex colour`).toMatch(/^#[0-9a-fA-F]{6}$/);
       }
-      for (const text of ['--text', '--text-2', '--text-3']) {
-        for (const ground of ['--surface', '--bg-canvas']) {
+      for (const text of ['--text', '--text-2', '--text-3', '--text-4']) {
+        for (const ground of ['--surface', '--bg', '--bg-canvas']) {
           expect(ratio(t[text], t[ground]), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
         }
+      }
+      for (const ground of ['--surface', '--bg', '--bg-canvas']) {
+        expect(ratio(t['--text'], t[ground]), `hierarchy text>text-2 on ${ground}`).toBeGreaterThan(ratio(t['--text-2'], t[ground]));
+        expect(ratio(t['--text-2'], t[ground]), `hierarchy text-2>text-3 on ${ground}`).toBeGreaterThan(ratio(t['--text-3'], t[ground]));
+        expect(ratio(t['--text-3'], t[ground]), `hierarchy text-3>text-4 on ${ground}`).toBeGreaterThan(ratio(t['--text-4'], t[ground]));
       }
       // Primary ink on its fill: the flat accent and, in Aurora, every gradient stop.
       for (const fill of [t['--accent'], ...hexes(t['--accent-grad'] ?? '')]) {
@@ -152,7 +157,7 @@ describe('theme tokens: bases, radii and accents', () => {
 const TODAY: Record<string, string> = {
   '--bg': '#0a0a0b', '--bg-canvas': '#0d0d0f', '--surface': '#151518', '--surface-2': '#1d1d21', '--surface-3': '#28282d', '--surface-hover': '#232328',
   '--overlay': 'rgba(6, 6, 8, 0.72)', '--border': '#2a2a30', '--border-strong': '#3a3a42', '--border-focus': '#575761',
-  '--text': '#ececf0', '--text-2': '#c3c3cb', '--text-3': '#8e8e98', '--text-4': '#61616a',
+  '--text': '#ececf0', '--text-2': '#c3c3cb', '--text-3': '#8e8e98', '--text-4': '#7f7f89', // C11: bumped from #61616a for WCAG AA (>= 4.5:1)
   '--accent': '#d8ff3a', '--accent-soft': 'rgba(216, 255, 58, 0.14)', '--accent-line': 'rgba(216, 255, 58, 0.45)', '--accent-ink': '#0b0c05',
   '--danger': '#f06a6a', '--danger-soft': 'rgba(240, 106, 106, 0.12)', '--warn': '#ffc25e', '--ok': '#86e3a5',
   '--type-text': '#c3c3cb', '--type-image': '#9cc4ff', '--type-video': '#d2b4ff', '--type-audio': '#8ce6c4',

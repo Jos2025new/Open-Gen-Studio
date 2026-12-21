@@ -13,7 +13,7 @@ function hex(h: number, s: number, v: number) {
   return '#' + rgb.map((n) => Math.round((n + m) * 255).toString(16).padStart(2, '0')).join('');
 }
 
-export function ColorPlane({ value, hue, onHueChange, onChange }: { value: string; hue: number; onHueChange?: (hue: number) => void; onChange: (color: string) => void }) {
+export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onChange }: { value: string; hue: number; onHueChange?: (hue: number) => void; onDragStart?: () => void; onCommit?: () => void; onChange: (color: string) => void }) {
   const parsed = hsv(value);
   // Keep exact (s, v) locally when the hex matches our own output so low-brightness 8-bit quantization never snaps the dot left.
   const [exact, setExact] = useState<{ s: number; v: number; hex: string } | null>(null);
@@ -44,11 +44,11 @@ export function ColorPlane({ value, hue, onHueChange, onChange }: { value: strin
 
   return <div className="color-plane-controls">
     <div className="color-plane" role="group" tabIndex={0} aria-roledescription="Two-axis color control" aria-label={`Color saturation and brightness, ${Math.round(activeS * 100)} and ${Math.round(activeV * 100)} percent. Use left and right arrows for saturation, up and down for brightness.`} style={{ backgroundColor: `hsl(${hue} 100% 50%)` }}
-      onPointerDown={(e) => { if (e.button !== 0) return; draggingPlane.current = true; e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); point(e); }}
+      onPointerDown={(e) => { if (e.button !== 0) return; draggingPlane.current = true; onDragStart?.(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); point(e); }}
       onPointerMove={(e) => { if (draggingPlane.current) point(e); }}
-      onPointerUp={() => { draggingPlane.current = false; }}
-      onPointerCancel={() => { draggingPlane.current = false; }}
-      onLostPointerCapture={() => { draggingPlane.current = false; }}
+      onPointerUp={() => { if (!draggingPlane.current) return; draggingPlane.current = false; onCommit?.(); }}
+      onPointerCancel={() => { if (!draggingPlane.current) return; draggingPlane.current = false; onCommit?.(); }}
+      onLostPointerCapture={() => { if (!draggingPlane.current) return; draggingPlane.current = false; onCommit?.(); }}
       onKeyDown={(e) => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
@@ -68,11 +68,11 @@ export function ColorPlane({ value, hue, onHueChange, onChange }: { value: strin
         aria-valuemin={0}
         aria-valuemax={359}
         aria-valuenow={Math.round(hue)}
-        onPointerDown={(e) => { if (e.button !== 0) return; draggingHue.current = true; e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); pickHue(e); }}
+        onPointerDown={(e) => { if (e.button !== 0) return; draggingHue.current = true; onDragStart?.(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); pickHue(e); }}
         onPointerMove={(e) => { if (draggingHue.current) pickHue(e); }}
-        onPointerUp={() => { draggingHue.current = false; }}
-        onPointerCancel={() => { draggingHue.current = false; }}
-        onLostPointerCapture={() => { draggingHue.current = false; }}
+        onPointerUp={() => { if (!draggingHue.current) return; draggingHue.current = false; onCommit?.(); }}
+        onPointerCancel={() => { if (!draggingHue.current) return; draggingHue.current = false; onCommit?.(); }}
+        onLostPointerCapture={() => { if (!draggingHue.current) return; draggingHue.current = false; onCommit?.(); }}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           e.preventDefault();
