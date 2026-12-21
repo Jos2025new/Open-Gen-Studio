@@ -28,6 +28,7 @@ import { X } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { NewDocumentAdvanceTab } from './NewDocumentAdvanceTab';
+import { SimpleFooterSwatches } from './NewDocumentPopups';
 import './NewDocumentDialog.css';
 
 type DialogMode = 'simple' | 'advance';
@@ -87,9 +88,15 @@ export function NewDocumentDialog({
   const [marginLeftStr, setMarginLeftStr] = useState('0');
   const [marginRightStr, setMarginRightStr] = useState('0');
   const [marginsLinked, setMarginsLinked] = useState(true);
-  const [layerCountStr, setLayerCountStr] = useState('1');
-  const [layerTypes, setLayerTypes] = useState<StarterLayerType[]>(['raster']);
+  const [selectedResolution, setSelectedResolution] = useState<number | null>(null);
+  const [layerCounts, setLayerCounts] = useState<Record<StarterLayerType, number>>({
+    raster: 1,
+    vector: 0,
+    text: 0,
+  });
   const [startLayerStr, setStartLayerStr] = useState('1');
+
+  const totalLayers = layerCounts.raster + layerCounts.vector + layerCounts.text;
 
   useDialogFocus(open, dialogRef);
 
@@ -114,10 +121,10 @@ export function NewDocumentDialog({
   }, [open]);
 
   useEffect(() => {
-    const maxL = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
+    const maxL = Math.max(1, totalLayers);
     const curStart = Math.round(Number(startLayerStr) || 1);
     if (curStart > maxL) setStartLayerStr(String(maxL));
-  }, [layerCountStr, startLayerStr]);
+  }, [totalLayers, startLayerStr]);
 
   useEffect(() => {
     if (!open) return;
@@ -157,11 +164,18 @@ export function NewDocumentDialog({
     if (!found) return;
     const nextDpi = found.dpi ?? 72;
     const nextUnit = found.unit ?? unit;
+    let targetW = found.width;
+    let targetH = found.height;
+    if (selectedResolution && found.width > 0 && found.height > 0) {
+      const long = Math.min(MAX_SIDE, selectedResolution);
+      targetW = found.width >= found.height ? long : Math.max(1, Math.round(long * (found.width / found.height)));
+      targetH = found.width >= found.height ? Math.max(1, Math.round(long * (found.height / found.width))) : long;
+    }
     setAdvPresetId(found.id);
     setDpiStr(String(nextDpi));
     setUnit(nextUnit);
-    setWStr(String(pxToUnit(found.width, nextUnit, nextDpi)));
-    setHStr(String(pxToUnit(found.height, nextUnit, nextDpi)));
+    setWStr(String(pxToUnit(targetW, nextUnit, nextDpi)));
+    setHStr(String(pxToUnit(targetH, nextUnit, nextDpi)));
   };
 
   const changeUnit = (nextUnit: PageUnit) => {
@@ -196,9 +210,10 @@ export function NewDocumentDialog({
 
   const scaleToLongSide = (targetMax: number) => {
     if (!validAdvanceSize || pxW <= 0 || pxH <= 0) return;
-    const nextW = pxW >= pxH ? targetMax : Math.max(1, Math.round(targetMax * (pxW / pxH)));
-    const nextH = pxW >= pxH ? Math.max(1, Math.round(targetMax * (pxH / pxW))) : targetMax;
-    setAdvPresetId('custom');
+    const capped = Math.min(MAX_SIDE, targetMax);
+    const nextW = pxW >= pxH ? capped : Math.max(1, Math.round(capped * (pxW / pxH)));
+    const nextH = pxW >= pxH ? Math.max(1, Math.round(capped * (pxH / pxW))) : capped;
+    setSelectedResolution(capped);
     setWStr(String(pxToUnit(nextW, unit, dpiVal)));
     setHStr(String(pxToUnit(nextH, unit, dpiVal)));
   };
@@ -212,10 +227,42 @@ export function NewDocumentDialog({
     setHStr(wStr);
   };
 
-  const toggleLayerType = (type: StarterLayerType) => {
-    setLayerTypes((cur) => {
-      if (cur.includes(type)) return cur.length > 1 ? cur.filter((t) => t !== type) : cur;
-      return [...cur, type];
+  const setLayerTypeCount = (type: StarterLayerType, nextCount: number | ((cur: number) => number)) => {
+    setLayerCounts((cur) => {
+      const raw = typeof nextCount === 'function' ? nextCount(cur[type]) : nextCount;
+      const clamped = Math.max(0, Math.min(10, Math.round(raw)));
+      const next = { ...cur, [type]: clamped };
+      if (next.raster + next.vector + next.text < 1) return cur;
+      return next;
+    });
+  };
+
+  const setTotalLayersFromInput = (raw: string) => {
+    const parsed = Math.round(Number(raw));
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const target = Math.max(1, Math.min(30, parsed));
+    setLayerCounts((cur) => {
+      const order: StarterLayerType[] = ['raster', 'vector', 'text'];
+      const next = { ...cur };
+      let sum = next.raster + next.vector + next.text;
+      if (target > sum) {
+        const firstActive = order.find((t) => next[t] > 0) ?? 'raster';
+        for (const t of [firstActive, ...order]) {
+          if (sum >= target) break;
+          const room = 10 - next[t];
+          const add = Math.min(room, target - sum);
+          next[t] += add;
+          sum += add;
+        }
+      } else if (target < sum) {
+        for (const t of [...order].reverse()) {
+          if (sum <= target) break;
+          const sub = Math.min(next[t], sum - target);
+          next[t] -= sub;
+          sum -= sub;
+        }
+      }
+      return next;
     });
   };
 
@@ -224,7 +271,8 @@ export function NewDocumentDialog({
       name,
       width: chosen.width,
       height: chosen.height,
-      background: newDocBackground(),
+      background,
+      colorTag: colorTag || undefined,
       dpi: chosen.dpi ?? 72,
     });
     recordRecentPreset({
@@ -242,8 +290,7 @@ export function NewDocumentDialog({
     if (!validAdvanceSize) return;
     const pageCount = Math.round(clampNum(Number(pageCountStr) || 1, 1, 1, 50));
     const startPage = Math.round(clampNum(Number(startPageStr) || 1, 1, 1, 999));
-    const layerCount = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
-    const startLayer = Math.round(clampNum(Number(startLayerStr) || 1, 1, 1, layerCount));
+    const startLayer = Math.round(clampNum(Number(startLayerStr) || 1, 1, 1, Math.max(1, totalLayers)));
     const toMarginPx = (s: string) => {
       const n = Number(s);
       return Number.isFinite(n) && n > 0 ? unitToPx(n, unit, dpiVal) : 0;
@@ -272,8 +319,7 @@ export function NewDocumentDialog({
         left: toMarginPx(marginLeftStr),
         right: toMarginPx(marginRightStr),
       },
-      layerCount,
-      layerTypes,
+      layerCounts,
       startLayer,
     });
 
@@ -302,7 +348,7 @@ export function NewDocumentDialog({
     }
   };
 
-  const layerMax = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
+  const layerMax = Math.max(1, totalLayers);
 
   return createPortal(
     <div
@@ -457,6 +503,12 @@ export function NewDocumentDialog({
                   onChange={(e) => setName(e.target.value)}
                 />
               </div>
+              <SimpleFooterSwatches
+                background={background}
+                setBackground={setBackground}
+                colorTag={colorTag}
+                setColorTag={setColorTag}
+              />
               <Button type="submit" variant="primary" size="md">
                 Create
               </Button>
@@ -474,8 +526,8 @@ export function NewDocumentDialog({
             onSelectPreset={onSelectAdvancePreset}
             wStr={wStr}
             hStr={hStr}
-            onWidthChange={(v) => { setAdvPresetId('custom'); setWStr(v); }}
-            onHeightChange={(v) => { setAdvPresetId('custom'); setHStr(v); }}
+            onWidthChange={(v) => { setAdvPresetId('custom'); setSelectedResolution(null); setWStr(v); }}
+            onHeightChange={(v) => { setAdvPresetId('custom'); setSelectedResolution(null); setHStr(v); }}
             unit={unit}
             onUnitChange={changeUnit}
             background={background}
@@ -519,10 +571,10 @@ export function NewDocumentDialog({
               });
             }}
             onMarginChange={handleMarginChange}
-            layerCountStr={layerCountStr}
-            setLayerCountStr={setLayerCountStr}
-            layerTypes={layerTypes}
-            onToggleLayerType={toggleLayerType}
+            totalLayers={totalLayers}
+            onTotalLayersChange={setTotalLayersFromInput}
+            layerCounts={layerCounts}
+            onLayerTypeCountChange={setLayerTypeCount}
             startLayerStr={startLayerStr}
             setStartLayerStr={setStartLayerStr}
             layerMax={layerMax}

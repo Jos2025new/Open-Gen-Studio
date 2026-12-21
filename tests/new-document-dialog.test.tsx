@@ -186,12 +186,18 @@ describe('New Document & Presets (Simple | Advance)', () => {
     act(() => { setInputValue(dialog.querySelector('input[aria-label="Margin Top"]') as HTMLInputElement, '24'); });
     expect((dialog.querySelector('input[aria-label="Margin Right"]') as HTMLInputElement).value).toBe('24');
 
-    // Layers: 4 layers, types Vector + Text (disable Raster), start layer 3
+    // Layers: linked counters — set Vector=2, Text=2, Raster=0 -> N. Layers automatically sums to 4, start layer 3
     act(() => {
-      setInputValue(dialog.querySelector('input[aria-label="N. Layers"]') as HTMLInputElement, '4');
-      ([...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Vector') as HTMLButtonElement).click();
-      ([...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Text') as HTMLButtonElement).click();
-      ([...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Raster') as HTMLButtonElement).click();
+      (dialog.querySelector('button[aria-label="Increase Vector layers"]') as HTMLButtonElement).click();
+      (dialog.querySelector('button[aria-label="Increase Vector layers"]') as HTMLButtonElement).click();
+      (dialog.querySelector('button[aria-label="Increase Text layers"]') as HTMLButtonElement).click();
+      (dialog.querySelector('button[aria-label="Increase Text layers"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (dialog.querySelector('button[aria-label="Decrease Raster layers"]') as HTMLButtonElement).click();
+    });
+    expect((dialog.querySelector('input[aria-label="N. Layers"]') as HTMLInputElement).value).toBe('4');
+    act(() => {
       setInputValue(dialog.querySelector('input[aria-label="Start layer"]') as HTMLInputElement, '3');
     });
 
@@ -221,9 +227,9 @@ describe('New Document & Presets (Simple | Advance)', () => {
     expect(doc.guides?.y.slice(0, 2)).toEqual([24, 1024 - 24]);
     expect(doc.guides?.y.length).toBe(6);
 
-    // Layers: 4 layers cycling vector, text, vector, text; activeLayerId is Layer 3 (index 2)
+    // Layers: 2 vector + 2 text = 4 layers; activeLayerId is Layer 3 (index 2)
     expect(doc.layers).toHaveLength(4);
-    expect(doc.layers.map((l) => l.type)).toEqual(['vector', 'text', 'vector', 'text']);
+    expect(doc.layers.map((l) => l.type)).toEqual(['vector', 'vector', 'text', 'text']);
     expect(doc.activeLayerId).toBe(doc.layers[2].id);
   });
 

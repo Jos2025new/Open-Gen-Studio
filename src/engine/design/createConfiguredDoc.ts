@@ -44,6 +44,8 @@ export interface CreateConfiguredDocOptions {
   margins?: DocMarginsPx;
   layerCount?: number;
   layerTypes?: readonly StarterLayerType[];
+  /** Explicit per-type layer counts (raster / vector / text). When provided, overrides layerCount/layerTypes. */
+  layerCounts?: Partial<Record<StarterLayerType, number>>;
   startLayer?: number;
 }
 
@@ -169,13 +171,21 @@ export function createConfiguredDoc(sessionId: string, options: CreateConfigured
     };
   }
 
-  const layerCount = clampInt(options.layerCount, 0, 0, 10);
-  if (layerCount > 0) {
+  const orderedTypes: StarterLayerType[] = [];
+  if (options.layerCounts) {
+    const order: StarterLayerType[] = ['raster', 'vector', 'text'];
+    for (const type of order) {
+      const n = clampInt(options.layerCounts[type], 0, 0, 10);
+      for (let i = 0; i < n && orderedTypes.length < 30; i++) orderedTypes.push(type);
+    }
+  } else {
+    const layerCount = clampInt(options.layerCount, 0, 0, 10);
     const types: StarterLayerType[] = options.layerTypes?.length ? [...options.layerTypes] : ['raster'];
-    const layers = Array.from({ length: layerCount }, (_, i) =>
-      buildStarterLayer(types[i % types.length], i, width, height, background),
-    );
-    const startIdx = clampInt(options.startLayer, 1, 1, layerCount) - 1;
+    for (let i = 0; i < layerCount; i++) orderedTypes.push(types[i % types.length]);
+  }
+  if (orderedTypes.length > 0) {
+    const layers = orderedTypes.map((type, i) => buildStarterLayer(type, i, width, height, background));
+    const startIdx = clampInt(options.startLayer, 1, 1, layers.length) - 1;
     doc = {
       ...doc,
       layers,

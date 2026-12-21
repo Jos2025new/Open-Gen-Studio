@@ -1,16 +1,18 @@
+import { useState } from 'react';
 import type { ColorPrecision } from '../../engine/color/types';
 import type {
   DocColorSpaceChoice,
   NewDocPageLayout,
   StarterLayerType,
 } from '../../engine/design/createConfiguredDoc';
-import { PAGE_PRESETS, type RecentDocPreset } from '../../engine/design/pagePresets';
+import type { RecentDocPreset } from '../../engine/design/pagePresets';
 import type { PageUnit } from '../../engine/design/pageUnits';
 import { AspectGlyph } from '../composer/MediaControls';
 import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { TransparentSwatch } from './DocBackgroundChoice';
 import { InlineColor } from './InlineControls';
+import { AdvancePresetDropdown, ColorTagSwatches } from './NewDocumentPopups';
 
 function SideBySideIcon() {
   return (
@@ -30,17 +32,18 @@ function ScrollPagesIcon() {
   );
 }
 
-const COLOR_TAG_SWATCHES: ReadonlyArray<{ label: string; hex: string }> = [
-  { label: 'Red', hex: '#ef4444' },
-  { label: 'Orange', hex: '#f97316' },
-  { label: 'Yellow', hex: '#eab308' },
-  { label: 'Green', hex: '#22c55e' },
-  { label: 'Blue', hex: '#3b82f6' },
-  { label: 'Purple', hex: '#a855f7' },
-  { label: 'Gray', hex: '#6b7280' },
-];
-
 const DPI_QUICK = [72, 150, 300] as const;
+
+const RES_PRIMARY = [
+  { label: '1K', px: 1024 },
+  { label: '2K', px: 2048 },
+  { label: '4K', px: 4096 },
+] as const;
+
+const RES_EXTRA = [
+  { label: '6K', px: 6144 },
+  { label: '8K', px: 8192 },
+] as const;
 
 const LAYER_TYPE_OPTIONS: ReadonlyArray<{ id: StarterLayerType; label: string }> = [
   { id: 'raster', label: 'Raster' },
@@ -94,10 +97,10 @@ export interface NewDocumentAdvanceTabProps {
   marginsLinked: boolean;
   onToggleMarginsLinked: () => void;
   onMarginChange: (side: 'top' | 'bottom' | 'left' | 'right', v: string) => void;
-  layerCountStr: string;
-  setLayerCountStr: (v: string) => void;
-  layerTypes: StarterLayerType[];
-  onToggleLayerType: (type: StarterLayerType) => void;
+  totalLayers: number;
+  onTotalLayersChange: (v: string) => void;
+  layerCounts: Record<StarterLayerType, number>;
+  onLayerTypeCountChange: (type: StarterLayerType, nextCount: number | ((cur: number) => number)) => void;
   startLayerStr: string;
   setStartLayerStr: (v: string) => void;
   layerMax: number;
@@ -108,6 +111,8 @@ export interface NewDocumentAdvanceTabProps {
 }
 
 export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
+  const [showMoreRes, setShowMoreRes] = useState(false);
+
   return (
     <form
       className="new-doc-body-wrap"
@@ -133,75 +138,20 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
 
           <div className="new-doc-field">
             <span className="new-doc-field-label">Color tag</span>
-            <div className="new-doc-tags" role="group" aria-label="Color tag">
-              {COLOR_TAG_SWATCHES.map((sw) => {
-                const active = p.colorTag.toLowerCase() === sw.hex;
-                return (
-                  <button
-                    key={sw.hex}
-                    type="button"
-                    className={`new-doc-tag-dot ${active ? 'is-active' : ''}`}
-                    style={{ background: sw.hex }}
-                    aria-label={`Color tag ${sw.label}`}
-                    aria-pressed={active}
-                    onClick={() => p.setColorTag(active ? '' : sw.hex)}
-                  />
-                );
-              })}
-              <label className="new-doc-tag-more" data-tip="Pick any color tag">
-                <Plus size={12} aria-hidden="true" />
-                <span>more</span>
-                <input
-                  type="color"
-                  className="new-doc-tag-color-input"
-                  aria-label="Custom color tag"
-                  value={p.colorTag || '#3b82f6'}
-                  onChange={(e) => p.setColorTag(e.target.value)}
-                />
-              </label>
-              {p.colorTag && (
-                <button
-                  type="button"
-                  className="new-doc-tag-clear"
-                  aria-label="Clear color tag"
-                  onClick={() => p.setColorTag('')}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
+            <ColorTagSwatches colorTag={p.colorTag} setColorTag={p.setColorTag} />
           </div>
         </div>
 
-        {/* Row 2: Preset + Custom size */}
+        {/* Row 2: Preset (OGS styled popover) + Custom size */}
         <div className="new-doc-adv-row">
-          <label className="new-doc-field is-grow">
+          <div className="new-doc-field is-grow">
             <span className="new-doc-field-label">Preset</span>
-            <select
-              className="new-doc-select"
-              aria-label="Document preset"
+            <AdvancePresetDropdown
               value={p.advPresetId}
-              onChange={(e) => p.onSelectPreset(e.target.value)}
-            >
-              <option value="custom">Custom</option>
-              <optgroup label="Recent">
-                {p.recentPresets.map((item) => (
-                  <option key={`recent-${item.id}`} value={item.id}>
-                    {item.label} ({item.width}×{item.height})
-                  </option>
-                ))}
-              </optgroup>
-              {(['print', 'web', 'mobile'] as const).map((cat) => (
-                <optgroup key={cat} label={cat[0].toUpperCase() + cat.slice(1)}>
-                  {PAGE_PRESETS.filter((item) => item.category === cat).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label} ({item.width}×{item.height})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+              recentPresets={p.recentPresets}
+              onSelect={p.onSelectPreset}
+            />
+          </div>
 
           <div className="new-doc-field">
             <span className="new-doc-field-label">Custom size</span>
@@ -291,25 +241,43 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
 
           <div className="new-doc-field">
             <span className="new-doc-field-label">Resolution</span>
-            <div className="new-doc-inline-group">
-              <button
-                type="button"
-                className={`new-doc-chip-btn ${p.longSidePx === 1024 ? 'is-active' : ''}`}
-                aria-pressed={p.longSidePx === 1024}
-                data-tip="Scale longest side to 1024 px keeping aspect ratio"
-                onClick={() => p.onScaleToLongSide(1024)}
-              >
-                1K
-              </button>
-              <button
-                type="button"
-                className={`new-doc-chip-btn ${p.longSidePx === 2048 ? 'is-active' : ''}`}
-                aria-pressed={p.longSidePx === 2048}
-                data-tip="Scale longest side to 2048 px keeping aspect ratio"
-                onClick={() => p.onScaleToLongSide(2048)}
-              >
-                2K
-              </button>
+            <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
+              {RES_PRIMARY.map((r) => (
+                <button
+                  key={r.label}
+                  type="button"
+                  className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                  aria-pressed={p.longSidePx === r.px}
+                  data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                  onClick={() => p.onScaleToLongSide(r.px)}
+                >
+                  {r.label}
+                </button>
+              ))}
+              {showMoreRes ? (
+                RES_EXTRA.map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                    aria-pressed={p.longSidePx === r.px}
+                    data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                    onClick={() => p.onScaleToLongSide(r.px)}
+                  >
+                    {r.label}
+                  </button>
+                ))
+              ) : (
+                <button
+                  type="button"
+                  className="new-doc-chip-btn new-doc-chip-plus"
+                  aria-label="More resolutions (6K, 8K)"
+                  data-tip="Show 6K and 8K"
+                  onClick={() => setShowMoreRes(true)}
+                >
+                  <Plus size={12} aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -554,9 +522,9 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                 aria-label="N. Layers"
                 type="number"
                 min={1}
-                max={10}
-                value={p.layerCountStr}
-                onChange={(e) => p.setLayerCountStr(e.target.value)}
+                max={30}
+                value={String(p.totalLayers)}
+                onChange={(e) => p.onTotalLayersChange(e.target.value)}
               />
             </label>
             <label className="new-doc-field">
@@ -575,17 +543,42 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               <span className="new-doc-field-label">L. types included</span>
               <div className="new-doc-inline-group" role="group" aria-label="Layer types included">
                 {LAYER_TYPE_OPTIONS.map((opt) => {
-                  const on = p.layerTypes.includes(opt.id);
+                  const count = p.layerCounts[opt.id];
+                  const on = count > 0;
                   return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`new-doc-chip-btn ${on ? 'is-active' : ''}`}
-                      aria-pressed={on}
-                      onClick={() => p.onToggleLayerType(opt.id)}
-                    >
-                      {opt.label}
-                    </button>
+                    <div key={opt.id} className={`new-doc-layer-chip ${on ? 'is-active' : ''}`}>
+                      <button
+                        type="button"
+                        className="new-doc-layer-chip-main"
+                        aria-pressed={on}
+                        onClick={() => p.onLayerTypeCountChange(opt.id, on ? 0 : 1)}
+                      >
+                        {opt.label}
+                      </button>
+                      <span className="new-doc-layer-stepper">
+                        <button
+                          type="button"
+                          className="new-doc-step-btn"
+                          aria-label={`Decrease ${opt.label} layers`}
+                          disabled={count === 0 || p.totalLayers <= 1}
+                          onClick={() => p.onLayerTypeCountChange(opt.id, (c) => c - 1)}
+                        >
+                          −
+                        </button>
+                        <span className="new-doc-layer-count num" aria-label={`${opt.label} layers count`}>
+                          {count}
+                        </span>
+                        <button
+                          type="button"
+                          className="new-doc-step-btn"
+                          aria-label={`Increase ${opt.label} layers`}
+                          disabled={count >= 10}
+                          onClick={() => p.onLayerTypeCountChange(opt.id, (c) => c + 1)}
+                        >
+                          +
+                        </button>
+                      </span>
+                    </div>
                   );
                 })}
               </div>
