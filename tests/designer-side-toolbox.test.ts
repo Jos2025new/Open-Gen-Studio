@@ -38,7 +38,10 @@ it('the side toolbox is the same strip turned upright: every button, in the same
     const flat = await render(false, family, true);
     const upright = await render(true, family);
     expect(upright.labels.length).toBeGreaterThanOrEqual(4);
-    expect(upright.labels).toEqual(flat.labels);
+    // Horizontal dock hosts Create & Chat inside ToolDock; side toolbox hosts them above ToolDock in ToolPalette.
+    expect(flat.labels).toContain('Create');
+    expect(flat.labels).toContain('Chat');
+    expect(upright.labels).toEqual(flat.labels.filter((l) => l !== 'Create' && l !== 'Chat'));
     expect(upright.host.querySelector('.tool-dock.is-vertical [aria-label="Tools"]')?.getAttribute('aria-orientation')).toBe('vertical');
     expect(flat.host.querySelector('[aria-label="Tools"]')?.hasAttribute('aria-orientation')).toBe(false);
     await flat.done(); await upright.done();
