@@ -156,7 +156,7 @@ describe('export panel', () => {
 
   it('chooses the area with the app tabs', () => {
     mountAdv();
-    const tabs = [...document.querySelectorAll('.export-area-tabs .segmented button')];
+    const tabs = [...document.querySelectorAll('.export-area-tabs button')];
     expect(tabs.map((b) => b.textContent)).toEqual(['Canvas', 'Drawing', 'Selection', 'Layer']);
     click(tabs[1]);
     expect(document.querySelector('.export-area-tabs .is-active')?.textContent).toBe('Drawing');

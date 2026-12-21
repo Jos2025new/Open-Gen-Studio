@@ -12,7 +12,6 @@ import {
 import { profileSummaryOf } from '../../engine/color/profiles';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { Folder, X } from '../ui/icons';
-import { Segmented } from '../ui/primitives';
 import { InlineToggle } from './InlineControls';
 import { OptionSelect } from './NewDocumentPopups';
 
@@ -94,33 +93,49 @@ export function ExportScopeBlock(p: Pick<
     ...(p.picked ? [{ value: 'objects' as const, label: 'Selected objects (unclamped)' }] : []),
   ];
 
-  return (
-    <div className="new-doc-block">
-      <div className="new-doc-block-head">
-        <span className="new-doc-field-label">Scope &amp; Pages</span>
-      </div>
+  const areaOptions: ReadonlyArray<{
+    value: 'canvas' | 'content' | 'selection' | 'layer';
+    label: string;
+    disabled?: boolean;
+    tip?: string;
+  }> = [
+    { value: 'canvas', label: 'Canvas' },
+    { value: 'content', label: 'Drawing' },
+    {
+      value: 'selection',
+      label: 'Selection',
+      disabled: !p.picked && !p.pixels && areaTab !== 'selection',
+      tip: 'Select objects or an area first',
+    },
+    { value: 'layer', label: 'Layer' },
+  ];
 
+  return (
+    <div className="export-scope-bar">
       {!p.professional && (
         <>
-          <div className="export-area-tabs">
-            <Segmented<'canvas' | 'content' | 'selection' | 'layer'>
-              size="sm"
-              value={areaTab}
-              onChange={(t) =>
-                p.onPatch({ area: t === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : t })
-              }
-              options={[
-                { value: 'canvas', label: 'Canvas' },
-                { value: 'content', label: 'Drawing' },
-                {
-                  value: 'selection',
-                  label: 'Selection',
-                  disabled: !p.picked && !p.pixels && areaTab !== 'selection',
-                  tip: 'Select objects or an area first',
-                },
-                { value: 'layer', label: 'Layer' },
-              ]}
-            />
+          <div className="new-doc-cats export-area-tabs" role="tablist" aria-label="Export scope">
+            {areaOptions.map((opt) => {
+              const active = areaTab === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  disabled={opt.disabled}
+                  data-tip={opt.disabled ? opt.tip : undefined}
+                  className={`new-doc-cat-tab ${active ? 'is-active' : ''}`}
+                  onClick={() =>
+                    p.onPatch({
+                      area: opt.value === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : opt.value,
+                    })
+                  }
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
 
           {areaTab === 'selection' && p.picked && p.pixels && (

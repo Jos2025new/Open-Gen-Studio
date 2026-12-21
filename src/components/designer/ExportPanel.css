@@ -327,12 +327,15 @@
   gap: 0.375rem;
 }
 
-.export-area-tabs {
+.export-scope-bar {
   display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
 }
 
-.export-area-tabs > .segmented {
-  flex: 1 1 auto;
+.export-area-tabs .new-doc-cat-tab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .export-toggle-wrap {
