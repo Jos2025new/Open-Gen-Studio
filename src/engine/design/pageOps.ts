@@ -1,6 +1,6 @@
 import { uid } from '../../lib/id';
 import type { DesignDoc, Layer, Page, VectorShape } from '../types';
-import { cloneLayer, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
+import { cloneLayer, scaleLayer, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
 import { getDoc, mutateDoc } from './docActions';
 import { copyLayerPixels } from './raster';
 import {
@@ -208,10 +208,43 @@ export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, m
   return nextDoc;
 }
 
-export function resizePage(doc: DesignDoc, pageId: string, width: number, height: number, x?: number, y?: number): DesignDoc {
+/** True when the page has vector/text content and no raster layers (or pixel masks) inside its bounds. */
+export function isPageVectorOnly(doc: DesignDoc, pageId: string): boolean {
+  const src = pagesOf(doc).find((p) => p.id === pageId);
+  if (!src) return false;
+  const rect = pageBox(src);
+  let hasVectorOrText = false;
+  for (const l of doc.layers) {
+    if (l.type === 'fx') continue;
+    const at = insidePart(l, rect, true);
+    if (!at) continue;
+    if (l.type === 'raster' || (l.type === 'vector' && l.pixelMask)) return false;
+    if (l.type === 'vector' || l.type === 'text') hasVectorOrText = true;
+  }
+  return hasVectorOrText;
+}
+
+export function resizePage(doc: DesignDoc, pageId: string, width: number, height: number, x?: number, y?: number, scaleContent = false): DesignDoc {
   const nw = Math.max(1, Math.round(width));
   const nh = Math.max(1, Math.round(height));
-  return mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: x !== undefined ? Math.round(x) : p.x, y: y !== undefined ? Math.round(y) : p.y }));
+  const src = pagesOf(doc).find((p) => p.id === pageId);
+  const nx = x !== undefined ? Math.round(x) : (src?.x ?? 0);
+  const ny = y !== undefined ? Math.round(y) : (src?.y ?? 0);
+  let nextDoc = mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: x !== undefined ? nx : p.x, y: y !== undefined ? ny : p.y }));
+  if (scaleContent && src && src.width > 0 && src.height > 0 && (nw !== src.width || nh !== src.height) && isPageVectorOnly(doc, pageId)) {
+    const scale = Math.min(nw / src.width, nh / src.height);
+    const dx = (nx - src.x) + (nw - src.width * scale) / 2;
+    const dy = (ny - src.y) + (nh - src.height * scale) / 2;
+    const srcRect = pageBox(src);
+    const layers = nextDoc.layers.map((l) => {
+      if (l.type !== 'vector' && l.type !== 'text') return l;
+      if (!insidePart(l, srcRect, true)) return l;
+      const scaled = scaleLayer(l, scale, scale, src.x, src.y);
+      return dx || dy ? translateLayer(scaled, dx, dy) : scaled;
+    });
+    nextDoc = touch({ ...nextDoc, layers });
+  }
+  return nextDoc;
 }
 
 export function fitPageToBox(doc: DesignDoc, pageId: string, box: Box | null, margin = 0): DesignDoc {
@@ -287,8 +320,8 @@ export function movePageAction(sessionId: string, docId: string, pageId: string,
   mutateDoc(sessionId, docId, (doc) => movePage(doc, pageId, x, y, moveObjects));
 }
 
-export function resizePageAction(sessionId: string, docId: string, pageId: string, width: number, height: number, x?: number, y?: number): void {
-  mutateDoc(sessionId, docId, (doc) => resizePage(doc, pageId, width, height, x, y));
+export function resizePageAction(sessionId: string, docId: string, pageId: string, width: number, height: number, x?: number, y?: number, scaleContent = false): void {
+  mutateDoc(sessionId, docId, (doc) => resizePage(doc, pageId, width, height, x, y, scaleContent));
 }
 
 export function fitPageAction(sessionId: string, docId: string, pageId: string, box: Box | null, margin = 0): void {

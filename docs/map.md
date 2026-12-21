@@ -22,11 +22,11 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 594 | 489 |
 | [store.ts](../src/store/store.ts) | 426 | 529 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 219 | 1 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 220 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 163 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 117 | 130 |
-| [doc.ts](../src/engine/design/doc.ts) | 101 | 174 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 98 | 10 |
+| [doc.ts](../src/engine/design/doc.ts) | 102 | 174 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 99 | 10 |
 | [id.ts](../src/lib/id.ts) | 83 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 48 |
 | [media.ts](../src/lib/media.ts) | 71 | 101 |

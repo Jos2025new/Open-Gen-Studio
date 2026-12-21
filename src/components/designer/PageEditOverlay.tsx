@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import type { DesignDoc, Page } from '../../engine/types';
+import { DOC_PRESETS } from '../../engine/design/doc';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
-import { movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
+import { isPageVectorOnly, movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
 import type { View } from '../../engine/design/viewCoordinates';
 import { setUi } from '../../store/store';
-import { Button } from '../ui/primitives';
+import { ChevronDown, Info } from '../ui/icons';
+import { Popover, usePopover } from '../ui/Popover';
+import { Button, MenuItem } from '../ui/primitives';
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 interface DragState {
@@ -35,8 +38,12 @@ function previewRect(pg: Page, drag: DragState | null): { x: number; y: number; 
 export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; doc: DesignDoc; view: View }) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveObjects, setMoveObjects] = useState(true);
+  const [scaleContent, setScaleContent] = useState(false);
+  const presetPop = usePopover();
   const pages = pagesOf(doc);
-  const activeId = activePageOf(doc).id;
+  const activePage = activePageOf(doc);
+  const activeId = activePage.id;
+  const vectorOnly = isPageVectorOnly(doc, activeId);
 
   const begin = (e: React.PointerEvent, page: Page, kind: 'move' | Corner) => {
     if (e.button !== 0) return;
@@ -63,7 +70,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
         movePageAction(sessionId, doc.id, drag.page.id, next.x, next.y, moveObjects);
       }
     } else if (next.w !== drag.page.width || next.h !== drag.page.height || next.x !== drag.page.x || next.y !== drag.page.y) {
-      resizePageAction(sessionId, doc.id, drag.page.id, next.w, next.h, next.x, next.y);
+      resizePageAction(sessionId, doc.id, drag.page.id, next.w, next.h, next.x, next.y, scaleContent && isPageVectorOnly(doc, drag.page.id));
     }
     setDrag(null);
   };
@@ -92,11 +99,59 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
         }}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <span>Edit pages: drag header to move, corners to resize</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600 }}>
+          Edit pages
+          <span
+            role="img"
+            aria-label="Drag page header to move, drag corners to resize"
+            data-tip="Drag page header to move · drag corners to resize"
+            style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-3)', cursor: 'help' }}
+          >
+            <Info size={13} aria-hidden="true" />
+          </span>
+        </span>
+        <button
+          ref={presetPop.ref}
+          type="button"
+          className="opt opt-pick"
+          aria-haspopup="menu"
+          aria-expanded={presetPop.open}
+          data-tip="Resize active page to a preset"
+          onClick={presetPop.toggle}
+          style={{ height: '1.625rem', padding: '0 0.45rem', gap: '0.25rem', fontSize: '0.75rem' }}
+        >
+          <span>{`${activePage.width}×${activePage.height}`}</span>
+          <ChevronDown size={12} aria-hidden="true" />
+        </button>
+        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={210} label="Page size presets">
+          <div className="menu" role="menu">
+            {DOC_PRESETS.map((p) => (
+              <MenuItem
+                key={p.id}
+                label={p.label}
+                detail={`${p.width}×${p.height}`}
+                active={activePage.width === p.width && activePage.height === p.height}
+                onClick={() => {
+                  resizePageAction(sessionId, doc.id, activeId, p.width, p.height, undefined, undefined, scaleContent && vectorOnly);
+                  presetPop.close();
+                }}
+              />
+            ))}
+          </div>
+        </Popover>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}>
           <input type="checkbox" checked={moveObjects} onChange={(e) => setMoveObjects(e.target.checked)} />
           Move objects
         </label>
+        {vectorOnly && (
+          <label
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}
+            data-tip="Scale vector and text content proportionally to fit the new page size"
+          >
+            <input type="checkbox" checked={scaleContent} onChange={(e) => setScaleContent(e.target.checked)} />
+            Scale content
+          </label>
+        )}
         <Button size="sm" variant="primary" onClick={() => setUi({ editingPages: false })}>Done</Button>
       </div>
 
