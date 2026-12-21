@@ -1,6 +1,6 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, FileText, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
+  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { deleteDoc, renameDoc } from '../../engine/design/actions';
@@ -31,6 +31,15 @@ const SHORT_PREC: Record<ColorPrecision, string> = {
   '16-bit': '16b',
   '32-bit-float': '32b',
 };
+
+function BlankDocIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    </svg>
+  );
+}
 
 interface DocumentMenuProps {
   sessionId: string;
@@ -86,7 +95,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
       <button
         ref={triggerBtnRef}
         type="button"
-        className={`topbar-menu topbar-doc-btn ${menuPop.open || sub ? 'is-open' : ''} ${proofActive ? 'has-proof' : ''}`}
+        className={`${iconOnly ? 'icon-btn is-sm' : 'topbar-menu'} topbar-doc-btn ${menuPop.open || sub ? 'is-open' : ''} ${proofActive ? 'has-proof' : ''}`}
         aria-label={proofActive ? 'Document menu · Soft-Proof active' : 'Document menu'}
         aria-haspopup="menu"
         aria-expanded={menuPop.open || Boolean(sub)}
@@ -108,7 +117,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
       >
         {iconOnly ? (
           <>
-            <FileText size={16} aria-hidden="true" />
+            <BlankDocIcon />
             {proof.gamutWarning && doc ? <span className="color-pill-gamut-dot" aria-hidden="true" /> : null}
           </>
         ) : (
