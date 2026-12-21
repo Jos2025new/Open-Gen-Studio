@@ -368,7 +368,7 @@ export function NewDocumentDialog({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="new-doc-dialog"
+        className={`new-doc-dialog ${mode === 'advance' ? 'is-advance' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label="New document"
@@ -585,8 +585,16 @@ export function NewDocumentDialog({
             setStartLayerStr={setStartLayerStr}
             layerMax={layerMax}
             validAdvanceSize={validAdvanceSize}
+            rawPxW={rawPxW}
+            rawPxH={rawPxH}
             pxW={pxW}
             pxH={pxH}
+            previewMarginsPx={{
+              top: Number(marginTopStr) > 0 ? unitToPx(Number(marginTopStr), unit, dpiVal) : 0,
+              bottom: Number(marginBottomStr) > 0 ? unitToPx(Number(marginBottomStr), unit, dpiVal) : 0,
+              left: Number(marginLeftStr) > 0 ? unitToPx(Number(marginLeftStr), unit, dpiVal) : 0,
+              right: Number(marginRightStr) > 0 ? unitToPx(Number(marginRightStr), unit, dpiVal) : 0,
+            }}
             onSubmit={handleAdvanceCreate}
           />
         )}

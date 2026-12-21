@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ColorPrecision } from '../../engine/color/types';
 import type {
   DocColorSpaceChoice,
+  DocMarginsPx,
   NewDocPageLayout,
   StarterLayerType,
 } from '../../engine/design/createConfiguredDoc';
@@ -11,6 +12,7 @@ import { AspectGlyph } from '../composer/MediaControls';
 import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { AdvancePresetDropdown, BgColorControls, ColorTagSwatches } from './NewDocumentPopups';
+import { NewDocumentPreview } from './NewDocumentPreview';
 
 function SideBySideIcon() {
   return (
@@ -103,8 +105,11 @@ export interface NewDocumentAdvanceTabProps {
   setStartLayerStr: (v: string) => void;
   layerMax: number;
   validAdvanceSize: boolean;
+  rawPxW: number;
+  rawPxH: number;
   pxW: number;
   pxH: number;
+  previewMarginsPx: DocMarginsPx;
   onSubmit: () => void;
 }
 
@@ -142,103 +147,132 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
           </div>
         </div>
 
-        {/* Row 2: Preset (OGS styled popover) + Custom size */}
-        <div className="new-doc-adv-row">
-          <div className="new-doc-field is-grow">
-            <span className="new-doc-field-label">Preset</span>
-            <AdvancePresetDropdown
-              value={p.advPresetId}
-              recentPresets={p.recentPresets}
-              onSelect={p.onSelectPreset}
+        {/* Split 2-column core: Left (Preset + Live Preview) | Right (Size, Bg, DPI, Res, Color, Orientation) */}
+        <div className="new-doc-adv-split">
+          <div className="new-doc-adv-left">
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">Preset</span>
+              <AdvancePresetDropdown
+                value={p.advPresetId}
+                recentPresets={p.recentPresets}
+                onSelect={p.onSelectPreset}
+              />
+            </div>
+
+            <NewDocumentPreview
+              width={p.validAdvanceSize ? p.rawPxW : 1}
+              height={p.validAdvanceSize ? p.rawPxH : 1}
+              pxW={p.pxW}
+              pxH={p.pxH}
+              background={p.background}
+              colorTag={p.colorTag}
+              pageCount={Number(p.pageCountStr) || 1}
+              startPage={Number(p.startPageStr) || 1}
+              pageLayout={p.pageLayout}
+              gridCols={Number(p.gridColsStr) || 2}
+              marginsPx={p.previewMarginsPx}
             />
           </div>
 
-          <div className="new-doc-field">
-            <span className="new-doc-field-label">Custom size</span>
-            <div className="new-doc-size-group">
-              <input
-                className="new-doc-input new-doc-num"
-                aria-label="New document width"
-                type="number"
-                min="0.01"
-                step="any"
-                value={p.wStr}
-                onChange={(e) => p.onWidthChange(e.target.value)}
-              />
-              <span className="new-doc-field-label" aria-hidden="true">×</span>
-              <input
-                className="new-doc-input new-doc-num"
-                aria-label="New document height"
-                type="number"
-                min="0.01"
-                step="any"
-                value={p.hStr}
-                onChange={(e) => p.onHeightChange(e.target.value)}
-              />
-              <select
-                className="new-doc-select"
-                aria-label="New document unit"
-                value={p.unit}
-                onChange={(e) => p.onUnitChange(e.target.value as PageUnit)}
-              >
-                <option value="px">px</option>
-                <option value="mm">mm</option>
-                <option value="in">in</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 3: Color bg + DPI + 1K/2K */}
-        <div className="new-doc-adv-row">
-          <div className="new-doc-field">
-            <span className="new-doc-field-label">Color bg</span>
-            <BgColorControls background={p.background} setBackground={p.setBackground} />
-          </div>
-
-          <div className="new-doc-field">
-            <span className="new-doc-field-label">DPI</span>
-            <div className="new-doc-inline-group">
-              <input
-                className="new-doc-input new-doc-num is-sm"
-                aria-label="Document DPI"
-                type="number"
-                min={1}
-                max={2400}
-                value={p.dpiStr}
-                onChange={(e) => p.setDpiStr(e.target.value)}
-              />
-              {DPI_QUICK.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`new-doc-chip-btn num ${p.dpiVal === d ? 'is-active' : ''}`}
-                  aria-pressed={p.dpiVal === d}
-                  onClick={() => p.setDpiStr(String(d))}
+          <div className="new-doc-adv-right">
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">Custom size</span>
+              <div className="new-doc-size-group">
+                <input
+                  className="new-doc-input new-doc-num"
+                  aria-label="New document width"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  value={p.wStr}
+                  onChange={(e) => p.onWidthChange(e.target.value)}
+                />
+                <span className="new-doc-field-label" aria-hidden="true">×</span>
+                <input
+                  className="new-doc-input new-doc-num"
+                  aria-label="New document height"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  value={p.hStr}
+                  onChange={(e) => p.onHeightChange(e.target.value)}
+                />
+                <select
+                  className="new-doc-select"
+                  aria-label="New document unit"
+                  value={p.unit}
+                  onChange={(e) => p.onUnitChange(e.target.value as PageUnit)}
                 >
-                  {d}
-                </button>
-              ))}
+                  <option value="px">px</option>
+                  <option value="mm">mm</option>
+                  <option value="in">in</option>
+                </select>
+              </div>
             </div>
-          </div>
 
-          <div className="new-doc-field">
-            <span className="new-doc-field-label">Resolution</span>
-            <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
-              {RES_PRIMARY.map((r) => (
-                <button
-                  key={r.label}
-                  type="button"
-                  className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
-                  aria-pressed={p.longSidePx === r.px}
-                  data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
-                  onClick={() => p.onScaleToLongSide(r.px)}
-                >
-                  {r.label}
-                </button>
-              ))}
-              {showMoreRes ? (
-                RES_EXTRA.map((r) => (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Color bg</span>
+                <BgColorControls background={p.background} setBackground={p.setBackground} />
+              </div>
+
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Orientation</span>
+                <div className="new-doc-inline-group">
+                  <button
+                    type="button"
+                    className={`new-doc-orient-btn ${p.isLandscape ? 'is-active' : ''}`}
+                    aria-label="Landscape"
+                    aria-pressed={p.isLandscape}
+                    data-tip="Landscape"
+                    onClick={() => p.onSetOrientation('landscape')}
+                  >
+                    <AspectGlyph value="16:9" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`new-doc-orient-btn ${p.isPortrait ? 'is-active' : ''}`}
+                    aria-label="Portrait"
+                    aria-pressed={p.isPortrait}
+                    data-tip="Portrait"
+                    onClick={() => p.onSetOrientation('portrait')}
+                  >
+                    <AspectGlyph value="9:16" size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">DPI</span>
+              <div className="new-doc-inline-group">
+                <input
+                  className="new-doc-input new-doc-num is-sm"
+                  aria-label="Document DPI"
+                  type="number"
+                  min={1}
+                  max={2400}
+                  value={p.dpiStr}
+                  onChange={(e) => p.setDpiStr(e.target.value)}
+                />
+                {DPI_QUICK.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`new-doc-chip-btn num ${p.dpiVal === d ? 'is-active' : ''}`}
+                    aria-pressed={p.dpiVal === d}
+                    onClick={() => p.setDpiStr(String(d))}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">Resolution</span>
+              <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
+                {RES_PRIMARY.map((r) => (
                   <button
                     key={r.label}
                     type="button"
@@ -249,75 +283,62 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                   >
                     {r.label}
                   </button>
-                ))
-              ) : (
-                <button
-                  type="button"
-                  className="new-doc-chip-btn new-doc-chip-plus"
-                  aria-label="More resolutions (6K, 8K)"
-                  data-tip="Show 6K and 8K"
-                  onClick={() => setShowMoreRes(true)}
-                >
-                  <Plus size={12} aria-hidden="true" />
-                </button>
-              )}
+                ))}
+                {showMoreRes ? (
+                  RES_EXTRA.map((r) => (
+                    <button
+                      key={r.label}
+                      type="button"
+                      className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                      aria-pressed={p.longSidePx === r.px}
+                      data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                      onClick={() => p.onScaleToLongSide(r.px)}
+                    >
+                      {r.label}
+                    </button>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    className="new-doc-chip-btn new-doc-chip-plus"
+                    aria-label="More resolutions (6K, 8K)"
+                    data-tip="Show 6K and 8K"
+                    onClick={() => setShowMoreRes(true)}
+                  >
+                    <Plus size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
 
-        {/* Row 4: Color space (+ precision) + Landscape / Portrait */}
-        <div className="new-doc-adv-row">
-          <label className="new-doc-field">
-            <span className="new-doc-field-label">Color space</span>
-            <select
-              className="new-doc-select"
-              aria-label="Color space"
-              value={p.colorSpace}
-              onChange={(e) => p.setColorSpace(e.target.value as DocColorSpaceChoice)}
-            >
-              <option value="srgb">sRGB</option>
-              <option value="display-p3">Display P3</option>
-              <option value="cmyk">CMYK (FOGRA39)</option>
-            </select>
-          </label>
+            <div className="new-doc-adv-row">
+              <label className="new-doc-field">
+                <span className="new-doc-field-label">Color space</span>
+                <select
+                  className="new-doc-select"
+                  aria-label="Color space"
+                  value={p.colorSpace}
+                  onChange={(e) => p.setColorSpace(e.target.value as DocColorSpaceChoice)}
+                >
+                  <option value="srgb">sRGB</option>
+                  <option value="display-p3">Display P3</option>
+                  <option value="cmyk">CMYK (FOGRA39)</option>
+                </select>
+              </label>
 
-          <label className="new-doc-field">
-            <span className="new-doc-field-label">Precision</span>
-            <select
-              className="new-doc-select"
-              aria-label="New document color precision"
-              value={p.precision}
-              onChange={(e) => p.setPrecision(e.target.value as ColorPrecision)}
-            >
-              <option value="8-bit">8-bit</option>
-              <option value="16-bit">16-bit</option>
-              <option value="32-bit-float">32-bit</option>
-            </select>
-          </label>
-
-          <div className="new-doc-field">
-            <span className="new-doc-field-label">Orientation</span>
-            <div className="new-doc-inline-group">
-              <button
-                type="button"
-                className={`new-doc-orient-btn ${p.isLandscape ? 'is-active' : ''}`}
-                aria-label="Landscape"
-                aria-pressed={p.isLandscape}
-                data-tip="Landscape"
-                onClick={() => p.onSetOrientation('landscape')}
-              >
-                <AspectGlyph value="16:9" size={14} />
-              </button>
-              <button
-                type="button"
-                className={`new-doc-orient-btn ${p.isPortrait ? 'is-active' : ''}`}
-                aria-label="Portrait"
-                aria-pressed={p.isPortrait}
-                data-tip="Portrait"
-                onClick={() => p.onSetOrientation('portrait')}
-              >
-                <AspectGlyph value="9:16" size={14} />
-              </button>
+              <label className="new-doc-field">
+                <span className="new-doc-field-label">Precision</span>
+                <select
+                  className="new-doc-select"
+                  aria-label="New document color precision"
+                  value={p.precision}
+                  onChange={(e) => p.setPrecision(e.target.value as ColorPrecision)}
+                >
+                  <option value="8-bit">8-bit</option>
+                  <option value="16-bit">16-bit</option>
+                  <option value="32-bit-float">32-bit</option>
+                </select>
+              </label>
             </div>
           </div>
         </div>
