@@ -11,18 +11,21 @@ import type { FolderHandle } from '../../engine/design/exportFolder';
 import {
   exportRows,
   pageLayout,
-  PDF_PAPERS,
   row,
   type CustomExportPreset,
   type ExportSettings,
   type PdfPage,
-  type PdfPaper,
 } from '../../engine/design/exportSettings';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
-import { AspectGlyph } from '../composer/MediaControls';
 import { ArrowLeft, Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
-import { ExportAdvanceBlocks, ExportScopeBlock, type ExportPageScope } from './ExportAdvanceBlocks';
+import {
+  ExportAdvanceBlocks,
+  ExportPaperControls,
+  ExportProSpecs,
+  ExportScopeBlock,
+  type ExportPageScope,
+} from './ExportAdvanceBlocks';
 import { ExportRows, withRows } from './ExportFields';
 import { ExportCanvasPreview, ExportPresetDropdown } from './ExportPopups';
 import { InlineColor } from './InlineControls';
@@ -32,9 +35,6 @@ export type { ExportPageScope } from './ExportAdvanceBlocks';
 
 const DPI_QUICK = [72, 150, 300] as const;
 const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = PAGE_UNITS.map((u) => ({ value: u, label: u.toUpperCase() }));
-const PAPER_OPTIONS: ReadonlyArray<{ value: PdfPaper; label: string }> = Object.entries(PDF_PAPERS).map(
-  ([paper, { label }]) => ({ value: paper as PdfPaper, label }),
-);
 
 export interface ExportAdvanceTabProps {
   doc: DesignDoc;
@@ -99,7 +99,6 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
   const rows = exportRows(settings);
   const canTransparent = rows.some((r) => r.format === 'png' || r.format === 'webp' || r.format === 'svg');
   const pages = pagesOf(p.doc);
-  const multiPage = pages.length > 1;
   const activePage = activePageOf(p.doc);
   const multiOutputs = !!settings.outputs?.length;
   const box = geometry?.box;
@@ -296,13 +295,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
 
             <div className="new-doc-adv-right">
               {p.professional && (
-                <p className="export-hint-text">
-                  {settings.format === 'pdfx4' && multiPage && settings.pdfxPages === 'all'
-                    ? `All ${pages.length} pages · native sizes · single PDF/X-4`
-                    : multiPage
-                      ? `${activePage.name} · native size · single file`
-                      : 'Full canvas · native size · single file'}
-                </p>
+                <ExportProSpecs doc={p.doc} settings={settings} onPatch={p.onPatch} />
               )}
 
               {!p.professional && geometry && !paper && !multiOutputs && (
@@ -370,42 +363,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
               )}
 
               {!p.professional && paper && (
-                <div className="new-doc-adv-row">
-                  <div className="new-doc-field is-grow">
-                    <span className="new-doc-field-label">Paper</span>
-                    <OptionSelect
-                      value={paper.paper}
-                      options={PAPER_OPTIONS}
-                      ariaLabel="Paper"
-                      onChange={(nextPaper) => p.onPatch({ pdf: { ...paper, paper: nextPaper } })}
-                    />
-                  </div>
-                  <div className="new-doc-field">
-                    <span className="new-doc-field-label">Orientation</span>
-                    <div className="new-doc-inline-group" role="group" aria-label="Orientation">
-                      <button
-                        type="button"
-                        className={`new-doc-orient-btn ${paper.orientation === 'portrait' ? 'is-active' : ''}`}
-                        aria-label="Portrait"
-                        aria-pressed={paper.orientation === 'portrait'}
-                        data-tip="Portrait"
-                        onClick={() => p.onPatch({ pdf: { ...paper, orientation: 'portrait' } })}
-                      >
-                        <AspectGlyph value="9:16" size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className={`new-doc-orient-btn ${paper.orientation === 'landscape' ? 'is-active' : ''}`}
-                        aria-label="Landscape"
-                        aria-pressed={paper.orientation === 'landscape'}
-                        data-tip="Landscape"
-                        onClick={() => p.onPatch({ pdf: { ...paper, orientation: 'landscape' } })}
-                      >
-                        <AspectGlyph value="16:9" size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <ExportPaperControls paper={paper} settings={settings} onPatch={p.onPatch} />
               )}
 
               {!p.professional && !paper && (

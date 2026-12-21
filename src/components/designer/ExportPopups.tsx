@@ -208,8 +208,9 @@ export function presetSummary(settings: ExportSettings): string {
     return settings.print ? `PDF · ${label} + ${settings.print.bleedMm}mm` : `PDF · ${label}`;
   }
   const fmt = FORMAT_INFO[settings.format]?.label ?? settings.format.toUpperCase();
+  if (settings.preset === 'instagram' && settings.fitInstagram) return `${fmt} · 4:5 · ${settings.pixels ?? 1080}px`;
   if (settings.size === 'long-side' && settings.pixels) return `${fmt} · ${settings.pixels} px`;
-  if (settings.size === 'width' && settings.pixels) return `${fmt} · ${settings.pixels} px w`;
+  if (settings.size === 'width' && settings.pixels) return `${fmt} · ${settings.pixels} px`;
   return `${fmt} · ${typeof settings.size === 'number' ? settings.size : 1}×`;
 }
 
@@ -443,7 +444,7 @@ export function ExportFormatSelect({
         anchor={pop.ref}
         onClose={pop.close}
         label="Format"
-        width={220}
+        width={248}
         align="start"
         placement={placement}
         className="new-doc-opt-pop export-format-pop"

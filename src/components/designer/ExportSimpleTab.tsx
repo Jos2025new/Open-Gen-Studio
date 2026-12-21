@@ -162,7 +162,8 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
           )
         )}
 
-        <div className={`new-doc-preview-box export-simple-preview ${group === 'Canvas' ? 'is-canvas' : ''}`}>
+        {!(group === 'Saved' && items.length === 0) && (
+          <div className={`new-doc-preview-box export-simple-preview ${group === 'Canvas' ? 'is-canvas' : ''}`}>
           <div className="export-simple-preview-stage">
             <ExportCanvasPreview
               image={p.previewImage}
@@ -198,18 +199,19 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
                 Fit to 4:5
               </button>
             )}
-            {p.settings.preset === 'instagram' && p.settings.fitInstagram && (
-              <button
-                type="button"
-                className="new-doc-chip-btn is-active"
-                disabled={!!p.progress}
-                onClick={() => p.onPatch({ fitInstagram: false })}
-              >
-                Use original ratio
-              </button>
-            )}
+              {p.settings.preset === 'instagram' && p.settings.fitInstagram && (
+                <button
+                  type="button"
+                  className="new-doc-chip-btn is-active"
+                  disabled={!!p.progress}
+                  onClick={() => p.onPatch({ fitInstagram: false })}
+                >
+                  Use original ratio
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {p.warnings.map((note) => (
           <p className="export-warn-note" role="note" key={note}>{note}</p>

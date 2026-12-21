@@ -120,9 +120,9 @@ describe('export panel', () => {
     mountAdv();
     choose('Format', 'EXR float');
     expect(text()).toContain('Full canvas · native size · single file');
-    click(document.querySelector('[aria-label="Format options"]'));
     expect(text()).toContain('Scene-linear master');
     expect(text()).toContain('Working profile: sRGB (IEC 61966-2.1)');
+    expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
     expect(document.querySelector('.export-area-tabs')).toBeNull();
     expect(nums()).toHaveLength(0);
     expect(text()).toContain('Doc.exr');
@@ -226,9 +226,7 @@ describe('export panel', () => {
     act(() => root.unmount());
     root = createRoot(host);
     mountAdv({ ...base, lastExport: { settings: BUILTIN_EXPORTS.find((p) => p.id === 'print-shop')!.settings } });
-    expect(main()).toContain('Orientation');
-    click(document.querySelector('[aria-label="Format options"]'));
-    for (const label of ['Bleed', 'Crop marks']) expect(text()).toContain(label);
+    for (const label of ['Orientation', 'Bleed', 'Crop marks']) expect(main()).toContain(label);
     expect(main()).not.toContain('Prefix');
     act(() => root.unmount());
     root = createRoot(host);

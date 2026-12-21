@@ -375,7 +375,7 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               />
             </label>
             <label className="new-doc-field">
-              <span className="new-doc-field-label">Start Page</span>
+              <span className="new-doc-field-label">Start page</span>
               <input
                 className="new-doc-input new-doc-num is-sm"
                 aria-label="Start Page"
@@ -569,7 +569,7 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               />
             </label>
             <div className="new-doc-field">
-              <span className="new-doc-field-label">L. types included</span>
+              <span className="new-doc-field-label">Layer types</span>
               <div className="new-doc-inline-group" role="group" aria-label="Layer types included">
                 {LAYER_TYPE_OPTIONS.map((opt) => {
                   const count = p.layerCounts[opt.id];
