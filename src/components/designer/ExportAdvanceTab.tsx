@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
+import {
+  PAGE_UNITS,
+  pxToUnit,
+  unitToPx,
+  type PageUnit,
+} from '../../engine/design/pageUnits';
 import { MAX_EXPORT_SIDE } from '../../engine/design/exportLimits';
 import type { FolderHandle } from '../../engine/design/exportFolder';
 import {
@@ -18,12 +24,14 @@ import { ArrowLeft, Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { ExportAdvanceBlocks, type ExportPageScope } from './ExportAdvanceBlocks';
 import { ExportRows, withRows } from './ExportFields';
-import { ExportBgSwatch, ExportCanvasPreview, ExportFormatSelect, ExportPresetDropdown } from './ExportPopups';
-import { OptionSelect } from './NewDocumentPopups';
+import { ExportCanvasPreview, ExportFormatSelect, ExportPresetDropdown } from './ExportPopups';
+import { InlineColor } from './InlineControls';
+import { BgColorControls, OptionSelect } from './NewDocumentPopups';
 
 export type { ExportPageScope } from './ExportAdvanceBlocks';
 
 const DPI_QUICK = [72, 150, 300] as const;
+const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = PAGE_UNITS.map((u) => ({ value: u, label: u }));
 const PAPER_OPTIONS: ReadonlyArray<{ value: PdfPaper; label: string }> = Object.entries(PDF_PAPERS).map(
   ([paper, { label }]) => ({ value: paper as PdfPaper, label }),
 );
@@ -78,6 +86,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
   const [presetMode, setPresetMode] = useState<'naming' | 'deleting'>();
   const [presetName, setPresetName] = useState('');
   const [presetErr, setPresetErr] = useState<string>();
+  const [unit, setUnit] = useState<PageUnit>('px');
   const [wDraft, setWDraft] = useState<string | null>(null);
   const [hDraft, setHDraft] = useState<string | null>(null);
   const [dpiDraft, setDpiDraft] = useState<string | null>(null);
@@ -90,7 +99,10 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
   const activePage = activePageOf(p.doc);
   const multiOutputs = !!settings.outputs?.length;
   const box = geometry?.box;
-  const dpiVal = geometry && box && box.w > 0 ? Math.round((96 * geometry.width) / box.w) : 96;
+  const baseDpi = p.doc.dpi ?? 72;
+  const dpiVal = geometry && box && box.w > 0 ? Math.round((baseDpi * geometry.width) / box.w) : baseDpi;
+  const hasFixedFrame = (settings.preset === 'instagram' && !!settings.fitInstagram) || !!p.layout;
+  const keepInside = settings.fitMode ? settings.fitMode === 'contain' : !(p.layout && settings.print);
 
   const toWidth = (w: number) => {
     const px = Math.min(MAX_EXPORT_SIDE, Math.max(1, Math.round(w)));
@@ -119,7 +131,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
     >
       <div className="new-doc-body">
         <fieldset disabled={!!p.progress} className="export-fieldset">
-          {/* Row 1: Name + inline Save/Delete preset */}
+          {/* Row 1: Name + Format + inline Save/Delete preset */}
           <div className="new-doc-adv-row export-top-row">
             <label className="new-doc-field new-doc-name-field">
               <span className="new-doc-field-label">Name</span>
@@ -131,6 +143,16 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                 onChange={(e) => p.setFilename(e.target.value)}
               />
             </label>
+
+            {!multiOutputs && (
+              <div className="new-doc-field export-format-top">
+                <span className="new-doc-field-label">Format</span>
+                <ExportFormatSelect
+                  value={settings.format}
+                  onChange={(format) => p.onPatch({ format })}
+                />
+              </div>
+            )}
 
             <div className="export-preset-actions">
               {presetMode === 'naming' ? (
@@ -232,13 +254,30 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                 <div className="new-doc-preview-bar">
                   {!p.professional && (
                     <div className="new-doc-preview-bg-slot">
-                      <ExportBgSwatch
-                        background={p.pageColor}
-                        canTransparent={canTransparent}
-                        onChange={(bg) => p.onPatch({ background: bg })}
-                        placement="bottom-start"
-                        showHex
-                      />
+                      {canTransparent ? (
+                        <BgColorControls
+                          background={p.pageColor}
+                          setBackground={(bg) => p.onPatch({ background: bg })}
+                        />
+                      ) : (
+                        <div className="new-doc-inline-group" role="group" aria-label="Background color">
+                          <button
+                            type="button"
+                            className={`new-doc-bg-white ${(p.pageColor ?? '#ffffff').toLowerCase() === '#ffffff' ? 'is-on' : ''}`}
+                            aria-label="White background"
+                            aria-pressed={(p.pageColor ?? '#ffffff').toLowerCase() === '#ffffff'}
+                            data-tip="White"
+                            onClick={() => p.onPatch({ background: '#ffffff' })}
+                          />
+                          <InlineColor
+                            label="Custom background color"
+                            iconOnly
+                            opaque
+                            value={p.pageColor ?? '#ffffff'}
+                            onChange={(hex) => p.onPatch({ background: hex })}
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
                   <div className="new-doc-preview-caption num">
@@ -253,16 +292,6 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
             </div>
 
             <div className="new-doc-adv-right">
-              {!multiOutputs && (
-                <div className="new-doc-field">
-                  <span className="new-doc-field-label">Format</span>
-                  <ExportFormatSelect
-                    value={settings.format}
-                    onChange={(format) => p.onPatch({ format })}
-                  />
-                </div>
-              )}
-
               {p.professional && (
                 <p className="export-hint-text">
                   {settings.format === 'pdfx4' && multiPage && settings.pdfxPages === 'all'
@@ -275,21 +304,21 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
 
               {!p.professional && geometry && !paper && !multiOutputs && (
                 <div className="new-doc-field">
-                  <span className="new-doc-field-label">Size (px)</span>
+                  <span className="new-doc-field-label">Size</span>
                   <div className="new-doc-size-group">
                     <input
                       className="new-doc-input new-doc-num"
                       aria-label="Export width"
                       type="number"
-                      min={1}
-                      max={MAX_EXPORT_SIDE}
-                      value={wDraft ?? String(geometry.width)}
+                      min={unit === 'px' ? 1 : 0.1}
+                      step={unit === 'px' ? 1 : 0.1}
+                      value={wDraft ?? String(pxToUnit(geometry.width, unit, dpiVal))}
                       onChange={(e) => {
                         const raw = e.target.value;
                         const n = Number(raw);
-                        if (raw.trim() !== '' && Number.isFinite(n) && n >= 1) {
+                        if (raw.trim() !== '' && Number.isFinite(n) && n > 0) {
                           setWDraft(null);
-                          toWidth(n);
+                          toWidth(unitToPx(n, unit, dpiVal));
                         } else {
                           setWDraft(raw);
                         }
@@ -307,20 +336,31 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                       className="new-doc-input new-doc-num"
                       aria-label="Export height"
                       type="number"
-                      min={1}
-                      max={MAX_EXPORT_SIDE}
-                      value={hDraft ?? String(geometry.height)}
+                      min={unit === 'px' ? 1 : 0.1}
+                      step={unit === 'px' ? 1 : 0.1}
+                      value={hDraft ?? String(pxToUnit(geometry.height, unit, dpiVal))}
                       onChange={(e) => {
                         const raw = e.target.value;
                         const n = Number(raw);
-                        if (raw.trim() !== '' && Number.isFinite(n) && n >= 1 && box) {
+                        if (raw.trim() !== '' && Number.isFinite(n) && n > 0 && box) {
                           setHDraft(null);
-                          toWidth((n * box.w) / box.h);
+                          toWidth((unitToPx(n, unit, dpiVal) * box.w) / box.h);
                         } else {
                           setHDraft(raw);
                         }
                       }}
                       onBlur={() => setHDraft(null)}
+                    />
+                    <OptionSelect
+                      value={unit}
+                      options={UNIT_OPTIONS}
+                      ariaLabel="Export size unit"
+                      compact
+                      onChange={(nextUnit) => {
+                        setUnit(nextUnit);
+                        setWDraft(null);
+                        setHDraft(null);
+                      }}
                     />
                   </div>
                 </div>
@@ -395,33 +435,35 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                     <>
                       <span className="new-doc-field-label">Scales</span>
                       <div className="new-doc-inline-group" role="group" aria-label="Export scales">
-                      {[1, 2].map((s) => (
+                        {[1, 2, 4].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            className={`new-doc-chip-btn num ${settings.size === s ? 'is-active' : ''}`}
+                            aria-pressed={settings.size === s}
+                            onClick={() => p.onPatch({ size: s, pixels: undefined })}
+                          >
+                            {s}×
+                          </button>
+                        ))}
                         <button
-                          key={s}
                           type="button"
-                          className={`new-doc-chip-btn num ${settings.size === s ? 'is-active' : ''}`}
-                          aria-pressed={settings.size === s}
-                          onClick={() => p.onPatch({ size: s, pixels: undefined })}
+                          className="new-doc-chip-btn"
+                          aria-label="Add scale"
+                          data-tip="Multi-scale export"
+                          onClick={() =>
+                            p.onPatch({
+                              outputs: [
+                                row(typeof settings.size === 'number' ? settings.size : 1, settings.format),
+                                row(2, settings.format, '@2x'),
+                              ],
+                              preset: undefined,
+                            })
+                          }
                         >
-                          {s}×
+                          +
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="new-doc-chip-btn"
-                        onClick={() =>
-                          p.onPatch({
-                            outputs: [
-                              row(typeof settings.size === 'number' ? settings.size : 1, settings.format),
-                              row(2, settings.format, '@2x'),
-                            ],
-                            preset: undefined,
-                          })
-                        }
-                      >
-                        + Add scale
-                      </button>
-                    </div>
+                      </div>
                     </>
                   )}
                 </div>
@@ -443,7 +485,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                         const n = Number(raw);
                         if (raw.trim() !== '' && Number.isFinite(n) && n >= 1 && box) {
                           setDpiDraft(null);
-                          toWidth((n * box.w) / 96);
+                          toWidth((n * box.w) / baseDpi);
                         } else {
                           setDpiDraft(raw);
                         }
@@ -457,7 +499,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                         className={`new-doc-chip-btn num ${dpiVal === d ? 'is-active' : ''}`}
                         aria-pressed={dpiVal === d}
                         onClick={() => {
-                          if (box) toWidth((d * box.w) / 96);
+                          if (box) toWidth((d * box.w) / baseDpi);
                         }}
                       >
                         {d}
@@ -465,6 +507,17 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                     ))}
                   </div>
                 </div>
+              )}
+
+              {hasFixedFrame && (
+                <label className="export-fit-check" data-tip="Scale artwork so nothing is cropped out">
+                  <input
+                    type="checkbox"
+                    checked={keepInside}
+                    onChange={(e) => p.onPatch({ fitMode: e.target.checked ? 'contain' : 'cover' })}
+                  />
+                  <span>Keep content inside</span>
+                </label>
               )}
 
               {p.instagramFit && (

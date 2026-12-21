@@ -43,6 +43,12 @@
 .export-top-row {
   justify-content: space-between;
   align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.export-format-top {
+  width: 7.25rem;
+  flex-shrink: 0;
 }
 
 .export-preset-actions {

@@ -145,13 +145,13 @@ describe('export panel', () => {
   it('links width, height and DPI', () => {
     mountAdv();
     const [w, h, dpi] = nums();
-    expect([w.value, h.value, dpi.value]).toEqual(['120', '80', '96']);
+    expect([w.value, h.value, dpi.value]).toEqual(['120', '80', '72']);
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dpi, '192');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dpi, '144');
       dpi.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const [w2, h2, dpi2] = nums();
-    expect([w2.value, h2.value, dpi2.value, document.querySelector('[role=alert]')?.textContent]).toEqual(['240', '160', '192', undefined]);
+    expect([w2.value, h2.value, dpi2.value, document.querySelector('[role=alert]')?.textContent]).toEqual(['240', '160', '144', undefined]);
   });
 
   it('chooses the area with the app tabs', () => {
@@ -215,8 +215,8 @@ describe('export panel', () => {
 
   it('shows a labelled, readable background', () => {
     mountAdv({ ...base, background: '#ffffff' });
-    expect(document.querySelector('.export-preview-bg-btn')?.textContent).toBe('#FFFFFF');
-    expect(document.querySelector('.export-preview-bg-btn')?.getAttribute('aria-label')).toContain('#FFFFFF');
+    expect(document.querySelector('[aria-label="White background"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('[aria-label="Transparent background"]')?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('judges the rendered preview: a white raster layer on a white page is flagged', async () => {
@@ -263,7 +263,7 @@ describe('export panel', () => {
 
   it('shows the scale unit in rows', () => {
     mountAdv();
-    click(byText('+ Add scale'));
+    click(document.querySelector('[aria-label="Add scale"]'));
     expect(field('Scale of file 2')?.textContent).toContain('2×');
   });
 
@@ -286,11 +286,11 @@ describe('export panel', () => {
 
   it('shows only the fields that apply', () => {
     mountAdv();
-    expect(text()).toContain('Transparent');
+    expect(document.querySelector('[aria-label="Transparent background"]')).not.toBeNull();
     expect(field('Quality')).toBeUndefined();
     choose('Format', 'JPG');
     expect(field('Quality')).toBeDefined();
-    expect(text()).not.toContain('Transparent');
+    expect(document.querySelector('[aria-label="Transparent background"]')).toBeNull();
     choose('Format', 'PDF');
     choose('PDF page', 'Paper');
     expect(nums()).toHaveLength(0);
@@ -301,7 +301,7 @@ describe('export panel', () => {
 
   it('adds and removes scale rows and counts the files', () => {
     mountAdv();
-    click(byText('+ Add scale'));
+    click(document.querySelector('[aria-label="Add scale"]'));
     expect(text()).toContain('2 files');
     click(byText('Add scale'));
     expect(text()).toContain('3 files');
@@ -310,7 +310,7 @@ describe('export panel', () => {
     expect(text()).not.toContain('files ·');
     choose('Format', 'PDF');
     choose('PDF page', 'Paper');
-    expect(byText('Add scale')).toBeUndefined();
+    expect(document.querySelector('[aria-label="Add scale"]')).toBeNull();
     expect(document.querySelectorAll('select').length).toBe(0);
   });
 
