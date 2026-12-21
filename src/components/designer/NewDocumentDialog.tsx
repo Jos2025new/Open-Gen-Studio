@@ -91,11 +91,18 @@ export function NewDocumentDialog({
   useEffect(() => {
     if (!open) return;
     setName('');
+    setCategory('recent');
     setBackground(newDocBackground());
     const initialRecent = presetsByCategory('recent');
     if (initialRecent[0]) setSelectedPreset(initialRecent[0]);
     setRecentRevision((r) => r + 1);
   }, [open]);
+
+  useEffect(() => {
+    const maxL = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
+    const curStart = Math.round(Number(startLayerStr) || 1);
+    if (curStart > maxL) setStartLayerStr(String(maxL));
+  }, [layerCountStr, startLayerStr]);
 
   useEffect(() => {
     if (!open) return;
@@ -225,7 +232,7 @@ export function NewDocumentDialog({
       startLayer,
     });
 
-    const matched = PAGE_PRESETS.find((p) => p.id === advPresetId);
+    const matched = recentPresets.find((p) => p.id === advPresetId) ?? PAGE_PRESETS.find((p) => p.id === advPresetId);
     recordRecentPreset({
       label: matched?.label ?? `Custom ${pxW}×${pxH}`,
       width: pxW,
@@ -257,6 +264,7 @@ export function NewDocumentDialog({
       className="new-doc-backdrop"
       role="presentation"
       onPointerDown={(e) => {
+        if (document.querySelector('.popover')) return;
         if (e.target === e.currentTarget) onClose();
       }}
     >
