@@ -279,11 +279,15 @@ export function toggleModuleCollapse(layout: PanelLayout, id: PanelModuleId): Pa
 
 export function reorderRailModule(layout: PanelLayout, id: PanelModuleId, targetId: PanelModuleId, position: 'before' | 'after'): PanelLayout {
   if (id === targetId) return layout;
-  const order = layout.railOrder.filter((m) => m !== id);
-  const idx = order.indexOf(targetId);
+  const railOrder = layout.railOrder.filter((m) => m !== id);
+  const idx = railOrder.indexOf(targetId);
   if (idx < 0) return layout;
-  order.splice(position === 'after' ? idx + 1 : idx, 0, id);
-  return { ...layout, railOrder: order };
+  railOrder.splice(position === 'after' ? idx + 1 : idx, 0, id);
+  // Mirror the move in dockedOrder so collapsible panels reflect the new rail position.
+  const dockedOrder = layout.dockedOrder.filter((m) => m !== id);
+  const dockIdx = dockedOrder.indexOf(targetId);
+  if (dockIdx >= 0) dockedOrder.splice(position === 'after' ? dockIdx + 1 : dockIdx, 0, id);
+  return { ...layout, railOrder, dockedOrder: dockIdx >= 0 ? dockedOrder : layout.dockedOrder };
 }
 
 export function reorderDockedModule(layout: PanelLayout, id: PanelModuleId, targetId: PanelModuleId, position: 'before' | 'after'): PanelLayout {

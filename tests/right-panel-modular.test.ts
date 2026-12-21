@@ -26,6 +26,7 @@ import {
   floatingOpenModules,
   normalizePanelLayout,
   reorderDockedModule,
+  reorderRailModule,
   setModuleHeight,
   toggleModule,
   toggleModuleCollapse,
@@ -109,6 +110,10 @@ describe('panelModules layout state (docked stack, reorder, float & dock)', () =
 
     layout = reorderDockedModule(layout, 'color', 'navigator', 'before');
     expect(dockedOpenModules(layout)[0]).toBe('color');
+
+    layout = reorderRailModule(layout, 'pages', 'color', 'before');
+    expect(layout.railOrder.indexOf('pages')).toBeLessThan(layout.railOrder.indexOf('color'));
+    expect(layout.dockedOrder.indexOf('pages')).toBeLessThan(layout.dockedOrder.indexOf('color'));
 
     layout = floatModule(layout, 'color', { x: 9999, y: -50 }, { w: 1000, h: 700 });
     expect(dockedOpenModules(layout)).not.toContain('color');
