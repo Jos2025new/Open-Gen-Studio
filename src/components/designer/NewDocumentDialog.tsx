@@ -20,11 +20,8 @@ import {
 } from '../../engine/design/pagePresets';
 import { pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
-import { newDocFromTemplate, templatesOf } from '../../engine/libraryTemplate';
-import { toast, useStore } from '../../store/store';
-import { TemplateThumb } from '../gallery/EntryThumb';
 import { KIT_META, useNewKit } from '../gallery/newKit';
-import { X } from '../ui/icons';
+import { LayoutTemplate, X } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { NewDocumentAdvanceTab } from './NewDocumentAdvanceTab';
@@ -66,17 +63,14 @@ export function NewDocumentDialog({
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const templates = templatesOf(useStore((s) => s.library));
   const newKit = useNewKit(sessionId, 'designer', onClose);
 
   const [mode, setMode] = useState<DialogMode>('simple');
   const [category, setCategory] = useState<SimpleTab>('recent');
   const [recentRevision, setRecentRevision] = useState(0);
   const [selectedPreset, setSelectedPreset] = useState<RecentDocPreset>(() => presetsByCategory('recent')[0]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
-  const [selectedKit, setSelectedKit] = useState<(typeof KIT_KIND_LIST)[number]>('moodboard');
+  const [selectedStarter, setSelectedStarter] = useState<'template' | (typeof KIT_KIND_LIST)[number]>('template');
   const [name, setName] = useState('');
-  const [tplBusy, setTplBusy] = useState(false);
 
   // Advance state
   const [colorTag, setColorTag] = useState<string>('');
@@ -169,11 +163,7 @@ export function NewDocumentDialog({
 
   const selectCategory = (nextCat: SimpleTab) => {
     setCategory(nextCat);
-    if (nextCat === 'templates') {
-      if (templates[0]) setSelectedTemplateId(templates[0].id);
-      return;
-    }
-    if (nextCat === 'library') return;
+    if (nextCat === 'templates' || nextCat === 'library') return;
     const list = presetsByCategory(nextCat);
     if (list[0]) setSelectedPreset(list[0]);
   };
@@ -393,17 +383,17 @@ export function NewDocumentDialog({
     onClose();
   };
 
-  const openTemplate = async (id: string) => {
-    if (tplBusy) return;
-    setTplBusy(true);
-    try {
-      await newDocFromTemplate(sessionId, id);
-      onClose();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setTplBusy(false);
-    }
+  const createBlankTemplate = () => {
+    const base = selectedPreset ?? presetsByCategory('recent')[0];
+    createConfiguredDoc(sessionId, {
+      name: name.trim() || 'Untitled Template',
+      width: base?.width ?? 1080,
+      height: base?.height ?? 1080,
+      background,
+      colorTag: colorTag || undefined,
+      dpi: base?.dpi ?? 72,
+    });
+    onClose();
   };
 
   const layerMax = Math.max(1, totalLayers);
@@ -469,36 +459,29 @@ export function NewDocumentDialog({
 
               {category === 'templates' ? (
                 <div className="new-doc-preset-rail" role="listbox" aria-label="Templates">
-                  {templates.map((t) => {
-                    const selected = selectedTemplateId === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
-                        disabled={tplBusy}
-                        onClick={() => {
-                          setSelectedTemplateId(t.id);
-                          void openTemplate(t.id);
-                        }}
-                      >
-                        <span className="new-doc-preset-preview" aria-hidden="true">
-                          <span className="new-doc-tpl-preview-frame">
-                            <TemplateThumb item={t} guides={false} />
-                          </span>
-                        </span>
-                        <span className="new-doc-preset-meta">
-                          <span className="new-doc-preset-name">{t.name}</span>
-                          <span className="new-doc-preset-dims">Saved template</span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selectedStarter === 'template'}
+                    className={`new-doc-preset-card ${selectedStarter === 'template' ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      setSelectedStarter('template');
+                      createBlankTemplate();
+                    }}
+                  >
+                    <span className="new-doc-preset-preview" aria-hidden="true">
+                      <span className="new-doc-kit-glyph">
+                        <LayoutTemplate size={24} aria-hidden="true" />
+                      </span>
+                    </span>
+                    <span className="new-doc-preset-meta">
+                      <span className="new-doc-preset-name">New template</span>
+                      <span className="new-doc-preset-dims">Blank template</span>
+                    </span>
+                  </button>
                   {KIT_KIND_LIST.map((k) => {
                     const { icon: Icon, singular } = KIT_META[k];
-                    const selected = !selectedTemplateId && selectedKit === k;
+                    const selected = selectedStarter === k;
                     return (
                       <button
                         key={k}
@@ -508,8 +491,7 @@ export function NewDocumentDialog({
                         className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
                         disabled={newKit.busy}
                         onClick={() => {
-                          setSelectedTemplateId(null);
-                          setSelectedKit(k);
+                          setSelectedStarter(k);
                           void newKit.create(k);
                         }}
                       >
@@ -572,14 +554,11 @@ export function NewDocumentDialog({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (category === 'templates') {
-                  const id = selectedTemplateId ?? templates[0]?.id;
-                  if (id) void openTemplate(id);
+                  if (selectedStarter === 'template') createBlankTemplate();
+                  else void newKit.create(selectedStarter);
                   return;
                 }
-                if (category === 'library') {
-                  void newKit.create(selectedKit);
-                  return;
-                }
+                if (category === 'library') return;
                 const chosen = selectedPreset ?? presets[0];
                 if (chosen) createFromPreset(chosen);
               }}
