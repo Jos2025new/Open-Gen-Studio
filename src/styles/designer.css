@@ -36,7 +36,7 @@
 .layer-row.is-active { background: var(--active-bg); box-shadow: inset 2px 0 0 var(--active-line); }
 .layer-list { padding: 0.25rem 0; }
 .layer-select { gap: 0.5625rem; padding: 0.1875rem 0.125rem; }
-.layer-thumb-wrap { position: relative; flex: 0 0 4rem; width: 4rem; height: 2.5rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); background: repeating-conic-gradient(#2a2a30 0 25%, #34343b 0 50%) 0 0 / 0.625rem 0.625rem; }
+.layer-thumb-wrap { position: relative; flex: 0 0 4rem; width: 4rem; height: 2.5rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); background: repeating-conic-gradient(var(--surface-2) 0 25%, color-mix(in srgb, var(--text) 10%, var(--surface-2)) 0 50%) 0 0 / 0.625rem 0.625rem; }
 .layer-thumb { display: block; width: 4rem; height: 2.5rem; }
 /* Layer type: a quiet icon next to the eye, always shown. */
 .layer-kind { display: grid; place-items: center; width: 1.375rem; flex-shrink: 0; color: var(--text-3, var(--text-2)); opacity: .7; }

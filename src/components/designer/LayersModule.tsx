@@ -44,11 +44,11 @@ import { groupLayers, groupMembers, liveGroups, patchGroup, selectGroup, setGrou
 import { fxTarget } from '../../engine/fx/plan';
 import { hasEditableStrokes, paintModeOf } from '../../engine/design/paintMode';
 import { toast } from '../../store/store';
-import { Field, IconButton, MenuItem } from '../ui/primitives';
+import { IconButton, MenuItem } from '../ui/primitives';
 import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, usePopover } from '../ui/Popover';
 import { OpForm } from '../assets/OpForm';
-import { InlineSlider } from './InlineControls';
+import { InlineSelect, InlineSlider } from './InlineControls';
 import { LayerObjects, LayerObjectsToggle } from './LayerObjects';
 import { LayerUnreadable } from './LayerUnreadable';
 import { FxEditorPopover, FxMenu, fxIcon } from './FxPanel';
@@ -203,11 +203,12 @@ export function LayersModule({
         <fieldset className="layer-appearance" disabled={layer.locked} aria-label="Selected layer appearance">
           <div className="prop-row">
             <InlineSlider label="Opacity" unit="%" scale={100} min={0} max={1} step={0.01} value={layer.opacity} onChange={(v) => patch({ opacity: v })} />
-            <Field label="Blend">
-              <select value={layer.blend} onChange={(e) => patch({ blend: e.target.value as Layer['blend'] })}>
-                {BLENDS.map((b) => <option key={b} value={b}>{b.replace('-', ' ')}</option>)}
-              </select>
-            </Field>
+            <InlineSelect
+              label="Blend"
+              value={layer.blend}
+              options={BLENDS.map((b) => ({ value: b, label: b.replace('-', ' ') }))}
+              onChange={(blend) => patch({ blend })}
+            />
           </div>
         </fieldset>
       )}

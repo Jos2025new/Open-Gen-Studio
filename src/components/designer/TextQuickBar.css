@@ -16,8 +16,14 @@
 .context-strip {
   scrollbar-width: none;
 }
+.tool-dock-variants.is-quick .text-rich-bar {
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+}
 .context-strip .text-rich-bar {
   width: auto;
+  min-width: 0;
   overflow: visible;
   flex-shrink: 0;
 }

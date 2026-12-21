@@ -6,7 +6,7 @@ import type { DesignDoc, Layer, Stroke } from '../../engine/types';
 import { layerBox } from '../../engine/design/render';
 import { activeLayer, unionBox } from '../../engine/design/doc';
 import { stageWheel } from './wheelZoom';
-import { fitView, fitWidthView, useKeepCenter } from './fitView';
+import { fitBoxView, fitView, fitWidthView, useKeepCenter } from './fitView';
 import { layerSelection, pickedLayers, useLayerSelection } from '../../engine/design/selection';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { endLiveStroke } from '../../engine/design/rasterLive';
@@ -257,8 +257,12 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     }
     if (cmd.kind === 'centerOn') {
       setView((v) => ({ ...v, x: size.w / 2 - cmd.x * v.zoom, y: size.h / 2 - cmd.y * v.zoom }));
+      return;
     }
-  }), [fitKeepCamera, fitWidth, size]);
+    if (cmd.kind === 'fitBox') {
+      setView((v) => ({ ...v, ...fitBoxView(size, cmd.box, board, v) }));
+    }
+  }), [fitKeepCamera, fitWidth, size, board]);
 
   const toDoc = useCallback((clientX: number, clientY: number) => {
     const r = (wrapRef.current ?? canvasRef.current)!.getBoundingClientRect();

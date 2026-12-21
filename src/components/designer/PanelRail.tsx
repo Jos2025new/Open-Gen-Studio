@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  BookOpen,
   Check,
   Crop,
   Eye,
@@ -43,6 +44,7 @@ function CompassIcon({ size = 15 }: { size?: number }) {
 }
 
 const MODULE_ICONS: Record<Exclude<PanelModuleId, 'fx' | 'navigator'>, LucideIcon> = {
+  pages: BookOpen,
   layers: LayersIcon,
   frames: LayoutPanelTop,
   adjust: SlidersHorizontal,

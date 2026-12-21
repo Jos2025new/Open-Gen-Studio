@@ -24,7 +24,6 @@ import { guideAt, type GuideAxis } from '../../engine/design/guides';
 import { GuideContextMenu } from './GuideContextMenu';
 import { DocPageActions } from './DocPageActions';
 import { PageEditOverlay } from './PageEditOverlay';
-import { PagesStrip } from './PagesStrip';
 import { activePageOf, hasMultiplePages, pageAtPoint } from '../../engine/design/pages';
 import { selectPageAction } from '../../engine/design/pageOps';
 import { getSelection } from '../../engine/design/pixelSelection';
@@ -274,12 +273,7 @@ export function Stage(props: StageProps) {
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: null }); }}
         />
       ))}
-      {!props.board && !cameraActive && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
-      {!props.board && !cameraActive && !editingPages && hasMultiplePages(doc) && (
-        <div className={`stage-pages-bar${rulers ? ' is-with-rulers' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
-          <PagesStrip sessionId={sessionId} doc={doc} />
-        </div>
-      )}
+      {!props.board && !cameraActive && !editingPages && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
       {!props.board && !cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}

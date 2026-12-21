@@ -37,6 +37,7 @@ import {
 import { PanelRail } from './PanelRail';
 import { DockedModuleCard, FloatingModuleDialog } from './PanelModuleCard';
 import { NavigatorModule } from './NavigatorModule';
+import { PagesModule } from './PagesModule';
 import { LayersModule } from './LayersModule';
 import { AdjustModule } from './AdjustModule';
 import { UploadsModule } from './UploadsModule';
@@ -281,6 +282,7 @@ export function LayersPanel({
   const renderModuleBody = (id: PanelModuleId): ReactNode => {
     switch (id) {
       case 'navigator': return <NavigatorModule doc={doc} />;
+      case 'pages': return <PagesModule sessionId={sessionId} doc={doc} />;
       case 'layers': return (
         <LayersModule
           sessionId={sessionId}

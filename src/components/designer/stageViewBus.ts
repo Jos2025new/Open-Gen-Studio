@@ -13,6 +13,7 @@ export interface StageViewSnapshot {
 export type StageViewCommand =
   | { kind: 'setZoom'; zoom: number }
   | { kind: 'centerOn'; x: number; y: number }
+  | { kind: 'fitBox'; box: { x: number; y: number; w: number; h: number } }
   | { kind: 'camera'; patch: Partial<ViewCamera> }
   | { kind: 'resetCamera' }
   | { kind: 'fit' }

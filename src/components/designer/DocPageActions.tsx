@@ -7,7 +7,7 @@ import { copyDocImage } from '../../engine/design/docPages';
 import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import {
   addPageAction, countPageObjects, deletePageAction, duplicatePageAction, fitPageAction,
-  renamePageAction, resizePageAction, setPageBackgroundAction,
+  renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction,
 } from '../../engine/design/pageOps';
 import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
 import { applyTemplateToPage, inspectTemplatePages, templatesOf, type ApplyTemplateOptions } from '../../engine/libraryTemplate';
@@ -23,8 +23,8 @@ type Sub = 'menu' | 'rename' | 'size' | 'tpl-confirm';
 const BTN = 24, GAP = 4;
 
 /**
- * Two icon buttons above the top-right corner of the active page (Figma/Inkscape frame chrome):
- * "+" adds a new page, "…" opens the compact Page menu (separate from the top-bar Document menu).
+ * Canva-style discrete page headers above pages on the canvas:
+ * page label ("Page 1") on the left, quick "+", Duplicate and "…" Page menu on the active page.
  * Deleting here deletes the active page (1 undo step), never the whole document.
  */
 export function DocPageActions({ sessionId, doc, view, size }: { sessionId: string; doc: DesignDoc; view: View; size: { w: number; h: number } }) {
@@ -36,15 +36,28 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const [unit, setUnit] = useState<PageUnit>('px');
   const [busy, setBusy] = useState(false);
   const [pendingTpl, setPendingTpl] = useState<{ id: string; name: string; count: number; tplPages: number } | null>(null);
+  const hidePages = useStore((s) => Boolean(s.ui.hidePages));
 
   const pages = pagesOf(doc);
   const active = activePageOf(doc);
   const canDelete = pages.length > 1;
-  const right = view.x + (active.x + active.width) * view.zoom;
-  const topY = view.y + active.y * view.zoom;
-  const left = Math.min(Math.max(4, right - (BTN * 2 + GAP)), Math.max(4, size.w - (BTN * 2 + GAP) - 4));
-  const top = Math.max(2, topY - BTN - 4);
-  if (right < 0 || topY > size.h) return null;
+  if (hidePages) return null;
+
+  const boxOf = (pg: typeof active, isActive: boolean) => {
+    const rawLeft = view.x + pg.x * view.zoom;
+    const rawRight = view.x + (pg.x + pg.width) * view.zoom;
+    const topY = view.y + pg.y * view.zoom;
+    if (rawRight < 0 || rawLeft > size.w || topY > size.h) return null;
+    const btnsW = isActive ? BTN * 3 + GAP * 2 : 0;
+    const widthPx = rawRight - rawLeft;
+    const minW = Math.max(88, btnsW + 44);
+    const left = Math.min(Math.max(4, rawLeft), Math.max(4, size.w - minW - 4));
+    const width = Math.max(minW, Math.min(widthPx, size.w - left - 4));
+    const top = Math.max(2, topY - BTN - 4);
+    return { left, top, width };
+  };
+  const activeBox = boxOf(active, true);
+  if (!activeBox && pages.length <= 1) return null;
   const close = () => { pop.close(); setSub('menu'); setPendingTpl(null); };
   const run = (fn: () => void) => { fn(); close(); };
   const back = () => setSub('menu');
@@ -108,9 +121,39 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const templates = pop.open && sub === 'size' ? templatesOf(useStore.getState().library) : [];
 
   return (
-    <div className="doc-page-actions" style={{ left, top }} onPointerDown={(e) => e.stopPropagation()}>
-      <button type="button" className="icon-btn icon-btn-sm" aria-label="New page" data-tip="New page (20 px to the right)" onClick={() => addPageAction(sessionId, doc.id)}><Plus size={14} aria-hidden="true" /></button>
-      <button ref={pop.ref} type="button" className="icon-btn icon-btn-sm" aria-label="Page actions" aria-haspopup="menu" aria-expanded={pop.open} data-tip={`Page actions (${active.name})`} onClick={() => { setSub('menu'); pop.toggle(); }}><Ellipsis size={14} aria-hidden="true" /></button>
+    <>
+      {pages.map((pg) => {
+        const isActive = pg.id === active.id;
+        const box = isActive ? activeBox : boxOf(pg, false);
+        if (!box) return null;
+        return (
+          <div
+            key={pg.id}
+            className={`doc-page-actions${isActive ? ' is-active' : ''}`}
+            style={{ left: box.left, top: box.top, width: box.width }}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="doc-page-title"
+              aria-label={isActive ? `Rename ${pg.name}` : `Select ${pg.name}`}
+              onClick={() => {
+                if (isActive) { setName(active.name); setSub('rename'); pop.setOpen(true); }
+                else selectPageAction(sessionId, doc.id, pg.id);
+              }}
+            >
+              {pg.name}
+            </button>
+            {isActive && (
+              <span className="doc-page-btns">
+                <button type="button" className="icon-btn icon-btn-sm" aria-label="New page" data-tip="New page (20 px to the right)" onClick={() => addPageAction(sessionId, doc.id)}><Plus size={14} aria-hidden="true" /></button>
+                <button type="button" className="icon-btn icon-btn-sm" aria-label="Duplicate page" data-tip="Duplicate active page with objects" onClick={() => duplicatePageAction(sessionId, doc.id, active.id, true)}><CopyPlus size={14} aria-hidden="true" /></button>
+                <button ref={pop.ref} type="button" className="icon-btn icon-btn-sm" aria-label="Page actions" aria-haspopup="menu" aria-expanded={pop.open} data-tip={`Page actions (${active.name})`} onClick={() => { setSub('menu'); pop.toggle(); }}><Ellipsis size={14} aria-hidden="true" /></button>
+              </span>
+            )}
+          </div>
+        );
+      })}
       <Popover open={pop.open} anchor={pop.ref} onClose={close} width={sub === 'size' ? 284 : 240} align="end" placement="bottom-start" label="Page actions">
         {sub === 'menu' && <div className="menu" role="menu">
           <MenuItem icon={Pencil} label="Rename page" onClick={() => { setName(active.name); setSub('rename'); }} />
@@ -210,6 +253,6 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           )}
         </>}
       </Popover>
-    </div>
+    </>
   );
 }

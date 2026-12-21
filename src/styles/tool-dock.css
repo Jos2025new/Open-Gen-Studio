@@ -51,7 +51,8 @@
   border-radius: var(--toolbar-radius);
   box-shadow: var(--bar-shadow);
 }
-.tool-dock-strip { padding: 0.375rem; overflow: visible; }
+.tool-dock-strip { padding: 0.375rem; max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tool-dock-strip::-webkit-scrollbar { display: none; }
 .tool-dock-grip {
   display: flex;
   flex: 0 0 1.125rem;
@@ -156,8 +157,8 @@
 .designer-side.is-side-right .designer-palette.is-side .tool-dock-stack { left: auto; right: calc(100% + var(--toolbar-padding) + 1px + var(--canvas-pop-gap)); flex-direction: row-reverse; }
 .designer-side.is-side-right .designer-palette .icon-btn.is-active::after { left: auto; right: -0.3125rem; }
 .ws-designer:has(.designer-side.is-pinned-side) .composer:has(.composer-tools-bar) { display: none; }
-.ws-designer .composer-dock.is-side-toolbar { left: 0; right: var(--layers-w, 0px); width: auto; max-width: none; transform: none; display: flex; justify-content: center; pointer-events: none; }
-.ws-designer .composer-dock.is-side-toolbar .tool-dock-stack.is-fixed { position: static; width: auto; max-width: min(36.25rem, calc(100% - 2rem)); margin: 0 auto; pointer-events: none; }
+.ws-designer .composer-dock.is-side-toolbar { left: 0.75rem; right: calc(var(--layers-w, 0px) + 0.75rem); width: auto; max-width: none; transform: none; display: flex; justify-content: center; pointer-events: none; }
+.ws-designer .composer-dock.is-side-toolbar .tool-dock-stack.is-fixed { position: static; width: auto; min-width: 0; max-width: min(38rem, calc(100% - 1rem)); margin: 0 auto; pointer-events: none; }
 /* Same frame and icon tone as the main bar (.sidebar::before, .side-btn): one grey at rest, nothing dimmed. */
 .designer-side .tool-dock .tool-dock-family .icon-btn:not(.is-active):not([aria-expanded="true"]):not([aria-disabled="true"]) { opacity: 1; }
 .designer-side .icon-btn:not(.is-active, :hover, :focus-visible, [aria-expanded="true"]) svg { color: var(--text-3); }

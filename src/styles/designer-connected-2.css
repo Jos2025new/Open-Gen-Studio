@@ -320,15 +320,14 @@
   padding: 0 0.25rem;
 }
 
-/* Page icons above the top-right corner of the active page: discreet at rest, crisp on hover. */
-.doc-page-actions { position: absolute; z-index: 5; display: flex; gap: 0.1875rem; }
+/* Canva-style discrete page header above each page: title on the left, "+", Duplicate and "…" on the active page. */
+.doc-page-actions { position: absolute; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; min-width: 0; pointer-events: none; }
+.doc-page-title { pointer-events: auto; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.125rem 0.375rem; border: 0; border-radius: 0.3125rem; background: transparent; color: var(--text-3, var(--text-2)); font-size: var(--fs-xs); font-weight: 500; opacity: 0.72; cursor: pointer; transition: opacity 0.12s, background 0.12s, color 0.12s; }
+.doc-page-actions.is-active .doc-page-title { color: var(--text-2); opacity: 0.9; }
+.doc-page-title:hover,
+.doc-page-title:focus-visible { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--surface) 82%, transparent); }
+.doc-page-btns { display: inline-flex; align-items: center; gap: 0.1875rem; flex: none; pointer-events: auto; }
 .doc-page-actions .icon-btn { width: 1.5rem; height: 1.5rem; background: transparent; border: 1px solid transparent; color: var(--text-3, var(--text-2)); opacity: 0.65; transition: opacity 0.12s, background 0.12s, border-color 0.12s, color 0.12s; }
 .doc-page-actions .icon-btn:hover,
 .doc-page-actions .icon-btn:focus-visible,
 .doc-page-actions .icon-btn[aria-expanded="true"] { opacity: 1; color: var(--text); background: var(--surface); border-color: var(--border); }
-
-/* Slim single-row pages strip at top-left of stage: scrolls smoothly when 5+ pages exist. */
-.stage-pages-bar { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 8; display: flex; max-width: calc(100% - 1rem); overflow: hidden; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); border-radius: 0.5rem; backdrop-filter: blur(8px); }
-.stage-pages-bar.is-with-rulers { top: 1.5rem; left: 1.5rem; max-width: calc(100% - 2rem); }
-.stage-pages-bar .pages-strip { min-width: 0; width: 100%; scrollbar-width: none; }
-.stage-pages-bar .pages-strip::-webkit-scrollbar { display: none; }

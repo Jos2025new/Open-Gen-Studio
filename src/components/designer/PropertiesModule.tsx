@@ -75,7 +75,9 @@ export function PropertiesModule({
                 <p className="muted">
                   {pickedHere.length
                     ? `Styling ${pickedHere.length} picked stroke${pickedHere.length === 1 ? '' : 's'} of ${layer.strokes.length}.`
-                    : `No stroke picked: changes apply to all ${layer.strokes.length} strokes. Pick one with Edit (click; Ctrl-click for more) to style it alone.`}
+                    : layer.strokes.length === 1
+                      ? 'No stroke picked: changes apply to this stroke. Pick it with Edit to style it.'
+                      : `No stroke picked: changes apply to all ${layer.strokes.length} strokes. Pick one with Edit (click; Ctrl-click for more) to style it alone.`}
                 </p>
                 <StrokeStyleFields
                   docId={doc.id}

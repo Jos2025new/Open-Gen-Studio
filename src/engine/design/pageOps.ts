@@ -279,6 +279,10 @@ export function renamePageAction(sessionId: string, docId: string, pageId: strin
   mutateDoc(sessionId, docId, (doc) => renamePage(doc, pageId, name));
 }
 
+export function reorderPageAction(sessionId: string, docId: string, pageId: string, toIndex: number): void {
+  mutateDoc(sessionId, docId, (doc) => reorderPage(doc, pageId, toIndex));
+}
+
 export function movePageAction(sessionId: string, docId: string, pageId: string, x: number, y: number, moveObjects = true): void {
   mutateDoc(sessionId, docId, (doc) => movePage(doc, pageId, x, y, moveObjects));
 }
