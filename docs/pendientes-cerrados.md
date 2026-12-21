@@ -4,6 +4,37 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `main` `244f57e3` (UI7 visual, `Pages` y TopBar sobria, 2026-12-21)
+
+- **UI7 Visual + Panel `Pages` estilo InDesign + TopBar sobria (`244f57e3`):** corregidos 7 bugs visuales del Designer, añadido módulo `Pages` en rail derecho, cabeceras estilo Canva, propagación de TopBar y `ToolDock` a tablet/desktop, `ThumbQuickRail` (`draw-only`/grip/cierre), paneles `Create`/`Chat` portaleados y plegables, menú `Edit` compacto (`Object/Layer/Page`) y `Edit pages` con presets + `Scale content` vectorial. Evidencia: `tests/designer-ui7-fixes.test.tsx`, `tests/adversarial-designer-ui7.test.tsx`.
+
+## Cerrado en `5e0d6dd0` (UX, contraste C11 y Designer D32/D51/D77–D80)
+
+- **Idioma mezclado EN/ES en UI visible (`5e0d6dd0`):** unificados `Reusar` → `Reuse`, `Lightbox`, `SketchEditor`, `QuestionsCard`, `StopFollowing`, `ImproveShotButton`, `SettingsCard`, `draftFirst`/`draftActions`, `assetRevisions` (`'Saved'`) y `procedure.ts` (`AUTOMATION_POLICY`); quedan aparte los textos propios de `PlanCard.tsx` y `offline.ts`. Evidencia: `tests/ux-23-fixes.test.ts` y sandbox.
+- **`ToolsPanel` descripciones técnicas (`params.*`) (`5e0d6dd0`):** textos para usuario separados en `ops.ts` (`agentNote`) y `procedure.ts`. Evidencia: `tests/ux-23-fixes.test.ts` y sandbox.
+- **`BackToWorkspace` desde `Create → Tools` (`5e0d6dd0`):** restaura el espacio al volver desde Home vía `spaceUi.ts` (`homeReturn`) + `TopBar.tsx` (`leaveHome`). Evidencia: `tests/ux-23-fixes.test.ts` y sandbox.
+- **C11 · Contraste de `--text-4` WCAG AA (`5e0d6dd0`):** `tokens.css` `>= 4.5:1` sobre `--bg`, `--surface` y `--bg-canvas` en los 5 temas (`--surface-2` queda en `3.97–4.29:1` para no alterar `--text-3`). Evidencia: `tests/theme-tokens.test.ts`.
+- **D32 · Slider `Size` Lineart = 1 Undo (`5e0d6dd0`):** `useHistoryDrag` en `StrokeEditBar.tsx`, `StrokeStyleFields.tsx` e `InlineControls.tsx`. Evidencia: código y sandbox.
+- **D51 · Franja muerta del dock inferior / cursor congelado (`5e0d6dd0`):** corregido en `tool-dock.css`. Evidencia: `tests/designer-block24-fixes.test.tsx` y sandbox.
+- **D77–D80 · Carreras async, máscaras y exportación (`5e0d6dd0`):** validación post-`await` en `replaceWithAsset`/`flattenLayers`/`placeAboveLayer`, `tidyClips` en edición de nodos, exportar selección con `clipBy` sin inflar `box`, y clamp de `doc.width`/`doc.height` en `sanitizePages`. Evidencia: `tests/designer-d77-d80.test.ts`.
+
+## Cerrado en `100` (`a24c9045`) y consolidados en `main`
+
+- **Pestaña `Projects` en Home (`a24c9045`):** integrada en Studio (`Recents | Projects | Browse`, `HomeView.tsx`, `src/store/projects.ts`).
+- **Tarjeta `Studio` vacía en Home:** superada (`HomeView.tsx` ya solo muestra `Canvas`, `Designer`, `Projects`).
+- **Teclas de herramienta y borrado de capas (`designerKeys.ts`):** arreglado y cubierto en `tests/designer-keys.test.ts`.
+- **D33 · Undo tras borrar trazo Lineart:** cerrado (no reproducido en sandbox sobre `a24c9045`; conserva selección y barra).
+- **D46 · `raster.ts` bajo 30 KB:** cerrado (`21.8 KB` en `main`).
+- **D76 · PDF/X-4 multipágina (`task/b4-export`):** `exportDocToPdfX4` (`src/engine/color/pdfx4.ts`) con `allPages`/`pageId`, cajas por página y `designer.export.pdfx4`; verificado con `inkcov`/`pdfinfo` en `tests/color-pdfx4.test.ts`.
+- **D62–D70 · 9 bugs adversariales del Designer (`061`):** corregidos y validados (`tests/adv-seleccion.test.ts`, `tests/adv-grupos.test.ts`, `tests/adv-svg.test.ts`, `tests/adv-pdf.test.ts`; detalle en [061](history/061-2026-11-W46-cierre.md)).
+- **Agente (`A1`, `A2`, `A5`, `A19`, `A12 ctx.userText`, `A25–A28`):**
+  - **A1:** Auto sin tarjeta (`autoSettings.ts` + `tests/a1-confirm-repeat.test.ts`; solo verificación con LLM real si se desea).
+  - **A2:** etiqueta de proveedor veraz vía `shownProvider` (`types.ts`, `GenerationCard.tsx`, `ranFacts.ts`, `tests/credit.test.ts`).
+  - **A5:** corte en bucle de plan roto (`proposePlanCall.ts` `stopRepeated`, `tests/broken-plan-repeat.test.ts`).
+  - **A19:** «casa» vs personaje (`fit.ts` + `tests/agent-fit.test.ts`).
+  - **A12 (bug `ctx.userText`):** resuelto en código (sin callers); queda solo verificación de `agent-baseline.mjs` con LLM real.
+  - **A25–A28 (2026-10-27):** cerrados en [054](history/054-2026-10-W44.md) (reescritura al ajustar prompt, divisor de Studio, ancho de popovers del plan y respuesta marcada desde tarjeta de ajustes).
+
 ## Cerrado en `task/designer-menus` (2026-12-13; HEAD `d66d2fa3`; detalle en [089](history/089-2026-12-W50-designer-menus.md))
 
 - **Menús del Designer sin hacer** (el Designer no tenía clic derecho general, ver [menus-contextuales](designer-controles/menus-contextuales.md)): menú del objeto (`90515c2a`), menú de reglas y guías (`b65820ef`) e iconos de página (`de0b2524`). Evidencia: `tests/object-menu.test.ts`, `tests/guide-at.test.ts`, `tests/doc-pages.test.ts`, tres tests adversariales; capturas antes/después y pasada de usuario nuevo.

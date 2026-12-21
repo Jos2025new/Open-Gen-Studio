@@ -2,19 +2,11 @@
 
 Lista viva de lo que quedó sin hacer o sin ver tras [039](history/039-2026-10-W42.md), con su porqué y dónde mirar. Formato: casilla, asunto, porqué, lugar. Al cerrar uno, pásalo a [pendientes-cerrados](pendientes-cerrados.md) con fecha y evidencia. El resto de pendientes está en el [índice](pendientes.md).
 
-**Origen y prioridad (revisión del 2026-10-22).** Origen por sección: «Código sin arreglar» y «Diseño sin decidir» y «Sin ver en navegador», 2026-10-15/16 (039), salvo fecha propia; «Home rediseñado», 2026-10-17; «Tarjetas del chat», 2026-10-18. Prioridad por defecto: **medio** si es «sin ver en navegador», **bajo** si es diseño sin decidir. **Alto**: la F de abajo (fricción de uso), «Acciones de varias salidas» (error reportado por el usuario, sin reproducir) y «Borrar capas con el teclado» (decisión del usuario de no arreglar todavía). `gui-cohesion` ya está fusionada en esta línea (ver cerrados).
-
-## Código sin arreglar (hallados, no introducidos)
-
-- [ ] **Borrar capas con el teclado y teclas de herramienta (V, H, B, E…) nunca se ejecutan.** El bloque de `deleteLayers` y la búsqueda en `DESIGN_TOOL_KEYS` están anidados dentro de la rama de las flechas. Pasa también en el Designer completo; el código se movió tal cual. Decisión del usuario: no arreglar todavía. `src/components/designer/designerKeys.ts:185` (borrar) y `:194` (teclas de herramienta). **2026-10-15**, código; **revisado 2026-12-06**, líneas actualizadas.
-- [ ] **Textos de operación escritos para el agente.** El tooltip de los menús de operación (`867c426`) muestra `description` de `ops.ts`, que también lee el agente. Hay descripciones con nombres de parámetros internos: `join_clips` (`params.music`, `params.loudness`), la operación de filtros/efectos (`params.effect`, `params.amount`), y `reference_sheet` y `contact_sheet` con nombres internos. Hace falta un texto de usuario aparte, sin tocar el que lee el agente. `src/engine/ops.ts` (`join_clips` ~331, fx ~430, `reference_sheet` ~209, `contact_sheet` ~302). **2026-10-16**, hallazgo del usuario.
+**Origen y prioridad (revisión del 2026-10-22, sincronizada 2026-12-21).** Origen por sección: «Diseño sin decidir» y «Sin ver en navegador», 2026-10-15/16 (039), salvo fecha propia; «Home rediseñado», 2026-10-17; «Tarjetas del chat», 2026-10-18. Prioridad por defecto: **medio** si es «sin ver en navegador», **bajo** si es diseño sin decidir. **Alto**: la F de abajo (fricción de uso) y «Acciones de varias salidas» (error reportado por el usuario, sin reproducir). `gui-cohesion`, `Studio` estrecho (`≤768 px`), `designerKeys.ts`, `ToolsPanel` (`ops.ts`), `Projects`, tarjeta `Studio` de Home, `BackToWorkspace` (`Create → Tools`) e idioma UI EN/ES (salvo textos propios de `PlanCard.tsx` y `offline.ts`) ya están cerrados en [pendientes-cerrados](pendientes-cerrados.md).
 
 ## Diseño sin decidir o sin hacer
 
-- [x] **Studio en ancho estrecho (≤760 px): el tablero se oculta y no hay modo apilado.** Cerrado en `task/ux-f1` (≤768 px): pestañas apiladas `Chat | Board` vía `StudioMobileTabs.tsx` (`App.tsx:90`, `tests/f1-mobile-tablet.test.ts`). **2026-12-06**.
-- [ ] **Pestaña Projects de Home sin definir.** Se muestra como «soon»; falta decidir qué es un proyecto. `HomeView.tsx` (`TABS`).
 - [ ] **Tools: las teselas del selector de entrada no tienen el icono de tipo de respaldo** (`KindBackdrop`) cuando falta el archivo, como sí tienen el tablero y el chat de Studio. `src/components/space/ToolsPanel.tsx` (no usa `KindBackdrop`).
-- [ ] **La tarjeta de Studio en Home puede verse vacía** (sin miniatura ni resumen más que el recuento). `HomeView.tsx` (tarjeta `studio`). Pendiente de decidir qué mostrar.
 - [ ] **Idea del usuario: herramientas ancladas (pinned) en Tools y Home.** Sin diseño; la lista actual es todas las operaciones de `ops.ts`.
 - [ ] **Designer incrustado: lo que no trae a propósito** (pincel raster, relleno, selección de píxeles, regla, cuentagotas, crear diseños desde el estado vacío más allá de File → New, importar desde el chat). Se añade de uno en uno si el usuario lo pide; el filtro es `EMBEDDED_TOOLS` en `EmbeddedDesignerBar.tsx`.
 - [ ] **«Add files» del compositor con Studio y Designer abierto** lanza `ogs:upload`, que solo escucha el Designer completo; el incrustado no lo recoge. `ComposerOptions.tsx:33`.
@@ -54,7 +46,6 @@ Lista viva de lo que quedó sin hacer o sin ver tras [039](history/039-2026-10-W
 - [ ] **Ancho de 390 px:** la barra superior se trunca, las pestañas pasan a dos filas y la píldora de «Connected» no tiene hover en táctil. `topbar-home.css`, `home.css`.
 - [ ] **Attach en la barra de Home sin restricciones por modelo.** Acepta lo que acepta el compositor; no avisa de adjuntos no admitidos. `HomeBar.tsx`.
 - [ ] **Sin ejercitar a mano:** autoplay del carrusel y «+ New canvas / New design». Solo tests (`home-hero.test.ts`).
-- [ ] **Un Space abierto no se restaura con la píldora de volver.** Vuelve al espacio de trabajo y la sesión, no al Space. `TopBar.tsx`.
 - [ ] **Cifras de modelos en Apps:** son familias de los proveedores conectados, locales incluidos; no modelos individuales. Decidir si se explica en la interfaz.
 - [ ] **Plan de 4 bloques de la persona entusiasta** (propuesta, nada implementado; orden propuesto 1, 4, 2, 3):
   - Bloque 1, primer uso: tarjeta «Paste your API key» con prueba barata de la clave, errores en lenguaje claro, que el agente pase al proveedor de la clave guardada, y comprobar en el sandbox un posible callejón con el planificador local.
@@ -76,21 +67,10 @@ Revisados los pendientes anteriores: estos commits no cierran ninguno. «F. Tarj
 - [ ] **Borrador de la barra de Home en el navegador.** Solo pruebas con `HomeView` (tabs, envío, ocupado).
 - [ ] **Ongoing con salidas clicables** (`9c2add7`) sin ver. Puede cubrir parte de «un error al seleccionar varias», sin reproducir. `SpaceBoard.tsx`.
 
-## Revisión UX en vivo de Designer y TopBar (2026-12-06 → cierre parcial 2026-12-07 en `task/ux-f1`)
+## Revisión UX en vivo de Designer y TopBar (`2026-12-06` → actualización `2026-12-21`)
 
-> **Estado:** Bloque A (`A1–A4`) y Bloque B (`B1–B3`) ejecutados en `task/ux-f1` (`cee1decf` + delta Packs 1–4, fixes GPT/`D23` y responsive móvil `375 px` sin commit); **solo `B4` (`ExportPanel`) sigue abierto** esperando maqueta del usuario. Segunda opinión de Opus bloqueada por `429` semanal y suplida por cotejo independiente de GPT 6.2 Sol y Neon (`APROBADO`, `0` bloqueantes). Detalle completo en [10-cierre-sesion-2026-12-07](ux-next/10-cierre-sesion-2026-12-07.md) y [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md).
+> Bloque A (`A1–A4`) y Bloque B (`B1–B3`), más Packs 1–4, fixes GPT/`D23`, responsive móvil `375 px` y `UI7` están cerrados en [pendientes-cerrados](pendientes-cerrados.md) (detalle en [10-cierre-sesion-2026-12-07](ux-next/10-cierre-sesion-2026-12-07.md) y [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md)).
 
-### Bloque A — Cerrado (`cee1decf` + Packs 1–4 en `task/ux-f1`, 2026-12-07)
-
-- [x] **`Fit page` y `Fit width` fallan en escritorio y `ZoomPill` tiene carrera.** Corregido en `fitView.ts` (ancho libre real y `panelSide === 'left'`, fallback tablet) y `ZoomPill.tsx` (`stageViewBus.ts`, fuente única `fitMode`, invalidación por zoom/pan/cámara) con tests en `tests/fit-view.test.ts` y `tests/designer-audit-fixes.test.ts`.
-- [x] **`Trim to content` actúa en silencio sin confirmación ni aviso.** `measureTrimBox` + `trimRasterKey` (`src/engine/design/canvasSize.ts`) + confirmación inline y `toast` vivo (`src/components/designer/CanvasSize.tsx`), invalidado ante mutaciones raster (`tests/adversarial-gpt-regressions.test.ts`, `tests/canvas-size-card.test.ts`).
-- [x] **Icono engañoso en `Page & background`.** Sustituido `<Crop />` por `<Frame />` en `DocumentMenu.tsx` y `CanvasSize.tsx`, conservando `<Crop />` en `PanelRail.tsx` (`Transform & Page`).
-- [x] **`Export…` duplicado y mal anclado.** Anclaje según origen (`docBtnRef` desde `Document ▾` vs `.topbar-more-btn` desde `[☰•]`) sin alterar `ExportPanel` (`tests/f1-designer-contextual.test.ts`, `tests/topbar-minimal.test.ts`).
-
-### Bloque B — `B1–B3` cerrados (`cee1decf` + ajuste móvil 2026-12-07); `B4` abierto
-
-- [x] **Contenido de `Document ▾` y `Guides & rulers`.** `Document ▾` conserva setup e incluye `Import image / SVG…`; `Guides & rulers` unifica `guideCount(doc)` (`guides.ts`) en 3 puntos (TopBar popover neutro `--active-bg`, salto `Guides · N…` en `NavigatorModule` y `Guides & rulers` en `Transform & Page`, con scroll `block: 'start'`).
-- [x] **Cohesión del menú `[☰•]` (`TopBarHub.tsx`).** Agrupado en subsecciones claras (`Status` / `This session`) sin sobrecargar la TopBar (`ADR 0024`).
-- [x] **Settings de `Workspace & layout` y banner móvil (`375 px`).** Preferencias de chrome limpias en `PanelRail.tsx`; en móvil `<= 768px`, `ImportFromChat.tsx` + `responsive-touch.css` muestran la píldora en 2 filas sin recortes y ocultan `.tool-help` / `.stage-hint.subtle` para evitar solapes.
 - [ ] **B4 · Relación `Save` / `Export` simplificado / `Export` avanzado / `Import` (`ExportPanel.tsx`):** sigue abierto esperando a que el usuario entregue su diseño/maqueta de `ExportPanel` antes de modificar o dividir el flujo de exportación.
+- [ ] **Unificación de presets de tamaño con categorías (`Share / Print / Work / Apps`):** nuevo ítem acordado con el usuario para unificar los presets de tamaño categorizados entre `Edit pages`, `DocumentMenu` y `ExportPanel`. **2026-12-21**.
 
