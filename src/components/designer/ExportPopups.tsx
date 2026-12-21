@@ -19,7 +19,6 @@ import {
   SwatchBook,
 } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
-import { MenuItem } from '../ui/primitives';
 import { FORMAT_INFO, formatOptions } from './ExportFields';
 import { InlineColor } from './InlineControls';
 import { BgColorControls } from './NewDocumentPopups';
@@ -444,33 +443,41 @@ export function ExportFormatSelect({
         anchor={pop.ref}
         onClose={pop.close}
         label="Format"
-        width={268}
+        width={220}
         align="start"
         placement={placement}
         className="new-doc-opt-pop export-format-pop"
       >
-        <div className="menu" role="listbox" aria-label="Format">
+        <div className="new-doc-opt-list export-format-list" role="listbox" aria-label="Format">
           {formatOptions.map((o) => {
             const head = o.group && o.group !== lastGroup
-              ? <div className="menu-sep-label" key={`g-${o.group}`}>{o.group}</div>
+              ? <div className="export-format-group" key={`g-${o.group}`}>{o.group}</div>
               : null;
             lastGroup = o.group ?? lastGroup;
             const active = o.value === value;
+            const Icon = o.icon as React.ComponentType<IconProps> | undefined;
             return (
               <span key={o.value} style={{ display: 'contents' }}>
                 {head}
-                <MenuItem
+                <button
+                  type="button"
                   role="option"
-                  icon={o.icon as never}
-                  label={o.label}
-                  detail={o.detail}
-                  active={active}
-                  right={active ? <Check size={13} /> : null}
+                  aria-selected={active}
+                  className={`new-doc-opt-item export-format-item ${active ? 'is-active' : ''}`}
                   onClick={() => {
                     onChange(o.value);
                     pop.close();
                   }}
-                />
+                >
+                  <span className="export-format-item-main">
+                    {Icon && <Icon size={13} aria-hidden="true" />}
+                    <span className="export-format-item-text">
+                      <span className="export-format-item-label">{o.label}</span>
+                      {o.detail && <span className="export-format-item-detail">{o.detail}</span>}
+                    </span>
+                  </span>
+                  {active && <Check size={12} aria-hidden="true" />}
+                </button>
               </span>
             );
           })}
