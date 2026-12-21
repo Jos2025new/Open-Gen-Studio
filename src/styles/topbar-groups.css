@@ -173,6 +173,6 @@
 .doc-create-size input::-webkit-inner-spin-button,
 .doc-create-size input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .doc-create-size select { width: 100%; height: 2rem; padding: 0.25rem 0.5rem; font-size: var(--fs-s); }
-.doc-create-size button[type="submit"] { width: 100%; height: 2rem; padding: 0 0.625rem; border: 1px solid var(--border); border-radius: var(--r-s); background: var(--surface-2); color: var(--text); font-size: var(--fs-s); font-weight: 500; cursor: pointer; }
-.doc-create-size button[type="submit"]:hover:not(:disabled) { background: var(--surface-3); }
-.doc-create-size button[type="submit"]:disabled { opacity: 0.45; cursor: default; }
+.doc-create-size button { width: 100%; height: 2rem; padding: 0 0.625rem; border: 1px solid var(--border); border-radius: var(--r-s); background: var(--surface-2); color: var(--text); font-size: var(--fs-s); font-weight: 500; cursor: pointer; }
+.doc-create-size button:hover:not(:disabled) { background: var(--surface-3); }
+.doc-create-size button:disabled { opacity: 0.45; cursor: default; }

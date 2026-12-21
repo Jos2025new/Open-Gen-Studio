@@ -235,11 +235,20 @@ function DesignerFrame({ label, view, pinned, folded, toolbarPlace = 'bottom', o
   const createDrag = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
 
   if (view !== 'chat') {
+    const mobileCreate = vp.w <= 767;
     const createDialog = (
       <section
         className={`node-side designer-corner is-create-movable${folded ? ' is-folded' : ''}`}
         aria-label={label}
-        style={{
+        style={mobileCreate ? {
+          left: 8,
+          right: 8,
+          top: 56,
+          width: 'auto',
+          bottom: undefined,
+          height: 'auto',
+          zIndex: Math.max(zIndex, 46),
+        } : {
           ...defaultChatFloatStyle(),
           bottom: undefined,
           height: 'auto',

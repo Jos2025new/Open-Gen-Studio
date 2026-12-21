@@ -54,8 +54,11 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   const [dismissed, setDismissed] = useState<boolean>(readThumbRailDismissed);
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const tier = useViewportTier();
   const prevToolRef = useRef<DesignTool>('brush');
+
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
 
   const tool = useStore((s) => s.ui.tool);
   const brush = useStore((s) => s.ui.brush);
@@ -92,6 +95,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    dragCleanupRef.current?.();
     dragRef.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y };
     const onMove = (ev: PointerEvent) => {
       const d = dragRef.current;
@@ -100,10 +104,12 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
     };
     const onEnd = () => {
       dragRef.current = null;
+      dragCleanupRef.current = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
     };
+    dragCleanupRef.current = onEnd;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onEnd);
     window.addEventListener('pointercancel', onEnd);

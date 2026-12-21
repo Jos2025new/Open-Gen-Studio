@@ -106,6 +106,14 @@ function moveInside(l: Layer, part: Layer, dx: number, dy: number): Layer {
   return { ...l, shapes: l.shapes.map((s) => (by.get(s.id) as typeof s) ?? s), ...(l.strokes ? { strokes: l.strokes.map((s) => (by.get(s.id) as typeof s) ?? s) } : {}) };
 }
 
+function scaleInside(l: Layer, part: Layer, scale: number, ax: number, ay: number, dx: number, dy: number): Layer {
+  const scaled = scaleLayer(part, scale, scale, ax, ay);
+  const placed = dx || dy ? translateLayer(scaled, dx, dy) : scaled;
+  if (placed.type !== 'vector' || l.type !== 'vector') return placed;
+  const by = new Map<string, unknown>([...placed.shapes.map((s) => [s.id, s] as const), ...(placed.strokes ?? []).map((s) => [s.id, s] as const)]);
+  return { ...l, shapes: l.shapes.map((s) => (by.get(s.id) as typeof s) ?? s), ...(l.strokes ? { strokes: l.strokes.map((s) => (by.get(s.id) as typeof s) ?? s) } : {}) };
+}
+
 export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = false): { doc: DesignDoc; page: Page } {
   const pages = pagesOf(doc);
   const src = findPage(doc, pageId);
@@ -238,9 +246,8 @@ export function resizePage(doc: DesignDoc, pageId: string, width: number, height
     const srcRect = pageBox(src);
     const layers = nextDoc.layers.map((l) => {
       if (l.type !== 'vector' && l.type !== 'text') return l;
-      if (!insidePart(l, srcRect, true)) return l;
-      const scaled = scaleLayer(l, scale, scale, src.x, src.y);
-      return dx || dy ? translateLayer(scaled, dx, dy) : scaled;
+      const at = insidePart(l, srcRect, true);
+      return at ? scaleInside(l, at.part, scale, src.x, src.y, dx, dy) : l;
     });
     nextDoc = touch({ ...nextDoc, layers });
   }
