@@ -80,7 +80,13 @@ export function NewDocumentDialog({
   const [pageCountStr, setPageCountStr] = useState('1');
   const [startPageStr, setStartPageStr] = useState('1');
   const [pageLayout, setPageLayout] = useState<NewDocPageLayout>('row');
-  const [marginsStr, setMarginsStr] = useState('0');
+  const [pageGapStr, setPageGapStr] = useState('');
+  const [gridColsStr, setGridColsStr] = useState('2');
+  const [marginTopStr, setMarginTopStr] = useState('0');
+  const [marginBottomStr, setMarginBottomStr] = useState('0');
+  const [marginLeftStr, setMarginLeftStr] = useState('0');
+  const [marginRightStr, setMarginRightStr] = useState('0');
+  const [marginsLinked, setMarginsLinked] = useState(true);
   const [layerCountStr, setLayerCountStr] = useState('1');
   const [layerTypes, setLayerTypes] = useState<StarterLayerType[]>(['raster']);
   const [startLayerStr, setStartLayerStr] = useState('1');
@@ -163,11 +169,29 @@ export function NewDocumentDialog({
       setWStr(String(pxToUnit(unitToPx(rawW, unit, dpiVal), nextUnit, dpiVal)));
       setHStr(String(pxToUnit(unitToPx(rawH, unit, dpiVal), nextUnit, dpiVal)));
     }
-    const m = Number(marginsStr);
-    if (Number.isFinite(m) && m > 0) {
-      setMarginsStr(String(pxToUnit(unitToPx(m, unit, dpiVal), nextUnit, dpiVal)));
-    }
+    const conv = (s: string) => {
+      const m = Number(s);
+      return Number.isFinite(m) && m > 0 ? String(pxToUnit(unitToPx(m, unit, dpiVal), nextUnit, dpiVal)) : s;
+    };
+    setMarginTopStr(conv(marginTopStr));
+    setMarginBottomStr(conv(marginBottomStr));
+    setMarginLeftStr(conv(marginLeftStr));
+    setMarginRightStr(conv(marginRightStr));
     setUnit(nextUnit);
+  };
+
+  const handleMarginChange = (side: 'top' | 'bottom' | 'left' | 'right', val: string) => {
+    if (marginsLinked) {
+      setMarginTopStr(val);
+      setMarginBottomStr(val);
+      setMarginLeftStr(val);
+      setMarginRightStr(val);
+      return;
+    }
+    if (side === 'top') setMarginTopStr(val);
+    else if (side === 'bottom') setMarginBottomStr(val);
+    else if (side === 'left') setMarginLeftStr(val);
+    else setMarginRightStr(val);
   };
 
   const scaleToLongSide = (targetMax: number) => {
@@ -220,8 +244,13 @@ export function NewDocumentDialog({
     const startPage = Math.round(clampNum(Number(startPageStr) || 1, 1, 1, 999));
     const layerCount = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
     const startLayer = Math.round(clampNum(Number(startLayerStr) || 1, 1, 1, layerCount));
-    const rawMargin = Number(marginsStr);
-    const marginsPx = Number.isFinite(rawMargin) && rawMargin > 0 ? unitToPx(rawMargin, unit, dpiVal) : 0;
+    const toMarginPx = (s: string) => {
+      const n = Number(s);
+      return Number.isFinite(n) && n > 0 ? unitToPx(n, unit, dpiVal) : 0;
+    };
+    const rawGap = pageGapStr.trim() === '' ? undefined : Number(pageGapStr);
+    const pageGapPx = rawGap !== undefined && Number.isFinite(rawGap) && rawGap >= 0 ? Math.round(rawGap) : undefined;
+    const gridCols = pageLayout === 'grid' ? Math.round(clampNum(Number(gridColsStr) || 2, 2, 1, 20)) : undefined;
 
     createConfiguredDoc(sessionId, {
       name,
@@ -235,7 +264,14 @@ export function NewDocumentDialog({
       pageCount,
       startPage,
       pageLayout,
-      marginsPx,
+      pageGapPx,
+      gridCols,
+      margins: {
+        top: toMarginPx(marginTopStr),
+        bottom: toMarginPx(marginBottomStr),
+        left: toMarginPx(marginLeftStr),
+        right: toMarginPx(marginRightStr),
+      },
       layerCount,
       layerTypes,
       startLayer,
@@ -462,8 +498,27 @@ export function NewDocumentDialog({
             setStartPageStr={setStartPageStr}
             pageLayout={pageLayout}
             setPageLayout={setPageLayout}
-            marginsStr={marginsStr}
-            setMarginsStr={setMarginsStr}
+            pageGapStr={pageGapStr}
+            setPageGapStr={setPageGapStr}
+            gridColsStr={gridColsStr}
+            setGridColsStr={setGridColsStr}
+            marginTopStr={marginTopStr}
+            marginBottomStr={marginBottomStr}
+            marginLeftStr={marginLeftStr}
+            marginRightStr={marginRightStr}
+            marginsLinked={marginsLinked}
+            onToggleMarginsLinked={() => {
+              setMarginsLinked((cur) => {
+                const next = !cur;
+                if (next) {
+                  setMarginBottomStr(marginTopStr);
+                  setMarginLeftStr(marginTopStr);
+                  setMarginRightStr(marginTopStr);
+                }
+                return next;
+              });
+            }}
+            onMarginChange={handleMarginChange}
             layerCountStr={layerCountStr}
             setLayerCountStr={setLayerCountStr}
             layerTypes={layerTypes}

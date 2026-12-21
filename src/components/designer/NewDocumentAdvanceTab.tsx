@@ -7,10 +7,28 @@ import type {
 import { PAGE_PRESETS, type RecentDocPreset } from '../../engine/design/pagePresets';
 import type { PageUnit } from '../../engine/design/pageUnits';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Info, Plus } from '../ui/icons';
+import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { TransparentSwatch } from './DocBackgroundChoice';
 import { InlineColor } from './InlineControls';
+
+function SideBySideIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="1.5" y="3" width="5.5" height="10" rx="1" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="9" y="3" width="5.5" height="10" rx="1" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+function ScrollPagesIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="3" y="1.5" width="10" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="3" y="9" width="10" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
 
 const COLOR_TAG_SWATCHES: ReadonlyArray<{ label: string; hex: string }> = [
   { label: 'Red', hex: '#ef4444' },
@@ -23,12 +41,6 @@ const COLOR_TAG_SWATCHES: ReadonlyArray<{ label: string; hex: string }> = [
 ];
 
 const DPI_QUICK = [72, 150, 300] as const;
-
-const PAGE_LAYOUT_OPTIONS: ReadonlyArray<{ id: NewDocPageLayout; label: string }> = [
-  { id: 'row', label: 'Side by Side' },
-  { id: 'column', label: 'Scroll' },
-  { id: 'grid', label: 'Other' },
-];
 
 const LAYER_TYPE_OPTIONS: ReadonlyArray<{ id: StarterLayerType; label: string }> = [
   { id: 'raster', label: 'Raster' },
@@ -71,8 +83,17 @@ export interface NewDocumentAdvanceTabProps {
   setStartPageStr: (v: string) => void;
   pageLayout: NewDocPageLayout;
   setPageLayout: (v: NewDocPageLayout) => void;
-  marginsStr: string;
-  setMarginsStr: (v: string) => void;
+  pageGapStr: string;
+  setPageGapStr: (v: string) => void;
+  gridColsStr: string;
+  setGridColsStr: (v: string) => void;
+  marginTopStr: string;
+  marginBottomStr: string;
+  marginLeftStr: string;
+  marginRightStr: string;
+  marginsLinked: boolean;
+  onToggleMarginsLinked: () => void;
+  onMarginChange: (side: 'top' | 'bottom' | 'left' | 'right', v: string) => void;
   layerCountStr: string;
   setLayerCountStr: (v: string) => void;
   layerTypes: StarterLayerType[];
@@ -377,50 +398,149 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                 onChange={(e) => p.setStartPageStr(e.target.value)}
               />
             </label>
-            <div className="new-doc-field is-grow">
+            <div className="new-doc-field">
               <span className="new-doc-field-label">Layout</span>
               <div className="new-doc-inline-group" role="group" aria-label="Page layout">
-                {PAGE_LAYOUT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`new-doc-chip-btn ${p.pageLayout === opt.id ? 'is-active' : ''}`}
-                    aria-pressed={p.pageLayout === opt.id}
-                    onClick={() => p.setPageLayout(opt.id)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  className={`new-doc-orient-btn ${p.pageLayout === 'row' ? 'is-active' : ''}`}
+                  aria-label="Side by Side"
+                  aria-pressed={p.pageLayout === 'row'}
+                  data-tip="Side by Side (horizontal row)"
+                  onClick={() => p.setPageLayout('row')}
+                >
+                  <SideBySideIcon />
+                </button>
+                <button
+                  type="button"
+                  className={`new-doc-orient-btn ${p.pageLayout === 'column' ? 'is-active' : ''}`}
+                  aria-label="Scroll"
+                  aria-pressed={p.pageLayout === 'column'}
+                  data-tip="Scroll (vertical stack)"
+                  onClick={() => p.setPageLayout('column')}
+                >
+                  <ScrollPagesIcon />
+                </button>
+                <button
+                  type="button"
+                  className={`new-doc-orient-btn ${p.pageLayout === 'spreads' || p.pageLayout === 'grid' ? 'is-active' : ''}`}
+                  aria-label="Other layouts"
+                  aria-pressed={p.pageLayout === 'spreads' || p.pageLayout === 'grid'}
+                  data-tip="Other layouts (Facing pages, Grid, Gap)"
+                  onClick={() => {
+                    if (p.pageLayout === 'row' || p.pageLayout === 'column') p.setPageLayout('spreads');
+                  }}
+                >
+                  <MoreHorizontal size={15} aria-hidden="true" />
+                </button>
               </div>
             </div>
           </div>
+
+          {(p.pageLayout === 'spreads' || p.pageLayout === 'grid') && (
+            <div className="new-doc-layout-more" role="region" aria-label="Other page layouts">
+              <div className="new-doc-inline-group" role="group" aria-label="Editorial layout style">
+                <button
+                  type="button"
+                  className={`new-doc-chip-btn new-doc-chip-icon ${p.pageLayout === 'spreads' ? 'is-active' : ''}`}
+                  aria-pressed={p.pageLayout === 'spreads'}
+                  data-tip="InDesign-style facing pages: cover on right, then paired spreads"
+                  onClick={() => p.setPageLayout('spreads')}
+                >
+                  <BookOpen size={13} aria-hidden="true" />
+                  <span>Facing pages</span>
+                </button>
+                <button
+                  type="button"
+                  className={`new-doc-chip-btn new-doc-chip-icon ${p.pageLayout === 'grid' ? 'is-active' : ''}`}
+                  aria-pressed={p.pageLayout === 'grid'}
+                  data-tip="Multi-column page grid"
+                  onClick={() => p.setPageLayout('grid')}
+                >
+                  <LayoutGrid size={13} aria-hidden="true" />
+                  <span>Grid</span>
+                </button>
+              </div>
+
+              {p.pageLayout === 'grid' && (
+                <label className="new-doc-inline-field">
+                  <span className="new-doc-field-label">Cols</span>
+                  <input
+                    className="new-doc-input new-doc-num is-xs"
+                    aria-label="Grid columns"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={p.gridColsStr}
+                    onChange={(e) => p.setGridColsStr(e.target.value)}
+                  />
+                </label>
+              )}
+
+              <label className="new-doc-inline-field">
+                <span className="new-doc-field-label">Gap (px)</span>
+                <input
+                  className="new-doc-input new-doc-num is-xs"
+                  aria-label="Page gap"
+                  type="number"
+                  min={0}
+                  placeholder="Auto"
+                  value={p.pageGapStr}
+                  onChange={(e) => p.setPageGapStr(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
         </div>
 
-        {/* Margins block */}
+        {/* Margins block (4 independent sides + link, InDesign style) */}
         <div className="new-doc-block">
-          <div className="new-doc-adv-row">
-            <label className="new-doc-field">
-              <span className="new-doc-field-label">
-                Margins ({p.unit})
-                <span
-                  role="img"
-                  className="new-doc-info-tip"
-                  aria-label="Guides / rules around the pages"
-                  data-tip="Guides / rules around the pages"
-                >
-                  <Info size={13} aria-hidden="true" />
-                </span>
+          <div className="new-doc-block-head">
+            <span className="new-doc-field-label">
+              Margins ({p.unit})
+              <span
+                role="img"
+                className="new-doc-info-tip"
+                aria-label="Guides / rules around the pages"
+                data-tip="Places guides automatically on each side of every page"
+              >
+                <Info size={13} aria-hidden="true" />
               </span>
-              <input
-                className="new-doc-input new-doc-num"
-                aria-label="Margins"
-                type="number"
-                min={0}
-                step="any"
-                value={p.marginsStr}
-                onChange={(e) => p.setMarginsStr(e.target.value)}
-              />
-            </label>
+            </span>
+            <button
+              type="button"
+              className={`new-doc-link-btn ${p.marginsLinked ? 'is-active' : ''}`}
+              aria-label={p.marginsLinked ? 'Unlink margins' : 'Link all margins'}
+              aria-pressed={p.marginsLinked}
+              data-tip={p.marginsLinked ? 'All sides linked (click to unlock)' : 'Sides independent (click to link)'}
+              onClick={p.onToggleMarginsLinked}
+            >
+              {p.marginsLinked ? <Link2 size={13} aria-hidden="true" /> : <Link2Off size={13} aria-hidden="true" />}
+              <span>{p.marginsLinked ? 'Linked' : 'Unlinked'}</span>
+            </button>
+          </div>
+          <div className="new-doc-margins-grid">
+            {(
+              [
+                ['top', 'Top', p.marginTopStr],
+                ['bottom', 'Bottom', p.marginBottomStr],
+                ['left', 'Left', p.marginLeftStr],
+                ['right', 'Right', p.marginRightStr],
+              ] as const
+            ).map(([side, label, val]) => (
+              <label key={side} className="new-doc-field">
+                <span className="new-doc-field-label">{label}</span>
+                <input
+                  className="new-doc-input new-doc-num is-full"
+                  aria-label={`Margin ${label}`}
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={val}
+                  onChange={(e) => p.onMarginChange(side, e.target.value)}
+                />
+              </label>
+            ))}
           </div>
         </div>
 
@@ -439,7 +559,19 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                 onChange={(e) => p.setLayerCountStr(e.target.value)}
               />
             </label>
-            <div className="new-doc-field is-grow">
+            <label className="new-doc-field">
+              <span className="new-doc-field-label">Start layer</span>
+              <input
+                className="new-doc-input new-doc-num is-sm"
+                aria-label="Start layer"
+                type="number"
+                min={1}
+                max={p.layerMax}
+                value={p.startLayerStr}
+                onChange={(e) => p.setStartLayerStr(e.target.value)}
+              />
+            </label>
+            <div className="new-doc-field">
               <span className="new-doc-field-label">L. types included</span>
               <div className="new-doc-inline-group" role="group" aria-label="Layer types included">
                 {LAYER_TYPE_OPTIONS.map((opt) => {
@@ -458,18 +590,6 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                 })}
               </div>
             </div>
-            <label className="new-doc-field">
-              <span className="new-doc-field-label">Start layer</span>
-              <input
-                className="new-doc-input new-doc-num is-sm"
-                aria-label="Start layer"
-                type="number"
-                min={1}
-                max={p.layerMax}
-                value={p.startLayerStr}
-                onChange={(e) => p.setStartLayerStr(e.target.value)}
-              />
-            </label>
           </div>
         </div>
       </div>

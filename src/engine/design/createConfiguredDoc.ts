@@ -13,7 +13,14 @@ import { setBuffer } from './raster';
 
 export type DocColorSpaceChoice = 'srgb' | 'display-p3' | 'cmyk';
 export type StarterLayerType = 'raster' | 'vector' | 'text';
-export type NewDocPageLayout = 'row' | 'column' | 'grid';
+export type NewDocPageLayout = 'row' | 'column' | 'spreads' | 'grid';
+
+export interface DocMarginsPx {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
 
 export interface CreateConfiguredDocOptions {
   name?: string;
@@ -27,8 +34,14 @@ export interface CreateConfiguredDocOptions {
   pageCount?: number;
   startPage?: number;
   pageLayout?: NewDocPageLayout;
-  /** Margin distance in document px; > 0 creates 4 margin guides around each page. */
+  /** Optional custom spacing between pages/spreads in px. */
+  pageGapPx?: number;
+  /** Optional custom column count for 'grid' layout. */
+  gridCols?: number;
+  /** Uniform margin distance in document px; > 0 creates 4 margin guides around each page. */
   marginsPx?: number;
+  /** Independent Top / Bottom / Left / Right margin distances in document px (overrides marginsPx). */
+  margins?: DocMarginsPx;
   layerCount?: number;
   layerTypes?: readonly StarterLayerType[];
   startLayer?: number;
@@ -121,23 +134,31 @@ export function createConfiguredDoc(sessionId: string, options: CreateConfigured
   }
   if (pageCount > 1) {
     doc = withPages(doc, pagesOf(doc), PAGE_1_ID);
-    doc = arrangePages(doc, pageLayout, undefined, false);
+    const customGap = typeof options.pageGapPx === 'number' && Number.isFinite(options.pageGapPx)
+      ? Math.max(0, Math.round(options.pageGapPx))
+      : undefined;
+    const customCols = typeof options.gridCols === 'number' && Number.isFinite(options.gridCols) && options.gridCols >= 1
+      ? Math.round(options.gridCols)
+      : undefined;
+    doc = arrangePages(doc, pageLayout, customGap, false, customCols);
   }
 
-  const margin = typeof options.marginsPx === 'number' && Number.isFinite(options.marginsPx)
-    ? Math.max(0, Math.round(options.marginsPx * 10) / 10)
-    : 0;
-  if (margin > 0) {
+  const normMargin = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v * 10) / 10) : 0);
+  const uniform = normMargin(options.marginsPx);
+  const mTop = options.margins ? normMargin(options.margins.top) : uniform;
+  const mBottom = options.margins ? normMargin(options.margins.bottom) : uniform;
+  const mLeft = options.margins ? normMargin(options.margins.left) : uniform;
+  const mRight = options.margins ? normMargin(options.margins.right) : uniform;
+
+  if (mTop > 0 || mBottom > 0 || mLeft > 0 || mRight > 0) {
     const xs = new Set<number>();
     const ys = new Set<number>();
     const r1 = (n: number) => Math.round(n * 10) / 10;
     for (const pg of pagesOf(doc)) {
-      const mx = Math.min(margin, pg.width / 2);
-      const my = Math.min(margin, pg.height / 2);
-      xs.add(r1(pg.x + mx));
-      xs.add(r1(pg.x + pg.width - mx));
-      ys.add(r1(pg.y + my));
-      ys.add(r1(pg.y + pg.height - my));
+      if (mLeft > 0) xs.add(r1(pg.x + Math.min(mLeft, pg.width / 2)));
+      if (mRight > 0) xs.add(r1(pg.x + pg.width - Math.min(mRight, pg.width / 2)));
+      if (mTop > 0) ys.add(r1(pg.y + Math.min(mTop, pg.height / 2)));
+      if (mBottom > 0) ys.add(r1(pg.y + pg.height - Math.min(mBottom, pg.height / 2)));
     }
     doc = {
       ...doc,

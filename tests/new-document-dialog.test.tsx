@@ -173,17 +173,18 @@ describe('New Document & Presets (Simple | Advance)', () => {
     const csSelect = dialog.querySelector('select[aria-label="Color space"]') as HTMLSelectElement;
     act(() => { setSelectValue(csSelect, 'cmyk'); });
 
-    // Pages: 3 pages starting at Page 5, Scroll layout
+    // Pages: 3 pages starting at Page 5, Scroll layout (icon button)
     act(() => {
       setInputValue(dialog.querySelector('input[aria-label="N. Pages"]') as HTMLInputElement, '3');
       setInputValue(dialog.querySelector('input[aria-label="Start Page"]') as HTMLInputElement, '5');
-      ([...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Scroll') as HTMLButtonElement).click();
+      (dialog.querySelector('button[aria-label="Scroll"]') as HTMLButtonElement).click();
     });
 
-    // Margins: 24 px + info tooltip
-    const infoTip = dialog.querySelector('[data-tip="Guides / rules around the pages"]');
+    // Margins: 4 sides linked by default (editing Top updates all 4), plus info tooltip
+    const infoTip = dialog.querySelector('[aria-label="Guides / rules around the pages"]');
     expect(infoTip).not.toBeNull();
-    act(() => { setInputValue(dialog.querySelector('input[aria-label="Margins"]') as HTMLInputElement, '24'); });
+    act(() => { setInputValue(dialog.querySelector('input[aria-label="Margin Top"]') as HTMLInputElement, '24'); });
+    expect((dialog.querySelector('input[aria-label="Margin Right"]') as HTMLInputElement).value).toBe('24');
 
     // Layers: 4 layers, types Vector + Text (disable Raster), start layer 3
     act(() => {
@@ -245,11 +246,30 @@ describe('New Document & Presets (Simple | Advance)', () => {
       height: 300,
       pageCount: 4,
       pageLayout: 'grid',
+      gridCols: 3,
+      pageGapPx: 20,
+      margins: { top: 10, bottom: 20, left: 30, right: 40 },
     });
     const gridPages = pagesOf(gridDoc);
-    expect(gridPages[1].y).toBe(0);
-    expect(gridPages[2].x).toBe(0);
-    expect(gridPages[2].y).toBeGreaterThan(300);
+    expect(gridPages[1].x).toBe(420);
+    expect(gridPages[2].x).toBe(840);
+    expect(gridPages[3].x).toBe(0);
+    expect(gridPages[3].y).toBe(320);
+    expect(gridDoc.guides?.x.slice(0, 2)).toEqual([30, 360]);
+    expect(gridDoc.guides?.y.slice(0, 2)).toEqual([10, 280]);
+
+    const spreadDoc = createConfiguredDoc(sid, {
+      width: 400,
+      height: 300,
+      pageCount: 3,
+      pageLayout: 'spreads',
+      pageGapPx: 50,
+    });
+    const spreadPages = pagesOf(spreadDoc);
+    // Cover on right (x = 400, y = 0), then spread 2-3 side by side at y = 350
+    expect(spreadPages[0]).toMatchObject({ x: 400, y: 0 });
+    expect(spreadPages[1]).toMatchObject({ x: 0, y: 350 });
+    expect(spreadPages[2]).toMatchObject({ x: 400, y: 350 });
 
     const cloned = JSON.parse(JSON.stringify(rowDoc));
     expect(cloned.colorTag).toBe('#ef4444');
