@@ -163,51 +163,51 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
         )}
 
         <div className={`new-doc-preview-box export-simple-preview ${group === 'Canvas' ? 'is-canvas' : ''}`}>
-          <ExportCanvasPreview
-            image={p.previewImage}
-            transparent={p.pageColor === null && !p.layout}
-            ratio={previewRatio}
-            stale={p.previewStale}
-            layout={p.layout}
-            compact={group !== 'Canvas'}
-          />
-          <div className="export-simple-preview-foot">
+          <div className="export-simple-preview-stage">
+            <ExportCanvasPreview
+              image={p.previewImage}
+              transparent={p.pageColor === null && !p.layout}
+              ratio={previewRatio}
+              stale={p.previewStale}
+              layout={p.layout}
+              compact={group !== 'Canvas'}
+            />
+          </div>
+          <div className="export-simple-preview-side">
             <span className="export-simple-summary num">
               {activeSummary}{p.deliveredKb ? ` · ${p.deliveredKb} KB` : ''}
             </span>
-            <div className="export-simple-preview-actions">
-              {hasFixedFrame && (
-                <label className="export-fit-check" data-tip="Scale artwork so nothing is cropped out">
-                  <input
-                    type="checkbox"
-                    checked={keepInside}
-                    disabled={!!p.progress}
-                    onChange={(e) => p.onPatch({ fitMode: e.target.checked ? 'contain' : 'cover' })}
-                  />
-                  <span>Keep content inside</span>
-                </label>
-              )}
-              {p.instagramFit && (
-                <button
-                  type="button"
-                  className="new-doc-chip-btn"
+            {hasFixedFrame && (
+              <label className="export-fit-check" data-tip="Scale artwork so nothing is cropped out">
+                <input
+                  type="checkbox"
+                  checked={keepInside}
                   disabled={!!p.progress}
-                  onClick={() => p.onPatch({ fitInstagram: true })}
-                >
-                  Fit to 4:5
-                </button>
-              )}
-              {p.settings.preset === 'instagram' && p.settings.fitInstagram && (
-                <button
-                  type="button"
-                  className="new-doc-chip-btn is-active"
-                  disabled={!!p.progress}
-                  onClick={() => p.onPatch({ fitInstagram: false })}
-                >
-                  Use original ratio
-                </button>
-              )}
-            </div>
+                  onChange={(e) => p.onPatch({ fitMode: e.target.checked ? 'contain' : 'cover' })}
+                />
+                <span>Keep content inside</span>
+              </label>
+            )}
+            {p.instagramFit && (
+              <button
+                type="button"
+                className="new-doc-chip-btn"
+                disabled={!!p.progress}
+                onClick={() => p.onPatch({ fitInstagram: true })}
+              >
+                Fit to 4:5
+              </button>
+            )}
+            {p.settings.preset === 'instagram' && p.settings.fitInstagram && (
+              <button
+                type="button"
+                className="new-doc-chip-btn is-active"
+                disabled={!!p.progress}
+                onClick={() => p.onPatch({ fitInstagram: false })}
+              >
+                Use original ratio
+              </button>
+            )}
           </div>
         </div>
 
