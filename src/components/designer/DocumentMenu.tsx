@@ -22,6 +22,7 @@ import { Button } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
 import { SaveTemplateForm } from './DocTemplates';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { NewDocumentDialog } from './NewDocumentDialog';
 
 type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | 'delete' | null;
@@ -313,7 +314,9 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
         </div>
       </Popover>
 
-      <NewDocumentDialog open={sub === 'new'} sessionId={sessionId} onClose={closeAll} />
+      <ErrorBoundary label="New Document" onClose={closeAll}>
+        <NewDocumentDialog open={sub === 'new'} sessionId={sessionId} onClose={closeAll} />
+      </ErrorBoundary>
 
       {doc && (
         <Popover open={sub === 'template'} anchor={triggerBtnRef} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save as Template">

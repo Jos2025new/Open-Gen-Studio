@@ -123,11 +123,13 @@ describe('export panel', () => {
     expect(text()).toContain('Scene-linear master');
     expect(text()).toContain('Working profile: sRGB (IEC 61966-2.1)');
     expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
-    expect(document.querySelector('.export-area-tabs')).toBeNull();
+    const proTabs = [...document.querySelectorAll<HTMLButtonElement>('.export-area-tabs button')];
+    expect(proTabs[0]?.disabled).toBe(false);
+    expect(proTabs.slice(1).every((b) => b.disabled)).toBe(true);
     expect(nums()).toHaveLength(0);
     expect(text()).toContain('Doc.exr');
     choose('Format', 'PNG');
-    expect(document.querySelector('.export-area-tabs')).not.toBeNull();
+    expect([...document.querySelectorAll<HTMLButtonElement>('.export-area-tabs button')][1]?.disabled).toBe(false);
     expect(nums()).toHaveLength(3);
   });
 

@@ -286,16 +286,17 @@ export function ExportScopeBlock(p: Pick<
   const multiPage = pages.length > 1;
   const activePage = activePageOf(p.doc);
   const visibleLayers = p.doc.layers.filter((l) => l.visible && l.type !== 'fx');
-  const pagesTabActive = p.pageScope === 'all' || p.pageScope === 'single';
-  const areaTab: 'canvas' | 'pages' | 'content' | 'selection' | 'layer' = pagesTabActive
-    ? 'pages'
-    : settings.area === 'objects'
-      ? 'selection'
-      : settings.area;
+  const pagesTabActive = !p.professional && (p.pageScope === 'all' || p.pageScope === 'single');
+  const areaTab: 'canvas' | 'pages' | 'content' | 'selection' | 'layer' = p.professional
+    ? 'canvas'
+    : pagesTabActive
+      ? 'pages'
+      : settings.area === 'objects'
+        ? 'selection'
+        : settings.area;
   const showPdfxOpts = settings.format === 'pdfx4';
 
-  if (p.professional && !(showPdfxOpts && multiPage)) return null;
-
+  const proTip = 'High-precision formats export the full canvas at native size';
   const areaOptions: ReadonlyArray<{
     value: 'canvas' | 'pages' | 'content' | 'selection' | 'layer';
     label: string;
@@ -303,15 +304,15 @@ export function ExportScopeBlock(p: Pick<
     tip?: string;
   }> = [
     { value: 'canvas', label: 'Canvas' },
-    { value: 'pages', label: multiPage ? `Pages (${pages.length})` : 'Pages' },
-    { value: 'content', label: 'Drawing' },
+    { value: 'pages', label: multiPage ? `Pages (${pages.length})` : 'Pages', disabled: p.professional, tip: proTip },
+    { value: 'content', label: 'Drawing', disabled: p.professional, tip: proTip },
     {
       value: 'selection',
       label: 'Selection',
-      disabled: !p.picked && !p.pixels && areaTab !== 'selection',
-      tip: 'Select objects or an area first',
+      disabled: p.professional || (!p.picked && !p.pixels && areaTab !== 'selection'),
+      tip: p.professional ? proTip : 'Select objects or an area first',
     },
-    { value: 'layer', label: 'Layer' },
+    { value: 'layer', label: 'Layer', disabled: p.professional, tip: proTip },
   ];
 
   const allChecked = pages.length > 0 && p.selectedPageIds.length === pages.length;
@@ -325,39 +326,41 @@ export function ExportScopeBlock(p: Pick<
 
   return (
     <div className="export-scope-bar">
+      <div className="new-doc-cats export-area-tabs" role="tablist" aria-label="Export scope">
+        {areaOptions.map((opt) => {
+          const active = areaTab === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              disabled={opt.disabled}
+              data-tip={opt.disabled ? opt.tip : undefined}
+              className={`new-doc-cat-tab ${active ? 'is-active' : ''}`}
+              onClick={() => {
+                if (opt.disabled) return;
+                if (opt.value === 'pages') {
+                  p.setPageScope('all');
+                  if (!['png', 'jpg', 'webp', 'svg'].includes(settings.format)) {
+                    p.onPatch({ format: 'png' });
+                  }
+                  return;
+                }
+                p.setPageScope('active-export');
+                p.onPatch({
+                  area: opt.value === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : opt.value,
+                });
+              }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
       {!p.professional && (
         <>
-          <div className="new-doc-cats export-area-tabs" role="tablist" aria-label="Export scope">
-            {areaOptions.map((opt) => {
-              const active = areaTab === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  disabled={opt.disabled}
-                  data-tip={opt.disabled ? opt.tip : undefined}
-                  className={`new-doc-cat-tab ${active ? 'is-active' : ''}`}
-                  onClick={() => {
-                    if (opt.value === 'pages') {
-                      p.setPageScope('all');
-                      if (!['png', 'jpg', 'webp', 'svg'].includes(settings.format)) {
-                        p.onPatch({ format: 'png' });
-                      }
-                      return;
-                    }
-                    p.setPageScope('active-export');
-                    p.onPatch({
-                      area: opt.value === 'selection' ? (p.picked || !p.pixels ? 'objects' : 'selection') : opt.value,
-                    });
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
 
           {areaTab === 'pages' && (
             <div className="export-pages-panel pages-export-section">

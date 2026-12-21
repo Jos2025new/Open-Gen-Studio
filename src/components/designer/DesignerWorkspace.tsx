@@ -23,6 +23,7 @@ import { TopbarActions } from '../shell/TopBar';
 import { useViewportTier } from '../../lib/breakpoints';
 import { SaveIndicator } from '../shell/SaveIndicator';
 import { IconButton } from '../ui/primitives';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
@@ -243,12 +244,14 @@ export function DesignerWorkspace() {
             aria-modal="true"
             aria-label="Export design"
           >
-            <ExportPanel
-              key={doc.id}
-              sessionId={sessionId}
-              doc={doc}
-              onClose={() => setExportOpen(false)}
-            />
+            <ErrorBoundary label="Export" onClose={() => setExportOpen(false)}>
+              <ExportPanel
+                key={doc.id}
+                sessionId={sessionId}
+                doc={doc}
+                onClose={() => setExportOpen(false)}
+              />
+            </ErrorBoundary>
           </div>
         </div>,
         document.body,
