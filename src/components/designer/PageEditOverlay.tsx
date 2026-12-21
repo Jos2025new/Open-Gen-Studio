@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DesignDoc, Page } from '../../engine/types';
 import { DOC_PRESETS } from '../../engine/design/doc';
+import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { isPageVectorOnly, movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
 import type { View } from '../../engine/design/viewCoordinates';
 import { setUi } from '../../store/store';
+import { AspectGlyph } from '../composer/MediaControls';
 import { ChevronDown, Info } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
@@ -39,11 +41,27 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveObjects, setMoveObjects] = useState(true);
   const [scaleContent, setScaleContent] = useState(false);
+  const [unit, setUnit] = useState<PageUnit>('px');
   const presetPop = usePopover();
   const pages = pagesOf(doc);
   const activePage = activePageOf(doc);
   const activeId = activePage.id;
   const vectorOnly = isPageVectorOnly(doc, activeId);
+  const [wStr, setWStr] = useState(() => String(activePage.width));
+  const [hStr, setHStr] = useState(() => String(activePage.height));
+
+  useEffect(() => {
+    setWStr(String(pxToUnit(activePage.width, unit, DEFAULT_DPI)));
+    setHStr(String(pxToUnit(activePage.height, unit, DEFAULT_DPI)));
+  }, [activeId, activePage.width, activePage.height, unit]);
+
+  const applyCustomSize = () => {
+    const w = Math.round(unitToPx(Number(wStr), unit, DEFAULT_DPI));
+    const h = Math.round(unitToPx(Number(hStr), unit, DEFAULT_DPI));
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return;
+    resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent && vectorOnly);
+    presetPop.close();
+  };
 
   const begin = (e: React.PointerEvent, page: Page, kind: 'move' | Corner) => {
     if (e.button !== 0) return;
@@ -123,13 +141,24 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
           <span>{`${activePage.width}×${activePage.height}`}</span>
           <ChevronDown size={12} aria-hidden="true" />
         </button>
-        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={210} label="Page size presets">
+        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={252} label="Page size presets">
           <div className="menu" role="menu">
+            <form className="doc-create-size" aria-label="Custom page size" onSubmit={(e) => { e.preventDefault(); applyCustomSize(); }}>
+              <label>W <input aria-label="Page width" type="number" min="0.01" step="any" value={wStr} onChange={(e) => setWStr(e.target.value)} /></label>
+              <label>H <input aria-label="Page height" type="number" min="0.01" step="any" value={hStr} onChange={(e) => setHStr(e.target.value)} /></label>
+              <select aria-label="Page unit" value={unit} onChange={(e) => setUnit(e.target.value as PageUnit)}>
+                <option value="px">px</option>
+                <option value="mm">mm</option>
+                <option value="in">in</option>
+              </select>
+              <button type="submit" disabled={!Number.isFinite(Number(wStr)) || !Number.isFinite(Number(hStr)) || Number(wStr) <= 0 || Number(hStr) <= 0}>Apply</button>
+            </form>
+            <div className="menu-sep-label">Presets</div>
             {DOC_PRESETS.map((p) => (
               <MenuItem
                 key={p.id}
-                label={p.label}
-                detail={`${p.width}×${p.height}`}
+                label={<span className="preset-menu-label"><span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>{p.label}</span>}
+                detail={`${p.width} × ${p.height}`}
                 active={activePage.width === p.width && activePage.height === p.height}
                 onClick={() => {
                   resizePageAction(sessionId, doc.id, activeId, p.width, p.height, undefined, undefined, scaleContent && vectorOnly);
@@ -143,15 +172,13 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
           <input type="checkbox" checked={moveObjects} onChange={(e) => setMoveObjects(e.target.checked)} />
           Move objects
         </label>
-        {vectorOnly && (
-          <label
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}
-            data-tip="Scale vector and text content proportionally to fit the new page size"
-          >
-            <input type="checkbox" checked={scaleContent} onChange={(e) => setScaleContent(e.target.checked)} />
-            Scale content
-          </label>
-        )}
+        <label
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: vectorOnly ? 'pointer' : 'not-allowed', opacity: vectorOnly ? 1 : 0.45 }}
+          data-tip={vectorOnly ? 'Scale vector & text content proportionally to fit the new page size' : 'Available only on vector/text pages (this page contains a raster layer)'}
+        >
+          <input type="checkbox" checked={vectorOnly && scaleContent} disabled={!vectorOnly} onChange={(e) => setScaleContent(e.target.checked)} />
+          Scale content
+        </label>
         <Button size="sm" variant="primary" onClick={() => setUi({ editingPages: false })}>Done</Button>
       </div>
 
