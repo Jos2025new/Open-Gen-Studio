@@ -175,7 +175,6 @@ export function DesignerWorkspace() {
     {/* Left (ultra-clean): Document ▾ (New, Import, Save, Library, Export, Page/Background, Color/Proof), Undo/Redo, silent SaveIndicator.
         Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
-      <span className="topbar-group-sep" aria-hidden="true" />
       <span className="topbar-doc-group">
         <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportOpen} onCloseExport={() => setExportOpen(false)} iconOnly />
         {doc && <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />}
@@ -213,19 +212,23 @@ export function DesignerWorkspace() {
       )}
       {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
-        <button
-          ref={exportBtnRef}
-          type="button"
-          className={`icon-btn is-sm designer-export-btn${exportOpen ? ' is-open' : ''}`}
-          aria-label="Export"
-          aria-haspopup="dialog"
-          aria-expanded={exportOpen}
-          data-tip="Export"
-          disabled={busy}
-          onClick={() => setExportOpen((o) => !o)}
-        >
-          <ArrowUpFromLine size={15} aria-hidden="true" />
-        </button>
+        <>
+          <span className="topbar-group-sep" aria-hidden="true" />
+          <button
+            ref={exportBtnRef}
+            type="button"
+            className={`icon-btn is-sm designer-export-btn${exportOpen ? ' is-open' : ''}`}
+            aria-label="Export"
+            aria-haspopup="dialog"
+            aria-expanded={exportOpen}
+            data-tip="Export"
+            disabled={busy}
+            onClick={() => setExportOpen((o) => !o)}
+          >
+            <ArrowUpFromLine size={15} aria-hidden="true" />
+          </button>
+          <span className="topbar-group-sep" aria-hidden="true" />
+        </>
       )}
       {doc && exportOpen && createPortal(
         <div

@@ -94,6 +94,18 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
   return (
     <>
       <button
+        type="button"
+        className="icon-btn is-sm designer-new-document"
+        aria-label="New document"
+        data-tip="New document"
+        onClick={() => openSub('new')}
+      >
+        <Plus size={15} aria-hidden="true" />
+      </button>
+
+      <span className="topbar-group-sep" aria-hidden="true" />
+
+      <button
         ref={triggerBtnRef}
         type="button"
         className={`${iconOnly ? 'icon-btn is-sm' : 'topbar-menu'} topbar-doc-btn ${menuPop.open || sub ? 'is-open' : ''} ${proofActive ? 'has-proof' : ''}`}
@@ -129,16 +141,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
             <ChevronDown size={13} aria-hidden="true" />
           </>
         )}
-      </button>
-
-      <button
-        type="button"
-        className="icon-btn is-sm designer-new-document"
-        aria-label="New document"
-        data-tip="New document"
-        onClick={() => openSub('new')}
-      >
-        <Plus size={15} aria-hidden="true" />
       </button>
 
       <Popover
