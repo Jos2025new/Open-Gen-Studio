@@ -229,37 +229,23 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               </div>
             </div>
 
-            <div className="new-doc-adv-row">
-              <div className="new-doc-field">
-                <span className="new-doc-field-label">DPI</span>
-                <div className="new-doc-inline-group">
-                  <input
-                    className="new-doc-input new-doc-num is-xs"
-                    aria-label="Document DPI"
-                    type="number"
-                    min={1}
-                    max={2400}
-                    value={p.dpiStr}
-                    onChange={(e) => p.setDpiStr(e.target.value)}
-                  />
-                  {DPI_QUICK.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      className={`new-doc-chip-btn num ${p.dpiVal === d ? 'is-active' : ''}`}
-                      aria-pressed={p.dpiVal === d}
-                      onClick={() => p.setDpiStr(String(d))}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="new-doc-field">
-                <span className="new-doc-field-label">Resolution</span>
-                <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
-                  {RES_PRIMARY.map((r) => (
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">Resolution</span>
+              <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
+                {RES_PRIMARY.map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                    aria-pressed={p.longSidePx === r.px}
+                    data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                    onClick={() => p.onScaleToLongSide(r.px)}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+                {showMoreRes ? (
+                  RES_EXTRA.map((r) => (
                     <button
                       key={r.label}
                       type="button"
@@ -270,32 +256,44 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                     >
                       {r.label}
                     </button>
-                  ))}
-                  {showMoreRes ? (
-                    RES_EXTRA.map((r) => (
-                      <button
-                        key={r.label}
-                        type="button"
-                        className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
-                        aria-pressed={p.longSidePx === r.px}
-                        data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
-                        onClick={() => p.onScaleToLongSide(r.px)}
-                      >
-                        {r.label}
-                      </button>
-                    ))
-                  ) : (
-                    <button
-                      type="button"
-                      className="new-doc-chip-btn new-doc-chip-plus"
-                      aria-label="More resolutions (6K, 8K)"
-                      data-tip="Show 6K and 8K"
-                      onClick={() => setShowMoreRes(true)}
-                    >
-                      <Plus size={12} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    className="new-doc-chip-btn new-doc-chip-plus"
+                    aria-label="More resolutions (6K, 8K)"
+                    data-tip="Show 6K and 8K"
+                    onClick={() => setShowMoreRes(true)}
+                  >
+                    <Plus size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">DPI</span>
+              <div className="new-doc-inline-group">
+                <input
+                  className="new-doc-input new-doc-num is-xs"
+                  aria-label="Document DPI"
+                  type="number"
+                  min={1}
+                  max={2400}
+                  value={p.dpiStr}
+                  onChange={(e) => p.setDpiStr(e.target.value)}
+                />
+                {DPI_QUICK.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`new-doc-chip-btn num ${p.dpiVal === d ? 'is-active' : ''}`}
+                    aria-pressed={p.dpiVal === d}
+                    onClick={() => p.setDpiStr(String(d))}
+                  >
+                    {d}
+                  </button>
+                ))}
               </div>
             </div>
 
