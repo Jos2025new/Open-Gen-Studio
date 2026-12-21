@@ -202,7 +202,7 @@ describe('global library', () => {
     // Legacy shape normalizes to 2 versions pointing at the latest without losing anything on undo/redo.
     const norm = normalizeAssetRevisions(legacyAsset);
     expect(norm.index).toBe(1);
-    expect(norm.versions.map((v) => v.label)).toEqual(['Original', 'Guardado']);
+    expect(norm.versions.map((v) => v.label)).toEqual(['Original', 'Saved']);
     expect(await undoAssetRevision('legacy1')).toBe(true);
     expect(await blobs.get('legacy1')?.text()).toBe('legacy-orig');
     expect(await redoAssetRevision('legacy1')).toBe(true);

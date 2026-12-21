@@ -47,7 +47,7 @@ export async function copyAssetRevision(source: Asset, revision: AssetRevision, 
 function withVersionLabels(list: AssetRevision[]): AssetRevision[] {
   return list.map((r, i) => ({
     ...r,
-    label: r.label ?? (i === 0 ? 'Original' : 'Guardado'),
+    label: r.label ?? (i === 0 ? 'Original' : 'Saved'),
   }));
 }
 
@@ -72,7 +72,7 @@ export function normalizeAssetRevisions(asset: Asset | undefined): { versions: A
         height: asset.height,
         mime: asset.mime,
         createdAt: asset.createdAt,
-        label: 'Guardado',
+        label: 'Saved',
       };
       const versions = [...labeledPrior, currentEntry];
       return { versions, index: versions.length - 1 };
@@ -119,7 +119,7 @@ async function ensureMaterializedRevisions(assetId: string): Promise<{ versions:
     if (!(await writeVerifiedBlob(curRevId, curBlob))) return null;
     const versions: AssetRevision[] = [
       ...labeledPrior,
-      { assetId: curRevId, width: asset.width, height: asset.height, mime: asset.mime, createdAt: Date.now(), label: 'Guardado' },
+      { assetId: curRevId, width: asset.width, height: asset.height, mime: asset.mime, createdAt: Date.now(), label: 'Saved' },
     ];
     const index = versions.length - 1;
     useStore.setState((st) => {

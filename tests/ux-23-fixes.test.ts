@@ -22,7 +22,8 @@ import { ToolsPanel } from '../src/components/space/ToolsPanel';
 import { TopBar } from '../src/components/shell/TopBar';
 import { ALL_TOOLS, SPACES, openCreate, openHome, openLibrary, openSpace, openTool, CREATE, openOmni } from '../src/components/shell/navModel';
 import { OPS } from '../src/engine/ops';
-import { OP_LINES } from '../src/engine/procedure';
+import { AUTOMATION_POLICY, OP_LINES } from '../src/engine/procedure';
+import { normalizeAssetRevisions } from '../src/engine/assetRevisions';
 import { setUi, useStore } from '../src/store/store';
 import type { Asset, Generation } from '../src/engine/types';
 
@@ -181,6 +182,17 @@ describe('Block 2.3 UX fixes', () => {
       const codeOnly = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
       expect(codeOnly, file).not.toMatch(/Reusar|Dejar de seguir|Mejorar esta toma|Otra respuesta|Escribe tu respuesta|Volver al original|Volver a los grupos|Guardar como estilo|Editor de imagen|Historial de versiones/);
     }
+
+    const legacyAsset: Asset = {
+      ...asset,
+      generationId: undefined,
+      originalRevision: { assetId: 'orig_rev', width: 512, height: 512, mime: 'image/png', createdAt: 1 },
+      revisions: [{ assetId: 'orig_rev', width: 512, height: 512, mime: 'image/png', createdAt: 1 }],
+    };
+    expect(normalizeAssetRevisions(legacyAsset).versions.map((v) => v.label)).toEqual(['Original', 'Saved']);
+    expect(AUTOMATION_POLICY).toContain('Draft / High quality');
+    expect(AUTOMATION_POLICY).toContain('Draft by default');
+    expect(AUTOMATION_POLICY).not.toMatch(/Borrador|Alta calidad/);
   });
 
   it('(b) keeps ToolsPanel hints free of params.* while preserving agent OP_LINES parameter notes', () => {
