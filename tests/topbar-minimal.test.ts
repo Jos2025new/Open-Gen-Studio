@@ -158,14 +158,10 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       const advTab = [...document.querySelectorAll('.new-doc-mode-tab')].find((b) => b.textContent?.trim() === 'Advance') as HTMLButtonElement;
       act(() => { advTab.click(); });
 
-      const profSelect = document.querySelector('[aria-label="Color space"]') as HTMLSelectElement;
-      const precSelect = document.querySelector('[aria-label="New document color precision"]') as HTMLSelectElement;
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(profSelect, 'display-p3');
-        profSelect.dispatchEvent(new Event('change', { bubbles: true }));
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(precSelect, '16-bit');
-        precSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      act(() => (document.querySelector('[aria-label="Color space"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('.new-doc-opt-pop [role="option"][data-value="display-p3"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('[aria-label="New document color precision"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('.new-doc-opt-pop [role="option"][data-value="16-bit"]') as HTMLButtonElement).click());
 
       const createBtn = document.querySelector('.new-doc-dialog button[type="submit"]') as HTMLButtonElement;
       act(() => { createBtn.click(); });

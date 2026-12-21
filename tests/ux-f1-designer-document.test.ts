@@ -19,8 +19,8 @@ it.each([['px', '192', '96', 192, 96], ['mm', '25.4', '50.8', 96, 192], ['in', '
     act(() => advTab.click());
     const dpiInput = document.querySelector('[aria-label="Document DPI"]') as HTMLInputElement;
     act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dpiInput, '96'); dpiInput.dispatchEvent(new Event('input', { bubbles: true })); });
-    const unitSelect = document.querySelector('[aria-label="New document unit"]') as HTMLSelectElement;
-    act(() => { unitSelect.value = unit; unitSelect.dispatchEvent(new Event('change', { bubbles: true })); });
+    act(() => (document.querySelector('[aria-label="New document unit"]') as HTMLButtonElement).click());
+    act(() => (document.querySelector(`.new-doc-opt-pop [role="option"][data-value="${unit}"]`) as HTMLButtonElement).click());
     for (const [label, value] of [['width', w], ['height', h]]) {
       const input = document.querySelector(`[aria-label="New document ${label}"]`) as HTMLInputElement;
       act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); });

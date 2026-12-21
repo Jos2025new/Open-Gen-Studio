@@ -121,6 +121,16 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
         )}
       </button>
 
+      <button
+        type="button"
+        className="icon-btn is-sm designer-new-document"
+        aria-label="New document"
+        data-tip="New document"
+        onClick={() => openSub('new')}
+      >
+        <Plus size={15} aria-hidden="true" />
+      </button>
+
       <Popover
         open={menuPop.open}
         anchor={triggerBtnRef}
@@ -132,12 +142,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
         label="Document menu"
       >
         <div className="pc-menu topbar-touch-menu" role="menu">
-          <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status designer-new-document" onClick={() => openSub('new')}>
-            <Plus size={15} aria-hidden="true" />
-            <span>New document…</span>
-            <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-          </button>
-
           {doc && (
             <>
               <button
