@@ -192,6 +192,7 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               pageLayout={p.pageLayout}
               gridCols={Number(p.gridColsStr) || 2}
               marginsPx={p.previewMarginsPx}
+              bgSlot={<BgColorControls background={p.background} setBackground={p.setBackground} />}
             />
           </div>
 
@@ -230,11 +231,6 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
 
             <div className="new-doc-adv-row">
               <div className="new-doc-field">
-                <span className="new-doc-field-label">Color bg</span>
-                <BgColorControls background={p.background} setBackground={p.setBackground} />
-              </div>
-
-              <div className="new-doc-field">
                 <span className="new-doc-field-label">DPI</span>
                 <div className="new-doc-inline-group">
                   <input
@@ -259,25 +255,11 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                   ))}
                 </div>
               </div>
-            </div>
 
-            <div className="new-doc-field">
-              <span className="new-doc-field-label">Resolution</span>
-              <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
-                {RES_PRIMARY.map((r) => (
-                  <button
-                    key={r.label}
-                    type="button"
-                    className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
-                    aria-pressed={p.longSidePx === r.px}
-                    data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
-                    onClick={() => p.onScaleToLongSide(r.px)}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-                {showMoreRes ? (
-                  RES_EXTRA.map((r) => (
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Resolution</span>
+                <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
+                  {RES_PRIMARY.map((r) => (
                     <button
                       key={r.label}
                       type="button"
@@ -288,18 +270,32 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                     >
                       {r.label}
                     </button>
-                  ))
-                ) : (
-                  <button
-                    type="button"
-                    className="new-doc-chip-btn new-doc-chip-plus"
-                    aria-label="More resolutions (6K, 8K)"
-                    data-tip="Show 6K and 8K"
-                    onClick={() => setShowMoreRes(true)}
-                  >
-                    <Plus size={12} aria-hidden="true" />
-                  </button>
-                )}
+                  ))}
+                  {showMoreRes ? (
+                    RES_EXTRA.map((r) => (
+                      <button
+                        key={r.label}
+                        type="button"
+                        className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                        aria-pressed={p.longSidePx === r.px}
+                        data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                        onClick={() => p.onScaleToLongSide(r.px)}
+                      >
+                        {r.label}
+                      </button>
+                    ))
+                  ) : (
+                    <button
+                      type="button"
+                      className="new-doc-chip-btn new-doc-chip-plus"
+                      aria-label="More resolutions (6K, 8K)"
+                      data-tip="Show 6K and 8K"
+                      onClick={() => setShowMoreRes(true)}
+                    >
+                      <Plus size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

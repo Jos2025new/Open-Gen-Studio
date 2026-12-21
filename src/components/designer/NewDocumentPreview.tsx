@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { DocMarginsPx, NewDocPageLayout } from '../../engine/design/createConfiguredDoc';
 
 export interface NewDocumentPreviewProps {
@@ -13,6 +14,7 @@ export interface NewDocumentPreviewProps {
   pageLayout: NewDocPageLayout;
   gridCols: number;
   marginsPx: DocMarginsPx;
+  bgSlot?: ReactNode;
 }
 
 interface PreviewPage {
@@ -195,9 +197,12 @@ export function NewDocumentPreview(p: NewDocumentPreviewProps) {
           </g>
         ))}
       </svg>
-      <div className="new-doc-preview-caption num">
-        <span>{p.pxW > 0 && p.pxH > 0 ? `${p.pxW} × ${p.pxH} px` : 'Invalid size'}</span>
-        {extraPages > 0 && <span>+{extraPages} more</span>}
+      <div className="new-doc-preview-bar">
+        {p.bgSlot && <div className="new-doc-preview-bg-slot">{p.bgSlot}</div>}
+        <div className="new-doc-preview-caption num">
+          <span>{p.pxW > 0 && p.pxH > 0 ? `${p.pxW} × ${p.pxH}` : 'Invalid'}</span>
+          {extraPages > 0 && <span>+{extraPages}</span>}
+        </div>
       </div>
     </div>
   );
