@@ -120,6 +120,7 @@ describe('export panel', () => {
     mountAdv();
     choose('Format', 'EXR float');
     expect(text()).toContain('Full canvas · native size · single file');
+    click(document.querySelector('[aria-label="Format options"]'));
     expect(text()).toContain('Scene-linear master');
     expect(text()).toContain('Working profile: sRGB (IEC 61966-2.1)');
     expect(document.querySelector('.export-area-tabs')).toBeNull();
@@ -203,15 +204,18 @@ describe('export panel', () => {
     expect(document.querySelector('input[aria-label="Prefix"]')).not.toBeNull();
   });
 
-  it('shows Quality for JPG and contextual SVG options directly without a gear', () => {
+  it('shows Quality for JPG and contextual SVG options inside Format options popover', () => {
     mountAdv();
-    expect(field('Quality')).toBeUndefined();
+    expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
     choose('Format', 'JPG');
+    click(document.querySelector('[aria-label="Format options"]'));
     expect(field('Quality')?.textContent).toContain('High');
     choose('Format', 'SVG');
+    if (document.querySelector('[aria-label="Format options"]')?.getAttribute('aria-expanded') !== 'true') {
+      click(document.querySelector('[aria-label="Format options"]'));
+    }
     expect(field('Quality')).toBeUndefined();
-    expect(document.querySelector('.export-panel')?.textContent).toContain('Minify');
-    expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
+    expect(text()).toContain('Minify');
   });
 
   it('shows paper, bleed and marks only for Print shop, and Prefix for several outputs', () => {
@@ -222,7 +226,9 @@ describe('export panel', () => {
     act(() => root.unmount());
     root = createRoot(host);
     mountAdv({ ...base, lastExport: { settings: BUILTIN_EXPORTS.find((p) => p.id === 'print-shop')!.settings } });
-    for (const label of ['Orientation', 'Bleed', 'Crop marks']) expect(main()).toContain(label);
+    expect(main()).toContain('Orientation');
+    click(document.querySelector('[aria-label="Format options"]'));
+    for (const label of ['Bleed', 'Crop marks']) expect(text()).toContain(label);
     expect(main()).not.toContain('Prefix');
     act(() => root.unmount());
     root = createRoot(host);
@@ -296,6 +302,7 @@ describe('export panel', () => {
     mountAdv({ ...base, layers: [layer, newTextLayer('T', 'Hi', { x: 1, y: 1, width: 10 })] as never });
     expect(text()).not.toContain('Convert to paths');
     toSvg();
+    click(document.querySelector('[aria-label="Format options"]'));
     expect(field('Text')?.textContent).toContain('Embed fonts');
     click(field('Text'));
     expect(text()).toContain('Convert to paths');
@@ -304,11 +311,15 @@ describe('export panel', () => {
   it('shows only the fields that apply', () => {
     mountAdv();
     expect(document.querySelector('[aria-label="Transparent background"]')).not.toBeNull();
-    expect(field('Quality')).toBeUndefined();
+    expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
     choose('Format', 'JPG');
+    click(document.querySelector('[aria-label="Format options"]'));
     expect(field('Quality')).toBeDefined();
     expect(document.querySelector('[aria-label="Transparent background"]')).toBeNull();
     choose('Format', 'PDF');
+    if (document.querySelector('[aria-label="Format options"]')?.getAttribute('aria-expanded') !== 'true') {
+      click(document.querySelector('[aria-label="Format options"]'));
+    }
     choose('PDF page', 'Paper');
     expect(nums()).toHaveLength(0);
     expect(text()).toContain('Orientation');
@@ -326,6 +337,9 @@ describe('export panel', () => {
     click(document.querySelector('[aria-label="Remove file 2"]'));
     expect(text()).not.toContain('files ·');
     choose('Format', 'PDF');
+    if (document.querySelector('[aria-label="Format options"]')?.getAttribute('aria-expanded') !== 'true') {
+      click(document.querySelector('[aria-label="Format options"]'));
+    }
     choose('PDF page', 'Paper');
     expect(document.querySelector('[aria-label="Add scale"]')).toBeNull();
     expect(document.querySelectorAll('select').length).toBe(0);

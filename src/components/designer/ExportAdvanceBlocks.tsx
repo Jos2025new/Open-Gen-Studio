@@ -11,7 +11,8 @@ import {
 } from '../../engine/design/exportSettings';
 import { profileSummaryOf } from '../../engine/color/profiles';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
-import { Check, Folder, X } from '../ui/icons';
+import { Check, Folder, SlidersHorizontal, X } from '../ui/icons';
+import { Popover, usePopover } from '../ui/Popover';
 import { ExportFormatSelect } from './ExportPopups';
 import { InlineToggle } from './InlineControls';
 import { OptionSelect } from './NewDocumentPopups';
@@ -289,6 +290,7 @@ export function ExportScopeBlock(p: Pick<
 }
 
 export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
+  const optsPop = usePopover();
   const { settings, paper } = p;
   const rows = exportRows(settings);
   const has = (...formats: ExportFormat[]) => rows.some((r) => formats.includes(r.format));
@@ -310,14 +312,11 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
   const showFormatBlock = showQuality || showPdfOpts || showPdfxOpts || showSvgOpts || showExrOpts || showTiffCmyk || showOtherPro;
   const showPrefix = rows.length > 1 || !!settings.prefix;
 
-  return (
-    <>
-
-      {showFormatBlock && (
-        <div className="new-doc-block">
-          <div className="new-doc-block-head">
-            <span className="new-doc-field-label">Format options</span>
-          </div>
+  const formatOptionsContent = (
+    <div className="export-fmt-opts-body">
+      <div className="new-doc-block-head">
+        <span className="new-doc-field-label">Format options</span>
+      </div>
 
           {showQuality && (
             <div className="new-doc-adv-row">
@@ -512,8 +511,11 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
           {showOtherPro && (
             <p className="export-hint-text">Working profile: {workingProfileName} · rendered RGB</p>
           )}
-        </div>
-      )}
+    </div>
+  );
+
+  return (
+    <>
 
       <div className="export-output-bar">
         {showPrefix && (
@@ -571,6 +573,34 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
               placement="top-start"
               onChange={(format) => p.onPatch({ format })}
             />
+          )}
+
+          {showFormatBlock && (
+            <div className="export-ext-dd">
+              <button
+                ref={optsPop.ref}
+                type="button"
+                className={`new-doc-select-btn is-compact export-fmt-opts-btn ${optsPop.open ? 'is-open' : ''}`}
+                aria-label="Format options"
+                aria-expanded={optsPop.open}
+                data-tip="Format options"
+                onClick={optsPop.toggle}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" />
+              </button>
+              <Popover
+                open={optsPop.open}
+                anchor={optsPop.ref}
+                onClose={optsPop.close}
+                label="Format options"
+                width={296}
+                align="end"
+                placement="top-start"
+                className="new-doc-foot-pop export-fmt-opts-pop"
+              >
+                {formatOptionsContent}
+              </Popover>
+            </div>
           )}
         </div>
 
