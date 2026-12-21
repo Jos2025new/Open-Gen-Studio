@@ -89,7 +89,7 @@ describe('New Document & Presets (Simple | Advance)', () => {
 
     // Category tabs
     const catTabs = [...dialog!.querySelectorAll('[aria-label="Preset categories"] [role="tab"]')] as HTMLButtonElement[];
-    expect(catTabs.map((b) => b.textContent?.trim())).toEqual(['Recent', 'Print', 'Web', 'Mobile']);
+    expect(catTabs.map((b) => b.textContent?.trim())).toEqual(['Recent', 'Print', 'Web', 'Mobile', 'Templates', 'Library']);
 
     // Default Recent returns curated defaults when localStorage is empty
     expect(readRecentPresets().length).toBeGreaterThan(0);

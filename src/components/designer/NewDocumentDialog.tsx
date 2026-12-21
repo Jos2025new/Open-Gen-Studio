@@ -32,6 +32,13 @@ import { SimpleFooterSwatches } from './NewDocumentPopups';
 import './NewDocumentDialog.css';
 
 type DialogMode = 'simple' | 'advance';
+type SimpleTab = PresetCategory | 'templates' | 'library';
+
+const SIMPLE_TABS: ReadonlyArray<{ id: SimpleTab; label: string }> = [
+  ...PRESET_CATEGORIES,
+  { id: 'templates', label: 'Templates' },
+  { id: 'library', label: 'Library' },
+];
 
 function clampNum(v: number, fallback: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return fallback;
@@ -62,9 +69,11 @@ export function NewDocumentDialog({
   const newKit = useNewKit(sessionId, 'designer', onClose);
 
   const [mode, setMode] = useState<DialogMode>('simple');
-  const [category, setCategory] = useState<PresetCategory>('recent');
+  const [category, setCategory] = useState<SimpleTab>('recent');
   const [recentRevision, setRecentRevision] = useState(0);
   const [selectedPreset, setSelectedPreset] = useState<RecentDocPreset>(() => presetsByCategory('recent')[0]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [selectedKit, setSelectedKit] = useState<(typeof KIT_KIND_LIST)[number]>('moodboard');
   const [name, setName] = useState('');
   const [tplBusy, setTplBusy] = useState(false);
 
@@ -104,6 +113,7 @@ export function NewDocumentDialog({
 
   const presets = useMemo(() => {
     void recentRevision;
+    if (category === 'templates' || category === 'library') return [];
     return presetsByCategory(category);
   }, [category, recentRevision]);
 
@@ -156,8 +166,13 @@ export function NewDocumentDialog({
   const pxW = validAdvanceSize ? Math.min(MAX_SIDE, rawPxW) : 0;
   const pxH = validAdvanceSize ? Math.min(MAX_SIDE, rawPxH) : 0;
 
-  const selectCategory = (nextCat: PresetCategory) => {
+  const selectCategory = (nextCat: SimpleTab) => {
     setCategory(nextCat);
+    if (nextCat === 'templates') {
+      if (templates[0]) setSelectedTemplateId(templates[0].id);
+      return;
+    }
+    if (nextCat === 'library') return;
     const list = presetsByCategory(nextCat);
     if (list[0]) setSelectedPreset(list[0]);
   };
@@ -437,7 +452,7 @@ export function NewDocumentDialog({
           <>
             <div className="new-doc-body">
               <div className="new-doc-cats" role="tablist" aria-label="Preset categories">
-                {PRESET_CATEGORIES.map((c) => (
+                {SIMPLE_TABS.map((c) => (
                   <button
                     key={c.id}
                     type="button"
@@ -451,85 +466,116 @@ export function NewDocumentDialog({
                 ))}
               </div>
 
-              <div className="new-doc-preset-rail" role="listbox" aria-label="Document presets">
-                {presets.map((p) => {
-                  const selected = selectedPreset?.id === p.id && selectedPreset?.width === p.width && selectedPreset?.height === p.height;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
-                      onClick={() => setSelectedPreset(p)}
-                      onDoubleClick={() => {
-                        setSelectedPreset(p);
-                        createFromPreset(p);
-                      }}
-                    >
-                      <span className="new-doc-preset-preview" aria-hidden="true">
-                        <span className="new-doc-preset-sheet" style={presetThumbBox(p.width, p.height)} />
-                      </span>
-                      <span className="new-doc-preset-meta">
-                        <span className="new-doc-preset-name">{p.label}</span>
-                        <span className="new-doc-preset-dims num">
-                          {p.width} × {p.height}
-                          {p.dpi && p.dpi >= 150 ? ` · ${p.dpi} DPI` : ''}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {templates.length > 0 && (
-                <div className="new-doc-templates" aria-label="Library templates">
-                  <span className="new-doc-section-title">From template</span>
-                  <div className="new-doc-template-rail">
-                    {templates.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className="new-doc-tpl-card"
-                        disabled={tplBusy}
-                        onClick={() => void openTemplate(t.id)}
-                      >
-                        <span className="new-doc-tpl-thumb" aria-hidden="true">
-                          <TemplateThumb item={t} guides={false} />
-                        </span>
-                        <span className="new-doc-tpl-name">{t.name}</span>
-                      </button>
-                    ))}
+              {category === 'templates' ? (
+                templates.length > 0 ? (
+                  <div className="new-doc-preset-rail" role="listbox" aria-label="Saved templates">
+                    {templates.map((t) => {
+                      const selected = (selectedTemplateId ?? templates[0]?.id) === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
+                          disabled={tplBusy}
+                          onClick={() => setSelectedTemplateId(t.id)}
+                          onDoubleClick={() => void openTemplate(t.id)}
+                        >
+                          <span className="new-doc-preset-preview" aria-hidden="true">
+                            <span className="new-doc-tpl-preview-frame">
+                              <TemplateThumb item={t} guides={false} />
+                            </span>
+                          </span>
+                          <span className="new-doc-preset-meta">
+                            <span className="new-doc-preset-name">{t.name}</span>
+                            <span className="new-doc-preset-dims">Saved template</span>
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
-
-              <div className="new-doc-templates" aria-label="Library kits">
-                <span className="new-doc-section-title">Library</span>
-                <div className="new-doc-template-list">
+                ) : (
+                  <div className="new-doc-empty-tab">
+                    No saved templates yet. Save any design as a template from Document.
+                  </div>
+                )
+              ) : category === 'library' ? (
+                <div className="new-doc-preset-rail" role="listbox" aria-label="Library kits">
                   {KIT_KIND_LIST.map((k) => {
                     const { icon: Icon, singular } = KIT_META[k];
+                    const selected = selectedKit === k;
                     return (
                       <button
                         key={k}
                         type="button"
-                        className="new-doc-template-btn"
+                        role="option"
+                        aria-selected={selected}
+                        className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
                         disabled={newKit.busy}
-                        onClick={() => void newKit.create(k)}
+                        onClick={() => setSelectedKit(k)}
+                        onDoubleClick={() => void newKit.create(k)}
                       >
-                        <Icon size={14} aria-hidden="true" />
-                        <span>{singular}</span>
+                        <span className="new-doc-preset-preview" aria-hidden="true">
+                          <span className="new-doc-kit-glyph">
+                            <Icon size={24} aria-hidden="true" />
+                          </span>
+                        </span>
+                        <span className="new-doc-preset-meta">
+                          <span className="new-doc-preset-name">{singular}</span>
+                          <span className="new-doc-preset-dims">Library kit</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              ) : (
+                <div className="new-doc-preset-rail" role="listbox" aria-label="Document presets">
+                  {presets.map((p) => {
+                    const selected = selectedPreset?.id === p.id && selectedPreset?.width === p.width && selectedPreset?.height === p.height;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
+                        onClick={() => setSelectedPreset(p)}
+                        onDoubleClick={() => {
+                          setSelectedPreset(p);
+                          createFromPreset(p);
+                        }}
+                      >
+                        <span className="new-doc-preset-preview" aria-hidden="true">
+                          <span className="new-doc-preset-sheet" style={presetThumbBox(p.width, p.height)} />
+                        </span>
+                        <span className="new-doc-preset-meta">
+                          <span className="new-doc-preset-name">{p.label}</span>
+                          <span className="new-doc-preset-dims num">
+                            {p.width} × {p.height}
+                            {p.dpi && p.dpi >= 150 ? ` · ${p.dpi} DPI` : ''}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <form
               className="new-doc-foot"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (category === 'templates') {
+                  const id = selectedTemplateId ?? templates[0]?.id;
+                  if (id) void openTemplate(id);
+                  return;
+                }
+                if (category === 'library') {
+                  void newKit.create(selectedKit);
+                  return;
+                }
                 const chosen = selectedPreset ?? presets[0];
                 if (chosen) createFromPreset(chosen);
               }}
