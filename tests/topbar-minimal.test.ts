@@ -155,18 +155,20 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
 
       act(() => (host.querySelector('[aria-label="Document menu"]') as HTMLButtonElement).click());
       act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
+      const advTab = [...document.querySelectorAll('.new-doc-mode-tab')].find((b) => b.textContent?.trim() === 'Advance') as HTMLButtonElement;
+      act(() => { advTab.click(); });
 
-      const profSelect = document.querySelector('[aria-label="New document color profile"]') as HTMLSelectElement;
+      const profSelect = document.querySelector('[aria-label="Color space"]') as HTMLSelectElement;
       const precSelect = document.querySelector('[aria-label="New document color precision"]') as HTMLSelectElement;
       act(() => {
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(profSelect, 'builtin:display-p3');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(profSelect, 'display-p3');
         profSelect.dispatchEvent(new Event('change', { bubbles: true }));
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(precSelect, '16-bit');
         precSelect.dispatchEvent(new Event('change', { bubbles: true }));
       });
 
-      const squareBtn = [...document.querySelectorAll('.popover button')].find((b) => b.textContent?.includes('Square')) as HTMLButtonElement;
-      act(() => { squareBtn.click(); });
+      const createBtn = document.querySelector('.new-doc-dialog button[type="submit"]') as HTMLButtonElement;
+      act(() => { createBtn.click(); });
       await vi.waitFor(() => {
         const docs = useStore.getState().sessions[sid].docs;
         const created = docs[docs.length - 1];

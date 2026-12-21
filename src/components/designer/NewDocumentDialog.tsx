@@ -1,0 +1,466 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { ColorPrecision } from '../../engine/color/types';
+import { MAX_SIDE } from '../../engine/design/canvasSize';
+import {
+  createConfiguredDoc,
+  type DocColorSpaceChoice,
+  type NewDocPageLayout,
+  type StarterLayerType,
+} from '../../engine/design/createConfiguredDoc';
+import { newDocBackground } from '../../engine/design/doc';
+import { sessionDocs } from '../../engine/design/docActions';
+import {
+  PAGE_PRESETS,
+  PRESET_CATEGORIES,
+  presetsByCategory,
+  recordRecentPreset,
+  type PresetCategory,
+  type RecentDocPreset,
+} from '../../engine/design/pagePresets';
+import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
+import { KIT_KIND_LIST } from '../../engine/libraryTypes';
+import { newDocFromTemplate, templatesOf } from '../../engine/libraryTemplate';
+import { toast, useStore } from '../../store/store';
+import { AspectGlyph } from '../composer/MediaControls';
+import { TemplateMenuThumb } from '../gallery/EntryThumb';
+import { KIT_META, useNewKit } from '../gallery/newKit';
+import { LayoutTemplate, X } from '../ui/icons';
+import { Button, IconButton } from '../ui/primitives';
+import { useDialogFocus } from '../ui/useDialogFocus';
+import { NewDocumentAdvanceTab } from './NewDocumentAdvanceTab';
+import './NewDocumentDialog.css';
+
+type DialogMode = 'simple' | 'advance';
+
+function clampNum(v: number, fallback: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return fallback;
+  return Math.max(min, Math.min(max, v));
+}
+
+export function NewDocumentDialog({
+  open,
+  sessionId,
+  onClose,
+}: {
+  open: boolean;
+  sessionId: string;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const templates = templatesOf(useStore((s) => s.library));
+  const newKit = useNewKit(sessionId, 'designer', onClose);
+
+  const [mode, setMode] = useState<DialogMode>('simple');
+  const [category, setCategory] = useState<PresetCategory>('recent');
+  const [recentRevision, setRecentRevision] = useState(0);
+  const [selectedPreset, setSelectedPreset] = useState<RecentDocPreset>(() => presetsByCategory('recent')[0]);
+  const [name, setName] = useState('');
+  const [tplBusy, setTplBusy] = useState(false);
+
+  // Advance state
+  const [colorTag, setColorTag] = useState<string>('');
+  const [advPresetId, setAdvPresetId] = useState<string>('custom');
+  const [unit, setUnit] = useState<PageUnit>('px');
+  const [dpiStr, setDpiStr] = useState('72');
+  const [wStr, setWStr] = useState('1080');
+  const [hStr, setHStr] = useState('1080');
+  const [background, setBackground] = useState<string | null>(() => newDocBackground());
+  const [colorSpace, setColorSpace] = useState<DocColorSpaceChoice>('srgb');
+  const [precision, setPrecision] = useState<ColorPrecision>('8-bit');
+  const [pageCountStr, setPageCountStr] = useState('1');
+  const [startPageStr, setStartPageStr] = useState('1');
+  const [pageLayout, setPageLayout] = useState<NewDocPageLayout>('row');
+  const [marginsStr, setMarginsStr] = useState('0');
+  const [layerCountStr, setLayerCountStr] = useState('1');
+  const [layerTypes, setLayerTypes] = useState<StarterLayerType[]>(['raster']);
+  const [startLayerStr, setStartLayerStr] = useState('1');
+
+  useDialogFocus(open, dialogRef);
+
+  const presets = useMemo(() => {
+    void recentRevision;
+    return presetsByCategory(category);
+  }, [category, recentRevision]);
+
+  const recentPresets = useMemo(() => {
+    void recentRevision;
+    return presetsByCategory('recent');
+  }, [recentRevision]);
+
+  useEffect(() => {
+    if (!open) return;
+    setName('');
+    setBackground(newDocBackground());
+    const initialRecent = presetsByCategory('recent');
+    if (initialRecent[0]) setSelectedPreset(initialRecent[0]);
+    setRecentRevision((r) => r + 1);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.popover')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const autoPlaceholder = `Design ${sessionDocs(sessionId).length + 1}`;
+  const dpiVal = clampNum(Math.round(Number(dpiStr) || DEFAULT_DPI), DEFAULT_DPI, 1, 2400);
+  const rawW = Number(wStr);
+  const rawH = Number(hStr);
+  const validAdvanceSize = Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawH > 0;
+  const pxW = validAdvanceSize ? Math.min(MAX_SIDE, unitToPx(rawW, unit, dpiVal)) : 0;
+  const pxH = validAdvanceSize ? Math.min(MAX_SIDE, unitToPx(rawH, unit, dpiVal)) : 0;
+
+  const selectCategory = (nextCat: PresetCategory) => {
+    setCategory(nextCat);
+    const list = presetsByCategory(nextCat);
+    if (list[0]) setSelectedPreset(list[0]);
+  };
+
+  const onSelectAdvancePreset = (id: string) => {
+    if (id === 'custom') {
+      setAdvPresetId('custom');
+      return;
+    }
+    const found = recentPresets.find((p) => p.id === id) ?? PAGE_PRESETS.find((p) => p.id === id);
+    if (!found) return;
+    const nextDpi = found.dpi ?? 72;
+    const nextUnit = found.unit ?? unit;
+    setAdvPresetId(found.id);
+    setDpiStr(String(nextDpi));
+    setUnit(nextUnit);
+    setWStr(String(pxToUnit(found.width, nextUnit, nextDpi)));
+    setHStr(String(pxToUnit(found.height, nextUnit, nextDpi)));
+  };
+
+  const changeUnit = (nextUnit: PageUnit) => {
+    if (validAdvanceSize) {
+      setWStr(String(pxToUnit(unitToPx(rawW, unit, dpiVal), nextUnit, dpiVal)));
+      setHStr(String(pxToUnit(unitToPx(rawH, unit, dpiVal), nextUnit, dpiVal)));
+    }
+    const m = Number(marginsStr);
+    if (Number.isFinite(m) && m > 0) {
+      setMarginsStr(String(pxToUnit(unitToPx(m, unit, dpiVal), nextUnit, dpiVal)));
+    }
+    setUnit(nextUnit);
+  };
+
+  const scaleToLongSide = (targetMax: number) => {
+    if (!validAdvanceSize || pxW <= 0 || pxH <= 0) return;
+    const nextW = pxW >= pxH ? targetMax : Math.max(1, Math.round(targetMax * (pxW / pxH)));
+    const nextH = pxW >= pxH ? Math.max(1, Math.round(targetMax * (pxH / pxW))) : targetMax;
+    setAdvPresetId('custom');
+    setWStr(String(pxToUnit(nextW, unit, dpiVal)));
+    setHStr(String(pxToUnit(nextH, unit, dpiVal)));
+  };
+
+  const setOrientation = (target: 'landscape' | 'portrait') => {
+    if (!validAdvanceSize) return;
+    const shouldSwap = (target === 'landscape' && pxH > pxW) || (target === 'portrait' && pxW > pxH);
+    if (!shouldSwap) return;
+    setAdvPresetId('custom');
+    setWStr(hStr);
+    setHStr(wStr);
+  };
+
+  const toggleLayerType = (type: StarterLayerType) => {
+    setLayerTypes((cur) => {
+      if (cur.includes(type)) return cur.length > 1 ? cur.filter((t) => t !== type) : cur;
+      return [...cur, type];
+    });
+  };
+
+  const createFromPreset = (chosen: RecentDocPreset) => {
+    createConfiguredDoc(sessionId, {
+      name,
+      width: chosen.width,
+      height: chosen.height,
+      background: newDocBackground(),
+      dpi: chosen.dpi ?? 72,
+    });
+    recordRecentPreset({
+      label: chosen.label,
+      width: chosen.width,
+      height: chosen.height,
+      dpi: chosen.dpi ?? 72,
+      unit: chosen.unit ?? 'px',
+    });
+    setRecentRevision((r) => r + 1);
+    onClose();
+  };
+
+  const handleAdvanceCreate = () => {
+    if (!validAdvanceSize) return;
+    const pageCount = Math.round(clampNum(Number(pageCountStr) || 1, 1, 1, 50));
+    const startPage = Math.round(clampNum(Number(startPageStr) || 1, 1, 1, 999));
+    const layerCount = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
+    const startLayer = Math.round(clampNum(Number(startLayerStr) || 1, 1, 1, layerCount));
+    const rawMargin = Number(marginsStr);
+    const marginsPx = Number.isFinite(rawMargin) && rawMargin > 0 ? unitToPx(rawMargin, unit, dpiVal) : 0;
+
+    createConfiguredDoc(sessionId, {
+      name,
+      width: pxW,
+      height: pxH,
+      background,
+      colorTag: colorTag || undefined,
+      dpi: dpiVal,
+      colorSpace,
+      precision,
+      pageCount,
+      startPage,
+      pageLayout,
+      marginsPx,
+      layerCount,
+      layerTypes,
+      startLayer,
+    });
+
+    const matched = PAGE_PRESETS.find((p) => p.id === advPresetId);
+    recordRecentPreset({
+      label: matched?.label ?? `Custom ${pxW}×${pxH}`,
+      width: pxW,
+      height: pxH,
+      dpi: dpiVal,
+      unit,
+    });
+    setRecentRevision((r) => r + 1);
+    onClose();
+  };
+
+  const openTemplate = async (id: string) => {
+    if (tplBusy) return;
+    setTplBusy(true);
+    try {
+      await newDocFromTemplate(sessionId, id);
+      onClose();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setTplBusy(false);
+    }
+  };
+
+  const layerMax = Math.round(clampNum(Number(layerCountStr) || 1, 1, 1, 10));
+
+  return createPortal(
+    <div
+      className="new-doc-backdrop"
+      role="presentation"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="new-doc-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="New document"
+      >
+        <div className="new-doc-head">
+          <div className="new-doc-mode-tabs" role="tablist" aria-label="New document mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'simple'}
+              className={`new-doc-mode-tab ${mode === 'simple' ? 'is-active' : ''}`}
+              onClick={() => setMode('simple')}
+            >
+              Simple
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'advance'}
+              className={`new-doc-mode-tab ${mode === 'advance' ? 'is-active' : ''}`}
+              onClick={() => setMode('advance')}
+            >
+              Advance
+            </button>
+          </div>
+          <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
+        </div>
+
+        {mode === 'simple' ? (
+          <>
+            <div className="new-doc-body">
+              <div className="new-doc-cats" role="tablist" aria-label="Preset categories">
+                {PRESET_CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={category === c.id}
+                    className={`new-doc-cat-tab ${category === c.id ? 'is-active' : ''}`}
+                    onClick={() => selectCategory(c.id)}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="new-doc-preset-grid" role="listbox" aria-label="Document presets">
+                {presets.map((p) => {
+                  const selected = selectedPreset?.id === p.id && selectedPreset?.width === p.width && selectedPreset?.height === p.height;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={`new-doc-preset-card ${selected ? 'is-selected' : ''}`}
+                      onClick={() => setSelectedPreset(p)}
+                      onDoubleClick={() => {
+                        setSelectedPreset(p);
+                        createFromPreset(p);
+                      }}
+                    >
+                      <span className="new-doc-preset-glyph">
+                        <AspectGlyph value={`${p.width}:${p.height}`} size={24} />
+                      </span>
+                      <span className="new-doc-preset-meta">
+                        <span className="new-doc-preset-name">{p.label}</span>
+                        <span className="new-doc-preset-dims num">
+                          {p.width} × {p.height}
+                          {p.dpi && p.dpi >= 150 ? ` · ${p.dpi} DPI` : ''}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {templates.length > 0 && (
+                <div className="new-doc-templates" aria-label="Library templates">
+                  <span className="new-doc-section-title">From template</span>
+                  <div className="new-doc-template-list">
+                    {templates.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className="new-doc-template-btn"
+                        disabled={tplBusy}
+                        onClick={() => void openTemplate(t.id)}
+                      >
+                        <LayoutTemplate size={14} aria-hidden="true" />
+                        <span>{t.name}</span>
+                        <TemplateMenuThumb item={t} guides={false} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="new-doc-templates" aria-label="Library kits">
+                <span className="new-doc-section-title">Library</span>
+                <div className="new-doc-template-list">
+                  {KIT_KIND_LIST.map((k) => {
+                    const { icon: Icon, singular } = KIT_META[k];
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        className="new-doc-template-btn"
+                        disabled={newKit.busy}
+                        onClick={() => void newKit.create(k)}
+                      >
+                        <Icon size={14} aria-hidden="true" />
+                        <span>{singular}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <form
+              className="new-doc-foot"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const chosen = selectedPreset ?? presets[0];
+                if (chosen) createFromPreset(chosen);
+              }}
+            >
+              <div className="new-doc-foot-name">
+                <label htmlFor="new-doc-name-simple">Name</label>
+                <input
+                  id="new-doc-name-simple"
+                  className="new-doc-input"
+                  aria-label="Document name"
+                  placeholder={autoPlaceholder}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <Button type="submit" variant="primary" size="md">
+                Create
+              </Button>
+            </form>
+          </>
+        ) : (
+          <NewDocumentAdvanceTab
+            name={name}
+            setName={setName}
+            autoPlaceholder={autoPlaceholder}
+            colorTag={colorTag}
+            setColorTag={setColorTag}
+            advPresetId={advPresetId}
+            recentPresets={recentPresets}
+            onSelectPreset={onSelectAdvancePreset}
+            wStr={wStr}
+            hStr={hStr}
+            onWidthChange={(v) => { setAdvPresetId('custom'); setWStr(v); }}
+            onHeightChange={(v) => { setAdvPresetId('custom'); setHStr(v); }}
+            unit={unit}
+            onUnitChange={changeUnit}
+            background={background}
+            setBackground={setBackground}
+            dpiStr={dpiStr}
+            setDpiStr={setDpiStr}
+            dpiVal={dpiVal}
+            longSidePx={validAdvanceSize ? Math.max(pxW, pxH) : 0}
+            onScaleToLongSide={scaleToLongSide}
+            colorSpace={colorSpace}
+            setColorSpace={setColorSpace}
+            precision={precision}
+            setPrecision={setPrecision}
+            isLandscape={validAdvanceSize && pxW > pxH}
+            isPortrait={validAdvanceSize && pxH >= pxW}
+            onSetOrientation={setOrientation}
+            pageCountStr={pageCountStr}
+            setPageCountStr={setPageCountStr}
+            startPageStr={startPageStr}
+            setStartPageStr={setStartPageStr}
+            pageLayout={pageLayout}
+            setPageLayout={setPageLayout}
+            marginsStr={marginsStr}
+            setMarginsStr={setMarginsStr}
+            layerCountStr={layerCountStr}
+            setLayerCountStr={setLayerCountStr}
+            layerTypes={layerTypes}
+            onToggleLayerType={toggleLayerType}
+            startLayerStr={startLayerStr}
+            setStartLayerStr={setStartLayerStr}
+            layerMax={layerMax}
+            validAdvanceSize={validAdvanceSize}
+            pxW={pxW}
+            pxH={pxH}
+            onSubmit={handleAdvanceCreate}
+          />
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}

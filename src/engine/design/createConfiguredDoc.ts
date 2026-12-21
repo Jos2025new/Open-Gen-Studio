@@ -1,0 +1,171 @@
+import { createCanvas } from '../../lib/media';
+import { setUi } from '../../store/store';
+import { isValidProfileId, loadProfileBytes } from '../color/profiles';
+import { DEFAULT_DOC_COLOR, type ColorPrecision, type ProfileId } from '../color/types';
+import type { DesignDoc, Layer } from '../types';
+import { MAX_SIDE } from './canvasSize';
+import * as D from './doc';
+import { addDoc, getDoc, sessionDocs } from './docActions';
+import { readableTextColor } from './exportContrast';
+import { addPage, arrangePages } from './pageOps';
+import { PAGE_1_ID, pagesOf, withPages } from './pages';
+import { setBuffer } from './raster';
+
+export type DocColorSpaceChoice = 'srgb' | 'display-p3' | 'cmyk';
+export type StarterLayerType = 'raster' | 'vector' | 'text';
+export type NewDocPageLayout = 'row' | 'column' | 'grid';
+
+export interface CreateConfiguredDocOptions {
+  name?: string;
+  width: number;
+  height: number;
+  background?: string | null;
+  colorTag?: string;
+  dpi?: number;
+  colorSpace?: DocColorSpaceChoice | ProfileId;
+  precision?: ColorPrecision;
+  pageCount?: number;
+  startPage?: number;
+  pageLayout?: NewDocPageLayout;
+  /** Margin distance in document px; > 0 creates 4 margin guides around each page. */
+  marginsPx?: number;
+  layerCount?: number;
+  layerTypes?: readonly StarterLayerType[];
+  startLayer?: number;
+}
+
+const COLOR_SPACE_TO_PROFILE: Record<DocColorSpaceChoice, ProfileId> = {
+  srgb: 'builtin:srgb',
+  'display-p3': 'builtin:display-p3',
+  cmyk: 'builtin:cmyk-fogra39',
+};
+
+function resolveProfileId(space?: DocColorSpaceChoice | ProfileId): ProfileId {
+  if (!space) return 'builtin:srgb';
+  if (space in COLOR_SPACE_TO_PROFILE) return COLOR_SPACE_TO_PROFILE[space as DocColorSpaceChoice];
+  return isValidProfileId(space) ? space : 'builtin:srgb';
+}
+
+function clampInt(val: number | undefined, fallback: number, min: number, max: number): number {
+  const n = typeof val === 'number' && Number.isFinite(val) ? Math.round(val) : fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function buildStarterLayer(
+  type: StarterLayerType,
+  index: number,
+  width: number,
+  height: number,
+  background: string | null,
+): Layer {
+  const label = `Layer ${index + 1}`;
+  if (type === 'raster') {
+    const layer = D.newRasterLayer(label, { x: 0, y: 0, width, height }, { width, height });
+    if (typeof document !== 'undefined') setBuffer(layer.id, createCanvas(width, height));
+    return layer;
+  }
+  if (type === 'vector') return D.newVectorLayer(label);
+  const color = readableTextColor('#111827', background);
+  return D.newTextLayer(
+    label,
+    'Your text',
+    { x: Math.round(width * 0.1), y: Math.round(height * 0.1), width: Math.round(width * 0.8) },
+    { fontSize: Math.max(12, Math.round(width / 12)), color },
+  );
+}
+
+/**
+ * Creates a configured DesignDoc in the store, applying Simple and Advance dialog options:
+ * name, dimensions, background, color tag, DPI, color space/precision, multi-page layout,
+ * page margin guides, and starter layers with active start layer.
+ */
+export function createConfiguredDoc(sessionId: string, options: CreateConfiguredDocOptions): DesignDoc {
+  const width = clampInt(options.width, 1080, 1, MAX_SIDE);
+  const height = clampInt(options.height, 1080, 1, MAX_SIDE);
+  const background = options.background !== undefined ? options.background : D.newDocBackground();
+  const autoName = `Design ${sessionDocs(sessionId).length + 1}`;
+  const name = options.name?.trim() || autoName;
+
+  let doc = D.createDoc(name, width, height, background);
+
+  const colorTag = options.colorTag?.trim();
+  if (colorTag) doc = { ...doc, colorTag };
+
+  if (typeof options.dpi === 'number' && Number.isFinite(options.dpi) && options.dpi > 0) {
+    doc = { ...doc, dpi: clampInt(options.dpi, 72, 1, 2400) };
+  }
+
+  const profileId = resolveProfileId(options.colorSpace);
+  const precision: ColorPrecision = options.precision ?? '8-bit';
+  if (profileId !== 'builtin:srgb' || precision !== '8-bit') {
+    doc = {
+      ...doc,
+      color: {
+        ...DEFAULT_DOC_COLOR,
+        workingProfile: profileId,
+        precision,
+      },
+    };
+  }
+
+  const pageCount = clampInt(options.pageCount, 1, 1, 50);
+  const startPage = clampInt(options.startPage, 1, 1, 999);
+  const pageLayout: NewDocPageLayout = options.pageLayout ?? 'row';
+
+  if (startPage !== 1) {
+    const first = pagesOf(doc)[0];
+    doc = withPages(doc, [{ ...first, name: `Page ${startPage}` }], PAGE_1_ID);
+  }
+  for (let i = 1; i < pageCount; i++) {
+    doc = addPage(doc, { name: `Page ${startPage + i}`, width, height, background }).doc;
+  }
+  if (pageCount > 1) {
+    doc = withPages(doc, pagesOf(doc), PAGE_1_ID);
+    doc = arrangePages(doc, pageLayout, undefined, false);
+  }
+
+  const margin = typeof options.marginsPx === 'number' && Number.isFinite(options.marginsPx)
+    ? Math.max(0, Math.round(options.marginsPx * 10) / 10)
+    : 0;
+  if (margin > 0) {
+    const xs = new Set<number>();
+    const ys = new Set<number>();
+    const r1 = (n: number) => Math.round(n * 10) / 10;
+    for (const pg of pagesOf(doc)) {
+      const mx = Math.min(margin, pg.width / 2);
+      const my = Math.min(margin, pg.height / 2);
+      xs.add(r1(pg.x + mx));
+      xs.add(r1(pg.x + pg.width - mx));
+      ys.add(r1(pg.y + my));
+      ys.add(r1(pg.y + pg.height - my));
+    }
+    doc = {
+      ...doc,
+      guides: {
+        x: [...xs].sort((a, b) => a - b),
+        y: [...ys].sort((a, b) => a - b),
+      },
+    };
+  }
+
+  const layerCount = clampInt(options.layerCount, 0, 0, 10);
+  if (layerCount > 0) {
+    const types: StarterLayerType[] = options.layerTypes?.length ? [...options.layerTypes] : ['raster'];
+    const layers = Array.from({ length: layerCount }, (_, i) =>
+      buildStarterLayer(types[i % types.length], i, width, height, background),
+    );
+    const startIdx = clampInt(options.startLayer, 1, 1, layerCount) - 1;
+    doc = {
+      ...doc,
+      layers,
+      activeLayerId: layers[startIdx].id,
+    };
+  }
+
+  addDoc(sessionId, doc);
+  setUi({ tool: 'move' });
+  if (profileId !== 'builtin:srgb') {
+    void loadProfileBytes(profileId).catch(() => undefined);
+  }
+  return getDoc(sessionId, doc.id) ?? doc;
+}

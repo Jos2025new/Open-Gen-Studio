@@ -448,7 +448,7 @@ export function removePageObjects(doc: DesignDoc, pageId: string): DesignDoc {
 }
 
 /** Re-arrange all pages cleanly in one atomic pass (no cross-page stealing), optionally moving each page's content with it. */
-function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number, moveObjects = true): DesignDoc {
+export function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number, moveObjects = true): DesignDoc {
   const pages = pagesOf(doc);
   if (pages.length <= 1) return doc;
   const customGap = gap !== undefined ? Math.max(0, Math.round(gap)) : null;
