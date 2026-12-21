@@ -58,9 +58,13 @@ function setInputValue(el: HTMLInputElement, value: string) {
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function setSelectValue(el: HTMLSelectElement, value: string) {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value);
-  el.dispatchEvent(new Event('change', { bubbles: true }));
+function pickOption(container: ParentNode, ariaLabel: string, value: string) {
+  act(() => {
+    (container.querySelector(`button[aria-label="${ariaLabel}"]`) as HTMLButtonElement).click();
+  });
+  act(() => {
+    (document.querySelector(`.new-doc-opt-pop [role="option"][data-value="${value}"]`) as HTMLButtonElement).click();
+  });
 }
 
 function switchToAdvance(dialog: HTMLElement) {
@@ -142,8 +146,8 @@ describe('New Document Dialog — Edge Cases & Adversarial Attacks', () => {
     const { dialog } = mountDialog(sid);
     switchToAdvance(dialog);
 
+    pickOption(dialog, 'New document unit', 'mm');
     act(() => {
-      setSelectValue(dialog.querySelector('select[aria-label="New document unit"]') as HTMLSelectElement, 'mm');
       setInputValue(dialog.querySelector('input[aria-label="New document width"]') as HTMLInputElement, '1480000');
       setInputValue(dialog.querySelector('input[aria-label="New document height"]') as HTMLInputElement, '2100000');
     });
@@ -164,8 +168,8 @@ describe('New Document Dialog — Edge Cases & Adversarial Attacks', () => {
     const { dialog } = mountDialog(sid);
     switchToAdvance(dialog);
 
+    pickOption(dialog, 'New document unit', 'mm');
     act(() => {
-      setSelectValue(dialog.querySelector('select[aria-label="New document unit"]') as HTMLSelectElement, 'mm');
       setInputValue(dialog.querySelector('input[aria-label="New document width"]') as HTMLInputElement, '1480000');
       setInputValue(dialog.querySelector('input[aria-label="New document height"]') as HTMLInputElement, '2100000');
     });
@@ -469,7 +473,6 @@ describe('New Document Dialog — Edge Cases & Adversarial Attacks', () => {
 
     const wInput = dialog.querySelector('input[aria-label="New document width"]') as HTMLInputElement;
     const hInput = dialog.querySelector('input[aria-label="New document height"]') as HTMLInputElement;
-    const unitSelect = dialog.querySelector('select[aria-label="New document unit"]') as HTMLSelectElement;
     const mTop = dialog.querySelector('input[aria-label="Margin Top"]') as HTMLInputElement;
     const mRight = dialog.querySelector('input[aria-label="Margin Right"]') as HTMLInputElement;
 
@@ -483,19 +486,19 @@ describe('New Document Dialog — Edge Cases & Adversarial Attacks', () => {
     expect(mRight.value).toBe('75');
 
     // px -> mm
-    act(() => { setSelectValue(unitSelect, 'mm'); });
+    pickOption(dialog, 'New document unit', 'mm');
     expect(wInput.value).toBe('101.6');
     expect(hInput.value).toBe('50.8');
     expect(mTop.value).toBe('6.4');
 
     // mm -> in
-    act(() => { setSelectValue(unitSelect, 'in'); });
+    pickOption(dialog, 'New document unit', 'in');
     expect(wInput.value).toBe('4');
     expect(hInput.value).toBe('2');
     expect(Number(mTop.value)).toBeGreaterThan(0.2);
 
     // in -> px
-    act(() => { setSelectValue(unitSelect, 'px'); });
+    pickOption(dialog, 'New document unit', 'px');
     expect(wInput.value).not.toContain('NaN');
     expect(mTop.value).not.toContain('NaN');
     expect(Number(wInput.value)).toBeGreaterThan(1190);
@@ -509,14 +512,14 @@ describe('New Document Dialog — Edge Cases & Adversarial Attacks', () => {
     });
     expect(getCreateButton(dialog).disabled).toBe(true);
 
-    act(() => { setSelectValue(unitSelect, 'mm'); });
+    pickOption(dialog, 'New document unit', 'mm');
     expect(wInput.value).toBe('');
     expect(hInput.value).toBe('');
     expect(mTop.value).toBe('');
     expect(mRight.value).toBe('');
 
-    act(() => { setSelectValue(unitSelect, 'in'); });
-    act(() => { setSelectValue(unitSelect, 'px'); });
+    pickOption(dialog, 'New document unit', 'in');
+    pickOption(dialog, 'New document unit', 'px');
     expect(wInput.value).toBe('');
     expect(mTop.value).toBe('');
   });

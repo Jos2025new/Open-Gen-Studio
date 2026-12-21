@@ -6,7 +6,7 @@ import {
   type RecentDocPreset,
 } from '../../engine/design/pagePresets';
 import { AspectGlyph } from '../composer/MediaControls';
-import { ChevronDown, Plus, Tag } from '../ui/icons';
+import { Check, ChevronDown, Plus, Tag } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
 import { TransparentSwatch } from './DocBackgroundChoice';
 import { InlineColor } from './InlineControls';
@@ -94,6 +94,75 @@ export function ColorTagSwatches({
           Clear
         </button>
       )}
+    </div>
+  );
+}
+
+/** OGS-styled portaled select dropdown (replaces native browser select popups). */
+export function OptionSelect<T extends string>({
+  value,
+  options,
+  ariaLabel,
+  onChange,
+  compact,
+}: {
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  ariaLabel: string;
+  onChange: (value: T) => void;
+  compact?: boolean;
+}) {
+  const pop = usePopover();
+  const current = options.find((o) => o.value === value) ?? options[0];
+
+  return (
+    <div className={`new-doc-preset-dd ${compact ? 'is-compact' : ''}`}>
+      <button
+        ref={pop.ref}
+        type="button"
+        className={`new-doc-select-btn ${compact ? 'is-compact' : ''}`}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={pop.open}
+        onClick={pop.toggle}
+      >
+        <span className="new-doc-select-btn-label">{current?.label ?? value}</span>
+        <ChevronDown size={13} aria-hidden="true" />
+      </button>
+
+      <Popover
+        open={pop.open}
+        anchor={pop.ref}
+        onClose={pop.close}
+        label={ariaLabel}
+        width="content"
+        align="start"
+        placement="bottom-start"
+        className="new-doc-opt-pop"
+      >
+        <div className="new-doc-opt-list" role="listbox" aria-label={ariaLabel}>
+          {options.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                data-value={opt.value}
+                aria-selected={active}
+                className={`new-doc-opt-item ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  onChange(opt.value);
+                  pop.close();
+                }}
+              >
+                <span>{opt.label}</span>
+                {active && <Check size={13} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
     </div>
   );
 }

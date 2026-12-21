@@ -11,7 +11,7 @@ import type { PageUnit } from '../../engine/design/pageUnits';
 import { AspectGlyph } from '../composer/MediaControls';
 import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus } from '../ui/icons';
 import { Button } from '../ui/primitives';
-import { AdvancePresetDropdown, BgColorControls, ColorTagSwatches } from './NewDocumentPopups';
+import { AdvancePresetDropdown, BgColorControls, ColorTagSwatches, OptionSelect } from './NewDocumentPopups';
 import { NewDocumentPreview } from './NewDocumentPreview';
 
 function SideBySideIcon() {
@@ -44,6 +44,24 @@ const RES_EXTRA = [
   { label: '6K', px: 6144 },
   { label: '8K', px: 8192 },
 ] as const;
+
+const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = [
+  { value: 'px', label: 'px' },
+  { value: 'mm', label: 'mm' },
+  { value: 'in', label: 'in' },
+];
+
+const COLOR_SPACE_OPTIONS: ReadonlyArray<{ value: DocColorSpaceChoice; label: string }> = [
+  { value: 'srgb', label: 'sRGB' },
+  { value: 'display-p3', label: 'Display P3' },
+  { value: 'cmyk', label: 'CMYK (FOGRA39)' },
+];
+
+const PRECISION_OPTIONS: ReadonlyArray<{ value: ColorPrecision; label: string }> = [
+  { value: '8-bit', label: '8-bit' },
+  { value: '16-bit', label: '16-bit' },
+  { value: '32-bit-float', label: '32-bit' },
+];
 
 const LAYER_TYPE_OPTIONS: ReadonlyArray<{ id: StarterLayerType; label: string }> = [
   { id: 'raster', label: 'Raster' },
@@ -197,16 +215,13 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                   value={p.hStr}
                   onChange={(e) => p.onHeightChange(e.target.value)}
                 />
-                <select
-                  className="new-doc-select"
-                  aria-label="New document unit"
+                <OptionSelect
                   value={p.unit}
-                  onChange={(e) => p.onUnitChange(e.target.value as PageUnit)}
-                >
-                  <option value="px">px</option>
-                  <option value="mm">mm</option>
-                  <option value="in">in</option>
-                </select>
+                  options={UNIT_OPTIONS}
+                  ariaLabel="New document unit"
+                  onChange={p.onUnitChange}
+                  compact
+                />
               </div>
             </div>
 
@@ -243,49 +258,37 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               </div>
             </div>
 
-            <div className="new-doc-field">
-              <span className="new-doc-field-label">DPI</span>
-              <div className="new-doc-inline-group">
-                <input
-                  className="new-doc-input new-doc-num is-sm"
-                  aria-label="Document DPI"
-                  type="number"
-                  min={1}
-                  max={2400}
-                  value={p.dpiStr}
-                  onChange={(e) => p.setDpiStr(e.target.value)}
-                />
-                {DPI_QUICK.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    className={`new-doc-chip-btn num ${p.dpiVal === d ? 'is-active' : ''}`}
-                    aria-pressed={p.dpiVal === d}
-                    onClick={() => p.setDpiStr(String(d))}
-                  >
-                    {d}
-                  </button>
-                ))}
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">DPI</span>
+                <div className="new-doc-inline-group">
+                  <input
+                    className="new-doc-input new-doc-num is-xs"
+                    aria-label="Document DPI"
+                    type="number"
+                    min={1}
+                    max={2400}
+                    value={p.dpiStr}
+                    onChange={(e) => p.setDpiStr(e.target.value)}
+                  />
+                  {DPI_QUICK.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`new-doc-chip-btn num ${p.dpiVal === d ? 'is-active' : ''}`}
+                      aria-pressed={p.dpiVal === d}
+                      onClick={() => p.setDpiStr(String(d))}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <div className="new-doc-field">
-              <span className="new-doc-field-label">Resolution</span>
-              <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
-                {RES_PRIMARY.map((r) => (
-                  <button
-                    key={r.label}
-                    type="button"
-                    className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
-                    aria-pressed={p.longSidePx === r.px}
-                    data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
-                    onClick={() => p.onScaleToLongSide(r.px)}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-                {showMoreRes ? (
-                  RES_EXTRA.map((r) => (
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Resolution</span>
+                <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
+                  {RES_PRIMARY.map((r) => (
                     <button
                       key={r.label}
                       type="button"
@@ -296,49 +299,56 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                     >
                       {r.label}
                     </button>
-                  ))
-                ) : (
-                  <button
-                    type="button"
-                    className="new-doc-chip-btn new-doc-chip-plus"
-                    aria-label="More resolutions (6K, 8K)"
-                    data-tip="Show 6K and 8K"
-                    onClick={() => setShowMoreRes(true)}
-                  >
-                    <Plus size={12} aria-hidden="true" />
-                  </button>
-                )}
+                  ))}
+                  {showMoreRes ? (
+                    RES_EXTRA.map((r) => (
+                      <button
+                        key={r.label}
+                        type="button"
+                        className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                        aria-pressed={p.longSidePx === r.px}
+                        data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                        onClick={() => p.onScaleToLongSide(r.px)}
+                      >
+                        {r.label}
+                      </button>
+                    ))
+                  ) : (
+                    <button
+                      type="button"
+                      className="new-doc-chip-btn new-doc-chip-plus"
+                      aria-label="More resolutions (6K, 8K)"
+                      data-tip="Show 6K and 8K"
+                      onClick={() => setShowMoreRes(true)}
+                    >
+                      <Plus size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
             <div className="new-doc-adv-row">
-              <label className="new-doc-field">
+              <div className="new-doc-field">
                 <span className="new-doc-field-label">Color space</span>
-                <select
-                  className="new-doc-select"
-                  aria-label="Color space"
+                <OptionSelect
                   value={p.colorSpace}
-                  onChange={(e) => p.setColorSpace(e.target.value as DocColorSpaceChoice)}
-                >
-                  <option value="srgb">sRGB</option>
-                  <option value="display-p3">Display P3</option>
-                  <option value="cmyk">CMYK (FOGRA39)</option>
-                </select>
-              </label>
+                  options={COLOR_SPACE_OPTIONS}
+                  ariaLabel="Color space"
+                  onChange={p.setColorSpace}
+                />
+              </div>
 
-              <label className="new-doc-field">
+              <div className="new-doc-field">
                 <span className="new-doc-field-label">Precision</span>
-                <select
-                  className="new-doc-select"
-                  aria-label="New document color precision"
+                <OptionSelect
                   value={p.precision}
-                  onChange={(e) => p.setPrecision(e.target.value as ColorPrecision)}
-                >
-                  <option value="8-bit">8-bit</option>
-                  <option value="16-bit">16-bit</option>
-                  <option value="32-bit-float">32-bit</option>
-                </select>
-              </label>
+                  options={PRECISION_OPTIONS}
+                  ariaLabel="New document color precision"
+                  onChange={p.setPrecision}
+                  compact
+                />
+              </div>
             </div>
           </div>
         </div>

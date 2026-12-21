@@ -47,9 +47,13 @@ function setInputValue(el: HTMLInputElement, value: string) {
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function setSelectValue(el: HTMLSelectElement, value: string) {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value);
-  el.dispatchEvent(new Event('change', { bubbles: true }));
+function pickOption(container: ParentNode, ariaLabel: string, value: string) {
+  act(() => {
+    (container.querySelector(`button[aria-label="${ariaLabel}"]`) as HTMLButtonElement).click();
+  });
+  act(() => {
+    (document.querySelector(`.new-doc-opt-pop [role="option"][data-value="${value}"]`) as HTMLButtonElement).click();
+  });
 }
 
 beforeEach(() => {
@@ -170,8 +174,7 @@ describe('New Document & Presets (Simple | Advance)', () => {
     act(() => { (dialog.querySelector('button[aria-label="White background"]') as HTMLButtonElement).click(); });
     const dpiBtn300 = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === '300')!;
     act(() => { dpiBtn300.click(); });
-    const csSelect = dialog.querySelector('select[aria-label="Color space"]') as HTMLSelectElement;
-    act(() => { setSelectValue(csSelect, 'cmyk'); });
+    pickOption(dialog, 'Color space', 'cmyk');
 
     // Pages: 3 pages starting at Page 5, Scroll layout (icon button)
     act(() => {

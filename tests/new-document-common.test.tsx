@@ -53,9 +53,13 @@ function setInputValue(el: HTMLInputElement, value: string) {
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function setSelectValue(el: HTMLSelectElement, value: string) {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value);
-  el.dispatchEvent(new Event('change', { bubbles: true }));
+function pickOption(container: ParentNode, ariaLabel: string, value: string) {
+  act(() => {
+    (container.querySelector(`button[aria-label="${ariaLabel}"]`) as HTMLButtonElement).click();
+  });
+  act(() => {
+    (document.querySelector(`.new-doc-opt-pop [role="option"][data-value="${value}"]`) as HTMLButtonElement).click();
+  });
 }
 
 function switchToAdvance(dialog: HTMLElement) {
@@ -330,13 +334,8 @@ describe('New Document Dialog — Common Flows (Simple & Advance)', () => {
     switchToAdvance(dialog);
 
     // Display P3 + 16-bit
-    act(() => {
-      setSelectValue(dialog.querySelector('select[aria-label="Color space"]') as HTMLSelectElement, 'display-p3');
-      setSelectValue(
-        dialog.querySelector('select[aria-label="New document color precision"]') as HTMLSelectElement,
-        '16-bit',
-      );
-    });
+    pickOption(dialog, 'Color space', 'display-p3');
+    pickOption(dialog, 'New document color precision', '16-bit');
 
     // Test layout switching: Side by Side -> Scroll -> Other (Facing pages -> Grid)
     act(() => { (dialog.querySelector('button[aria-label="Side by Side"]') as HTMLButtonElement).click(); });
@@ -408,11 +407,8 @@ describe('New Document Dialog — Common Flows (Simple & Advance)', () => {
     const sid2 = newSession();
     const { dialog: d2 } = mountDialog(sid2);
     switchToAdvance(d2);
+    pickOption(d2, 'New document color precision', '32-bit-float');
     act(() => {
-      setSelectValue(
-        d2.querySelector('select[aria-label="New document color precision"]') as HTMLSelectElement,
-        '32-bit-float',
-      );
       (d2.querySelector('button[aria-label="Unlink margins"]') as HTMLButtonElement).click();
     });
     act(() => {
