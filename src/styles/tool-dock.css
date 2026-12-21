@@ -335,3 +335,7 @@ body:has([data-tip][data-popover-open]:is(:hover, :focus-visible)) > .tooltip { 
 .ws-designer .dock-designer > :is(.composer:not(.is-prompt-hidden), .composer-media-bar, .composer-strip, .designer-mobile-panels-btn, .thread-peek, .thread-peek-folded),
 .ws-designer .dock-designer .composer-alerts > *,
 .ws-designer .dock-designer .composer.is-prompt-hidden :is(.tool-dock-hide-prompt.is-pill, .node-side.designer-corner) { pointer-events: auto; }
+.designer:has(.mbs-root[data-open="true"]) .dock-designer,
+.ws-designer:has(.mbs-root[data-open="true"]) .dock-designer,
+.designer:has(.mbs-root[data-open="true"]) .dock-designer *,
+.ws-designer:has(.mbs-root[data-open="true"]) .dock-designer * { pointer-events: none !important; }

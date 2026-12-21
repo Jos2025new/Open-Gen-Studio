@@ -165,7 +165,7 @@
   }
   .designer:has(.mbs-root[data-open="true"]) .dock-designer *,
   .ws-designer:has(.mbs-root[data-open="true"]) .dock-designer * {
-    pointer-events: none;
+    pointer-events: none !important;
   }
   .ws-designer .composer-dock .composer:has(.composer-tools-bar) {
     flex: 1 1 auto;

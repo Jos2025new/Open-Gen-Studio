@@ -26,14 +26,17 @@ export function useDragCommit(onDragStart?: () => void, onCommit?: () => void) {
     active.current = false;
     window.removeEventListener('pointerup', finish);
     window.removeEventListener('pointercancel', finish);
+    window.removeEventListener('blur', finish);
     commitRef.current?.();
   }, []);
   useEffect(() => finish, [finish]);
-  const begin = useCallback(() => {
+  const begin = useCallback((event?: { button?: number }) => {
+    if (event?.button !== undefined && event.button !== 0) return;
     if (active.current) return;
     active.current = true;
     window.addEventListener('pointerup', finish, { once: true });
     window.addEventListener('pointercancel', finish, { once: true });
+    window.addEventListener('blur', finish, { once: true });
     startRef.current?.();
   }, [finish]);
   return { begin, finish };
@@ -59,7 +62,7 @@ export function InlineSlider({ label, value, min, max, step = 1, unit = '', scal
   const commit = (raw: string) => { setDraft(null); const v = +raw / scale; if (raw.trim() && Number.isFinite(v)) onChange(Math.min(typedHi, Math.max(typedLo, v))); };
   return <label className={`opt opt-slider${disabled ? ' is-disabled' : ''}`} data-tip={tip} style={{ '--fill': `${fill}%` } as CSSProperties} onWheel={(e) => { if (!disabled) set(log ? value * (e.deltaY < 0 ? 1.1 : 1 / 1.1) : +(value + (e.deltaY < 0 ? step : -step)).toFixed(4)); }}>
     {steps > 1 && steps <= 12 && <span className="opt-ticks" aria-hidden="true">{Array.from({ length: steps - 1 }, (_, i) => <i key={i} style={{ left: `${((i + 1) / steps) * 100}%` }} />)}</span>}
-    <Range className="opt-range" min={lo} max={hi} step={log ? 0.01 : step} value={pos(value)} disabled={disabled} aria-label={label} onPointerDown={() => { if (!disabled) drag.begin(); }} onPointerUp={drag.finish} onPointerCancel={drag.finish} onLostPointerCapture={drag.finish} onChange={(e) => set(log ? 2 ** +e.target.value : +e.target.value)} />
+    <Range className="opt-range" min={lo} max={hi} step={log ? 0.01 : step} value={pos(value)} disabled={disabled} aria-label={label} onPointerDown={(e) => { if (!disabled) drag.begin(e); }} onPointerUp={drag.finish} onPointerCancel={drag.finish} onLostPointerCapture={drag.finish} onChange={(e) => set(log ? 2 ** +e.target.value : +e.target.value)} />
     <span className="opt-label" data-tip={icon ? label : undefined}>{icon ?? label}</span>
     {badge}
     <span className="opt-readout">

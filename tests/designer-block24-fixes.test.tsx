@@ -11,6 +11,7 @@ vi.mock('../src/lib/idb', () => ({
   putAssetBlob: async () => undefined,
 }));
 
+import { ColorPlane } from '../src/components/designer/ColorPlane';
 import { StrokeStripFields } from '../src/components/designer/StrokeEditBar';
 import { addDoc, getDoc, undoDoc } from '../src/engine/design/actions';
 import { createDoc, newVectorLayer } from '../src/engine/design/doc';
@@ -60,7 +61,55 @@ describe('D51: Designer bottom dock pointer-events pass-through', () => {
     expect(toolDockCss).toMatch(/\.ws-designer \.dock-designer\s*>\s*:is\([^)]*\.composer:not\(\.is-prompt-hidden\)[^)]*\)[^{]*\{\s*pointer-events:\s*auto;\s*\}/);
 
     expect(mobileDockCss).toMatch(/\.ws-designer \.composer-dock\.is-side-toolbar \.tool-dock-stack\.is-fixed\s*\{[^}]*pointer-events:\s*none;/);
-    expect(mobileDockCss).toMatch(/\.ws-designer:has\(\.mbs-root\[data-open="true"\]\) \.dock-designer \*\s*\{\s*pointer-events:\s*none;\s*\}/);
+    expect(mobileDockCss).toMatch(/\.ws-designer:has\(\.mbs-root\[data-open="true"\]\) \.dock-designer \*\s*\{\s*pointer-events:\s*none !important;\s*\}/);
+    expect(toolDockCss).toMatch(/\.ws-designer:has\(\.mbs-root\[data-open="true"\]\) \.dock-designer \*\s*\{\s*pointer-events:\s*none !important;\s*\}/);
+
+    // H5: the open-sheet rule in tool-dock.css comes AFTER the pointer-events: auto rules so it cannot be overridden by import order.
+    const autoIdx = toolDockCss.indexOf('.ws-designer .dock-designer > :is(.composer:not(.is-prompt-hidden)');
+    const sheetCloseIdx = toolDockCss.indexOf('.ws-designer:has(.mbs-root[data-open="true"]) .dock-designer *');
+    expect(autoIdx).toBeGreaterThan(-1);
+    expect(sheetCloseIdx).toBeGreaterThan(autoIdx);
+  });
+
+  it('computes pointer-events: none for all .dock-designer descendants when .mbs-root[data-open="true"] is open', () => {
+    const style = document.createElement('style');
+    style.textContent = `${mobileDockCss}\n${toolDockCss}`;
+    document.head.appendChild(style);
+    document.body.innerHTML = `
+      <div class="ws-designer">
+        <div class="designer">
+          <div class="composer-dock dock-designer">
+            <div class="composer is-prompt-hidden">
+              <div class="tool-dock-stack is-fixed">
+                <div class="tool-dock-variants is-fixed is-quick"></div>
+              </div>
+              <div class="composer-bar composer-tools-bar">
+                <button class="tool-dock-hide-prompt is-pill"></button>
+                <div class="node-side designer-corner"></div>
+              </div>
+            </div>
+          </div>
+          <div class="mbs-root" data-open="true"></div>
+        </div>
+      </div>
+    `;
+    const dock = document.querySelector('.dock-designer')!;
+    const stack = document.querySelector('.tool-dock-stack')!;
+    const quick = document.querySelector('.tool-dock-variants')!;
+    const pill = document.querySelector('.tool-dock-hide-prompt.is-pill')!;
+    const corner = document.querySelector('.node-side.designer-corner')!;
+    expect(getComputedStyle(dock).pointerEvents).toBe('none');
+    expect(getComputedStyle(stack).pointerEvents).toBe('none');
+    expect(getComputedStyle(quick).pointerEvents).toBe('none');
+    expect(getComputedStyle(pill).pointerEvents).toBe('none');
+    expect(getComputedStyle(corner).pointerEvents).toBe('none');
+
+    document.querySelector('.mbs-root')!.setAttribute('data-open', 'false');
+    expect(getComputedStyle(dock).pointerEvents).toBe('none');
+    expect(getComputedStyle(stack).pointerEvents).toBe('none');
+    expect(getComputedStyle(quick).pointerEvents).toBe('auto');
+    expect(getComputedStyle(pill).pointerEvents).toBe('auto');
+    expect(getComputedStyle(corner).pointerEvents).toBe('auto');
   });
 });
 
@@ -135,5 +184,63 @@ describe('D32: StrokeEditBar multi-tick slider drag creates 1 undo step', () => 
 
     undoDoc(t.sid, t.docId);
     expect(t.stroke().opacity).toBe(1);
+  });
+
+  it('does not open a history group on right-click (button !== 0) and closes an open group on window blur', () => {
+    const t = setup();
+    const sizeRange = host!.querySelector<HTMLInputElement>('input[type="range"][aria-label="Size"]')!;
+
+    // Right-click must not open a history group, so 2 discrete edits produce 2 undo steps.
+    const baseUndo = historyDepth(t.docId).undo;
+    act(() => {
+      sizeRange.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
+      setRangeValue(sizeRange, 14);
+      setRangeValue(sizeRange, 18);
+    });
+    expect(historyDepth(t.docId).undo).toBe(baseUndo + 2);
+
+    // Left-click drag interrupted by window blur must close the group cleanly.
+    act(() => {
+      sizeRange.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      setRangeValue(sizeRange, 22);
+      setRangeValue(sizeRange, 26);
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(historyDepth(t.docId).undo).toBe(baseUndo + 3);
+
+    // Next edit after blur starts a fresh undo step rather than merging into the previous drag.
+    act(() => {
+      setRangeValue(sizeRange, 30);
+    });
+    expect(historyDepth(t.docId).undo).toBe(baseUndo + 4);
+  });
+});
+
+describe('H7: ColorPlane drag lifecycle cleanup and setPointerCapture safety', () => {
+  it('commits on unmount and tolerates setPointerCapture errors', () => {
+    const onDragStart = vi.fn();
+    const onCommit = vi.fn();
+    const onChange = vi.fn();
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root!.render(createElement(ColorPlane, { value: '#336699', hue: 210, onHueChange: () => {}, onDragStart, onCommit, onChange }));
+    });
+
+    const plane = host.querySelector<HTMLDivElement>('.color-plane')!;
+    plane.setPointerCapture = () => { throw new DOMException('Invalid pointerId'); };
+    vi.spyOn(plane, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
+
+    act(() => {
+      plane.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 50, clientY: 50 }));
+    });
+    expect(onDragStart).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledTimes(0);
+
+    // Unmounting mid-drag must invoke onCommit once to close any history group.
+    act(() => { root!.unmount(); });
+    root = null;
+    expect(onCommit).toHaveBeenCalledTimes(1);
   });
 });

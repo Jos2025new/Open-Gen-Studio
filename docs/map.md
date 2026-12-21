@@ -31,8 +31,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 47 |
 | [media.ts](../src/lib/media.ts) | 71 | 100 |
 | [raster.ts](../src/engine/design/raster.ts) | 65 | 52 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 60 | 3 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 23 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 59 | 3 |
 | [catalog.ts](../src/engine/catalog.ts) | 58 | 34 |
 | [index.ts](../src/engine/params/index.ts) | 52 | 21 |
 | [pages.ts](../src/engine/design/pages.ts) | 50 | 17 |

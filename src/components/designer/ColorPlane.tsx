@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
+import { useDragCommit } from './InlineControls';
 
 function hsv(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -19,6 +20,8 @@ export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onC
   const [exact, setExact] = useState<{ s: number; v: number; hex: string } | null>(null);
   const draggingPlane = useRef(false);
   const draggingHue = useRef(false);
+  const planeDrag = useDragCommit(onDragStart, onCommit);
+  const hueDrag = useDragCommit(onDragStart, onCommit);
   const activeS = exact && exact.hex === value.toLowerCase() ? exact.s : parsed.s;
   const activeV = exact && exact.hex === value.toLowerCase() ? exact.v : parsed.v;
 
@@ -44,11 +47,11 @@ export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onC
 
   return <div className="color-plane-controls">
     <div className="color-plane" role="group" tabIndex={0} aria-roledescription="Two-axis color control" aria-label={`Color saturation and brightness, ${Math.round(activeS * 100)} and ${Math.round(activeV * 100)} percent. Use left and right arrows for saturation, up and down for brightness.`} style={{ backgroundColor: `hsl(${hue} 100% 50%)` }}
-      onPointerDown={(e) => { if (e.button !== 0) return; draggingPlane.current = true; onDragStart?.(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); point(e); }}
+      onPointerDown={(e) => { if (e.button !== 0) return; draggingPlane.current = true; e.currentTarget.focus(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} planeDrag.begin(e); point(e); }}
       onPointerMove={(e) => { if (draggingPlane.current) point(e); }}
-      onPointerUp={() => { if (!draggingPlane.current) return; draggingPlane.current = false; onCommit?.(); }}
-      onPointerCancel={() => { if (!draggingPlane.current) return; draggingPlane.current = false; onCommit?.(); }}
-      onLostPointerCapture={() => { if (!draggingPlane.current) return; draggingPlane.current = false; onCommit?.(); }}
+      onPointerUp={() => { draggingPlane.current = false; planeDrag.finish(); }}
+      onPointerCancel={() => { draggingPlane.current = false; planeDrag.finish(); }}
+      onLostPointerCapture={() => { draggingPlane.current = false; planeDrag.finish(); }}
       onKeyDown={(e) => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
@@ -68,11 +71,11 @@ export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onC
         aria-valuemin={0}
         aria-valuemax={359}
         aria-valuenow={Math.round(hue)}
-        onPointerDown={(e) => { if (e.button !== 0) return; draggingHue.current = true; onDragStart?.(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); pickHue(e); }}
+        onPointerDown={(e) => { if (e.button !== 0) return; draggingHue.current = true; e.currentTarget.focus(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} hueDrag.begin(e); pickHue(e); }}
         onPointerMove={(e) => { if (draggingHue.current) pickHue(e); }}
-        onPointerUp={() => { if (!draggingHue.current) return; draggingHue.current = false; onCommit?.(); }}
-        onPointerCancel={() => { if (!draggingHue.current) return; draggingHue.current = false; onCommit?.(); }}
-        onLostPointerCapture={() => { if (!draggingHue.current) return; draggingHue.current = false; onCommit?.(); }}
+        onPointerUp={() => { draggingHue.current = false; hueDrag.finish(); }}
+        onPointerCancel={() => { draggingHue.current = false; hueDrag.finish(); }}
+        onLostPointerCapture={() => { draggingHue.current = false; hueDrag.finish(); }}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           e.preventDefault();
