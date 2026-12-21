@@ -1,24 +1,18 @@
-import { useEffect, useRef } from 'react';
 import type { StrokeStyle } from '../../engine/types';
 import { STAMPS } from '../../engine/design/brushTextures';
-import { openHistoryGroup } from '../../engine/design/history';
 import { randomSeed } from '../../lib/rng';
 import { Field } from '../ui/primitives';
 import { SizePresets } from './SizePresets';
 import { BrushTipShape } from './BrushTipShape';
 import { NIB_DEFAULT_ANGLE, NIB_DEFAULT_MIN } from '../../engine/design/nibOutline';
 import { tokenPatch, tokenOf } from '../../engine/design/tokenBind';
-import { InlineColor, InlineSelect, InlineSlider } from './InlineControls';
+import { InlineColor, InlineSelect, InlineSlider, useHistoryDrag } from './InlineControls';
 
 const SIZE_MAX = 120;
 
 /** Shared controls; callers choose whether edits affect new strokes or selected strokes. */
 export function StrokeStyleFields({ value, onChange, docId }: { value: StrokeStyle; onChange: (patch: Partial<StrokeStyle>) => void; docId?: string }) {
-  const groupRef = useRef<ReturnType<typeof openHistoryGroup> | null>(null);
-  const begin = docId ? () => { groupRef.current?.close(); groupRef.current = openHistoryGroup(docId); } : undefined;
-  const commit = docId ? () => { groupRef.current?.close(); groupRef.current = null; } : undefined;
-  useEffect(() => () => { groupRef.current?.close(); groupRef.current = null; }, [docId]);
-  const drag = docId ? { onDragStart: begin, onCommit: commit } : {};
+  const drag = useHistoryDrag(docId);
   const range = (key: 'thinning' | 'smoothing' | 'streamline', label: string, min = 0) =>
     <InlineSlider label={label} min={min} max={1} step={0.01} value={value[key]} {...drag} onChange={(v) => onChange({ [key]: v })} />;
   return <div className="stroke-controls">

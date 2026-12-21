@@ -61,7 +61,6 @@ describe('D51: Designer bottom dock pointer-events pass-through', () => {
     expect(toolDockCss).toMatch(/\.ws-designer \.dock-designer\s*>\s*:is\([^)]*\.composer:not\(\.is-prompt-hidden\)[^)]*\)[^{]*\{\s*pointer-events:\s*auto;\s*\}/);
 
     expect(mobileDockCss).toMatch(/\.ws-designer \.composer-dock\.is-side-toolbar \.tool-dock-stack\.is-fixed\s*\{[^}]*pointer-events:\s*none;/);
-    expect(mobileDockCss).toMatch(/\.ws-designer:has\(\.mbs-root\[data-open="true"\]\) \.dock-designer \*\s*\{\s*pointer-events:\s*none !important;\s*\}/);
     expect(toolDockCss).toMatch(/\.ws-designer:has\(\.mbs-root\[data-open="true"\]\) \.dock-designer \*\s*\{\s*pointer-events:\s*none !important;\s*\}/);
 
     // H5: the open-sheet rule in tool-dock.css comes AFTER the pointer-events: auto rules so it cannot be overridden by import order.

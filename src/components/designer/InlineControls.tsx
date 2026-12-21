@@ -9,6 +9,7 @@ import { activeStyle, activeStyleColors } from '../../engine/activeStyle';
 import { tokenChoices, type TokenChoice } from '../../engine/design/tokenBind';
 import type { TokenRef } from '../../engine/libraryTypes';
 import { rememberColor, removeSwatch, saveSwatch } from '../../engine/design/swatches';
+import { openHistoryGroup } from '../../engine/design/history';
 import { alphaFromOpacity, colorHsl, hexShown, opacityFromAlpha, parseHexAlpha } from '../../lib/color';
 import { ColorPlane } from './ColorPlane';
 import { ColorChannels } from './ColorChannels';
@@ -40,6 +41,15 @@ export function useDragCommit(onDragStart?: () => void, onCommit?: () => void) {
     startRef.current?.();
   }, [finish]);
   return { begin, finish };
+}
+
+/** Groups a continuous slider/color drag into one undo step for a document and closes cleanly on unmount. */
+export function useHistoryDrag(docId?: string): { onDragStart?: () => void; onCommit?: () => void } {
+  const groupRef = useRef<ReturnType<typeof openHistoryGroup> | null>(null);
+  const close = useCallback(() => { groupRef.current?.close(); groupRef.current = null; }, []);
+  useEffect(() => close, [docId, close]);
+  if (!docId) return {};
+  return { onDragStart: () => { groupRef.current?.close(); groupRef.current = openHistoryGroup(docId); }, onCommit: close };
 }
 
 /**
