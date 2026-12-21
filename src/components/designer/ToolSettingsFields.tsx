@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AlignCenterVertical, ChevronDown, TrianglesCenterlineDashedVertical, TrianglesCenterlineDashedHorizontal, RefreshCw, RotateCcw, RotateCw } from '../ui/icons';
 import { alignLayers, distributeLayers, fitLayer, turnLayers, turnProblem, type AlignTo, type RelativeTo, type Turn } from '../../engine/design/transform';
 import { layerSelection, useLayerSelection } from '../../engine/design/selection';
-import { MenuItem, Segmented } from '../ui/primitives';
+import { MenuItem } from '../ui/primitives';
 import { useObjectSelection } from '../../engine/design/objectSelection';
 import { layerObjects } from '../../engine/design/objectOps';
 import { alignPicks, distributePicks, pickGroups, turnPicks } from '../../engine/design/multiObjectOps';
@@ -43,25 +43,37 @@ const TURN_ITEMS: Array<{ id: Turn; label: string; icon: typeof TrianglesCenterl
 /** Edit tool snapping: on/off and what it sticks to (Alt while dragging moves freely). */
 /** Edit acts on the objects inside a layer (default) or on whole layers. Also in the layer's Properties. */
 /**
- * Object and Layer are always shown. A raster layer without editable strokes is one whole object.
+ * Edit target dropdown: Object, Layer, or Page (canvas page-edit overlay to move, resize, rename, duplicate, delete pages).
  */
 export function EditModeToggle({ objects = true }: { objects?: boolean }) {
-  const mode = useStore((st) => st.ui.selectMode ?? 'objects');
-  return <EditModeOptions mode={mode} objects={objects} />;
+  const selectMode = useStore((st) => st.ui.selectMode ?? 'objects');
+  const editingPages = useStore((st) => Boolean(st.ui.editingPages));
+  return <EditModeOptions mode={editingPages ? 'pages' : selectMode} objects={objects} />;
 }
 
 /** The view of the Edit mode choice, with the mode passed in (the store is read by EditModeToggle). */
-export function EditModeOptions({ mode, objects = true }: { mode: 'objects' | 'layers'; objects?: boolean }) {
-  return <span className="opt edit-mode"><span className="opt-label">Edit</span><Segmented size="sm" value={mode} onChange={(v) => setUi({ selectMode: v })} options={[
-    { value: 'objects' as const, label: 'Object', disabled: !objects, tip: objects ? 'Move, align and transform picked objects; images, text and flattened paint count as whole objects' : 'No objects are available. Choose Layer to work with the whole layer.' },
-    { value: 'layers' as const, label: 'Layer', tip: 'Move, scale, align and transform whole layers (Ctrl-click picks more layers)' },
-  ]} /></span>;
+export function EditModeOptions({ mode }: { mode: 'objects' | 'layers' | 'pages'; objects?: boolean }) {
+  return (
+    <InlineSelect
+      label="Edit"
+      value={mode}
+      options={[
+        { value: 'objects' as const, label: 'Object' },
+        { value: 'layers' as const, label: 'Layer' },
+        { value: 'pages' as const, label: 'Page' },
+      ]}
+      onChange={(v) => {
+        if (v === 'pages') setUi({ editingPages: true });
+        else setUi({ selectMode: v, editingPages: false });
+      }}
+    />
+  );
 }
 
 /** Click acts on the topmost layer under the pointer (Auto-select, as Photoshop); off: the selected layer only. */
 export function AutoSelectToggle() {
   const on = useStore((st) => st.ui.autoSelect ?? true);
-  return <InlineToggle label="Auto-select" checked={on} tip="Click acts on the topmost layer under the pointer. Off: only the selected layer, and a click elsewhere keeps the selection" onChange={(v) => setUi({ autoSelect: v })} />;
+  return <InlineToggle label="Auto" checked={on} tip="Auto-select: click acts on the topmost layer under the pointer. Off: only the selected layer, and a click elsewhere keeps the selection" onChange={(v) => setUi({ autoSelect: v })} />;
 }
 
 /** Edit tool: align, distribute (3+), fit/fill one image, or transform picked objects/layers. */
