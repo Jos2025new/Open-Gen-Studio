@@ -82,6 +82,8 @@ export interface NewDocumentAdvanceTabProps {
   hStr: string;
   onWidthChange: (v: string) => void;
   onHeightChange: (v: string) => void;
+  sizeLinked: boolean;
+  onToggleSizeLinked: () => void;
   unit: PageUnit;
   onUnitChange: (v: PageUnit) => void;
   background: string | null;
@@ -209,7 +211,16 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                   value={p.wStr}
                   onChange={(e) => p.onWidthChange(e.target.value)}
                 />
-                <span className="new-doc-field-label" aria-hidden="true">×</span>
+                <button
+                  type="button"
+                  className={`new-doc-size-link ${p.sizeLinked ? 'is-active' : ''}`}
+                  aria-label={p.sizeLinked ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+                  aria-pressed={p.sizeLinked}
+                  data-tip={p.sizeLinked ? 'Aspect ratio linked (click to unlock)' : 'Link width & height ratio'}
+                  onClick={p.onToggleSizeLinked}
+                >
+                  {p.sizeLinked ? <Link2 size={13} aria-hidden="true" /> : <Link2Off size={13} aria-hidden="true" />}
+                </button>
                 <input
                   className="new-doc-input new-doc-num"
                   aria-label="New document height"

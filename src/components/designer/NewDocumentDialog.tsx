@@ -75,6 +75,8 @@ export function NewDocumentDialog({
   const [dpiStr, setDpiStr] = useState('72');
   const [wStr, setWStr] = useState('1080');
   const [hStr, setHStr] = useState('1080');
+  const [sizeLinked, setSizeLinked] = useState(false);
+  const [lockedRatio, setLockedRatio] = useState(1);
   const [background, setBackground] = useState<string | null>(() => newDocBackground());
   const [colorSpace, setColorSpace] = useState<DocColorSpaceChoice>('srgb');
   const [precision, setPrecision] = useState<ColorPrecision>('8-bit');
@@ -180,8 +182,41 @@ export function NewDocumentDialog({
     setAdvPresetId(found.id);
     setDpiStr(String(nextDpi));
     setUnit(nextUnit);
+    if (targetW > 0 && targetH > 0) setLockedRatio(targetW / targetH);
     setWStr(String(pxToUnit(targetW, nextUnit, nextDpi)));
     setHStr(String(pxToUnit(targetH, nextUnit, nextDpi)));
+  };
+
+  const formatDim = (val: number) => (unit === 'px' ? String(Math.max(1, Math.round(val))) : String(Math.max(0.1, Math.round(val * 10) / 10)));
+
+  const handleWidthChange = (v: string) => {
+    setAdvPresetId('custom');
+    setSelectedResolution(null);
+    setWStr(v);
+    if (sizeLinked && lockedRatio > 0) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) setHStr(formatDim(n / lockedRatio));
+    }
+  };
+
+  const handleHeightChange = (v: string) => {
+    setAdvPresetId('custom');
+    setSelectedResolution(null);
+    setHStr(v);
+    if (sizeLinked && lockedRatio > 0) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) setWStr(formatDim(n * lockedRatio));
+    }
+  };
+
+  const toggleSizeLinked = () => {
+    setSizeLinked((cur) => {
+      const next = !cur;
+      if (next && validAdvanceSize && rawW > 0 && rawH > 0) {
+        setLockedRatio(rawW / rawH);
+      }
+      return next;
+    });
   };
 
   const changeUnit = (nextUnit: PageUnit) => {
@@ -229,6 +264,7 @@ export function NewDocumentDialog({
     const shouldSwap = (target === 'landscape' && rawPxH > rawPxW) || (target === 'portrait' && rawPxW > rawPxH);
     if (!shouldSwap) return;
     setAdvPresetId('custom');
+    if (validAdvanceSize && rawW > 0 && rawH > 0) setLockedRatio(rawH / rawW);
     setWStr(hStr);
     setHStr(wStr);
   };
@@ -532,8 +568,10 @@ export function NewDocumentDialog({
             onSelectPreset={onSelectAdvancePreset}
             wStr={wStr}
             hStr={hStr}
-            onWidthChange={(v) => { setAdvPresetId('custom'); setSelectedResolution(null); setWStr(v); }}
-            onHeightChange={(v) => { setAdvPresetId('custom'); setSelectedResolution(null); setHStr(v); }}
+            onWidthChange={handleWidthChange}
+            onHeightChange={handleHeightChange}
+            sizeLinked={sizeLinked}
+            onToggleSizeLinked={toggleSizeLinked}
             unit={unit}
             onUnitChange={changeUnit}
             background={background}
