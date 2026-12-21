@@ -22,10 +22,9 @@ import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/des
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { newDocFromTemplate, templatesOf } from '../../engine/libraryTemplate';
 import { toast, useStore } from '../../store/store';
-import { AspectGlyph } from '../composer/MediaControls';
-import { TemplateMenuThumb } from '../gallery/EntryThumb';
+import { TemplateThumb } from '../gallery/EntryThumb';
 import { KIT_META, useNewKit } from '../gallery/newKit';
-import { LayoutTemplate, X } from '../ui/icons';
+import { X } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { NewDocumentAdvanceTab } from './NewDocumentAdvanceTab';
@@ -36,6 +35,16 @@ type DialogMode = 'simple' | 'advance';
 function clampNum(v: number, fallback: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return fallback;
   return Math.max(min, Math.min(max, v));
+}
+
+function presetThumbBox(w: number, h: number): { width: string; height: string } {
+  const ratio = w > 0 && h > 0 ? w / h : 1;
+  const maxW = 4.25;
+  const maxH = 3.5;
+  if (ratio >= maxW / maxH) {
+    return { width: `${maxW}rem`, height: `${Math.max(1.25, +(maxW / ratio).toFixed(2))}rem` };
+  }
+  return { width: `${Math.max(1.25, +(maxH * ratio).toFixed(2))}rem`, height: `${maxH}rem` };
 }
 
 export function NewDocumentDialog({
@@ -318,7 +327,7 @@ export function NewDocumentDialog({
                 ))}
               </div>
 
-              <div className="new-doc-preset-grid" role="listbox" aria-label="Document presets">
+              <div className="new-doc-preset-rail" role="listbox" aria-label="Document presets">
                 {presets.map((p) => {
                   const selected = selectedPreset?.id === p.id && selectedPreset?.width === p.width && selectedPreset?.height === p.height;
                   return (
@@ -334,8 +343,8 @@ export function NewDocumentDialog({
                         createFromPreset(p);
                       }}
                     >
-                      <span className="new-doc-preset-glyph">
-                        <AspectGlyph value={`${p.width}:${p.height}`} size={24} />
+                      <span className="new-doc-preset-preview" aria-hidden="true">
+                        <span className="new-doc-preset-sheet" style={presetThumbBox(p.width, p.height)} />
                       </span>
                       <span className="new-doc-preset-meta">
                         <span className="new-doc-preset-name">{p.label}</span>
@@ -352,18 +361,19 @@ export function NewDocumentDialog({
               {templates.length > 0 && (
                 <div className="new-doc-templates" aria-label="Library templates">
                   <span className="new-doc-section-title">From template</span>
-                  <div className="new-doc-template-list">
+                  <div className="new-doc-template-rail">
                     {templates.map((t) => (
                       <button
                         key={t.id}
                         type="button"
-                        className="new-doc-template-btn"
+                        className="new-doc-tpl-card"
                         disabled={tplBusy}
                         onClick={() => void openTemplate(t.id)}
                       >
-                        <LayoutTemplate size={14} aria-hidden="true" />
-                        <span>{t.name}</span>
-                        <TemplateMenuThumb item={t} guides={false} />
+                        <span className="new-doc-tpl-thumb" aria-hidden="true">
+                          <TemplateThumb item={t} guides={false} />
+                        </span>
+                        <span className="new-doc-tpl-name">{t.name}</span>
                       </button>
                     ))}
                   </div>
