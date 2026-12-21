@@ -6,7 +6,7 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Redo2, Undo2 } from '../ui/icons';
+import { ArrowUpFromLine, Redo2, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
 import { isDesignerDoc } from '../../engine/design/docActions';
@@ -123,11 +123,10 @@ export function DesignerWorkspace() {
   const setExportOpen = exportMenu.setOpen;
   const exportOpenRef = useRef(exportMenu.open);
   exportOpenRef.current = exportMenu.open;
-  const exportAnchorRef = useRef<HTMLElement | null>(null);
+  const exportBtnRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!docId || busy) return;
     const open = () => {
-      exportAnchorRef.current = docBtnRef.current ?? document.querySelector<HTMLElement>('.topbar-more-btn');
       setExportOpen(true);
     };
     const close = (e: Event) => {
@@ -199,12 +198,27 @@ export function DesignerWorkspace() {
       )}
       {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
+        <button
+          ref={exportBtnRef}
+          type="button"
+          className={`icon-btn is-sm designer-export-btn${exportMenu.open ? ' is-open' : ''}`}
+          aria-label="Export"
+          aria-haspopup="dialog"
+          aria-expanded={exportMenu.open}
+          data-tip="Export"
+          disabled={busy}
+          onClick={exportMenu.toggle}
+        >
+          <ArrowUpFromLine size={15} aria-hidden="true" />
+        </button>
+      )}
+      {doc && (
         <Popover
           open={exportMenu.open}
-          anchor={exportAnchorRef}
+          anchor={exportBtnRef}
           onClose={exportMenu.close}
           width={350}
-          align="start"
+          align="end"
           edge="slide"
           placement="bottom-start"
           label="Export design"

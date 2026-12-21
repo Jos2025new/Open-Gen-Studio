@@ -1,6 +1,6 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
+  ChevronDown, ChevronRight, Copy, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { deleteDoc, renameDoc } from '../../engine/design/actions';
@@ -216,21 +216,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
               >
                 <LayoutTemplate size={15} aria-hidden="true" />
                 <span>Save as Template…</span>
-                <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                className="pc-menu-item topbar-menu-status designer-doc-export"
-                disabled={busy}
-                onClick={() => {
-                  closeAll();
-                  window.dispatchEvent(new CustomEvent('ogs:designer-export', { detail: { source: 'document' } }));
-                }}
-              >
-                <ArrowUpFromLine size={15} aria-hidden="true" />
-                <span>Export…</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
 
