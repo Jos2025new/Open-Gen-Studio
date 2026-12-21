@@ -36,7 +36,7 @@ import { paintDocPreview, type SlicedPaint } from './thumbSlices';
 import { dispatchStageCommand } from './stageViewBus';
 import './PagesModule.css';
 
-function PageThumb({ doc, page }: { doc: DesignDoc; page: Page }) {
+export function PageThumb({ doc, page }: { doc: DesignDoc; page: Page }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const version = useSyncExternalStore(subscribeRaster, rasterVersion);
   const paintRef = useRef<SlicedPaint | null>(null);

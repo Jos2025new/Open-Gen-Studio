@@ -11,9 +11,10 @@ import {
 } from '../../engine/design/exportSettings';
 import { profileSummaryOf } from '../../engine/color/profiles';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
-import { Folder, X } from '../ui/icons';
+import { Check, Folder, X } from '../ui/icons';
 import { InlineToggle } from './InlineControls';
 import { OptionSelect } from './NewDocumentPopups';
+import { PageThumb } from './PagesModule';
 
 export type ExportPageScope = 'active-export' | 'all' | 'single' | 'objects';
 
@@ -186,22 +187,27 @@ export function ExportScopeBlock(p: Pick<
                   </button>
                 </div>
               </div>
-              <div className="export-pages-list" role="group" aria-label="Pages to export">
+              <div className="export-pages-grid" role="group" aria-label="Pages to export">
                 {pages.map((pg) => {
                   const checked = p.selectedPageIds.includes(pg.id);
                   return (
-                    <label key={pg.id} className={`export-page-row ${checked ? 'is-checked' : ''}`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => togglePageId(pg.id)}
-                      />
-                      <span className="export-page-name">
-                        {pg.name}
-                        {pg.id === activePage.id && <span className="export-page-badge">Active</span>}
+                    <button
+                      key={pg.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      className={`export-page-row export-page-card ${checked ? 'is-checked' : ''}`}
+                      data-tip={`${pg.name} · ${pg.width} × ${pg.height} px`}
+                      onClick={() => togglePageId(pg.id)}
+                    >
+                      <span className="export-page-thumb-wrap">
+                        <PageThumb doc={p.doc} page={pg} />
+                        <span className={`export-page-dot ${checked ? 'is-checked' : ''}`} aria-hidden="true">
+                          {checked && <Check size={9} strokeWidth={3} />}
+                        </span>
                       </span>
-                      <span className="export-page-dims num">{pg.width} × {pg.height} px</span>
-                    </label>
+                      <span className="export-page-name">{pg.name}</span>
+                    </button>
                   );
                 })}
               </div>
@@ -505,13 +511,9 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
         </div>
       )}
 
-      <div className="new-doc-block">
-        <div className="new-doc-block-head">
-          <span className="new-doc-field-label">Output &amp; Destination</span>
-        </div>
-
+      <div className="export-output-bar">
         {showPrefix && (
-          <label className="new-doc-field">
+          <label className="new-doc-field export-prefix-field">
             <span className="new-doc-field-label">Prefix</span>
             <input
               className="new-doc-input"
@@ -524,40 +526,39 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
         )}
 
         {p.canChooseDest && (
-          <div className="export-dest-row">
-            <span className="new-doc-field-label">Save to</span>
-            <div className="export-dest-controls">
+          <div className="export-dest-controls">
+            <button
+              type="button"
+              className="new-doc-select-btn export-folder-btn"
+              aria-label={p.folder ? `Save to ${p.folder.name}` : 'Save to Downloads'}
+              onClick={p.onPickFolder}
+            >
+              <span className="export-folder-label">
+                <Folder size={13} aria-hidden="true" />
+                <span>{p.folder ? p.folder.name : 'Downloads'}</span>
+              </span>
+              <span className="export-folder-action">{p.folder ? 'Change' : 'Folder'}</span>
+            </button>
+            {p.folder && (
               <button
                 type="button"
-                className="new-doc-select-btn export-folder-btn"
-                onClick={p.onPickFolder}
+                className="new-doc-size-link"
+                aria-label="Use downloads"
+                data-tip="Use downloads"
+                onClick={p.onClearFolder}
               >
-                <span className="export-folder-label">
-                  <Folder size={13} aria-hidden="true" />
-                  <span>{p.folder ? p.folder.name : 'Downloads'}</span>
-                </span>
-                <span className="export-folder-action">{p.folder ? 'Change' : 'Choose folder'}</span>
+                <X size={13} aria-hidden="true" />
               </button>
-              {p.folder && (
-                <button
-                  type="button"
-                  className="new-doc-size-link"
-                  aria-label="Use downloads"
-                  data-tip="Use downloads"
-                  onClick={p.onClearFolder}
-                >
-                  <X size={13} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-            {p.folder && (
-              <InlineToggle
-                label="Subfolders by format"
-                checked={!!settings.subfolders}
-                onChange={(subfolders) => p.onPatch({ subfolders })}
-              />
             )}
           </div>
+        )}
+
+        {p.canChooseDest && p.folder && (
+          <InlineToggle
+            label="Subfolders by format"
+            checked={!!settings.subfolders}
+            onChange={(subfolders) => p.onPatch({ subfolders })}
+          />
         )}
 
         {!p.invalid && (
