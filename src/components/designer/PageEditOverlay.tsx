@@ -141,7 +141,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
           <span>{`${activePage.width}×${activePage.height}`}</span>
           <ChevronDown size={12} aria-hidden="true" />
         </button>
-        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={252} label="Page size presets">
+        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={264} label="Page size presets">
           <div className="menu" role="menu">
             <form className="doc-create-size" aria-label="Custom page size" onSubmit={(e) => { e.preventDefault(); applyCustomSize(); }}>
               <label>W <input aria-label="Page width" type="number" min="0.01" step="any" value={wStr} onChange={(e) => setWStr(e.target.value)} /></label>
