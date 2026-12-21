@@ -6,7 +6,7 @@ import {
   type RecentDocPreset,
 } from '../../engine/design/pagePresets';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Check, ChevronDown, Plus, Tag } from '../ui/icons';
+import { Check, ChevronDown, Tag } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
 import { TransparentSwatch } from './DocBackgroundChoice';
 import { InlineColor } from './InlineControls';
@@ -73,9 +73,10 @@ export function ColorTagSwatches({
           />
         );
       })}
-      <label className="new-doc-tag-more" data-tip="Pick any color tag">
-        <Plus size={12} aria-hidden="true" />
-        <span>more</span>
+      <label
+        className={`new-doc-tag-rainbow ${colorTag && !COLOR_TAG_SWATCHES.some((s) => s.hex === colorTag.toLowerCase()) ? 'is-active' : ''}`}
+        data-tip="Pick any color tag"
+      >
         <input
           type="color"
           className="new-doc-tag-color-input"
@@ -345,7 +346,10 @@ export function SimpleFooterSwatches({
           placement="top-start"
           className="new-doc-foot-pop is-tag"
         >
-          <span className="new-doc-field-label">Color tag</span>
+          <span className="new-doc-field-label">
+            <Tag size={12} aria-hidden="true" />
+            Color tag
+          </span>
           <ColorTagSwatches colorTag={colorTag} setColorTag={setColorTag} />
         </Popover>
       </div>

@@ -9,7 +9,7 @@ import type {
 import type { RecentDocPreset } from '../../engine/design/pagePresets';
 import type { PageUnit } from '../../engine/design/pageUnits';
 import { AspectGlyph } from '../composer/MediaControls';
-import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus } from '../ui/icons';
+import { BookOpen, Info, LayoutGrid, Link2, Link2Off, MoreHorizontal, Plus, Tag } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { AdvancePresetDropdown, BgColorControls, ColorTagSwatches, OptionSelect } from './NewDocumentPopups';
 import { NewDocumentPreview } from './NewDocumentPreview';
@@ -148,7 +148,7 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
       <div className="new-doc-body">
         {/* Row 1: Name + Color tag */}
         <div className="new-doc-adv-row">
-          <label className="new-doc-field is-grow">
+          <label className="new-doc-field new-doc-name-field">
             <span className="new-doc-field-label">Name</span>
             <input
               className="new-doc-input"
@@ -160,7 +160,10 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
           </label>
 
           <div className="new-doc-field">
-            <span className="new-doc-field-label">Color tag</span>
+            <span className="new-doc-field-label">
+              <Tag size={12} aria-hidden="true" />
+              Color tag
+            </span>
             <ColorTagSwatches colorTag={p.colorTag} setColorTag={p.setColorTag} />
           </div>
         </div>
@@ -232,34 +235,6 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
               </div>
 
               <div className="new-doc-field">
-                <span className="new-doc-field-label">Orientation</span>
-                <div className="new-doc-inline-group">
-                  <button
-                    type="button"
-                    className={`new-doc-orient-btn ${p.isLandscape ? 'is-active' : ''}`}
-                    aria-label="Landscape"
-                    aria-pressed={p.isLandscape}
-                    data-tip="Landscape"
-                    onClick={() => p.onSetOrientation('landscape')}
-                  >
-                    <AspectGlyph value="16:9" size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`new-doc-orient-btn ${p.isPortrait ? 'is-active' : ''}`}
-                    aria-label="Portrait"
-                    aria-pressed={p.isPortrait}
-                    data-tip="Portrait"
-                    onClick={() => p.onSetOrientation('portrait')}
-                  >
-                    <AspectGlyph value="9:16" size={14} />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="new-doc-adv-row">
-              <div className="new-doc-field">
                 <span className="new-doc-field-label">DPI</span>
                 <div className="new-doc-inline-group">
                   <input
@@ -284,11 +259,25 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                   ))}
                 </div>
               </div>
+            </div>
 
-              <div className="new-doc-field">
-                <span className="new-doc-field-label">Resolution</span>
-                <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
-                  {RES_PRIMARY.map((r) => (
+            <div className="new-doc-field">
+              <span className="new-doc-field-label">Resolution</span>
+              <div className="new-doc-inline-group" role="group" aria-label="Resolution scale">
+                {RES_PRIMARY.map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
+                    aria-pressed={p.longSidePx === r.px}
+                    data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
+                    onClick={() => p.onScaleToLongSide(r.px)}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+                {showMoreRes ? (
+                  RES_EXTRA.map((r) => (
                     <button
                       key={r.label}
                       type="button"
@@ -299,36 +288,48 @@ export function NewDocumentAdvanceTab(p: NewDocumentAdvanceTabProps) {
                     >
                       {r.label}
                     </button>
-                  ))}
-                  {showMoreRes ? (
-                    RES_EXTRA.map((r) => (
-                      <button
-                        key={r.label}
-                        type="button"
-                        className={`new-doc-chip-btn ${p.longSidePx === r.px ? 'is-active' : ''}`}
-                        aria-pressed={p.longSidePx === r.px}
-                        data-tip={`Scale longest side to ${r.px} px keeping aspect ratio`}
-                        onClick={() => p.onScaleToLongSide(r.px)}
-                      >
-                        {r.label}
-                      </button>
-                    ))
-                  ) : (
-                    <button
-                      type="button"
-                      className="new-doc-chip-btn new-doc-chip-plus"
-                      aria-label="More resolutions (6K, 8K)"
-                      data-tip="Show 6K and 8K"
-                      onClick={() => setShowMoreRes(true)}
-                    >
-                      <Plus size={12} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    className="new-doc-chip-btn new-doc-chip-plus"
+                    aria-label="More resolutions (6K, 8K)"
+                    data-tip="Show 6K and 8K"
+                    onClick={() => setShowMoreRes(true)}
+                  >
+                    <Plus size={12} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Orientation</span>
+                <div className="new-doc-inline-group">
+                  <button
+                    type="button"
+                    className={`new-doc-orient-btn ${p.isLandscape ? 'is-active' : ''}`}
+                    aria-label="Landscape"
+                    aria-pressed={p.isLandscape}
+                    data-tip="Landscape"
+                    onClick={() => p.onSetOrientation('landscape')}
+                  >
+                    <AspectGlyph value="16:9" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`new-doc-orient-btn ${p.isPortrait ? 'is-active' : ''}`}
+                    aria-label="Portrait"
+                    aria-pressed={p.isPortrait}
+                    data-tip="Portrait"
+                    onClick={() => p.onSetOrientation('portrait')}
+                  >
+                    <AspectGlyph value="9:16" size={14} />
+                  </button>
+                </div>
+              </div>
+
               <div className="new-doc-field">
                 <span className="new-doc-field-label">Color space</span>
                 <OptionSelect
