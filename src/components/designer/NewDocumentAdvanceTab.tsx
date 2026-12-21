@@ -46,9 +46,9 @@ const RES_EXTRA = [
 ] as const;
 
 const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = [
-  { value: 'px', label: 'px' },
-  { value: 'mm', label: 'mm' },
-  { value: 'in', label: 'in' },
+  { value: 'px', label: 'PX' },
+  { value: 'mm', label: 'MM' },
+  { value: 'in', label: 'IN' },
 ];
 
 const COLOR_SPACE_OPTIONS: ReadonlyArray<{ value: DocColorSpaceChoice; label: string }> = [

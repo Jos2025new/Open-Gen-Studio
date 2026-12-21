@@ -69,7 +69,22 @@ describe('export panel', () => {
     // Default tab is Canvas: exports current canvas directly (no preset cards) with live preview and extension button
     expect(document.querySelectorAll('.new-doc-preset-card')).toHaveLength(0);
     expect(document.querySelector('.export-simple-preview.is-canvas .export-preview-frame')).not.toBeNull();
-    expect(document.querySelector('.export-ext-btn')?.textContent?.trim()).toBe('.png');
+    expect(document.querySelector('.export-ext-btn')?.textContent?.trim()).toBe('.PNG');
+
+    // Typing a known extension in Name dynamically updates the extension pill and strips the suffix
+    const nameInput = document.querySelector<HTMLInputElement>('#export-name-simple')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, 'poster.pdf');
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(document.querySelector('.export-ext-btn')?.textContent?.trim()).toBe('.PDF');
+    expect(nameInput.value).toBe('poster');
+    // Switch back to png via typing
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, 'poster.png');
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(document.querySelector('.export-ext-btn')?.textContent?.trim()).toBe('.PNG');
 
     // Share presets
     click(catTabs.find((b) => b.textContent?.trim() === 'Share'));

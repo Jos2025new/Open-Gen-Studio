@@ -20,6 +20,7 @@ import {
   pageLayout,
   PDF_PAPERS,
   pdfPage,
+  type ExportFormat,
   type ExportSettings,
   type RememberedExport,
 } from '../../engine/design/exportSettings';
@@ -67,6 +68,19 @@ const sameSettings = (a: ExportSettings, b: ExportSettings) => {
 };
 
 const cm = (mm: number) => (Math.round((mm / 10) * 10) / 10).toFixed(1);
+const EXT_TO_FORMAT: Record<string, ExportFormat> = {
+  png: 'png',
+  jpg: 'jpg',
+  jpeg: 'jpg',
+  webp: 'webp',
+  svg: 'svg',
+  pdf: 'pdf',
+  tif: 'tiff16',
+  tiff: 'tiff16',
+  exr: 'exr-half',
+  avif: 'avif-lossless',
+};
+
 const noPresets = [] as const;
 const message = (error: unknown) =>
   exportError(error, 'The export could not be prepared, so try a smaller size or another format.').message;
@@ -371,6 +385,23 @@ export function ExportPanel({
     ...(delivered?.notices ?? []),
   ];
 
+  function handleFilenameChange(raw: string) {
+    const m = raw.match(/^(.*)\.([a-z0-9]{2,5})$/i);
+    if (m) {
+      const nextFmt = EXT_TO_FORMAT[m[2].toLowerCase()];
+      if (nextFmt) {
+        setFilename(m[1]);
+        setStatus(undefined);
+        if (nextFmt !== settings.format || settings.outputs?.length) {
+          patch({ format: nextFmt, outputs: undefined });
+        }
+        return;
+      }
+    }
+    setFilename(raw);
+    setStatus(undefined);
+  }
+
   return (
     <div className={`export-panel ${mode === 'advance' ? 'is-advance' : ''}`}>
       <div className="new-doc-head">
@@ -407,7 +438,7 @@ export function ExportPanel({
           docWidth={activePage.width}
           docHeight={activePage.height}
           filename={filename}
-          setFilename={(v) => { setFilename(v); setStatus(undefined); }}
+          setFilename={handleFilenameChange}
           choice={choice}
           settings={settings}
           custom={custom}
@@ -435,7 +466,7 @@ export function ExportPanel({
         <ExportAdvanceTab
           doc={doc}
           filename={filename}
-          setFilename={(v) => { setFilename(v); setStatus(undefined); }}
+          setFilename={handleFilenameChange}
           choice={choice}
           edited={edited}
           own={own}

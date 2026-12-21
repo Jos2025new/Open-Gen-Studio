@@ -419,7 +419,7 @@ export function ExportFormatSelect({
 }) {
   const pop = usePopover();
   const current = formatOptions.find((o) => o.value === value) ?? formatOptions[0];
-  const extLabel = `.${exportExtension(value)}`;
+  const extLabel = `.${exportExtension(value).toUpperCase()}`;
   let lastGroup: string | undefined;
 
   return (

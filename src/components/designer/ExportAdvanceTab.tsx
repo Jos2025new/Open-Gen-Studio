@@ -31,7 +31,7 @@ import { BgColorControls, OptionSelect } from './NewDocumentPopups';
 export type { ExportPageScope } from './ExportAdvanceBlocks';
 
 const DPI_QUICK = [72, 150, 300] as const;
-const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = PAGE_UNITS.map((u) => ({ value: u, label: u }));
+const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = PAGE_UNITS.map((u) => ({ value: u, label: u.toUpperCase() }));
 const PAPER_OPTIONS: ReadonlyArray<{ value: PdfPaper; label: string }> = Object.entries(PDF_PAPERS).map(
   ([paper, { label }]) => ({ value: paper as PdfPaper, label }),
 );
