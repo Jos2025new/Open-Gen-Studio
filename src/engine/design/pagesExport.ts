@@ -134,12 +134,22 @@ export function buildObjectsExportDoc(
     if (!layer) continue;
     const ids = new Set(pick.ids);
     if (!layerObjects(layer).some((o) => ids.has(o.id))) continue;
-    keep.set(
-      layer.id,
-      layer.type === 'vector'
-        ? { ...layer, shapes: layer.shapes.filter((s) => ids.has(s.id)), strokes: layer.strokes?.filter((s) => ids.has(s.id)) }
-        : layer,
-    );
+    if (layer.type === 'vector') {
+      const byId = new Map(layer.shapes.map((s) => [s.id, s]));
+      const keepIds = new Set(ids);
+      const queue = [...ids];
+      while (queue.length) {
+        const cur = byId.get(queue.pop()!);
+        const mask = cur?.clipBy ? byId.get(cur.clipBy) : undefined;
+        if (mask?.isClip && !keepIds.has(mask.id)) {
+          keepIds.add(mask.id);
+          queue.push(mask.id);
+        }
+      }
+      keep.set(layer.id, { ...layer, shapes: layer.shapes.filter((s) => keepIds.has(s.id)), strokes: layer.strokes?.filter((s) => ids.has(s.id)) });
+    } else {
+      keep.set(layer.id, layer);
+    }
   }
   if (!keep.size) return null;
   const layers = doc.layers.flatMap((l) => {

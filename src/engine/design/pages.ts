@@ -125,14 +125,17 @@ export function sanitizePages<T extends DesignDoc>(doc: T, onRepaired?: (pages: 
   const seen = new Set<string>([PAGE_1_ID]);
   let repaired = 0;
   const size = (n: unknown, fallback: number) => Math.min(MAX_PAGE_PX, Math.max(1, finite(n) ? n : finite(fallback) ? fallback : 1));
+  const width = size(doc.width, 1080), height = size(doc.height, 1080);
+  const sizeBad = width !== doc.width || height !== doc.height;
+  if (sizeBad) repaired++;
   const kept = (raw ?? []).filter((p): p is Page => !!p && typeof p === 'object');
-  let right = Math.max(finite(doc.width) ? doc.width : 0, ...kept.map((p) => (finite(p.x) && finite(p.width) ? p.x + p.width : 0)));
+  let right = Math.max(width, ...kept.map((p) => (finite(p.x) && finite(p.width) ? p.x + p.width : 0)));
   const pages = raw && kept.map((p) => {
     let q = p;
     const fix = (patch: Partial<Page>) => { q = { ...q, ...patch }; };
     if (typeof q.id !== 'string' || !q.id || seen.has(q.id)) fix({ id: uid('pg') });
     seen.add(q.id);
-    const w = size(q.width, doc.width), h = size(q.height, doc.height);
+    const w = size(q.width, width), h = size(q.height, height);
     if (w !== q.width || h !== q.height) fix({ width: w, height: h });
     if (!finite(q.x) || !finite(q.y)) { fix({ x: right + 20, y: 0 }); right += 20 + w; }
     if (typeof q.name !== 'string') fix({ name: 'Page' });
@@ -146,8 +149,8 @@ export function sanitizePages<T extends DesignDoc>(doc: T, onRepaired?: (pages: 
   const pagesChanged = doc.pages !== undefined && (!raw || pages!.length !== raw.length || pages!.some((p, i) => p !== raw[i]));
   const ids = new Set([PAGE_1_ID, ...(pages ?? []).map((p) => p.id)]);
   const activeBad = doc.activePageId !== undefined && !ids.has(doc.activePageId);
-  if (!pagesChanged && page1 === p1 && !activeBad) return doc;
+  if (!sizeBad && !pagesChanged && page1 === p1 && !activeBad) return doc;
   if (repaired) onRepaired?.(repaired);
-  return { ...doc, page1, pages: pages?.length ? pages : undefined, activePageId: activeBad ? undefined : doc.activePageId };
+  return { ...doc, width, height, page1, pages: pages?.length ? pages : undefined, activePageId: activeBad ? undefined : doc.activePageId };
 }
 

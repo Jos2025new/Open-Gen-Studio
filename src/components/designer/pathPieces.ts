@@ -1,4 +1,5 @@
 import type { VectorShape } from '../../engine/types';
+import { tidyClips } from '../../engine/design/clipGeometry';
 import { withSegs, type Seg } from '../../engine/design/pathNodes';
 import { getDoc, patchLayer } from '../../engine/design/actions';
 import { objectPicks, onlyPick, onShapeEditLeave, setObjectPick, setShapeEdit, useShapeEdit } from '../../engine/design/objectSelection';
@@ -18,8 +19,9 @@ export const usablePieces = (pieces: Seg[][]): Seg[][] => pieces.filter((p) => p
  */
 export function replaceWithPieces(sessionId: string, docId: string, layerId: string, base: VectorShape[], shape: VectorShape, pieces: Seg[][], opts: { record?: boolean; ids?: string[]; /** false: leave the edit state alone (node editing is ending). */ edit?: boolean } = {}): string[] {
   const ids = pieces.map((_, i) => (i === 0 ? shape.id : opts.ids?.[i] ?? uid('shp')));
-  const made = pieces.map((p, i) => ({ ...withSegs(shape, p), id: ids[i], nodeTypes: undefined }) as VectorShape);
-  patchLayer(sessionId, docId, layerId, { shapes: base.flatMap((s) => (s.id === shape.id ? made : [s])) }, { record: opts.record });
+  const { isClip: _ic, clipInverted: _ci, ...plain } = shape;
+  const made = pieces.map((p, i) => ({ ...withSegs(i === 0 ? shape : plain as VectorShape, p), id: ids[i], nodeTypes: undefined }) as VectorShape);
+  patchLayer(sessionId, docId, layerId, { shapes: tidyClips(base.flatMap((s) => (s.id === shape.id ? made : [s]))) }, { record: opts.record });
   const edit = useShapeEdit.getState().byDoc[docId];
   if (edit && opts.edit !== false) setShapeEdit(docId, made.length ? { ...edit, node: undefined, nodes: [] } : null);
   return ids;
@@ -32,7 +34,7 @@ export function replaceWithPieces(sessionId: string, docId: string, layerId: str
  */
 export function replaceWithSubpaths(sessionId: string, docId: string, layerId: string, base: VectorShape[], shape: VectorShape, pieces: Seg[][], opts: { record?: boolean; split?: boolean; /** Pieces counted before the first cut (components for filled areas); default: subpaths. */ before?: number } = {}): void {
   if (!pieces.length) {
-    patchLayer(sessionId, docId, layerId, { shapes: base.filter((s) => s.id !== shape.id) }, { record: opts.record });
+    patchLayer(sessionId, docId, layerId, { shapes: tidyClips(base.filter((s) => s.id !== shape.id)) }, { record: opts.record });
     setShapeEdit(docId, null);
     return;
   }

@@ -271,21 +271,26 @@ export async function flattenLayers(sessionId: string, docId: string, ids: strin
   if (!doc || !layers.length) return null;
   if (layers.some((l) => l.locked)) { toast('Unlock the layers first.', 'error'); return null; }
   await ensureBuffers(layers);
-  const [base, ...rest] = layers;
+  const current = getDoc(sessionId, docId);
+  const curLayers = current?.layers.filter((l) => ids.includes(l.id)) ?? [];
+  if (!current || curLayers.length !== layers.length) return null;
+  if (curLayers.some((l) => l.locked)) { toast('Unlock the layers first.', 'error'); return null; }
+  if (curLayers.some((l, i) => l.id !== layers[i].id || l.type !== layers[i].type)) return null;
+  const [base, ...rest] = curLayers;
   // On the page the layers are on (page 1 at (0,0) for a legacy doc: drawn as before), with that page's size.
-  const paged = !!(doc.pages?.length || doc.page1?.x || doc.page1?.y);
-  const pg = paged ? pageForBox(doc, unionBox(layers.map(layerBox).filter((b): b is Box => !!b))) : activePageOf(doc);
-  const legacy = pg.x === 0 && pg.y === 0 && pg.width === doc.width && pg.height === doc.height;
+  const paged = !!(current.pages?.length || current.page1?.x || current.page1?.y);
+  const pg = paged ? pageForBox(current, unionBox(curLayers.map(layerBox).filter((b): b is Box => !!b))) : activePageOf(current);
+  const legacy = pg.x === 0 && pg.y === 0 && pg.width === current.width && pg.height === current.height;
   const c = createCanvas(pg.width, pg.height), cc = ctx2d(c);
   if (!legacy) cc.translate(-pg.x, -pg.y);
   // D20: drawn as they show, so a hidden layer adds nothing and the result is visible when any part was; all hidden
   // (rasterizing a hidden layer): drawn whole and kept hidden.
-  const shown = layers.some((l) => l.visible);
-  drawDoc(cc, { ...doc, background: null, layers: [{ ...base, visible: shown ? base.visible : true, blend: 'normal' } as Layer, ...rest.map((l) => (shown ? l : { ...l, visible: true }))] }, legacy ? { resolution: 'document' } : { resolution: 'document', unclipped: true, viewport: { x: pg.x, y: pg.y, w: pg.width, h: pg.height } });
+  const shown = curLayers.some((l) => l.visible);
+  drawDoc(cc, { ...current, background: null, layers: [{ ...base, visible: shown ? base.visible : true, blend: 'normal' } as Layer, ...rest.map((l) => (shown ? l : { ...l, visible: true }))] }, legacy ? { resolution: 'document' } : { resolution: 'document', unclipped: true, viewport: { x: pg.x, y: pg.y, w: pg.width, h: pg.height } });
   const out: RasterLayer = { ...D.newRasterLayer(name ?? base.name, { x: pg.x, y: pg.y, width: pg.width, height: pg.height }, { width: pg.width, height: pg.height }), opacity: 1, blend: base.blend, visible: shown, groupId: base.groupId };
-  out.merged = layers.flatMap((l) => (l.type === 'raster' ? [l.id, ...(l.merged ?? [])] : [l.id]));
+  out.merged = curLayers.flatMap((l) => (l.type === 'raster' ? [l.id, ...(l.merged ?? [])] : [l.id]));
   setBuffer(out.id, c);
-  const gone = new Set(layers.map((l) => l.id));
+  const gone = new Set(curLayers.map((l) => l.id));
   mutateDoc(sessionId, docId, (d) => ({ ...d, activeLayerId: out.id, layers: d.layers.flatMap((l) => (l.id === base.id ? [out] : gone.has(l.id) ? [] : [l])) }));
   return out.id;
 }
@@ -357,8 +362,11 @@ export async function placeAboveLayer(sessionId: string, docId: string, layerId:
   const src = doc?.layers.find((l) => l.id === layerId);
   if (!doc || !src || src.type !== 'raster') return null;
   const canvas = await assetCanvas(assetId);
-  record(getDoc(sessionId, docId)!);
-  const rect = { x: src.x, y: src.y, width: src.width, height: (src.width * canvas.height) / canvas.width };
+  const current = getDoc(sessionId, docId);
+  const curSrc = current?.layers.find((l) => l.id === layerId);
+  if (!current || !curSrc || curSrc.type !== 'raster') return null;
+  record(current);
+  const rect = { x: curSrc.x, y: curSrc.y, width: curSrc.width, height: (curSrc.width * canvas.height) / canvas.width };
   const layer = D.newRasterLayer(name, rect, { width: canvas.width, height: canvas.height }, assetId);
   setBuffer(layer.id, canvas);
   setDoc(sessionId, docId, (d) => D.insertLayer({ ...d, activeLayerId: layerId }, layer, 'above'));

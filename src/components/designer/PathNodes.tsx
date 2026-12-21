@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tidyClips } from '../../engine/design/clipGeometry';
 import { clickExitsNodeEdit, segsBounds } from '../../engine/design/nodeEditExit';
 import type { VectorShape } from '../../engine/types';
 import { marqueeNodeSelection, moveNodePoint, moveSelectedNodes, nodePoints, nodeSegs, pageSegs, readTypes, serializeSegs, toggleNodeSelection, withSegs, writeTypes, type NodePoint, type NodeType, type Seg } from '../../engine/design/pathNodes';
@@ -323,7 +324,7 @@ export function setDeleteSegments(sessionId: string, docId: string, layerId: str
   if (!r) return;
   if (!r.segs.length) {
     const layer = getDoc(sessionId, docId)?.layers.find((l) => l.id === layerId);
-    if (layer?.type === 'vector') patchLayer(sessionId, docId, layerId, { shapes: layer.shapes.filter((s) => s.id !== shape.id) });
+    if (layer?.type === 'vector') patchLayer(sessionId, docId, layerId, { shapes: tidyClips(layer.shapes.filter((s) => s.id !== shape.id)) });
     setShapeEdit(docId, null);
     return;
   }

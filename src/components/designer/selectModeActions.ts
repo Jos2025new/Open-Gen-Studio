@@ -1,4 +1,5 @@
 import type { VectorShape } from '../../engine/types';
+import { tidyClips } from '../../engine/design/clipGeometry';
 import { nodeSegs, pageSegs, readTypes, withSegs, writeTypes } from '../../engine/design/pathNodes';
 import { deleteFaces, deriveSel, edgesOf, effectiveSel, facesOf, type Sel, type SelectMode } from '../../engine/design/selectMode';
 import { useNodeEditMode } from '../../engine/design/nodeEditMode';
@@ -57,7 +58,7 @@ export function deleteBySelection(sessionId: string, docId: string, layerId: str
   if (!r) return true;
   if (!nodeSegs(r.segs).seg.length) {
     const layer = getDoc(sessionId, docId)?.layers.find((l) => l.id === layerId);
-    if (layer?.type === 'vector') patchLayer(sessionId, docId, layerId, { shapes: layer.shapes.filter((s) => s.id !== shape.id) });
+    if (layer?.type === 'vector') patchLayer(sessionId, docId, layerId, { shapes: tidyClips(layer.shapes.filter((s) => s.id !== shape.id)) });
     setShapeEdit(docId, null);
     return true;
   }

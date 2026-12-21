@@ -1,11 +1,12 @@
 import type { DesignDoc, VectorLayer, VectorShape } from '../types';
-import { toast } from '../../store/store';
-import { getDoc, mutateDoc, placeAsset } from './actions';
+import { toast, useStore } from '../../store/store';
+import { assetCanvas, getDoc, mutateDoc, placeAssetCanvas } from './actions';
 import { createDoc, newVectorLayer, paintBox, unionBox } from './doc';
 import { openHistoryGroup } from './history';
 import { objectPicks, setObjectPicks } from './objectSelection';
 import { fitInBox, pickedVectorShapes, picksBox } from './objectClipboard';
 import { withoutObjects } from './objectOps';
+import { placementError } from './rules';
 import { storeDesignAsset } from './designAssets';
 import { exportDoc } from './exportRaster';
 
@@ -15,12 +16,22 @@ import { exportDoc } from './exportRaster';
 export async function replaceWithAsset(sessionId: string, docId: string, assetId: string): Promise<string | null> {
   const doc = getDoc(sessionId, docId);
   const hit = doc ? pickedVectorShapes(doc, objectPicks(docId)).filter((x) => !x.layer.locked) : [];
-  const box = picksBox(hit.map((x) => x.shape));
-  if (!doc || !box) { toast('Pick the object to replace first.', 'info'); return null; }
+  if (!doc || !picksBox(hit.map((x) => x.shape))) { toast('Pick the object to replace first.', 'info'); return null; }
+  const asset = useStore.getState().assets[assetId];
+  if (!asset) return null;
+  if (asset.kind !== 'image') {
+    toast(placementError({ type: 'raster', name: 'Layer' }, 'video') ?? 'Only images can be placed on layers.', 'error');
+    return null;
+  }
+  const canvas = await assetCanvas(assetId);
+  const current = getDoc(sessionId, docId);
   const picks = objectPicks(docId);
+  const curHit = current ? pickedVectorShapes(current, picks).filter((x) => !x.layer.locked) : [];
+  const box = picksBox(curHit.map((x) => x.shape));
+  if (!current || !box) return null;
   const group = openHistoryGroup(docId, { join: true });
   try {
-    const layerId = await placeAsset(sessionId, docId, assetId, 'new');
+    const layerId = placeAssetCanvas(sessionId, docId, assetId, canvas, 'new');
     const placed = layerId ? getDoc(sessionId, docId)?.layers.find((l) => l.id === layerId) : undefined;
     if (!layerId || placed?.type !== 'raster') { group.revert(); return null; }
     const rect = fitInBox(box, placed.pxWidth, placed.pxHeight);
