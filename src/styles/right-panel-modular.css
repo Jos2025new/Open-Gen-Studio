@@ -46,7 +46,12 @@
   gap: 0.3rem;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
   user-select: none;
+}
+
+.panel-rail::-webkit-scrollbar {
+  display: none;
 }
 
 .panel-rail.is-standalone {
