@@ -36,24 +36,24 @@
 .new-doc-mode-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.1875rem;
   padding: 0.1875rem;
-  border: 1px solid color-mix(in srgb, var(--border) 36%, transparent);
-  border-radius: var(--r-s);
-  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--border) 28%, transparent);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--surface-2) 82%, transparent);
 }
 
 .new-doc-mode-tab {
-  height: 1.75rem;
+  height: 1.6875rem;
   padding: 0 0.875rem;
   border: 1px solid transparent;
-  border-radius: calc(var(--r-s) - 0.0625rem);
+  border-radius: var(--r-full);
   background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-s);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .new-doc-mode-tab:hover {
@@ -61,11 +61,10 @@
 }
 
 .new-doc-mode-tab.is-active {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--border) 48%, transparent);
+  background: color-mix(in srgb, var(--surface) 78%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--border) 30%, transparent);
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 1px 2px color-mix(in srgb, #000 10%, transparent);
 }
 
 .new-doc-body {
@@ -159,14 +158,14 @@
 .new-doc-preset-sheet {
   display: block;
   border-radius: 0.1875rem;
-  border: 1.5px solid color-mix(in srgb, var(--text) 28%, transparent);
-  background: var(--surface);
-  box-shadow: 0 1px 3px color-mix(in srgb, #000 10%, transparent);
-  transition: border-color 0.12s ease;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: color-mix(in srgb, var(--surface) 42%, var(--surface-2));
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 
 .new-doc-preset-card.is-selected .new-doc-preset-sheet {
-  border-color: var(--accent-ui, var(--accent));
+  border-color: color-mix(in srgb, var(--accent-ui, var(--accent)) 68%, transparent);
+  background: color-mix(in srgb, var(--surface) 58%, var(--surface-2));
 }
 
 .new-doc-preset-meta {
