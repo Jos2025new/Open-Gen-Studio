@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, X } from '../ui/icons';
 import { MenuItem, Range } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
@@ -14,15 +14,44 @@ import { ColorPlane } from './ColorPlane';
 import { ColorChannels } from './ColorChannels';
 import { ColorSections } from './ColorSections';
 
+/** Tracks a pointer drag gesture and fires `onDragStart` / `onCommit` once per drag, even if released outside the element. */
+export function useDragCommit(onDragStart?: () => void, onCommit?: () => void) {
+  const active = useRef(false);
+  const startRef = useRef(onDragStart);
+  const commitRef = useRef(onCommit);
+  startRef.current = onDragStart;
+  commitRef.current = onCommit;
+  const finish = useCallback(() => {
+    if (!active.current) return;
+    active.current = false;
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+    window.removeEventListener('blur', finish);
+    commitRef.current?.();
+  }, []);
+  useEffect(() => finish, [finish]);
+  const begin = useCallback((event?: { button?: number }) => {
+    if (event?.button !== undefined && event.button !== 0) return;
+    if (active.current) return;
+    active.current = true;
+    window.addEventListener('pointerup', finish, { once: true });
+    window.addEventListener('pointercancel', finish, { once: true });
+    window.addEventListener('blur', finish, { once: true });
+    startRef.current?.();
+  }, [finish]);
+  return { begin, finish };
+}
+
 /**
  * A number as one field (the app's only slider): the whole field is the track, filled up to the value, with the
  * name on the left and the value on the right. Drag anywhere on it, use the arrow keys, scroll over it, or click
  * the value to type it. A short range shows its steps as dots. Every tool and panel uses this one.
  */
-export function InlineSlider({ label, value, min, max, step = 1, unit = '', scale = 1, log = false, allowManualOverflow = false, typedRange, badge, disabled, icon, tip, onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; scale?: number; /** The track runs on a log scale (each stretch doubles the value): for zoom-like ranges such as 5%–3200%. */ log?: boolean; allowManualOverflow?: boolean; /** What can be typed when it is wider than the track. */ typedRange?: [number, number]; /** A small button after the name. */ badge?: ReactNode; disabled?: boolean; /** Shown in place of the name where space is short; the name stays as its label and tooltip. */ icon?: ReactNode; /** Tooltip on the whole field. */ tip?: string; onChange: (v: number) => void }) {
+export function InlineSlider({ label, value, min, max, step = 1, unit = '', scale = 1, log = false, allowManualOverflow = false, typedRange, badge, disabled, icon, tip, onDragStart, onCommit, onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; scale?: number; /** The track runs on a log scale (each stretch doubles the value): for zoom-like ranges such as 5%–3200%. */ log?: boolean; allowManualOverflow?: boolean; /** What can be typed when it is wider than the track. */ typedRange?: [number, number]; /** A small button after the name. */ badge?: ReactNode; disabled?: boolean; /** Shown in place of the name where space is short; the name stays as its label and tooltip. */ icon?: ReactNode; /** Tooltip on the whole field. */ tip?: string; onDragStart?: () => void; onCommit?: () => void; onChange: (v: number) => void }) {
   // A typed value outside the range waits until the field is left (Enter or blur), so typing "250" into a 5–3200
   // field does not clamp at the first "2".
   const [draft, setDraft] = useState<string | null>(null);
+  const drag = useDragCommit(onDragStart, onCommit);
   const shown = log ? Math.round(value * scale) : Math.round(value * scale * 100) / 100;
   const set = (v: number) => onChange(Math.min(max, Math.max(min, v)));
   const typedLo = typedRange?.[0] ?? min, typedHi = typedRange?.[1] ?? (allowManualOverflow ? Infinity : max);
@@ -33,7 +62,7 @@ export function InlineSlider({ label, value, min, max, step = 1, unit = '', scal
   const commit = (raw: string) => { setDraft(null); const v = +raw / scale; if (raw.trim() && Number.isFinite(v)) onChange(Math.min(typedHi, Math.max(typedLo, v))); };
   return <label className={`opt opt-slider${disabled ? ' is-disabled' : ''}`} data-tip={tip} style={{ '--fill': `${fill}%` } as CSSProperties} onWheel={(e) => { if (!disabled) set(log ? value * (e.deltaY < 0 ? 1.1 : 1 / 1.1) : +(value + (e.deltaY < 0 ? step : -step)).toFixed(4)); }}>
     {steps > 1 && steps <= 12 && <span className="opt-ticks" aria-hidden="true">{Array.from({ length: steps - 1 }, (_, i) => <i key={i} style={{ left: `${((i + 1) / steps) * 100}%` }} />)}</span>}
-    <Range className="opt-range" min={lo} max={hi} step={log ? 0.01 : step} value={pos(value)} disabled={disabled} aria-label={label} onChange={(e) => set(log ? 2 ** +e.target.value : +e.target.value)} />
+    <Range className="opt-range" min={lo} max={hi} step={log ? 0.01 : step} value={pos(value)} disabled={disabled} aria-label={label} onPointerDown={(e) => { if (!disabled) drag.begin(e); }} onPointerUp={drag.finish} onPointerCancel={drag.finish} onLostPointerCapture={drag.finish} onChange={(e) => set(log ? 2 ** +e.target.value : +e.target.value)} />
     <span className="opt-label" data-tip={icon ? label : undefined}>{icon ?? label}</span>
     {badge}
     <span className="opt-readout">
@@ -68,8 +97,8 @@ export const useTokenMode = () => useStore(useShallow((s) => { const x = s.sessi
  * A color in the bar: click for the picker, a hex field, the recent colors and the saved ones (shared by every tool).
  * The color is remembered as recent when the panel closes, so dragging in the picker does not fill the list.
  */
-export function InlineColor(props: { label: string; value: string; /** Exact managed color recipe (RGB/HSL/Lab/CMYK + profile). */ colorValue?: import('../../engine/color/paintTypes').ColorValue; onColorValueChange?: (cv: import('../../engine/color/paintTypes').ColorValue, hex: string) => void; workingProfile?: import('../../engine/color/types').ProfileId; /** The brand token the value comes from. */ token?: TokenRef; /** Only opaque 6-digit colors fit this field (page background). */ opaque?: boolean; /** CSS background of the swatch when it is not just the value (a gradient). */ preview?: string; showValue?: boolean; /** The tool's opacity (0–1) as alpha: A and #RRGGBBAA read and write it. */ alpha?: { value: number; onChange: (opacity: number) => void }; /** Just the swatch, as a round button (the brush row). */ iconOnly?: boolean; /** Called when the popover closes. */ onClose?: () => void; children?: ReactNode; onChange: (v: string, token?: TokenRef, prev?: TokenRef) => void }) {
-  const { label, value, onChange, onClose, showValue = false, iconOnly = false, alpha, children, preview, token, opaque, colorValue, onColorValueChange, workingProfile } = props, binds = 'token' in props;
+export function InlineColor(props: { label: string; value: string; /** Exact managed color recipe (RGB/HSL/Lab/CMYK + profile). */ colorValue?: import('../../engine/color/paintTypes').ColorValue; onColorValueChange?: (cv: import('../../engine/color/paintTypes').ColorValue, hex: string) => void; workingProfile?: import('../../engine/color/types').ProfileId; /** The brand token the value comes from. */ token?: TokenRef; /** Only opaque 6-digit colors fit this field (page background). */ opaque?: boolean; /** CSS background of the swatch when it is not just the value (a gradient). */ preview?: string; showValue?: boolean; /** The tool's opacity (0–1) as alpha: A and #RRGGBBAA read and write it. */ alpha?: { value: number; onChange: (opacity: number) => void }; /** Just the swatch, as a round button (the brush row). */ iconOnly?: boolean; /** Called when the popover closes. */ onClose?: () => void; onDragStart?: () => void; onCommit?: () => void; children?: ReactNode; onChange: (v: string, token?: TokenRef, prev?: TokenRef) => void }) {
+  const { label, value, onChange, onClose, onDragStart, onCommit, showValue = false, iconOnly = false, alpha, children, preview, token, opaque, colorValue, onColorValueChange, workingProfile } = props, binds = 'token' in props;
   const pop = usePopover();
   const sw = useStore((s) => s.ui.swatches) ?? { recent: [], saved: [] };
   const [hex, setHex] = useState(() => hexShown(value, alpha?.value));
@@ -98,7 +127,7 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
   const pickedStyle = useStore(activeStyle), styleSwatches = useStore(useShallow(activeStyleColors));
   const tokens = useMemo(() => (pop.open ? tokenChoices('color', mode, own).filter((t) => !opaque || String(t.ref.value).length === 7) : []), [pop.open, kit, library, mode, own, opaque]);
   const plain = kitColors.filter((c) => (!opaque || c.length === 7) && !tokens.some((t) => t.ref.value === c));
-  const close = () => { rememberColor(value); pop.close(); onClose?.(); };
+  const close = () => { onCommit?.(); rememberColor(value); pop.close(); onClose?.(); };
   const pick = (c: string) => { lastPickedRef.current = c.toLowerCase(); onChange(c); setHex(hexShown(c, alpha?.value)); };
   const choose = (raw: string, ref?: TokenRef) => {
     const p = parseHexAlpha(raw);
@@ -143,8 +172,8 @@ export function InlineColor(props: { label: string; value: string; /** Exact man
           </div>
           <button type="button" className="swatch-close" onClick={close} aria-label={`Close ${label} color picker`}><X size={14} /></button>
         </div>
-        {tab === 'picker' && <ColorPlane value={value} hue={hue} onHueChange={setHue} onChange={pick} />}
-        {tab === 'sliders' && <ColorChannels value={value} hue={hue} onHueChange={setHue} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />}
+        {tab === 'picker' && <ColorPlane value={value} hue={hue} onHueChange={setHue} onDragStart={onDragStart} onCommit={onCommit} onChange={pick} />}
+        {tab === 'sliders' && <ColorChannels value={value} hue={hue} onHueChange={setHue} onDragStart={onDragStart} onCommit={onCommit} onChange={pick} alpha={alpha ? alphaFromOpacity(alpha.value) : undefined} onAlphaChange={alpha ? (a) => alpha.onChange(opacityFromAlpha(a)) : undefined} colorValue={colorValue} onColorValueChange={onColorValueChange ? (cv, h) => { onColorValueChange(cv, h); setHex(hexShown(h, alpha?.value)); } : undefined} workingProfile={workingProfile} />}
         {tab === 'palettes' && (
           <div className="swatch-palettes-scroll">
             <ColorSections onPick={(c) => choose(c)} brandName={kit?.name ?? tokens[0]?.kit} brand={tokens.length + plain.length > 0 ? <div className="swatch-grid">{tokens.map(tokenChip)}{plain.map((c) => chip(c, false))}</div> : undefined} />

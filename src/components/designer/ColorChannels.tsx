@@ -4,12 +4,15 @@ import { colorRgb, colorHsl, rgbHex, hslHex, parseIntRange, setRgbChannel } from
 import type { ColorValue } from '../../engine/color/paintTypes';
 import type { ProfileId } from '../../engine/color/types';
 import { ColorSpacesPanel } from './ColorSpacesPanel';
+import { useDragCommit } from './InlineControls';
 
 /** The channels (sliders), the A slider and the labeled fields of one row: HSLA, RGBA, Lab or ICC-derived CMYK. */
 export function ColorChannels({
   value,
   hue,
   onHueChange,
+  onDragStart,
+  onCommit,
   onChange,
   alpha,
   onAlphaChange,
@@ -20,6 +23,8 @@ export function ColorChannels({
   value: string;
   hue: number;
   onHueChange: (hue: number) => void;
+  onDragStart?: () => void;
+  onCommit?: () => void;
   onChange: (color: string) => void;
   /** The tool's opacity in %, when the tool has one (the brush). */
   alpha?: number;
@@ -28,6 +33,7 @@ export function ColorChannels({
   onColorValueChange?: (cv: ColorValue, hex: string) => void;
   workingProfile?: ProfileId;
 }) {
+  const drag = useDragCommit(onDragStart, onCommit);
   const [mode, setMode] = useState<'hsl' | 'rgb' | 'lab' | 'cmyk'>(
     colorValue?.model === 'cmyk' ? 'cmyk' : colorValue?.model === 'lab' ? 'lab' : 'hsl',
   );
@@ -77,7 +83,7 @@ export function ColorChannels({
     ) : <div className="color-channel-list">
     {channels.map((c, i) => <div key={c.label} className="color-channel" title={`${c.label} (0–${c.max})`}>
       <span className="muted">{c.short}</span>
-      <input className="color-track" type="range" min={0} max={c.max} step={1} value={Math.round(c.value)} aria-label={c.label} style={{ background: c.gradient }} onChange={(e) => {
+      <input className="color-track" type="range" min={0} max={c.max} step={1} value={Math.round(c.value)} aria-label={c.label} style={{ background: c.gradient }} onPointerDown={drag.begin} onPointerUp={drag.finish} onPointerCancel={drag.finish} onLostPointerCapture={drag.finish} onChange={(e) => {
         const next = Number(e.target.value);
         if (mode === 'rgb') { const result = [...rgb]; result[i] = next; onChange(rgbHex(result)); }
         else { const result = [hue, hsl[1], hsl[2]]; result[i] = next; if (i === 0) onHueChange(next); onChange(hslHex(result)); }
@@ -86,7 +92,7 @@ export function ColorChannels({
     </div>)}
     {onAlphaChange && alpha !== undefined && <div className="color-channel" title="Opacity (0–100)">
       <span className="muted">A</span>
-      <input className="color-track" type="range" min={0} max={100} step={1} value={alpha} aria-label="Alpha" style={{ background: `linear-gradient(to right,${value}00,${value}),conic-gradient(#bbb 25%,#fff 0 50%,#bbb 0 75%,#fff 0) 0 0/8px 8px` }} onChange={(e) => onAlphaChange(Number(e.target.value))} />
+      <input className="color-track" type="range" min={0} max={100} step={1} value={alpha} aria-label="Alpha" style={{ background: `linear-gradient(to right,${value}00,${value}),conic-gradient(#bbb 25%,#fff 0 50%,#bbb 0 75%,#fff 0) 0 0/8px 8px` }} onPointerDown={drag.begin} onPointerUp={drag.finish} onPointerCancel={drag.finish} onLostPointerCapture={drag.finish} onChange={(e) => onAlphaChange(Number(e.target.value))} />
       <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
     </div>}
     </div>}
