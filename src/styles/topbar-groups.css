@@ -80,7 +80,10 @@
 
 /* Unified, frameless "Document ▾" trigger + clean Undo/Redo (Codex/Figma style, zero competing boxes). */
 .topbar-slash { color: var(--text-4); font-size: var(--fs-s); user-select: none; margin: 0 -0.125rem; }
+.topbar-doc-group { display: inline-flex; align-items: center; gap: 0.125rem; flex-shrink: 0; }
+.topbar-group-sep { width: 1px; height: 0.875rem; margin: 0 0.25rem; background: color-mix(in srgb, var(--border) 62%, transparent); flex-shrink: 0; }
 .topbar-doc-btn { gap: 0.25rem; height: var(--control-h); padding: 0 0.5rem; border: 0; border-radius: var(--r-s); background: transparent; font-size: var(--fs-s); font-weight: 500; color: var(--text-2); flex-shrink: 0; }
+.topbar-doc-btn.icon-btn { width: var(--control-h); padding: 0; }
 .topbar-doc-btn:hover, .topbar-doc-btn.is-open { background: var(--surface-2); color: var(--text); }
 .topbar-doc-btn.has-proof { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .topbar-doc-proof-icon { flex-shrink: 0; }

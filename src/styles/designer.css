@@ -13,7 +13,7 @@
 
 
 @media (max-width: 767px) { .tool-settings { max-width: 55vw; } }
-.topbar-slot .designer-new-document { order: -2; }
+.topbar-slot .designer-new-document { order: 0; }
 .topbar-slot .designer-import-chat { order: -1; }
 .topbar-slot > .tool-settings { order: -3; }
 .document-picker { position: absolute; left: 3.5rem; top: 0.625rem; z-index: 6; }

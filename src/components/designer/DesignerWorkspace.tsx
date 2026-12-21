@@ -161,18 +161,19 @@ export function DesignerWorkspace() {
     {/* Left (ultra-clean): Document ▾ (New, Import, Save, Library, Export, Page/Background, Color/Proof), Undo/Redo, silent SaveIndicator.
         Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
-      <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly />
-      {doc && (
-        <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs">
-          <span className="topbar-mobile-sep" aria-hidden="true" />
-          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
-        </span>
-      )}
+      <span className="topbar-group-sep" aria-hidden="true" />
+      <span className="topbar-doc-group">
+        <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly />
+        {doc && <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />}
+      </span>
       {doc && !narrow && (
-        <span className="topbar-history" role="toolbar" aria-label="Document history">
-          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
-          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
-        </span>
+        <>
+          <span className="topbar-group-sep" aria-hidden="true" />
+          <span className="topbar-history" role="toolbar" aria-label="Document history">
+            <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+            <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          </span>
+        </>
       )}
       <SaveIndicator />
       {doc && trimmed > 0 && <span className="muted" title="Older undo steps were dropped to keep the history within its memory limit" style={{ fontSize: 'var(--fs-xs)', alignSelf: 'center' }}>History trimmed</span>}
