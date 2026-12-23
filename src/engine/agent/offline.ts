@@ -1,6 +1,8 @@
 import { detectLang, type Lang } from '../../lib/lang';
+import { createDefaultProfile, type ChatProfile } from '../../store/chatProfiles';
 import { OPS } from '../ops';
 import { gateOps } from './force';
+import { buildOfflineChatReply } from './offlineChat';
 import type { RawPlan, RawStep } from '../plan';
 import type { Workflow } from '../skills';
 import type { AgentQuestion, AgentStyle, AssetKind, Workspace } from '../types';
@@ -26,6 +28,9 @@ export interface OfflineInput {
   skillHint?: string;
   workflow?: Workflow;
   doc?: { width: number; height: number };
+  profile?: ChatProfile;
+  modelLabel?: string;
+  turnIndex?: number;
 }
 
 const T = {
@@ -86,10 +91,16 @@ const has = (t: string, re: RegExp) => re.test(t);
 export function isConversational(text: string): boolean {
   const t = text.trim().toLowerCase();
   if (!t) return true;
+  if (t.startsWith('/')) return true;
+  const politeCreative = /^(¿?\s*(puedes|podr[ií]as|me\s+ayudas\s+a)|help\s+me|can\s+you)\s+(crear|generar|hacer|dise[ñn]ar|dibujar|animar|create|generate|make|design|draw|animate)\b/i;
+  if (politeCreative.test(t)) return false;
+  const questionOrHelp =
+    /^(¿|c[oó]mo\s+(funciona|uso|se\s+usa|creo|hago|genero|conecto|puedo|empiezo)|qu[eé]\s+(es|son|puedes|haces|perfil|modelo|significa)|qui[eé]n\s+eres|para\s+qu[eé]\s+sirve|cu[aá]nto\s+cuesta|dame\s+ideas|insp[ií]rame|ayuda\b|help\b|how\s+(do|does|to|can)|what\s+(is|are|can|do|model|profile)|who\s+are\s+you|give\s+me\s+ideas|inspire\s+me|prompt\s+tips|consejos?\s+de\s+prompt|est[aá]s\s+offline|are\s+you\s+offline)/i;
+  if (questionOrHelp.test(t)) return true;
   const creative =
-    /(crea|create|genera|generat|haz|make|diseñ|design|dibuj|draw|anima|render|foto|photo|imagen|image|video|vídeo|clip|p[oó]ster|cartel|logo|banner|flyer|escena|scene|retrato|portrait|producto|product|relight|ilumina|upscale|fondo|background|flujo|flow|storyboard)/;
+    /\b(crea|crear|create|genera|generar|generate|haz|make|dise[ñn]a|dise[ñn]ar|design|dibuj[ae]|draw|anima|animate|render|foto|photo|imagen|im[aá]genes|image|images|video|v[ií]deo|clip|p[oó]ster|cartel|logo|banner|flyer|escena|scene|retrato|portrait|producto|product|relight|ilumina|upscale|fondo|background|flujo|flow|storyboard)\b/i;
   if (creative.test(t)) return false;
-  return t.length < 140;
+  return t.length < 240;
 }
 
 function detectVideo(t: string): boolean {
@@ -162,7 +173,16 @@ export function offlinePlan(input: OfflineInput): OfflineAction {
   const tx = T[lang];
   const low = request.toLowerCase();
 
-  if (isConversational(request) && !input.attachments.length) return { kind: 'reply', text: tx.help };
+  if (isConversational(request) && !input.attachments.length) {
+    const profile = input.profile ?? createDefaultProfile();
+    const reply = buildOfflineChatReply({
+      text: request,
+      profile,
+      modelLabel: input.modelLabel ?? 'Local planner',
+      turnIndex: input.turnIndex ?? 0,
+    });
+    return { kind: 'reply', text: reply || tx.help };
+  }
 
   const wantsVideo = detectVideo(low);
   const aspect = detectAspect(low) ?? aspectFromAnswer(input.answers.format);

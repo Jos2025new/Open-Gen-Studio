@@ -22,6 +22,7 @@ import { VISUAL_MEDIA_KINDS, type AgentQuestion, type AgentState, type Estimate,
 import { localTimeZone, type ChatMessageMeta } from '../feedMeta';
 import { placeFor } from '../place';
 import { appendFeed, patchSession, toast, updateFeedItem, useStore } from '../../store/store';
+import { resolveSessionProfile } from '../../store/chatProfiles';
 import { editCompound, onNodesRemoved } from '../nodecore/edit';
 import { suggestModel } from './modelIndex';
 import { recordMetric } from './metrics';
@@ -176,11 +177,18 @@ export const feedOfChat = (sessionId: string, chatNodeId: string) => feedOfChatI
 /** The feed one agent owns: what carries its id, plus what predates agent ids (the first agent's). */
 export const feedOfAgent = (sessionId: string, owner: string) => feedOfAgentIn(get().sessions[sessionId], owner);
 
-/** The provider and model of the agent a turn is for: the node's own choice, else the global one. */
+/** The provider and model of the agent a turn is for: node override, else active chat profile override, else global composer/settings. */
 export function agentChoice(sessionId: string = get().activeSessionId, agentNodeId?: string): { provider: LlmProviderId | 'offline'; model: string } {
   const own = agentNodeOf(sessionId, resolveOwner(sessionId, agentNodeId))?.data;
   const chosen = own?.kind === 'ref' ? own.llm : undefined;
-  return chosen ? { provider: chosen.provider as LlmProviderId | 'offline', model: chosen.model } : get().settings.agent;
+  if (chosen) return { provider: chosen.provider as LlmProviderId | 'offline', model: chosen.model };
+  const st = get();
+  const profile = resolveSessionProfile(st, sessionId);
+  if (profile.modelMode === 'offline') return { provider: 'offline', model: '' };
+  if (profile.modelMode === 'custom' && profile.model?.provider && profile.model.model) {
+    return { provider: profile.model.provider, model: profile.model.model };
+  }
+  return st.settings.agent;
 }
 
 export function agentEngine(sessionId: string = get().activeSessionId, agentNodeId?: string): { kind: 'llm'; provider: 'openrouter' | 'nanogpt' | 'atlas'; model: string; key: string } | { kind: 'offline' } {

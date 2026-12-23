@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Check, Contrast, Droplet, Minus, Palette, Plus, Shapes, SwatchBook, Type, Zap } from '../ui/icons';
+import { Check, Contrast, Droplet, LayoutGrid, Minus, Palette, Plus, Shapes, SwatchBook, Type, Zap } from '../ui/icons';
 import { ACCENT_CHOICES, BASE_CHOICES, TEXT_SCALES, currentTextScale, readContrast, readIconSet, readReduceMotion, readStrongFocus, readTheme, setAccent, setBase, setContrast, setIconSet, setReduceMotion, setStrongFocus, stepTextScale, subscribePrefs, watchSystemTheme, type AccentChoice, type BaseChoice, type ContrastChoice, type IconSet } from '../../lib/theme';
+import type { Workspace } from '../../engine/types';
+import { setSettings, useStore } from '../../store/store';
 import { IconButton, Segmented, Toggle } from '../ui/primitives';
 import { SetGroup, SetRow } from './settings/SettingsRows';
 
@@ -10,6 +12,12 @@ const ACCENT_LABELS: Record<AccentChoice, string> = { lima: 'Default (lime)', az
 const CONTRAST_OPTIONS: Array<{ value: ContrastChoice; label: string }> = [{ value: 'soft', label: 'Soft' }, { value: 'normal', label: 'Normal' }, { value: 'high', label: 'High' }];
 
 const ICON_SET_OPTIONS: Array<{ value: IconSet; label: string }> = [{ value: 'lucide', label: 'Lucide' }, { value: 'phosphor', label: 'Phosphor' }, { value: 'obra', label: 'Obra' }];
+
+const DEFAULT_SPACE_OPTIONS: Array<{ value: Workspace; label: string }> = [
+  { value: 'chat', label: 'Chat' },
+  { value: 'node', label: 'Nodes' },
+  { value: 'designer', label: 'Designer' },
+];
 
 /** A small picture of a base drawn with its own tokens: page, side bar, a panel with a line of text, the highlight. */
 const Mini = ({ base }: { base: string }) => <span className="theme-mini" data-base={base}><i className="tm-side" /><i className="tm-panel"><i className="tm-line" /><i className="tm-dot" /></i></span>;
@@ -25,9 +33,15 @@ export function AppearanceSection() {
   const motion = useSyncExternalStore(subscribePrefs, readReduceMotion);
   const focus = useSyncExternalStore(subscribePrefs, readStrongFocus);
   const icons = useSyncExternalStore(subscribePrefs, readIconSet);
+  const defaultSpace = useStore((s) => s.settings.defaultSpace ?? 'chat');
   useEffect(() => watchSystemTheme(), []);
   return (
     <>
+    <SetGroup icon={LayoutGrid} title="Workspace">
+      <SetRow icon={LayoutGrid} label="Default space" tip="The space new sessions start with (Chat by default).">
+        <Segmented value={defaultSpace} options={DEFAULT_SPACE_OPTIONS} onChange={(v) => setSettings({ defaultSpace: v })} size="sm" />
+      </SetRow>
+    </SetGroup>
     <SetGroup icon={Palette} title="Theme">
       <SetRow col icon={SwatchBook} label="Base" tip="System follows your device: Atlas in dark, Light in light.">
         <div className="theme-thumbs" role="radiogroup" aria-label="Base">

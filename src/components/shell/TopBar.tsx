@@ -4,6 +4,7 @@ import { ArrowLeft, MessageSquare, PenTool, Workflow, type LucideIcon } from '..
 import { renameSession, setUi, useStore, type UiState } from '../../store/store';
 import { usePopover } from '../ui/Popover';
 import { SessionSwitcher } from './SessionSwitcher';
+import { SpaceTabsButton } from './SpaceTabsButton';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import type { RemoteProviderId, Workspace } from '../../engine/types';
 import { StudioReopen } from '../studio/StudioReopen';
@@ -162,20 +163,14 @@ export function TopBar({
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
-        {!home && !space && !studioHubOpen && onBackToHub && (
-          <button
-            type="button"
-            className="topbar-hub-back"
-            aria-label="Back"
-            data-topbar-hub-back
-            onClick={onBackToHub}
-          >
-            <ArrowLeft size={16} />
-          </button>
+        {!home && !space && !studioHubOpen && (
+          <SpaceTabsButton onBackToHub={onBackToHub} />
         )}
         {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} homeReturn={homeReturn} title={title} />}
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
-        {!home && !studioHubOpen && !hideSessionChrome && !(narrow && workspace === 'designer' && !omni) && <>
+        {/* Always mounted (hidden on Home), so the portals into it survive a visit to Home. */}
+        <div id="workspace-actions-start" className="topbar-slot topbar-slot-start" />
+        {!home && !studioHubOpen && !hideSessionChrome && !(narrow && workspace === 'designer' && !omni) && (!(workspace === 'chat' && !omni) || editing) && <>
           {editing ? (
             <input
               ref={inputRef}
@@ -197,37 +192,70 @@ export function TopBar({
             <SessionSwitcher activeId={sessionId} title={title} onRename={() => setEditing(true)} />
           )}
         </>}
-        {/* Always mounted (hidden on Home), so the portals into it survive a visit to Home. */}
-        <div id="workspace-actions-start" className="topbar-slot topbar-slot-start" />
       </div>
       <div className="topbar-right">
-        <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-        {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
-          <TopBarRightMenu
-          open={menuPop.open}
-          subPanel={subPanel}
-          onToggle={() => {
-            if (menuPop.open || subPanel) {
-              closeAll();
-            } else {
-              closeAll();
-              menuPop.setOpen(true);
-            }
-          }}
-          onClose={closeAll}
-          onOpenSub={(panel) => {
-            menuPop.close();
-            setSubPanel(panel);
-          }}
-          anchorRef={menuPop.ref}
-          home={Boolean(home)}
-          hasSession={hasSession}
-          onRename={() => setEditing(true)}
-          link={link}
-          connectedCount={connected.length}
-          shownProviders={shownProviders}
-          onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
-          />
+        {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat' ? (
+          <div className="cp-topbar-pill">
+            <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
+            {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
+              <TopBarRightMenu
+                open={menuPop.open}
+                subPanel={subPanel}
+                onToggle={() => {
+                  if (menuPop.open || subPanel) {
+                    closeAll();
+                  } else {
+                    closeAll();
+                    menuPop.setOpen(true);
+                  }
+                }}
+                onClose={closeAll}
+                onOpenSub={(panel) => {
+                  menuPop.close();
+                  setSubPanel(panel);
+                }}
+                anchorRef={menuPop.ref}
+                home={Boolean(home)}
+                hasSession={hasSession}
+                onRename={() => setEditing(true)}
+                link={link}
+                connectedCount={connected.length}
+                shownProviders={shownProviders}
+                onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
+              />
+            )}
+          </div>
+        ) : (
+          <>
+            <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
+            {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
+              <TopBarRightMenu
+                open={menuPop.open}
+                subPanel={subPanel}
+                onToggle={() => {
+                  if (menuPop.open || subPanel) {
+                    closeAll();
+                  } else {
+                    closeAll();
+                    menuPop.setOpen(true);
+                  }
+                }}
+                onClose={closeAll}
+                onOpenSub={(panel) => {
+                  menuPop.close();
+                  setSubPanel(panel);
+                }}
+                anchorRef={menuPop.ref}
+                home={Boolean(home)}
+                hasSession={hasSession}
+                onRename={() => setEditing(true)}
+                link={link}
+                connectedCount={connected.length}
+                shownProviders={shownProviders}
+                onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
+              />
+            )}
+          </>
         )}
         {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat' ? <StudioReopen /> : null}
         <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />

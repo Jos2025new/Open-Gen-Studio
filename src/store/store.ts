@@ -43,8 +43,9 @@ import type {
 import type { CatalogState, CatalogStatus, ComposerState, Settings, Toast } from './storeTypes';
 import type { Project } from './projects';
 import type { ProjectDocument } from './documents';
+import { ensureChatProfiles, type ChatProfile } from './chatProfileModel';
 export type { CatalogState, CatalogStatus, ComposerState, Settings, Toast };
-export type { Project, ProjectDocument };
+export type { Project, ProjectDocument, ChatProfile };
 
 export interface UiState extends PageUiPrefs {
   workspace: Workspace;
@@ -166,6 +167,8 @@ export interface AppState {
   projects: Record<string, Project>;
   /** Imported or created documents (.md, .txt, .docx, .pdf, .svg) for Projects, Chat and Designer. */
   documents: Record<string, ProjectDocument>;
+  /** Global Studio chat profiles, reusable across projects/sessions and invocable via @Name. */
+  chatProfiles: Record<string, ChatProfile>;
   composer: ComposerState;
   catalog: CatalogState;
   ui: UiState;
@@ -231,6 +234,7 @@ const initial: AppState = {
   library: [],
   projects: {},
   documents: {},
+  chatProfiles: ensureChatProfiles(),
   composer: {
     mode: 'agent',
     agentStyle: 'auto',
@@ -289,6 +293,7 @@ export const useStore = create<AppState>()(
       library: s.library,
       projects: s.projects,
       documents: s.documents,
+      chatProfiles: s.chatProfiles,
       composer: { ...s.composer, editing: undefined } as Omit<ComposerState, 'editing'>,
       ui: pickUi(s.ui),
     }),
@@ -463,11 +468,14 @@ export { toast, dismissToast } from './toasts';
 // Sessions
 
 export function newSession(): string {
+  const defaultSpace = get().settings.defaultSpace ?? 'chat';
   const s = createSession();
+  s.openSpaces = [defaultSpace];
   set((st) => ({
     sessions: { ...st.sessions, [s.id]: s },
     activeSessionId: s.id,
     composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null },
+    ui: { ...st.ui, workspace: defaultSpace, omni: false },
   }));
   return s.id;
 }

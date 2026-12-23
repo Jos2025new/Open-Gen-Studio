@@ -405,13 +405,24 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
       value={text}
       {...mentions.aria}
       placeholder={mode === 'agent' ? PLACEHOLDER.agent[workspace] : PLACEHOLDER[mode]}
-      onChange={(e) => { setComposer({ text: e.target.value }); mentions.sync(e.currentTarget); }}
+      onChange={(e) => {
+        const v = e.target.value;
+        setComposer({ text: v.trim().length === 0 ? '' : v });
+        mentions.sync(e.currentTarget);
+      }}
       onSelect={(e) => mentions.sync(e.currentTarget)}
-      onBlur={mentions.onBlur}
+      onBlur={() => {
+        if (text && !text.trim()) setComposer({ text: '' });
+        mentions.onBlur();
+      }}
       onKeyDown={(e) => {
         if (mentions.onKeyDown(e)) return;
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
           e.preventDefault();
+          if (!text.trim() && !liveAttachments.length) {
+            if (text) setComposer({ text: '' });
+            return;
+          }
           submit();
         }
       }}

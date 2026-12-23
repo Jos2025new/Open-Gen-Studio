@@ -177,11 +177,11 @@ export function Sidebar() {
       onMouseEnter={peeking ? showPeek : undefined} onMouseLeave={peeking ? hidePeek : undefined}
       onBlur={peeking ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hidePeek(); } : undefined}>
       <div className="brand">
-        <span className="brand-mark" aria-hidden />
+        {!(folded && !peeking) ? <span className="brand-mark" aria-hidden /> : null}
         <span className="brand-name">Open Gen Studio</span>
         <button
           type="button"
-          className="side-collapse"
+          className={`side-collapse ${folded && !peeking ? 'is-menu-lines' : ''}`}
           aria-label={narrow ? (folded ? 'Open menu' : 'Close menu') : (folded ? 'Pin panel' : 'Collapse panel upward')}
           aria-expanded={!folded}
           data-tip={narrow ? undefined : (folded ? 'Pin panel' : 'Collapse panel upward')}
@@ -195,14 +195,17 @@ export function Sidebar() {
             setFolded(!folded);
           }}
         >
-          {folded
-            ? (narrow ? (
-              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="18" height="18" x="3" y="3" rx="2" />
-                <path d="M9 3v18" />
-              </svg>
-            ) : <Pin size={15} />)
-            : (narrow ? <X size={18} strokeWidth={1.75} /> : <PinOff size={15} />)}
+          {folded && !peeking ? (
+            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+              <path d="M4 7h16" />
+              <path d="M4 12h16" />
+              <path d="M4 17h16" />
+            </svg>
+          ) : folded ? (
+            <Pin size={15} />
+          ) : (
+            narrow ? <X size={18} strokeWidth={1.75} /> : <PinOff size={15} />
+          )}
         </button>
       </div>
       <div className="side-group">

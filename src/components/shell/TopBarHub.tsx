@@ -2,7 +2,7 @@ import { useMemo, useState, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   Archive, ArchiveRestore, ChartNoAxesColumn, ChevronRight, Eye, EyeOff,
-  History, Loader, Pencil, Pin, PinOff, Trash,
+  MoreHorizontal, Pencil, Pin, PinOff, Trash,
 } from '../ui/icons';
 import type { RemoteProviderId } from '../../engine/types';
 import { deleteSession } from '../../engine/actions';
@@ -18,26 +18,6 @@ import { GenerationsPanel } from './GenerationsPanel';
 import { RunningNote } from './SessionRow';
 import { SessionInfoContent } from './SessionTools';
 import { setLeftSlot } from './topbarSlot';
-
-/** Three horizontal lines (☰) for the far-right control center trigger. */
-function MenuLinesIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M4 7h16" />
-      <path d="M4 12h16" />
-      <path d="M4 17h16" />
-    </svg>
-  );
-}
 
 export type RightSubPanel = 'connected' | 'spending' | 'generations' | null;
 
@@ -84,10 +64,6 @@ export function TopBarRightMenu({
     () => Object.values(generations).filter((g) => g.status === 'queued' || g.status === 'running').length,
     [generations],
   );
-  const totalGens = useMemo(
-    () => Object.values(generations).filter((g) => g.sessionId === sessionId).length,
-    [generations, sessionId],
-  );
   const spend = useMemo(
     () => summarizeSpend(spendLog.filter((e) => e.sessionId === sessionId), 0),
     [spendLog, sessionId],
@@ -128,7 +104,7 @@ export function TopBarRightMenu({
           onToggle();
         }}
       >
-        <MenuLinesIcon size={16} />
+        <MoreHorizontal size={16} />
         <span
           className={`topbar-more-dot ${runningCount > 0 ? 'is-busy' : link.on ? 'is-on' : 'is-off'}`}
           aria-hidden="true"
@@ -167,37 +143,17 @@ export function TopBarRightMenu({
               </button>
 
               {!home && hasSession && (
-                <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pc-menu-item topbar-menu-status"
-                    onClick={() => onOpenSub('spending')}
-                  >
-                    <ChartNoAxesColumn size={15} aria-hidden="true" />
-                    <span>Session info &amp; spending</span>
-                    <span className="topbar-menu-meta num">{spendLabel}</span>
-                    <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pc-menu-item topbar-menu-status"
-                    onClick={() => onOpenSub('generations')}
-                  >
-                    {runningCount > 0
-                      ? <Loader size={15} className="spin" aria-hidden="true" />
-                      : <History size={15} aria-hidden="true" />}
-                    <span>Generations</span>
-                    {runningCount > 0
-                      ? <span className="pc-menu-badge is-accent num">{runningCount} running</span>
-                      : totalGens > 0
-                        ? <span className="topbar-menu-meta num">{totalGens}</span>
-                        : null}
-                    <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="pc-menu-item topbar-menu-status"
+                  onClick={() => onOpenSub('spending')}
+                >
+                  <ChartNoAxesColumn size={15} aria-hidden="true" />
+                  <span>Session info &amp; spending</span>
+                  <span className="topbar-menu-meta num">{spendLabel}</span>
+                  <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
+                </button>
               )}
 
               {!home && session && (

@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  LayoutGrid,
+  MessageSquare,
+  Network,
+  PenTool,
+  Plus,
+  Workflow,
+  X,
+  type LucideIcon,
+} from '../ui/icons';
+import { toast, useStore } from '../../store/store';
+import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
+import { openOmni, openSpace, SPACES } from './navModel';
+
+export type SessionSpaceId = 'chat' | 'node' | 'designer' | 'omni';
+
+declare module '../../engine/types' {
+  interface Session {
+    /** Spaces currently open as tabs in this session (max 1 per type). */
+    openSpaces?: SessionSpaceId[];
+  }
+}
+
+interface SpaceDef {
+  id: SessionSpaceId;
+  label: string;
+  icon: LucideIcon;
+  open: () => void;
+}
+
+const SPACE_DEFS: readonly SpaceDef[] = [
+  { id: 'chat', label: 'Chat', icon: MessageSquare, open: () => openSpace(SPACES[0]) },
+  { id: 'node', label: 'Nodes', icon: Workflow, open: () => openSpace(SPACES[1]) },
+  { id: 'designer', label: 'Designer', icon: PenTool, open: () => openSpace(SPACES[2]) },
+  { id: 'omni', label: 'Omnicanvas', icon: Network, open: () => openOmni() },
+];
+
+function uniqueSpaces(list: readonly SessionSpaceId[] | undefined, active: SessionSpaceId): SessionSpaceId[] {
+  const valid = new Set<SessionSpaceId>(['chat', 'node', 'designer', 'omni']);
+  const out: SessionSpaceId[] = [];
+  if (Array.isArray(list)) {
+    for (const id of list) {
+      if (valid.has(id) && !out.includes(id)) out.push(id);
+    }
+  }
+  if (!out.includes(active)) out.push(active);
+  return out;
+}
+
+function setSessionSpaces(sessionId: string, spaces: SessionSpaceId[]): void {
+  useStore.setState((st) => {
+    const s = st.sessions[sessionId];
+    if (!s) return {};
+    return { sessions: { ...st.sessions, [sessionId]: { ...s, openSpaces: spaces } } };
+  });
+}
+
+export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
+  const sessionId = useStore((s) => s.activeSessionId);
+  const session = useStore((s) => s.sessions[s.activeSessionId]);
+  const workspace = useStore((s) => s.ui.workspace);
+  const omni = useStore((s) => Boolean(s.ui.omni));
+  const pop = usePopover();
+  const [confirmClose, setConfirmClose] = useState<SessionSpaceId | null>(null);
+
+  useEffect(() => {
+    if (!pop.open) setConfirmClose(null);
+  }, [pop.open]);
+
+  const activeSpace: SessionSpaceId = omni ? 'omni' : workspace;
+  const openSpaces = useMemo(
+    () => uniqueSpaces(session?.openSpaces, activeSpace),
+    [session?.openSpaces, activeSpace],
+  );
+  const closedSpaces = useMemo(
+    () => SPACE_DEFS.filter((d) => !openSpaces.includes(d.id)),
+    [openSpaces],
+  );
+
+  const rawOpenSpaces = session?.openSpaces;
+  // Keep the currently visited space registered as an open tab (max 1 per type).
+  useEffect(() => {
+    if (!sessionId) return;
+    if (!Array.isArray(rawOpenSpaces) || !rawOpenSpaces.includes(activeSpace)) {
+      setSessionSpaces(sessionId, uniqueSpaces(rawOpenSpaces, activeSpace));
+    }
+  }, [sessionId, rawOpenSpaces, activeSpace]);
+
+  const summaryFor = (id: SessionSpaceId): string => {
+    if (!session) return '';
+    if (id === 'chat') {
+      const n = session.feed.filter((f) => f.type === 'user' || f.type === 'assistant').length;
+      return n ? `${n} msg${n === 1 ? '' : 's'}` : 'Empty';
+    }
+    if (id === 'node') {
+      const n = session.graph.nodes.length;
+      return n ? `${n} node${n === 1 ? '' : 's'}` : 'Empty';
+    }
+    if (id === 'designer') {
+      const n = session.docs.length;
+      return n ? `${n} doc${n === 1 ? '' : 's'}` : 'Empty';
+    }
+    return 'Session graph';
+  };
+
+  const activate = (id: SessionSpaceId) => {
+    const def = SPACE_DEFS.find((d) => d.id === id);
+    if (!def) return;
+    if (!openSpaces.includes(id)) setSessionSpaces(sessionId, [...openSpaces, id]);
+    def.open();
+    pop.close();
+  };
+
+  const closeTab = (id: SessionSpaceId) => {
+    if (openSpaces.length <= 1) return;
+    const def = SPACE_DEFS.find((d) => d.id === id);
+    const prevSpaces = [...openSpaces];
+    const next = openSpaces.filter((x) => x !== id);
+    setConfirmClose(null);
+    setSessionSpaces(sessionId, next);
+    if (activeSpace === id) {
+      const fallback = SPACE_DEFS.find((d) => d.id === next[0]);
+      fallback?.open();
+    }
+    if (def) {
+      toast(`Closed ${def.label} space`, 'info', undefined, {
+        label: 'Undo',
+        run: () => {
+          setSessionSpaces(sessionId, prevSpaces);
+          def.open();
+        },
+      });
+    }
+  };
+
+  return (
+    <>
+      <button
+        ref={pop.ref}
+        type="button"
+        className={`topbar-space-tabs-btn ${pop.open ? 'is-open' : ''}`}
+        aria-label={`Session spaces (${openSpaces.length} open)`}
+        aria-haspopup="dialog"
+        aria-expanded={pop.open}
+        title="Session spaces"
+        onClick={pop.toggle}
+      >
+        <LayoutGrid size={16} />
+        {openSpaces.length > 1 ? <span className="space-tabs-count num">{openSpaces.length}</span> : null}
+      </button>
+
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} align="start" label="Session spaces">
+        <PopoverHeader title="Spaces" />
+        <div className="space-tabs-grid" role="list">
+          {openSpaces.map((id) => {
+            const def = SPACE_DEFS.find((d) => d.id === id)!;
+            const Icon = def.icon;
+            const isActive = id === activeSpace;
+            return (
+              <div key={id} className={`space-tab-card ${isActive ? 'is-active' : ''}`} role="listitem">
+                <button type="button" className="space-tab-hit" onClick={() => activate(id)}>
+                  <span className="space-tab-icon"><Icon size={15} /></span>
+                  <span className="space-tab-text">
+                    <span className="space-tab-name">{def.label}</span>
+                    <span className="space-tab-meta">{summaryFor(id)}</span>
+                  </span>
+                </button>
+                {openSpaces.length > 1 ? (
+                  <button
+                    type="button"
+                    className="space-tab-close"
+                    aria-label={`Close ${def.label}`}
+                    title={`Close ${def.label}`}
+                    onClick={() => setConfirmClose(id)}
+                  >
+                    <X size={12} />
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+
+        {confirmClose ? (
+          <div className="space-tabs-confirm" role="alertdialog" aria-label="Confirm close space">
+            <span>
+              Close <strong>{SPACE_DEFS.find((d) => d.id === confirmClose)?.label}</strong>? Your work stays saved.
+            </span>
+            <div className="space-tabs-confirm-btns">
+              <button type="button" onClick={() => setConfirmClose(null)}>Cancel</button>
+              <button type="button" className="is-danger" onClick={() => closeTab(confirmClose)}>Close</button>
+            </div>
+          </div>
+        ) : null}
+
+        {closedSpaces.length ? (
+          <div className="space-tabs-add">
+            <span className="space-tabs-add-label">Add space</span>
+            <div className="space-tabs-add-row">
+              {closedSpaces.map((def) => {
+                const Icon = def.icon;
+                return (
+                  <button key={def.id} type="button" className="space-tab-add-chip" onClick={() => activate(def.id)}>
+                    <Plus size={12} />
+                    <Icon size={13} />
+                    <span>{def.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {onBackToHub ? (
+          <div className="space-tabs-foot">
+            <button
+              type="button"
+              className="space-tabs-hub-btn"
+              data-topbar-hub-back
+              onClick={() => {
+                pop.close();
+                onBackToHub();
+              }}
+            >
+              <ArrowLeft size={13} />
+              <span>All sessions (Studio Hub)</span>
+            </button>
+          </div>
+        ) : null}
+      </Popover>
+    </>
+  );
+}

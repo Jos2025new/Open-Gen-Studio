@@ -29,6 +29,7 @@ import { viewReferenceLabel } from './assetSearch';
 import { assetShape } from './agentUtils';
 import { mentionableSubjects } from '../libraryTypes';
 import { libraryLines } from '../activeKit';
+import { resolveSessionProfile } from '../../store/chatProfiles';
 
 export { SYSTEM_PROMPT } from './systemPrompt';
 
@@ -136,6 +137,12 @@ export function buildContext(session: Session, opts: { workspace: Workspace; sty
   const st = get();
   const lines: string[] = [];
   lines.push(`workspace: ${opts.workspace}`);
+  const profile = resolveSessionProfile(st, session.id);
+  if (profile.id !== 'default' || profile.instructions || profile.description) {
+    const enabledFns = Object.entries(profile.functions).filter(([, on]) => on).map(([k]) => k).join(', ');
+    lines.push(`chat profile: ${profile.name}${profile.description ? ` — ${profile.description}` : ''}${enabledFns ? ` · enabled functions: ${enabledFns}` : ''}`);
+    if (profile.instructions) lines.push(`profile instructions: ${profile.instructions}`);
+  }
   lines.push(...studioLine());
   // State only, no orders: these lines stay in the history.
   lines.push(

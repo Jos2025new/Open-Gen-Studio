@@ -233,8 +233,11 @@ export function deleteSession(sessionId: string): void {
   const s = st.sessions[sessionId];
   if (!s) return;
   stopSession(sessionId);
-  // Images of library items outlive the session that made them.
+  // Images of library items and global chat profile avatars outlive the session that made them.
   const kept = libraryAssetSet(st.library);
+  for (const p of Object.values(st.chatProfiles ?? {})) {
+    if (p.avatar?.kind === 'asset' && p.avatar.value) kept.add(p.avatar.value);
+  }
   // Running generations are not canceled (the provider may charge anyway): they finish and jobs.purgeDiscarded removes them.
   const active = new Set(Object.values(st.generations).filter((g) => g.sessionId === sessionId && isRunning(g.id)).map((g) => g.id));
   const assetIds = Object.values(st.assets).filter((a) => a.sessionId === sessionId && !a.kept && !kept.has(a.id) && !(a.generationId && active.has(a.generationId))).map((a) => a.id);
