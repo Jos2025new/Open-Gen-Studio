@@ -4,6 +4,10 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `104` (`main` `769e7e0b`, 2026-12-24)
+
+- **Micro-ola UX Quick Wins (`task/ux-quick-wins`, `769e7e0b`):** QW1 desambiguación a11y `"Control center"` → `"Studio menu"` / `"Prompt options"`, QW2 orden `Size → Opacity → Color (+ Texture)` en `BrushSettings.tsx`, QW3 poda `45vh` muerta en `designer.css:5`, QW4 `VideoDirectorBar` (`Swap ⇄`, `Extract last frame ($0)` con guardas `mountedRef`/`extractingRef`, slots cuadrados con etiqueta arriba y `Camera move` plegable), QW5 `COMMAND_SHORTCUTS` 1:1 + iconos semánticos (`Undo2`/`Redo2`/`Copy`/`ClipboardCopy`/`Group`/`Ungroup`/`Layers`) en `CommandPalette`. Evidencia: auditoría Neon (`FUSIONABLE SÍ`), `tests/adversarial-ux-quick-wins.test.tsx` (`17/17`), capturas ANTES/DESPUÉS Desktop/Móvil, `npm test` full (`22/22` + `939/939` suites, `6721` passed, `0` fallos). Detalle en [104](history/104-ux-quick-wins.md).
+
 ## Cerrado en `103` (`main` `42ba01c4`, 2026-12-24)
 
 - **B4 (`ExportPanel` `Simple | Advance`) y New Document / Presets unificados (`5db1cf81`, `task/new-doc-presets`):** `NewDocumentDialog` (`Simple | Advance`), rediseño completo de `ExportPanel` (`ExportSimpleTab`/`ExportAdvanceTab`/`ExportAdvanceBlocks`, `whole-objects` con pasteboard/preview/escala/`Name`/PDF), `pagePresets` categorizados (`Share / Print / Work / Apps`) compartidos con `PageEditOverlay`/`DocPageActions`, A4 a `300 dpi` con guarda `8192 px` y retirada de componentes legacy. Evidencia: `npm run check` 22/22, `268/268` tests + `npm test` full + auditoría Helium (`FUSIONABLE SÍ`), detalle en [103](history/103-new-doc-presets-import-zip-ux-next-close.md).

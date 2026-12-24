@@ -1,14 +1,14 @@
 # Pendientes: índice priorizado
 
-Lista única de lo abierto, ordenada por prioridad y con su **fecha de origen**. Sincronizada el 2026-12-24 sobre `main` (`42ba01c4`). Lo ya resuelto está en [pendientes-cerrados](pendientes-cerrados.md), con su evidencia.
+Lista única de lo abierto, ordenada por prioridad y con su **fecha de origen**. Sincronizada el 2026-12-24 sobre `main` (`769e7e0b`). Lo ya resuelto está en [pendientes-cerrados](pendientes-cerrados.md), con su evidencia.
 
 **Prioridad** (criterio del usuario): *crítico* = promesa rota (el modelo o proveedor nunca cambia solo, nunca gastar más de lo mostrado, una alerta nunca dice algo falso), entregable equivocado, fricción de uso, datos y claves. *Alto* = velocidad o interfaz que se frena con el uso, y riesgos de dinero o datos que se pueden acotar. *Medio* = probar o completar. *Bajo* = opcional o sin decidir.
 
 **Cómo se mantiene.** Una fila por ítem, con ID estable (A1, B2…) usado en los archivos de detalle. Al cerrar uno: se quita de aquí y de abierto en su detalle y pasa a [cerrados](pendientes-cerrados.md) con commit o test. Evidencia: **código**, **test**, **sandbox** (`5183`), **usuario**, **informe** (2026-10-21), **propuesta**.
 
-## Núcleo de nodos, UX y cierre `103` (2026-12-24)
+## Núcleo de nodos, UX y cierres `103`–`104` (2026-12-24)
 
-- **Ciclo `docs/ux-next/` cerrado como histórico (`103`):** re-diagnóstico Helium + Neon; `Simple ↔ Studio`, 4 Personas en `TopBar` y `ContextualActionStrip` descartados; extraídos 5 *quick wins* KISS (desambiguar `"Control center"`, `BrushSettings` orden nuclear, poda `45vh` en `designer.css:5`, `Swap`/`extract_frame` en `VideoDirectorBar`, `COMMAND_SHORTCUTS` 1:1). Bloques grandes (Foto Pro, Video Timeline, Audio Multipista, Nodos multimodales) quedan como RFCs independientes. Ver [103](history/103-new-doc-presets-import-zip-ux-next-close.md) y [ux-next](ux-next/README.md).
+- **Ciclo `docs/ux-next/` cerrado como histórico (`103`) y 5 *quick wins* cerrados (`104`):** `task/ux-quick-wins` (`769e7e0b`) cerró los 5 *quick wins* KISS (desambiguación `"Control center"`, `BrushSettings` orden nuclear, poda `45vh` en `designer.css:5`, `VideoDirectorBar` `Swap`/`Extract last frame ($0)`/slots cuadrados/`Camera move` plegable, `COMMAND_SHORTCUTS` 1:1 + iconos en `CommandPalette`). Bloques grandes (Foto Pro, Video Timeline, Audio Multipista, Nodos multimodales) quedan como RFCs independientes. Ver [103](history/103-new-doc-presets-import-zip-ux-next-close.md), [104](history/104-ux-quick-wins.md) y [ux-next](ux-next/README.md).
 - **Cierre `103` (`main` `42ba01c4`):** integradas `task/plan-nodal` (`aae271c4`, postergada), `task/new-doc-presets` (`5db1cf81`: `New Document`, `B4` `ExportPanel` `Simple | Advance`, `pagePresets` unificados) y `task/import-zip` (`42ba01c4`: **F5** importar `.zip` + export `fflate`).
 - **Siguiente bloque prioritario de Export y Designer (2026-12-21, registrado para abordar pronto):**
   - **Motor de exportación Pro y codificadores:** (1) ampliar formatos de alta precisión (`PNG 16-bit`, `TIFF 16-bit`, `TIFF CMYK`, `EXR`) para soportar `Drawing / Selection / Layer` y escalas (no solo `Canvas` a tamaño nativo); (2) añadir compresión configurable en TIFF (`/x/io/encode`: `None / LZW / Deflate / JPEG + calidad`); (3) inyectar chunk `pHYs` de DPI real en PNG y ampliar controles de PDF/rasterización.
@@ -153,7 +153,7 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 | G5 | Sistema visual de tarjetas, pasos 3 a 5 y revisión visual | medio | 2026-10-20 |
 | G6 | Sistema resuelve el modo claro a Claro (¿Blanco?) | bajo | 2026-10-21 |
 | G7 | Pestaña «Look» en inglés (¿«Apariencia»?) | bajo | 2026-10-20 |
-| G8 | `main` (`42ba01c4`) adelante de `origin/main` pendiente de push; app real (G2) | bajo | 2026-10-27 |
+| G8 | `main` (`769e7e0b+`) sincronizado con `origin/main`; app real pendiente de G2 | bajo | 2026-10-27 |
 
 ### Designer, formas, brocha y render (D) · [detalle](pendientes-designer.md)
 
