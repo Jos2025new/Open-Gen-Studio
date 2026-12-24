@@ -222,4 +222,6 @@ button.info-thumb { padding: 0; cursor: pointer; }
 .data-rows dt { color: var(--text-3); }
 .data-rows dd { margin: 0; color: var(--text); text-align: right; }
 .data-path { font-size: var(--fs-xs); word-break: break-all; }
+.data-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.data-confirm-file { word-break: break-all; font-weight: 550; color: var(--text); }
 .data-summary > button { align-self: flex-start; }
