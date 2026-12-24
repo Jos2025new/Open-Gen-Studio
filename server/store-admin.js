@@ -1,15 +1,27 @@
-import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
+import { strToU8, zipSync } from 'fflate';
 import { sanitizeKeysInText } from './keys.js';
 import { handleImport } from './store-import.js';
 import { sqliteHead, stripSqliteKeys } from './store-sqlite.js';
 
 export { handleImport };
 
-const run = promisify(execFile);
+const EXCLUDED_DIRS = new Set(['tmp', 'backups', 'store-v2']);
+
+/** Recursively collects non-symlink, non-.tmp files under `folder` into `entries` with POSIX paths. */
+async function collectFolder(baseDir, relPrefix, entries) {
+  for (const name of await readdir(join(baseDir, relPrefix)).catch(() => [])) {
+    if (name.endsWith('.tmp')) continue;
+    const rel = `${relPrefix}/${name}`;
+    const full = join(baseDir, rel);
+    const st = await lstat(full).catch(() => null);
+    if (!st || st.isSymbolicLink()) continue;
+    if (st.isDirectory()) await collectFolder(baseDir, rel, entries);
+    else if (st.isFile()) entries[rel] = [new Uint8Array(await readFile(full)), { level: 0 }];
+  }
+}
 
 /** What is on disk: the folder and the size of each part (Settings → Data). */
 export async function handleInfo({ dir, send }) {
@@ -30,17 +42,16 @@ export async function handleInfo({ dir, send }) {
   return send(200, JSON.stringify({ path: dir, parts }), 'application/json');
 }
 
-/** Everything as a ZIP (media folders + state.json without the API keys). Built in data/tmp and removed after. */
+/** Everything as a ZIP (media folders + state.json without the API keys, built in-memory with fflate). */
 export async function handleExport({ dir, res, send, serialState, sqliteStore, v2, SAFE }) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const id = `${stamp}-${randomUUID().slice(0, 8)}`;
-  const work = join(dir, 'tmp', `export-${id}`);
-  const out = join(dir, 'tmp', `export-${id}.zip`);
-  await mkdir(work, { recursive: true });
+  const work = join(dir, 'tmp', `export-${stamp}-${randomUUID().slice(0, 8)}`);
   try {
+    const entries = {};
     const sqlite = sqliteHead(dir);
     let raw = '';
     if (sqlite) {
+      await mkdir(work, { recursive: true });
       raw = await serialState(async () => {
         const store = sqliteStore();
         store.recordEvent('export', stamp, { at: stamp });
@@ -51,6 +62,7 @@ export async function handleExport({ dir, res, send, serialState, sqliteStore, v
         stripSqliteKeys(exportedSqlite);
         return state;
       });
+      entries['ogs.sqlite'] = [new Uint8Array(await readFile(join(work, 'ogs.sqlite'))), { level: 0 }];
     } else {
       raw = await serialState(async () => {
         if (await v2.readHead()) return (await v2.read()) ?? '';
@@ -62,23 +74,18 @@ export async function handleExport({ dir, res, send, serialState, sqliteStore, v
       const saved = JSON.parse(clean);
       const keys = saved?.state?.settings?.keys;
       if (keys) for (const k of Object.keys(keys)) keys[k] = '';
-      await writeFile(join(work, 'state.json'), JSON.stringify(saved, null, 1), { mode: 0o600 });
+      entries['state.json'] = [strToU8(JSON.stringify(saved, null, 1)), { level: 0 }];
     }
-    const folders = [];
     for (const ns of await readdir(dir).catch(() => [])) {
-      if (ns !== 'tmp' && ns !== 'backups' && ns !== 'store-v2' && SAFE.test(ns) && (await stat(join(dir, ns))).isDirectory()) folders.push(ns);
+      if (EXCLUDED_DIRS.has(ns) || !SAFE.test(ns)) continue;
+      const st = await lstat(join(dir, ns)).catch(() => null);
+      if (st?.isDirectory() && !st.isSymbolicLink()) await collectFolder(dir, ns, entries);
     }
-    if (folders.length) await run('zip', ['-rq', out, ...folders, '-x', '*.tmp'], { cwd: dir, maxBuffer: 1 << 24 });
-    if (raw) await run('zip', ['-0', '-jq', out, join(work, 'state.json')]);
-    if (sqlite) await run('zip', ['-0', '-jq', out, join(work, 'ogs.sqlite')]);
+    const zipBytes = zipSync(entries);
     res.setHeader('Content-Disposition', `attachment; filename="open-gen-studio-${stamp.slice(0, 10)}.zip"`);
-    return send(200, await readFile(out), 'application/zip');
-  } catch (err) {
-    if (err?.code === 'ENOENT') return send(501, 'zip is not installed on this computer');
-    throw err;
+    return send(200, zipBytes, 'application/zip');
   } finally {
-    await rm(work, { recursive: true, force: true });
-    await rm(out, { force: true });
+    await rm(work, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
