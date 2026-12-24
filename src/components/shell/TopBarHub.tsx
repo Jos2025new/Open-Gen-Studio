@@ -97,7 +97,7 @@ export function TopBarRightMenu({
         ref={anchorRef}
         type="button"
         className={`icon-btn icon-btn-sm topbar-more-btn ${open || subPanel ? 'is-active' : ''}`}
-        aria-label="Control center"
+        aria-label="Studio menu"
         aria-haspopup="menu"
         aria-expanded={open || Boolean(subPanel)}
         title={`${link.title}${runningCount > 0 ? ` · ${runningCount} running` : ''}`}
@@ -120,7 +120,7 @@ export function TopBarRightMenu({
         onClose={closeAll}
         width={268}
         className="pc-menu-pop topbar-touch-menu-pop"
-        label="Control center"
+        label="Studio menu"
       >
         <div className="pc-menu topbar-touch-menu" role="menu">
           {!home && session && confirming ? (
@@ -205,7 +205,7 @@ export function TopBarRightMenu({
         label="Connected providers"
         className="provider-connections-popover"
       >
-        <PopoverHeader title="Connection" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
+        <PopoverHeader title="Connection" onBack={backToMenu} backSide="right" backLabel="Back to Studio menu" />
         <div className="hub-connected-body">
           <ConnectedProviders providers={shownProviders} onAdd={onAddProvider} />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliLink />}
@@ -220,7 +220,7 @@ export function TopBarRightMenu({
         className="session-info-pop"
         label="Session info"
       >
-        <PopoverHeader title="Session info & spending" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
+        <PopoverHeader title="Session info & spending" onBack={backToMenu} backSide="right" backLabel="Back to Studio menu" />
         <SessionInfoContent onClose={closeAll} onGenerations={() => onOpenSub('generations')} />
       </Popover>
 
@@ -231,7 +231,7 @@ export function TopBarRightMenu({
         width={320}
         label="Session spaces"
       >
-        <PopoverHeader title="Spaces" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
+        <PopoverHeader title="Spaces" onBack={backToMenu} backSide="right" backLabel="Back to Studio menu" />
         <SpaceTabsContent onClose={closeAll} onBackToHub={onBackToHub} />
       </Popover>
 
@@ -243,7 +243,7 @@ export function TopBarRightMenu({
         label="Generations"
         className="generations-popover"
       >
-        <PopoverHeader title="Generations" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
+        <PopoverHeader title="Generations" onBack={backToMenu} backSide="right" backLabel="Back to Studio menu" />
         <GenerationsPanel onClose={closeAll} />
       </Popover>
     </>

@@ -206,6 +206,11 @@ describe('VideoDirectorBar (honest slot labels, camera moves, payload & videoLas
     expect(supportsLastFrame(useStore.getState().catalog.schemas['fal::kling-v3-i2v'], useStore.getState().catalog.models['fal::kling-v3-i2v'])).toBe(true);
 
     const el = mount(createElement(VideoDirectorBar));
+    const camToggle = el.querySelector<HTMLButtonElement>('.vd-camera-toggle')!;
+    expect(camToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelectorAll('.vd-chip')).toHaveLength(0);
+    act(() => camToggle.click());
+    expect(camToggle.getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelectorAll('.vd-chip')).toHaveLength(CAMERA_MOVES.length);
     const lastBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Last frame"]')!;
     expect(lastBtn.disabled).toBe(true);
@@ -214,6 +219,7 @@ describe('VideoDirectorBar (honest slot labels, camera moves, payload & videoLas
     act(() => { useStore.setState((s) => ({ composer: { ...s.composer, text: 'Mountain sunrise' } })); });
     const orbitChip = [...el.querySelectorAll<HTMLButtonElement>('.vd-chip')].find((b) => b.textContent === 'Orbit')!;
     act(() => orbitChip.click());
+    expect(el.querySelector('.vd-camera-badge')?.textContent).toBe('Orbit');
     expect(useStore.getState().composer.text).toContain('Mountain sunrise');
     expect(useStore.getState().composer.text).toBe('Mountain sunrise');
     expect(useStore.getState().composer.videoCameraMove).toBe('orbit');

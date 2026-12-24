@@ -12,10 +12,9 @@ import { z } from 'zod';
 import { allCommands, defineCommand } from '../src/engine/commands';
 import { register, resetRegistry } from '../src/engine/commands/registry';
 import { CommandPalette } from '../src/components/shell/CommandPalette';
-import { buildArgs, clearRecent, fieldsOf, offered, paletteSections, rememberRun } from '../src/components/shell/commandPaletteModel';
+import { buildArgs, clearRecent, COMMAND_SHORTCUTS, fieldsOf, offered, paletteSections, rememberRun, SEARCH_MAX } from '../src/components/shell/commandPaletteModel';
 import { useStore } from '../src/store/store';
 import { commands as themeCommands } from '../src/lib/theme.commands';
-import { SEARCH_MAX } from '../src/components/shell/commandPaletteModel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.fetch = (() => { throw new Error('no network in tests'); }) as typeof fetch;
@@ -23,6 +22,8 @@ globalThis.fetch = (() => { throw new Error('no network in tests'); }) as typeof
 /** The real registry, read before the test commands replace it. */
 const real = offered();
 const realTotal = allCommands().length;
+const realAllIds = new Set(allCommands().map((c) => c.id));
+const realOfferedIds = new Set(real.commands.map((c) => c.id));
 const calls: string[] = [];
 const noArgs = defineCommand({ id: 'designer.test.ping', title: 'Ping layer', aliases: ['designer.test.pong'], args: z.object({}), effect: 'write', run: () => { calls.push('ping'); } });
 const withArgs = defineCommand({ id: 'nodes.test.rename', title: 'Rename thing', args: z.object({ name: z.string(), size: z.number().optional(), mode: z.enum(['a', 'b']).optional(), flag: z.boolean().optional() }), effect: 'write', run: (_c, a) => { calls.push(`rename:${JSON.stringify(a)}`); } });
@@ -166,5 +167,38 @@ describe('search reads well', () => {
     const rows = paletteSections({ query: 'nodes', on, workspace: 'chat' }).flatMap((s) => s.rows);
     expect(rows.length).toBeLessThanOrEqual(SEARCH_MAX);
     expect(rows.every((r) => !/^[a-z]+\.[a-z.]+$/.test(r.title))).toBe(true);
+  });
+});
+
+describe('shortcuts', () => {
+  it('every COMMAND_SHORTCUTS entry exists in the real registry and is offered by the palette', () => {
+    const entries = Object.entries(COMMAND_SHORTCUTS);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [id, shortcut] of entries) {
+      expect(realAllIds.has(id), `${id} should exist in allCommands()`).toBe(true);
+      expect(realOfferedIds.has(id), `${id} should be offered by CommandPalette`).toBe(true);
+      expect(shortcut.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('CommandPalette renders the shortcut badge for mapped commands in search results', () => {
+    resetRegistry();
+    register(defineCommand({ id: 'designer.doc.undo', title: 'Undo', args: z.object({}), effect: 'write', run: () => undefined }));
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(createElement(CommandPalette)));
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })); });
+    const input = document.querySelector<HTMLInputElement>('.cp-search input')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'undo');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const item = document.querySelector('.menu-item')!;
+    expect(item.querySelector('.cp-detail')?.textContent).toBe('Ctrl+Z');
+    expect(item.querySelector('.lucide-undo-2')).not.toBeNull();
+    expect(item.querySelector('.lucide-palette')).toBeNull();
+    act(() => root.unmount());
+    host.remove();
   });
 });
