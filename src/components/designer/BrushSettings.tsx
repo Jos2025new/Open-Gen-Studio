@@ -105,10 +105,18 @@ export function BrushSettings({ erase, compact = false, card = false, head }: { 
   const [tab, setTab] = useState<BrushTab>('tip');
   if (compact) return <>
     <BrushSizeField />
-    {!erase && <InlineColor label="Color" value={brush.color} onChange={(v) => set({ color: v })} alpha={{ value: brush.opacity, onChange: (o) => set({ opacity: Math.max(0.01, o) }) }} />}
     <InlineSlider label="Opacity" unit="%" scale={100} min={0.01} max={1} step={0.01} value={brush.opacity} onChange={(v) => set({ opacity: v })} />
+    {!erase && <InlineColor label="Color" value={brush.color} onChange={(v) => set({ color: v })} alpha={{ value: brush.opacity, onChange: (o) => set({ opacity: Math.max(0.01, o) }) }} />}
     {/* Smoothing and Stabilize live in the Tool tab: set once, not touched every stroke. */}
   </>;
+  const coreRow = (
+    <div className="brush-row">
+      <BrushSizeField icon={<Circle size={13} />} />
+      <InlineSlider label="Opacity" icon={<Droplet size={13} />} unit="%" scale={100} min={0.01} max={1} step={0.01} value={brush.opacity} onChange={(v) => set({ opacity: v })} />
+      {!erase && <InlineColor label="Color" iconOnly value={brush.color} onChange={(v) => set({ color: v })} alpha={{ value: brush.opacity, onChange: (o) => set({ opacity: Math.max(0.01, o) }) }} />}
+      <InlineSelect label="Texture" icon={<TextureIcon texture={brush.texture ?? 'none'} />} value={brush.texture ?? 'none'} options={BRUSH_TEXTURES} onChange={(v) => set({ texture: v as BrushTexture, textureStrength: v !== 'none' && !brush.textureStrength ? BRUSH_DEFAULTS.textureStrength : brush.textureStrength })} />
+    </div>
+  );
   const pane = (id: BrushTab, children: ReactNode) => <div className="brush-card-pane" key={id} inert={tab !== id} aria-hidden={tab !== id} data-active={tab === id}>{children}</div>;
   if (card) return <div className="brush-card">
     <div className="brush-card-head">
@@ -116,12 +124,7 @@ export function BrushSettings({ erase, compact = false, card = false, head }: { 
       {!erase && <BrushPresetMenu />}
       <BrushPreview brush={brush} erase={erase} />
       <SizePresets value={brush.size} onChange={(v) => set({ size: v })} />
-    <div className="brush-row">
-      {!erase && <InlineColor label="Color" iconOnly value={brush.color} onChange={(v) => set({ color: v })} alpha={{ value: brush.opacity, onChange: (o) => set({ opacity: Math.max(0.01, o) }) }} />}
-      <BrushSizeField icon={<Circle size={13} />} />
-      <InlineSlider label="Opacity" icon={<Droplet size={13} />} unit="%" scale={100} min={0.01} max={1} step={0.01} value={brush.opacity} onChange={(v) => set({ opacity: v })} />
-      <InlineSelect label="Texture" icon={<TextureIcon texture={brush.texture ?? 'none'} />} value={brush.texture ?? 'none'} options={BRUSH_TEXTURES} onChange={(v) => set({ texture: v as BrushTexture, textureStrength: v !== 'none' && !brush.textureStrength ? BRUSH_DEFAULTS.textureStrength : brush.textureStrength })} />
-    </div>
+    {coreRow}
     </div>
     <div className="brush-card-tabs">
       <Segmented<BrushTab> size="sm" value={tab} onChange={setTab} options={[{ value: 'tip', label: 'Tip' }, { value: 'stroke', label: 'Stroke' }, { value: 'pressure', label: 'Pressure' }, ...(erase ? [] : [{ value: 'blend' as const, label: 'Blend' }])]} />
@@ -180,12 +183,7 @@ export function BrushSettings({ erase, compact = false, card = false, head }: { 
   return <>
     <BrushPreview brush={brush} erase={erase} />
     <SizePresets value={brush.size} onChange={(v) => set({ size: v })} />
-    <div className="brush-row">
-      {!erase && <InlineColor label="Color" iconOnly value={brush.color} onChange={(v) => set({ color: v })} alpha={{ value: brush.opacity, onChange: (o) => set({ opacity: Math.max(0.01, o) }) }} />}
-      <BrushSizeField icon={<Circle size={13} />} />
-      <InlineSlider label="Opacity" icon={<Droplet size={13} />} unit="%" scale={100} min={0.01} max={1} step={0.01} value={brush.opacity} onChange={(v) => set({ opacity: v })} />
-      <InlineSelect label="Texture" icon={<TextureIcon texture={brush.texture ?? 'none'} />} value={brush.texture ?? 'none'} options={BRUSH_TEXTURES} onChange={(v) => set({ texture: v as BrushTexture, textureStrength: v !== 'none' && !brush.textureStrength ? BRUSH_DEFAULTS.textureStrength : brush.textureStrength })} />
-    </div>
+    {coreRow}
     {brush.texture && brush.texture !== 'none' && <InlineSlider label="Texture strength" unit="%" scale={100} min={0} max={1} step={0.01} value={brush.textureStrength ?? 0} onChange={(v) => set({ textureStrength: v })} />}
     {brush.texture && brush.texture !== 'none' && <InlineToggle label="Tooth" tip="Texture by pressure: light strokes catch only the paper's grain" checked={!!brush.tooth} onChange={(v) => set({ tooth: v })} />}
     {brush.texture && brush.texture !== 'none' && brush.tooth && <InlineSlider label="Valley fill" tip="How much graphite reaches the paper's valleys each pass: repeat or press harder to close the holes" unit="%" scale={100} min={0} max={1} step={0.01} value={brush.valleyFill ?? BRUSH_DEFAULTS.valleyFill} onChange={(v) => set({ valleyFill: v })} />}
