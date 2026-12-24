@@ -42,12 +42,15 @@ export function SelectMenu<T extends string = string>({
 
   useEffect(() => {
     if (!pop.open) return;
-    const list = listRef.current;
-    if (!list) return;
-    const target =
-      list.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]:not(:disabled)') ??
-      list.querySelector<HTMLButtonElement>('[role="option"]:not(:disabled)');
-    target?.focus();
+    const raf = requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (!list) return;
+      const target =
+        list.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]:not(:disabled)') ??
+        list.querySelector<HTMLButtonElement>('[role="option"]:not(:disabled)');
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [pop.open]);
 
   const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
