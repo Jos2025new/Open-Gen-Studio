@@ -54,7 +54,7 @@ import { SpendingPanel } from '../shell/SpendingPanel';
 import { PanelEmbed } from '../shell/panelEmbed';
 import { ChatAvatar } from './ChatAvatar';
 import { resolveProfileModelSubtitle } from './ChatHeader';
-import { ChatProfileEditor } from './ChatProfileEditor';
+import { ChatProfileEditor, type ProfileEditorSection } from './ChatProfileEditor';
 import { MenuConfirm } from '../ui/PanelControls';
 import { Segmented } from '../ui/primitives';
 import { SelectMenu } from '../ui/SelectMenu';
@@ -77,8 +77,14 @@ export function ChatInfoView({
   onSelectProfile?: (profileId: string) => void;
 }) {
   const [sub, setSub] = useState<InfoSubView>(initialSubView);
+  const [editSection, setEditSection] = useState<ProfileEditorSection | null>(null);
+  const openEditSection = (section: ProfileEditorSection | null) => {
+    setEditSection(section);
+    setSub('edit');
+  };
   useEffect(() => {
     setSub(initialSubView);
+    if (initialSubView !== 'edit') setEditSection(null);
   }, [initialSubView]);
   const [notesOpen, setNotesOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -252,11 +258,12 @@ export function ChatInfoView({
   if (sub === 'edit') {
     return (
       <ChatProfileEditor
-        key={profile.id}
+        key={`${profile.id}:${editSection ?? 'top'}`}
         sessionId={sessionId}
         profile={profile}
-        onCancel={() => setSub('main')}
-        onSaved={() => setSub('main')}
+        initialSection={editSection}
+        onCancel={() => { setEditSection(null); setSub('main'); }}
+        onSaved={() => { setEditSection(null); setSub('main'); }}
       />
     );
   }
@@ -521,7 +528,7 @@ export function ChatInfoView({
             </div>
           ) : null}
 
-          <button type="button" className="cp-row" onClick={() => setSub('edit')}>
+          <button type="button" className="cp-row" onClick={() => openEditSection('model')}>
             <Cpu size={17} className="cp-row-icon" />
             <span className="cp-row-label">Model &amp; mode</span>
             <span className="cp-row-val">
@@ -530,14 +537,14 @@ export function ChatInfoView({
             <ChevronRight size={15} className="cp-row-chev" />
           </button>
 
-          <button type="button" className="cp-row" onClick={() => setSub('edit')}>
+          <button type="button" className="cp-row" onClick={() => openEditSection('functions')}>
             <Sparkles size={17} className="cp-row-icon" />
             <span className="cp-row-label">Functions</span>
             <span className="cp-row-val num">{enabledFunctions.length} active</span>
             <ChevronRight size={15} className="cp-row-chev" />
           </button>
 
-          <button type="button" className="cp-row" onClick={() => setSub('edit')}>
+          <button type="button" className="cp-row" onClick={() => openEditSection('offline')}>
             <Zap size={17} className="cp-row-icon" />
             <span className="cp-row-label">Offline &amp; quick replies</span>
             <span className="cp-row-val">

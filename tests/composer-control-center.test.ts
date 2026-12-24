@@ -72,7 +72,7 @@ describe('the strip above the prompt', () => {
     expect(host.querySelector('.composer-media-bar.is-agent-bar')).not.toBeNull();
     expect(host.querySelector('.agent-mode')?.textContent).toContain('Auto');
     const optBtn = host.querySelector<HTMLButtonElement>('.agent-options-btn')!;
-    expect(optBtn.textContent).toContain('Options');
+    expect(optBtn.textContent).toContain('Presets');
     act(() => optBtn.click());
     const popText = document.body.querySelector('.agent-options-pop')?.textContent ?? '';
     expect(popText).toContain('Skills');

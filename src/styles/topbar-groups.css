@@ -102,9 +102,10 @@
 .topbar-history .icon-btn:not(:disabled):hover { color: var(--text); background: var(--surface-2); }
 
 /* Calm SaveIndicator: silent dot when saved; soft frameless status when unsaved/saving/error/conflict. */
-.topbar-left .save-indicator { height: var(--control-h); padding: 0 0.375rem; border: 0; border-radius: var(--r-s); background: transparent; font-size: var(--fs-xs); color: var(--text-3); flex-shrink: 0; white-space: nowrap; }
+.topbar-left .save-indicator { display: inline-flex; align-items: center; height: var(--control-h); padding: 0 0.375rem; margin-left: 0.125rem; border: 0; border-radius: var(--r-s); background: transparent; font-size: var(--fs-xs); color: var(--text-3); flex-shrink: 0; white-space: nowrap; }
 .topbar-left .save-indicator:hover { color: var(--text); background: var(--surface-2); }
-.topbar-left .save-indicator.has-chip { gap: 0.3125rem; padding: 0 0.4375rem; background: transparent; color: var(--text-3); }
+.topbar-left .save-indicator.has-chip { gap: 0.375rem; padding: 0 0.5rem; background: transparent; color: var(--text-3); }
+.topbar-left .save-indicator .pool-dot { flex-shrink: 0; }
 .topbar-left .save-indicator.is-error { color: color-mix(in srgb, var(--danger) 78%, var(--text-2)); background: color-mix(in srgb, var(--danger) 8%, transparent); }
 .topbar-left .save-indicator.is-error .pool-dot { background: var(--danger); }
 .topbar-left .save-indicator .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -145,6 +146,9 @@
   :root .topbar .topbar-right { flex: 0 0 auto; min-width: 0; scrollbar-width: none; }
   :root .topbar .topbar-export.btn { gap: 0; padding: 0 0.5625rem; font-size: 0; }
   :root .topbar .selection-chip { display: none; }
+  :root .topbar .topbar-left .save-indicator,
+  :root .topbar .topbar-left .save-indicator.has-chip { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.25rem; justify-content: center; gap: 0; }
+  :root .topbar .topbar-left .save-indicator [role="status"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .topbar-touch-menu .pc-menu-item { min-height: 2.625rem; }
 }
 

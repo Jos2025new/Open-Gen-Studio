@@ -51,13 +51,13 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
             ref={optionsPop.ref}
             type="button"
             className={`media-capsule-btn agent-options-btn${optionsPop.open ? ' is-open' : ''}`}
-            aria-label={activeCount ? `Options · ${activeCount} active` : 'Options'}
+            aria-label={activeCount ? `Presets · ${activeCount} active` : 'Presets'}
             aria-haspopup="dialog"
             aria-expanded={optionsPop.open}
             onClick={optionsPop.toggle}
           >
             <SlidersHorizontal size={14} />
-            <span>Options</span>
+            <span>Presets</span>
             {activeCount > 0 ? <span className="media-capsule-count num">· {activeCount}</span> : null}
             <ChevronDown size={12} />
           </button>
@@ -68,10 +68,10 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
             placement="top-start"
             align="end"
             width={260}
-            label="Agent options"
+            label="Creative presets"
             className="agent-options-pop"
           >
-            <PopoverHeader title="Options" />
+            <PopoverHeader title="Presets" />
             <div className="agent-options-pop-body">
               <AgentControls showMode={false} activeOnly={false} onPicked={() => { setStyleTab(false); optionsPop.close(); }} />
               {supportsStyle ? (

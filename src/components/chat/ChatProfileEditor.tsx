@@ -39,15 +39,20 @@ const FUNCTION_META: ReadonlyArray<{ key: keyof ChatProfileFunctions; label: str
   { key: 'offlineReplies', label: 'Offline replies', desc: 'Bilingual Q&A & custom local rules' },
 ];
 
+export type ProfileEditorSection = 'model' | 'functions' | 'offline';
+
 export function ChatProfileEditor({
   sessionId,
   profile,
+  initialSection,
   onCancel,
   onSaved,
 }: {
   sessionId: string;
   /** Undefined means creating a new profile. */
   profile?: ChatProfile;
+  /** Optional section to scroll directly into view when opened from Profile info rows. */
+  initialSection?: ProfileEditorSection | null;
   onCancel: () => void;
   onSaved: (savedId: string) => void;
 }) {
@@ -81,6 +86,22 @@ export function ChatProfileEditor({
     profile?.offlineRules ? profile.offlineRules.map((r) => ({ ...r, triggersText: r.triggers.join(', ') })) : [],
   );
   const fileRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [focusedSection, setFocusedSection] = useState<ProfileEditorSection | null>(initialSection ?? null);
+
+  useEffect(() => {
+    if (!initialSection) return;
+    setFocusedSection(initialSection);
+    const raf = requestAnimationFrame(() => {
+      const target = scrollRef.current?.querySelector<HTMLElement>(`[data-cp-section="${initialSection}"]`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    const timer = window.setTimeout(() => setFocusedSection(null), 1600);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [initialSection]);
 
   const kits = useMemo(() => library.filter((s) => isKit(s) && !s.userHidden), [library]);
   const styles = useMemo(() => library.filter((s) => s.kind === 'style' && !s.userHidden), [library]);
@@ -174,7 +195,7 @@ export function ChatProfileEditor({
         </button>
       </div>
 
-      <div className="cp-sheet-scroll">
+      <div ref={scrollRef} className="cp-sheet-scroll">
         <div className="cp-editor-preview">
           <div className="cp-avatar-edit-wrap">
             <button
@@ -296,7 +317,7 @@ export function ChatProfileEditor({
           </div>
         </section>
 
-        <section className="cp-card cp-form-card">
+        <section data-cp-section="model" className={`cp-card cp-form-card${focusedSection === 'model' ? ' is-focused-section' : ''}`}>
           <div className="cp-section-head">Model &amp; behavior</div>
           <div className="field">
             <span className="field-label">Model source</span>
@@ -343,7 +364,7 @@ export function ChatProfileEditor({
           </Field>
         </section>
 
-        <section className="cp-card cp-form-card">
+        <section data-cp-section="functions" className={`cp-card cp-form-card${focusedSection === 'functions' ? ' is-focused-section' : ''}`}>
           <div className="cp-section-head">Functions &amp; capabilities</div>
           <div className="cp-toggle-list">
             {FUNCTION_META.map((f) => (
@@ -412,7 +433,7 @@ export function ChatProfileEditor({
           </div>
         </section>
 
-        <section className="cp-card cp-form-card">
+        <section data-cp-section="offline" className={`cp-card cp-form-card${focusedSection === 'offline' ? ' is-focused-section' : ''}`}>
           <div className="cp-section-head">
             <span>Offline rules &amp; quick replies</span>
             <button type="button" className="cp-inline-add" onClick={addRule}>

@@ -597,21 +597,26 @@
   display: none;
 }
 
-/* Messenger-style bubble polish inside Studio Chat */
+/* Messenger-style bubble polish inside Studio Chat (borderless, calm contrast) */
 .chat-shell .msg-user .bubble {
   background: color-mix(in srgb, var(--cp-accent) 16%, var(--surface));
-  border-color: color-mix(in srgb, var(--cp-accent) 30%, var(--frame-border));
+  border: 0;
   border-radius: 1.125rem 1.125rem 0.25rem 1.125rem;
   box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.05);
 }
 
 .chat-shell .msg-agent .agent-text {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 1.125rem 1.125rem 1.125rem 0.25rem;
   padding: 0.75rem 1rem;
   max-width: min(100%, 40rem);
   box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.04);
+}
+
+.cp-card.is-focused-section {
+  border-color: var(--cp-accent, var(--accent));
+  box-shadow: 0 0 0 0.125rem color-mix(in srgb, var(--cp-accent, var(--accent)) 22%, transparent);
 }
 
 .agent-sender-name {
