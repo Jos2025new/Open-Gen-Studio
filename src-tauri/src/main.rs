@@ -124,10 +124,37 @@ fn spawn_local_server(runtime_dir: &PathBuf, data_dir: &PathBuf) -> Result<(Chil
     }
 }
 
+fn gpu_mode_override() -> String {
+    std::env::var("OGS_GPU_MODE")
+        .unwrap_or_else(|_| "auto".to_string())
+        .trim()
+        .to_ascii_lowercase()
+}
+
+fn configure_platform_gpu_env(mode: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        if mode == "cpu" {
+            // Safe escape hatch for Linux drivers (e.g. NVIDIA/Wayland) with WebKitGTK DMABUF issues.
+            if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+                std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            }
+            if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+                std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = mode;
+}
+
 fn main() {
+    let gpu_mode = gpu_mode_override();
+    configure_platform_gpu_env(&gpu_mode);
+
     let app = tauri::Builder::default()
         .manage(ServerChild(Mutex::new(None)))
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle();
             let runtime_dir = resolve_runtime_dir(handle).map_err(std::io::Error::other)?;
             let data_dir = resolve_data_dir(handle).map_err(std::io::Error::other)?;
@@ -139,12 +166,24 @@ fn main() {
             }
 
             let parsed = url.parse().map_err(std::io::Error::other)?;
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
+            #[allow(unused_mut)]
+            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
                 .title("Open Gen Studio")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(375.0, 600.0)
-                .resizable(true)
-                .build()?;
+                .resizable(true);
+
+            #[cfg(target_os = "windows")]
+            {
+                let args = match gpu_mode.as_str() {
+                    "cpu" => "--disable-gpu --disable-gpu-compositing",
+                    "gpu" => "--ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy --enable-unsafe-webgpu",
+                    _ => "--enable-gpu-rasterization --enable-unsafe-webgpu",
+                };
+                builder = builder.additional_browser_args(args);
+            }
+
+            builder.build()?;
 
             Ok(())
         })

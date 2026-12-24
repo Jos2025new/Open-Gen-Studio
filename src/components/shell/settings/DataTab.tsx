@@ -1,17 +1,37 @@
-import { useRef, useState } from 'react';
-import { HardDrive, Images, Keyboard, Paperclip, Trash, TriangleAlert } from '../../ui/icons';
+import { useMemo, useRef, useState } from 'react';
+import { Cpu, HardDrive, Images, Keyboard, Paperclip, Trash, TriangleAlert } from '../../ui/icons';
+import { probeCompositorCapabilities } from '../../../engine/gpu/backend';
 import { shortcutGroups } from '../../../engine/shortcuts';
 import { setSettings, useStore, wipeAllData } from '../../../store/store';
 import { Popover } from '../../ui/Popover';
-import { Button, Toggle } from '../../ui/primitives';
+import { Button, Segmented, Toggle } from '../../ui/primitives';
 import { DataSummary } from '../DataSummary';
 import { SetGroup, SetRow } from './SettingsRows';
 
-/** Settings → Data: what is saved and where, and clearing everything (with its own confirmation). The remembered Drawing choice is in the register of notices (Settings → Budget). */
+const GPU_OPTIONS = [
+  { value: 'auto' as const, label: 'Auto', tip: 'Use GPU when available, fall back to CPU automatically.' },
+  { value: 'gpu' as const, label: 'GPU', tip: 'Prefer high-performance GPU acceleration for heavy Designer compositing.' },
+  { value: 'cpu' as const, label: 'CPU', tip: 'Disable GPU compositing and run on CPU float32 only.' },
+];
+
+/** Settings → Data: what is saved and where, graphics preference, and clearing everything (with its own confirmation). The remembered Drawing choice is in the register of notices (Settings → Budget). */
 export function DataTab() {
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false), keep = useStore((s) => s.settings.keepAttachments !== false), autoBrand = useStore((s) => s.settings.brandSyncMode !== 'manual');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const keep = useStore((s) => s.settings.keepAttachments !== false);
+  const autoBrand = useStore((s) => s.settings.brandSyncMode !== 'manual');
+  const gpuMode = useStore((s) => s.settings.gpuMode ?? 'auto');
+  const gpuCaps = useMemo(() => probeCompositorCapabilities(), []);
   return <>
+    <SetGroup icon={Cpu} title="Graphics">
+      <SetRow
+        icon={Cpu}
+        label="Designer acceleration"
+        tip={`Detected: ${gpuCaps.backend.toUpperCase()} (${gpuCaps.hardware}). GPU is optional and always falls back safely to CPU.`}
+      >
+        <Segmented size="sm" value={gpuMode} options={GPU_OPTIONS} onChange={(v) => setSettings({ gpuMode: v })} />
+      </SetRow>
+    </SetGroup>
     <SetGroup icon={Images} title="Library">
       <SetRow icon={Paperclip} label="Keep attachments" tip="What you attach to a message also stays in Library, even if its session is deleted.">
         <Toggle checked={keep} onChange={(v) => setSettings({ keepAttachments: v })} label="Keep attachments in Library" />

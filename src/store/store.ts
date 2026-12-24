@@ -1,4 +1,5 @@
 import { normalizeAgentTitles } from '../engine/nodes/agentNames';
+import { setGpuMode } from '../engine/gpu/gpuMode';
 import { finishSpaceUi } from './spaceUi';
 import { MAIN_THREAD, freshAgent, migrateAgents } from '../engine/agent/threads';
 import { beginWipe, hasPendingWrite, idbStorage, MAX_GESTURE_WAIT_MS, saveNow } from './persistDriver';
@@ -453,7 +454,11 @@ export function setUi(patch: Partial<UiState> | ((u: UiState) => Partial<UiState
 }
 
 export function setSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): void {
-  set((st) => ({ settings: { ...st.settings, ...(typeof patch === 'function' ? patch(st.settings) : patch) } }));
+  set((st) => {
+    const settings = { ...st.settings, ...(typeof patch === 'function' ? patch(st.settings) : patch) };
+    if ('gpuMode' in settings) setGpuMode(settings.gpuMode);
+    return { settings };
+  });
 }
 
 export function setCatalog(patch: Partial<CatalogState> | ((c: CatalogState) => Partial<CatalogState>)): void {
