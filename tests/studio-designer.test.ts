@@ -246,56 +246,60 @@ describe('file menu', () => {
     act(() => choices[0].click());
     expect(useStore.getState().sessions[sid].activeDocId).toBe(first);
   });
-  const pick = (panel: Element, label: string, option: string) => {
-    act(() => [...panel.querySelectorAll<HTMLElement>('button.opt-pick')].find((b) => b.textContent?.includes(label) || b.getAttribute('aria-label')?.startsWith(`${label} · `))!.click());
-    act(() => [...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.textContent?.startsWith(option))!.click());
+  const openExport = () => {
+    render(createElement(StudioBoard));
+    act(() => q('[aria-label="File"]')!.click());
+    act(() => item('Export')!.click());
+    return document.querySelector<HTMLElement>('.export-panel')!;
+  };
+  const button = (text: string, within: ParentNode = document) => [...within.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text)!;
+  const tab = (name: string) => act(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((b) => b.textContent?.trim() === name)!.click());
+  const card = (name: string) => act(() => [...document.querySelectorAll<HTMLElement>('.new-doc-preset-card')].find((b) => b.textContent?.includes(name))!.click());
+  const choose = (label: string, option: string) => {
+    act(() => document.querySelector<HTMLElement>(`button[aria-label="${label}"], button[aria-label^="${label} · "]`)!.click());
+    act(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((b) => b.textContent?.startsWith(option))!.click());
   };
   const typeInto = (input: HTMLInputElement, value: string) => act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   it('opens the shared Export panel and changes options with the preset and format', () => {
-    render(createElement(StudioBoard));
-    act(() => q('[aria-label="File"]')!.click());
-    act(() => item('Export')!.click());
-    const panel = document.querySelector('.design-export')!;
+    const panel = openExport();
     expect(panel.querySelectorAll('select').length).toBe(0);
-    expect(panel.textContent).toContain('PNG');
-    pick(panel, 'Preset', 'WhatsApp');
-    expect(panel.textContent).toContain('JPG');
-    expect(panel.querySelector<HTMLInputElement>('.design-export-size .opt-num')?.value).toBe('1600');
-    expect([...panel.querySelectorAll('button.opt-pick')].find((b) => b.textContent?.startsWith('Quality'))?.textContent).toContain('Compress');
-    pick(panel, 'Format', 'PDF');
+    expect(panel.textContent).toContain('.PNG');
+    tab('Share');
+    card('WhatsApp');
+    expect(panel.textContent).toContain('.JPG');
+    tab('Advance');
     act(() => panel.querySelector<HTMLElement>('[aria-label="Format options"]')!.click());
-    pick(document.body, 'PDF page', 'Paper');
-    expect(document.body.textContent).toContain('Orientation');
-    expect([...panel.querySelectorAll('button.opt-pick')].some((b) => b.textContent?.startsWith('Quality'))).toBe(false);
+    expect(document.querySelector('[aria-label="Quality"]')?.textContent).toContain('Compress');
+    choose('Format', 'PDF');
+    if (panel.querySelector('[aria-label="Format options"]')!.getAttribute('aria-expanded') !== 'true') act(() => panel.querySelector<HTMLElement>('[aria-label="Format options"]')!.click());
+    choose('PDF page', 'Paper');
+    expect(document.querySelector('[aria-label="Orientation"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Quality"]')).toBeNull();
   });
-  it('debounces a 3× thumbnail and prepares the named file only after Export', async () => {
+  it('debounces a thumbnail at the chosen width and prepares the named file only after Export', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('URL', { createObjectURL: () => 'blob:preview', revokeObjectURL: () => undefined });
     download.prepare.mockClear();
     download.preview.mockClear();
     try {
-      render(createElement(StudioBoard));
-      act(() => q('[aria-label="File"]')!.click());
-      act(() => item('Export')!.click());
-      const panel = document.querySelector('.design-export')!;
-      typeInto(panel.querySelector('.design-export-size .opt-num')!, '360');
-      const filename = [...panel.querySelectorAll<HTMLInputElement>('input[placeholder]')].find((i) => i.placeholder === doc().name)!;
+      const panel = openExport();
+      tab('Advance');
+      typeInto(panel.querySelector('[aria-label="Export width"]')!, '360');
+      const filename = panel.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
       expect(filename.value).toBe(doc().name);
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filename, 'Named export');
-        filename.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      typeInto(filename, 'Named export');
       await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       expect(download.preview).toHaveBeenCalledOnce();
       expect(download.preview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ size: 'width', pixels: 360 }), {}, expect.anything());
       expect(download.prepare).not.toHaveBeenCalled();
-      await act(async () => item('Export')!.click());
+      await act(async () => button('Export', panel).click());
       expect(download.prepare).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ size: 'width', pixels: 360 }), {}, expect.anything(), expect.anything(), 'Named export');
       expect(panel.textContent).toContain('KB');
-      act(() => item('Back to File')!.click());
+      act(() => button('Back to File').click());
+      expect(document.querySelector('.export-panel')).toBeNull();
     } finally {
       vi.useRealTimers();
       vi.unstubAllGlobals();
@@ -309,47 +313,39 @@ describe('file menu', () => {
     const key = new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
     act(() => q('.studio-designer')!.dispatchEvent(key));
     expect(key.defaultPrevented).toBe(true);
-    expect(document.querySelector('.design-export')).not.toBeNull();
+    expect(document.querySelector('.export-panel')).not.toBeNull();
   });
   it('remembers a successful download request and saves a custom preset in app settings', async () => {
     vi.stubGlobal('URL', { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined });
     try {
-      render(createElement(StudioBoard));
-      act(() => q('[aria-label="File"]')!.click());
-      act(() => item('Export')!.click());
-      const panel = document.querySelector('.design-export')!;
-      pick(panel, 'Preset', 'WhatsApp');
-      await act(async () => item('Export')!.click());
+      const panel = openExport();
+      tab('Share');
+      card('WhatsApp');
+      await act(async () => button('Export', panel).click());
       expect(download.deliver).toHaveBeenCalledWith(expect.objectContaining({ name: 'design.jpg' }));
       expect(doc().lastExport?.settings).toMatchObject({ format: 'jpg', pixels: 1600, quality: 85 });
-      act(() => panel.querySelector<HTMLElement>('[aria-label="Format options"]')!.click());
-      act(() => item('Save as preset')!.click());
-      const name = document.querySelector<HTMLInputElement>('input[maxlength="60"]')!;
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Small JPG');
-        name.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      act(() => item('Save preset')!.click());
+      tab('Advance');
+      act(() => button('Save as preset').click());
+      typeInto(document.querySelector('input[aria-label="Preset name"]')!, 'Small JPG');
+      act(() => button('Save preset').click());
       expect(useStore.getState().settings.designExportPresets).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: 'Small JPG', settings: expect.objectContaining({ format: 'jpg', pixels: 1600 }) }),
       ]));
-      act(() => item('Back to File')!.click());
+      act(() => button('Back to File').click());
       act(() => item('Export')!.click());
-      expect(document.querySelector('.design-export button.opt-pick')!.textContent).toContain('WhatsApp');
-      act(() => item('Back to File')!.click());
+      tab('Advance');
+      expect(document.querySelector('[aria-label="Export preset"]')!.textContent).toContain('WhatsApp');
+      act(() => button('Back to File').click());
     } finally {
       vi.unstubAllGlobals();
     }
   });
   it('recovers saved export settings and blocks a missing layer', () => {
     setDoc(sid, doc().id, (d) => ({ ...d, lastExport: { settings: { format: 'webp', size: 2, area: 'layer' }, target: 'missing' } }));
-    render(createElement(StudioBoard));
-    act(() => q('[aria-label="File"]')!.click());
-    act(() => item('Export')!.click());
-    const panel = document.querySelector('.design-export')!;
-    expect(panel.textContent).toContain('WebP');
+    const panel = openExport();
+    expect(panel.textContent).toContain('.WEBP');
     expect(panel.querySelector('[role="alert"]')?.textContent).toContain('layer is unavailable');
-    expect(item('Export')).toHaveProperty('disabled', true);
+    expect(button('Export', panel).disabled).toBe(true);
   });
   it('Save to Library and Import still call their existing actions', async () => {
     render(createElement(StudioBoard));
@@ -367,12 +363,12 @@ describe('file menu', () => {
 });
 
 describe('pending list', () => {
-  it('records the keyboard layer delete that never runs, with file and line', async () => {
+  it('records that keyboard layer delete is closed, and the covering test still presses Delete', async () => {
     const fs = await import('node:fs');
-    const text = fs.readFileSync('docs/pendientes-gui.md', 'utf8');
-    expect(text).toMatch(/designerKeys\.ts:\d+/);
-    const line = Number(/designerKeys\.ts:(\d+)/.exec(text)![1]);
-    expect(fs.readFileSync('src/components/designer/designerKeys.ts', 'utf8').split('\n')[line - 1]).toContain("e.key === 'Delete'");
+    expect(fs.readFileSync('docs/pendientes-gui.md', 'utf8')).toMatch(/designerKeys\.ts/);
+    expect(fs.readFileSync('docs/pendientes-cerrados.md', 'utf8')).toMatch(/designerKeys\.ts/);
+    expect(fs.readFileSync('src/components/designer/designerKeys.ts', 'utf8')).toContain("e.key === 'Delete'");
+    expect(fs.readFileSync('tests/designer-keys.test.ts', 'utf8')).toMatch(/Delete/);
   });
 });
 

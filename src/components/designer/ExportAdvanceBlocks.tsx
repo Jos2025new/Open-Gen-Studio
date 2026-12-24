@@ -5,7 +5,6 @@ import {
   DEFAULT_PDF_PAGE,
   exportRows,
   PDF_PAPERS,
-  type ExportArea,
   type ExportFormat,
   type ExportSettings,
   type PdfPage,
@@ -263,6 +262,9 @@ export interface ExportAdvanceBlocksProps {
   onClearFolder: () => void;
 }
 
+/** 'whole-objects' keeps what falls outside the page; the plain area cuts it there. */
+type SelectionKind = 'objects' | 'whole-objects' | 'selection';
+
 export function ExportScopeBlock(p: Pick<
   ExportAdvanceBlocksProps,
   | 'doc'
@@ -433,18 +435,26 @@ export function ExportScopeBlock(p: Pick<
             </div>
           )}
 
-          {areaTab === 'selection' && p.picked && p.pixels && (
+          {areaTab === 'selection' && p.picked && (
             <div className="new-doc-adv-row">
               <div className="new-doc-field">
                 <span className="new-doc-field-label">Selection</span>
-                <OptionSelect<ExportArea>
-                  value={settings.area}
+                <OptionSelect<SelectionKind>
+                  value={p.pageScope === 'objects' ? 'whole-objects' : settings.area === 'selection' ? 'selection' : 'objects'}
                   ariaLabel="Selection type"
                   options={[
                     { value: 'objects', label: 'Objects' },
-                    { value: 'selection', label: 'Pixels' },
+                    { value: 'whole-objects', label: 'Whole objects, past the page edge' },
+                    ...(p.pixels ? [{ value: 'selection' as const, label: 'Pixels' }] : []),
                   ]}
-                  onChange={(area) => p.onPatch({ area })}
+                  onChange={(kind) => {
+                    const whole = kind === 'whole-objects';
+                    p.setPageScope(whole ? 'objects' : 'active-export');
+                    p.onPatch({
+                      area: whole ? 'objects' : kind,
+                      ...(whole && !['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? { format: 'png' as const } : {}),
+                    });
+                  }}
                 />
               </div>
             </div>

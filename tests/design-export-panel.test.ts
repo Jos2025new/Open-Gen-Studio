@@ -8,6 +8,8 @@ import { createDoc, newTextLayer, newVectorLayer } from '../src/engine/design/do
 import { addPage } from '../src/engine/design/pageOps';
 import { hasVisibleContent, isNearUniform, parseColor } from '../src/engine/design/exportContrast';
 import { BUILTIN_EXPORTS, DEFAULT_EXPORT } from '../src/engine/design/exportSettings';
+import { layerObjects } from '../src/engine/design/objectOps';
+import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { setSettings, useStore } from '../src/store/store';
 
 const preview = vi.hoisted(() => ({ promise: new Promise<HTMLCanvasElement>(() => undefined), sample: null as Uint8ClampedArray | null }));
@@ -20,6 +22,9 @@ vi.mock('../src/engine/design/exportContrast', async (original) => ({
   ...await original<typeof import('../src/engine/design/exportContrast')>(),
   samplePreview: () => preview.sample,
 }));
+
+const pages = vi.hoisted(() => ({ single: vi.fn(async () => ({ name: 'o.png', mime: 'image/png', bytes: new Blob(['x']) })) }));
+vi.mock('../src/engine/design/pagesExport', async (original) => ({ ...await original<typeof import('../src/engine/design/pagesExport')>(), exportSinglePage: pages.single }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const layer = newVectorLayer('Rect', [{ type: 'rect', x: 10, y: 8, w: 20, h: 10, radius: 0, fill: '#ff0000', stroke: null, strokeWidth: 0 }]);
@@ -357,7 +362,30 @@ describe('export panel', () => {
     expect(useStore.getState().settings.designExportPresets).toHaveLength(0);
   });
 
-  it('hides PagesExportSection on single-page docs without picks, and exposes multi-page context + PDF/X-4 page scope (B4)', () => {
+  it('exports picked objects whole, past the page edge, from Selection', async () => {
+    const shape = { type: 'rect' as const, x: 100, y: 8, w: 60, h: 10, radius: 0, fill: '#ff0000', stroke: null, strokeWidth: 0 };
+    const wide = { ...newVectorLayer('Wide', [shape]), id: 'wide-layer' };
+    const doc = { ...base, layers: [wide], activeLayerId: wide.id };
+    act(() => setObjectPicks(doc.id, [{ layerId: wide.id, ids: [layerObjects(wide)[0].id] }]));
+    pages.single.mockClear();
+    try {
+      mountAdv(doc);
+      click([...document.querySelectorAll('.export-area-tabs button')].find((b) => b.textContent === 'Selection'));
+      expect(field('Selection type')?.textContent).toContain('Objects');
+      choose('Selection type', 'Whole objects');
+      expect(document.querySelector('.export-area-tabs .is-active')?.textContent).toBe('Selection');
+      await act(async () => { document.querySelector<HTMLButtonElement>('.new-doc-foot button[type="submit"]')!.click(); });
+      // The page ends at x = 120; the file keeps the object's full 60 px.
+      expect(pages.single).toHaveBeenCalledOnce();
+      expect((pages.single.mock.calls[0] as unknown as [{ width: number }])[0].width).toBeGreaterThanOrEqual(60);
+      choose('Selection type', 'Objects');
+      expect(field('Selection type')?.textContent).not.toContain('Whole');
+    } finally {
+      act(() => setObjectPicks(doc.id, null));
+    }
+  });
+
+  it('hides the page list until Pages is chosen, and exposes multi-page context + PDF/X-4 page scope (B4)', () => {
     mountAdv();
     expect(document.querySelector('.pages-export-section')).toBeNull();
 
