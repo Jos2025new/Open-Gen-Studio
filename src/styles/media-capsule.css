@@ -181,6 +181,12 @@
   backdrop-filter: blur(18px);
 }
 
+.popover.agent-options-pop.is-mobile-sheet {
+  background: var(--surface-2);
+  border-color: var(--border);
+  backdrop-filter: none;
+}
+
 .agent-options-pop-body {
   display: flex;
   flex-direction: column;

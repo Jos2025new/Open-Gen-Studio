@@ -2,7 +2,7 @@ import { useMemo, useState, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   Archive, ArchiveRestore, ChartNoAxesColumn, ChevronRight, Eye, EyeOff,
-  MoreHorizontal, Pencil, Pin, PinOff, Trash,
+  LayoutGrid, MoreHorizontal, Pencil, Pin, PinOff, Trash,
 } from '../ui/icons';
 import type { RemoteProviderId } from '../../engine/types';
 import { deleteSession } from '../../engine/actions';
@@ -17,9 +17,10 @@ import { ExternalCliLink } from './ExternalCliControl';
 import { GenerationsPanel } from './GenerationsPanel';
 import { RunningNote } from './SessionRow';
 import { SessionInfoContent } from './SessionTools';
+import { SpaceTabsContent } from './SpaceTabsButton';
 import { setLeftSlot } from './topbarSlot';
 
-export type RightSubPanel = 'connected' | 'spending' | 'generations' | null;
+export type RightSubPanel = 'connected' | 'spending' | 'generations' | 'spaces' | null;
 
 interface TopBarRightMenuProps {
   open: boolean;
@@ -30,6 +31,8 @@ interface TopBarRightMenuProps {
   anchorRef: RefObject<HTMLButtonElement | null>;
   home: boolean;
   hasSession: boolean;
+  showSpaces?: boolean;
+  onBackToHub?: () => void;
   onRename: () => void;
   link: { on: boolean; title: string };
   connectedCount: number;
@@ -46,7 +49,7 @@ interface TopBarRightMenuProps {
  * Sub-panels open cleanly anchored to [⋮] with zero duplicate headers.
  */
 export function TopBarRightMenu({
-  open, subPanel, onToggle, onClose, onOpenSub, anchorRef, home, hasSession, onRename,
+  open, subPanel, onToggle, onClose, onOpenSub, anchorRef, home, hasSession, showSpaces, onBackToHub, onRename,
   link, connectedCount, shownProviders, onAddProvider,
 }: TopBarRightMenuProps) {
   const session = useStore(useShallow((s) => {
@@ -142,6 +145,19 @@ export function TopBarRightMenu({
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
 
+              {showSpaces && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="pc-menu-item topbar-menu-status"
+                  onClick={() => onOpenSub('spaces')}
+                >
+                  <LayoutGrid size={15} aria-hidden="true" />
+                  <span>Spaces</span>
+                  <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
+                </button>
+              )}
+
               {!home && hasSession && (
                 <button
                   type="button"
@@ -206,6 +222,17 @@ export function TopBarRightMenu({
       >
         <PopoverHeader title="Session info & spending" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
         <SessionInfoContent onClose={closeAll} onGenerations={() => onOpenSub('generations')} />
+      </Popover>
+
+      <Popover
+        open={subPanel === 'spaces'}
+        anchor={anchorRef}
+        onClose={closeAll}
+        width={320}
+        label="Session spaces"
+      >
+        <PopoverHeader title="Spaces" onBack={backToMenu} backSide="right" backLabel="Back to Control center" />
+        <SpaceTabsContent onClose={closeAll} onBackToHub={onBackToHub} />
       </Popover>
 
       <Popover

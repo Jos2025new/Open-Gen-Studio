@@ -4,7 +4,7 @@ import { ArrowLeft, MessageSquare, PenTool, Workflow, type LucideIcon } from '..
 import { renameSession, setUi, useStore, type UiState } from '../../store/store';
 import { usePopover } from '../ui/Popover';
 import { SessionSwitcher } from './SessionSwitcher';
-import { SpaceTabsButton } from './SpaceTabsButton';
+import { SpaceTabsButton, useTrackActiveSpace } from './SpaceTabsButton';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import type { RemoteProviderId, Workspace } from '../../engine/types';
 import { StudioReopen } from '../studio/StudioReopen';
@@ -92,6 +92,7 @@ export function TopBar({
   const space = useStore((s) => s.ui.space);
   const omni = useStore((s) => !!s.ui.omni);
   const narrow = useViewportTier() === 'mobile';
+  useTrackActiveSpace();
   const inSpace = space === 'create' || space === 'tools';
   const inMobileLibrary = narrow && Boolean(home) && homeTab === 'gallery';
   const hideSessionChrome = inSpace && !home;
@@ -183,6 +184,8 @@ export function TopBar({
           anchorRef={menuPop.ref}
           home={Boolean(home)}
           hasSession={hasSession}
+          showSpaces={narrow && !home && !space && !studioHubOpen}
+          onBackToHub={onBackToHub}
           onRename={() => setEditing(true)}
           link={link}
           connectedCount={connected.length}
@@ -196,7 +199,7 @@ export function TopBar({
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
-        {!home && !space && !studioHubOpen && (
+        {!narrow && !home && !space && !studioHubOpen && (
           <SpaceTabsButton onBackToHub={onBackToHub} />
         )}
         {home && hasSession && !inMobileLibrary && <BackToWorkspace workspace={workspace} homeReturn={homeReturn} title={title} />}
