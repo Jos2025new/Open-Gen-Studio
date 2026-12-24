@@ -247,7 +247,7 @@ export function ExportPanel({
         Object.assign(next, { area: 'canvas', size: 1, outputs: undefined, background: undefined, fitInstagram: undefined });
         setPageScope('active-export');
       } else if (options.format === 'pdf') {
-        setPageScope('active-export');
+        if (pageScope === 'all' || pageScope === 'single') setPageScope('active-export');
       } else if (isHighPrecisionRasterFormat(options.format)) {
         next.outputs = undefined;
         if (options.format === 'tiff16' && next.tiffCompression === 'jpeg') {
