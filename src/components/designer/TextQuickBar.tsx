@@ -95,14 +95,23 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
     }
     apply({ listStyle: nextStyle });
   };
+  const [editorActive, setEditorActive] = useState(() => Boolean(typeof document !== 'undefined' && document.querySelector('textarea.text-editor')));
+  useEffect(() => {
+    const sync = (e: Event) => {
+      const active = (e as CustomEvent<{ active?: boolean }>).detail?.active;
+      setEditorActive(typeof active === 'boolean' ? active : Boolean(document.querySelector('textarea.text-editor')));
+    };
+    window.addEventListener('ogs:text-editor-state', sync);
+    return () => window.removeEventListener('ogs:text-editor-state', sync);
+  }, []);
   const stepIndent = (delta: 1 | -1) => {
-    if (typeof document !== 'undefined' && document.querySelector('textarea.text-editor')) {
+    if (editorActive || (typeof document !== 'undefined' && document.querySelector('textarea.text-editor'))) {
       window.dispatchEvent(new CustomEvent('ogs:text-editor-indent', { detail: { delta, layerId: selectedText?.id } }));
       return;
     }
     apply({ indent: clampIndent(indent + delta) });
   };
-  const canIndentPerLine = Boolean(selectedText && typeof document !== 'undefined' && document.querySelector('textarea.text-editor'));
+  const canIndentPerLine = Boolean(selectedText && (editorActive || (typeof document !== 'undefined' && document.querySelector('textarea.text-editor'))));
   const pages = pagesOf(doc);
 
   const commitHref = () => {

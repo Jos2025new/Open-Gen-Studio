@@ -251,7 +251,10 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     const edits: Array<{ at: number; oldLen: number; newLen: number }> = [];
     let out = '';
     let last = 0;
-    let runIdx = existingRuns.length;
+    let runIdx = existingRuns.reduce((max, r) => {
+      const m = /^run_md_(\d+)$/.exec(r.id);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, existingRuns.length);
     let m: RegExpExecArray | null;
     while ((m = tokenRe.exec(text)) !== null) {
       if (m.index > last) out += text.slice(last, m.index);
@@ -299,7 +302,8 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
       }
       if (merged.length > 0) patch.runs = merged;
     }
-  } else if (changed && current?.runs?.length) {
+  }
+  if (changed && !('runs' in patch) && current?.runs?.length) {
     patch.runs = existingRuns.length > 0 ? existingRuns : undefined;
   }
 

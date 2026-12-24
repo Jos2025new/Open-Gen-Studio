@@ -166,7 +166,7 @@ export function sanitizeProfileName(raw: unknown, fallback: string): string {
   return raw.replace(/\s+/g, ' ').trim().slice(0, 60) || fallback;
 }
 
-function sanitizeProfileDefaults(raw: unknown): ChatProfile['defaults'] {
+export function sanitizeProfileDefaults(raw: unknown): ChatProfile['defaults'] {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const d = raw as Record<string, unknown>;
   const pick = (v: unknown) => (typeof v === 'string' || v === null ? v : undefined);
@@ -179,7 +179,7 @@ function sanitizeProfileDefaults(raw: unknown): ChatProfile['defaults'] {
   return Object.keys(out).length ? out : undefined;
 }
 
-function sanitizeProfileModel(raw: unknown): ChatProfile['model'] {
+export function sanitizeProfileModel(raw: unknown): ChatProfile['model'] {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const m = raw as Record<string, unknown>;
   if (typeof m.provider !== 'string' || !m.provider.trim() || typeof m.model !== 'string' || !m.model.trim()) return undefined;

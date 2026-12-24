@@ -70,7 +70,11 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
       if (detail?.delta === 1 || detail?.delta === -1) applyLineIndent(detail.delta);
     };
     window.addEventListener('ogs:text-editor-indent', onIndent);
-    return () => window.removeEventListener('ogs:text-editor-indent', onIndent);
+    window.dispatchEvent(new CustomEvent('ogs:text-editor-state', { detail: { active: true, layerId: layer.id } }));
+    return () => {
+      window.removeEventListener('ogs:text-editor-indent', onIndent);
+      window.dispatchEvent(new CustomEvent('ogs:text-editor-state', { detail: { active: false, layerId: layer.id } }));
+    };
   }, [layer.id]);
 
   const handleTextChange = (next: string) => {

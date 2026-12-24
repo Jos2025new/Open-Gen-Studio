@@ -29,7 +29,7 @@
     left: auto;
     right: 2.9375rem;
     transform: none;
-    max-width: min(44rem, calc(100% - 3.25rem));
+    max-width: min(54rem, calc(100% - 3.25rem));
   }
   .ws-designer .dock-designer .composer-tools-bar {
     max-width: 100%;

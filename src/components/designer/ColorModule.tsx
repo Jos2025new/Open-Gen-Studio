@@ -25,10 +25,9 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
 
   useEffect(() => {
     setHexDraft(color.toUpperCase());
-    if (lastPickedRef.current === color.toLowerCase()) {
-      lastPickedRef.current = null;
-      return;
-    }
+    const pickedHex = lastPickedRef.current;
+    lastPickedRef.current = null;
+    if (pickedHex === color.toLowerCase()) return;
     const [h, s] = colorHsl(color);
     if (s > 0) setHue(h);
   }, [color]);

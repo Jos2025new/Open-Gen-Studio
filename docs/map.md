@@ -21,12 +21,12 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 597 | 490 |
-| [store.ts](../src/store/store.ts) | 433 | 532 |
+| [store.ts](../src/store/store.ts) | 433 | 533 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 226 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 167 | 1 |
-| [actions.ts](../src/engine/design/actions.ts) | 116 | 130 |
+| [actions.ts](../src/engine/design/actions.ts) | 116 | 131 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 103 | 10 |
-| [doc.ts](../src/engine/design/doc.ts) | 102 | 175 |
+| [doc.ts](../src/engine/design/doc.ts) | 102 | 176 |
 | [id.ts](../src/lib/id.ts) | 85 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 48 |
 | [media.ts](../src/lib/media.ts) | 72 | 101 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 14 |
 | `src/components/chat` | 28 | 30 |
 | `src/components/composer` | 20 | 25 |
-| `src/components/designer` | 180 | 114 |
+| `src/components/designer` | 180 | 115 |
 | `src/components/gallery` | 16 | 17 |
 | `src/components/node` | 34 | 48 |
 | `src/components/omni` | 6 | 6 |
@@ -62,7 +62,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/agent` | 69 | 193 |
 | `src/engine/color` | 24 | 27 |
 | `src/engine/commands` | 7 | 77 |
-| `src/engine/design` | 232 | 371 |
+| `src/engine/design` | 232 | 372 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 15 |
 | `src/engine/gpu` | 6 | 1 |
@@ -75,9 +75,9 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/providers` | 15 | 103 |
 | `src/engine/skills` | 8 | 17 |
 | `src/lib` | 50 | 598 |
-| `src/store` | 24 | 538 |
+| `src/store` | 24 | 539 |
 
-337 de 1055 módulos no tienen ningún test que los importe directamente.
+336 de 1055 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

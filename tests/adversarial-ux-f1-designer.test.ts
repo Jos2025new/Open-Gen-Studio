@@ -394,14 +394,14 @@ describe('UX-F1 designer regressions', () => {
             createElement(MobileBottomSheet, {
               open: openState,
               onOpenChange: (next) => { openState = next; },
-              // Pass an unsupported module id (e.g. 'transform' or 'ai' opened from ContextualActionStrip "Remove BG" / "Page & crop" on mobile <= 768px!)
+              // Pass an unsupported module id (e.g. 'transform' or 'ai' opened from ContextStrip "Remove BG" / "Page & crop" on mobile <= 768px!)
               activeModule: 'ai',
               renderModule: (id) => createElement('div', { 'data-mod': id }, id),
             }),
           );
         });
         // On mobile (<= 768px), clicking "Remove BG" (`openPanel('ai', 'remove_bg')`) or "Page & crop" (`openPanel('transform')`)
-        // in ContextualActionStrip dispatches `ogs:designer-panel` with detail `'ai'` or `'transform'`.
+        // in ContextStrip dispatches `ogs:designer-panel` with detail `'ai'` or `'transform'`.
         // Look at LayersPanel.tsx:699:
         // `if (window.innerWidth <= 768 && MOBILE_SHEET_MODULES.includes(detail))` -> FALSE for 'ai', 'transform', 'color', 'tool'!
         // And MobileBottomSheet line 56:

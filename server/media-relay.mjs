@@ -123,7 +123,12 @@ export async function staticProxyMiddleware(req, res, next) {
   const [prefix, targetOrigin] = match;
   const suffix = reqUrl.slice(prefix.length) || '/';
   const signal = AbortSignal.timeout(30_000);
-  let url = new URL(suffix, targetOrigin);
+  let url;
+  try { url = new URL(suffix, targetOrigin); } catch {
+    res.statusCode = 400;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.end('bad url');
+  }
   if (url.origin !== targetOrigin) {
     res.statusCode = 403;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
