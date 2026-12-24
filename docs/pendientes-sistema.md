@@ -31,7 +31,6 @@ Detalle de las filas C, F y G del [índice](pendientes.md). Prioridad, **origen*
 - **F2 · medio · 2026-10-08 · De Nodes a la entrega:** `join_clips` no se ejecuta en Nodes (`flow/fromChat.ts:26`). Habilitarlo con el ejecutor existente; luego un montaje mínimo, no un editor completo.
 - **F3 · bajo · 2026-10-08 · Continuidad declarada, conexión válida y calidad visual son cosas distintas:** `continuity` comprueba conexiones, no identidad ni geometría. Revisión humana por contacto primero ([continuity-contract](continuity-contract.md)).
 - **F4 · bajo · 2026-10-08 · Ejecución fuera de la pestaña** (solo para lotes o producciones largas): ejecutor local con estado, intentos y cola acotada. Hoy una recarga recupera trabajos remotos, no reanuda pasos que no habían empezado (sin comprobar en un caso real).
-- **F5 · bajo · 2026-10-08 · Importar el `.zip` de datos** (exportar ya existe).
 - **F6 · bajo · 2026-10-08 · Recortar un vídeo o quitarle el audio** (el servidor local ya usa ffmpeg para `join_clips`).
 - **F7 · bajo · 2026-10-08 · Quitar el fondo de un vídeo** (`pixelcut/video-background-removal`, NanoGPT; ID verificado).
 
@@ -44,4 +43,4 @@ Detalle de las filas C, F y G del [índice](pendientes.md). Prioridad, **origen*
 - **G5 · medio · 2026-10-20 · Sistema visual de tarjetas** ([propuesta](propuesta-sistema-visual-tarjetas.md), ADR 0024): pasos 3 (plantillas), 4 (migración tarjeta a tarjeta, con B-02) y 5 (`check-card-style`); revisión visual del usuario de los pasos 1 y 2 y de «Marco tranquilo», «Blanco» y los bordes de paneles, todo sin ver en pantalla. Cada cambio visual exige su aprobación (regla 6).
 - **G6 · bajo · 2026-10-21 · Sistema resuelve el modo claro a Claro** (podría ser Blanco).
 - **G7 · bajo · 2026-10-20 · Pestaña «Look» en inglés:** el usuario quizá quiera «Apariencia».
-- **G8 · bajo · 2026-10-27 (actualizado 2026-12-21) · `main` adelante de `origin/main`:** `ogs-merge/` es el `main` real (`244f57e3`), adelante de `origin/main` y pendiente de `push`; worktrees y ramas antiguas (`ogs-audit-8772f19`, `origin/task/provider-plan`) ya no existen. Mover la app real (`Open_Gen_Studio/`) sigue sujeto a G2 y autorización explícita.
+- **G8 · bajo · 2026-10-27 (actualizado 2026-12-24) · `main` adelante de `origin/main`:** `ogs-merge/` es el `main` real (`42ba01c4`), adelante de `origin/main` y pendiente de `push`. Mover la app real (`Open_Gen_Studio/`) sigue sujeto a G2 y autorización explícita.

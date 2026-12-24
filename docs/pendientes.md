@@ -1,15 +1,15 @@
 # Pendientes: índice priorizado
 
-Lista única de lo abierto, ordenada por prioridad y con su **fecha de origen**. Sincronizada el 2026-12-21 sobre `main` (`244f57e3`). Lo ya resuelto está en [pendientes-cerrados](pendientes-cerrados.md), con su evidencia.
+Lista única de lo abierto, ordenada por prioridad y con su **fecha de origen**. Sincronizada el 2026-12-24 sobre `main` (`42ba01c4`). Lo ya resuelto está en [pendientes-cerrados](pendientes-cerrados.md), con su evidencia.
 
 **Prioridad** (criterio del usuario): *crítico* = promesa rota (el modelo o proveedor nunca cambia solo, nunca gastar más de lo mostrado, una alerta nunca dice algo falso), entregable equivocado, fricción de uso, datos y claves. *Alto* = velocidad o interfaz que se frena con el uso, y riesgos de dinero o datos que se pueden acotar. *Medio* = probar o completar. *Bajo* = opcional o sin decidir.
 
 **Cómo se mantiene.** Una fila por ítem, con ID estable (A1, B2…) usado en los archivos de detalle. Al cerrar uno: se quita de aquí y de abierto en su detalle y pasa a [cerrados](pendientes-cerrados.md) con commit o test. Evidencia: **código**, **test**, **sandbox** (`5183`), **usuario**, **informe** (2026-10-21), **propuesta**.
 
-## Núcleo de nodos, UX-F1 y cierre UX Designer (2026-12-21)
+## Núcleo de nodos, UX y cierre `103` (2026-12-24)
 
-- **Diferido a Olas 2–5 (`task/ux-f1` fusionada en `main` `bc5ae443`):** personas dedicadas `Photo`/`Video`/`Audio`, perfiles de espacio/`QuickAccess`, Curva 2D/Histograma, Timeline multipista/`-14 LUFS`, nodos `develop`/`sequence`/`audiomix`, y ampliación de `Ctrl+K`. Ver [081](history/081-2026-12-W49-ux-f1.md), [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md) y [ux-next](ux-next/README.md).
-- **Cierre UX de Designer y TopBar (`244f57e3` + `task/new-doc-presets`):** Bloques A (`A1–A4`) y B (`B1–B4` `ExportPanel` `Simple | Advance`), `New Document / Presets (Simple | Advance)`, móvil `375 px` y `UI7` (`Pages`, TopBar sobria) completados.
+- **Ciclo `docs/ux-next/` cerrado como histórico (`103`):** re-diagnóstico Helium + Neon; `Simple ↔ Studio`, 4 Personas en `TopBar` y `ContextualActionStrip` descartados; extraídos 5 *quick wins* KISS (desambiguar `"Control center"`, `BrushSettings` orden nuclear, poda `45vh` en `designer.css:5`, `Swap`/`extract_frame` en `VideoDirectorBar`, `COMMAND_SHORTCUTS` 1:1). Bloques grandes (Foto Pro, Video Timeline, Audio Multipista, Nodos multimodales) quedan como RFCs independientes. Ver [103](history/103-new-doc-presets-import-zip-ux-next-close.md) y [ux-next](ux-next/README.md).
+- **Cierre `103` (`main` `42ba01c4`):** integradas `task/plan-nodal` (`aae271c4`, postergada), `task/new-doc-presets` (`5db1cf81`: `New Document`, `B4` `ExportPanel` `Simple | Advance`, `pagePresets` unificados) y `task/import-zip` (`42ba01c4`: **F5** importar `.zip` + export `fflate`).
 - **Siguiente bloque prioritario de Export y Designer (2026-12-21, registrado para abordar pronto):**
   - **Motor de exportación Pro y codificadores:** (1) ampliar formatos de alta precisión (`PNG 16-bit`, `TIFF 16-bit`, `TIFF CMYK`, `EXR`) para soportar `Drawing / Selection / Layer` y escalas (no solo `Canvas` a tamaño nativo); (2) añadir compresión configurable en TIFF (`/x/io/encode`: `None / LZW / Deflate / JPEG + calidad`); (3) inyectar chunk `pHYs` de DPI real en PNG y ampliar controles de PDF/rasterización.
   - **Reorganización de `Transform & Page` (`Crop` en `panelModules.ts`):** separar `Align` (a `Props`), `Page & crop` y `Guides & rulers`.
@@ -35,13 +35,12 @@ El núcleo de nodos (ADR 0031), el hilo por agente, la puerta `paidSend`, los ti
 
 ## Por impacto visible
 
-1. **Panel de exportación (`B4`) y presets unificados** (*abierto*, 2026-11-08 / 2026-12-21): no tocar `ExportPanel` hasta que llegue la maqueta del usuario; además, unificar los presets de tamaño con categorías (`Share / Print / Work / Apps`) entre `Edit pages`, `DocumentMenu` y `ExportPanel`.
-2. **Nodos del sistema fuera del lienzo de Nodes normal** (2026-11-17): `ordinaryGraph` ya los oculta en Nodes y los ofrece en omnicanvas (`omnicanvas*.test.ts`, `adversarial-p7-add-node.test.ts`); falta que cada space se abra mostrando sus nodos del sistema. [plan](propuesta-todo-es-un-nodo-plan.md)
-3. **Paso 13 · puertos propios y cables entre ventanas** (2026-11-17): espera boceto aprobado. Va después de **Referencias que fallan en silencio** (hechos 1, 3 y 4; punto 2 a medias: falta imagen/entradas de doc/library/space, nodos no idempotentes, versionar esquema de puertos e integridad de modelo/proveedor inexistente, [propuesta-contratos-puertos](propuesta-contratos-puertos.md)).
-4. **Pasos 10 y 11** (dos agentes en un chat; ejecutar y parar por nodo): los hace el usuario. [plan](propuesta-todo-es-un-nodo-plan.md)
-5. **Migrar datos reales a SQLite**: necesita aprobación expresa. [detalle](pendientes-sistema.md)
-6. **Tests intermitentes en la suite completa**: `writer-lock-panel` y `path-boolean` ([persistencia-protegida](persistencia-protegida.md), [detalle](pendientes-sistema.md)).
-7. **Pasos 14 y 15** (JSON, CLI, MCP): pueden esperar.
+1. **Nodos del sistema fuera del lienzo de Nodes normal** (2026-11-17): `ordinaryGraph` ya los oculta en Nodes y los ofrece en omnicanvas (`omnicanvas*.test.ts`, `adversarial-p7-add-node.test.ts`); falta que cada space se abra mostrando sus nodos del sistema. [plan](propuesta-todo-es-un-nodo-plan.md)
+2. **Paso 13 · puertos propios y cables entre ventanas** (2026-11-17): espera boceto aprobado. Va después de **Referencias que fallan en silencio** (hechos 1, 3 y 4; punto 2 a medias: falta imagen/entradas de doc/library/space, nodos no idempotentes, versionar esquema de puertos e integridad de modelo/proveedor inexistente, [propuesta-contratos-puertos](propuesta-contratos-puertos.md)).
+3. **Pasos 10 y 11** (dos agentes en un chat; ejecutar y parar por nodo): los hace el usuario. [plan](propuesta-todo-es-un-nodo-plan.md)
+4. **Migrar datos reales a SQLite**: necesita aprobación expresa. [detalle](pendientes-sistema.md)
+5. **Tests intermitentes en la suite completa**: `writer-lock-panel` y `path-boolean` ([persistencia-protegida](persistencia-protegida.md), [detalle](pendientes-sistema.md)).
+6. **Pasos 14 y 15** (JSON, CLI, MCP): pueden esperar.
 
 ## Lo más crítico ahora
 
@@ -140,7 +139,6 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 | F2 | De Nodes a la entrega (`join_clips` en Nodes, montaje mínimo) | medio | 2026-10-08 |
 | F3 | Continuidad: revisión humana antes que automática | bajo | 2026-10-08 |
 | F4 | Ejecución fuera de la pestaña | bajo | 2026-10-08 |
-| F5 | Importar el `.zip` de datos | bajo | 2026-10-08 |
 | F6 | Recortar un vídeo o quitarle el audio | bajo | 2026-10-08 |
 | F7 | Quitar el fondo de un vídeo | bajo | 2026-10-08 |
 
@@ -155,7 +153,7 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 | G5 | Sistema visual de tarjetas, pasos 3 a 5 y revisión visual | medio | 2026-10-20 |
 | G6 | Sistema resuelve el modo claro a Claro (¿Blanco?) | bajo | 2026-10-21 |
 | G7 | Pestaña «Look» en inglés (¿«Apariencia»?) | bajo | 2026-10-20 |
-| G8 | `main` (`244f57e3`) adelante de `origin/main` pendiente de push; app real (G2) | bajo | 2026-10-27 |
+| G8 | `main` (`42ba01c4`) adelante de `origin/main` pendiente de push; app real (G2) | bajo | 2026-10-27 |
 
 ### Designer, formas, brocha y render (D) · [detalle](pendientes-designer.md)
 
@@ -214,4 +212,4 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 
 ### Interfaz por espacios (GUI) · [detalle](pendientes-gui.md)
 
-Abiertos: **B4 (`ExportPanel`)** esperando maqueta, **unificación de presets de tamaño con categorías (`Share / Print / Work / Apps`)** entre `Edit pages`, `DocumentMenu` y `ExportPanel`, la tarjeta «Plan … Revised» enorme (alta, 2026-10-16), el «error al seleccionar varias» salidas (sin reproducir), textos propios de `PlanCard.tsx`/`offline.ts` aparte del cierre de idioma EN/ES, pruebas pendientes en navegador (2026-10-15 a 18), decisiones menores de Home/Create/Studio y el plan de 4 bloques de la persona entusiasta (2026-10-17).
+Abiertos: la tarjeta «Plan … Revised» enorme (alta, 2026-10-16), el «error al seleccionar varias» salidas (sin reproducir), textos propios de `PlanCard.tsx`/`offline.ts` aparte del cierre de idioma EN/ES, pruebas pendientes en navegador (2026-10-15 a 18), decisiones menores de Home/Create/Studio y el plan de 4 bloques de la persona entusiasta (2026-10-17).

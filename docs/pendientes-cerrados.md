@@ -4,6 +4,12 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `103` (`main` `42ba01c4`, 2026-12-24)
+
+- **B4 (`ExportPanel` `Simple | Advance`) y New Document / Presets unificados (`5db1cf81`, `task/new-doc-presets`):** `NewDocumentDialog` (`Simple | Advance`), rediseño completo de `ExportPanel` (`ExportSimpleTab`/`ExportAdvanceTab`/`ExportAdvanceBlocks`, `whole-objects` con pasteboard/preview/escala/`Name`/PDF), `pagePresets` categorizados (`Share / Print / Work / Apps`) compartidos con `PageEditOverlay`/`DocPageActions`, A4 a `300 dpi` con guarda `8192 px` y retirada de componentes legacy. Evidencia: `npm run check` 22/22, `268/268` tests + `npm test` full + auditoría Helium (`FUSIONABLE SÍ`), detalle en [103](history/103-new-doc-presets-import-zip-ux-next-close.md).
+- **F5 · Importar `.zip` de datos + exportación `fflate` (`42ba01c4`, `task/import-zip`):** `POST /x/store/import` en `server/store-import.js` (anti *zip-slip*, symlinks, límites *zip-bomb*, validación estructural, preservación de `keys.json`, respaldo previo `data.bak-*` y rollback), UI `Import ZIP` con confirmación en `DataSummary.tsx`, y migración de `handleExport` (`server/store-admin.js`) a `fflate` sin binario `zip` externo. Evidencia: `tests/store-import-zip.test.ts`, `tests/data-summary-import.test.tsx`, prueba en vivo `SHA-256` bit a bit e inspección visual Desktop/Móvil (`127.0.0.1:5183`), detalle en [103](history/103-new-doc-presets-import-zip-ux-next-close.md).
+- **Cierre histórico de `docs/ux-next/` (2026-12-24):** re-diagnóstico Helium + Neon; Olas 0–3 ya integradas en `main`, `Simple ↔ Studio` / 4 Personas / `ContextualActionStrip` descartados, y extracción de 5 *quick wins* KISS. Evidencia: [103](history/103-new-doc-presets-import-zip-ux-next-close.md) y [ux-next/README.md](ux-next/README.md).
+
 ## Cerrado en `main` `244f57e3` (UI7 visual, `Pages` y TopBar sobria, 2026-12-21)
 
 - **UI7 Visual + Panel `Pages` estilo InDesign + TopBar sobria (`244f57e3`):** corregidos 7 bugs visuales del Designer, añadido módulo `Pages` en rail derecho, cabeceras estilo Canva, propagación de TopBar y `ToolDock` a tablet/desktop, `ThumbQuickRail` (`draw-only`/grip/cierre), paneles `Create`/`Chat` portaleados y plegables, menú `Edit` compacto (`Object/Layer/Page`) y `Edit pages` con presets + `Scale content` vectorial. Evidencia: `tests/designer-ui7-fixes.test.tsx`, `tests/adversarial-designer-ui7.test.tsx`.

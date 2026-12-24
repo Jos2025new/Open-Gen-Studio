@@ -67,10 +67,7 @@ Revisados los pendientes anteriores: estos commits no cierran ninguno. «F. Tarj
 - [ ] **Borrador de la barra de Home en el navegador.** Solo pruebas con `HomeView` (tabs, envío, ocupado).
 - [ ] **Ongoing con salidas clicables** (`9c2add7`) sin ver. Puede cubrir parte de «un error al seleccionar varias», sin reproducir. `SpaceBoard.tsx`.
 
-## Revisión UX en vivo de Designer y TopBar (`2026-12-06` → actualización `2026-12-21`)
+## Revisión UX en vivo de Designer y TopBar (`2026-12-06` → actualización `2026-12-24`)
 
-> Bloque A (`A1–A4`) y Bloque B (`B1–B3`), más Packs 1–4, fixes GPT/`D23`, responsive móvil `375 px` y `UI7` están cerrados en [pendientes-cerrados](pendientes-cerrados.md) (detalle en [10-cierre-sesion-2026-12-07](ux-next/10-cierre-sesion-2026-12-07.md) y [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md)).
-
-- [ ] **B4 · Relación `Save` / `Export` simplificado / `Export` avanzado / `Import` (`ExportPanel.tsx`):** sigue abierto esperando a que el usuario entregue su diseño/maqueta de `ExportPanel` antes de modificar o dividir el flujo de exportación.
-- [ ] **Unificación de presets de tamaño con categorías (`Share / Print / Work / Apps`):** nuevo ítem acordado con el usuario para unificar los presets de tamaño categorizados entre `Edit pages`, `DocumentMenu` y `ExportPanel`. **2026-12-21**.
+> Bloque A (`A1–A4`), Bloque B (`B1–B4`, incluido `ExportPanel` `Simple | Advance` en `5db1cf81`), unificación de presets (`pagePresets.ts`), Packs 1–4, fixes GPT/`D23`, responsive móvil `375 px` y `UI7` están cerrados en [pendientes-cerrados](pendientes-cerrados.md) (detalle en [103](history/103-new-doc-presets-import-zip-ux-next-close.md), [10-cierre-sesion-2026-12-07](ux-next/10-cierre-sesion-2026-12-07.md) y [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md)).
 
