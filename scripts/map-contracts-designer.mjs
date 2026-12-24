@@ -156,7 +156,7 @@ export default [
   sides: [
     ['src/components/designer/CropOverlay.tsx', 'export function CropOverlay'],
     ['src/components/designer/PanelExtraModules.tsx', 'data-testid="live-crop-btn"'],
-    ['src/components/designer/ContextualActionStrip.tsx', 'Live crop on canvas (C)'],
+    ['src/components/designer/ContextStrip.tsx', 'Live crop on canvas (C)'],
     ['src/components/designer/designerKeys.ts', 'designerCropActive'],
     ['src/engine/design/commands.ts', 'designer.doc.crop'],
     ['src/engine/shortcuts.ts', 'Toggle Live crop on the canvas'],
@@ -179,7 +179,6 @@ export default [
   what: 'Tira contextual unificada en ContextStrip (texto/raster) y Pluma Bézier (P) punto a punto con tiradores.',
   sides: [
     ['src/components/designer/ContextStrip.tsx', '<TextQuickBar'],
-    ['src/components/designer/ContextualActionStrip.tsx', 'export function ContextualActionStrip'],
     ['src/components/designer/tools/bezierSession.ts', 'export function useBezierSession'],
     ['src/components/designer/tools/bezierOverlay.tsx', 'export function BezierOverlay'],
     ['src/components/designer/tools/registry.ts', 'bezier: {'],

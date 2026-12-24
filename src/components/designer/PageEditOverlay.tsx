@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { DesignDoc, Page } from '../../engine/types';
 import { DOC_PRESETS } from '../../engine/design/doc';
-import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { isPageVectorOnly, movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
 import type { View } from '../../engine/design/viewCoordinates';
@@ -10,6 +9,7 @@ import { AspectGlyph } from '../composer/MediaControls';
 import { ChevronDown, Info } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
+import { PAGE_MAX_SIDE, PageSizeForm } from './PageSizeForm';
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 interface DragState {
@@ -26,10 +26,10 @@ function previewRect(pg: Page, drag: DragState | null): { x: number; y: number; 
   const { dx, dy, kind } = drag;
   if (kind === 'move') return { x: Math.round(pg.x + dx), y: Math.round(pg.y + dy), w: pg.width, h: pg.height };
   let x = pg.x, y = pg.y, w = pg.width, h = pg.height;
-  if (kind === 'nw' || kind === 'sw') { const nw = Math.max(32, Math.round(w - dx)); x += w - nw; w = nw; }
-  if (kind === 'ne' || kind === 'se') { w = Math.max(32, Math.round(w + dx)); }
-  if (kind === 'nw' || kind === 'ne') { const nh = Math.max(32, Math.round(h - dy)); y += h - nh; h = nh; }
-  if (kind === 'sw' || kind === 'se') { h = Math.max(32, Math.round(h + dy)); }
+  if (kind === 'nw' || kind === 'sw') { const nw = Math.min(PAGE_MAX_SIDE, Math.max(32, Math.round(w - dx))); x += w - nw; w = nw; }
+  if (kind === 'ne' || kind === 'se') { w = Math.min(PAGE_MAX_SIDE, Math.max(32, Math.round(w + dx))); }
+  if (kind === 'nw' || kind === 'ne') { const nh = Math.min(PAGE_MAX_SIDE, Math.max(32, Math.round(h - dy))); y += h - nh; h = nh; }
+  if (kind === 'sw' || kind === 'se') { h = Math.min(PAGE_MAX_SIDE, Math.max(32, Math.round(h + dy))); }
   return { x, y, w, h };
 }
 
@@ -41,24 +41,13 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveObjects, setMoveObjects] = useState(true);
   const [scaleContent, setScaleContent] = useState(false);
-  const [unit, setUnit] = useState<PageUnit>('px');
   const presetPop = usePopover();
   const pages = pagesOf(doc);
   const activePage = activePageOf(doc);
   const activeId = activePage.id;
   const vectorOnly = isPageVectorOnly(doc, activeId);
-  const [wStr, setWStr] = useState(() => String(activePage.width));
-  const [hStr, setHStr] = useState(() => String(activePage.height));
 
-  useEffect(() => {
-    setWStr(String(pxToUnit(activePage.width, unit, DEFAULT_DPI)));
-    setHStr(String(pxToUnit(activePage.height, unit, DEFAULT_DPI)));
-  }, [activeId, activePage.width, activePage.height, unit]);
-
-  const applyCustomSize = () => {
-    const w = Math.round(unitToPx(Number(wStr), unit, DEFAULT_DPI));
-    const h = Math.round(unitToPx(Number(hStr), unit, DEFAULT_DPI));
-    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return;
+  const applyCustomSize = (w: number, h: number) => {
     resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent && vectorOnly);
     presetPop.close();
   };
@@ -143,16 +132,12 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
         </button>
         <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={264} label="Page size presets">
           <div className="menu" role="menu">
-            <form className="doc-create-size" aria-label="Custom page size" onSubmit={(e) => { e.preventDefault(); applyCustomSize(); }}>
-              <label>W <input aria-label="Page width" type="number" min="0.01" step="any" value={wStr} onChange={(e) => setWStr(e.target.value)} /></label>
-              <label>H <input aria-label="Page height" type="number" min="0.01" step="any" value={hStr} onChange={(e) => setHStr(e.target.value)} /></label>
-              <select aria-label="Page unit" value={unit} onChange={(e) => setUnit(e.target.value as PageUnit)}>
-                <option value="px">px</option>
-                <option value="mm">mm</option>
-                <option value="in">in</option>
-              </select>
-              <button type="submit" disabled={!Number.isFinite(Number(wStr)) || !Number.isFinite(Number(hStr)) || Number(wStr) <= 0 || Number(hStr) <= 0}>Apply</button>
-            </form>
+            <PageSizeForm
+              initialWidth={activePage.width}
+              initialHeight={activePage.height}
+              resetKey={`${activeId}:${activePage.width}x${activePage.height}`}
+              onSubmit={applyCustomSize}
+            />
             <div className="menu-sep-label">Presets</div>
             {DOC_PRESETS.map((p) => (
               <MenuItem

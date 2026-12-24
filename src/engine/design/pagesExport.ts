@@ -128,11 +128,16 @@ export function buildObjectsExportDoc(
   picks: ObjectPick[],
   background: string | null = null,
 ): { doc: DesignDoc; box: Box } | null {
-  const keep = new Map<string, Layer>();
+  const idsByLayer = new Map<string, Set<string>>();
   for (const pick of picks) {
-    const layer = doc.layers.find((l) => l.id === pick.layerId && l.visible && l.type !== 'fx');
+    let set = idsByLayer.get(pick.layerId);
+    if (!set) { set = new Set(); idsByLayer.set(pick.layerId, set); }
+    for (const id of pick.ids) set.add(id);
+  }
+  const keep = new Map<string, Layer>();
+  for (const [layerId, ids] of idsByLayer) {
+    const layer = doc.layers.find((l) => l.id === layerId && l.visible && l.type !== 'fx');
     if (!layer) continue;
-    const ids = new Set(pick.ids);
     if (!layerObjects(layer).some((o) => ids.has(o.id))) continue;
     if (layer.type === 'vector') {
       const byId = new Map(layer.shapes.map((s) => [s.id, s]));

@@ -185,13 +185,13 @@ describe('Popover auto-close, repositioning, and cleanup', () => {
     await act(async () => { root2.unmount(); });
   });
 
-  it('closes when .contextual-action-strip gets .is-hidden, anchor leaves viewport, or leaves .modular-stack/.layers-panel', async () => {
+  it('closes when ancestor gets .is-hidden, anchor leaves viewport, or leaves .modular-stack/.layers-panel', async () => {
     let closed = 0;
     function StripHarness() {
       const ref = useRef<HTMLButtonElement>(null);
       const [open, setOpen] = useState(true);
       return (
-        <div className="contextual-action-strip">
+        <div className="context-strip">
           <button ref={ref} type="button">Stroke</button>
           <Popover open={open} anchor={ref} onClose={() => { closed++; setOpen(false); }} label="StripPop">
             <div>Picker</div>
@@ -202,13 +202,13 @@ describe('Popover auto-close, repositioning, and cleanup', () => {
 
     const root = createRoot(host);
     await act(async () => { root.render(createElement(StripHarness)); });
-    const strip = host.querySelector<HTMLElement>('.contextual-action-strip')!;
+    const strip = host.querySelector<HTMLElement>('.context-strip')!;
     const btn = strip.querySelector<HTMLButtonElement>('button')!;
     btn.getBoundingClientRect = () => makeRect(200, 200, 60, 30);
 
     await act(async () => {
       strip.classList.add('is-hidden');
-      await Promise.resolve();
+      window.dispatchEvent(new Event('resize'));
     });
     expect(closed).toBe(1);
     await act(async () => { root.unmount(); });
@@ -252,7 +252,7 @@ describe('Popover auto-close, repositioning, and cleanup', () => {
     }
   });
 
-  it('repositions on .contextual-action-strip style change and leaves no dangling listeners/observers on unmount', async () => {
+  it('repositions on resize and leaves no dangling listeners/observers on unmount', async () => {
     const winAdd = vi.spyOn(window, 'addEventListener');
     const winRemove = vi.spyOn(window, 'removeEventListener');
     const docAdd = vi.spyOn(document, 'addEventListener');
@@ -262,7 +262,7 @@ describe('Popover auto-close, repositioning, and cleanup', () => {
     function Harness() {
       const ref = useRef<HTMLButtonElement>(null);
       return (
-        <div className="contextual-action-strip" style={{ left: '200px' }}>
+        <div className="context-strip">
           <button ref={ref} type="button">Stroke</button>
           <Popover open anchor={ref} align="start" width={120} onClose={() => {}} label="MovePop">
             <div>Picker</div>
@@ -273,7 +273,7 @@ describe('Popover auto-close, repositioning, and cleanup', () => {
 
     const root = createRoot(host);
     await act(async () => { root.render(createElement(Harness)); });
-    const strip = host.querySelector<HTMLElement>('.contextual-action-strip')!;
+    const strip = host.querySelector<HTMLElement>('.context-strip')!;
     const btn = strip.querySelector<HTMLButtonElement>('button')!;
     btn.getBoundingClientRect = () => makeRect(leftVal, 300, 60, 30);
 
@@ -283,8 +283,7 @@ describe('Popover auto-close, repositioning, and cleanup', () => {
 
     leftVal = 460;
     await act(async () => {
-      strip.style.left = '460px';
-      await Promise.resolve();
+      window.dispatchEvent(new Event('resize'));
     });
     expect(dlg.style.left).not.toBe(initialLeft);
     expect(dlg.style.left).toBe('460px');

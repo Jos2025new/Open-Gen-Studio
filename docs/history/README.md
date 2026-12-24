@@ -102,6 +102,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [099: Desktop Tauri v2, Settings modal, Sidebar redimensionable, Welcome launcher y SEO GitHub (2026-12-19/20)](099-desktop-tauri-settings-welcome-seo.md).
 - [100: Projects en Studio, Documentos (.md/.txt/.docx/.pdf/.svg), Browse file manager y recuperación de conflictos `Use this tab` (2026-12-20)](100-projects-documents-browse-save-recovery.md).
 - [101: Studio Chat redesign, perfiles globales, motor offline bilingüe, Session Spaces y `SelectMenu` (2026-12-21/24)](101-chat-profiles-offline-spaces.md).
+- [102: Cierre de auditoría integral (`task/audit-fixes`, Bloques 1–5, P1 motor/UI y `PageSizeForm` DRY) (2026-12-24)](102-audit-fixes-blocks-1-5.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

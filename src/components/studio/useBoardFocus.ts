@@ -6,12 +6,15 @@ import { useEffect, useRef, useState, type MutableRefObject, type RefObject } fr
  */
 export function useBoardFocus(scope?: RefObject<HTMLElement | null>): MutableRefObject<boolean> {
   const inside = useRef(!scope);
-  const [, render] = useState(false);
+  const [, render] = useState(0);
   useEffect(() => {
-    if (!scope) { inside.current = true; return; }
+    if (!scope) {
+      if (!inside.current) { inside.current = true; render((n) => n + 1); }
+      return;
+    }
     const h = (e: Event) => {
       const now = Boolean(scope.current?.contains(e.target as Node));
-      if (now !== inside.current) { inside.current = now; render(now); }
+      if (now !== inside.current) { inside.current = now; render((n) => n + 1); }
     };
     document.addEventListener('pointerdown', h, true);
     document.addEventListener('focusin', h);

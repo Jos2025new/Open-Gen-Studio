@@ -38,7 +38,7 @@ function numAttr(tag: string, name: string, fallback = 0): number {
  */
 export function parseSvgPages(svgText: string, toPage?: Mat): Page[] {
   const pages = readSvgPages(svgText);
-  if (!toPage) return pages.map((p) => ({ ...p, width: Math.round(p.width), height: Math.round(p.height) }));
+  if (!toPage) return pages.map((p) => ({ ...p, width: Math.max(1, Math.round(p.width)), height: Math.max(1, Math.round(p.height)) }));
   // Page rects are in user units: the same viewBox→page matrix as the layers (mm units, viewBox origin ≠ 0).
   return pages.map((p) => {
     const b = mapBox(toPage, { x: p.x, y: p.y, w: p.width, h: p.height });
@@ -71,6 +71,7 @@ function readSvgPages(svgText: string): Page[] {
   const stripped = svgText.replace(/<!--[\s\S]*?-->/g, '');
   const pages: Page[] = [];
   // 1. Inkscape <inkscape:page .../>
+  const seenIds = new Set<string>([PAGE_1_ID]);
   const inkRe = /<inkscape:page\b([^>]*)\/?>/gi;
   let m: RegExpExecArray | null;
   while ((m = inkRe.exec(stripped))) {
@@ -83,8 +84,18 @@ function readSvgPages(svgText: string): Page[] {
     const rawId = attrVal(attrs, 'id');
     const label = attrVal(attrs, 'inkscape:label') || `Page ${pages.length + 1}`;
     const bg = attrVal(attrs, 'data-background');
+    let id: string;
+    if (pages.length === 0) {
+      id = PAGE_1_ID;
+    } else if (rawId && !seenIds.has(rawId)) {
+      id = rawId;
+      seenIds.add(id);
+    } else {
+      id = uid('pg');
+      seenIds.add(id);
+    }
     pages.push({
-      id: pages.length === 0 ? PAGE_1_ID : rawId || uid('pg'),
+      id,
       name: label,
       x,
       y,

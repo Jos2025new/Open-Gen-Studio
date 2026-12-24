@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ClipboardCopy, CopyPlus, Ellipsis, Frame, LayoutTemplate, Maximize, Pencil, Plus, Trash } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { DOC_PRESETS } from '../../engine/design/doc';
-import { MAX_SIDE, resizeCanvas } from '../../engine/design/canvasSize';
+import { resizeCanvas } from '../../engine/design/canvasSize';
 import { copyDocImage } from '../../engine/design/docPages';
-import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
+import { PageSizeForm } from './PageSizeForm';
 import {
   addPageAction, countPageObjects, deletePageAction, duplicatePageAction, fitPageAction,
   renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction,
@@ -31,9 +31,6 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const pop = usePopover();
   const [sub, setSub] = useState<Sub>('menu');
   const [name, setName] = useState('');
-  const [wStr, setWStr] = useState('1080');
-  const [hStr, setHStr] = useState('1080');
-  const [unit, setUnit] = useState<PageUnit>('px');
   const [busy, setBusy] = useState(false);
   const [pendingTpl, setPendingTpl] = useState<{ id: string; name: string; count: number; tplPages: number } | null>(null);
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
@@ -79,18 +76,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
     }
   };
 
-  const openSize = () => {
-    setUnit('px');
-    setWStr(String(active.width));
-    setHStr(String(active.height));
-    setSub('size');
-  };
-
-  const applyCustomSize = () => {
-    const w = Math.min(MAX_SIDE, unitToPx(Number(wStr), unit, DEFAULT_DPI));
-    const h = Math.min(MAX_SIDE, unitToPx(Number(hStr), unit, DEFAULT_DPI));
-    if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) resizeActive(w, h);
-  };
+  const openSize = () => setSub('size');
 
   const applyTemplate = async (subjectId: string, opts?: ApplyTemplateOptions) => {
     if (busy) return;
@@ -197,21 +183,12 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
         </>}
         {sub === 'size' && <>
           <PopoverHeader title={`Customize ${active.name}`} sub={`${active.width} × ${active.height} px`} onBack={back} />
-          <form className="doc-create-size" aria-label="Custom page size" onSubmit={(e) => { e.preventDefault(); applyCustomSize(); }}>
-            <label>W <input aria-label="Page width" type="number" min="0.01" step="any" value={wStr} onChange={(e) => setWStr(e.target.value)} /></label>
-            <label>H <input aria-label="Page height" type="number" min="0.01" step="any" value={hStr} onChange={(e) => setHStr(e.target.value)} /></label>
-            <select aria-label="Page unit" value={unit} onChange={(e) => {
-              const next = e.target.value as PageUnit;
-              setWStr(String(pxToUnit(unitToPx(Number(wStr) || 1, unit, DEFAULT_DPI), next, DEFAULT_DPI)));
-              setHStr(String(pxToUnit(unitToPx(Number(hStr) || 1, unit, DEFAULT_DPI), next, DEFAULT_DPI)));
-              setUnit(next);
-            }}>
-              <option value="px">px</option>
-              <option value="mm">mm</option>
-              <option value="in">in</option>
-            </select>
-            <button type="submit" disabled={!Number.isFinite(Number(wStr)) || !Number.isFinite(Number(hStr)) || Number(wStr) <= 0 || Number(hStr) <= 0}>Apply</button>
-          </form>
+          <PageSizeForm
+            initialWidth={active.width}
+            initialHeight={active.height}
+            resetKey={`${active.id}:${active.width}x${active.height}`}
+            onSubmit={resizeActive}
+          />
           <div className="menu-sep-label">Presets</div>
           {DOC_PRESETS.map((p) => (
             <MenuItem

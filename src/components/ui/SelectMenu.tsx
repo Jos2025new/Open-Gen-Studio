@@ -54,6 +54,10 @@ export function SelectMenu<T extends string = string>({
   }, [pop.open]);
 
   const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Tab') {
+      pop.close();
+      return;
+    }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? [])];
     if (!items.length) return;
@@ -125,6 +129,7 @@ export function SelectMenu<T extends string = string>({
               onClick={() => {
                 onChange(opt.value);
                 pop.close();
+                pop.ref.current?.focus();
               }}
             />
           ))}
