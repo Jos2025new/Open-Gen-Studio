@@ -11,7 +11,7 @@ import { MEDIA_KINDS, type Asset, type GraphNode } from './types';
 import { addAssets, setComposer, setUi, toast, useStore } from '../store/store';
 import { editCompound } from './nodecore/edit';
 import { clearGenerationPass } from './budget';
-import { libraryAssetOwners } from './libraryGraph';
+import { keptAssetSet, libraryAssetOwners } from './libraryGraph';
 import { isFontFile, keepInLibrary, keepInSession, storeFonts } from './fontFiles';
 import { isDocumentFile, storeDocuments } from './documentFiles';
 import { extractIccFromImage } from './color/iccParse';
@@ -21,15 +21,24 @@ import type { AssetColorMeta } from './color/types';
 const get = useStore.getState;
 
 function partitionLibraryAssets(ids: string[]): { deletable: string[]; notify: () => void } {
-  const owners = libraryAssetOwners(get().library);
+  const st = get();
+  const owners = libraryAssetOwners(st.library);
+  const keptIds = keptAssetSet(st);
   const deletable: string[] = [], usedNames = new Set<string>();
-  let kept = 0;
+  let kept = 0, avatars = 0;
   for (const id of ids) {
     const list = owners.get(id);
     if (list?.length) { kept++; list.forEach((s) => usedNames.add(s.name)); }
+    else if (keptIds.has(id)) avatars++;
     else deletable.push(id);
   }
-  return { deletable, notify: () => { if (kept) toast(`Kept ${kept} asset${kept === 1 ? '' : 's'} used by Library: ${[...usedNames].join(', ')}.`, 'info'); } };
+  return {
+    deletable,
+    notify: () => {
+      if (kept) toast(`Kept ${kept} asset${kept === 1 ? '' : 's'} used by Library: ${[...usedNames].join(', ')}.`, 'info');
+      if (avatars) toast(`Kept ${avatars} asset${avatars === 1 ? '' : 's'} used by a chat profile.`, 'info');
+    },
+  };
 }
 
 export function deleteGeneration(generationId: string): void {

@@ -4,11 +4,12 @@ import { resolveOwner } from '../../engine/agent/lanes';
 import { feedOwner, firstAgentId } from '../../engine/agent/threads';
 import { useThread, useWorkingPhase } from '../../engine/agent/useThread';
 import { ignoreExcess, openBudgetSettings } from '../../engine/budget';
-import { ChevronDown, CircleAlert, Copy, Info, LoaderCircle, Pencil, RotateCw, Trash } from '../ui/icons';
-import { buildMessageMetaSummary } from '../../engine/feedMeta';
+import { ChevronDown, CircleAlert, Copy, Info, LoaderCircle, Pencil, RotateCw, Star, Trash } from '../ui/icons';
+import { buildMessageMetaSummary, formatMessageTimeShort } from '../../engine/feedMeta';
 import type { FeedItem, NoticeFeedItem } from '../../engine/types';
 import { deleteGarbled, deleteUserMessage, editUserMessage, retryAgentTurn, undoNodeDeletion } from '../../engine/agent/runtime';
 import { copyText } from '../../engine/actions';
+import { splitProfileMentions, toggleStarredMessage } from '../../store/chatProfiles';
 import { useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { AssetMedia } from '../ui/AssetMedia';
@@ -27,11 +28,15 @@ type MetaFeedItem = Extract<FeedItem, { type: 'user' | 'assistant' | 'notice' | 
 
 function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?: string }) {
   const s = buildMessageMetaSummary(item);
+  const shortTime = formatMessageTimeShort(item.createdAt, item.meta?.timeZone);
   return (
-    <div className={`msg-meta ${className}`.trim()} data-tip={s.tooltip}>
+    <div className={`msg-meta ${className}`.trim()} data-tip={s.tooltip} title={s.tooltip}>
       <span className="ws-badge">{s.spaceLabel}</span>
-      <time className="msg-time num" dateTime={new Date(item.createdAt).toISOString()}>
+      <time className="msg-time msg-time-full num" dateTime={new Date(item.createdAt).toISOString()}>
         {s.dateTime}
+      </time>
+      <time className="msg-time msg-time-short num" dateTime={new Date(item.createdAt).toISOString()}>
+        {shortTime}
       </time>
       {s.detailParts.length ? <span className="msg-meta-detail">{s.detailParts.join(' · ')}</span> : null}
     </div>
@@ -70,9 +75,41 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+function UserText({ text, onOpenProfile }: { text: string; onOpenProfile?: (profileId: string) => void }) {
+  const hasAt = text.includes('@');
+  const chatProfiles = useStore((s) => (hasAt ? s.chatProfiles : undefined));
+  if (!hasAt) return <p>{text}</p>;
+  const segments = splitProfileMentions(chatProfiles, text);
+  return (
+    <p>
+      {segments.map((seg, i) => {
+        if (!seg.profile) return <span key={i}>{seg.text}</span>;
+        const p = seg.profile;
+        return onOpenProfile ? (
+          <button
+            key={i}
+            type="button"
+            className="cp-mention-link"
+            style={{ ['--mention-color' as string]: p.color }}
+            title={`Open ${p.name} profile`}
+            onClick={() => onOpenProfile(p.id)}
+          >
+            {seg.text}
+          </button>
+        ) : (
+          <span key={i} className="cp-mention-link is-static" style={{ ['--mention-color' as string]: p.color }}>
+            {seg.text}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
 /** One of the user's messages; copy, edit and delete show on hover or focus. Editing makes the answer again. */
-function UserMessage({ item, sessionId }: { item: Extract<FeedItem, { type: 'user' }>; sessionId: string }) {
+function UserMessage({ item, sessionId, onOpenProfile }: { item: Extract<FeedItem, { type: 'user' }>; sessionId: string; onOpenProfile?: (profileId: string) => void }) {
   const busy = useThread(sessionId, resolveOwner(sessionId, item.meta?.agentNodeId), (a) => a.busy, false);
+  const starred = useStore((s) => Boolean(s.sessions[sessionId]?.starredIds?.includes(item.id)));
   const [editing, setEditing] = useState(false);
   // How many rows follow is shown only while editing: reading it for every message on every streamed token made the chat slower the longer it was.
   const later = useStore((s) => {
@@ -136,13 +173,14 @@ function UserMessage({ item, sessionId }: { item: Extract<FeedItem, { type: 'use
             </div>
           </div>
         ) : item.text ? (
-          <p>{item.text}</p>
+          <UserText text={item.text} onOpenProfile={onOpenProfile} />
         ) : null}
       </div>
       {!editing ? (
         <div className="msg-foot">
           <MessageMeta item={item} />
           <div className="msg-actions">
+            <IconButton icon={Star} label={starred ? 'Unstar' : 'Star'} size="sm" active={starred} onClick={() => toggleStarredMessage(sessionId, item.id)} />
             <IconButton icon={Copy} label="Copy" size="sm" onClick={() => void copyText(item.text)} />
             {editable ? (
               <IconButton icon={Pencil} label="Edit" size="sm" disabled={busy} onClick={() => { setDraft(item.text); setEditing(true); }} />
@@ -201,24 +239,38 @@ export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionI
   );
 }
 
+function AssistantMessage({ item, sessionId }: { item: Extract<FeedItem, { type: 'assistant' }>; sessionId: string }) {
+  const starred = useStore((s) => Boolean(s.sessions[sessionId]?.starredIds?.includes(item.id)));
+  if (!item.streaming && !item.text.trim()) return null;
+  const senderLabel = item.meta?.agent && item.meta.agent !== 'Director' && item.meta.agent !== 'Local planner' ? item.meta.agent : null;
+  return (
+    <div className="msg msg-agent">
+      <span className="agent-mark" aria-hidden />
+      <div className="agent-text">
+        {senderLabel ? <div className="agent-sender-name">{senderLabel}</div> : null}
+        <RichText text={item.text} />
+        {item.streaming ? <span className="caret" /> : null}
+        <div className="msg-foot agent-foot">
+          <MessageMeta item={item} className="agent-meta faint" />
+          {!item.streaming ? (
+            <div className="msg-actions">
+              <IconButton icon={Star} label={starred ? 'Unstar' : 'Star'} size="sm" active={starred} onClick={() => toggleStarredMessage(sessionId, item.id)} />
+              <IconButton icon={Copy} label="Copy" size="sm" onClick={() => void copyText(item.text)} />
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** One row. Memoized: while the agent writes only its own bubble changes, so the rest of the conversation is not redrawn. */
-export const FeedItemView = memo(function FeedItemView({ item, sessionId, compact, studio }: { item: FeedItem; sessionId: string; compact?: boolean; studio?: boolean }) {
+export const FeedItemView = memo(function FeedItemView({ item, sessionId, compact, studio, onOpenProfile }: { item: FeedItem; sessionId: string; compact?: boolean; studio?: boolean; onOpenProfile?: (profileId: string) => void }) {
   switch (item.type) {
     case 'user':
-      return <UserMessage item={item} sessionId={sessionId} />;
+      return <UserMessage item={item} sessionId={sessionId} onOpenProfile={onOpenProfile} />;
     case 'assistant':
-      // A turn that ended with no words (only tool calls) leaves nothing to show.
-      if (!item.streaming && !item.text.trim()) return null;
-      return (
-        <div className="msg msg-agent">
-          <span className="agent-mark" aria-hidden />
-          <div className="agent-text">
-            <RichText text={item.text} />
-            {item.streaming ? <span className="caret" /> : null}
-            <MessageMeta item={item} className="agent-meta faint" />
-          </div>
-        </div>
-      );
+      return <AssistantMessage item={item} sessionId={sessionId} />;
     case 'activity':
       return <ActivityBlock item={item} sessionId={sessionId} />;
     case 'questions':
@@ -257,14 +309,27 @@ export const FeedItemView = memo(function FeedItemView({ item, sessionId, compac
   }
 });
 
+export function matchesFeedSearch(item: FeedItem, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (item.type === 'user' || item.type === 'assistant' || item.type === 'notice') {
+    return item.text.toLowerCase().includes(q) || Boolean(item.meta?.agent?.toLowerCase().includes(q));
+  }
+  if (item.type === 'plan') {
+    return item.plan.title.toLowerCase().includes(q) || (item.plan.summary ?? '').toLowerCase().includes(q);
+  }
+  return false;
+}
+
 /** `studio`: Studio's chat, where generations show as small inline results instead of cards. */
-export function FeedList({ sessionId, compact, studio }: { sessionId: string; compact?: boolean; studio?: boolean }) {
+export function FeedList({ sessionId, compact, studio, searchQuery, onOpenProfile }: { sessionId: string; compact?: boolean; studio?: boolean; searchQuery?: string; onOpenProfile?: (profileId: string) => void }) {
   // The conversation is continuous across Spaces; every message carries its own Space badge instead of hiding others.
-  const feed = useStore((s) => s.sessions[sessionId]?.feed ?? EMPTY);
+  const rawFeed = useStore((s) => s.sessions[sessionId]?.feed ?? EMPTY);
+  const feed = searchQuery?.trim() ? rawFeed.filter((item) => matchesFeedSearch(item, searchQuery)) : rawFeed;
   const phase = useWorkingPhase(sessionId);
-  const last = feed[feed.length - 1];
+  const last = rawFeed[rawFeed.length - 1];
   // While text streams, its caret already shows activity; an open activity block shows its own progress (L3).
-  const liveActivity = feed.some((f) => f.type === 'activity' && !f.endedAt);
+  const liveActivity = rawFeed.some((f) => f.type === 'activity' && !f.endedAt);
   const showStatus = phase && !liveActivity && !(last?.type === 'assistant' && last.streaming);
   return (
     <div className={`feed ${compact ? 'is-compact' : ''}`}>
@@ -272,7 +337,7 @@ export function FeedList({ sessionId, compact, studio }: { sessionId: string; co
         Array.isArray(row) ? (
           <StudioRun key={row[0].id} items={row} />
         ) : (
-          <FeedItemView key={row.id} item={row} sessionId={sessionId} compact={compact} studio={studio} />
+          <FeedItemView key={row.id} item={row} sessionId={sessionId} compact={compact} studio={studio} onOpenProfile={onOpenProfile} />
         ),
       )}
       {showStatus ? (

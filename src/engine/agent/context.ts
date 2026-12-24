@@ -16,6 +16,7 @@ import { routeHead, VIDEO_PURPOSES } from '../routing';
 import { guideForModel } from '../guides';
 import type { AgentState, AgentStyle, MediaKind, Session, Workspace } from '../types';
 import { useStore } from '../../store/store';
+import { turnProfile, turnState } from '../../store/chatProfiles';
 import { activeDoc, fxSummary } from '../design/actions';
 import { modelFit } from '../modelRules';
 import { remainingBudget } from '../budget';
@@ -133,9 +134,18 @@ export const WRAPUP_RULE =
   'MUST reply in at most 2 short sentences: say it is ready (or what failed; you have not seen the result, so say what you asked for — "I asked to keep everything else" — never that it came out right or intact; name the model as the summary’s "made with" says, in your own words (never copy the summary’s notation, brackets or ids; never the model you asked for if it differs, and say it differs); the shape and size listed are what came out; say something differs from what was asked only when the summary says "delivered differs" (e.g. "you asked 9:16, it came 1:1"), never by comparing with values from your plan or the settings) and offer 1-2 next steps or leaving it as is. Text only: no tools, no new plan.';
 
 export function buildContext(session: Session, opts: { workspace: Workspace; style: AgentStyle; round: number; maxRounds: number; attachments: string[]; /** Of the agent it is for, not the one on screen. */ agent?: AgentState; docKit?: string }): string {
-  const st = get();
+  const request = opts.agent?.draft?.request;
+  const st = turnState(get(), session.id, request);
   const lines: string[] = [];
   lines.push(`workspace: ${opts.workspace}`);
+  const profile = turnProfile(st, session.id, request);
+  if (profile.id !== 'default' || profile.instructions || profile.description) {
+    const enabledFns = Object.entries(profile.functions).filter(([, on]) => on).map(([k]) => k).join(', ');
+    lines.push(`chat profile: ${profile.name}${profile.description ? ` — ${profile.description}` : ''}${enabledFns ? ` · enabled functions: ${enabledFns}` : ''}`);
+    if (profile.instructions) lines.push(`profile instructions: ${profile.instructions}`);
+  }
+  const offFns = Object.entries(profile.functions).filter(([, on]) => !on).map(([k]) => k);
+  if (offFns.length) lines.push(`profile functions off: ${offFns.join(', ')} — do not plan or call tools for these`);
   lines.push(...studioLine());
   // State only, no orders: these lines stay in the history.
   lines.push(

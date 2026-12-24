@@ -59,7 +59,7 @@ describe('the "+" control center', () => {
     act(() => setUi({ workspace: 'chat' }));
     openCenter();
     act(() => { byText('.control-center-group-head', 'Spaces').click(); });
-    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Studio', 'Nodes', 'Designer']);
+    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Chat', 'Nodes', 'Designer', 'Omnicanvas']);
     act(() => byText('.control-center-group.is-open button', 'Nodes').click());
     expect(useStore.getState().ui.workspace).toBe('node');
   });

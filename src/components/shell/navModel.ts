@@ -85,14 +85,12 @@ export function openCreate(item: CreateItem): void {
 }
 /** "+ New canvas" on Home: always a new session. Home closes in the same tick as the session change. */
 export function newCanvas(): void {
-  newSession();
-  setUi({ workspace: 'node', home: false, space: undefined, omni: false });
+  newSession({ space: 'node' });
 }
 /** "+ New design": a new session with one square document, opened in Designer. */
 export function newDesign(): void {
-  const id = newSession();
+  const id = newSession({ space: 'designer' });
   newBlankDoc(id, DOC_PRESETS[0]);
-  setUi({ workspace: 'designer', home: false, space: undefined, omni: false });
 }
 export const ALL_TOOLS: ToolItem[] = [...TOOLS_MAIN, ...TOOLS_MORE];
 /** An operation opens the Tools space with it selected; the input asset is chosen there. */

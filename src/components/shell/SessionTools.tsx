@@ -73,7 +73,7 @@ export function SessionBudget({ spent, limit, unknown = false }: { spent: number
 }
 
 /** Inner body of Session info, shared between the standalone SessionInfo popover and the unified top-bar menu. */
-export function SessionInfoContent({ onGenerations, onClose }: { onGenerations: () => void; onClose: () => void }) {
+export function SessionInfoContent({ onGenerations, onClose, onSpendingDetails }: { onGenerations: () => void; onClose: () => void; onSpendingDetails?: () => void }) {
   const session = useStore((s) => s.sessions[s.activeSessionId]);
   const generations = useStore((s) => s.generations);
   const assets = useStore((s) => s.assets);
@@ -111,7 +111,7 @@ export function SessionInfoContent({ onGenerations, onClose }: { onGenerations: 
         {budget ? <SessionBudget spent={budget.spent} limit={budget.limit} unknown={budget.unknown} /> : null}
         <div className="si-row"><Sparkles size={15} /><span>Generations</span><b className="num">{data.gens.length}</b></div>
         <div className="si-row"><Clock size={15} /><span>Started</span><b>{formatRelative(session.createdAt)}</b></div>
-        <button type="button" className="si-more" onClick={() => go(() => setUi({ panel: 'spending' }))}><Coins size={14} />Spending details</button>
+        <button type="button" className="si-more" onClick={() => (onSpendingDetails ? onSpendingDetails() : go(() => setUi({ panel: 'spending' })))}><Coins size={14} />Spending details</button>
       </section>
       <section className="si-sec" aria-label={data.running ? 'Running' : 'Latest'}>
         <h4>{data.running ? 'Running' : 'Latest'} <span className="num">{data.running || data.gens.length}</span></h4>

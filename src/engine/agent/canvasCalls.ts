@@ -28,7 +28,7 @@ import { backToChatCanvas, moveToCanvas, openBoard } from './agentCanvas';
 import { canvasParts } from './canvasView';
 import { nodeSelection } from '../flow/selection';
 import { continueInChatSchema, continueInDesignerSchema, findAssetsSchema, findModelsSchema, readGraphSchema, viewCanvasSchema, readGuideSchema, recoverPlanSchema, formatZodError } from './tools';
-import { agentChoice, agentOf, feedOfAgent, get, session } from './runtimeShared';
+import { agentChoice, agentOf, feedOfAgent, get, session, turnStyle } from './runtimeShared';
 import { flushToolResults, guideLabel } from './conversation';
 import { planRecovery, planRecoveryProblem, presentNodeRun, RETRY_NEEDS_USER, resumePlan } from './planRun';
 import { activityLog } from './activityLog';
@@ -265,7 +265,7 @@ export async function runCanvasCall(c: CallCtx): Promise<{ handled: boolean; sto
     return { handled: true, workspace: c.workspace };
   }
   // A workflow asks before it loads: the short card (no metric, no "Read the…" action) until answered.
-  const card = v.success ? cardInsteadOfGuide(v.data, agentOf(sessionId, c.owner).questionRound, get().composer.agentStyle === 'direct') : undefined;
+  const card = v.success ? cardInsteadOfGuide(v.data, agentOf(sessionId, c.owner).questionRound, turnStyle(sessionId, c.owner) === 'direct') : undefined;
   if (card) {
     respond(card);
     return { handled: true, workspace: c.workspace };

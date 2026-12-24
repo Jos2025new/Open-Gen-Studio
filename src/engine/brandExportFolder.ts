@@ -4,17 +4,14 @@ import { useStore } from '../store/store';
 import { tokensToFile } from './libraryTokensFile';
 import { isKit } from './libraryTypes';
 import type { Asset, GraphNode, RasterLayer, Subject } from './types';
+import { brandSlug } from '../lib/format';
+
+export { brandSlug };
 
 /* Leaf module for Inkscape vigente/ brand-folder export (no imports from design/ to keep engine acyclic). */
 
 const MAX_KIT_SLUG = 64;
 const MAX_FILENAME = 80;
-
-export function brandSlug(raw: string, fallback = 'asset', maxLen = MAX_KIT_SLUG): string {
-  const s = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const base = (s || fallback).slice(0, maxLen).replace(/-+$/g, '');
-  return base || fallback.slice(0, maxLen) || 'asset';
-}
 
 /** Stable extension based strictly on the exported blob's MIME: true SVG stays .svg, all raster (including rasterized SVG uploads) normalize to .png. */
 export function brandAssetExt(mime?: string, _name?: string): string {

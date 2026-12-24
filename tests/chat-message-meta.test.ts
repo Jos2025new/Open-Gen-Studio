@@ -313,8 +313,9 @@ describe('chat message metadata (step 10)', () => {
       const badges = [...host.querySelectorAll('.ws-badge')].map((el) => el.textContent);
       expect(badges).toEqual(['Studio', 'Canvas', 'Designer']);
 
-      const times = [...host.querySelectorAll('time.msg-time')];
+      const times = [...host.querySelectorAll('time.msg-time-full')];
       expect(times).toHaveLength(3);
+      expect(host.querySelectorAll('time.msg-time-short')).toHaveLength(3);
       expect(times[0].textContent).toContain('UTC');
       expect(times[1].textContent).toContain('UTC');
 
@@ -442,8 +443,9 @@ describe('chat message metadata (step 10)', () => {
       });
       const badges = [...host.querySelectorAll('.ws-badge')].map((el) => el.textContent);
       expect(badges).toEqual(['Studio', 'Canvas', 'Designer', 'Studio']);
-      const times = [...host.querySelectorAll('time.msg-time')];
+      const times = [...host.querySelectorAll('time.msg-time-full')];
       expect(times).toHaveLength(4);
+      expect(host.querySelectorAll('time.msg-time-short')).toHaveLength(4);
       expect(times.every((t) => t.textContent?.includes('UTC'))).toBe(true);
       const metas = [...host.querySelectorAll('.msg-meta')];
       expect(metas).toHaveLength(4);

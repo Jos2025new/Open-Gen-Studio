@@ -8,6 +8,7 @@ import { workflowById, refreshLoadedGuides } from '../skills';
 import { LLM_LABELS } from '../providers/llm';
 import { VIEWABLE_MEDIA_KINDS, type LlmMessage, type PlanFeedItem, type QuestionsFeedItem, type SettingsChoice, type SettingsFeedItem, type SettingsSection, type Workspace } from '../types';
 import { appendFeed, autoTitleSession, removeFeedItem, setComposer, updateFeedItem } from '../../store/store';
+import { turnState } from '../../store/chatProfiles';
 import { buildContext } from './context';
 import { activeKit, activeKitImages, loadActiveKit } from '../activeKit';
 import { activeStyleImages } from '../activeStyle';
@@ -27,7 +28,8 @@ import { rememberSessionModel } from './sessionModel';
 import { agentCanvas } from './agentCanvas';
 import { canvasParts } from './canvasView';
 import { promptsWiredToAgent } from '../nodes/spec';
-import { addReplyToRequest, agentEngine, agentOf, agentNodeOf, chatNodeOf, controllers, turnKey, engineLabel, feedBase, get, messageMeta, notice, patchAgent, requestGate, session, setTurnChat, toCanvas, toCanvasOfItem, turnCanvas, userBlock } from './runtimeShared';
+import { addReplyToRequest, agentChoice, agentEngine, agentOf, agentNodeOf, chatNodeOf, controllers, turnKey, engineLabel, feedBase, get, messageMeta, notice, patchAgent, requestGate, session, setTurnChat, toCanvas, toCanvasOfItem, turnCanvas, turnStyle, userBlock } from './runtimeShared';
+import { findInvokedProfile } from '../../store/chatProfiles';
 import { uid } from '../../lib/id';
 import { offlineTurn } from './offlineTurn';
 import { removeDraftNodes } from './planRun';
@@ -144,9 +146,10 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   patchAgent(sessionId, { questionRound: 0, draftMode: carried(sessionId, to.id), draft: { request: clean, answers: {}, attachments }, settingsParts: undefined }, to.id);
   const engine = agentEngine(sessionId, to.id);
   if (engine.kind === 'offline') {
-    const { agent, keys } = get().settings;
-    if (agent.provider !== 'offline') {
-      const why = keys[agent.provider]?.trim() ? `No agent model is chosen for ${LLM_LABELS[agent.provider]}` : `There is no ${LLM_LABELS[agent.provider]} key`;
+    const { keys } = get().settings;
+    const choice = agentChoice(sessionId, to.id);
+    if (choice.provider !== 'offline') {
+      const why = keys[choice.provider]?.trim() ? `No agent model is chosen for ${LLM_LABELS[choice.provider]}` : `There is no ${LLM_LABELS[choice.provider]} key`;
       notice(sessionId, workspace, `${why}, so the local planner answers. Fix it in Settings → Agent.`, 'info', undefined, { runId });
     }
     await offlineTurn(sessionId, to.id, workspace, 'new', runId);
@@ -154,15 +157,16 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   }
   startRequest(sessionId, { request: clean, workspace, engine: engineLabel(sessionId, to.id), attachments: attachments.length });
   const own = docKit(sessionId, workspace);
-  if (activeKit() || own) {
-    await loadActiveKit(own);
+  const turnSt = turnState(get(), sessionId, clean);
+  if (activeKit(turnSt) || own) {
+    await loadActiveKit(own, turnSt);
     if (stop.aborted) return;
   }
   const ctx = buildContext(session(sessionId), contextOpts(sessionId, to.id, workspace, attachments));
   const parts = await visibleAttachments(sessionId, workspace, attachments, runId, to.id);
   if (stop.aborted) return;
   // The picked Library entry and active visual style are seen, not only listed.
-  const kitImages = [...new Set([...activeKitImages(), ...activeStyleImages()])].filter((id) => !attachments.includes(id));
+  const kitImages = [...new Set([...activeKitImages(turnSt), ...activeStyleImages(turnSt)])].filter((id) => !attachments.includes(id));
   if (kitImages.length && agentSeesImages(sessionId, to.id)) {
     parts.push(...await attachmentParts(kitImages));
     if (stop.aborted) return;
@@ -179,11 +183,13 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   // In the Designer filters and effects are FX layers (designer_fx), not the fx operation that makes a new image.
   const gate = workspace === 'node' ? [] : requestGate(sessionId, to.id).filter((g) => workspace !== 'designer' || g.op !== 'fx');
   // Auto and Guided confirm the image model of an image-model operation first (Auto once per session; Guided each request).
-  const confirmFirst = get().composer.agentStyle !== 'direct' && !agentOf(sessionId, to.id).settings?.image && gate.some((g) => g.fired && (OPS as Record<string, { engine: string }>)[g.op]?.engine === 'edit');
+  const confirmFirst = turnStyle(sessionId, to.id) !== 'direct' && !agentOf(sessionId, to.id).settings?.image && gate.some((g) => g.fired && (OPS as Record<string, { engine: string }>)[g.op]?.engine === 'edit');
   const forced = steerNote(gate, confirmFirst);
   // The route goes first: one buried after the context was followed after the prompt's own steps.
   const askFirst = agentOf(sessionId, to.id).questionRound === 0;
-  pushHistory(sessionId, userMessage(`${forced}${userBlock([clean, ...wired].filter(Boolean).join('\n\n') || '(no text)', workspace)}\n\n<app_context>\n${ctx}${pickedWorkflowGuides(sessionId, to.id, askFirst)}\n</app_context>`, parts), to.id);
+  const invoked = findInvokedProfile(get().chatProfiles, clean);
+  const said = invoked ? (invoked.strippedText || clean) : clean;
+  pushHistory(sessionId, userMessage(`${forced}${userBlock([said, ...wired].filter(Boolean).join('\n\n') || '(no text)', workspace)}\n\n<app_context>\n${ctx}${pickedWorkflowGuides(sessionId, to.id, askFirst)}\n</app_context>`, parts), to.id);
   await llmTurn(sessionId, workspace, { route: 'new', runId, agentNodeId: to.id });
 }
 
@@ -199,7 +205,7 @@ async function visibleAttachments(sessionId: string, workspace: Workspace, attac
 
 function contextOpts(sessionId: string, owner: string, workspace: Workspace, attachments: string[]) {
   const agent = agentOf(sessionId, owner);
-  return { workspace, style: get().composer.agentStyle, round: agent.questionRound, maxRounds: get().settings.guidedRounds, attachments, agent, docKit: docKit(sessionId, workspace) };
+  return { workspace, style: turnStyle(sessionId, owner), round: agent.questionRound, maxRounds: get().settings.guidedRounds, attachments, agent, docKit: docKit(sessionId, workspace) };
 }
 /** The Library entry the design on screen belongs to. */
 const docKit = (sessionId: string, workspace: Workspace) => (workspace === 'designer' ? activeDoc(sessionId)?.library?.subjectId : undefined);

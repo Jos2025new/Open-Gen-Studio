@@ -367,12 +367,12 @@ describe('file menu', () => {
 });
 
 describe('pending list', () => {
-  it('records the keyboard layer delete that never runs, with file and line', async () => {
+  it('records that keyboard layer delete is closed, and the covering test still presses Delete', async () => {
     const fs = await import('node:fs');
-    const text = fs.readFileSync('docs/pendientes-gui.md', 'utf8');
-    expect(text).toMatch(/designerKeys\.ts:\d+/);
-    const line = Number(/designerKeys\.ts:(\d+)/.exec(text)![1]);
-    expect(fs.readFileSync('src/components/designer/designerKeys.ts', 'utf8').split('\n')[line - 1]).toContain("e.key === 'Delete'");
+    expect(fs.readFileSync('docs/pendientes-gui.md', 'utf8')).toMatch(/designerKeys\.ts/);
+    expect(fs.readFileSync('docs/pendientes-cerrados.md', 'utf8')).toMatch(/designerKeys\.ts/);
+    expect(fs.readFileSync('src/components/designer/designerKeys.ts', 'utf8')).toContain("e.key === 'Delete'");
+    expect(fs.readFileSync('tests/designer-keys.test.ts', 'utf8')).toMatch(/Delete/);
   });
 });
 

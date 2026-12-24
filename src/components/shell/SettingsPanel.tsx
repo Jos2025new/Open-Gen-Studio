@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Bot, Database, HelpCircle, Keyboard, Palette, Plug, Wallet, Workflow, X } from '../ui/icons';
+import { Bot, Database, HelpCircle, Keyboard, MessagesSquare, Palette, Plug, Wallet, Workflow, X } from '../ui/icons';
 import type { LucideIcon } from '../ui/icons';
 import { loadCatalogs } from '../../engine/catalog';
 import { setUi } from '../../store/store';
@@ -12,13 +12,15 @@ import { BudgetTab } from './settings/BudgetTab';
 import { DataTab, ShortcutsTab } from './settings/DataTab';
 import { OpsTab } from './settings/OpsTab';
 import { ProvidersTab } from './settings/ProvidersTab';
+import { SessionsTab } from './settings/SessionsTab';
 import { openWelcomeGuide } from './WelcomeModal';
 import './settings/Settings.css';
 
-type Tab = 'providers' | 'agent' | 'ops' | 'budget' | 'look' | 'data' | 'keys';
+type Tab = 'providers' | 'agent' | 'sessions' | 'ops' | 'budget' | 'look' | 'data' | 'keys';
 const TABS: Array<{ value: Tab; label: string; icon: LucideIcon }> = [
   { value: 'providers', label: 'Providers', icon: Plug },
   { value: 'agent', label: 'Agent', icon: Bot },
+  { value: 'sessions', label: 'Sessions', icon: MessagesSquare },
   { value: 'ops', label: 'Operations', icon: Workflow },
   { value: 'budget', label: 'Budget', icon: Wallet },
   { value: 'look', label: 'Look', icon: Palette },
@@ -57,6 +59,7 @@ export function SettingsPanel() {
         <div className="set-pane" id="set-pane" role="tabpanel" aria-label={TABS.find((t) => t.value === tab)?.label}>
           {tab === 'providers' ? <ProvidersTab /> : null}
           {tab === 'agent' ? <AgentTab /> : null}
+          {tab === 'sessions' ? <SessionsTab /> : null}
           {tab === 'ops' ? <OpsTab /> : null}
           {tab === 'budget' ? <BudgetTab /> : null}
           {tab === 'look' ? <AppearanceSection /> : null}

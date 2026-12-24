@@ -5,8 +5,9 @@ import { sessionLoadHooks } from '../lib/sessionLoadHooks';
 import { restoreSnapGrid, sanitizeUi, type PersistedUi } from './persistUi';
 import type { AppState } from './store';
 import type { ComposerState, Settings } from './storeTypes';
+import { ensureChatProfiles } from './chatProfileModel';
 
-export type Persisted = Pick<AppState, 'settings' | 'spentUsd' | 'spendLog' | 'sessions' | 'activeSessionId' | 'generations' | 'tickets' | 'assets' | 'library' | 'projects' | 'documents'> & {
+export type Persisted = Pick<AppState, 'settings' | 'spentUsd' | 'spendLog' | 'sessions' | 'activeSessionId' | 'generations' | 'tickets' | 'assets' | 'library' | 'projects' | 'documents' | 'chatProfiles'> & {
   composer: Omit<ComposerState, 'editing'>;
   ui: PersistedUi;
 };
@@ -48,7 +49,13 @@ export function mergePersistedState(
     library: p.library ?? legacySubjects(restored),
     projects: p.projects ?? {},
     documents: p.documents ?? {},
-    composer: { ...current.composer, ...p.composer, editing: null },
+    chatProfiles: ensureChatProfiles(p.chatProfiles),
+    composer: {
+      ...current.composer,
+      ...p.composer,
+      text: p.composer?.text && !p.composer.text.trim() ? '' : (p.composer?.text ?? current.composer.text),
+      editing: null,
+    },
     ui,
   };
 }

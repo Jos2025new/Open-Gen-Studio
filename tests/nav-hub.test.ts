@@ -75,13 +75,16 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     expect(badge?.textContent).toBe('2');
   });
 
-  it('renders TopBar back arrow in Studio without Chat | Board capsule', () => {
+  it('renders TopBar SpaceTabsButton in Studio and navigates back to hub', () => {
     setUi({ home: false, workspace: 'chat', space: undefined, omni: false });
     const onBack = vi.fn();
     act(() => root.render(createElement(TopBar, { slotRef: () => {}, onBackToHub: onBack })));
-    const back = host.querySelector<HTMLButtonElement>('[data-topbar-hub-back]');
-    expect(back).not.toBeNull();
+    const tabsBtn = host.querySelector<HTMLButtonElement>('.topbar-space-tabs-btn');
+    expect(tabsBtn).not.toBeNull();
     expect(host.querySelector('.topbar-right [data-studio-mobile-tab]')).toBeNull();
+    act(() => tabsBtn!.click());
+    const back = document.querySelector<HTMLButtonElement>('[data-topbar-hub-back]');
+    expect(back).not.toBeNull();
     act(() => back!.click());
     expect(onBack).toHaveBeenCalledTimes(1);
   });

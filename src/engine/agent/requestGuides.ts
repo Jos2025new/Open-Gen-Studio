@@ -1,5 +1,6 @@
 import { useStore } from '../../store/store';
 import { agentOf } from './lanes';
+import { agentStyleFor, turnDefaults } from '../../store/chatProfiles';
 import { defaultModelFor, modelSummary, sentModelRef } from '../catalog';
 import { guideForModel, modelGuide } from '../guides';
 import { readGuide, STAGED_GUIDE } from '../skills';
@@ -27,7 +28,7 @@ export function modelGuidesFor(sessionId: string, owner: string, workflowGuideId
   return workflowGuideId.startsWith('workflow:') && !inConversation(sessionId, owner, STAGED_GUIDE) ? `\n\n---\n${STAGED_GUIDE}` : '';
 }
 
-const isDirect = () => get().composer.agentStyle === 'direct';
+const isDirect = (sessionId: string, owner: string) => agentStyleFor(get(), sessionId, agentOf(sessionId, owner).draft?.request) === 'direct';
 
 /** Whether the request being handled carries an attachment of a kind (its draft, or the composer before sending). */
 function requestHas(sessionId: string, owner: string, kind: string): boolean {
@@ -52,7 +53,7 @@ export function directModelRefs(sessionId: string, owner: string, kind: 'image' 
 
 /** The prompting guide of each model Direct can run, once per guide and per conversation. */
 function directModelGuides(sessionId: string, owner: string): string {
-  if (!isDirect()) return '';
+  if (!isDirect(sessionId, owner)) return '';
   let out = '';
   const sent = new Set<string>();
   for (const kind of VISUAL_MEDIA_KINDS) {
@@ -73,7 +74,7 @@ function directModelGuides(sessionId: string, owner: string): string {
  * Direct, the guides of the composer's models come with the request.
  */
 export function pickedWorkflowGuides(sessionId: string, owner: string, askFirst = false): string {
-  const id = get().composer.workflowId;
+  const id = turnDefaults(get(), sessionId, agentOf(sessionId, owner).draft?.request).workflowId;
   // Before the agent has asked (a request that may need questions), the workflow is left to read_guide.
   return (id && !askFirst ? modelGuidesFor(sessionId, owner, `workflow:${id}`) : '') + directModelGuides(sessionId, owner);
 }
@@ -84,7 +85,7 @@ export function earlyModelGuide(sessionId: string, owner: string, id: string): s
   const guide = type === 'model' ? modelGuide(gid ?? '') : undefined;
   if (!guide || guide.optional || guide.id === 'video-edit') return undefined;
   // In Direct there is no card: the guides of the models that can run are available as they are.
-  if (isDirect()) {
+  if (isDirect(sessionId, owner)) {
     const refs = directModelRefs(sessionId, owner, 'video');
     if (refs.some((ref) => guideForModel(ref.split('::')[1] ?? '')?.id === guide.id)) return undefined;
     return `Not loaded: in direct mode the video model is the session's selection (${refs.map((ref) => modelSummary(ref)?.name ?? ref).join(', ')}). Write its prompts with its own guide.`;
@@ -93,7 +94,7 @@ export function earlyModelGuide(sessionId: string, owner: string, id: string): s
   const confirmedGuide = confirmed ? guideForModel(confirmed.modelRef.split('::')[1] ?? '')?.id : undefined;
   if (!confirmed) return `Not loaded: the video model is not confirmed yet. Call confirm_settings first; the prompting guide of the model the user confirms comes with the confirmation.`;
   // Auto keeps the confirmed model unless the user names another (keepConfirmed): asking for one would only loop.
-  if (confirmedGuide !== guide.id && get().composer.agentStyle === 'auto') return `Not loaded: the app keeps ${modelSummary(confirmed.modelRef)?.name ?? confirmed.modelRef} for this request because the user did not name another model, and in Auto only a model the user names changes it. Write the prompts with its guide${confirmedGuide ? ` (model:${confirmedGuide})` : ''}.`;
+  if (confirmedGuide !== guide.id && agentStyleFor(get(), sessionId, agentOf(sessionId, owner).draft?.request) === 'auto') return `Not loaded: the app keeps ${modelSummary(confirmed.modelRef)?.name ?? confirmed.modelRef} for this request because the user did not name another model, and in Auto only a model the user names changes it. Write the prompts with its guide${confirmedGuide ? ` (model:${confirmedGuide})` : ''}.`;
   if (confirmedGuide !== guide.id) return `Not loaded: the confirmed video model is ${modelSummary(confirmed.modelRef)?.name ?? confirmed.modelRef}${confirmedGuide ? ` (its guide is model:${confirmedGuide})` : ''}. To use another model, call confirm_settings again.`;
   return undefined;
 }

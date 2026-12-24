@@ -26,8 +26,8 @@ export function activeKitItems(st = get(), own?: string): Subject[] {
 }
 
 /** Reads the documents of the picked entries, so the agent also gets their colors, fonts and components. */
-export async function loadActiveKit(own?: string): Promise<void> {
-  for (const { versionId } of activeKitItems(get(), own)) {
+export async function loadActiveKit(own?: string, st = get()): Promise<void> {
+  for (const { versionId } of activeKitItems(st, own)) {
     if (!versionId || docs.has(versionId)) continue;
     const snap = await readKitVersion(versionId).catch(() => null);
     if (docs.size > 40) docs.clear();
