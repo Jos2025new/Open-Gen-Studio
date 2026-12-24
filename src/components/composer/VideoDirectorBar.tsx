@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Camera, Frame, ImagePlus, Upload, X } from '../ui/icons';
 import { runAssetOp, uploadFiles } from '../../engine/actions';
 import { supportsLastFrame } from '../../engine/officialLimits';
@@ -140,6 +140,11 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   const assets = useStore((s) => s.assets);
   const library = useStore((s) => s.library);
   const [extracting, setExtracting] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const imageAttachments = attachments.filter((id) => assets[id]?.kind === 'image');
   const firstFrameId = imageAttachments[0];
@@ -176,11 +181,11 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
     return out.slice(0, 12);
   }, [assets, library]);
 
-  const setFirstFrame = (id: string) => {
-    if (id === firstFrameId) return;
+  const setFirstFrame = (id: string, prevFirstId = firstFrameId) => {
+    if (id === prevFirstId) return;
     setComposer((c) => {
       const rest = c.attachments.filter((a) => a !== id);
-      const index = firstFrameId ? rest.indexOf(firstFrameId) : -1;
+      const index = prevFirstId ? rest.indexOf(prevFirstId) : -1;
       if (index >= 0) rest.splice(index, 1, id); else rest.push(id);
       return { attachments: rest, ...(c.videoLastFrame === id ? { videoLastFrame: null } : {}) };
     });
@@ -206,11 +211,21 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
     setExtracting(true);
     try {
       const [frameId] = await runAssetOp(sourceVideoId, 'extract_frame', { which: 'last' });
-      if (!frameId) return;
-      if (!firstFrameId || !canLastFrame) setFirstFrame(frameId);
-      else setLastFrame(frameId);
+      if (!mountedRef.current || !frameId) return;
+      const st = useStore.getState();
+      if (st.activeSessionId !== sessionId || st.composer.mode !== 'video') return;
+      const liveImages = st.composer.attachments.filter((id) => st.assets[id]?.kind === 'image');
+      const liveFirst = liveImages[0];
+      const liveRef = st.composer.video.modelRef;
+      const liveSchema = st.catalog.schemas[liveRef];
+      if (primaryVideoImageRole(liveSchema?.slots, liveImages.length > 1).disabled) return;
+      const liveCanLast = supportsLastFrame(liveSchema, st.catalog.models[liveRef]);
+      if (!liveFirst || !liveCanLast) setFirstFrame(frameId, liveFirst);
+      else if (frameId !== liveFirst) setComposer({ videoLastFrame: frameId });
+    } catch (err) {
+      if (mountedRef.current) toast(err instanceof Error ? err.message : 'Could not extract last frame.', 'error');
     } finally {
-      setExtracting(false);
+      if (mountedRef.current) setExtracting(false);
     }
   };
 

@@ -163,4 +163,44 @@ describe('VideoDirectorBar Swap & Extract last frame (QW4)', () => {
     expect(runAssetOpMock).toHaveBeenCalledWith('vid1', 'extract_frame', { which: 'last' });
     expect(useStore.getState().composer.attachments).toContain('frame9');
   });
+
+  it('ignores extract_frame result if session changes or component unmounts, and shows toast on rejection', async () => {
+    const el = mount();
+    const sid = useStore.getState().activeSessionId;
+    act(() => {
+      useStore.setState((s) => ({
+        assets: {
+          ...s.assets,
+          vid1: { id: 'vid1', kind: 'video', mime: 'video/mp4', width: 1280, height: 720, duration: 5, origin: 'generated', stored: true, favorite: false, createdAt: 500, name: 'clip.mp4', sessionId: sid },
+        },
+      }));
+    });
+    const extractBtn = () => el.querySelector<HTMLButtonElement>('button[aria-label="Extract last frame"]')!;
+
+    // 1. Session change during await -> does not mutate composer
+    let resolveSessionSwap!: (ids: string[]) => void;
+    runAssetOpMock.mockImplementationOnce(() => new Promise<string[]>((r) => { resolveSessionSwap = r; }));
+    act(() => { extractBtn().click(); });
+    act(() => { useStore.setState({ activeSessionId: 'other-session' }); });
+    await act(async () => { resolveSessionSwap(['img1']); });
+    expect(useStore.getState().composer.attachments).toEqual([]);
+    expect(useStore.getState().composer.videoLastFrame).toBeNull();
+
+    // Restore session and test rejection -> shows error toast and recovers button
+    act(() => { useStore.setState((s) => ({ activeSessionId: sid, ui: { ...s.ui, toasts: [] } })); });
+    runAssetOpMock.mockRejectedValueOnce(new Error('decode failed'));
+    await act(async () => { extractBtn().click(); });
+    expect(useStore.getState().ui.toasts.some((t) => t.level === 'error' && t.text.includes('decode failed'))).toBe(true);
+    expect(extractBtn().disabled).toBe(false);
+
+    // 2. Unmount during await -> does not mutate composer
+    let resolveUnmount!: (ids: string[]) => void;
+    runAssetOpMock.mockImplementationOnce(() => new Promise<string[]>((r) => { resolveUnmount = r; }));
+    act(() => { extractBtn().click(); });
+    act(() => root!.unmount());
+    root = null;
+    await act(async () => { resolveUnmount(['img1']); });
+    expect(useStore.getState().composer.attachments).toEqual([]);
+    useStore.setState((s) => ({ activeSessionId: sid, ui: { ...s.ui, toasts: [] } }));
+  });
 });
