@@ -10,10 +10,7 @@ Lista única de lo abierto, ordenada por prioridad y con su **fecha de origen**.
 
 - **Ciclo `docs/ux-next/` cerrado como histórico (`103`) y 5 *quick wins* cerrados (`104`):** `task/ux-quick-wins` (`769e7e0b`) cerró los 5 *quick wins* KISS (desambiguación `"Control center"`, `BrushSettings` orden nuclear, poda `45vh` en `designer.css:5`, `VideoDirectorBar` `Swap`/`Extract last frame ($0)`/slots cuadrados/`Camera move` plegable, `COMMAND_SHORTCUTS` 1:1 + iconos en `CommandPalette`). Bloques grandes (Foto Pro, Video Timeline, Audio Multipista, Nodos multimodales) quedan como RFCs independientes. Ver [103](history/103-new-doc-presets-import-zip-ux-next-close.md), [104](history/104-ux-quick-wins.md) y [ux-next](ux-next/README.md).
 - **Cierre `103` (`main` `42ba01c4`):** integradas `task/plan-nodal` (`aae271c4`, postergada), `task/new-doc-presets` (`5db1cf81`: `New Document`, `B4` `ExportPanel` `Simple | Advance`, `pagePresets` unificados) y `task/import-zip` (`42ba01c4`: **F5** importar `.zip` + export `fflate`).
-- **Siguiente bloque prioritario de Export y Designer (2026-12-21, registrado para abordar pronto):**
-  - **Motor de exportación Pro y codificadores:** (1) ampliar formatos de alta precisión (`PNG 16-bit`, `TIFF 16-bit`, `TIFF CMYK`, `EXR`) para soportar `Drawing / Selection / Layer` y escalas (no solo `Canvas` a tamaño nativo); (2) añadir compresión configurable en TIFF (`/x/io/encode`: `None / LZW / Deflate / JPEG + calidad`); (3) inyectar chunk `pHYs` de DPI real en PNG y ampliar controles de PDF/rasterización.
-  - **Reorganización de `Transform & Page` (`Crop` en `panelModules.ts`):** separar `Align` (a `Props`), `Page & crop` y `Guides & rulers`.
-  - **Recorrido visual exhaustivo de `New Document` (`Create`)** con Hydrogen (incluyendo `Simple | Advance`, `Templates`, `Library` y popups).
+- **Cierre `105` (`task/export-pro-designer`):** Export Pro completo (`Pages`/`Drawing`/`Selection`/`Layer` + `Size`/`Scales`/`DPI` en alta precisión, `512 MiB` en `/x/io/encode`, `pHYs` 8/16-bit, compresión TIFF + `xres/yres` CMYK, `FX` con aviso, `PDF/X-4` `bleedMm`/`cropMarks`, limpieza `ExportPanel`/`NewDocumentDialog`), split de `Transform & Page` (`Page & crop` + `Guides & rulers` + `Align` → `Properties`) y verificación en vivo en `dev:sandbox` (`New Document`, `C0`, `D43`, `D61`, spot-check `051`). Ver [105](history/105-export-pro-designer-sandbox.md).
 
 ## Núcleo de nodos y kits de Library
 
@@ -54,9 +51,8 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 
 ### Solo verificación manual / con proveedor
 
-1. **C0 · Indicador «Connected» con servidor caído**: resuelto en código (`TopBar.tsx:22`, `TopBarHub.tsx`, `SaveIndicator.tsx`); falta prueba visual de caída en vivo en sandbox. [detalle](pendientes-sistema.md)
-2. **A4 y pruebas de sandbox pendientes** (`2026-10-21` / `2026-10-23`): repetir la prueba visual de ADR 0025 (**A4**) y comprobar en sandbox lo de [050](history/050-2026-10-W43.md#pendiente) y la auditoría del Designer ([051](history/051-2026-10-W43.md#pendiente): Keep Opacity, texturas, presión simulada, Trim, SVG Glow, hit-test de elipse/línea, D30).
-3. **B1 · Posible cobro de $0.068 por generación interrumpida** (2026-10-16): comprobar en el panel del proveedor. [detalle](pendientes-agente.md)
+1. **A4 y pruebas de sandbox pendientes** (`2026-10-21` / `2026-10-23`): repetir la prueba visual de ADR 0025 (**A4**) y comprobar en sandbox lo de [050](history/050-2026-10-W43.md#pendiente) y el resto de [051](history/051-2026-10-W43.md#pendiente) (Keep Opacity, texturas, presión simulada touchpad, D30). *(C0, D43, D61, `New Document` y spot-check 051 de Trim/SVG Glow/elipse cerrados en `105`).*
+2. **B1 · Posible cobro de $0.068 por generación interrumpida** (2026-10-16): comprobar en el panel del proveedor. [detalle](pendientes-agente.md)
 
 ## Archivos de detalle
 
@@ -113,7 +109,6 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 
 | ID | Asunto | Prio | Origen |
 | --- | --- | --- | --- |
-| C0 | «Connected» con servidor caído (hecho en `TopBar.tsx`/`TopBarHub.tsx`; validar visual) | medio | 2026-10-21 |
 | C1 | Guardado protegido, fase 2 y 3 (commit atómico, borrados, historial) | alto | 2026-10-16 |
 | C2 | Probar «Delete all» y el webm real de H5 en el sandbox | medio | 2026-10-16 |
 | C3 | Rescate de la pestaña abierta (probablemente obsoleto) | bajo | 2026-10-18 |
@@ -187,7 +182,6 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 | D40 | Booleanas entre capas | medio | 2026-11-01 |
 | D41 | Arrastrar las manijas de Bend | bajo | 2026-11-01 |
 | D42 | Caras de un trazado que se cruza a sí mismo (selección Face) | medio | 2026-11-01 |
-| D43 | Reconstrucción exacta de curvas: corregida en código y tests; falta prueba visual | medio | 2026-11-01 |
 | D44 | Calibrar los presets de lápiz (precisión física) | medio | 2026-11-01 |
 | D45 | Desviaciones de los dabs frente a MyPaint | bajo | 2026-11-01 |
 | D47 | Rediseño del panel Edit/Move (espera aprobación) | medio | 2026-11-01 |
@@ -203,7 +197,6 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 | D58 | Aceptar o rechazar la ADR 0028 | medio | 2026-11-05 |
 | D59 | Latencia: eventos predichos y canvas desynchronized sin probar | bajo | 2026-11-05 |
 | D60 | Contrastar intercambio SVG con exportaciones reales (Illustrator, Figma, Canva) | medio | 2026-11-11 |
-| D61 | Probar en sandbox modelo de objetos, ida y vuelta SVG y PDF con transparencia | medio | 2026-11-11 |
 | D71 | Menús del Designer: guías débiles en miniaturas pequeñas | bajo | 2026-12-13 |
 | D72 | «1080×1080» recortado al pasar el ratón por una tarjeta estrecha | bajo | 2026-12-13 |
 | D73 | Parpadeo de la lista de documentos al guardar plantilla de guías | bajo | 2026-12-13 |
