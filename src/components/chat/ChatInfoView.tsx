@@ -85,6 +85,9 @@ export function ChatInfoView({
   const [projectOpen, setProjectOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [profile.id]);
   const [addedProviders, setAddedProviders] = useState<RemoteProviderId[]>([]);
 
   const session = useStore((s) => s.sessions[sessionId]);
@@ -263,7 +266,10 @@ export function ChatInfoView({
       <ChatProfileEditor
         sessionId={sessionId}
         onCancel={() => (initialSubView === 'new' ? onClose() : setSub('main'))}
-        onSaved={() => setSub('main')}
+        onSaved={(savedId) => {
+          onSelectProfile?.(savedId);
+          setSub('main');
+        }}
       />
     );
   }
@@ -585,7 +591,10 @@ export function ChatInfoView({
             className="cp-row"
             onClick={() => {
               const copy = duplicateChatProfile(profile.id);
-              if (copy) assignSessionProfile(sessionId, copy.id);
+              if (copy) {
+                assignSessionProfile(sessionId, copy.id);
+                onSelectProfile?.(copy.id);
+              }
             }}
           >
             <Copy size={16} className="cp-row-icon is-accent" />

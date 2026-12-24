@@ -103,7 +103,7 @@ body:has(.ws-designer) .toasts { left: 50%; right: auto; translate: -50% 0; bott
 .spacer { flex: 1; }.col { display: flex; flex-direction: column; gap: 0.25rem; }.wrap { flex-wrap: wrap; }
 .option-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3125rem; }
 .option { padding: 0.4375rem 0.5625rem; border-radius: 5px; background: var(--surface); border: 1px solid var(--border); font-size: var(--fs-s); }
-.text-area { width: 100%; }.num-input { width: 4.6875rem; }.wide-chip { width: 100%; justify-content: space-between; }select.wide-chip { font-size: var(--fs-xs); padding: 0.3125rem 0.5rem; }
+.text-area { width: 100%; }.num-input { width: 4.6875rem; }.wide-chip { width: 100%; justify-content: space-between; }
 .link-btn { color: var(--accent); font-size: var(--fs-xs); padding: 0.3125rem; }
 .shimmer { background: linear-gradient(90deg, var(--surface) 25%, var(--surface-3) 50%, var(--surface) 75%); background-size: 200% 100%; animation: shimmer 2s infinite; }
 /* Every slider in the app: a thin track (like the app's lines) filled with the accent up to a small thumb.

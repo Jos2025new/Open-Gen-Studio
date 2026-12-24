@@ -309,7 +309,8 @@ export function ChatProfileEditor({
 
           {modelMode === 'custom' ? (
             <>
-              <Field label="Provider">
+              <div className="field">
+                <span className="field-label">Provider</span>
                 <SelectMenu
                   variant="field"
                   align="start"
@@ -319,7 +320,7 @@ export function ChatProfileEditor({
                   options={(['openrouter', 'nanogpt', 'atlas'] as const).map((p) => ({ value: p, label: LLM_LABELS[p] }))}
                   onChange={(next) => { setCustomProvider(next); setCustomModel(''); void loadLlmCatalog(next); }}
                 />
-              </Field>
+              </div>
               <div className="field">
                 <span className="field-label">Model</span>
                 <ProfileLlmPicker models={providerModels} value={customModel} onChange={setCustomModel} />
@@ -360,7 +361,8 @@ export function ChatProfileEditor({
         <section className="cp-card cp-form-card">
           <div className="cp-section-head">Studio presets (optional)</div>
           <div className="cp-two-col">
-            <Field label="Skill">
+            <div className="field">
+              <span className="field-label">Skill</span>
               <SelectMenu
                 variant="field"
                 align="start"
@@ -370,8 +372,9 @@ export function ChatProfileEditor({
                 options={[{ value: '', label: 'None (composer)' }, ...SKILLS.map((s) => ({ value: s.id, label: s.name }))]}
                 onChange={setSkillId}
               />
-            </Field>
-            <Field label="Workflow">
+            </div>
+            <div className="field">
+              <span className="field-label">Workflow</span>
               <SelectMenu
                 variant="field"
                 align="start"
@@ -381,8 +384,9 @@ export function ChatProfileEditor({
                 options={[{ value: '', label: 'None (composer)' }, ...WORKFLOWS.map((w) => ({ value: w.id, label: w.name }))]}
                 onChange={setWorkflowId}
               />
-            </Field>
-            <Field label="Brand Kit">
+            </div>
+            <div className="field">
+              <span className="field-label">Brand Kit</span>
               <SelectMenu
                 variant="field"
                 align="start"
@@ -392,8 +396,9 @@ export function ChatProfileEditor({
                 options={[{ value: '', label: 'None (composer)' }, ...kits.map((k) => ({ value: k.id, label: k.name }))]}
                 onChange={setKitId}
               />
-            </Field>
-            <Field label="Visual Style">
+            </div>
+            <div className="field">
+              <span className="field-label">Visual Style</span>
               <SelectMenu
                 variant="field"
                 align="start"
@@ -403,7 +408,7 @@ export function ChatProfileEditor({
                 options={[{ value: '', label: 'None (composer)' }, ...styles.map((s) => ({ value: s.id, label: s.name }))]}
                 onChange={setStyleId}
               />
-            </Field>
+            </div>
           </div>
         </section>
 

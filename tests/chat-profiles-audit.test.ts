@@ -65,7 +65,7 @@ describe('custom model and @profile', () => {
   });
   it('splits @ProfileName mentions into linkable segments and ignores emails', () => {
     const p = P.createChatProfile({ name: 'Art Director' });
-    const segs = P.splitProfileMentions(useStore.getState().chatProfiles, '@Art Director check mail@Default.com and @default');
+    const segs = P.splitProfileMentions(useStore.getState().chatProfiles, '@Art Director check mail@Default.com john.doe@Default.com a+b@Default.com and @default');
     expect(segs.filter((s) => s.profile).map((s) => [s.text, s.profile?.id])).toEqual([
       ['@Art Director', p.id],
       ['@default', P.DEFAULT_PROFILE_ID],

@@ -104,7 +104,7 @@ export function splitProfileMentions(
     if (!byLower.has(k)) byLower.set(k, p);
   }
   const pattern = list.map((p) => escapeMention(p.name.trim())).join('|');
-  const re = new RegExp(`(^|[^\\p{L}\\p{N}_-])(@(?:${pattern}))(?![\\p{L}\\p{N}_-])`, 'giu');
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}_.+-])(@(?:${pattern}))(?![\\p{L}\\p{N}_-])`, 'giu');
   const out: Array<{ text: string; profile?: ChatProfile }> = [];
   let cursor = 0;
   for (const m of text.matchAll(re)) {

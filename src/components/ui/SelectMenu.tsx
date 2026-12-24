@@ -1,3 +1,4 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from './icons';
 import { Popover, usePopover } from './Popover';
 import { Chip, MenuItem } from './primitives';
@@ -35,8 +36,33 @@ export function SelectMenu<T extends string = string>({
   className?: string;
 }) {
   const pop = usePopover();
+  const listRef = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
   const label = selected?.label ?? placeholder;
+
+  useEffect(() => {
+    if (!pop.open) return;
+    const list = listRef.current;
+    if (!list) return;
+    const target =
+      list.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]:not(:disabled)') ??
+      list.querySelector<HTMLButtonElement>('[role="option"]:not(:disabled)');
+    target?.focus();
+  }, [pop.open]);
+
+  const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? [])];
+    if (!items.length) return;
+    e.preventDefault();
+    const cur = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      e.key === 'Home' ? 0
+        : e.key === 'End' ? items.length - 1
+          : e.key === 'ArrowDown' ? (cur + 1) % items.length
+            : (cur <= 0 ? items.length - 1 : cur - 1);
+    items[next]?.focus();
+  };
 
   return (
     <>
@@ -73,10 +99,17 @@ export function SelectMenu<T extends string = string>({
         onClose={pop.close}
         placement="bottom-start"
         align={align}
+        edge="slide"
         width={width}
         label={ariaLabel}
       >
-        <div className="menu-list select-menu-list" role="listbox" aria-label={ariaLabel}>
+        <div
+          ref={listRef}
+          className="menu-list select-menu-list"
+          role="listbox"
+          aria-label={ariaLabel}
+          onKeyDown={onListKeyDown}
+        >
           {options.map((opt) => (
             <MenuItem
               key={opt.value}
