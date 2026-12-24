@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import sharp from 'sharp';
+import { injectPngPhys } from './pngPhys.mjs';
 
 /* High-precision server-side image encoder (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, lossless AVIF, WebP) (T6). */
 
 const PREFIX = '/x/io/encode';
-const MAX_BODY_BYTES = 128 * 1024 * 1024;
+const MAX_BODY_BYTES = 512 * 1024 * 1024;
+const VALID_TIFF_COMPRESSIONS = new Set(['none', 'lzw', 'deflate', 'jpeg']);
 
 const PROFILE_FILES = {
   'builtin:srgb': 'public/icc/sRGB-v4.icc',
@@ -46,7 +48,7 @@ function attachPngIcc(png, icc) {
 
 /**
  * Encodes raw RGBA16 (Uint16Array / Buffer) into PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, lossless AVIF, or WebP.
- * Returns { buffer, mime, ext, depth, colorSpace, embeddedProfile, capabilityNote }.
+ * Returns { buffer, mime, ext, depth, colorSpace, embeddedProfile, capabilityNote, compression? }.
  */
 export async function encodeHighPrecisionBuffer({
   rawRgba16,
@@ -55,10 +57,22 @@ export async function encodeHighPrecisionBuffer({
   format,
   destinationProfile = 'builtin:srgb',
   embedProfile = true,
+  dpi,
+  compression = 'lzw',
+  quality = 85,
   root = process.cwd(),
 }) {
   if (!rawRgba16 || rawRgba16.byteLength !== width * height * 8) {
     throw new Error(`Expected RGBA16 buffer of ${width * height * 8} bytes.`);
+  }
+  if (dpi !== undefined && (typeof dpi !== 'number' || !Number.isFinite(dpi) || dpi < 1 || dpi > 2400)) {
+    throw new Error('Invalid DPI (expected 1..2400).');
+  }
+  if (!VALID_TIFF_COMPRESSIONS.has(compression)) {
+    throw new Error(`Unsupported TIFF compression: ${compression}`);
+  }
+  if (compression === 'jpeg' && (typeof quality !== 'number' || !Number.isFinite(quality) || quality < 1 || quality > 100)) {
+    throw new Error('Invalid JPEG quality (expected 1..100).');
   }
   // Sharp infers raw input depth from the typed array, not raw.depth.
   // Copy an unaligned byte view before creating the 16-bit view.
@@ -78,8 +92,11 @@ export async function encodeHighPrecisionBuffer({
     const attachSrgb = iccPath && destinationProfile === 'builtin:srgb';
     if (iccPath && !attachSrgb) pipeline = pipeline.withIccProfile(iccPath);
     const out = await pipeline.png({ compressionLevel: 6 }).toBuffer();
+    const withIcc = attachSrgb ? attachPngIcc(out, await readFile(iccPath)) : out;
+    const rawBuf = dpi !== undefined ? injectPngPhys(withIcc, dpi) : withIcc;
+    const finalBuf = Buffer.isBuffer(rawBuf) ? rawBuf : Buffer.from(rawBuf.buffer, rawBuf.byteOffset, rawBuf.byteLength);
     return {
-      buffer: attachSrgb ? attachPngIcc(out, await readFile(iccPath)) : out,
+      buffer: finalBuf,
       mime: 'image/png',
       ext: 'png',
       depth: '16-bit',
@@ -89,10 +106,15 @@ export async function encodeHighPrecisionBuffer({
     };
   }
 
+  const tiffDpiOpts = dpi !== undefined ? { xres: dpi / 25.4, yres: dpi / 25.4, resolutionUnit: 'inch' } : {};
+
   if (format === 'tiff16') {
+    if (compression === 'jpeg') {
+      throw new Error('JPEG compression is only supported for 8-bit CMYK TIFF, not 16-bit RGB TIFF.');
+    }
     pipeline = pipeline.pipelineColorspace('rgb16').toColorspace('rgb16');
     if (iccPath) pipeline = pipeline.withIccProfile(iccPath);
-    const out = await pipeline.tiff({ compression: 'lzw' }).toBuffer();
+    const out = await pipeline.tiff({ compression, ...tiffDpiOpts }).toBuffer();
     return {
       buffer: out,
       mime: 'image/tiff',
@@ -100,7 +122,8 @@ export async function encodeHighPrecisionBuffer({
       depth: '16-bit',
       colorSpace: 'RGB',
       embeddedProfile: Boolean(iccPath),
-      capabilityNote: '16-bit LZW RGBA TIFF',
+      compression,
+      capabilityNote: `16-bit ${compression.toUpperCase()} RGBA TIFF`,
     };
   }
 
@@ -109,7 +132,11 @@ export async function encodeHighPrecisionBuffer({
       ?? resolveIccPath(root, 'builtin:cmyk-fogra39');
     pipeline = pipeline.removeAlpha().pipelineColorspace('rgb16').toColorspace('cmyk');
     if (embedProfile && cmykIcc) pipeline = pipeline.withIccProfile(cmykIcc);
-    const out = await pipeline.tiff({ compression: 'lzw' }).toBuffer();
+    const out = await pipeline.tiff({
+      compression,
+      ...(compression === 'jpeg' ? { quality: Math.round(quality) } : {}),
+      ...tiffDpiOpts,
+    }).toBuffer();
     return {
       buffer: out,
       mime: 'image/tiff',
@@ -117,7 +144,8 @@ export async function encodeHighPrecisionBuffer({
       depth: '8-bit',
       colorSpace: 'CMYK',
       embeddedProfile: Boolean(embedProfile && cmykIcc),
-      capabilityNote: 'CMYK LZW TIFF (alpha flattened; ICC FOGRA39 embedded)',
+      compression,
+      capabilityNote: `CMYK ${compression.toUpperCase()} TIFF (alpha flattened; ICC FOGRA39 embedded)`,
     };
   }
 
@@ -178,8 +206,22 @@ export function createColorIoMiddleware({ port, root = process.cwd() } = {}) {
       const height = Number(url.searchParams.get('height'));
       const destinationProfile = url.searchParams.get('profile') || 'builtin:srgb';
       const embedProfile = url.searchParams.get('embed') !== '0';
+      const dpiParam = url.searchParams.get('dpi');
+      const dpi = dpiParam !== null && dpiParam !== '' ? Number(dpiParam) : undefined;
+      const compression = url.searchParams.get('compression') || 'lzw';
+      const qualityParam = url.searchParams.get('quality');
+      const quality = qualityParam !== null && qualityParam !== '' ? Number(qualityParam) : 85;
       if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 16384 || height > 16384) {
         throw new Error('Invalid image dimensions.');
+      }
+      if (dpi !== undefined && (!Number.isFinite(dpi) || dpi < 1 || dpi > 2400)) {
+        throw new Error('Invalid DPI (expected 1..2400).');
+      }
+      if (!VALID_TIFF_COMPRESSIONS.has(compression)) {
+        throw new Error(`Unsupported TIFF compression: ${compression}`);
+      }
+      if (!Number.isFinite(quality) || quality < 1 || quality > 100) {
+        throw new Error('Invalid JPEG quality (expected 1..100).');
       }
       const chunks = [];
       let size = 0;
@@ -188,7 +230,7 @@ export function createColorIoMiddleware({ port, root = process.cwd() } = {}) {
         if (size > MAX_BODY_BYTES) {
           req.resume();
           res.writeHead(413, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ ok: false, error: { code: 'too_large', message: 'Payload exceeds 128 MiB.' } }));
+          res.end(JSON.stringify({ ok: false, error: { code: 'too_large', message: 'Payload exceeds 512 MiB.' } }));
           return;
         }
         chunks.push(chunk);
@@ -201,6 +243,9 @@ export function createColorIoMiddleware({ port, root = process.cwd() } = {}) {
         format,
         destinationProfile,
         embedProfile,
+        dpi,
+        compression,
+        quality,
         root,
       });
       res.writeHead(200, {
@@ -209,6 +254,7 @@ export function createColorIoMiddleware({ port, root = process.cwd() } = {}) {
         'X-OGS-Depth': encoded.depth,
         'X-OGS-Colorspace': encoded.colorSpace,
         'X-OGS-Embedded-Profile': encoded.embeddedProfile ? '1' : '0',
+        ...(encoded.compression ? { 'X-OGS-Compression': encoded.compression } : {}),
         'Cache-Control': 'no-store',
       });
       res.end(encoded.buffer);

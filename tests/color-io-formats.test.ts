@@ -2,6 +2,7 @@ import sharp from 'sharp';
 import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { createColorIoMiddleware, encodeHighPrecisionBuffer } from '../server/color-io.mjs';
+import { injectPngPhys, readPngPhysDpi } from '../server/pngPhys.mjs';
 import { developSceneLinear } from '../src/engine/color/developEngine';
 import { decodeExr, encodeExr, EXR_CHROMATICITIES_P3 } from '../src/engine/color/exrCodec';
 import { decodeDng, encodeSyntheticDng } from '../src/engine/color/rawDecode';
@@ -147,5 +148,69 @@ describe('T6 High-precision file I/O (PNG 16-bit, TIFF 16-bit RGB, CMYK TIFF, EX
     expect(meta.depth).toBe('ushort');
     expect(meta.width).toBe(w);
     expect(meta.height).toBe(h);
+  });
+
+  it('injects and replaces PNG pHYs DPI metadata cleanly and ignores invalid inputs', async () => {
+    const rawRgba16 = new Uint16Array([65535, 0, 0, 65535]);
+    const base = await encodeHighPrecisionBuffer({ rawRgba16, width: 1, height: 1, format: 'png16', embedProfile: true, dpi: 150 });
+    expect(Math.round(readPngPhysDpi(base.buffer) ?? 0)).toBe(150);
+    expect((await sharp(base.buffer).metadata()).density).toBe(150);
+
+    const replaced = injectPngPhys(base.buffer, 300);
+    expect(Math.round(readPngPhysDpi(replaced) ?? 0)).toBe(300);
+    const meta300 = await sharp(replaced).metadata();
+    expect(meta300.density).toBe(300);
+    expect(meta300.icc?.length).toBeGreaterThan(0);
+
+    const notPng = new Uint8Array([1, 2, 3, 4]);
+    expect(injectPngPhys(notPng, 300)).toBe(notPng);
+    expect(injectPngPhys(base.buffer, 0)).toBe(base.buffer);
+    expect(injectPngPhys(base.buffer, NaN)).toBe(base.buffer);
+  });
+
+  it('encodes TIFF16 & TIFF-CMYK with compression + xres/yres DPI and rejects JPEG on TIFF16', async () => {
+    const u16 = new Uint16Array(4 * 4 * 4).fill(32768);
+    for (const compression of ['none', 'lzw', 'deflate'] as const) {
+      const t16 = await encodeHighPrecisionBuffer({ rawRgba16: u16, width: 4, height: 4, format: 'tiff16', dpi: 300, compression });
+      const meta = await sharp(t16.buffer).metadata();
+      expect(meta.depth).toBe('ushort');
+      expect(meta.channels).toBe(4);
+      expect(meta.density).toBe(300);
+      expect(t16.compression).toBe(compression);
+    }
+    await expect(
+      encodeHighPrecisionBuffer({ rawRgba16: u16, width: 4, height: 4, format: 'tiff16', compression: 'jpeg' }),
+    ).rejects.toThrow(/8-bit CMYK TIFF/);
+
+    const cmykJpeg = await encodeHighPrecisionBuffer({
+      rawRgba16: u16, width: 4, height: 4, format: 'tiff-cmyk', dpi: 300, compression: 'jpeg', quality: 80,
+    });
+    const cmykMeta = await sharp(cmykJpeg.buffer).metadata();
+    expect(cmykMeta.space).toBe('cmyk');
+    expect(cmykMeta.channels).toBe(4);
+    expect(cmykMeta.icc).toBeDefined();
+    expect(cmykMeta.density).toBe(300);
+    expect(cmykJpeg.compression).toBe('jpeg');
+
+    let middleware: ReturnType<typeof createColorIoMiddleware>;
+    const server = createServer((req, res) => { void middleware(req, res, () => { res.statusCode = 404; res.end(); }); });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Expected TCP address');
+      middleware = createColorIoMiddleware({ port: address.port });
+      const origin = `http://127.0.0.1:${address.port}`;
+      const okRes = await fetch(`${origin}/x/io/encode?width=4&height=4&format=tiff16&dpi=300&compression=deflate`, {
+        method: 'POST', headers: { origin }, body: u16.buffer,
+      });
+      expect(okRes.status).toBe(200);
+      expect(okRes.headers.get('x-ogs-compression')).toBe('deflate');
+      const badRes = await fetch(`${origin}/x/io/encode?width=4&height=4&format=tiff16&compression=jpeg`, {
+        method: 'POST', headers: { origin }, body: u16.buffer,
+      });
+      expect(badRes.status).toBe(400);
+    } finally {
+      await new Promise<void>(resolve => server.close(resolve));
+    }
   });
 });

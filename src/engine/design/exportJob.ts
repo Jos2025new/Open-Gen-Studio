@@ -9,9 +9,10 @@ import { syncBrandExportFolder } from '../brandExportFolder';
 import { docToSvg, svgToPdf, xmlEscape, type SvgDeps } from './export';
 import { ExportError, exportError } from './exportErrors';
 import { checkRasterExport, drawExport, exportDoc, PREVIEW_MAX_SIDE, type RasterExport } from './exportRaster';
+import { MAX_EXPORT_SIDE } from './exportLimits';
 import { canEmbedInPdf, collectFonts, fontFaceCss, isSlanted, woffToSfnt } from './exportText';
 import { printPixelRatio, printPreflight } from './exportPrint';
-import { autoSuffix, DEFAULT_JPEG_QUALITY, exportExtension, isProfessionalFormat, pageLayout, pdfPage, type ExportSettings } from './exportSettings';
+import { autoSuffix, DEFAULT_JPEG_QUALITY, exportExtension, isHighPrecisionRasterFormat, isProfessionalFormat, pageLayout, pdfPage, type ExportSettings } from './exportSettings';
 import type { ObjectPick } from './objectSelection';
 import { selectionBox, selectionPath, type PixelSelection } from './pixelSelection';
 import { layerBox } from './render';
@@ -145,10 +146,27 @@ export function exportFileNames(settings: ExportSettings, filename: string): str
   }))).map((f) => f.name);
 }
 
+const MAX_HIGH_PRECISION_BYTES = 512 * 1024 * 1024;
+
 export function validateExport(doc: DesignDoc, settings: ExportSettings, target: ExportTarget) {
-  if ((isProfessionalFormat(settings.format) || settings.outputs?.some((r) => isProfessionalFormat(r.format))) &&
-      (settings.area !== 'canvas' || settings.size !== 1 || !!settings.outputs?.length)) {
-    throw new ExportError('Professional formats require the canvas at native size as a single file.');
+  if (settings.outputs?.some((r) => isProfessionalFormat(r.format))) {
+    throw new ExportError('Professional formats require exporting as a single file (no multi-format rows).');
+  }
+  if (settings.format === 'pdfx4' && (settings.area !== 'canvas' || settings.size !== 1 || !!settings.outputs?.length)) {
+    throw new ExportError('Professional PDF/X-4 requires the canvas at native size as a single file.');
+  }
+  if (settings.format === 'pdfx4' && settings.pdfxBleedMm !== undefined && (!Number.isFinite(settings.pdfxBleedMm) || settings.pdfxBleedMm < 0 || settings.pdfxBleedMm > 25)) {
+    throw new ExportError('PDF/X-4 bleed must be between 0 and 25 mm.');
+  }
+  if (settings.dpi !== undefined && (!Number.isFinite(settings.dpi) || settings.dpi < 1 || settings.dpi > 2400)) {
+    throw new ExportError('DPI must be between 1 and 2400.');
+  }
+  if (settings.format === 'tiff16' && settings.tiffCompression === 'jpeg') {
+    throw new ExportError('JPEG compression is only supported for 8-bit CMYK TIFF, not 16-bit RGB TIFF.');
+  }
+  if (settings.format === 'tiff-cmyk' && settings.tiffCompression === 'jpeg' && settings.tiffQuality !== undefined
+    && (!Number.isFinite(settings.tiffQuality) || settings.tiffQuality < 1 || settings.tiffQuality > 100)) {
+    throw new ExportError('TIFF JPEG quality must be between 1 and 100.');
   }
   const sized = [settings.format, ...(settings.outputs ?? []).map((o) => o.format)].some((f) => f === 'jpg' || f === 'webp');
   if (sized && settings.maxKb !== undefined
@@ -157,6 +175,12 @@ export function validateExport(doc: DesignDoc, settings: ExportSettings, target:
   }
   for (const output of exportOutputs(settings)) {
     const geometry = exportGeometry(doc, output, target);
+    if (isHighPrecisionRasterFormat(output.format)) {
+      if (geometry.width > MAX_EXPORT_SIDE || geometry.height > MAX_EXPORT_SIDE || geometry.width * geometry.height * 8 > MAX_HIGH_PRECISION_BYTES) {
+        const mib = Math.ceil(geometry.width * geometry.height * 8 / (1024 * 1024));
+        throw new ExportError(`No file was created at ${geometry.width} × ${geometry.height}: high-precision export supports up to ${MAX_EXPORT_SIDE} px per side and 512 MiB RGBA16 (${mib} MiB requested).`);
+      }
+    }
     if (output.format === 'pdf' && !pdfPage(output.pdf) && Math.max(geometry.width, geometry.height) > 19_200) {
       throw new ExportError('The PDF page is too large, so choose a smaller size or switch to home printing.');
     }

@@ -1,3 +1,5 @@
+export type TiffCompression = 'none' | 'lzw' | 'deflate' | 'jpeg';
+
 export interface EncodeHighPrecisionInput {
   rawRgba16: Uint16Array | Uint8Array;
   width: number;
@@ -5,6 +7,9 @@ export interface EncodeHighPrecisionInput {
   format: 'png16' | 'tiff16' | 'tiff-cmyk' | 'avif-lossless' | 'webp';
   destinationProfile?: string;
   embedProfile?: boolean;
+  dpi?: number;
+  compression?: TiffCompression;
+  quality?: number;
   root?: string;
 }
 
@@ -15,6 +20,7 @@ export interface EncodeHighPrecisionOutput {
   depth: string;
   colorSpace: string;
   embeddedProfile: boolean;
+  compression?: TiffCompression;
   capabilityNote: string;
 }
 

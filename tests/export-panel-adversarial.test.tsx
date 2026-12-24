@@ -78,10 +78,13 @@ describe('export adversarial: geometry and validation', () => {
     expect(() => validateExport(doc(), base({ maxKb: 0, outputs: [row(1, 'png'), row(1, 'jpg')] }), T)).toThrow();
   });
 
-  it('professional formats refuse non-native scale, non-canvas area and multi outputs', () => {
-    expect(() => validateExport(doc(), base({ format: 'tiff16', size: 2 }), T)).toThrow(/Professional/);
-    expect(() => validateExport(doc(), base({ format: 'tiff16', area: 'content' }), T)).toThrow(/Professional/);
+  it('PDF/X-4 refuses non-native scale and non-canvas area, multi-outputs refuse pro formats, and high-precision raster enforces 512 MiB / JPEG rules', () => {
+    expect(() => validateExport(doc(), base({ format: 'pdfx4', size: 2 }), T)).toThrow(/Professional/);
+    expect(() => validateExport(doc(), base({ format: 'pdfx4', area: 'content' }), T)).toThrow(/Professional/);
     expect(() => validateExport(doc(), base({ format: 'png', outputs: [row(1, 'tiff16')] }), T)).toThrow(/Professional/);
+    expect(() => validateExport(doc(), base({ format: 'tiff16', size: 2 }), T)).not.toThrow();
+    expect(() => validateExport(doc(), base({ format: 'tiff16', tiffCompression: 'jpeg' }), T)).toThrow(/CMYK TIFF/);
+    expect(() => validateExport(doc(), base({ format: 'tiff16', size: 30 }), T)).toThrow(/8192|512 MiB/);
   });
 
   it('rejects an oversized PDF page at screen size', () => {
