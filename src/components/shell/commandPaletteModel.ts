@@ -67,8 +67,20 @@ export function workspaceArea(workspace: Workspace): string {
   return workspace === 'designer' ? 'designer' : workspace === 'node' ? 'nodes' : 'studio';
 }
 
-/** Shortcuts of commands, by id. Empty until a command has a key listed in `engine/shortcuts.ts`. */
-export const COMMAND_SHORTCUTS: Record<string, string> = {};
+/** Shortcuts of commands, by id (1:1 with real app shortcuts in `engine/shortcuts.ts` / `designerKeys.ts`). */
+export const COMMAND_SHORTCUTS: Record<string, string> = {
+  'designer.doc.undo': 'Ctrl+Z',
+  'designer.doc.redo': 'Ctrl+Shift+Z',
+  'designer.layer.merge_down': 'Ctrl+E',
+  'designer.object.copy': 'Ctrl+C',
+  'designer.object.paste': 'Ctrl+V',
+  'designer.object.duplicate': 'Ctrl+D',
+  'designer.object.paste_style': 'Ctrl+Alt+V',
+  'designer.object.group': 'Ctrl+G',
+  'designer.object.ungroup': 'Ctrl+Shift+G',
+  'designer.clip.top': 'Ctrl+7',
+  'designer.clip.release': 'Ctrl+Alt+7',
+};
 
 export interface PaletteRow {
   id: string;
