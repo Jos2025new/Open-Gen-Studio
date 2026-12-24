@@ -165,14 +165,10 @@ export function Popover({ open, anchor, onClose, placement = 'top-start', width 
     const ro = new ResizeObserver(() => place());
     if (el) ro.observe(el);
     if (a) ro.observe(a);
-    const strip = a?.closest('.contextual-action-strip') as HTMLElement | null;
-    const mo = strip ? new MutationObserver(() => place()) : null;
-    if (strip && mo) mo.observe(strip, { attributes: true, attributeFilter: ['style', 'class'] });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
       ro.disconnect();
-      mo?.disconnect();
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };

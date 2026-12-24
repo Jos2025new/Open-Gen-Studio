@@ -430,12 +430,17 @@ export const stateDb = {
         const at = Math.max(Date.now(), diskAtNow + 1);
         if (onDisk) {
           // Persistence contract: never overwrite disk state if its safety backup copy fails to write.
+          const backupPrefix = `${key}:overwritten-disk-`;
           try {
-            await set(`${key}:overwritten-disk-${at}`, onDisk, stateStore);
+            await set(`${backupPrefix}${at}`, onDisk, stateStore);
           } catch {
             rollback();
             return 'fail';
           }
+          void keys(stateStore).then((all) => {
+            const old = all.filter((k): k is string => typeof k === 'string' && k.startsWith(backupPrefix)).sort().slice(0, -3);
+            if (old.length) return delMany(old, stateStore);
+          }).catch(() => undefined);
         }
 
         unconfirmedSessions.clear();
@@ -465,7 +470,7 @@ export const stateDb = {
         const res = await sendCommit(key, rev, at, parts, false, true);
         if (res === 'ok') {
           void syncBlobsToDisk().catch(() => undefined);
-        } else if (res === 'fail') {
+        } else if (res === 'fail' || res === 'rejected') {
           rollback();
           await writePending(prevPending).catch(() => undefined);
         }

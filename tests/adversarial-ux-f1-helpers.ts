@@ -72,7 +72,7 @@ import { setLayerPicks } from '../src/engine/design/selection';
 import { setObjectPick } from '../src/engine/design/objectSelection';
 import { run } from '../src/engine/commands';
 import { CropOverlay } from '../src/components/designer/CropOverlay';
-import { ContextualActionStrip } from '../src/components/designer/ContextualActionStrip';
+import { ContextStrip } from '../src/components/designer/ContextStrip';
 import { MobileBottomSheet } from '../src/components/designer/MobileBottomSheet';
 import { createTouchGestureTracker } from '../src/components/designer/touchGestures';
 import { VideoDirectorBar } from '../src/components/composer/VideoDirectorBar';
@@ -87,7 +87,7 @@ import {
 import { QuickMediaTrim } from '../src/components/assets/QuickMediaTrim';
 import { newSession, setComposer, setUi, useStore } from '../src/store/store';
 
-export { autoDevelopLayer, clearDevelopMemoryCaches, ensureDevelopBeforeCanvas, getDevelopBeforeCanvas, getDevelopLayerRecord, initRasterDevelop, resetDevelopLayer, restoreDevelopLayer, syncDevelopPreview, updateDevelopSettings, getHighPrecisionBuffer, composePrecisionDocument, A, cropCanvas, canUndo, historyDepth, getBuffer, setBuffer, setLayerPicks, setObjectPick, run, CropOverlay, ContextualActionStrip, MobileBottomSheet, createTouchGestureTracker, VideoDirectorBar, applyCameraMove, detectCameraMove, decodeWavPcm16, encodeWavPcm16, liveGainAt, trimAndFadePcm, trimAudioAssetToWav, QuickMediaTrim, newSession, setComposer, setUi, useStore };
+export { autoDevelopLayer, clearDevelopMemoryCaches, ensureDevelopBeforeCanvas, getDevelopBeforeCanvas, getDevelopLayerRecord, initRasterDevelop, resetDevelopLayer, restoreDevelopLayer, syncDevelopPreview, updateDevelopSettings, getHighPrecisionBuffer, composePrecisionDocument, A, cropCanvas, canUndo, historyDepth, getBuffer, setBuffer, setLayerPicks, setObjectPick, run, CropOverlay, ContextStrip, MobileBottomSheet, createTouchGestureTracker, VideoDirectorBar, applyCameraMove, detectCameraMove, decodeWavPcm16, encodeWavPcm16, liveGainAt, trimAndFadePcm, trimAudioAssetToWav, QuickMediaTrim, newSession, setComposer, setUi, useStore };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

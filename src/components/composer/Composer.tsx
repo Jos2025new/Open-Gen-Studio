@@ -28,6 +28,7 @@ import { ScrollRail } from './ScrollRail';
 import { FONT_ACCEPT, fontById, isFontFile } from '../../engine/fontFiles';
 import { DOC_ACCEPT, docById } from '../../engine/documentFiles';
 import { FontThumb } from '../ui/FontThumb';
+import { profileMentionChoices } from '../../store/chatProfiles';
 
 export { SendDirect };
 
@@ -232,6 +233,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
   const currentRef = useStore((s) => (mode === 'image' || mode === 'video' ? s.composer[mode].modelRef : ''));
   const generations = useStore((s) => s.generations);
   const spaceId = useStore((s) => (s.ui.space ? Object.values(s.sessions).find(isSpaceSession)?.id : undefined));
+  const chatProfiles = useStore((s) => s.chatProfiles);
   const mentionChoices = useMemo(() => {
     const imageIds = liveAttachments.filter(id => assets[id]?.kind === 'image');
     const route = (ids: string[]) => (mode === 'video' && mediaSlots ? routeVideoInputs(mediaSlots, ids, []).images : ids);
@@ -261,8 +263,9 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         if (at < 0) return [];
         return [{ id: `fav:${a.id}`, assetId: a.id, label: a.name || 'Image', mention: referenceChoices(order.map((x) => ({ id: x, label: '' })), [], currentRef, mediaSlots?.promptRefs)[at].mention, attach: true, saved: true, search: promptOf(a.id) }];
       });
-    return [...images, ...made, ...saved, ...favorites];
-  }, [liveAttachments, assets, subjects, currentRef, mediaSlots, mode, generations, sessionId, spaceId]);
+    const profiles = mode === 'agent' ? profileMentionChoices(chatProfiles) : [];
+    return [...profiles, ...images, ...made, ...saved, ...favorites];
+  }, [liveAttachments, assets, subjects, currentRef, mediaSlots, mode, generations, sessionId, spaceId, chatProfiles]);
   const mentions = useReferenceMentions(taRef, text, value => setComposer({ text: value }), mentionChoices, addAsReference);
   const lastCount = useRef(imageCount);
   useEffect(() => {
@@ -405,13 +408,24 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
       value={text}
       {...mentions.aria}
       placeholder={mode === 'agent' ? PLACEHOLDER.agent[workspace] : PLACEHOLDER[mode]}
-      onChange={(e) => { setComposer({ text: e.target.value }); mentions.sync(e.currentTarget); }}
+      onChange={(e) => {
+        const v = e.target.value;
+        setComposer({ text: v.trim().length === 0 ? '' : v });
+        mentions.sync(e.currentTarget);
+      }}
       onSelect={(e) => mentions.sync(e.currentTarget)}
-      onBlur={mentions.onBlur}
+      onBlur={() => {
+        if (text && !text.trim()) setComposer({ text: '' });
+        mentions.onBlur();
+      }}
       onKeyDown={(e) => {
         if (mentions.onKeyDown(e)) return;
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
           e.preventDefault();
+          if (!text.trim() && !liveAttachments.length) {
+            if (text) setComposer({ text: '' });
+            return;
+          }
           submit();
         }
       }}

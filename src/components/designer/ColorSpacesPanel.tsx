@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_CMYK_PROFILE,
   colorValueToDisplayHex,
@@ -36,6 +36,26 @@ export function ColorSpacesPanel({
   );
   const [lab, setLab] = useState<[number, number, number]>([0, 0, 0]);
   const [cmykPct, setCmykPct] = useState<[number, number, number, number]>([0, 0, 0, 100]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && panelRef.current?.contains(active)) return;
+    setDrafts({});
+  }, [value, colorValue, destProfile]);
+  const seqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; seqRef.current += 1; };
+  }, []);
+
+  useEffect(() => {
+    if (colorValue?.model === 'cmyk' && colorValue.profile) {
+      setDestProfile(colorValue.profile);
+    }
+  }, [colorValue?.model, colorValue?.profile]);
 
   useEffect(() => {
     let active = true;
@@ -53,15 +73,25 @@ export function ColorSpacesPanel({
   }, [value, colorValue, workingProfile, destProfile]);
 
   const applyColorValue = async (raw: ColorValue) => {
-    const normalized = normalizeColorValue(raw, workingProfile);
-    const hex = await colorValueToDisplayHex(normalized, workingProfile);
-    const full: ColorValue = { ...normalized, hex };
-    if (onColorValueChange) onColorValueChange(full, hex);
-    else onChange(hex);
+    const seq = ++seqRef.current;
+    try {
+      const normalized = normalizeColorValue(raw, workingProfile);
+      const hex = await colorValueToDisplayHex(normalized, workingProfile);
+      if (!mountedRef.current || seq !== seqRef.current) return;
+      const full: ColorValue = { ...normalized, hex };
+      if (onColorValueChange) onColorValueChange(full, hex);
+      else onChange(hex);
+    } catch {
+      // Ignore profile/conversion errors to avoid unhandled rejections
+    }
   };
 
   const setLabChannel = (idx: 0 | 1 | 2, text: string) => {
-    const n = Number(text);
+    const key = `lab-${idx}`;
+    setDrafts((d) => ({ ...d, [key]: text }));
+    const trimmed = text.trim();
+    if (trimmed === '' || trimmed === '-') return;
+    const n = Number(trimmed);
     if (!Number.isFinite(n)) return;
     const next: [number, number, number] = [...lab];
     next[idx] = idx === 0 ? Math.max(0, Math.min(100, n)) : Math.max(-128, Math.min(127, n));
@@ -70,7 +100,11 @@ export function ColorSpacesPanel({
   };
 
   const setCmykChannel = (idx: 0 | 1 | 2 | 3, text: string) => {
-    const n = Number(text);
+    const key = `cmyk-${idx}`;
+    setDrafts((d) => ({ ...d, [key]: text }));
+    const trimmed = text.trim();
+    if (trimmed === '') return;
+    const n = Number(trimmed);
     if (!Number.isFinite(n)) return;
     const next: [number, number, number, number] = [...cmykPct];
     next[idx] = Math.max(0, Math.min(100, Math.round(n)));
@@ -82,13 +116,20 @@ export function ColorSpacesPanel({
     });
   };
 
+  const clearDraft = (key: string) => setDrafts((d) => {
+    if (!(key in d)) return d;
+    const next = { ...d };
+    delete next[key];
+    return next;
+  });
+
   if (mode === 'lab') {
     const fields: Array<[string, string, number, number, number, 0 | 1 | 2]> = [
       ['L*', 'Lightness (L*)', lab[0], 0, 100, 0],
       ['a*', 'Green-Red (a*)', lab[1], -128, 127, 1],
       ['b*', 'Blue-Yellow (b*)', lab[2], -128, 127, 2],
     ];
-    return <div className="color-spaces-panel">
+    return <div ref={panelRef} className="color-spaces-panel">
       <div className="color-fields">
         {fields.map(([short, label, val, min, max, idx]) => (
           <label key={short} title={label}>
@@ -100,8 +141,10 @@ export function ColorSpacesPanel({
               max={max}
               step={1}
               aria-label={label}
-              value={Math.round(val)}
+              value={drafts[`lab-${idx}`] ?? String(Math.round(val))}
               onChange={(e) => setLabChannel(idx, e.target.value)}
+              onBlur={() => clearDraft(`lab-${idx}`)}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
             />
           </label>
         ))}
@@ -119,7 +162,7 @@ export function ColorSpacesPanel({
     ['K', 'Key / Black (%)', cmykPct[3], 3],
   ];
 
-  return <div className="color-spaces-panel">
+  return <div ref={panelRef} className="color-spaces-panel">
     <div className="color-fields">
       {cmykFields.map(([short, label, val, idx]) => (
         <label key={short} title={label}>
@@ -131,8 +174,10 @@ export function ColorSpacesPanel({
             max={100}
             step={1}
             aria-label={label}
-            value={val}
+            value={drafts[`cmyk-${idx}`] ?? String(val)}
             onChange={(e) => setCmykChannel(idx, e.target.value)}
+            onBlur={() => clearDraft(`cmyk-${idx}`)}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           />
         </label>
       ))}

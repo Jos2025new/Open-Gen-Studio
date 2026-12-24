@@ -10,6 +10,7 @@ import { cardDraft } from './draftActions';
 import { recordMetric } from './metrics';
 import { durationOwed } from './modelLimits';
 import { handleProposePlanCall, type ProposePlanDeps, type ProposePlanState } from './proposePlanCall';
+import { turnStyle } from './turnStyle';
 import type { SettingsPart } from './settingsParts';
 import { rejectionOf } from './stopNotice';
 import { keepConfirmed, switchSection } from './switchModel';
@@ -110,7 +111,7 @@ export async function runTurnToolLoop(opts: {
       const parts = deps.imagesFirst(v.data.parts);
       const { sections, failed } = await deps.sectionsOfParts(sessionId, owner, parts, until, log);
       if (failed || !sections.length) { respond(failed || 'confirm_settings needs at least one part.'); continue; }
-      if (deps.get().composer.agentStyle === 'auto') { respond(await deps.autoAnswer(sessionId, owner, deps.rowCanvas(workspace), call.id, v.data.summary, sections, parts, log, turnMeta())); continue; }
+      if (turnStyle(sessionId, owner) === 'auto') { respond(await deps.autoAnswer(sessionId, owner, deps.rowCanvas(workspace), call.id, v.data.summary, sections, parts, log, turnMeta())); continue; }
       log.action({ icon: 'questions', label: 'Asked to confirm the settings', detail: sections.map((x) => modelSummary(x.recommended.modelRef)?.name).join(' · ') });
       ignoreRest(index);
       deps.flushToolResults(sessionId, toolResults, owner);
@@ -126,7 +127,7 @@ export async function runTurnToolLoop(opts: {
     }
 
     if (call.name === 'ask_questions') {
-      const style = deps.get().composer.agentStyle;
+      const style = turnStyle(sessionId, owner);
       // Auto allows one card for what changes the result or cost (F1); guided, the rounds set in Settings.
       if (deps.mine().questionRound >= roundsFor(style, deps.get().settings.guidedRounds) && !durationOwed(deps.mine().history)) {
         respond('Question rounds are used up. Use sensible defaults for anything still open and call propose_plan now.');

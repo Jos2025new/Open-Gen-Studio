@@ -151,7 +151,7 @@ it('top bar: Document menu and undo/redo beside the title, Export beside Zoom, p
   expect(ws).not.toMatch(/label="Import image"|<EditOps /);
   expect(readFileSync('src/components/composer/ComposerOptions.tsx', 'utf8')).toContain('Upload image to {canvasName}');
   expect(readFileSync('src/components/designer/ToolDock.tsx', 'utf8')).toContain("selectedVariant.action === 'size' && <div className=\"tool-dock-actions\"><CanvasSize");
-  expect(readFileSync('src/components/shell/TopBar.tsx', 'utf8')).toMatch(/<\/>\}\s*\{\/\*[^*]*\*\/\}\s*<div id="workspace-actions-start" className="topbar-slot topbar-slot-start" \/>/);
+  expect(readFileSync('src/components/shell/TopBar.tsx', 'utf8')).toMatch(/\{\/\* Always mounted \(hidden on Home\), so the portals into it survive a visit to Home\. \*\/\}\s*<div id="workspace-actions-start" className="topbar-slot topbar-slot-start" \/>/);
 });
 
 it('the side toolbox wears the main bar\'s frame and one icon grey', async () => {

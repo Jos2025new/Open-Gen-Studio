@@ -8,7 +8,7 @@ import * as A from '../src/engine/design/actions';
 import { setLayerPicks } from '../src/engine/design/selection';
 import { setObjectPick } from '../src/engine/design/objectSelection';
 import { CropOverlay } from '../src/components/designer/CropOverlay';
-import { ContextualActionStrip } from '../src/components/designer/ContextualActionStrip';
+import { ContextStrip } from '../src/components/designer/ContextStrip';
 import { MobileBottomSheet } from '../src/components/designer/MobileBottomSheet';
 import { createTouchGestureTracker } from '../src/components/designer/touchGestures';
 import { VideoDirectorBar } from '../src/components/composer/VideoDirectorBar';
@@ -207,7 +207,7 @@ describe('UX-F1 designer regressions', () => {
       }
     });
 
-    it('BUG-16 [MEDIUM]: ContextualActionStrip renders active toolbar and allows mutating a HIDDEN layer (`visible: false`) when activeLayer is hidden, AND switches persona via "Edit photo" without normalizing incompatible vector tool or resetting Before/After!', async () => {
+    it('BUG-16 [MEDIUM]: ContextStrip never renders mutable text controls for a HIDDEN layer (`visible: false`)', async () => {
       const sid = newSession();
       const doc = A.newBlankDoc(sid, { label: 'HiddenCtx', width: 800, height: 600 });
       const textId = A.addTextLayer(sid, doc.id, 'Secret', { x: 100, y: 100, width: 200 }, {})!;
@@ -220,29 +220,25 @@ describe('UX-F1 designer regressions', () => {
       document.body.append(host);
       const root = createRoot(host);
       try {
-        // Suppose tBox is passed (e.g. from another multi-selected layer or stale box) while active layer is hidden:
-        // ContextualActionStrip line 118: `const selectedText = !isMulti && active?.type === 'text' && !active.locked ? active : null;`
-        // Notice `!active.visible` is NEVER checked in ContextualActionStrip (nor in `usePickedShape` at ShapeLookFields.tsx:53)!
         await act(async () => {
           root.render(
-            createElement(ContextualActionStrip, {
+            createElement(ContextStrip, {
               sessionId: sid,
               doc: A.getDoc(sid, doc.id)!,
-              view: { x: 0, y: 0, zoom: 1 },
-              size: { w: 1000, h: 700 },
-              tBox: { x: 100, y: 100, w: 200, h: 50 },
-              dragging: false,
+              variant: 'strip',
             }),
           );
         });
-        expect(host.querySelector('.contextual-action-strip')).toBeNull();
+        const strip = host.querySelector('.context-strip');
+        expect(strip?.textContent ?? '').not.toContain('Font');
+        expect(strip?.querySelector('.text-quick-bar')).toBeNull();
       } finally {
         act(() => root.unmount());
         host.remove();
       }
     });
 
-    it('BUG-17 [MEDIUM]: ContextualActionStrip shows WRONG single-layer Text/Raster controls when 2 layers are multi-selected in Objects mode (`isMulti` miscomputed vs `tBox` targets)', async () => {
+    it('BUG-17 [MEDIUM]: ContextStrip prioritizes picked vector shapes and multi-layer picks over active Text layer in Objects mode', async () => {
       const sid = newSession();
       const doc = A.newBlankDoc(sid, { label: 'MultiMismatch', width: 800, height: 600 });
       const text1 = A.addTextLayer(sid, doc.id, 'Title', { x: 100, y: 100, width: 200 }, {})!;
@@ -250,13 +246,6 @@ describe('UX-F1 designer regressions', () => {
         { type: 'line', radius: 0, x: 100, y: 300, w: 200, h: 0, fill: null, stroke: '#ff0000', strokeWidth: 4 },
       ])!;
 
-      // Pick the vector shape in Objects mode while `text1` is activeLayer? No:
-      // Pick 1 vector shape on vec1 AND 1 raster stroke/object? Or pick 2 layers via Ctrl-click in Layers panel (`setLayerPicks`) while `selectMode === 'objects'` and `objectPick` has 1 shape on vec1 while `text1` is activeLayer!
-      // Look at ContextualActionStrip lines 114-120:
-      // When `text1` is `activeLayer`, AND `setObjectPick(doc.id, vec1, ['sh_line'])` is selected (1 shape picked on vec1, while text1 is activeLayer!):
-      // Stage's `xformTargets` (stageState.ts:112) returns `objs` (`vec1:sh_line`), so `tBox` is around `sh_line`!
-      // YET ContextualActionStrip line 118 checks `selectedText = !isMulti && active?.type === 'text' && !active.locked ? active : null` BEFORE `selectedVector`!
-      // So the strip floats over `sh_line` (`tBox`), yet renders Font/Weight/Size controls for `text1` instead of `sh_line`'s stroke controls!
       A.setActiveLayer(sid, doc.id, text1);
       const selectedVector = A.getDoc(sid, doc.id)!.layers.find((layer) => layer.id === vec1);
       if (selectedVector?.type !== 'vector') throw new Error('expected vector');
@@ -272,21 +261,18 @@ describe('UX-F1 designer regressions', () => {
       try {
         await act(async () => {
           root.render(
-            createElement(ContextualActionStrip, {
+            createElement(ContextStrip, {
               sessionId: sid,
               doc: A.getDoc(sid, doc.id)!,
-              view: { x: 0, y: 0, zoom: 1 },
-              size: { w: 1000, h: 700 },
-              tBox: { x: 100, y: 300, w: 200, h: 0 }, // 0-height horizontal line!
-              dragging: false,
+              variant: 'strip',
             }),
           );
         });
-        const strip = host.querySelector('.contextual-action-strip')!;
+        const strip = host.querySelector('.context-strip')!;
         expect(strip).toBeTruthy();
         // `sh_line` is the picked object in Objects mode, NOT `text1`!
         expect(strip.textContent).not.toContain('Font');
-        expect(strip.textContent).toContain('Edit nodes');
+        expect(strip.textContent).toContain('Stroke');
 
         // Also when 2 layers (text1 + vec1) are multi-selected via layerSelection in Objects mode (no single shape pick):
         // isMulti must be true and must NOT render single-layer Text controls ("Font").
@@ -294,17 +280,14 @@ describe('UX-F1 designer regressions', () => {
         setLayerPicks(doc.id, [text1, vec1]);
         await act(async () => {
           root.render(
-            createElement(ContextualActionStrip, {
+            createElement(ContextStrip, {
               sessionId: sid,
               doc: A.getDoc(sid, doc.id)!,
-              view: { x: 0, y: 0, zoom: 1 },
-              size: { w: 1000, h: 700 },
-              tBox: { x: 100, y: 100, w: 200, h: 200 },
-              dragging: false,
+              variant: 'strip',
             }),
           );
         });
-        const multiStrip = host.querySelector('.contextual-action-strip')!;
+        const multiStrip = host.querySelector('.context-strip')!;
         expect(multiStrip).toBeTruthy();
         expect(multiStrip.textContent).not.toContain('Font');
       } finally {
@@ -332,17 +315,15 @@ describe('UX-F1 designer regressions', () => {
       document.body.append(host);
       const root = createRoot(host);
       try {
-        await act(async () => root.render(createElement(ContextualActionStrip, {
+        await act(async () => root.render(createElement(ContextStrip, {
           sessionId: sid,
           doc: A.getDoc(sid, doc.id)!,
-          view: { x: 0, y: 0, zoom: 1 },
-          size: { w: 1000, h: 700 },
-          tBox: { x: 100, y: 300, w: 180, h: 0 },
-          dragging: false,
+          variant: 'strip',
         })));
-        const strip = host.querySelector('.contextual-action-strip')!;
+        const strip = host.querySelector('.context-strip')!;
         expect(strip).toBeTruthy();
         expect(strip.textContent).not.toContain('Font');
+        expect(strip.textContent).toContain('Stroke');
       } finally {
         act(() => root.unmount());
         host.remove();
@@ -413,14 +394,14 @@ describe('UX-F1 designer regressions', () => {
             createElement(MobileBottomSheet, {
               open: openState,
               onOpenChange: (next) => { openState = next; },
-              // Pass an unsupported module id (e.g. 'transform' or 'ai' opened from ContextualActionStrip "Remove BG" / "Page & crop" on mobile <= 768px!)
+              // Pass an unsupported module id (e.g. 'transform' or 'ai' opened from ContextStrip "Remove BG" / "Page & crop" on mobile <= 768px!)
               activeModule: 'ai',
               renderModule: (id) => createElement('div', { 'data-mod': id }, id),
             }),
           );
         });
         // On mobile (<= 768px), clicking "Remove BG" (`openPanel('ai', 'remove_bg')`) or "Page & crop" (`openPanel('transform')`)
-        // in ContextualActionStrip dispatches `ogs:designer-panel` with detail `'ai'` or `'transform'`.
+        // in ContextStrip dispatches `ogs:designer-panel` with detail `'ai'` or `'transform'`.
         // Look at LayersPanel.tsx:699:
         // `if (window.innerWidth <= 768 && MOBILE_SHEET_MODULES.includes(detail))` -> FALSE for 'ai', 'transform', 'color', 'tool'!
         // And MobileBottomSheet line 56:

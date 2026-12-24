@@ -28,6 +28,7 @@ import './styles/composer.css';
 import './styles/media-capsule.css';
 import './styles/chat.css';
 import './styles/chat-cards.css';
+import './styles/chat-profiles.css';
 import './styles/node.css';
 import './styles/node-system.css';
 import './styles/designer.css';

@@ -38,16 +38,16 @@ describe('save conflict recovery (Use this tab / overwrite disk)', () => {
     spy.mockRestore();
   });
 
-  it('also unblocks the tab cleanly in browser-only mode when disk server is unreachable', async () => {
+  it('keeps conflict banner visible when forceUseLocal returns browser-only (writer lock not held)', async () => {
     guard.held = true;
     failSave('Another tab saved more recent changes', true);
 
     const spy = vi.spyOn(stateDb, 'forceUseLocal').mockResolvedValue('browser-only');
-    await overwriteDiskWithThisTab();
+    const res = await overwriteDiskWithThisTab();
 
-    expect(saveStatus.getState().reason).toBeNull();
-    expect(saveStatus.getState().conflict).toBe(false);
-    expect(saveStatus.getState().browserOnly).toBe(true);
+    expect(res).toBe('browser-only');
+    expect(saveStatus.getState().reason).toBe('conflict');
+    expect(saveStatus.getState().conflict).toBe(true);
     spy.mockRestore();
   });
 

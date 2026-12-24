@@ -10,18 +10,15 @@ import { hexShown } from '../../lib/color';
 export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer; view: View; onDone: (text: string) => void; onPatch?: (patch: Partial<TextLayer>) => void }) {
   const [text, setText] = useState(layer.text);
   const ref = useRef<HTMLTextAreaElement>(null);
-  const prevListStyle = useRef(layer.listStyle);
   const prevLayerText = useRef(layer.text);
   useEffect(() => {
-    const listChanged = layer.listStyle !== prevListStyle.current;
     const textChangedExternally = layer.text !== prevLayerText.current && layer.text !== textRef.current;
-    prevListStyle.current = layer.listStyle;
     prevLayerText.current = layer.text;
-    if (listChanged && textChangedExternally) {
+    if (textChangedExternally) {
       setText(layer.text);
       textRef.current = layer.text;
     }
-  }, [layer.listStyle, layer.text]);
+  }, [layer.text]);
   useEffect(() => {
     // Focus after the canvas mousedown has moved focus to <body>, or it would blur us at once. Keys typed before
     // that frame (a heavy page can delay it) are kept and written once focused, so the first letters are not lost.
@@ -73,7 +70,11 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
       if (detail?.delta === 1 || detail?.delta === -1) applyLineIndent(detail.delta);
     };
     window.addEventListener('ogs:text-editor-indent', onIndent);
-    return () => window.removeEventListener('ogs:text-editor-indent', onIndent);
+    window.dispatchEvent(new CustomEvent('ogs:text-editor-state', { detail: { active: true, layerId: layer.id } }));
+    return () => {
+      window.removeEventListener('ogs:text-editor-indent', onIndent);
+      window.dispatchEvent(new CustomEvent('ogs:text-editor-state', { detail: { active: false, layerId: layer.id } }));
+    };
   }, [layer.id]);
 
   const handleTextChange = (next: string) => {
@@ -118,9 +119,11 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
           (e.target as HTMLTextAreaElement).blur();
         } else if (onPatch && (e.metaKey || e.ctrlKey)) {
           const k = e.key.toLowerCase();
-          if (k === 'b') { e.preventDefault(); onPatch({ fontWeight: layer.fontWeight >= 600 ? 400 : 700 }); }
-          else if (k === 'i') { e.preventDefault(); onPatch({ italic: !layer.italic }); }
-          else if (k === 'u') { e.preventDefault(); onPatch({ underline: !layer.underline }); }
+          const clearRun = (prop: 'bold' | 'italic' | 'underline') =>
+            layer.runs?.length ? { runs: layer.runs.map((r) => ({ ...r, [prop]: undefined })) } : {};
+          if (k === 'b') { e.preventDefault(); onPatch({ fontWeight: layer.fontWeight >= 600 ? 400 : 700, ...clearRun('bold') }); }
+          else if (k === 'i') { e.preventDefault(); onPatch({ italic: !layer.italic, ...clearRun('italic') }); }
+          else if (k === 'u') { e.preventDefault(); onPatch({ underline: !layer.underline, ...clearRun('underline') }); }
         } else if (e.key === 'Tab') {
           e.preventDefault();
           applyLineIndent(e.shiftKey ? -1 : 1);

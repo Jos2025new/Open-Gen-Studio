@@ -12,7 +12,7 @@ vi.mock('../src/lib/idb', () => ({
   putAssetBlob: async () => undefined,
 }));
 
-import { computeContextualStripPos, ContextualActionStrip } from '../src/components/designer/ContextualActionStrip';
+import { ContextStrip } from '../src/components/designer/ContextStrip';
 import { DocumentMenu } from '../src/components/designer/DocumentMenu';
 import { ToolDock } from '../src/components/designer/ToolDock';
 import { ToolHelpLine } from '../src/components/designer/ToolHelp';
@@ -57,82 +57,34 @@ afterEach(async () => {
   useStore.setState({ ui: initialUi });
 });
 
-describe('computeContextualStripPos', () => {
-  const view = { x: 0, y: 0, zoom: 1 };
-  const size = { w: 1000, h: 700 };
-
-  it('places the strip 12px (0.75rem) above the projected AABB when room allows', () => {
-    const pos = computeContextualStripPos({ x: 200, y: 200, w: 200, h: 120 }, view, size, false);
-    expect(pos.placement).toBe('above');
-    expect(pos.left).toBe(300);
-    expect(pos.top).toBe(200 - 38 - 12);
-  });
-
-  it('flips 12px below the AABB when too close to TopBar', () => {
-    const pos = computeContextualStripPos({ x: 200, y: 20, w: 200, h: 100 }, view, size, false);
-    expect(pos.placement).toBe('below');
-    expect(pos.top).toBe(120 + 12);
-  });
-
-  it('parks centered at top when pinned', () => {
-    const pos = computeContextualStripPos({ x: 200, y: 200, w: 200, h: 120 }, view, size, true);
-    expect(pos.placement).toBe('pinned');
-    expect(pos.left).toBe(500);
-    expect(pos.top).toBe(12);
-  });
-});
-
-describe('ContextualActionStrip', () => {
-  const view = { x: 0, y: 0, zoom: 1 };
-  const size = { w: 1000, h: 700 };
-  const tBox = { x: 200, y: 200, w: 240, h: 120 };
-
-  it('renders Font, Weight, Size, Color, Align and Pin for a selected Text layer', async () => {
+describe('ContextStrip (unified contextual actions)', () => {
+  it('renders TextQuickBar controls for a selected Text layer', async () => {
     const textId = addTextLayer(sid, docId, 'Hello', { x: 200, y: 200, width: 200 }, {})!;
     setActiveLayer(sid, docId, textId);
     await act(async () => {
-      root.render(createElement(ContextualActionStrip, { sessionId: sid, doc: getDoc(sid, docId)!, view, size, tBox, dragging: false }));
+      root.render(createElement(ContextStrip, { sessionId: sid, doc: getDoc(sid, docId)!, variant: 'strip' }));
     });
-    const strip = host.querySelector('.contextual-action-strip')!;
+    const strip = host.querySelector('.context-strip.context-row')!;
     expect(strip).toBeTruthy();
-    expect(strip.classList.contains('is-hidden')).toBe(false);
     const text = strip.textContent ?? '';
     expect(text).toContain('Font');
     expect(text).toContain('Weight');
-    expect(text).toContain('Size');
-    expect(text).toContain('Align');
-    expect(strip.querySelector('[aria-label="Pin contextual strip"]')).toBeTruthy();
+    expect(text).toContain('48');
   });
 
-  it('auto-hides during drag/paint and toggles Pin state', async () => {
-    const textId = addTextLayer(sid, docId, 'DragMe', { x: 200, y: 200, width: 200 }, {})!;
-    setActiveLayer(sid, docId, textId);
-    await act(async () => {
-      root.render(createElement(ContextualActionStrip, { sessionId: sid, doc: getDoc(sid, docId)!, view, size, tBox, dragging: true }));
-    });
-    expect(host.querySelector('.contextual-action-strip')!.classList.contains('is-hidden')).toBe(true);
-    await act(async () => {
-      root.render(createElement(ContextualActionStrip, { sessionId: sid, doc: getDoc(sid, docId)!, view, size, tBox, dragging: false }));
-    });
-    const pinBtn = host.querySelector<HTMLButtonElement>('[aria-label="Pin contextual strip"]')!;
-    await act(async () => pinBtn.click());
-    expect(host.querySelector('.contextual-action-strip')!.classList.contains('is-pinned')).toBe(true);
-  });
-
-  it('renders Fill, Stroke, Width and Radius for a selected rectangle shape', async () => {
+  it('renders Fill, Stroke and Edit shape for a selected rectangle shape', async () => {
     const vId = addVectorLayer(sid, docId, [{ type: 'rect', x: 200, y: 200, w: 120, h: 80, fill: '#d8ff3a', stroke: '#ffffff', strokeWidth: 2, radius: 8 }], 'Shapes')!;
     const layer = getDoc(sid, docId)!.layers.find((l) => l.id === vId)!;
     const shapeId = layer.type === 'vector' ? layer.shapes[0].id : '';
     setActiveLayer(sid, docId, vId);
     setObjectPick(docId, { layerId: vId, ids: [shapeId] });
     await act(async () => {
-      root.render(createElement(ContextualActionStrip, { sessionId: sid, doc: getDoc(sid, docId)!, view, size, tBox, dragging: false }));
+      root.render(createElement(ContextStrip, { sessionId: sid, doc: getDoc(sid, docId)!, variant: 'strip' }));
     });
-    const strip = host.querySelector('.contextual-action-strip')!;
+    const strip = host.querySelector('.context-strip.context-row')!;
     expect(strip.textContent).toContain('Fill');
     expect(strip.textContent).toContain('Stroke');
-    expect(strip.textContent).toContain('Width');
-    expect(strip.textContent).toContain('Radius');
+    expect(strip.textContent).toContain('Edit shape');
   });
 
   it('renders Develop, Crop, Remove BG and Remove object for a Raster layer without any persona switch', async () => {
@@ -143,9 +95,9 @@ describe('ContextualActionStrip', () => {
     window.addEventListener('ogs:designer-panel', onPanel);
     try {
       await act(async () => {
-        root.render(createElement(ContextualActionStrip, { sessionId: sid, doc: getDoc(sid, docId)!, view, size, tBox, dragging: false }));
+        root.render(createElement(ContextStrip, { sessionId: sid, doc: getDoc(sid, docId)!, variant: 'strip' }));
       });
-      const btns = [...host.querySelectorAll<HTMLButtonElement>('.contextual-action-strip button')];
+      const btns = [...host.querySelectorAll<HTMLButtonElement>('.context-strip button')];
       const labels = btns.map((b) => b.textContent?.trim());
       expect(labels).toEqual(expect.arrayContaining(['Develop', 'Crop', 'Remove BG', 'Remove object']));
       await act(async () => btns.find((b) => b.textContent?.includes('Develop'))!.click());

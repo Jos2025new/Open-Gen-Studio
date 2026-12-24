@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { localColorIo } from './color-io.mjs';
 import { localStore } from './local-store.js';
 import { brandExport } from './brand-export.js';
-import { HOST_NOT_ALLOWED, TOO_MANY_REDIRECTS, mediaUrlAllowed, nextHop } from '../src/lib/mediaHosts.ts';
+import { mediaRelayMiddleware, staticProxyMiddleware } from './media-relay.mjs';
 
 const HERE = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const ROOT = resolve(process.env.OGS_ROOT || join(HERE, '..'));
@@ -35,58 +35,6 @@ const MIME = {
   '.icc': 'application/vnd.iccprofile',
   '.txt': 'text/plain; charset=utf-8',
 };
-
-const PROXY_PREFIXES = [
-  ['/x/atlas-static', 'https://static.atlascloud.ai'],
-  ['/x/fal-web', 'https://fal.ai'],
-];
-
-async function mediaRelayMiddleware(req, res, next) {
-  const reqUrl = req.url;
-  if (!reqUrl?.startsWith('/x/media?')) return next();
-  const target = new URL(reqUrl, 'http://local').searchParams.get('url') ?? '';
-  let url;
-  try { url = new URL(target); } catch { res.statusCode = 400; return res.end('bad url'); }
-  if (!mediaUrlAllowed(url)) { res.statusCode = 403; return res.end(HOST_NOT_ALLOWED); }
-
-  const signal = AbortSignal.timeout(30_000);
-  let upstream = await fetch(url, { redirect: 'manual', signal }).catch(() => null);
-  for (let hop = 1; upstream && upstream.status >= 300 && upstream.status < 400 && upstream.headers.get('location'); hop++) {
-    const step = nextHop(url, upstream.headers.get('location'), hop);
-    if ('tooMany' in step) { res.statusCode = 508; return res.end(TOO_MANY_REDIRECTS); }
-    if ('refused' in step) { res.statusCode = 403; return res.end(`${HOST_NOT_ALLOWED}: ${step.refused}`); }
-    url = step.url;
-    upstream = await fetch(url, { redirect: 'manual', signal }).catch(() => null);
-  }
-  if (!upstream?.ok || !upstream.body) {
-    res.statusCode = upstream?.status ?? 502;
-    return res.end('upstream failed');
-  }
-  const type = upstream.headers.get('content-type') ?? '';
-  res.setHeader('Content-Type', /^(image|video|audio|model)\/|^application\/(octet-stream|zip)\b/i.test(type) ? type : 'application/octet-stream');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Security-Policy', 'sandbox');
-  try { res.end(new Uint8Array(await upstream.arrayBuffer())); }
-  catch { res.statusCode = 504; res.end('media download timed out'); }
-}
-
-async function staticProxyMiddleware(req, res, next) {
-  const reqUrl = req.url ?? '';
-  const match = PROXY_PREFIXES.find(([prefix]) => reqUrl.startsWith(`${prefix}/`) || reqUrl === prefix);
-  if (!match) return next();
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end('method not allowed'); }
-  const [prefix, targetOrigin] = match;
-  const suffix = reqUrl.slice(prefix.length) || '/';
-  const upstream = await fetch(`${targetOrigin}${suffix}`, { method: req.method, signal: AbortSignal.timeout(30_000) }).catch(() => null);
-  if (!upstream) { res.statusCode = 502; return res.end('upstream failed'); }
-  res.statusCode = upstream.status;
-  const ct = upstream.headers.get('content-type');
-  if (ct) res.setHeader('Content-Type', ct);
-  res.setHeader('Cache-Control', 'no-store');
-  if (req.method === 'HEAD') return res.end();
-  try { res.end(new Uint8Array(await upstream.arrayBuffer())); }
-  catch { res.statusCode = 504; res.end('upstream timed out'); }
-}
 
 function serveStatic(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end('Method Not Allowed'); }

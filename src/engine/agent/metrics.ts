@@ -1,4 +1,5 @@
 import { uid } from '../../lib/id';
+import { agentStyleFor, turnDefaults } from '../../store/chatProfiles';
 import { patchSession, useStore } from '../../store/store';
 import type { AgentMetricsAggregate, AgentRequestMetrics, Session, Workspace } from '../types';
 
@@ -82,7 +83,8 @@ function patchOpen(sessionId: string, fn: (m: AgentRequestMetrics) => Partial<Ag
 
 /** A new request: the one still open (if any) is closed as superseded. */
 export function startRequest(sessionId: string, info: { request: string; workspace: Workspace; engine: string; attachments: number }): void {
-  const { composer } = useStore.getState();
+  const st = useStore.getState();
+  const defaults = turnDefaults(st, sessionId, info.request);
   patchOpen(sessionId, () => ({ outcome: 'superseded' }));
   const m: AgentRequestMetrics = {
     id: uid('am'),
@@ -90,9 +92,9 @@ export function startRequest(sessionId: string, info: { request: string; workspa
     request: info.request.slice(0, 120),
     workspace: info.workspace,
     engine: info.engine,
-    style: composer.agentStyle,
-    skillId: composer.skillId ?? undefined,
-    workflowId: composer.workflowId ?? undefined,
+    style: agentStyleFor(st, sessionId, info.request),
+    skillId: defaults.skillId ?? undefined,
+    workflowId: defaults.workflowId ?? undefined,
     attachments: info.attachments,
     llmCalls: 0,
     inputTokens: 0,

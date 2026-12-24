@@ -26,12 +26,17 @@ export const DOC_AND_SVG_ACCEPT = `${DOC_ACCEPT},.svg,image/svg+xml`;
 
 export function detectDocumentFormat(file: { name: string; type?: string }): DocumentFormat | null {
   const name = file.name.toLowerCase();
+  if (name.endsWith('.md') || name.endsWith('.markdown')) return 'md';
+  if (name.endsWith('.txt')) return 'txt';
+  if (name.endsWith('.docx')) return 'docx';
+  if (name.endsWith('.pdf')) return 'pdf';
+  if (name.endsWith('.svg')) return 'svg';
   const type = (file.type ?? '').toLowerCase();
-  if (name.endsWith('.md') || name.endsWith('.markdown') || type === 'text/markdown') return 'md';
-  if (name.endsWith('.txt') || type === 'text/plain') return 'txt';
-  if (name.endsWith('.docx') || type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
-  if (name.endsWith('.pdf') || type === 'application/pdf') return 'pdf';
-  if (name.endsWith('.svg') || type === 'image/svg+xml') return 'svg';
+  if (type === 'text/markdown') return 'md';
+  if (type === 'text/plain') return 'txt';
+  if (type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+  if (type === 'application/pdf') return 'pdf';
+  if (type === 'image/svg+xml') return 'svg';
   return null;
 }
 
@@ -47,7 +52,7 @@ export function docById(id: string): ProjectDocument | undefined {
 
 /** Format a document for the agent's context lines in Chat as clearly delimited untrusted user data. */
 export function docLine(d: ProjectDocument): string {
-  const snippet = d.text.trim().replace(/<\/attached_document>/gi, '&lt;/attached_document&gt;');
+  const snippet = d.text.trim().replace(/</g, '&lt;');
   const body = snippet.length > AGENT_DOC_MAX_CHARS ? `${snippet.slice(0, AGENT_DOC_MAX_CHARS)}\n…[truncated]` : snippet;
   const pages = d.pageCount > 1 ? ` pages="${d.pageCount}"` : '';
   return `<attached_document id="${d.id}" name=${JSON.stringify(d.name)} format="${d.format.toUpperCase()}"${pages}>\n${body || '(no extractable text)'}\n</attached_document>`;

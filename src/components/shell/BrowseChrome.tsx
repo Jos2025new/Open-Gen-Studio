@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { ArrowLeft, FilePlus2, FileText, Folder, MessageSquare, PenTool, Plus, Search } from '../ui/icons';
 import { MEDIA_KINDS, type MediaKind, type Session } from '../../engine/types';
-import { newSession, setUi, toast, useStore } from '../../store/store';
+import { newSession, toast, useStore } from '../../store/store';
 import { assignSessionsToProject, newSessionInProject, type Project } from '../../store/projects';
 import { createTextDocument } from '../../engine/documentFiles';
 import { setStudioHub } from '../../lib/studioHub';
@@ -119,7 +119,6 @@ export function BrowseHeaderActions({
     if (activeProjectId) newSessionInProject(activeProjectId);
     else newSession();
     setStudioHub(false);
-    setUi({ workspace: 'chat', home: false, space: undefined, omni: false, panel: null });
     onOpenSession?.();
   };
 

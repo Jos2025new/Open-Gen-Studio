@@ -1,17 +1,21 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { useDragCommit } from './InlineControls';
 
-function hsv(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+function hsv(hexStr: string) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hexStr)) return { h: 0, s: 0, v: 0 };
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hexStr.slice(i, i + 2), 16) / 255);
   const v = Math.max(r, g, b), d = v - Math.min(r, g, b);
   const h = d === 0 ? 0 : ((v === r ? (g - b) / d : v === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
   return { h, s: v === 0 ? 0 : d / v, v };
 }
 
 function hex(h: number, s: number, v: number) {
-  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
-  const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return '#' + rgb.map((n) => Math.round((n + m) * 255).toString(16).padStart(2, '0')).join('');
+  const nh = Number.isFinite(h) ? ((h % 360) + 360) % 360 : 0;
+  const ns = Number.isFinite(s) ? Math.min(1, Math.max(0, s)) : 0;
+  const nv = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
+  const c = nv * ns, x = c * (1 - Math.abs((nh / 60) % 2 - 1)), m = nv - c;
+  const rgb = nh < 60 ? [c, x, 0] : nh < 120 ? [x, c, 0] : nh < 180 ? [0, c, x] : nh < 240 ? [0, x, c] : nh < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + rgb.map((n) => Math.max(0, Math.min(255, Math.round((n + m) * 255))).toString(16).padStart(2, '0')).join('');
 }
 
 export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onChange }: { value: string; hue: number; onHueChange?: (hue: number) => void; onDragStart?: () => void; onCommit?: () => void; onChange: (color: string) => void }) {
@@ -33,6 +37,7 @@ export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onC
 
   const point = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
     const s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const v = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
     commitSV(s, v);
@@ -40,6 +45,7 @@ export function ColorPlane({ value, hue, onHueChange, onDragStart, onCommit, onC
 
   const pickHue = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
+    if (r.width <= 0) return;
     const nextHue = Math.round(Math.min(359, Math.max(0, ((e.clientX - r.left) / r.width) * 359)));
     onHueChange?.(nextHue);
     commitSV(activeS, activeV, nextHue);

@@ -104,10 +104,11 @@ export function DesignerCorner({ sessionId, toolbarPlace = 'bottom' }: { session
   useEffect(() => {
     if (!cornerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.preventDefault();
-        useCorner.setState({ open: false });
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest('.popover') || t?.tagName === 'SELECT') return;
+      e.preventDefault();
+      useCorner.setState({ open: false });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -266,7 +267,12 @@ function DesignerFrame({ label, view, pinned, folded, toolbarPlace = 'bottom', o
         onPointerMove={(e) => {
           const d = createDrag.current;
           if (!d) return;
-          setCreateOffset({ x: d.ox + (e.clientX - d.sx), y: d.oy + (e.clientY - d.sy) });
+          const maxX = Math.max(0, (window.innerWidth || 1024) - 120);
+          const maxY = Math.max(0, (window.innerHeight || 768) - 120);
+          setCreateOffset({
+            x: Math.max(-maxX, Math.min(maxX, d.ox + (e.clientX - d.sx))),
+            y: Math.max(-maxY, Math.min(maxY, d.oy + (e.clientY - d.sy))),
+          });
         }}
         onPointerUp={() => { createDrag.current = null; }}
         onPointerCancel={() => { createDrag.current = null; }}

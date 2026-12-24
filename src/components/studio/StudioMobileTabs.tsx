@@ -15,11 +15,21 @@ export function StudioMobileTabs({
   running?: number;
   onChange: (next: StudioMobileTab) => void;
 }) {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next: StudioMobileTab = tab === 'chat' ? 'board' : 'chat';
+    onChange(next);
+    const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs[next === 'chat' ? 0 : 1]?.focus();
+  };
+
   return (
-    <nav className="studio-mobile-tabs" role="tablist" aria-label="Studio mobile view">
+    <nav className="studio-mobile-tabs" role="tablist" aria-label="Studio mobile view" onKeyDown={onKeyDown}>
       <button
         type="button"
         role="tab"
+        tabIndex={tab === 'chat' ? 0 : -1}
         aria-selected={tab === 'chat'}
         className={`studio-mobile-tab${tab === 'chat' ? ' is-active' : ''}`}
         data-studio-mobile-tab="chat"
@@ -31,6 +41,7 @@ export function StudioMobileTabs({
       <button
         type="button"
         role="tab"
+        tabIndex={tab === 'board' ? 0 : -1}
         aria-selected={tab === 'board'}
         className={`studio-mobile-tab${tab === 'board' ? ' is-active' : ''}`}
         data-studio-mobile-tab="board"

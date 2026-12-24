@@ -71,15 +71,14 @@ describe('top bar on Home', () => {
     setUi({ workspace: 'chat' });
     const host = mount(false);
     expect(host.querySelector('.ws-tag')).toBeNull();
-    expect(host.querySelector('[aria-label="Switch session"]')).not.toBeNull();
-    expect(host.querySelector('.topbar-right > .topbar-more-btn')).not.toBeNull();
+    expect(host.querySelector('.topbar-more-btn')).not.toBeNull();
     expect(host.querySelector('.topbar-right > .studio-reopen-btn')).not.toBeNull();
     expect(host.querySelector('.topbar-right > #workspace-actions-end')).not.toBeNull();
     expect(host.querySelector('[aria-label="New session"]')).toBeNull();
     act(() => (host.querySelector('.topbar-more-btn') as HTMLButtonElement).click());
     const menuItems = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].map((el) => el.textContent);
     expect(menuItems.some((t) => t?.includes('Session info & spending'))).toBe(true);
-    expect(menuItems.some((t) => t?.includes('Generations'))).toBe(true);
+    expect(menuItems.some((t) => t?.includes('Generations'))).toBe(false);
     expect(menuItems).toContain('Rename');
     expect(menuItems).toContain('Delete');
   });

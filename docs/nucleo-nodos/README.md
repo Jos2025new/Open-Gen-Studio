@@ -21,3 +21,5 @@ Material de entrada del [ADR 0031](../decisions/0031-nucleo-de-nodos.md) (2026-1
 - [auditoria-cierre](auditoria-cierre.md): auditorías de cierre de GPT 6.2 Sol y Neon sobre el transcript y el código (2026-11-19): qué bloqueaba la fusión.
 - [prueba-haiku-final](prueba-haiku-final.md): prueba de usuario nuevo en el sandbox antes de fusionar (Haiku, 2026-11-19).
 - [investigacion-agentes-suscripcion](investigacion-agentes-suscripcion.md): usar suscripciones (Claude, Codex, Cursor, Grok, Gemini) como agentes de la app por su CLI oficial (2026-11-19).
+- [plan-accion-2026-12-16](plan-accion-2026-12-16.md): diagnóstico `065`→`091`, resultados Spikes 1–2, plan en 3 frentes (`propuesta-contratos-puertos` Parte 2, SQLite `P3`, desacoplo `nodecore`) y métricas observables (2026-12-16).
+- [spike-note-6860b60e.patch](spike-note-6860b60e.patch): diff de referencia del Spike 2A (`6860b60e`, no fusionar tal cual; referencia para `ExtraNodeKinds` y `dataSchema`, 2026-12-16).

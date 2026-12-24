@@ -80,3 +80,14 @@ export function patchLane(sessionId: string, nodeId: string, patch: Partial<Agen
     return { ...x, agents: { ...agents, [key]: { ...a, ...(typeof patch === 'function' ? patch(a) : patch) } } };
   });
 }
+
+/** Reset every agent thread in a session when idle; returns false if any thread is busy. */
+export function resetSessionLanes(sessionId: string): boolean {
+  const s = useStore.getState().sessions[sessionId];
+  if (!s || allThreads(s).some((a) => a.busy)) return false;
+  patchSession(sessionId, (x) => ({
+    ...x,
+    agents: Object.fromEntries(Object.keys(x.agents).map((k) => [k, freshAgent()])),
+  }));
+  return true;
+}

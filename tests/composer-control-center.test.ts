@@ -59,7 +59,7 @@ describe('the "+" control center', () => {
     act(() => setUi({ workspace: 'chat' }));
     openCenter();
     act(() => { byText('.control-center-group-head', 'Spaces').click(); });
-    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Studio', 'Nodes', 'Designer']);
+    expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Chat', 'Nodes', 'Designer', 'Omnicanvas']);
     act(() => byText('.control-center-group.is-open button', 'Nodes').click());
     expect(useStore.getState().ui.workspace).toBe('node');
   });
@@ -72,7 +72,7 @@ describe('the strip above the prompt', () => {
     expect(host.querySelector('.composer-media-bar.is-agent-bar')).not.toBeNull();
     expect(host.querySelector('.agent-mode')?.textContent).toContain('Auto');
     const optBtn = host.querySelector<HTMLButtonElement>('.agent-options-btn')!;
-    expect(optBtn.textContent).toContain('Options');
+    expect(optBtn.textContent).toContain('Presets');
     act(() => optBtn.click());
     const popText = document.body.querySelector('.agent-options-pop')?.textContent ?? '';
     expect(popText).toContain('Skills');

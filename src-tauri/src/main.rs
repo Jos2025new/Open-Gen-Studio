@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 #[cfg(target_os = "windows")]
@@ -86,29 +86,42 @@ fn spawn_local_server(runtime_dir: &PathBuf, data_dir: &PathBuf) -> Result<(Chil
         .take()
         .ok_or_else(|| "Failed to capture local server stdout".to_string())?;
 
-    let mut reader = BufReader::new(stdout);
-    let deadline = Instant::now() + Duration::from_secs(15);
-    let mut line = String::new();
-
-    while Instant::now() < deadline {
-        line.clear();
-        match reader.read_line(&mut line) {
-            Ok(0) => break,
-            Ok(_) => {
-                let trimmed = line.trim();
-                if let Some(url) = trimmed.strip_prefix("OGS_READY ") {
-                    return Ok((child, url.trim().to_string()));
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match reader.read_line(&mut line) {
+                Ok(0) => {
+                    let _ = tx.send(Err("Local server exited before signaling readiness".to_string()));
+                    break;
+                }
+                Ok(_) => {
+                    if let Some(url) = line.trim().strip_prefix("OGS_READY ") {
+                        let _ = tx.send(Ok(url.trim().to_string()));
+                        break;
+                    }
+                }
+                Err(e) => {
+                    let _ = tx.send(Err(format!("Error reading server startup: {e}")));
+                    break;
                 }
             }
-            Err(e) => {
-                let _ = child.kill();
-                return Err(format!("Error reading server startup: {e}"));
-            }
+        }
+    });
+
+    match rx.recv_timeout(Duration::from_secs(15)) {
+        Ok(Ok(url)) => Ok((child, url)),
+        Ok(Err(err)) => {
+            let _ = child.kill();
+            Err(err)
+        }
+        Err(_) => {
+            let _ = child.kill();
+            Err("Timed out waiting for Open Gen Studio local server to start".to_string())
         }
     }
-
-    let _ = child.kill();
-    Err("Timed out waiting for Open Gen Studio local server to start".to_string())
 }
 
 fn main() {

@@ -6,6 +6,7 @@ import type { OpEngine } from '../../../engine/ops';
 import { setSettings, useStore, type Settings } from '../../../store/store';
 import { Popover, usePopover } from '../../ui/Popover';
 import { Chip } from '../../ui/primitives';
+import { SelectMenu } from '../../ui/SelectMenu';
 import { ModelList } from '../../composer/ModelList';
 import { SetGroup, SetRow } from './SettingsRows';
 
@@ -26,21 +27,21 @@ function TranscriberRow() {
   const price = (usd?: number) => (usd != null ? ` · $${usd}/min` : '');
   return (
     <SetRow icon={Captions} label="Transcribe">
-      <select
-        className="wide-chip"
+      <SelectMenu
+        variant="chip"
+        align="end"
+        width={300}
+        ariaLabel="Transcribe model"
         value={value ?? ''}
-        onChange={(e) => setSettings((s) => ({ ops: { ...s.ops, transcribe: e.target.value || null } }))}
-        aria-label="Transcribe model"
-      >
-        <option value="">{`Auto · ${auto ? auto.name + price(auto.usdPerMinute) : 'no connected provider'}`}</option>
-        {list.map((m) => (
-          <option key={m.ref} value={m.ref}>
-            {m.name}
-            {price(m.usdPerMinute)}
-            {m.diarization ? ' · speakers' : ''}
-          </option>
-        ))}
-      </select>
+        options={[
+          { value: '', label: `Auto · ${auto ? auto.name + price(auto.usdPerMinute) : 'no connected provider'}` },
+          ...list.map((m) => ({
+            value: m.ref,
+            label: `${m.name}${price(m.usdPerMinute)}${m.diarization ? ' · speakers' : ''}`,
+          })),
+        ]}
+        onChange={(v) => setSettings((s) => ({ ops: { ...s.ops, transcribe: v || null } }))}
+      />
     </SetRow>
   );
 }

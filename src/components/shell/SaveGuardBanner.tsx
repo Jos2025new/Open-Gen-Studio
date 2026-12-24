@@ -27,8 +27,21 @@ export function SaveGuardBanner() {
     setFailed(false);
     try {
       const res = await overwriteDiskWithThisTab();
-      if (res === 'fail') setFailed(true);
+      if (res === 'fail' || res === 'browser-only') setFailed(true);
       else setConfirmMode(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runRevert = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await revertToDisk();
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -45,9 +58,11 @@ export function SaveGuardBanner() {
           <p>Replace this tab's version with the one on disk? Your version is kept in the browser as a conflict copy.</p>
           {failed && <p className="spend-warn">The disk version could not be loaded (disk server unreachable). You can use this tab's version to keep working.</p>}
           <div className="spend-actions">
-            <Button variant="ghost" onClick={() => { setConfirmMode(null); setFailed(false); }}>Cancel</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => { setConfirmMode(null); setFailed(false); }}>Cancel</Button>
             {failed && <Button variant="secondary" disabled={busy} onClick={() => void runOverwrite()}>Use this tab instead</Button>}
-            <Button variant="danger" onClick={() => void revertToDisk().catch(() => setFailed(true))}>Revert to disk version</Button>
+            <Button variant="danger" disabled={busy} onClick={() => void runRevert()}>
+              {busy ? 'Reverting…' : 'Revert to disk version'}
+            </Button>
           </div>
         </div>
       ) : confirmMode === 'overwrite' ? (

@@ -95,14 +95,23 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
     }
     apply({ listStyle: nextStyle });
   };
+  const [editorActive, setEditorActive] = useState(() => Boolean(typeof document !== 'undefined' && document.querySelector('textarea.text-editor')));
+  useEffect(() => {
+    const sync = (e: Event) => {
+      const active = (e as CustomEvent<{ active?: boolean }>).detail?.active;
+      setEditorActive(typeof active === 'boolean' ? active : Boolean(document.querySelector('textarea.text-editor')));
+    };
+    window.addEventListener('ogs:text-editor-state', sync);
+    return () => window.removeEventListener('ogs:text-editor-state', sync);
+  }, []);
   const stepIndent = (delta: 1 | -1) => {
-    if (typeof document !== 'undefined' && document.querySelector('textarea.text-editor')) {
+    if (editorActive || (typeof document !== 'undefined' && document.querySelector('textarea.text-editor'))) {
       window.dispatchEvent(new CustomEvent('ogs:text-editor-indent', { detail: { delta, layerId: selectedText?.id } }));
       return;
     }
     apply({ indent: clampIndent(indent + delta) });
   };
-  const canIndentPerLine = Boolean(selectedText);
+  const canIndentPerLine = Boolean(selectedText && (editorActive || (typeof document !== 'undefined' && document.querySelector('textarea.text-editor'))));
   const pages = pagesOf(doc);
 
   const commitHref = () => {
@@ -123,8 +132,14 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
 
   const toggleRunProp = (prop: 'bold' | 'italic' | 'underline' | 'strike', patch: Partial<TextStyle>) => {
     if (selectedText?.runs?.length) {
-      const runs = selectedText.runs.map((r) => ({ ...r, [prop]: undefined }));
-      apply({ ...patch, runs });
+      const runs = selectedText.runs
+        .map((r) => {
+          const next = { ...r };
+          delete next[prop];
+          return next;
+        })
+        .filter((r) => Boolean(r.bold || r.italic || r.underline || r.strike || r.href));
+      apply({ ...patch, runs: runs.length ? runs : undefined });
       return;
     }
     apply(patch);
@@ -158,7 +173,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
         iconOnly
         alpha={{ value: cur.colorOpacity ?? 1, onChange: (o) => apply({ colorOpacity: o < 1 ? o : undefined }) }}
         token={tokenOf(cur, 'color')}
-        onChange={(c, t, p) => apply(tokenPatch('color', c, t, p))}
+        onChange={(c, t, p) => apply({ ...tokenPatch('color', c, t, p), colorValue: undefined })}
       />
     </>
   );

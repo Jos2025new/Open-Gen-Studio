@@ -29,7 +29,7 @@ import {
 import { keptDrafts } from '../store/homeDrafts';
 import { applyEdit } from './nodecore/edit';
 import { COMMAND_REVIEW_CHANGED } from './commands/types';
-import { libraryAssetSet } from './libraryGraph';
+import { keptAssetSet } from './libraryGraph';
 import { resolveSendPlan, sendFingerprint } from './sendInputs';
 
 export {
@@ -233,8 +233,8 @@ export function deleteSession(sessionId: string): void {
   const s = st.sessions[sessionId];
   if (!s) return;
   stopSession(sessionId);
-  // Images of library items outlive the session that made them.
-  const kept = libraryAssetSet(st.library);
+  // Images of library items and global chat profile avatars outlive the session that made them.
+  const kept = keptAssetSet(st);
   // Running generations are not canceled (the provider may charge anyway): they finish and jobs.purgeDiscarded removes them.
   const active = new Set(Object.values(st.generations).filter((g) => g.sessionId === sessionId && isRunning(g.id)).map((g) => g.id));
   const assetIds = Object.values(st.assets).filter((a) => a.sessionId === sessionId && !a.kept && !kept.has(a.id) && !(a.generationId && active.has(a.generationId))).map((a) => a.id);

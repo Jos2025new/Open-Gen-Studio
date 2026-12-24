@@ -1,7 +1,7 @@
 import type { DesignDoc, TextLayer, TextStyle } from '../types';
 import type { HeadingLevel, TextListStyle } from '../shapeSpec';
 import type { TextRun } from '../color/paintTypes';
-import { pagesOf } from './pages';
+import { pageAtPoint, pagesOf } from './pages';
 
 export interface HeadingPreset {
   level: HeadingLevel | null;
@@ -102,7 +102,7 @@ export function indentSelectedLines(
 ): { text: string; start: number; end: number } {
   const s0 = Math.max(0, Math.min(text.length, selStart));
   const s1 = Math.max(s0, Math.min(text.length, selEnd));
-  const lineStart = text.lastIndexOf('\n', s0 - 1) + 1;
+  const lineStart = s0 === 0 ? 0 : text.lastIndexOf('\n', s0 - 1) + 1;
   const lineEndIdx = text.indexOf('\n', s1);
   const blockEnd = lineEndIdx === -1 ? text.length : lineEndIdx;
   const block = text.slice(lineStart, blockEnd);
@@ -136,11 +136,38 @@ export function indentSelectedLines(
 /** Validate and normalize a hyperlink (allows https://, http://, mailto:, or internal #page:<id>). */
 export function normalizeHref(raw: string | undefined | null): string | undefined {
   const s = (raw ?? '').trim();
-  if (!s) return undefined;
+  if (!s || /[\x00-\x1f\x7f\s]/.test(s)) return undefined;
   if (/^#page:[a-zA-Z0-9_-]+$/.test(s)) return s;
-  if (/^(https?:\/\/|mailto:)/i.test(s)) return s;
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(s)) return `https://${s}`;
+  const candidate = /^(https?:\/\/|mailto:)/i.test(s)
+    ? s
+    : /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#][^\x00-\x1f\x7f\s]*)?$/i.test(s)
+      ? `https://${s}`
+      : '';
+  if (!candidate) return undefined;
+  try {
+    const u = new URL(candidate);
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      if (!u.hostname) return undefined;
+      return candidate;
+    }
+    if (u.protocol === 'mailto:') {
+      return candidate.slice('mailto:'.length).trim().length > 0 ? candidate : undefined;
+    }
+  } catch {
+    return undefined;
+  }
   return undefined;
+}
+
+function shiftRuns(runs: TextRun[], at: number, delta: number): TextRun[] {
+  if (!runs.length || delta === 0) return runs;
+  const out: TextRun[] = [];
+  for (const r of runs) {
+    const start = r.start >= at ? Math.max(at, r.start + delta) : r.start;
+    const end = r.end > at ? Math.max(at, r.end + delta) : r.end;
+    if (end > start) out.push({ ...r, start, end });
+  }
+  return out;
 }
 
 export interface AutoMarkdownResult {
@@ -158,24 +185,31 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   let text = input;
   const patch: Partial<TextStyle> = {};
   let changed = false;
+  let existingRuns: TextRun[] = current?.runs?.length ? current.runs.map((r) => ({ ...r })) : [];
 
   // 1. Block-level prefix on first line (heading / bullet / numbered) + per-line checklist triggers on ANY line
   const headingMatch = /^(#{1,6})\s+(.*)$/s.exec(text);
   if (headingMatch) {
     const level = headingMatch[1].length as HeadingLevel;
+    const removed = text.length - headingMatch[2].length;
     text = headingMatch[2];
+    existingRuns = shiftRuns(existingRuns, 0, -removed);
     Object.assign(patch, headingPatch(level));
     changed = true;
   } else {
     const bulletMatch = /^[-*]\s+(?!\[[ xX]\])(.*)$/s.exec(text);
     if (bulletMatch && (!current?.listStyle || current.listStyle === 'none')) {
+      const removed = text.length - bulletMatch[1].length;
       text = bulletMatch[1];
+      existingRuns = shiftRuns(existingRuns, 0, -removed);
       patch.listStyle = 'bullet';
       changed = true;
     } else {
       const numMatch = /^1\.\s+(.*)$/s.exec(text);
       if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
+        const removed = text.length - numMatch[1].length;
         text = numMatch[1];
+        existingRuns = shiftRuns(existingRuns, 0, -removed);
         patch.listStyle = 'number';
         changed = true;
       }
@@ -186,12 +220,20 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   // Only set layer-wide listStyle='check' if every non-empty line is a checklist item so headings/body lines stay clean.
   const lines = text.split('\n');
   let checkChanged = false;
+  let lineOffset = 0;
   const nextLines = lines.map((line) => {
     const cm = /^([\t \u2003]*)(?:-\s+)?\[([ xX])\]\s(.*)$/.exec(line);
-    if (!cm) return line;
+    if (!cm) {
+      lineOffset += line.length + 1;
+      return line;
+    }
     checkChanged = true;
     const checked = cm[2].toLowerCase() === 'x';
-    return `${cm[1]}${checked ? '☑ ' : '☐ '}${cm[3]}`;
+    const nextLine = `${cm[1]}${checked ? '☑ ' : '☐ '}${cm[3]}`;
+    const delta = nextLine.length - line.length;
+    existingRuns = shiftRuns(existingRuns, lineOffset + cm[1].length, delta);
+    lineOffset += nextLine.length + 1;
+    return nextLine;
   });
   if (checkChanged) {
     text = nextLines.join('\n');
@@ -201,48 +243,152 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     changed = true;
   }
 
-  // 2. Inline Markdown parsing: [label](url), **bold**, ~~strike~~, *italic*
-  const tokenRe = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|~~([^~\n]+)~~|\*([^*\n]+)\*/g;
-  if (tokenRe.test(text)) {
-    tokenRe.lastIndex = 0;
-    const runs: TextRun[] = [];
-    let out = '';
-    let last = 0;
-    let runIdx = 0;
-    let m: RegExpExecArray | null;
-    while ((m = tokenRe.exec(text)) !== null) {
-      if (m.index > last) out += text.slice(last, m.index);
-      const start = out.length;
-      if (m[1] !== undefined && m[2] !== undefined) {
-        const href = normalizeHref(m[2]);
-        if (href) {
-          out += m[1];
-          runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, underline: true, href });
-        } else {
-          out += m[0];
+  // 2. Inline Markdown parsing (strict linear O(n), skips URLs, no regex backtracking): [label](url), **bold**, ~~strike~~, *italic*
+  interface InlineEdit { rawStart: number; innerStart: number; innerEnd: number; rawEnd: number; outStart: number }
+  const newRuns: TextRun[] = [];
+  const edits: InlineEdit[] = [];
+  let out = '';
+  let last = 0;
+  let runIdx = existingRuns.reduce((max, r) => {
+    const m = /^run_md_(\d+)$/.exec(r.id);
+    return m ? Math.max(max, Number(m[1])) : max;
+  }, existingRuns.length);
+
+  let eol = -1;
+  let noCloseBracketAt = -1;
+  let noCloseBoldAt = -1;
+  let noCloseStrikeAt = -1;
+  let noCloseItalicAt = -1;
+
+  let i = 0;
+  while (i < text.length) {
+    if (i >= eol) {
+      const nl = text.indexOf('\n', i);
+      eol = nl < 0 ? text.length : nl;
+    }
+    const ch = text[i];
+    // Skip bare URLs so `*` or `~` inside URLs (e.g. https://a.com/*x*/y) are never parsed as inline markdown.
+    if (
+      (ch === 'h' && (text.startsWith('https://', i) || text.startsWith('http://', i)))
+      || (ch === 'm' && text.startsWith('mailto:', i))
+    ) {
+      const prev = i > 0 ? text[i - 1] : '';
+      if (!prev || /[\s(]/.test(prev)) {
+        let end = i;
+        while (end < eol && !/\s/.test(text[end])) end += 1;
+        i = end;
+        continue;
+      }
+    }
+    if (ch === '[' && noCloseBracketAt !== eol) {
+      const closeBracket = text.indexOf(']', i + 1);
+      if (closeBracket < 0 || closeBracket >= eol) {
+        noCloseBracketAt = eol;
+      } else if (closeBracket > i + 1 && text[closeBracket + 1] === '(') {
+        const closeParen = text.indexOf(')', closeBracket + 2);
+        if (closeParen > closeBracket + 2 && closeParen < eol) {
+          const urlRaw = text.slice(closeBracket + 2, closeParen);
+          if (!/\s/.test(urlRaw)) {
+            const href = normalizeHref(urlRaw);
+            if (href) {
+              if (i > last) out += text.slice(last, i);
+              const outStart = out.length;
+              const label = text.slice(i + 1, closeBracket);
+              out += label;
+              newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, underline: true, href });
+              edits.push({ rawStart: i, innerStart: i + 1, innerEnd: closeBracket, rawEnd: closeParen + 1, outStart });
+              last = closeParen + 1;
+              i = last;
+              continue;
+            }
+          }
         }
-      } else if (m[3] !== undefined) {
-        out += m[3];
-        runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, bold: true });
-      } else if (m[4] !== undefined) {
-        out += m[4];
-        runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, strike: true });
-      } else if (m[5] !== undefined) {
-        out += m[5];
-        runs.push({ id: `run_md_${++runIdx}`, start, end: out.length, italic: true });
       }
-      last = m.index + m[0].length;
+    } else if (ch === '*' && text[i + 1] === '*' && noCloseBoldAt !== eol) {
+      const close = text.indexOf('**', i + 2);
+      if (close < 0 || close >= eol) {
+        noCloseBoldAt = eol;
+      } else if (close > i + 2) {
+        const body = text.slice(i + 2, close);
+        if (body.length > 0 && !/^\s|\s$/.test(body) && !body.includes('*')) {
+          if (i > last) out += text.slice(last, i);
+          const outStart = out.length;
+          out += body;
+          newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, bold: true });
+          edits.push({ rawStart: i, innerStart: i + 2, innerEnd: close, rawEnd: close + 2, outStart });
+          last = close + 2;
+          i = last;
+          continue;
+        }
+      }
+    } else if (ch === '~' && text[i + 1] === '~' && noCloseStrikeAt !== eol) {
+      const close = text.indexOf('~~', i + 2);
+      if (close < 0 || close >= eol) {
+        noCloseStrikeAt = eol;
+      } else if (close > i + 2) {
+        const body = text.slice(i + 2, close);
+        if (body.length > 0 && !/^\s|\s$/.test(body) && !body.includes('~')) {
+          if (i > last) out += text.slice(last, i);
+          const outStart = out.length;
+          out += body;
+          newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, strike: true });
+          edits.push({ rawStart: i, innerStart: i + 2, innerEnd: close, rawEnd: close + 2, outStart });
+          last = close + 2;
+          i = last;
+          continue;
+        }
+      }
+    } else if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== undefined && !/\s/.test(text[i + 1]) && noCloseItalicAt !== eol) {
+      const close = text.indexOf('*', i + 1);
+      if (close < 0 || close >= eol) {
+        noCloseItalicAt = eol;
+      } else if (close > i + 1 && text[close + 1] !== '*' && !/\s/.test(text[close - 1])) {
+        const body = text.slice(i + 1, close);
+        if (body.length > 0) {
+          if (i > last) out += text.slice(last, i);
+          const outStart = out.length;
+          out += body;
+          newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, italic: true });
+          edits.push({ rawStart: i, innerStart: i + 1, innerEnd: close, rawEnd: close + 1, outStart });
+          last = close + 1;
+          i = last;
+          continue;
+        }
+      }
     }
+    i += 1;
+  }
+
+  if (edits.length > 0) {
     if (last < text.length) out += text.slice(last);
-    if (out !== text || runs.length > 0) {
-      text = out;
-      changed = true;
-      if (runs.length === 1 && runs[0].start === 0 && runs[0].end === out.length && runs[0].href) {
-        patch.href = runs[0].href;
-        patch.underline = true;
-      }
-      if (runs.length > 0) patch.runs = runs;
+    // Exact index mapping for previously existing runs across removed inline delimiters
+    if (existingRuns.length > 0) {
+      const mapPos = (pos: number): number => {
+        let delta = 0;
+        for (const ed of edits) {
+          if (pos <= ed.rawStart) return pos + delta;
+          if (pos < ed.innerStart) return ed.outStart;
+          if (pos <= ed.innerEnd) return ed.outStart + (pos - ed.innerStart);
+          if (pos <= ed.rawEnd) return ed.outStart + (ed.innerEnd - ed.innerStart);
+          delta += (ed.innerEnd - ed.innerStart) - (ed.rawEnd - ed.rawStart);
+        }
+        return pos + delta;
+      };
+      existingRuns = existingRuns
+        .map((r) => ({ ...r, start: mapPos(r.start), end: mapPos(r.end) }))
+        .filter((r) => r.end > r.start);
     }
+    const merged = [...existingRuns, ...newRuns].sort((a, b) => a.start - b.start);
+    text = out;
+    changed = true;
+    if (merged.length === 1 && merged[0].start === 0 && merged[0].end === out.length && merged[0].href) {
+      patch.href = merged[0].href;
+      patch.underline = true;
+    }
+    if (merged.length > 0) patch.runs = merged;
+  }
+  if (changed && !('runs' in patch) && current?.runs?.length) {
+    patch.runs = existingRuns.length > 0 ? existingRuns : undefined;
   }
 
   return { changed, text, patch };
@@ -256,10 +402,11 @@ export function toggleChecklistAtPoint(
   boxWidth?: number,
 ): string | null {
   const rawLines = layer.text.split('\n');
-  const hasChecks = layer.listStyle === 'check' || rawLines.some((l) => l.startsWith('☐ ') || l.startsWith('☑ '));
+  const hasChecks = layer.listStyle === 'check' || rawLines.some((l) => /^[\t \u2003]*(?:☐|☑) /.test(l));
   if (!hasChecks) return null;
 
   const lineH = layer.fontSize * (layer.lineHeight || 1.2);
+  if (!(lineH > 0)) return null;
   const li = Math.floor((py - layer.y) / lineH);
   if (li < 0 || li >= rawLines.length) return null;
 
@@ -307,14 +454,27 @@ export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
   const entries: OutlineEntry[] = [];
   for (const layer of doc.layers) {
     if (layer.type !== 'text' || !layer.visible || !layer.headingLevel) continue;
-    const firstLine = (layer.text.split('\n')[0] ?? '').replace(/^[\t \u2003]*(?:☐|☑)\s*/, '');
-    const title = firstLine.replace(/\s+/g, ' ').trim() || layer.name || `Heading ${layer.headingLevel}`;
+    const firstNonEmpty = layer.text
+      .split('\n')
+      .map((l) => l.replace(/^[\t \u2003]*(?:☐|☑)\s*/, '').replace(/\s+/g, ' ').trim())
+      .find((l) => l.length > 0);
+    const title = firstNonEmpty || layer.name || `Heading ${layer.headingLevel}`;
     let pageIndex = 0;
-    for (let i = 0; i < pages.length; i++) {
-      const pg = pages[i];
-      if (layer.x >= pg.x - 20 && layer.x <= pg.x + pg.width + 20 && layer.y >= pg.y - 20 && layer.y <= pg.y + pg.height + 20) {
-        pageIndex = i;
-        break;
+    const hit = pageAtPoint(doc, layer.x, layer.y);
+    if (hit) {
+      const idx = pages.findIndex((p) => p.id === hit.id);
+      if (idx >= 0) pageIndex = idx;
+    } else {
+      let bestDist = Infinity;
+      for (let i = 0; i < pages.length; i++) {
+        const pg = pages[i];
+        const dx = layer.x < pg.x ? pg.x - layer.x : layer.x > pg.x + pg.width ? layer.x - (pg.x + pg.width) : 0;
+        const dy = layer.y < pg.y ? pg.y - layer.y : layer.y > pg.y + pg.height ? layer.y - (pg.y + pg.height) : 0;
+        const dist = dx * dx + dy * dy;
+        if (dist < bestDist) {
+          bestDist = dist;
+          pageIndex = i;
+        }
       }
     }
     const pg = pages[pageIndex] ?? pages[0];

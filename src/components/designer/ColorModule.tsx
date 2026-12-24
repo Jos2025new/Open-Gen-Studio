@@ -21,9 +21,13 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
   const opacity = target === 'fill' ? shape?.fillOpacity : target === 'stroke' ? shape?.strokeOpacity : brush.opacity;
   const [hue, setHue] = useState(() => colorHsl(color)[0] ?? 0);
   const [hexDraft, setHexDraft] = useState(() => color.toUpperCase());
+  const lastPickedRef = useRef<string | null>(null);
 
   useEffect(() => {
     setHexDraft(color.toUpperCase());
+    const pickedHex = lastPickedRef.current;
+    lastPickedRef.current = null;
+    if (pickedHex === color.toLowerCase()) return;
     const [h, s] = colorHsl(color);
     if (s > 0) setHue(h);
   }, [color]);
@@ -45,6 +49,7 @@ export function ColorModule({ doc }: { doc: DesignDoc }) {
 
   const skipBlurRef = useRef(false);
   const setColor = (hex: string, value?: ColorValue) => {
+    lastPickedRef.current = hex.toLowerCase();
     if (target === 'brush') {
       setUi({ brush: { ...useStore.getState().ui.brush, color: hex } });
     } else if (picked) {

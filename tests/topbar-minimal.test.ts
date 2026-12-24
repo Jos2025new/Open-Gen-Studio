@@ -135,13 +135,7 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       const spendItem = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].find((b) => b.textContent?.includes('Session info & spending')) as HTMLButtonElement;
       act(() => spendItem.click());
       expect(document.querySelector('.session-info-pop')).not.toBeNull();
-
-      act(() => menuBtn.click());
-      act(() => menuBtn.click());
-      const genItem = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].find((b) => b.textContent?.includes('Generations')) as HTMLButtonElement;
-      act(() => genItem.click());
-      expect(document.querySelector('.generations-panel')).not.toBeNull();
-      expect(document.querySelector('.generations-popover .popover-header')).toBeNull();
+      expect([...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].some((b) => b.textContent?.includes('Generations'))).toBe(false);
     } finally {
       useStore.setState((s) => ({ sessions: { ...s.sessions, [sid]: prevSession } }));
     }

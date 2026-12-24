@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Segmented } from '../ui/primitives';
 import { colorRgb, colorHsl, rgbHex, hslHex, parseIntRange, setRgbChannel } from '../../lib/color';
 import type { ColorValue } from '../../engine/color/paintTypes';
@@ -37,6 +37,19 @@ export function ColorChannels({
   const [mode, setMode] = useState<'hsl' | 'rgb' | 'lab' | 'cmyk'>(
     colorValue?.model === 'cmyk' ? 'cmyk' : colorValue?.model === 'lab' ? 'lab' : 'hsl',
   );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && rootRef.current?.contains(active)) return;
+    setDrafts({});
+  }, [value, hue, alpha, colorValue]);
+  const clearDraft = (key: string) => setDrafts((d) => {
+    if (!(key in d)) return d;
+    const next = { ...d };
+    delete next[key];
+    return next;
+  });
   const rgb = colorRgb(value), hsl = colorHsl(value);
   const color = (s: number, l: number) => `hsl(${hue} ${s}% ${l}%)`;
   const channels = mode === 'hsl' ? [
@@ -57,7 +70,7 @@ export function ColorChannels({
     if (i === 0) onHueChange(v);
     onChange(hslHex(result));
   };
-  return <div className="color-channels">
+  return <div ref={rootRef} className="color-channels">
     <div className="color-channel-mode" role="group" aria-label="Color channels">
       <Segmented
         size="sm"
@@ -88,12 +101,44 @@ export function ColorChannels({
         if (mode === 'rgb') { const result = [...rgb]; result[i] = next; onChange(rgbHex(result)); }
         else { const result = [hue, hsl[1], hsl[2]]; result[i] = next; if (i === 0) onHueChange(next); onChange(hslHex(result)); }
       }} />
-      <input className="color-num" type="number" min={0} max={c.max} step={1} aria-label={`${c.label} value`} value={Math.round(c.value)} onChange={(e) => setChannel(i, e.target.value)} />
+      <input
+        className="color-num"
+        type="number"
+        min={0}
+        max={c.max}
+        step={1}
+        aria-label={`${c.label} value`}
+        value={drafts[`${mode}-${i}`] ?? String(Math.round(c.value))}
+        onChange={(e) => {
+          const text = e.target.value;
+          setDrafts((d) => ({ ...d, [`${mode}-${i}`]: text }));
+          if (text.trim() !== '') setChannel(i, text);
+        }}
+        onBlur={() => clearDraft(`${mode}-${i}`)}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      />
     </div>)}
     {onAlphaChange && alpha !== undefined && <div className="color-channel" title="Opacity (0–100)">
       <span className="muted">A</span>
       <input className="color-track" type="range" min={0} max={100} step={1} value={alpha} aria-label="Alpha" style={{ background: `linear-gradient(to right,${value}00,${value}),conic-gradient(#bbb 25%,#fff 0 50%,#bbb 0 75%,#fff 0) 0 0/8px 8px` }} onPointerDown={drag.begin} onPointerUp={drag.finish} onPointerCancel={drag.finish} onLostPointerCapture={drag.finish} onChange={(e) => onAlphaChange(Number(e.target.value))} />
-      <input className="color-num" type="number" min={0} max={100} step={1} aria-label="A" value={alpha} onChange={(e) => { const v = parseIntRange(e.target.value, 100); if (v !== null) onAlphaChange(v); }} />
+      <input
+        className="color-num"
+        type="number"
+        min={0}
+        max={100}
+        step={1}
+        aria-label="A"
+        value={drafts.alpha ?? String(alpha)}
+        onChange={(e) => {
+          const text = e.target.value;
+          setDrafts((d) => ({ ...d, alpha: text }));
+          if (text.trim() === '') return;
+          const v = parseIntRange(text, 100);
+          if (v !== null) onAlphaChange(v);
+        }}
+        onBlur={() => clearDraft('alpha')}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      />
     </div>}
     </div>}
   </div>;

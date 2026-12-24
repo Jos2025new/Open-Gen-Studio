@@ -278,6 +278,7 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
     const cur = dragRef.current;
     if (cur?.active) {
       justDraggedRef.current = true;
+      requestAnimationFrame(() => { justDraggedRef.current = false; });
       const target = cur.slot > cur.from ? cur.slot - 1 : cur.slot;
       if (target !== cur.from) reorderPageAction(sessionId, doc.id, cur.id, target);
     }
