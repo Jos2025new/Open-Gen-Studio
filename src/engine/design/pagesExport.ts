@@ -7,6 +7,8 @@ import { shownLayer } from './objectGroupTree';
 import { blurRegion } from './shapeLook';
 import { findPage, pageBox, pagesOf } from './pages';
 import { exportDoc, type RasterMime } from './exportRaster';
+import { ExportError } from './exportErrors';
+import { MAX_EXPORT_SIDE } from './exportLimits';
 import { exportExtension, isHighPrecisionRasterFormat, type ExportFormat, type TiffCompression } from './exportSettings';
 import { docToSvg, type SvgDeps } from './export';
 import { getBuffer } from './raster';
@@ -112,6 +114,14 @@ export async function exportSinglePage(
   const width = Math.max(1, Math.round(temp.width * scale));
   const height = Math.max(1, Math.round(temp.height * scale));
   if (isHighPrecisionRasterFormat(format)) {
+    const maxBytes = 512 * 1024 * 1024;
+    if (width > MAX_EXPORT_SIDE || height > MAX_EXPORT_SIDE || width * height * 8 > maxBytes) {
+      const mib = Math.ceil((width * height * 8) / (1024 * 1024));
+      throw new ExportError(`No file was created at ${width} × ${height}: high-precision export supports up to ${MAX_EXPORT_SIDE} px per side and 512 MiB RGBA16 (${mib} MiB requested).`);
+    }
+    if (format === 'tiff16' && opts.tiffCompression === 'jpeg') {
+      throw new ExportError('JPEG compression is only supported for 8-bit CMYK TIFF, not 16-bit RGB TIFF.');
+    }
     const { exportDocHighPrecision } = await import('./highPrecisionExport');
     const result = await exportDocHighPrecision(temp, {
       format,

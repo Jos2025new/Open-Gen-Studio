@@ -248,6 +248,9 @@ export function ExportPanel({
         setPageScope('active-export');
       } else if (isHighPrecisionRasterFormat(options.format)) {
         next.outputs = undefined;
+        if (options.format === 'tiff16' && next.tiffCompression === 'jpeg') {
+          next.tiffCompression = 'lzw';
+        }
       }
       next.preset = undefined;
       next.fitInstagram = undefined;
