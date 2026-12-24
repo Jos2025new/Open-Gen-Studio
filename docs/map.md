@@ -25,7 +25,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [icons.tsx](../src/components/ui/icons.tsx) | 226 | 1 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 167 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 116 | 132 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 103 | 10 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 104 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 102 | 177 |
 | [id.ts](../src/lib/id.ts) | 85 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 48 |
@@ -54,7 +54,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/node` | 34 | 49 |
 | `src/components/omni` | 6 | 6 |
 | `src/components/projects` | 9 | 1 |
-| `src/components/shell` | 47 | 46 |
+| `src/components/shell` | 47 | 47 |
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 9 | 10 |
 | `src/components/ui` | 30 | 40 |
@@ -74,10 +74,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 103 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 50 | 598 |
+| `src/lib` | 51 | 600 |
 | `src/store` | 24 | 540 |
 
-335 de 1056 módulos no tienen ningún test que los importe directamente.
+334 de 1057 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
