@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DesignDoc, LayoutGrid } from '../../engine/types';
-import { DOC_PRESETS } from '../../engine/design/doc';
+import { DOC_PRESETS, presetSizeIn } from '../../engine/design/doc';
 import { resizeCanvas } from '../../engine/design/canvasSize';
 import { activePageOf } from '../../engine/design/pages';
 import { mutateDoc } from '../../engine/design/actions';
@@ -223,7 +223,7 @@ export function FramesCard({ sessionId, doc, initialTab = 'sizes', onClose }: { 
 
       {tab === 'sizes' && <>
         <div className="frames-grid">
-          {DOC_PRESETS.map((p) => (
+          {DOC_PRESETS.map((p) => ({ ...p, ...presetSizeIn(doc, p) })).map((p) => (
             <button key={p.id} type="button" className={`frames-tile${ap.width === p.width && ap.height === p.height ? ' is-active' : ''}`} onClick={() => applyPresetSize(p.width, p.height)}>
               <span className="frames-preview"><SizeThumb w={p.width} h={p.height} /></span>
               <span className="frames-tile-label">{p.label}</span>

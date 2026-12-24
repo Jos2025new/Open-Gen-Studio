@@ -83,7 +83,7 @@ Todo el motor está en `ENG/` (`src/engine/design/`, unos 100 archivos), puro sa
 
 ### Documento y capas
 
-- `doc.ts`: constructores (`createDoc`, `newRasterLayer`, `newVectorLayer`, `newTextLayer`), `DOC_PRESETS` (`doc.ts:35`: Square 1:1 1080×1080, Portrait 4:5 1080×1350, Story 9:16 1080×1920, Landscape 16:9 1920×1080, Poster 2:3 1200×1800, A4 portrait 1240×1754), `FONT_STACKS` (seis familias), operaciones de capa (`insertLayer`, `updateLayer`, `removeLayer`, `moveLayer`, `reorderLayer`) y `DEFAULT_TEXT_STYLE` (`doc.ts:25`).
+- `doc.ts`: constructores (`createDoc`, `newRasterLayer`, `newVectorLayer`, `newTextLayer`), `DOC_PRESETS` (`doc.ts:35`: Square 1:1 1080×1080, Portrait 4:5 1080×1350, Story 9:16 1080×1920, Landscape 16:9 1920×1080, Poster 2:3 1200×1800, A4 portrait 2480×3508 a 300 dpi), `FONT_STACKS` (seis familias), operaciones de capa (`insertLayer`, `updateLayer`, `removeLayer`, `moveLayer`, `reorderLayer`) y `DEFAULT_TEXT_STYLE` (`doc.ts:25`).
 - `actions.ts`: capa de acciones con efectos sobre el store (documentos, capas, aplanar, fusionar hacia abajo, rasterizar, duplicar, deshacer y rehacer en `undoDoc`/`redoDoc`, colocar assets, exportar). Importado por 47 módulos (ver [map.md](map.md)).
 - `groups.ts` (carpetas: una carpeta es un nombre sobre un tramo de capas, `groupId` en cada capa), `selection.ts` y `objectSelection.ts` (selección), `autoSelect.ts`, `marquee.ts`, `objectOps.ts` y `nudge.ts` (operaciones sobre objetos elegidos), `transform.ts`, `affine.ts` y `matrix.ts` (transformaciones).
 
