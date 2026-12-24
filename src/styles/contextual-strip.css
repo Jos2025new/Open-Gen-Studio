@@ -1,47 +1,5 @@
-/* Floating Contextual Action Strip over .stage (Slice 1 UX-Next). All UI lengths in rem (px-to-rem compliant). */
-.contextual-action-strip {
-  position: absolute;
-  z-index: 22;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2.375rem;
-  max-width: calc(100% - 1.5rem);
-  padding: 0.25rem 0.375rem;
-  background: var(--bar-bg);
-  border: 1px solid var(--panel-line);
-  border-radius: var(--r-full);
-  box-shadow: var(--shadow-float);
-  overflow-x: auto;
-  touch-action: pan-x;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  transition: opacity 0.08s var(--ease);
-}
-.contextual-action-strip:hover,
-.contextual-action-strip:focus-within { border-color: var(--panel-line-focus); }
-.contextual-action-strip::-webkit-scrollbar { display: none; }
-.contextual-action-strip.is-hidden { opacity: 0; pointer-events: none; }
-.contextual-action-strip > * { flex: none; }
-.contextual-action-strip .opt { height: 1.875rem; border-radius: var(--r-full); }
-.contextual-action-strip .opt-slider { min-width: 7.5rem; }
-.contextual-action-strip .ctx-act-primary { background: var(--active-bg); color: var(--active-text); font-weight: 550; }
-.contextual-action-strip .ctx-strip-sep { width: 1px; height: 1.125rem; background: var(--panel-line); margin: 0 0.125rem; }
-.contextual-action-strip .ctx-strip-pin { width: 1.875rem; padding: 0; justify-content: center; }
-.contextual-action-strip .ctx-strip-pin.is-pinned { background: var(--active-bg); color: var(--active-text); border-color: var(--panel-line-focus); }
-
-@media (pointer: coarse) {
-  .contextual-action-strip { min-height: 2.75rem; padding: 0.25rem 0.5rem; }
-  .contextual-action-strip .opt,
-  .contextual-action-strip .ctx-strip-pin { height: 2.25rem; min-width: 2.25rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .contextual-action-strip { transition: none; }
-}
-
 /* Brush > Settings layout repair: prevent clipping of Tip (.opt-choice), Brush row fields, and Roundness,
-   and clamp width inside the visible corridor when the inspector is open. */
+   and clamp width inside the visible corridor when the inspector is open. All UI lengths in rem. */
 .brush-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 100%; box-sizing: border-box; }
 .brush-card-head > .brush-row { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .brush-card-head > .brush-row > .opt-slider { flex: 1 1 6.5rem; min-width: 6.5rem; }
@@ -116,8 +74,5 @@
   }
   .ws-designer:has(.panel-side-left):has(.designer-side.is-side-right) .composer-dock.dock-designer.is-side-toolbar {
     --dock-right: 4.75rem;
-  }
-  .ws-designer:has(.designer-side:not(.is-side-right)) .contextual-action-strip {
-    max-width: calc(100% - var(--layers-w, 0px) - 5.75rem);
   }
 }

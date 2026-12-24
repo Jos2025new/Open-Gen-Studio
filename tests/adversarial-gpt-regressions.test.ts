@@ -21,7 +21,7 @@ import { designerClipboard } from '../src/components/designer/designerClipboard'
 import { CanvasSize } from '../src/components/designer/CanvasSize';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
 import { LayersPanel } from '../src/components/designer/LayersPanel';
-import { ContextualActionStrip } from '../src/components/designer/ContextualActionStrip';
+import { ContextStrip } from '../src/components/designer/ContextStrip';
 import { TransformModule } from '../src/components/designer/PanelExtraModules';
 import { clearInspectorIntent, requestInspectorFocus } from '../src/components/designer/inspectorBus';
 import { ImportFromChat } from '../src/components/ui/ImportFromChat';
@@ -409,7 +409,7 @@ describe('GPT 6.2 Sol verified regressions', () => {
     expect(drawDocSpy).toHaveBeenCalledTimes(countBeforeUnmount);
   });
 
-  it('5: Mobile 375px ContextualActionStrip Remove BG opens MobileBottomSheet directly on Remove background', () => {
+  it('5: Mobile 375px ContextStrip Remove BG opens MobileBottomSheet directly on Remove background', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
     const sid = newSession();
     const layer = newRasterLayer('Photo', { x: 0, y: 0, width: 200, height: 200 }, { width: 200, height: 200 });
@@ -420,17 +420,14 @@ describe('GPT 6.2 Sol verified regressions', () => {
 
     const v = mount(createElement('div', null,
       createElement(LayersPanel, { sessionId: sid, doc: liveDoc, selectedCurve: null }),
-      createElement(ContextualActionStrip, {
+      createElement(ContextStrip, {
         sessionId: sid,
         doc: liveDoc,
-        view: { zoom: 1, x: 0, y: 0 },
-        size: { w: 375, h: 667 },
-        tBox: { x: 20, y: 120, w: 120, h: 120 },
-        dragging: false,
+        variant: 'strip',
       }),
     ));
 
-    const strip = v.host.querySelector('[aria-label="Contextual object actions"]');
+    const strip = v.host.querySelector('[aria-label="Selection controls"]');
     const removeBgBtn = Array.from(strip?.querySelectorAll('button') ?? []).find((b) => b.textContent?.includes('Remove BG'));
     expect(removeBgBtn).toBeDefined();
 

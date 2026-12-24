@@ -84,15 +84,16 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   if (descriptor.hideContext) return null;
   const target = editTarget(doc, tool);
   const multiLayerPick = (layerPicks?.filter((id) => doc.layers.some((l) => l.id === id)).length ?? 0) > 1;
-  const selectedText = (TextContext || (descriptor.selectionContext && variant === 'strip')) && !multiLayerPick && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
-  const selectedShape = descriptor.selectionContext && mode === 'objects' && !selectedText ? picked : null;
-  const editing = !!selectedShape && edit?.shapeId === selectedShape.shape.id;
-  const strokes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape && strokePick && (variant === 'strip' || edit?.strokes) ? strokePick : null, strokeEditing = !!strokes && !!edit?.strokes;
-  const isPath = selectedShape?.shape.type === 'path';
+  const isMulti = multiLayerPick || editCount > 1;
   // Several picked shapes, in one layer or many: their look is edited together (MultiShapeLook).
-  const pickedShapes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape ? summaryShapes : [];
+  const pickedShapes = descriptor.selectionContext && mode === 'objects' ? summaryShapes : [];
   const multiShapes = pickedShapes.length > 1 ? pickedShapes : null;
-  const selectedRaster = descriptor.selectionContext && variant === 'strip' && !multiLayerPick && !selectedText && !selectedShape && !multiShapes && !strokes && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;
+  const selectedShape = descriptor.selectionContext && mode === 'objects' && !multiShapes ? picked : null;
+  const editing = !!selectedShape && edit?.shapeId === selectedShape.shape.id;
+  const selectedText = (TextContext || (descriptor.selectionContext && variant === 'strip' && !isMulti && !selectedShape && !multiShapes)) && !multiLayerPick && active?.type === 'text' && active.visible !== false && !active.locked ? active : null;
+  const strokes = descriptor.selectionContext && mode === 'objects' && !selectedText && !selectedShape && !multiShapes && strokePick && (variant === 'strip' || edit?.strokes) ? strokePick : null, strokeEditing = !!strokes && !!edit?.strokes;
+  const isPath = selectedShape?.shape.type === 'path';
+  const selectedRaster = descriptor.selectionContext && variant === 'strip' && !isMulti && !selectedText && !selectedShape && !multiShapes && !strokes && active?.type === 'raster' && active.visible !== false && !active.locked ? active : null;
   const openPanel = (mod: 'ai' | 'props', aiOp?: OpId) => requestInspectorFocus(mod, { mode: 'panel', ...(aiOp ? { aiOp } : {}) });
   const editShapeButton = selectedShape && (selectedShape.shape.type === 'rect' || selectedShape.shape.type === 'ellipse' || isPath) ? <button type="button" className="opt" data-tip={isPath ? 'Its nodes and curve handles (or double-click the path)' : 'Corner radius and blur handles (or double-click the shape)'} onClick={() => editShape(doc.id, selectedShape.layerId, selectedShape.shape.id)}>{isPath ? 'Edit nodes' : 'Edit shape'}</button> : null;
   const row = variant === 'strip' || strokeEditing || (editing && !multiNodeEdit);
@@ -113,7 +114,7 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
         : <button type="button" className="opt" onClick={() => setShapeEdit(doc.id, { layerId: nodeTargets[0].layerId, shapeId: nodeTargets[0].shapeId, paths: nodeTargets.map((t) => ({ layerId: t.layerId, shapeId: t.shapeId, nodes: [] })) })}>Edit nodes</button>}
     </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedText ? <TextQuickBar sessionId={sessionId} doc={doc} mode="edit" /> : selectedRaster ? <div className="tool-settings" role="group" aria-label="Selected image">
       <button type="button" className="opt" onClick={() => openPanel('props')}><SlidersHorizontal size={13} />Develop</button>
-      <button type="button" className="opt" onClick={() => setUi({ designerCropActive: true, designerBeforeAfter: false })}><Crop size={13} />Crop</button>
+      <button type="button" className="opt" data-tip="Live crop on canvas (C)" onClick={() => setUi({ designerCropActive: true, designerBeforeAfter: false })}><Crop size={13} />Crop</button>
       <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_bg')}><Sparkles size={13} />Remove BG</button>
       <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_object')}><Eraser size={13} />Remove object</button>
     </div> : selectedShape ? <div className="tool-settings" role="group" aria-label={editing ? 'Editing shape' : 'Selected shape'}>
