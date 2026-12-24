@@ -58,7 +58,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 9 | 9 |
 | `src/components/ui` | 30 | 38 |
-| `src/engine` | 116 | 584 |
+| `src/engine` | 116 | 585 |
 | `src/engine/agent` | 69 | 193 |
 | `src/engine/color` | 24 | 26 |
 | `src/engine/commands` | 7 | 77 |
@@ -74,10 +74,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 103 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 50 | 597 |
-| `src/store` | 24 | 537 |
+| `src/lib` | 50 | 598 |
+| `src/store` | 24 | 538 |
 
-341 de 1056 módulos no tienen ningún test que los importe directamente.
+340 de 1056 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

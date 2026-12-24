@@ -1,6 +1,7 @@
 import type { DiskWriteResult } from '../lib/disk';
 import { downloadBlob } from '../lib/media';
 import { stateDb } from '../lib/idb';
+import { guard } from '../lib/saveGuard';
 import { holdsWriterLock } from '../lib/writerLock';
 import { persistState } from './persistJson';
 import { beginStateSave, clearSaveConflict, failSave, markStateDirty, reportSave, resetSaveStatus, saveStatus } from './saveStatus';
@@ -56,8 +57,8 @@ export async function overwriteDiskWithThisTab(): Promise<DiskWriteResult> {
     const result = await stateDb.forceUseLocal(opts.name!, () =>
       persistState({ state: opts.partialize!(useStore.getState()), version: opts.version }),
     );
-    if (result === 'ok' || result === 'browser-only' || result === 'rejected') {
-      // Clear stale conflict flag only AFTER forceUseLocal resolved, so the banner never disappears on HTTP 500/'fail'.
+    if (result === 'ok') {
+      // Clear stale conflict flag only when the disk commit actually succeeded.
       clearSaveConflict();
       for (const t of useStore.getState().ui.toasts) {
         if (t.text.includes('Another tab saved newer work')) dismissToast(t.id);
@@ -66,6 +67,11 @@ export async function overwriteDiskWithThisTab(): Promise<DiskWriteResult> {
     if (result === 'fail') {
       // Keep the current guard banner visible instead of downgrading reason to 'disk' or overwriting possible-loss.
       failSave('Could not reach the disk server to overwrite.', prevReason === 'conflict', version, { reason: prevReason, rejected: prevRejected });
+    } else if (result === 'rejected') {
+      if (guard.problem) reportSave(version, result);
+      else failSave('The disk server rejected the overwrite.', prevReason === 'conflict', version, { reason: prevReason, rejected: prevRejected });
+    } else if (result === 'browser-only') {
+      failSave('This tab does not hold the disk writer lock.', prevReason === 'conflict', version, { reason: prevReason, rejected: prevRejected });
     } else {
       reportSave(version, result);
     }
