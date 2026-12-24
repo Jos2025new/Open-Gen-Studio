@@ -1,6 +1,6 @@
-import { useMemo, useRef } from 'react';
-import { Camera, ImagePlus, Upload, X } from '../ui/icons';
-import { uploadFiles } from '../../engine/actions';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowLeftRight, Camera, Frame, ImagePlus, Upload, X } from '../ui/icons';
+import { runAssetOp, uploadFiles } from '../../engine/actions';
 import { supportsLastFrame } from '../../engine/officialLimits';
 import { PICTURE_ACCEPT } from '../../lib/imports';
 import { setComposer, toast, useStore } from '../../store/store';
@@ -133,16 +133,29 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   const activeMove = useStore((s) => s.composer.videoCameraMove ?? null);
   const attachments = useStore((s) => s.composer.attachments);
   const lastFrameId = useStore((s) => s.composer.videoLastFrame ?? undefined);
+  const sessionId = useStore((s) => s.activeSessionId);
   const modelRef = useStore((s) => s.composer.video.modelRef);
   const model = useStore((s) => s.catalog.models[modelRef]);
   const schema = useStore((s) => s.catalog.schemas[modelRef]);
   const assets = useStore((s) => s.assets);
   const library = useStore((s) => s.library);
+  const [extracting, setExtracting] = useState(false);
 
   const imageAttachments = attachments.filter((id) => assets[id]?.kind === 'image');
   const firstFrameId = imageAttachments[0];
   const primaryRole = primaryVideoImageRole(schema?.slots, imageAttachments.length > 1);
   const canLastFrame = supportsLastFrame(schema, model);
+  const validLastFrameId = canLastFrame && lastFrameId && assets[lastFrameId] ? lastFrameId : undefined;
+  const canSwap = Boolean(canLastFrame && !primaryRole.disabled && firstFrameId && validLastFrameId);
+
+  const sourceVideoId = useMemo(() => {
+    const attached = attachments.find((id) => assets[id]?.kind === 'video');
+    if (attached) return attached;
+    return Object.values(assets)
+      .filter((a) => a.kind === 'video' && a.sessionId === sessionId && isListed(a))
+      .sort((a, b) => b.createdAt - a.createdAt)[0]?.id;
+  }, [attachments, assets, sessionId]);
+  const canExtract = Boolean(sourceVideoId && !primaryRole.disabled);
 
   const recentIds = useMemo(() => {
     const out: string[] = [];
@@ -178,6 +191,28 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   };
   const setLastFrame = (id: string) => { if (id === firstFrameId) { toast('Choose a different last frame.', 'error'); return; } setComposer({ videoLastFrame: id }); };
   const clearLastFrame = () => setComposer({ videoLastFrame: null });
+  const swapFrames = () => {
+    if (!canSwap || !firstFrameId || !validLastFrameId) return;
+    setComposer((c) => {
+      const rest = c.attachments.filter((a) => a !== validLastFrameId);
+      const index = rest.indexOf(firstFrameId);
+      if (index >= 0) rest.splice(index, 1, validLastFrameId);
+      else rest.unshift(validLastFrameId);
+      return { attachments: rest, videoLastFrame: firstFrameId };
+    });
+  };
+  const extractLastFrame = async () => {
+    if (!sourceVideoId || extracting) return;
+    setExtracting(true);
+    try {
+      const [frameId] = await runAssetOp(sourceVideoId, 'extract_frame', { which: 'last' });
+      if (!frameId) return;
+      if (!firstFrameId || !canLastFrame) setFirstFrame(frameId);
+      else setLastFrame(frameId);
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   const disabledTip = `${model?.name ?? 'This model'} does not support a Last frame slot`;
 
@@ -196,7 +231,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
         />
         <FrameSlot
           label="Last frame"
-          assetId={canLastFrame && lastFrameId && assets[lastFrameId] ? lastFrameId : undefined}
+          assetId={validLastFrameId}
           disabled={!canLastFrame}
           disabledTip={disabledTip}
           recentIds={recentIds}
@@ -204,6 +239,35 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
           onClear={clearLastFrame}
         />
       </div>
+      {canSwap || canExtract ? (
+        <div className="vd-actions" role="group" aria-label="Keyframe actions">
+          {canSwap ? (
+            <button
+              type="button"
+              className="vd-action-btn"
+              aria-label="Swap first and last frames"
+              data-tip="Swap first and last frames"
+              onClick={swapFrames}
+            >
+              <ArrowLeftRight size={12} />
+              <span>Swap</span>
+            </button>
+          ) : null}
+          {canExtract ? (
+            <button
+              type="button"
+              className="vd-action-btn"
+              disabled={extracting}
+              aria-label="Extract last frame"
+              data-tip="Extract last frame from video ($0, free)"
+              onClick={() => { void extractLastFrame(); }}
+            >
+              <Frame size={12} />
+              <span>{extracting ? 'Extracting…' : 'Extract last frame ($0)'}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="vd-camera" role="group" aria-label="Camera move">
         <span className="vd-camera-head">
           <Camera size={12} />
