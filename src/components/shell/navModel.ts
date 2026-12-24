@@ -1,4 +1,4 @@
-import { Box, Film, Image as ImageIcon, MessageSquare, PenTool, Workflow, AudioLines, Wand2, Eraser, ZoomIn, Sun, Crop, Copy, Rotate3d, ImagePlus, Clapperboard, FastForward, Frame, Mic, Grid2x2, Network, type LucideIcon } from '../ui/icons';
+import { Box, DesignerIcon, Film, GitBranch, Image as ImageIcon, MessageSquare, AudioLines, Wand2, Eraser, ZoomIn, Sun, Crop, Copy, Rotate3d, ImagePlus, Clapperboard, FastForward, Frame, Mic, Grid2x2, Network, type LucideIcon } from '../ui/icons';
 import type { AssetKind, ComposerMode, MediaKind, OpId, Workspace } from '../../engine/types';
 import { OPS, opsFor } from '../../engine/ops';
 import { newSession, setComposer, setUi } from '../../store/store';
@@ -11,12 +11,12 @@ import { DOC_PRESETS } from '../../engine/design/doc';
 export interface SpaceItem { id: 'studio' | 'canvas' | 'designer'; label: string; hint: string; icon: LucideIcon; workspace: Workspace }
 export const SPACES: SpaceItem[] = [
   { id: 'studio', label: 'Studio', hint: 'Describe what you want; the agent plans and runs it', icon: MessageSquare, workspace: 'chat' },
-  { id: 'canvas', label: 'Canvas', hint: 'Connected flows of cards', icon: Workflow, workspace: 'node' },
-  { id: 'designer', label: 'Designer', hint: 'Layers: raster, vector and text', icon: PenTool, workspace: 'designer' },
+  { id: 'canvas', label: 'Nodes', hint: 'Connected flows of cards', icon: Network, workspace: 'node' },
+  { id: 'designer', label: 'Designer', hint: 'Layers: raster, vector and text', icon: DesignerIcon, workspace: 'designer' },
 ];
 
 /** The omnicanvas sits next to the three Spaces: the session's parts as nodes. */
-export const OMNI_ITEM = { id: 'omni', label: 'Omnicanvas · Node canvas', hint: 'The session as nodes: Spaces, chat, agent, models and assets', icon: Network } as const;
+export const OMNI_ITEM = { id: 'omni', label: 'Omnicanvas · Node canvas', hint: 'The session as nodes: Spaces, chat, agent, models and assets', icon: GitBranch } as const;
 
 export interface CreateItem { id: MediaKind; label: string; hint: string; icon: LucideIcon; kind: AssetKind; mode: ComposerMode; soon?: boolean }
 export const CREATE: CreateItem[] = [

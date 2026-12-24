@@ -1,4 +1,4 @@
-import { Check, ChevronDown, GitBranch, Sparkles, SwatchBook, X } from '../ui/icons';
+import { BookOpen, Check, ChevronDown, GitBranch, SwatchBook, X } from '../ui/icons';
 import { SKILLS, WORKFLOWS, skillById, workflowById } from '../../engine/skills';
 import { activeKit } from '../../engine/activeKit';
 import { isKit, type KitKind } from '../../engine/libraryTypes';
@@ -22,7 +22,7 @@ function SkillsChip({ onPicked }: { onPicked?: () => void }) {
   const skill = skillById(skillId);
   return (
     <>
-      <Chip ref={pop.ref} icon={Sparkles} active={pop.open || Boolean(skill)} onClick={pop.toggle} data-tip="Skills shape how the agent writes prompts">
+      <Chip ref={pop.ref} icon={BookOpen} active={pop.open || Boolean(skill)} onClick={pop.toggle} data-tip="Skills shape how the agent writes prompts">
         {skill ? skill.name : 'Skills'}
       </Chip>
       <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={340} label="Skills" className="pop-scroll">

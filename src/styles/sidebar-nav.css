@@ -143,3 +143,110 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
   .sidebar.is-folded .side-collapse { opacity: 1; }
   .sidebar.is-folded .brand-mark { opacity: 0; }
 }
+
+/* Configurable sidebar drag-and-drop states & Customize popover. */
+.nav-item.is-dragging,
+.side-btn.is-dragging {
+  opacity: 0.45;
+}
+.nav-item.is-drag-over,
+.side-btn.is-drag-over {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: var(--surface-3);
+}
+.nav-customize-wrap {
+  margin-top: var(--sp-1);
+}
+.nav-customize-btn {
+  color: var(--text-3);
+}
+.nav-customize-btn:hover,
+.nav-customize-btn.is-open {
+  color: var(--text);
+}
+.sidebar-customize-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+.sidebar-customize-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.sidebar-customize-title {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--text);
+}
+.sidebar-customize-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.sidebar-customize-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  max-height: 17.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sidebar-customize-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.sidebar-customize-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sidebar-customize-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  flex-shrink: 0;
+}
+.sidebar-move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border-radius: var(--r-s);
+  color: var(--text-3);
+}
+.sidebar-move-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.sidebar-move-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.sidebar-customize-row .opt.opt-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 0.3125rem 0.375rem;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+.sidebar-customize-row .opt.opt-toggle:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.sidebar-customize-row.is-essential .opt.opt-toggle {
+  opacity: 0.65;
+  cursor: default;
+}
+.sidebar-customize-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--border);
+}

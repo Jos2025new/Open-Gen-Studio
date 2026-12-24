@@ -4,6 +4,10 @@ Lo que salió de las listas abiertas ([índice](pendientes.md)). Una línea por 
 
 Cierres hechos en la revisión del 2026-10-22 llevan **[rev]**; los demás se movieron tal cual estaban marcados `[x]`.
 
+## Cerrado en `106` (`task/studio-icons-sidebar`, 2026-12-24)
+
+- **Studio `Recents` + `Browse`, poda de `Sparkles`, `DesignerIcon` / `Nodes` y `SidebarNav` configurable (`106`):** filas de `Recents` sin checkboxes/iconos sueltos fuera de `Manage → Select` ni columnas huérfanas `— — — 4 —`; `pathBar` de `Browse` alineado verticalmente; poda completa de los 31 `Sparkles` clichés en chrome UI; `Canvas` → `Nodes` (`Network`) y `Designer` con SVG propio de regla en D + lápiz (`DesignerIcon`); y barra lateral izquierda configurable por drag & drop + popover `Customize sidebar` (con subir/bajar por teclado/táctil y reset). Evidencia: `tests/adversarial-studio-icons-sidebar.test.tsx` (`10/10`), auditoría Neon (`FUSIONABLE CON AJUSTES` aplicados), capturas Desktop/Móvil (`0` errores de consola), detalle en [106](history/106-studio-icons-sidebar.md).
+
 ## Cerrado en `105` (`task/export-pro-designer`, 2026-12-24)
 
 - **Export Pro (`PNG/TIFF 16-bit`, `TIFF CMYK`, `EXR`, `AVIF`, `PDF/X-4`), `Transform & Page` y verificación sandbox (`105`):** soporte de `Pages`/`Drawing`/`Selection`/`Layer` + `Size`/`Scales`/`DPI` en alta precisión raster, techo `512 MiB` con buffer único en `/x/io/encode`, compresión TIFF configurable (`none/lzw/deflate`, `+ jpeg/quality` solo en `tiff-cmyk`), chunk `pHYs` real en PNG 8/16-bit (`server/pngPhys.mjs`), `xres/yres` directo en TIFF sin corromper CMYK/FOGRA39, soporte `FX` con aviso explícito, `bleedMm`/`cropMarks` en `PDF/X-4`, limpieza de duplicados en `ExportPanel` + pulido `NewDocumentDialog` (`Escape`/ancho `is-xs`), y split de `Transform & Page` en `Page & crop` (`transform`), `Guides & rulers` (`guides`) y `Align` en `Properties` (`props`).

@@ -207,7 +207,7 @@ describe('Sessions cards', () => {
     click([...card('Charlie').querySelectorAll('.pc-card-actions .btn')].find((b) => b.textContent === 'Continue'));
     expect(useStore.getState().activeSessionId).toBe(ids.Charlie);
     click(card('Alpha').querySelector('[aria-label="Session actions"]'));
-    expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Rename', 'Archive session', 'Hide', 'Delete']);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Rename', 'Pin', 'Archive session', 'Hide', 'Delete']);
     click(item('Archive session'));
     expect(useStore.getState().sessions[ids.Alpha].archived).toBe(true);
     click(card('Charlie').querySelector('[aria-label="Session actions"]'));
@@ -238,6 +238,9 @@ describe('Sessions cards', () => {
     // while selecting, double-click does not rename
     act(() => root.unmount()); root = createRoot(host);
     act(() => root.render(createElement(SessionsPanel)));
+    expect(host.querySelector('.sess-row [role="checkbox"]')).toBeNull();
+    click([...host.querySelectorAll<HTMLButtonElement>('.browser-select-pill')].find((b) => b.textContent === 'Manage'));
+    click(item('Select'));
     click(q('.sess-row [role="checkbox"]'));
     dbl(q('.sess-row .session-main'));
     expect(host.querySelector('input[aria-label="Session title"]')).toBeNull();

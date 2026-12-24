@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crop, Sparkles } from '../ui/icons';
+import { ChevronLeft, ChevronRight, Crop, Wrench } from '../ui/icons';
 import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
 import { activeLayer } from '../../engine/design/doc';
@@ -154,7 +154,7 @@ export function AiOpsModule({ sessionId, doc }: { sessionId: string; doc: Design
       <div className="ai-ops-grid" role="menu">
         {imageOps.map((o) => (
           <button key={o.id} type="button" role="menuitem" className="ai-op-card" title={o.description} onClick={() => setOp(o.id)}>
-            <span className="ai-op-icon" aria-hidden="true"><Sparkles size={16} /></span>
+            <span className="ai-op-icon" aria-hidden="true"><Wrench size={16} /></span>
             <span className="ai-op-name">{o.label}</span>
           </button>
         ))}

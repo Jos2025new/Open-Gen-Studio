@@ -18,10 +18,10 @@ import {
   Plus,
   RotateCcw,
   Shapes,
-  Sparkles,
   Trash,
   Type,
   Unlock,
+  Wrench,
 } from '../ui/icons';
 import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import { activeLayer, dropIndex } from '../../engine/design/doc';
@@ -346,7 +346,7 @@ export function LayersModule({
               <span className="layer-actions-sep" aria-hidden="true" />
               <IconButton icon={Copy} label="Duplicate layer" size="sm" onClick={() => duplicateLayer(sessionId, doc.id, layer.id)} />
               {layer.type === 'raster' && (
-                <IconButton ref={pop.ref} size="sm" icon={Sparkles} label="Operations" className="layer-ops-btn" disabled={layer.locked} data-tip="Operations · relight, upscale, remove background…" onClick={() => { setOp(null); pop.toggle(); }} />
+                <IconButton ref={pop.ref} size="sm" icon={Wrench} label="Operations" className="layer-ops-btn" disabled={layer.locked} data-tip="Operations · relight, upscale, remove background…" onClick={() => { setOp(null); pop.toggle(); }} />
               )}
               <IconButton icon={ArrowUp} label="Move layer up" size="sm" disabled={index === doc.layers.length - 1} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, 1); }} />
               <IconButton icon={ArrowDown} label="Move layer down" size="sm" disabled={index === 0} onClick={() => { if (layer.locked) lockedNote(layer.name); else moveLayer(sessionId, doc.id, layer.id, -1); }} />

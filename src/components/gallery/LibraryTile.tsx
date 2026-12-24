@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  Box, Eye, EyeOff, Folder, Palette, Pencil, Shapes, Sparkles, Tag, Trash, UserRound, type LucideIcon,
+  Box, Check, Eye, EyeOff, Folder, Palette, Pencil, Shapes, Tag, Trash, UserRound, type LucideIcon,
 } from '../ui/icons';
 import { setUi, toast, useStore } from '../../store/store';
 import { setUserHidden } from '../../store/userHidden';
@@ -95,7 +95,7 @@ export function LibraryTile({ item, view, cells, onOpenKit, onOpenStyle, kitMenu
       : <>
         <MenuItem icon={Folder} onClick={() => setMovingProject(true)}>{project ? `Project: ${project.name}` : 'Move to project'}</MenuItem>
         {isStyle ? <>
-          <MenuItem icon={Sparkles} selected={usingStyle} onClick={() => { selectVisualStyle(usingStyle ? null : item.id); close(); }}>Use style</MenuItem>
+          <MenuItem icon={usingStyle ? Check : Palette} selected={usingStyle} onClick={() => { selectVisualStyle(usingStyle ? null : item.id); close(); }}>Use style</MenuItem>
           <MenuItem icon={Pencil} onClick={() => { onOpenStyle({ id: item.id, edit: true }); close(); }}>Edit style</MenuItem>
         </> : null}
         <MenuItem icon={item.userHidden ? Eye : EyeOff} onClick={() => { setUserHidden('subject', [item.id], !item.userHidden); close(); }}>{item.userHidden ? 'Unhide' : 'Hide'}</MenuItem>

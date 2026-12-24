@@ -34,11 +34,13 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ''; });
 
-it('the list header names the columns, each row fills them, and the end of the row holds Show hidden and Show archived', () => {
-  expect([...host.querySelectorAll('.pc-list-head .pc-head-cell > button')].map((b) => b.textContent)).toEqual(['Name', 'Mode', 'Generations', 'Nodes', 'Designs', 'Spend', 'Date']);
-  expect([...host.querySelectorAll('.pc-list-head .pc-strip-end button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Show hidden · 0', 'Show archived · 0']);
-  expect(row('Charlie').querySelector('.pc-col-nodes')?.textContent).toBe('2');
-  expect(row('Bravo').querySelector('.pc-col-nodes')?.textContent).toBe('—');
+it('the list rows omit orphan columns and show readable summary text in .pc-info-sub without checkboxes until Manage -> Select', () => {
+  expect(row('Charlie').querySelector('.pc-col-nodes')).toBeNull();
+  expect(row('Charlie').querySelector('.pc-col-mode')).toBeNull();
+  expect(row('Charlie').querySelector('.pc-info-sub')?.textContent).toBe('2 nodes');
+  expect(row('Charlie').querySelector('.pc-info-sub')?.classList.contains('pc-cols-alt')).toBe(false);
+  expect(row('Bravo').querySelector('.pc-info-sub')?.textContent).toBe('empty');
+  expect(row('Charlie').querySelector('[role="checkbox"]')).toBeNull();
   expect(q('.session-list').classList.contains('pc-cols')).toBe(true);
 });
 
@@ -56,8 +58,10 @@ it('a column sorts from its header, empty values last; pressing it again flips; 
   expect(titles()).toEqual(['Bravo', 'Charlie', 'Alpha']);
 });
 
-it('pinned sessions stay first whatever the column', () => {
-  click(row('Bravo').querySelector('[aria-label="Pin"]'));
+it('pinned sessions stay first whatever the column and show a passive pin indicator in list view', () => {
+  click(row('Bravo').querySelector('[aria-label="Session actions"]'));
+  click([...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === 'Pin'));
+  expect(row('Bravo').querySelector('.pc-pin-badge')).not.toBeNull();
   click(head('Nodes'));
   expect(titles()[0]).toBe('Bravo');
 });
@@ -71,17 +75,20 @@ it('a column width is resized from the keyboard, stored, and restored with a dou
   expect(JSON.parse(localStorage.getItem('ogs.sessionsColumns')!).nodes).toBeUndefined();
 });
 
-it('rows show Hide and Archive beside the pin; the row menu keeps only what is not on the row', () => {
+it('rows keep Pin, Archive and Hide inside the row menu; Manage -> Select reveals checkboxes', () => {
   const tools = () => [...row('Alpha').querySelectorAll('.pc-tools > button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-  expect(tools()).toEqual(['Continue', 'Hide', 'Archive session', 'Pin', 'Session actions']);
+  expect(tools()).toEqual(['Continue', 'Session actions']);
   click(row('Alpha').querySelector('[aria-label="Session actions"]'));
-  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Rename', 'Delete']);
-  act(() => document.body.click());
-  click(row('Alpha').querySelector('[aria-label="Archive session"]'));
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(['Move to project', 'Rename', 'Pin', 'Archive session', 'Hide', 'Delete']);
+  click([...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === 'Archive session'));
   expect(useStore.getState().sessions[ids.Alpha].archived).toBe(true);
-  click(row('Charlie').querySelector('[aria-label="Hide"]'));
+  click(row('Charlie').querySelector('[aria-label="Session actions"]'));
+  click([...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === 'Hide'));
   expect(useStore.getState().sessions[ids.Charlie].userHidden).toBe(true);
   expect(titles()).toEqual(['Bravo']);
+  click([...host.querySelectorAll<HTMLButtonElement>('.browser-select-pill')].find((b) => b.textContent === 'Manage'));
+  click([...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === 'Select'));
+  expect(row('Bravo').querySelector('[role="checkbox"]')).not.toBeNull();
 });
 
 it('the card grid shows the same sort labels as a compact row with the toggles at its end', () => {

@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import { autoSuffix, row, type ExportFormat, type ExportRow, type ExportSettings } from '../../engine/design/exportSettings';
-import { Check, ChevronDown, FileImage, FileText, Image, Layers, Palette, PenTool, Plus, Shapes, Sparkles, Sun, X } from '../ui/icons';
+import { Check, ChevronDown, FileImage, FileText, Image, Layers, Palette, PenTool, Plus, Shapes, Sun, X } from '../ui/icons';
 import { MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { InlineSelect } from './InlineControls';
@@ -49,7 +49,7 @@ export const FORMAT_INFO: Record<ExportFormat, { label: string; detail: string; 
   'tiff-cmyk': { label: 'TIFF CMYK', detail: '8-bit, no alpha', icon: Palette },
   'exr-half': { label: 'EXR half', detail: '16-bit float HDR', icon: Sun },
   'exr-float': { label: 'EXR float', detail: '32-bit float HDR', icon: Sun },
-  'avif-lossless': { label: 'AVIF lossless', detail: '12-bit RGB', icon: Sparkles },
+  'avif-lossless': { label: 'AVIF lossless', detail: '12-bit RGB', icon: FileImage },
   pdfx4: { label: 'PDF/X-4', detail: 'Press output', icon: FileText },
 };
 const PRO_FORMATS = new Set<ExportFormat>(['png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4']);

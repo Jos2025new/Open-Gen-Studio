@@ -17,7 +17,7 @@ import {
   Plug,
   Plus,
   Search,
-  Sparkles,
+  SlidersHorizontal,
   Star,
   Trash2,
   UserPlus,
@@ -538,7 +538,7 @@ export function ChatInfoView({
           </button>
 
           <button type="button" className="cp-row" onClick={() => openEditSection('functions')}>
-            <Sparkles size={17} className="cp-row-icon" />
+            <SlidersHorizontal size={17} className="cp-row-icon" />
             <span className="cp-row-label">Functions</span>
             <span className="cp-row-val num">{enabledFunctions.length} active</span>
             <ChevronRight size={15} className="cp-row-chev" />

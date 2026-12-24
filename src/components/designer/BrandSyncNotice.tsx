@@ -10,7 +10,7 @@ import {
   syncBrandInSession,
 } from '../../engine/brandSync';
 import { toast, useStore } from '../../store/store';
-import { RefreshCw, Sparkles, Undo2, X } from '../ui/icons';
+import { Link2, RefreshCw, Undo2, X } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import './BrandSyncNotice.css';
 
@@ -103,7 +103,7 @@ export function BrandSyncNotice({ sessionId }: { sessionId: string }) {
           <IconButton icon={X} label="Dismiss suggestion" size="sm" onClick={() => setDismissedLinkKey(linkKey)} />
         </div>
         <div className="brand-sync-notice-actions">
-          <Button size="sm" variant="primary" icon={Sparkles} onClick={linkAll}>
+          <Button size="sm" variant="primary" icon={Link2} onClick={linkAll}>
             Link all
           </Button>
         </div>

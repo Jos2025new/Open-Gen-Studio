@@ -177,6 +177,7 @@ export { SparkleIcon as Sparkle } from '@phosphor-icons/react';
 export { SparkleIcon as Sparkles } from '@phosphor-icons/react';
 export { BezierCurveIcon as Spline } from '@phosphor-icons/react';
 export { SquareIcon as Square } from '@phosphor-icons/react';
+export { PlusSquareIcon as SquarePlus } from '@phosphor-icons/react';
 export { RectangleDashedIcon as SquareDashed } from '@phosphor-icons/react';
 export { ExcludeIcon as SquaresExclude } from '@phosphor-icons/react';
 export { IntersectIcon as SquaresIntersect } from '@phosphor-icons/react';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, ArchiveRestore, Box, Eye, EyeOff, Folder, Image, MessageSquare, Music, Pencil, PenTool, Pin, PinOff, Trash, Video, Workflow } from '../ui/icons';
+import { Archive, ArchiveRestore, Box, DesignerIcon, Eye, EyeOff, Folder, Image, MessageSquare, Music, Network, Pencil, Pin, PinOff, Trash, Video, Workflow } from '../ui/icons';
 import { renameSession, selectSession, setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
 import { isRunning } from '../../engine/jobs';
@@ -22,8 +22,8 @@ const MODE_ICON: Record<string, typeof Workflow> = Object.fromEntries(QUICK_MODE
 
 export const CANVAS: Record<Workspace, { label: string; icon: typeof MessageSquare }> = {
   chat: { label: 'Chat', icon: MessageSquare },
-  node: { label: 'Nodes', icon: Workflow },
-  designer: { label: 'Designer', icon: PenTool },
+  node: { label: 'Nodes', icon: Network },
+  designer: { label: 'Designer', icon: DesignerIcon },
 };
 
 /** The canvases a session has work on: its messages there, its nodes, its designs. */
@@ -135,6 +135,7 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
   const tap = useTapReveal(open);
   const rename = () => { if (selecting) return; setDraft(session.title); setEditing(true); };
   const hiddenMark = session.userHidden ? <span className="pc-hidden-badge" title="Hidden"><EyeOff size={12} /></span> : null;
+  const pinMark = session.pinned ? <span className="pc-pin-badge" title="Pinned" aria-label="Pinned"><Pin size={12} /></span> : null;
   const keys = (e: React.KeyboardEvent) => { if (!editing && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } };
   const when = <time className="pc-when" dateTime={new Date(stamp).toISOString()} title={`${basis === 'created' ? 'Created' : 'Updated'}: ${new Date(stamp).toLocaleString()}`}>{formatRelative(stamp)}</time>;
   const ModeIcon = modeLabel ? MODE_ICON[modeLabel] : undefined;
@@ -142,14 +143,8 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
   const openTag = active ? <span className="pc-open-tag">Open</span> : null;
   const meta = <span className="pc-info-sub num" title={[modeLabel ? `Last mode: ${modeLabel}` : 'No recorded mode', ...details, formatRelative(stamp)].join(' · ')}>{modeLabel ? <>{mode}<span aria-hidden="true">·</span></> : null}{when}</span>;
   const pin = <IconButton icon={session.pinned ? PinOff : Pin} label={session.pinned ? 'Unpin' : 'Pin'} size="sm" aria-pressed={Boolean(session.pinned)} className={`pc-fav pc-hover${session.pinned ? ' is-on' : ''}`} onClick={(e) => { e.stopPropagation(); togglePinSession(session.id); }} />;
-  // List rows show Hide and Archive on the row, so their menu keeps only Rename and Delete; cards keep them in the menu.
-  const inRow = view === 'list';
   const hide = () => setUserHidden('session', [session.id], !session.userHidden);
   const archive = () => setSessionsArchived([session.id], !session.archived);
-  const shelfButtons = <>
-    <IconButton icon={session.userHidden ? Eye : EyeOff} label={session.userHidden ? 'Unhide' : 'Hide'} size="sm" onClick={(e) => { e.stopPropagation(); hide(); }} />
-    <IconButton icon={session.archived ? ArchiveRestore : Archive} label={session.archived ? 'Restore session' : 'Archive session'} size="sm" onClick={(e) => { e.stopPropagation(); archive(); }} />
-  </>;
   const menu = <CardMenu label="Session actions" className="pc-hover">{(close) => movingProject
     ? <SendToProjectList kind="session" ids={[session.id]} currentProjectId={session.projectId} onBack={() => setMovingProject(false)} onDone={() => { setMovingProject(false); close(); }} />
     : confirming
@@ -157,10 +152,9 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
     : <>
       <MenuItem icon={Folder} onClick={() => setMovingProject(true)}>{project ? `Project: ${project.name}` : 'Move to project'}</MenuItem>
       <MenuItem icon={Pencil} onClick={() => { close(); setDraft(session.title); window.setTimeout(() => setEditing(true), 0); }}>Rename</MenuItem>
-      {inRow ? null : <>
-        <MenuItem icon={session.archived ? ArchiveRestore : Archive} onClick={() => { close(); archive(); }}>{session.archived ? 'Restore session' : 'Archive session'}</MenuItem>
-        <MenuItem icon={session.userHidden ? Eye : EyeOff} onClick={() => { close(); hide(); }}>{session.userHidden ? 'Unhide' : 'Hide'}</MenuItem>
-      </>}
+      <MenuItem icon={session.pinned ? PinOff : Pin} onClick={() => { close(); togglePinSession(session.id); }}>{session.pinned ? 'Unpin' : 'Pin'}</MenuItem>
+      <MenuItem icon={session.archived ? ArchiveRestore : Archive} onClick={() => { close(); archive(); }}>{session.archived ? 'Restore session' : 'Archive session'}</MenuItem>
+      <MenuItem icon={session.userHidden ? Eye : EyeOff} onClick={() => { close(); hide(); }}>{session.userHidden ? 'Unhide' : 'Hide'}</MenuItem>
       <MenuItem icon={Trash} tone="danger" onClick={() => setConfirming(true)}>Delete</MenuItem>
     </>}</CardMenu>;
   const title = editing ? (
@@ -178,22 +172,18 @@ export function SessionRow({ session, active, stats, selecting, selected, view, 
   if (view === 'list') {
     return (
       <div className={`sess-row pc-row${flags}`}>
-        {onToggle ? <CardCheck checked={selected} label={`Select ${session.title}`} onToggle={onToggle} /> : null}
+        {selecting && onToggle ? <CardCheck checked={selected} label={`Select ${session.title}`} onToggle={onToggle} /> : null}
         <span className="pc-thumb sess-cover" aria-hidden="true">{cover}</span>
         <div role="button" tabIndex={0} className="session-main pc-text" onClick={open} onDoubleClick={rename} onKeyDown={keys}>
           <span className="pc-title-line">{title}{openTag}{project ? <ProjectBadge project={project} compact /> : null}</span>
-          <span className="pc-info-sub num pc-cols-alt">{[modeLabel, ...details].filter(Boolean).join(' · ') || 'empty'}</span>
+          <span className="pc-info-sub num">{[modeLabel, ...details].filter(Boolean).join(' · ') || 'empty'}</span>
         </div>
         {hiddenMark}
-        <span className="pc-col pc-col-mode">{mode}</span>
-        <span className="pc-col pc-col-gens num">{stats?.gens || '—'}</span>
-        <span className="pc-col pc-col-nodes num">{nodes || '—'}</span>
-        <span className="pc-col pc-col-designs num">{docs || '—'}</span>
-        <span className="pc-col pc-col-spend num">{spendLabel ?? '—'}</span>
+        {pinMark}
         {when}
         <span className="pc-tools">
           {active ? null : <Button size="sm" variant="secondary" className="pc-go" onClick={(e) => { e.stopPropagation(); open(); }}>Continue</Button>}
-          {shelfButtons}{pin}{menu}
+          {menu}
         </span>
       </div>
     );

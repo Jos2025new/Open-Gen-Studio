@@ -47,6 +47,9 @@ it('selects a date group, archives and restores it, and switches layouts', () =>
   expect(host.querySelector('.sess-card time')?.getAttribute('datetime')).toBe(new Date(first.updatedAt).toISOString());
   act(() => [...host.querySelectorAll<HTMLButtonElement>('.pc-center button')].find((button) => button.textContent === 'All')!.click());
   expect(host.querySelectorAll('.sess-card')).toHaveLength(2);
+  expect(host.querySelector('.pc-group-check')).toBeNull();
+  act(() => [...host.querySelectorAll<HTMLButtonElement>('.browser-select-pill')].find((b) => b.textContent === 'Manage')!.click());
+  act(() => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === 'Select')!.click());
   const group = host.querySelector<HTMLButtonElement>('.pc-group-check')!;
   act(() => group.click());
   expect(host.querySelector('.session-bar')?.textContent).toContain('2 selected');

@@ -152,6 +152,7 @@ export { IconSliders as SlidersHorizontal } from 'obra-icons-react';
 export { IconSparkles as Sparkle } from 'obra-icons-react';
 export { IconSparkles as Sparkles } from 'obra-icons-react';
 export { IconBezierCurve as Spline } from 'obra-icons-react';
+export { IconAddRoundrect as SquarePlus } from 'obra-icons-react';
 export { IconBooleanSubtract as SquaresSubtract } from 'obra-icons-react';
 export { IconBooleanUnion as SquaresUnite } from 'obra-icons-react';
 export { IconFavorite as Star } from 'obra-icons-react';

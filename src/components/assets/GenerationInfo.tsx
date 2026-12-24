@@ -1,6 +1,6 @@
 import { AgentAttachToggle } from './AgentAttachToggle';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Activity, ChevronDown, ChevronRight, Copy, Info, RefreshCw, Sparkles, Wrench } from '../ui/icons';
+import { Activity, ChevronDown, ChevronRight, Copy, Cpu, Info, RefreshCw, Wrench } from '../ui/icons';
 import { checkJobsNow } from '../../engine/providers/shared';
 import { traceOf, useJobTrace } from '../../engine/jobTrace';
 import { OPS } from '../../engine/ops';
@@ -141,7 +141,7 @@ export function GenerationInfo({ generation: g, asset, defaultDetailsOpen = fals
         <section className="info-sect">
           <div className="info-sect-head">
             <span className="info-sect-title">
-              <Sparkles size={13} />
+              <Cpu size={13} />
               {g.op ? 'Operation' : 'Prompt'}
             </span>
             {!g.op && g.prompt ? (

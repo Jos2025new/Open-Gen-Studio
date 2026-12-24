@@ -145,8 +145,8 @@ export function HomeView() {
     <section className="home-section" aria-label="For deeper work">
       <Head title="For deeper work" hint="Spaces for longer projects" />
       <div className="home-deep">
-        <SpaceCard icon={SPACES[1].icon} title="Canvas" hint={SPACES[1].hint} cover={covers.node} onClick={() => openSpace(SPACES[1])} />
-        <SpaceCard icon={SPACES[2].icon} title="Designer" hint={SPACES[2].hint} cover={covers.designer} onClick={() => openSpace(SPACES[2])} />
+        <SpaceCard icon={SPACES[1].icon} title={SPACES[1].label} hint={SPACES[1].hint} cover={covers.node} onClick={() => openSpace(SPACES[1])} />
+        <SpaceCard icon={SPACES[2].icon} title={SPACES[2].label} hint={SPACES[2].hint} cover={covers.designer} onClick={() => openSpace(SPACES[2])} />
         <SpaceCard icon={Folder} title="Projects" hint="Group sessions and files" onClick={() => openProjects(null)} />
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Check, Image as ImageIcon, Lock, MessageSquare, Minus, PenTool, Plug, Plus, Sparkles, Workflow, X } from '../ui/icons';
+import { ArrowLeft, ArrowRight, Check, DesignerIcon, Image as ImageIcon, Lock, MessageSquare, Minus, Network, Plug, Plus, SquarePlus, X } from '../ui/icons';
 import { ACCENT_CHOICES, TEXT_SCALES, currentTextScale, readTheme, setAccent, setBase, stepTextScale, subscribePrefs, type AccentChoice, type BaseChoice } from '../../lib/theme';
 import { setUi } from '../../store/store';
 import { setStudioHub } from '../../lib/studioHub';
@@ -143,7 +143,7 @@ export function WelcomeModal() {
       <div ref={dialogRef} tabIndex={-1} className="welcome-dialog" role="dialog" aria-modal="true" aria-label="Welcome to Open Gen Studio">
         <div className="welcome-head">
           <div className="welcome-brand">
-            <span className="welcome-badge" aria-hidden><Sparkles size={16} /></span>
+            <span className="welcome-badge" aria-hidden><SquarePlus size={16} /></span>
             <div>
               <h2>Open Gen Studio <span className="welcome-ver">v0.6</span></h2>
               <p className="welcome-sub">Local-first AI creative studio · Chat, Nodes &amp; Designer</p>
@@ -228,11 +228,11 @@ export function WelcomeModal() {
                   <span><strong>Automated Studio (Chat):</strong> describe campaigns, reels, storyboards or edits — the agent builds a plan with exact cost before running.</span>
                 </li>
                 <li>
-                  <Workflow size={16} aria-hidden />
+                  <Network size={16} aria-hidden />
                   <span><strong>Visual Node Canvas:</strong> connect image, video, audio &amp; 3D models into repeatable pipelines, branch variations and re-run single steps.</span>
                 </li>
                 <li>
-                  <PenTool size={16} aria-hidden />
+                  <DesignerIcon size={16} aria-hidden />
                   <span><strong>Multipage Designer:</strong> retouch photos, paint, edit vectors and Rich Text, apply non-destructive FX and export interactive PDF or PDF/X-4.</span>
                 </li>
               </ul>
@@ -253,12 +253,12 @@ export function WelcomeModal() {
                   <span>Plan &amp; generate with the AI agent</span>
                 </button>
                 <button type="button" className="welcome-launch" onClick={goNodes}>
-                  <Workflow size={18} aria-hidden />
+                  <Network size={18} aria-hidden />
                   <strong>Open Node Canvas</strong>
                   <span>Wire multi-model visual workflows</span>
                 </button>
                 <button type="button" className="welcome-launch" onClick={goDesigner}>
-                  <PenTool size={18} aria-hidden />
+                  <DesignerIcon size={18} aria-hidden />
                   <strong>Design or Edit Photos</strong>
                   <span>Layers, vectors, Rich Text &amp; FX</span>
                 </button>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, ChartNoAxesColumn, CircleAlert, CircleCheck, Clock, Coins, Ellipsis, Eye, EyeOff, Images, Loader, Pencil, Pin, PinOff, Sparkles, Trash } from '../ui/icons';
+import { Archive, ArchiveRestore, ChartNoAxesColumn, CircleAlert, CircleCheck, Clock, Coins, Ellipsis, Eye, EyeOff, Images, Loader, Pencil, Pin, PinOff, Trash } from '../ui/icons';
 import { setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
 import { setUserHidden } from '../../store/userHidden';
@@ -109,7 +109,7 @@ export function SessionInfoContent({ onGenerations, onClose, onSpendingDetails }
           ))}
         </ul> : null}
         {budget ? <SessionBudget spent={budget.spent} limit={budget.limit} unknown={budget.unknown} /> : null}
-        <div className="si-row"><Sparkles size={15} /><span>Generations</span><b className="num">{data.gens.length}</b></div>
+        <div className="si-row"><Images size={15} /><span>Generations</span><b className="num">{data.gens.length}</b></div>
         <div className="si-row"><Clock size={15} /><span>Started</span><b>{formatRelative(session.createdAt)}</b></div>
         <button type="button" className="si-more" onClick={() => (onSpendingDetails ? onSpendingDetails() : go(() => setUi({ panel: 'spending' })))}><Coins size={14} />Spending details</button>
       </section>

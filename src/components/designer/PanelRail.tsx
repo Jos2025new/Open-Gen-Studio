@@ -19,7 +19,6 @@ import {
   Ruler,
   Settings2,
   SlidersHorizontal,
-  Sparkles,
   Upload,
   Wrench,
   type LucideIcon,
@@ -55,7 +54,7 @@ const MODULE_ICONS: Record<Exclude<PanelModuleId, 'fx' | 'navigator'>, LucideIco
   color: Palette,
   transform: Crop,
   guides: Ruler,
-  ai: Sparkles,
+  ai: Wrench,
 };
 
 export function ModuleIcon({ id, size = 15 }: { id: PanelModuleId; size?: number }) {

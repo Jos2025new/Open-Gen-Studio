@@ -22,7 +22,7 @@ describe('navigation model', () => {
     expect([...ids].sort()).toEqual([...expected].sort());
     for (const id of ids) expect(OPS[id].viaSketch || OPS[id].multiInput).toBeFalsy();
   });
-  it('Studio opens chat in agent mode; Canvas and Designer open their workspaces; all leave Home', () => {
+  it('Studio opens chat in agent mode; Nodes and Designer open their workspaces; all leave Home', () => {
     openHome();
     expect(ui().home).toBe(true);
     useStore.setState((s) => ({ composer: { ...s.composer, mode: 'image' } }));
@@ -65,7 +65,7 @@ describe('rendering', () => {
     for (const t of ['Image', 'Video', 'Audio', '3D']) expect(html).toMatch(new RegExp(`<span class="home-app-title">${t}</span>`));
     expect(html).toMatch(/<button type="button" class="home-app pc-inked t-model3d" aria-label="3D"/);
     expect(html).toMatch(/<span class="home-app-icon">/);
-    for (const t of ['Canvas', 'Designer', 'Projects']) expect(html).toContain(`<span class="home-space-title">${t}</span>`);
+    for (const t of ['Nodes', 'Designer', 'Projects']) expect(html).toContain(`<span class="home-space-title">${t}</span>`);
     expect(html).toMatch(/<button type="button" class="home-space pc-inked" aria-label="Projects">/);
     expect(html).not.toContain('grid-area');
     expect(html).toContain('Make more with AI tools');
@@ -86,15 +86,15 @@ describe('rendering', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: true }));
     expect(html).toContain('class="nav-head"><span>Spaces</span>');
     for (const label of ['Studio', 'Create', 'Library', 'Designs', 'Brand Library', 'Sessions']) expect(html).toContain(label);
-    const order = ['Studio', 'Create', 'Library', 'Canvas', 'Designer'].map((t) => html.indexOf(`>${t}<`));
+    const order = ['Studio', 'Create', 'Library', 'Nodes', 'Designer'].map((t) => html.indexOf(`>${t}<`));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
   it('the narrow bar shows Studio, Create, Library, Projects, the remaining spaces and library links as icons with no text of its own', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: false }));
-    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Canvas', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library']) {
+    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Nodes', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library', 'Customize sidebar']) {
       expect(html).toContain(`aria-label="${s}"`);
     }
-    expect(html.match(/<button/g)).toHaveLength(9);
+    expect(html.match(/<button/g)).toHaveLength(10);
     expect(html.replace(/<[^>]+>/g, '')).toBe('');
   });
 });

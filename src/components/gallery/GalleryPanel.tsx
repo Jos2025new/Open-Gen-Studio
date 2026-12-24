@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, LayoutTemplate, Maximize2, MessageSquare,
-  Minimize2, Palette, Pencil, PenTool, Plus, Sparkles, Trash, Type, Workflow, X,
+  Check, ChevronLeft, Eye, EyeOff, Frame, Funnel, Grid2X2, History, Layers, LayoutGrid, LayoutTemplate, Maximize2, MessageSquare,
+  Minimize2, Palette, Pencil, PenTool, Plus, SwatchBook, Trash, Type, Workflow, X,
 } from '../ui/icons';
 import { isDesignDoc } from '../../engine/design/doc';
 import { setComposer, setUi, toast, useStore } from '../../store/store';
@@ -329,7 +329,7 @@ function KitMenuBody({ item, close }: { item: Subject; close: () => void }) {
     <MenuItem icon={MessageSquare} disabled={busy} onClick={() => void run(() => openKitIn(sessionId, item.id, 'studio'))}>Open in Studio</MenuItem>
     <MenuItem icon={PenTool} disabled={busy} onClick={() => void run(() => openKitIn(sessionId, item.id, 'designer'))}>Open in Designer</MenuItem>
     {canOpenNodes(item, assets) ? <MenuItem icon={Workflow} disabled={busy} onClick={() => void run(() => openKitIn(sessionId, item.id, 'nodes'))}>Open in Nodes</MenuItem> : null}
-    <MenuItem icon={Sparkles} selected={using} onClick={() => { setComposer({ kitId: using ? null : item.id }); close(); }}>Use with the agent</MenuItem>
+    <MenuItem icon={using ? Check : SwatchBook} selected={using} onClick={() => { setComposer({ kitId: using ? null : item.id }); close(); }}>Use with the agent</MenuItem>
     {KIT_KINDS[item.kind as KitKind].tokens ? <MenuItem icon={Palette} onClick={() => setSub('tokens')}>Tokens<span className="pc-count num">{Object.keys(item.tokens ?? {}).length}</span></MenuItem> : null}
     {item.kind !== 'brand-kit' ? <MenuItem icon={KIT_META['brand-kit'].icon} onClick={() => setSub('into')}>Add to brand kit</MenuItem> : null}
     <MenuItem icon={Pencil} onClick={() => setSub('rename')}>Rename</MenuItem>

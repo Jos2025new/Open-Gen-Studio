@@ -3,12 +3,12 @@ import { command, invoke } from '../../engine/commands';
 import type { Target } from '../../engine/commands';
 import { activeDoc } from '../../engine/design/actions';
 import { useStore } from '../../store/store';
-import { ArrowLeft, BookOpen, ClipboardCopy, Copy, Cpu, Eye, Group, Layers, LayoutGrid, Library, MessageSquare, Palette, Paperclip, Play, Redo2, Scissors, Search, Sparkles, Star, Trash2, Undo2, Ungroup, Workflow, X, type LucideIcon } from '../ui/icons';
+import { ArrowLeft, BookOpen, ClipboardCopy, Copy, Cpu, DesignerIcon, Eye, Group, Layers, LayoutGrid, Library, MessageSquare, Network, Paperclip, Play, Redo2, Scissors, Search, Star, Trash2, Undo2, Ungroup, X, type LucideIcon } from '../ui/icons';
 import { MenuItem, Toggle } from '../ui/primitives';
 import { areaName, buildArgs, effectNote, isPaletteKey, paletteSections, rememberRun, type PaletteField, type PaletteRow } from './commandPaletteModel';
 import './CommandPalette.css';
 
-const ICONS: Record<string, LucideIcon> = { designer: Palette, nodes: Workflow, studio: Sparkles, library: Library, skills: BookOpen, models: Cpu, sessions: MessageSquare };
+const ICONS: Record<string, LucideIcon> = { designer: DesignerIcon, nodes: Network, studio: MessageSquare, library: Library, skills: BookOpen, models: Cpu, sessions: MessageSquare };
 function iconFor(row: PaletteRow): LucideIcon {
   const id = row.id.toLowerCase();
   if (id.includes('undo')) return Undo2;
