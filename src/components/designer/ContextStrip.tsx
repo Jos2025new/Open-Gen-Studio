@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Crop, Eraser, Settings2, SlidersHorizontal, Sparkles } from '../ui/icons';
 import type { DesignDoc, OpId, VectorShape } from '../../engine/types';
 import { activeLayer } from '../../engine/design/doc';
@@ -20,7 +21,6 @@ import { StackOrder } from './StackOrder';
 import { MultiShapeLook } from './MultiShapeLook';
 import { SelectSameLook } from './SelectSameLook';
 import { MultiRectangleRadii } from './MultiRectangleRadii';
-import { useEffect } from 'react';
 import { usePickedStrokes } from '../../engine/design/strokeEdit';
 import { STROKE_MODES, StrokeStripFields } from './StrokeEditBar';
 import { getDesignerTool } from './tools/registry';
@@ -66,6 +66,21 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   // Another tool leaves shape edit mode (docs/plan-edicion-formas.md).
   useEffect(() => { if (!descriptor.selectionContext) setShapeEdit(doc.id, null); }, [descriptor, doc.id]);
   const strokePick = usePickedStrokes(doc);
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const cur = stripRef.current;
+    if (!cur) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!cur.classList.contains('context-row')) return;
+      const el = cur.scrollWidth > cur.clientWidth ? cur : (cur.closest('.tool-dock-strip') as HTMLElement | null);
+      if (!el || el.scrollWidth <= el.clientWidth) return;
+      if (e.target instanceof Element && e.target.closest('.opt-slider')) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (delta !== 0) { el.scrollLeft += delta; e.preventDefault(); e.stopPropagation(); }
+    };
+    cur.addEventListener('wheel', onWheel, { passive: false });
+    return () => cur.removeEventListener('wheel', onWheel);
+  }, [descriptor.hideContext]);
   if (descriptor.hideContext) return null;
   const target = editTarget(doc, tool);
   const multiLayerPick = (layerPicks?.filter((id) => doc.layers.some((l) => l.id === id)).length ?? 0) > 1;
@@ -83,18 +98,10 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
   const row = variant === 'strip' || strokeEditing || (editing && !multiNodeEdit);
   const objectName = ((selectedShape || strokes) && doc.layers.find((l) => l.id === (selectedShape?.layerId ?? strokes!.layerId))?.name) || target || 'Selection';
   return <div
+    ref={stripRef}
     className={`context-strip${row ? ' context-row' : ''}`}
     role="toolbar"
     aria-label={editing || strokeEditing ? 'Node editing' : variant === 'strip' ? 'Selection controls' : `${TOOL_NAMES[tool]} quick settings`}
-    onWheel={(e) => {
-      if (!row) return;
-      const cur = e.currentTarget;
-      const el = cur.scrollWidth > cur.clientWidth ? cur : (cur.closest('.tool-dock-strip') as HTMLElement | null);
-      if (!el || el.scrollWidth <= el.clientWidth) return;
-      if ((e.target as HTMLElement).closest('.opt-slider')) return;
-      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (delta !== 0) { el.scrollLeft += delta; e.preventDefault(); e.stopPropagation(); }
-    }}
   >
     {row
       ? <span className="context-target" data-tip="The selected object"><strong>{objectName}</strong></span>

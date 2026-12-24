@@ -178,8 +178,11 @@ export function LayersModule({
     const i = els.findIndex((el) => el && y < el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2);
     return i < 0 ? doc.layers.length : i;
   };
+  const suppressClickRef = useRef(false);
   const endDrag = () => {
     if (drag?.active) {
+      suppressClickRef.current = true;
+      requestAnimationFrame(() => { suppressClickRef.current = false; });
       const to = dropIndex(doc.layers.length, drag.from, drag.slot);
       if (to != null) reorderLayer(sessionId, doc.id, drag.id, to);
     }
@@ -190,11 +193,20 @@ export function LayersModule({
   const addPop = usePopover();
   const outlineCount = extractDocumentOutline(doc).length;
 
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = viewTab === 'layers' ? 'outline' : 'layers';
+    setViewTab(next);
+    const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs[next === 'layers' ? 0 : 1]?.focus();
+  };
+
   return (
     <div className="layers-module-wrap">
-      <div className="layers-view-tabs" role="tablist" aria-label="Layers or Outline">
-        <button type="button" role="tab" aria-selected={viewTab === 'layers'} className={`layers-view-tab${viewTab === 'layers' ? ' is-active' : ''}`} onClick={() => setViewTab('layers')}>Layers</button>
-        <button type="button" role="tab" aria-selected={viewTab === 'outline'} className={`layers-view-tab${viewTab === 'outline' ? ' is-active' : ''}`} onClick={() => setViewTab('outline')}>
+      <div className="layers-view-tabs" role="tablist" aria-label="Layers or Outline" onKeyDown={onTabKeyDown}>
+        <button type="button" role="tab" tabIndex={viewTab === 'layers' ? 0 : -1} aria-selected={viewTab === 'layers'} className={`layers-view-tab${viewTab === 'layers' ? ' is-active' : ''}`} onClick={() => setViewTab('layers')}>Layers</button>
+        <button type="button" role="tab" tabIndex={viewTab === 'outline' ? 0 : -1} aria-selected={viewTab === 'outline'} className={`layers-view-tab${viewTab === 'outline' ? ' is-active' : ''}`} onClick={() => setViewTab('outline')}>
           Outline{outlineCount > 0 ? <span className="layers-view-count">{outlineCount}</span> : null}
         </button>
       </div>
@@ -240,11 +252,12 @@ export function LayersModule({
                   if (!(e.buttons & 1)) { setDrag(null); return; }
                   if (!drag.active && Math.abs(e.clientY - drag.y) < 5) return;
                   if (drag.locked) { lockedNote(l.name); setDrag(null); return; }
-                  if (!drag.active) e.currentTarget.setPointerCapture(e.pointerId);
+                  if (!drag.active) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} }
                   setDrag({ ...drag, active: true, slot: slotAt(e.clientY) });
                 }}
                 onPointerUp={endDrag}
                 onPointerCancel={() => setDrag(null)}
+                onLostPointerCapture={() => setDrag(null)}
                 onDoubleClick={l.type === 'fx' ? (e) => { if ((e.target as HTMLElement).closest('input, .layer-name, .layer-toggle')) return; fxRow.current = e.currentTarget; setFxEdit(l.id); } : undefined}
               >
                 <LayerObjectsToggle layer={l} />
@@ -253,7 +266,7 @@ export function LayersModule({
                   aria-label={`Select ${l.name}`}
                   aria-pressed={layer?.id === l.id}
                   onClick={(e) => {
-                    if (drag?.active) return;
+                    if (drag?.active || suppressClickRef.current) { suppressClickRef.current = false; return; }
                     if (e.shiftKey && !(e.ctrlKey || e.metaKey)) { pickLayerRange(doc.id, doc.activeLayerId, l.id, doc.layers.map((x) => x.id)); pop.close(); return; }
                     pickLayer(doc.id, l.id, e.ctrlKey || e.metaKey, picked);
                     setActiveLayer(sessionId, doc.id, l.id);

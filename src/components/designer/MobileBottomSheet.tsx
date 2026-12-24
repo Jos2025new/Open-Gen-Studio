@@ -57,8 +57,15 @@ export function MobileBottomSheet({
   const [draggingSheet, setDraggingSheet] = useState(false);
   const sheetRef = useRef<HTMLElement | null>(null);
   const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef<number | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
+  useEffect(() => () => {
+    dragCleanupRef.current?.();
+    if (suppressTimerRef.current !== null) {
+      window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
+  }, []);
   const [uncontrolledDetent, setUncontrolledDetent] = useState<SheetDetent>(initialDetent);
   const [uncontrolledModule, setUncontrolledModule] = useState<PanelModuleId>(initialModule);
   const morePop = usePopover();
@@ -84,6 +91,8 @@ export function MobileBottomSheet({
     if (controlledOpen === undefined) setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
+  const setOpenRef = useRef(setOpen);
+  setOpenRef.current = setOpen;
   const setDetent = (next: SheetDetent) => {
     if (controlledDetent === undefined) setUncontrolledDetent(next);
     onDetentChange?.(next);
@@ -96,7 +105,7 @@ export function MobileBottomSheet({
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); setOpenRef.current(false); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -127,6 +136,7 @@ export function MobileBottomSheet({
     if (!sheetEl) return;
     e.preventDefault();
     e.stopPropagation();
+    const pointerId = e.pointerId;
     const startY = e.clientY;
     const startH = sheetEl.getBoundingClientRect().height;
     const vh = window.innerHeight || 800;
@@ -135,26 +145,27 @@ export function MobileBottomSheet({
     let latestH = startH;
 
     const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       const dy = startY - ev.clientY;
       if (!moved && Math.abs(dy) < 5) return;
       if (!moved) { moved = true; setDraggingSheet(true); }
       latestH = Math.max(72, Math.min(maxH, startH + dy));
       setCustomHeight(latestH);
     };
-    let timerId: number | null = null;
     const detach = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
-      if (timerId !== null) { window.clearTimeout(timerId); timerId = null; }
       dragCleanupRef.current = null;
     };
-    const finish = () => {
+    const finish = (ev?: PointerEvent) => {
+      if (ev && ev.pointerId !== pointerId) return;
       detach();
       setDraggingSheet(false);
       if (!moved) return;
       suppressClickRef.current = true;
-      timerId = window.setTimeout(() => { suppressClickRef.current = false; timerId = null; }, 50);
+      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = window.setTimeout(() => { suppressClickRef.current = false; suppressTimerRef.current = null; }, 50);
       if (latestH < 105) {
         setCustomHeight(null);
         setFolded(true);

@@ -497,6 +497,10 @@
   }
   .ws-designer .mbs-body {
     padding: 0.25rem 0.5rem 0.375rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .ws-designer .mbs-body:has(.layers-module-wrap) {
     overflow: hidden;
   }
   /* ibisPaint-inspired 2-column spatial layout for Layers on mobile:

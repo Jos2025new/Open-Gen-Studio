@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DesignDoc } from '../../engine/types';
 import { assignDocProfile, convertDocProfile, setDocColorSetup } from '../../engine/color/docColor';
 import { listProfiles, profileSummaryOf, registerProfile, resolveDocColor } from '../../engine/color/profiles';
@@ -60,6 +60,10 @@ export function ColorSetupPanel({ sessionId, doc }: { sessionId: string; doc: De
   const [tab, setTab] = useState<'document' | 'proof'>('document');
   const [targetProfile, setTargetProfile] = useState<ProfileId>(color.workingProfile);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setTargetProfile(color.workingProfile);
+  }, [color.workingProfile]);
 
   const runProfileAction = async (mode: 'assign' | 'convert') => {
     setBusy(true);
