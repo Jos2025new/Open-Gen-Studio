@@ -9,8 +9,12 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+function isUint8Bytes(bytes) {
+  return bytes instanceof Uint8Array || (ArrayBuffer.isView(bytes) && Object.prototype.toString.call(bytes) === '[object Uint8Array]');
+}
+
 function isPngWithIhdr(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.byteLength < 33) return false;
+  if (!isUint8Bytes(bytes) || bytes.byteLength < 33) return false;
   for (let i = 0; i < 8; i++) if (bytes[i] !== PNG_SIG[i]) return false;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const ihdrLen = view.getUint32(8, false);
