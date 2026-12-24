@@ -77,8 +77,7 @@ export function MobileBottomSheet({
   const activeModule: PanelModuleId = ALL_MODULE_IDS.includes(rawModule) ? rawModule : 'layers';
   const extraActive = cardOpen && MOBILE_EXTRA_MODULES.includes(activeModule);
 
-  // Only auto-unfold when a different module is explicitly requested (e.g. deep-link to Develop / AI),
-  // never when reopening Panels so the user's last folded/unfolded state is preserved.
+  // Auto-unfold when a different module is requested OR when an explicit inspector deep-link targets a module (even the same folded one).
   const prevControlledModule = useRef(controlledModule);
   useEffect(() => {
     if (controlledModule !== prevControlledModule.current) {
@@ -86,6 +85,16 @@ export function MobileBottomSheet({
       if (isOpen) setFolded(false);
     }
   }, [controlledModule, isOpen]);
+
+  useEffect(() => {
+    const onDeepLink = () => setFolded(false);
+    window.addEventListener('ogs:designer-panel', onDeepLink);
+    window.addEventListener('ogs:panel-focus-module', onDeepLink);
+    return () => {
+      window.removeEventListener('ogs:designer-panel', onDeepLink);
+      window.removeEventListener('ogs:panel-focus-module', onDeepLink);
+    };
+  }, []);
 
   const setOpen = (next: boolean) => {
     if (controlledOpen === undefined) setUncontrolledOpen(next);
@@ -119,7 +128,6 @@ export function MobileBottomSheet({
     setModule(id);
     setFolded(false);
     if (!isOpen) {
-      setDetent(detent === 'peek' ? 'peek' : 'half');
       setOpen(true);
     }
   };
@@ -139,6 +147,7 @@ export function MobileBottomSheet({
     const pointerId = e.pointerId;
     const startY = e.clientY;
     const startH = sheetEl.getBoundingClientRect().height;
+    const prevCustomH = customHeight;
     const vh = window.innerHeight || 800;
     const maxH = Math.max(200, vh - 96);
     let moved = false;
@@ -155,8 +164,14 @@ export function MobileBottomSheet({
     const detach = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', finish);
+      window.removeEventListener('pointercancel', cancelDrag);
       dragCleanupRef.current = null;
+    };
+    const cancelDrag = (ev?: PointerEvent) => {
+      if (ev && ev.pointerId !== pointerId) return;
+      detach();
+      setDraggingSheet(false);
+      setCustomHeight(prevCustomH);
     };
     const finish = (ev?: PointerEvent) => {
       if (ev && ev.pointerId !== pointerId) return;
@@ -179,7 +194,7 @@ export function MobileBottomSheet({
     dragCleanupRef.current = detach;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', finish);
+    window.addEventListener('pointercancel', cancelDrag);
   };
 
   const activeMeta = MODULE_BY_ID[activeModule];

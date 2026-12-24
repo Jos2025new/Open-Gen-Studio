@@ -36,7 +36,13 @@ export function ColorSpacesPanel({
   );
   const [lab, setLab] = useState<[number, number, number]>([0, 0, 0]);
   const [cmykPct, setCmykPct] = useState<[number, number, number, number]>([0, 0, 0, 100]);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && panelRef.current?.contains(active)) return;
+    setDrafts({});
+  }, [value, colorValue, destProfile]);
   const seqRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -123,7 +129,7 @@ export function ColorSpacesPanel({
       ['a*', 'Green-Red (a*)', lab[1], -128, 127, 1],
       ['b*', 'Blue-Yellow (b*)', lab[2], -128, 127, 2],
     ];
-    return <div className="color-spaces-panel">
+    return <div ref={panelRef} className="color-spaces-panel">
       <div className="color-fields">
         {fields.map(([short, label, val, min, max, idx]) => (
           <label key={short} title={label}>
@@ -156,7 +162,7 @@ export function ColorSpacesPanel({
     ['K', 'Key / Black (%)', cmykPct[3], 3],
   ];
 
-  return <div className="color-spaces-panel">
+  return <div ref={panelRef} className="color-spaces-panel">
     <div className="color-fields">
       {cmykFields.map(([short, label, val, idx]) => (
         <label key={short} title={label}>

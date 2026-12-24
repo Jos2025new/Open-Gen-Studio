@@ -132,8 +132,14 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
 
   const toggleRunProp = (prop: 'bold' | 'italic' | 'underline' | 'strike', patch: Partial<TextStyle>) => {
     if (selectedText?.runs?.length) {
-      const runs = selectedText.runs.map((r) => ({ ...r, [prop]: undefined }));
-      apply({ ...patch, runs });
+      const runs = selectedText.runs
+        .map((r) => {
+          const next = { ...r };
+          delete next[prop];
+          return next;
+        })
+        .filter((r) => Boolean(r.bold || r.italic || r.underline || r.strike || r.href));
+      apply({ ...patch, runs: runs.length ? runs : undefined });
       return;
     }
     apply(patch);
@@ -167,7 +173,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
         iconOnly
         alpha={{ value: cur.colorOpacity ?? 1, onChange: (o) => apply({ colorOpacity: o < 1 ? o : undefined }) }}
         token={tokenOf(cur, 'color')}
-        onChange={(c, t, p) => apply(tokenPatch('color', c, t, p))}
+        onChange={(c, t, p) => apply({ ...tokenPatch('color', c, t, p), colorValue: undefined })}
       />
     </>
   );

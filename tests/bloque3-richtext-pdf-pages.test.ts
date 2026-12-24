@@ -244,12 +244,14 @@ describe('Bloque 3 — RichText / PDF / Pages audit fixes', () => {
       x: 20,
       y: 40,
       width: 280,
-      font: 'Inter',
+      fontFamily: 'Inter',
       fontSize: 16,
       fontWeight: 400,
       color: '#000000',
       align: 'left',
       lineHeight: 1.2,
+      letterSpacing: 0,
+      locked: false,
       runs: [
         { id: 'r1', start: 0, end: 5, href: 'https://example.com/café' },
         { id: 'r2', start: 10, end: 14, href: 'https://example.com/beta' },
@@ -294,12 +296,14 @@ describe('Bloque 3 — RichText / PDF / Pages audit fixes', () => {
       x: 10,
       y: 10,
       width: 200,
-      font: 'Inter',
+      fontFamily: 'Inter',
       fontSize: 24,
       fontWeight: 700,
       color: '#000000',
       align: 'left',
       lineHeight: 1.2,
+      letterSpacing: 0,
+      locked: false,
     };
     const outline = extractDocumentOutline(makeDoc({ layers: [heading] }));
     expect(outline).toHaveLength(1);

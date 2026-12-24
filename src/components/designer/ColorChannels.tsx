@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Segmented } from '../ui/primitives';
 import { colorRgb, colorHsl, rgbHex, hslHex, parseIntRange, setRgbChannel } from '../../lib/color';
 import type { ColorValue } from '../../engine/color/paintTypes';
@@ -37,7 +37,13 @@ export function ColorChannels({
   const [mode, setMode] = useState<'hsl' | 'rgb' | 'lab' | 'cmyk'>(
     colorValue?.model === 'cmyk' ? 'cmyk' : colorValue?.model === 'lab' ? 'lab' : 'hsl',
   );
+  const rootRef = useRef<HTMLDivElement>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && rootRef.current?.contains(active)) return;
+    setDrafts({});
+  }, [value, hue, alpha, colorValue]);
   const clearDraft = (key: string) => setDrafts((d) => {
     if (!(key in d)) return d;
     const next = { ...d };
@@ -64,7 +70,7 @@ export function ColorChannels({
     if (i === 0) onHueChange(v);
     onChange(hslHex(result));
   };
-  return <div className="color-channels">
+  return <div ref={rootRef} className="color-channels">
     <div className="color-channel-mode" role="group" aria-label="Color channels">
       <Segmented
         size="sm"

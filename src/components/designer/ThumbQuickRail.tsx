@@ -92,6 +92,11 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
     try { sessionStorage.setItem(THUMB_RAIL_DISMISSED_KEY, '1'); } catch { /* ignore */ }
   }, []);
 
+  const visible = forceVisible || (!dismissed && DRAW_TOOLS.has(tool) && (enabledPref || tier === 'tablet'));
+  useEffect(() => {
+    if (!visible) dragCleanupRef.current?.();
+  }, [visible]);
+
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -100,7 +105,11 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
     const onMove = (ev: PointerEvent) => {
       const d = dragRef.current;
       if (!d) return;
-      setOffset({ x: d.ox + (ev.clientX - d.sx), y: d.oy + (ev.clientY - d.sy) });
+      const maxX = Math.max(0, (window.innerWidth || 1024) - 80);
+      const maxY = Math.max(0, Math.round((window.innerHeight || 768) / 2) - 48);
+      const nx = Math.max(-maxX, Math.min(maxX, d.ox + (ev.clientX - d.sx)));
+      const ny = Math.max(-maxY, Math.min(maxY, d.oy + (ev.clientY - d.sy)));
+      setOffset({ x: nx, y: ny });
     };
     const onEnd = () => {
       dragRef.current = null;
@@ -115,10 +124,7 @@ export function ThumbQuickRail({ canUndo: undoReady, onUndo, forceVisible = fals
     window.addEventListener('pointercancel', onEnd);
   }, [offset.x, offset.y]);
 
-  if (!forceVisible) {
-    if (dismissed || !DRAW_TOOLS.has(tool)) return null;
-    if (!enabledPref && tier !== 'tablet') return null;
-  }
+  if (!visible) return null;
 
   // Auxiliary hand sits opposite to the inspector panel side.
   const railEdge = panelSide === 'right' ? 'left' : 'right';

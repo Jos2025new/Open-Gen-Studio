@@ -21,15 +21,17 @@ interface DragState {
   dy: number;
 }
 
+const MAX_SIDE = 8192;
+
 function previewRect(pg: Page, drag: DragState | null): { x: number; y: number; w: number; h: number } {
   if (!drag || drag.page.id !== pg.id) return { x: pg.x, y: pg.y, w: pg.width, h: pg.height };
   const { dx, dy, kind } = drag;
   if (kind === 'move') return { x: Math.round(pg.x + dx), y: Math.round(pg.y + dy), w: pg.width, h: pg.height };
   let x = pg.x, y = pg.y, w = pg.width, h = pg.height;
-  if (kind === 'nw' || kind === 'sw') { const nw = Math.max(32, Math.round(w - dx)); x += w - nw; w = nw; }
-  if (kind === 'ne' || kind === 'se') { w = Math.max(32, Math.round(w + dx)); }
-  if (kind === 'nw' || kind === 'ne') { const nh = Math.max(32, Math.round(h - dy)); y += h - nh; h = nh; }
-  if (kind === 'sw' || kind === 'se') { h = Math.max(32, Math.round(h + dy)); }
+  if (kind === 'nw' || kind === 'sw') { const nw = Math.min(MAX_SIDE, Math.max(32, Math.round(w - dx))); x += w - nw; w = nw; }
+  if (kind === 'ne' || kind === 'se') { w = Math.min(MAX_SIDE, Math.max(32, Math.round(w + dx))); }
+  if (kind === 'nw' || kind === 'ne') { const nh = Math.min(MAX_SIDE, Math.max(32, Math.round(h - dy))); y += h - nh; h = nh; }
+  if (kind === 'sw' || kind === 'se') { h = Math.min(MAX_SIDE, Math.max(32, Math.round(h + dy))); }
   return { x, y, w, h };
 }
 
@@ -53,12 +55,28 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
   useEffect(() => {
     setWStr(String(pxToUnit(activePage.width, unit, DEFAULT_DPI)));
     setHStr(String(pxToUnit(activePage.height, unit, DEFAULT_DPI)));
-  }, [activeId, activePage.width, activePage.height, unit]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- changing unit converts current inputs via handleUnitChange instead of resetting to activePage
+  }, [activeId, activePage.width, activePage.height]);
+
+  const handleUnitChange = (nextUnit: PageUnit) => {
+    if (nextUnit === unit) return;
+    const curW = Number(wStr);
+    const curH = Number(hStr);
+    if (Number.isFinite(curW) && curW > 0) {
+      setWStr(String(pxToUnit(unitToPx(curW, unit, DEFAULT_DPI), nextUnit, DEFAULT_DPI)));
+    }
+    if (Number.isFinite(curH) && curH > 0) {
+      setHStr(String(pxToUnit(unitToPx(curH, unit, DEFAULT_DPI), nextUnit, DEFAULT_DPI)));
+    }
+    setUnit(nextUnit);
+  };
 
   const applyCustomSize = () => {
-    const w = Math.round(unitToPx(Number(wStr), unit, DEFAULT_DPI));
-    const h = Math.round(unitToPx(Number(hStr), unit, DEFAULT_DPI));
-    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return;
+    const rawW = Math.round(unitToPx(Number(wStr), unit, DEFAULT_DPI));
+    const rawH = Math.round(unitToPx(Number(hStr), unit, DEFAULT_DPI));
+    if (!Number.isFinite(rawW) || !Number.isFinite(rawH) || rawW < 1 || rawH < 1) return;
+    const w = Math.min(MAX_SIDE, rawW);
+    const h = Math.min(MAX_SIDE, rawH);
     resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent && vectorOnly);
     presetPop.close();
   };
@@ -146,7 +164,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
             <form className="doc-create-size" aria-label="Custom page size" onSubmit={(e) => { e.preventDefault(); applyCustomSize(); }}>
               <label>W <input aria-label="Page width" type="number" min="0.01" step="any" value={wStr} onChange={(e) => setWStr(e.target.value)} /></label>
               <label>H <input aria-label="Page height" type="number" min="0.01" step="any" value={hStr} onChange={(e) => setHStr(e.target.value)} /></label>
-              <select aria-label="Page unit" value={unit} onChange={(e) => setUnit(e.target.value as PageUnit)}>
+              <select aria-label="Page unit" value={unit} onChange={(e) => handleUnitChange(e.target.value as PageUnit)}>
                 <option value="px">px</option>
                 <option value="mm">mm</option>
                 <option value="in">in</option>
