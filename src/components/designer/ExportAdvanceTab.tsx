@@ -97,13 +97,14 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
 
   const { settings, geometry, paper } = p;
   const rows = exportRows(settings);
-  const canTransparent = rows.some((r) => r.format === 'png' || r.format === 'webp' || r.format === 'svg');
+  const canTransparent = rows.some((r) => ['png', 'webp', 'svg', 'png16', 'tiff16', 'avif-lossless', 'exr-half', 'exr-float'].includes(r.format));
+  const isPdfx = settings.format === 'pdfx4';
+  const hideBgControls = settings.format === 'tiff-cmyk' || isPdfx;
   const pages = pagesOf(p.doc);
   const activePage = activePageOf(p.doc);
   const multiOutputs = !!settings.outputs?.length;
   const box = geometry?.box;
-  const baseDpi = p.doc.dpi ?? 72;
-  const dpiVal = geometry && box && box.w > 0 ? Math.round((baseDpi * geometry.width) / box.w) : baseDpi;
+  const dpiVal = settings.dpi ?? p.doc.dpi ?? 72;
   const hasFixedFrame = (settings.preset === 'instagram' && !!settings.fitInstagram) || !!p.layout;
   const keepInside = settings.fitMode ? settings.fitMode === 'contain' : !(p.layout && settings.print);
 
@@ -258,7 +259,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                   layout={p.layout}
                 />
                 <div className="new-doc-preview-bar">
-                  {!p.professional && (
+                  {!hideBgControls && (
                     <div className="new-doc-preview-bg-slot">
                       {canTransparent ? (
                         <BgColorControls
@@ -295,10 +296,16 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
 
             <div className="new-doc-adv-right">
               {p.professional && (
-                <ExportProSpecs doc={p.doc} settings={settings} onPatch={p.onPatch} />
+                <ExportProSpecs
+                  doc={p.doc}
+                  settings={settings}
+                  pageScope={p.pageScope}
+                  selectedPageCount={p.selectedPageIds.length}
+                  onPatch={p.onPatch}
+                />
               )}
 
-              {!p.professional && geometry && !paper && !multiOutputs && (
+              {!isPdfx && geometry && !paper && !multiOutputs && (
                 <div className="new-doc-field">
                   <span className="new-doc-field-label">Size</span>
                   <div className="new-doc-size-group">
@@ -366,7 +373,7 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                 <ExportPaperControls paper={paper} settings={settings} onPatch={p.onPatch} />
               )}
 
-              {!p.professional && !paper && (
+              {!isPdfx && !paper && (
                 <div className="new-doc-field">
                   {multiOutputs ? (
                     <>
@@ -407,30 +414,32 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                             {s}×
                           </button>
                         ))}
-                        <button
-                          type="button"
-                          className="new-doc-chip-btn"
-                          aria-label="Add scale"
-                          data-tip="Multi-scale export"
-                          onClick={() =>
-                            p.onPatch({
-                              outputs: [
-                                row(typeof settings.size === 'number' ? settings.size : 1, settings.format),
-                                row(2, settings.format, '@2x'),
-                              ],
-                              preset: undefined,
-                            })
-                          }
-                        >
-                          +
-                        </button>
+                        {!p.professional && (
+                          <button
+                            type="button"
+                            className="new-doc-chip-btn"
+                            aria-label="Add scale"
+                            data-tip="Multi-scale export"
+                            onClick={() =>
+                              p.onPatch({
+                                outputs: [
+                                  row(typeof settings.size === 'number' ? settings.size : 1, settings.format),
+                                  row(2, settings.format, '@2x'),
+                                ],
+                                preset: undefined,
+                              })
+                            }
+                          >
+                            +
+                          </button>
+                        )}
                       </div>
                     </>
                   )}
                 </div>
               )}
 
-              {!p.professional && geometry && !paper && !multiOutputs && (
+              {!isPdfx && geometry && !paper && !multiOutputs && (
                 <div className="new-doc-field">
                   <span className="new-doc-field-label">DPI</span>
                   <div className="new-doc-inline-group">
@@ -443,10 +452,10 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                       value={dpiDraft ?? String(dpiVal)}
                       onChange={(e) => {
                         const raw = e.target.value;
-                        const n = Number(raw);
-                        if (raw.trim() !== '' && Number.isFinite(n) && n >= 1 && box) {
+                        const n = Math.round(Number(raw));
+                        if (raw.trim() !== '' && Number.isFinite(n) && n >= 1 && n <= 2400) {
                           setDpiDraft(null);
-                          toWidth((n * box.w) / baseDpi);
+                          p.onPatch({ dpi: n });
                         } else {
                           setDpiDraft(raw);
                         }
@@ -460,7 +469,8 @@ export function ExportAdvanceTab(p: ExportAdvanceTabProps) {
                         className={`new-doc-chip-btn num ${dpiVal === d ? 'is-active' : ''}`}
                         aria-pressed={dpiVal === d}
                         onClick={() => {
-                          if (box) toWidth((d * box.w) / baseDpi);
+                          setDpiDraft(null);
+                          p.onPatch({ dpi: d });
                         }}
                       >
                         {d}

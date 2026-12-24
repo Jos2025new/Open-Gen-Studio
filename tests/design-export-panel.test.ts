@@ -131,18 +131,51 @@ describe('export panel', () => {
     expect(text()).toContain('No saved presets yet.');
   });
 
-  it('offers professional formats and restricts them to a native-size canvas', () => {
+  it('unlocks scopes/scales/DPI for high-precision raster formats, exposes TIFF compression & PDF/X-4 bleed/marks, and keeps PDF/X-4 native-canvas-only', () => {
     mountAdv();
     choose('Format', 'EXR float');
-    expect(text()).toContain('Full canvas · native size · single file');
+    expect(text()).toContain('Full canvas · 1×');
     expect(text()).toContain('Scene-linear master');
     expect(text()).toContain('Working profile: sRGB (IEC 61966-2.1)');
     expect(document.querySelector('[aria-label="Format options"]')).toBeNull();
-    const proTabs = [...document.querySelectorAll<HTMLButtonElement>('.export-area-tabs button')];
-    expect(proTabs[0]?.disabled).toBe(false);
-    expect(proTabs.slice(1).every((b) => b.disabled)).toBe(true);
-    expect(nums()).toHaveLength(0);
+    const exrTabs = [...document.querySelectorAll<HTMLButtonElement>('.export-area-tabs button')];
+    expect(exrTabs[0]?.disabled).toBe(false);
+    expect(exrTabs[1]?.disabled).toBe(false);
+    expect(exrTabs[2]?.disabled).toBe(false);
+    expect(exrTabs[4]?.disabled).toBe(false);
+    expect(nums()).toHaveLength(3);
+    expect(document.querySelector('[aria-label="Add scale"]')).toBeNull();
     expect(text()).toContain('Doc.exr');
+
+    // TIFF 16-bit allows None/LZW/Deflate (no JPEG); TIFF CMYK allows JPEG + Quality
+    choose('Format', 'TIFF 16-bit');
+    click(document.querySelector('[aria-label="Format options"]'));
+    click(field('TIFF compression'));
+    const t16Opts = [...document.body.querySelectorAll('[role="option"]')];
+    expect(t16Opts.map((e) => e.textContent)).toEqual(['None', 'LZW', 'Deflate']);
+    click(t16Opts[2]); // pick Deflate to close nested OptionSelect
+    click(document.querySelector('[aria-label="Format options"]')); // close Format options popover
+    choose('Format', 'TIFF CMYK');
+    click(document.querySelector('[aria-label="Format options"]'));
+    choose('TIFF compression', 'JPEG');
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="TIFF JPEG quality"]')).not.toBeNull();
+    click(document.querySelector('[aria-label="Format options"]')); // close Format options popover
+
+    // PDF/X-4 keeps native-size canvas restriction and shows Bleed + Crop marks dynamically
+    choose('Format', 'PDF/X-4');
+    expect(text()).toContain('Full canvas · native size · single file');
+    const pdfxTabs = [...document.querySelectorAll<HTMLButtonElement>('.export-area-tabs button')];
+    expect(pdfxTabs[0]?.disabled).toBe(false);
+    expect(pdfxTabs.slice(1).every((b) => b.disabled)).toBe(true);
+    expect(nums()).toHaveLength(0);
+    const bleedInput = document.querySelector<HTMLInputElement>('input[aria-label="PDF/X-4 bleed"]')!;
+    expect(bleedInput.value).toBe('3');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(bleedInput, '5');
+      bleedInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(text()).toContain('5 mm bleed');
+    expect(text()).not.toContain('3 mm bleed');
     choose('Format', 'PNG');
     expect([...document.querySelectorAll<HTMLButtonElement>('.export-area-tabs button')][1]?.disabled).toBe(false);
     expect(nums()).toHaveLength(3);
@@ -175,7 +208,7 @@ describe('export panel', () => {
     expect(document.querySelector('.new-doc-foot button[type="submit"]')).not.toBeNull();
   });
 
-  it('links width, height and DPI', () => {
+  it('sets physical DPI metadata without resampling pixel dimensions', () => {
     mountAdv();
     const [w, h, dpi] = nums();
     expect([w.value, h.value, dpi.value]).toEqual(['120', '80', '72']);
@@ -184,7 +217,7 @@ describe('export panel', () => {
       dpi.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const [w2, h2, dpi2] = nums();
-    expect([w2.value, h2.value, dpi2.value, document.querySelector('[role=alert]')?.textContent]).toEqual(['240', '160', '144', undefined]);
+    expect([w2.value, h2.value, dpi2.value, document.querySelector('[role=alert]')?.textContent]).toEqual(['120', '80', '144', undefined]);
   });
 
   it('chooses the area with the app tabs', () => {
@@ -496,5 +529,23 @@ describe('export panel', () => {
     choose('PDF pages', 'All pages (2)');
     expect(text()).toContain('All 2 pages · native sizes · single PDF/X-4');
     expect(text()).toContain('2 pages · native sizes');
+  });
+
+  it('does not duplicate Paper/Bleed/Crop marks inside Format options popover and shows bg swatch for alpha pro formats in Simple mode', () => {
+    mount();
+    choose('Format', 'PNG 16-bit');
+    expect(document.querySelector('[aria-label="Transparent background"], [aria-label^="Background"]')).not.toBeNull();
+    choose('Format', 'TIFF CMYK');
+    expect(document.querySelector('[aria-label="Transparent background"], [aria-label^="Background"]')).toBeNull();
+
+    toAdvance();
+    choose('Format', 'PDF');
+    click(document.querySelector('[aria-label="Format options"]'));
+    choose('PDF page', 'Print shop');
+    const pop = document.querySelector('.export-fmt-opts-pop');
+    expect(pop).not.toBeNull();
+    expect(pop?.textContent).not.toContain('Bleed');
+    expect(pop?.textContent).not.toContain('Crop marks');
+    expect(pop?.textContent).not.toContain('Raster resolution');
   });
 });
