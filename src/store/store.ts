@@ -467,7 +467,7 @@ export { toast, dismissToast } from './toasts';
 // ------------------
 // Sessions
 
-export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni'; projectId?: string; title?: string }): string {
+export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni'; projectId?: string; title?: string; switchTo?: boolean }): string {
   const st0 = get();
   const targetSpace = opts?.space ?? st0.settings.defaultSpace ?? 'chat';
   const defaultProfileId = st0.settings.defaultProfileId;
@@ -479,6 +479,10 @@ export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni
     s.profileId = defaultProfileId;
   } else if (validProjectId && !st0.projects[validProjectId]?.defaultProfileId && defaultProfileId && defaultProfileId !== 'default' && st0.chatProfiles[defaultProfileId]) {
     s.profileId = defaultProfileId;
+  }
+  if (opts?.switchTo === false) {
+    set((st) => ({ sessions: { ...st.sessions, [s.id]: s } }));
+    return s.id;
   }
   set((st) => ({
     sessions: { ...st.sessions, [s.id]: s },

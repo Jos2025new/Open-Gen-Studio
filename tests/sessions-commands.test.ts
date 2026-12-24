@@ -34,14 +34,24 @@ describe('the sessions as commands', () => {
     expect(collected.loaded.map((l) => l.file)).toContain('/src/store/commands.ts');
   });
 
-  it('creates a titled session and lists it as active', async () => {
-    const made = await run({ cmd: 'sessions.new', args: { title: 'Project A' } }, { caller: 'agent' });
+  it('creates a titled session and lists it as active when called from cli or with switch', async () => {
+    const made = await run({ cmd: 'sessions.new', args: { title: 'Project A', space: 'node' } }, { caller: 'cli' });
     expect(made.ok).toBe(true);
     const id = (made.results[0] as { session: string }).session;
     expect(titleOf(id)).toBe('Project A');
     expect(sid()).toBe(id);
     const listed = await run({ cmd: 'sessions.list', args: {} }, { caller: 'agent' });
-    expect(listed.results[0]).toContainEqual({ id, title: 'Project A', pinned: false, archived: false, active: true });
+    expect(listed.results[0]).toContainEqual({ id, title: 'Project A', pinned: false, archived: false, active: true, openSpaces: ['node'] });
+  });
+
+  it('creates a background session without switching when called by the agent', async () => {
+    const beforeId = sid();
+    const made = await run({ cmd: 'sessions.new', args: { title: 'Agent Nodes', space: 'node' } }, { caller: 'agent' });
+    expect(made.ok).toBe(true);
+    const id = (made.results[0] as { session: string }).session;
+    expect(id).not.toBe(beforeId);
+    expect(sid()).toBe(beforeId);
+    expect(store.useStore.getState().sessions[id].openSpaces).toEqual(['node']);
   });
 
   it('chains new, rename and pin over $n', async () => {

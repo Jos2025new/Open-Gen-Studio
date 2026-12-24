@@ -71,6 +71,8 @@ export function workspaceArea(workspace: Workspace): string {
 export const COMMAND_SHORTCUTS: Record<string, string> = {
   'designer.doc.undo': 'Ctrl+Z',
   'designer.doc.redo': 'Ctrl+Shift+Z',
+  'designer.doc.export': 'Ctrl+Shift+E',
+  'designer.doc.crop': 'C',
   'designer.layer.merge_down': 'Ctrl+E',
   'designer.object.copy': 'Ctrl+C',
   'designer.object.paste': 'Ctrl+V',
