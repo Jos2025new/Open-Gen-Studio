@@ -12,9 +12,17 @@ import {
 } from '../ui/icons';
 import { toast, useStore } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
+import { MenuConfirm } from '../ui/PanelControls';
 import { openOmni, openSpace, SPACES } from './navModel';
 
 export type SessionSpaceId = 'chat' | 'node' | 'designer' | 'omni';
+
+export const SESSION_SPACES: ReadonlyArray<{ id: SessionSpaceId; label: string; icon: LucideIcon }> = [
+  { id: 'chat', label: 'Chat', icon: MessageSquare },
+  { id: 'node', label: 'Nodes', icon: Workflow },
+  { id: 'designer', label: 'Designer', icon: PenTool },
+  { id: 'omni', label: 'Omnicanvas', icon: Network },
+];
 
 declare module '../../engine/types' {
   interface Session {
@@ -30,12 +38,10 @@ interface SpaceDef {
   open: () => void;
 }
 
-const SPACE_DEFS: readonly SpaceDef[] = [
-  { id: 'chat', label: 'Chat', icon: MessageSquare, open: () => openSpace(SPACES[0]) },
-  { id: 'node', label: 'Nodes', icon: Workflow, open: () => openSpace(SPACES[1]) },
-  { id: 'designer', label: 'Designer', icon: PenTool, open: () => openSpace(SPACES[2]) },
-  { id: 'omni', label: 'Omnicanvas', icon: Network, open: () => openOmni() },
-];
+const SPACE_DEFS: readonly SpaceDef[] = SESSION_SPACES.map((s) => ({
+  ...s,
+  open: s.id === 'omni' ? () => openOmni() : () => openSpace(SPACES[s.id === 'chat' ? 0 : s.id === 'node' ? 1 : 2]),
+}));
 
 function uniqueSpaces(list: readonly SessionSpaceId[] | undefined, active: SessionSpaceId): SessionSpaceId[] {
   const valid = new Set<SessionSpaceId>(['chat', 'node', 'designer', 'omni']);
@@ -116,10 +122,10 @@ export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
   const closeTab = (id: SessionSpaceId) => {
     if (openSpaces.length <= 1) return;
     const def = SPACE_DEFS.find((d) => d.id === id);
-    const prevSpaces = [...openSpaces];
+    const closedSession = sessionId;
     const next = openSpaces.filter((x) => x !== id);
     setConfirmClose(null);
-    setSessionSpaces(sessionId, next);
+    setSessionSpaces(closedSession, next);
     if (activeSpace === id) {
       const fallback = SPACE_DEFS.find((d) => d.id === next[0]);
       fallback?.open();
@@ -128,8 +134,10 @@ export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
       toast(`Closed ${def.label} space`, 'info', undefined, {
         label: 'Undo',
         run: () => {
-          setSessionSpaces(sessionId, prevSpaces);
-          def.open();
+          const s = useStore.getState().sessions[closedSession];
+          if (!s) return;
+          const current = (Array.isArray(s.openSpaces) ? s.openSpaces : []).filter((x): x is SessionSpaceId => x === 'chat' || x === 'node' || x === 'designer' || x === 'omni');
+          if (!current.includes(id)) setSessionSpaces(closedSession, [...current, id]);
         },
       });
     }
@@ -184,14 +192,13 @@ export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
         </div>
 
         {confirmClose ? (
-          <div className="space-tabs-confirm" role="alertdialog" aria-label="Confirm close space">
-            <span>
-              Close <strong>{SPACE_DEFS.find((d) => d.id === confirmClose)?.label}</strong>? Your work stays saved.
-            </span>
-            <div className="space-tabs-confirm-btns">
-              <button type="button" onClick={() => setConfirmClose(null)}>Cancel</button>
-              <button type="button" className="is-danger" onClick={() => closeTab(confirmClose)}>Close</button>
-            </div>
+          <div className="space-tabs-confirm">
+            <MenuConfirm
+              text={`Close ${SPACE_DEFS.find((d) => d.id === confirmClose)?.label ?? 'space'}? Your work stays saved in this session.`}
+              action="Close"
+              onCancel={() => setConfirmClose(null)}
+              onConfirm={() => closeTab(confirmClose)}
+            />
           </div>
         ) : null}
 

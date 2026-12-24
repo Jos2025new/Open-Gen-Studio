@@ -468,14 +468,24 @@ export { toast, dismissToast } from './toasts';
 // Sessions
 
 export function newSession(): string {
-  const defaultSpace = get().settings.defaultSpace ?? 'chat';
+  const st0 = get();
+  const defaultSpace = st0.settings.defaultSpace ?? 'chat';
+  const defaultProfileId = st0.settings.defaultProfileId;
   const s = createSession();
   s.openSpaces = [defaultSpace];
+  if (defaultProfileId && defaultProfileId !== 'default' && st0.chatProfiles[defaultProfileId]) {
+    s.profileId = defaultProfileId;
+  }
   set((st) => ({
     sessions: { ...st.sessions, [s.id]: s },
     activeSessionId: s.id,
     composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null },
-    ui: { ...st.ui, workspace: defaultSpace, omni: false },
+    ui: {
+      ...st.ui,
+      home: false,
+      space: undefined,
+      ...(defaultSpace === 'omni' ? { omni: true } : { workspace: defaultSpace, omni: false }),
+    },
   }));
   return s.id;
 }

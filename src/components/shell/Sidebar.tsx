@@ -8,6 +8,7 @@ import { SettingsDialog } from './SettingsDialog';
 import { usePref } from '../ui/hooks';
 import { SidebarNav } from './SidebarNav';
 import { openHome } from './navModel';
+import { setStudioHub } from '../../lib/studioHub';
 import { remainingBudget } from '../../engine/budget';
 import { formatSpendAmount } from '../../engine/spending';
 
@@ -222,7 +223,7 @@ export function Sidebar() {
           <span className="side-label wide-only">Collapse panel</span>
         </button>
         {/* New session first among the actions, and accented: the quickest thing to find. */}
-        <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => { newSession(); closeOverlay?.(); }}>
+        <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => { setStudioHub(false); newSession(); closeOverlay?.(); }}>
           <Plus size={18} strokeWidth={2} />
           <span className="side-label wide-only">New session</span>
         </button>

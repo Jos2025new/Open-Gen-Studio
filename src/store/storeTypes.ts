@@ -33,7 +33,9 @@ export interface Settings {
   /** How brand kit changes (tokens, linked logos, components) propagate to open designs: automatic (default) or on demand. */
   brandSyncMode?: 'auto' | 'manual';
   /** Default starting space opened for new sessions (default: 'chat'). */
-  defaultSpace?: 'chat' | 'node' | 'designer';
+  defaultSpace?: 'chat' | 'node' | 'designer' | 'omni';
+  /** Default global chat profile assigned to newly created sessions (default: 'default'). */
+  defaultProfileId?: string;
   peopleLook?: string;
   ops: { edit: string | null; upscale: string | null; removeBg: string | null; video: string | null; videoUpscale: string | null; videoEdit: string | null; videoExtend: string | null; transcribe: string | null; editRegion: string | null; removeObject: string | null };
 }
