@@ -13,7 +13,7 @@ import { handleJoin, joinArgs } from './media-join.js';
 import { handleProxy } from './provider-proxy.js';
 import { recordLosses, recordsBody } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
-import { handleExport, handleInfo, handleWipe } from './store-admin.js';
+import { handleExport, handleImport, handleInfo, handleWipe } from './store-admin.js';
 
 export { joinArgs };
 
@@ -78,6 +78,11 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
   const v2 = createStoreV2(dir);
   let sqlite = null;
   const sqliteStore = () => (sqlite ??= createSqliteStore(dir));
+  const resetSqlite = () => {
+    if (!sqlite) return;
+    try { sqlite.close(); } catch { /* ignore */ }
+    sqlite = null;
+  };
   const v2Files = () => stat(join(dir, 'store-v2', 'HEAD.json')).then(() => true, () => false);
   const legacyFile = () => stat(stateFile).then(() => true, () => false);
   // Format 1 (state.json) and format 2 (HEAD.json) stay on their files until phase 2 imports them.
@@ -225,7 +230,19 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
     if (path === '/state') {
       if (req.method === 'GET' && sqliteHead(dir)) return send(200, sqliteStore().read(), 'application/json');
       if (req.method === 'GET' && (await v2.readHead())) return send(200, await v2.read(), 'application/json');
-      if (req.method === 'GET') return send(200, await readFile(stateFile).catch(() => ''), 'application/json');
+      if (req.method === 'GET') {
+        const buf = await readFile(stateFile).catch(() => null);
+        if (!buf) return send(200, '', 'application/json');
+        if (buf.toString('utf8', 0, 24).startsWith('{"savedAt":')) return send(200, buf, 'application/json');
+        try {
+          const obj = JSON.parse(buf.toString('utf8'));
+          if (obj && typeof obj === 'object' && Number.isFinite(obj.savedAt)) {
+            const { savedAt, ...rest } = obj;
+            return send(200, JSON.stringify({ savedAt, ...rest }), 'application/json');
+          }
+        } catch { /* return raw bytes if unparseable */ }
+        return send(200, buf, 'application/json');
+      }
       if (req.method === 'PUT' && (sqliteHead(dir) || await v2.readHead())) {
         const text = sanitizeKeysInText((await body(req)).toString('utf8'), true);
         const store = sqliteHead(dir) ? sqliteStore() : v2;
@@ -347,7 +364,9 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
 
     if (path === '/export' && req.method === 'GET') return handleExport({ dir, res, send, serialState, sqliteStore, v2, SAFE });
 
-    if (path === '/wipe' && req.method === 'POST') return handleWipe({ dir, send });
+    if (path === '/import' && req.method === 'POST') return handleImport({ req, dir, send, serialState, resetSqlite, SAFE });
+
+    if (path === '/wipe' && req.method === 'POST') return handleWipe({ dir, send, serialState, resetSqlite });
 
     return send(404, 'not found');
   }

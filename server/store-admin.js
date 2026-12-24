@@ -4,7 +4,10 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { sanitizeKeysInText } from './keys.js';
+import { handleImport } from './store-import.js';
 import { sqliteHead, stripSqliteKeys } from './store-sqlite.js';
+
+export { handleImport };
 
 const run = promisify(execFile);
 
@@ -80,8 +83,12 @@ export async function handleExport({ dir, res, send, serialState, sqliteStore, v
 }
 
 /** "Wipe all data": keep a dated backup instead of deleting, so nothing is lost for good. */
-export async function handleWipe({ dir, send }) {
+export async function handleWipe({ dir, send, serialState, resetSqlite }) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  await rename(dir, join(dirname(dir), `data.bak-${stamp}`)).catch(() => undefined);
+  const wipe = async () => {
+    resetSqlite?.();
+    await rename(dir, join(dirname(dir), `data.bak-${stamp}`)).catch(() => undefined);
+  };
+  await (serialState ? serialState(wipe) : wipe());
   return send(204);
 }
