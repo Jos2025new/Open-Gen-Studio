@@ -84,11 +84,15 @@ describe('top bar on Home', () => {
     expect(menuItems).toContain('Delete');
   });
   it('outside Home the duplicate Home icon is omitted from the top bar (Home lives in the left sidebar)', () => {
-    setUi({ workspace: 'designer' });
+    setUi({ workspace: 'node' });
     const host = mount(false);
     expect(host.querySelector('.topbar-home')).toBeNull();
     expect(host.querySelector('.ws-tag')).toBeNull();
     expect(host.querySelector('[aria-label="Switch session"]')).not.toBeNull();
+  });
+  it('the Designer leaves the session switcher out: its bar starts at the back arrow and the document', () => {
+    setUi({ workspace: 'designer' });
+    expect(mount(false).querySelector('[aria-label="Switch session"]')).toBeNull();
   });
   it('on Home the Home button is absent', () => {
     const host = mount(true);

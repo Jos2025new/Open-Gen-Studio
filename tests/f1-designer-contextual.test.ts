@@ -158,13 +158,10 @@ describe('ContextualActionStrip', () => {
   });
 });
 
-describe('Designer cleanup (DocumentMenu Export & ToolHelp default)', () => {
-  it('DocumentMenu includes Import, Export, Document setup (Page + Color), and excludes Guides & rulers', async () => {
-    const sources: Array<unknown> = [];
+describe('Designer cleanup (DocumentMenu & ToolHelp default)', () => {
+  it('DocumentMenu includes Import and Document setup (Page + Color), and leaves Export and Guides & rulers to their own places', async () => {
     let uploads = 0;
-    const onExport = (e: Event) => { sources.push((e as CustomEvent).detail); };
     const onUpload = () => { uploads += 1; };
-    window.addEventListener('ogs:designer-export', onExport);
     window.addEventListener('ogs:upload', onUpload);
     try {
       await act(async () => {
@@ -188,14 +185,8 @@ describe('Designer cleanup (DocumentMenu Export & ToolHelp default)', () => {
       await act(async () => document.querySelector<HTMLButtonElement>('.designer-doc-import')!.click());
       expect(uploads).toBe(1);
 
-      await act(async () => host.querySelector<HTMLButtonElement>('.topbar-doc-btn')!.click());
-      const exportItem = document.querySelector<HTMLButtonElement>('.designer-doc-export')!;
-      expect(exportItem).toBeTruthy();
-      expect(exportItem.textContent).toContain('Export');
-      await act(async () => exportItem.click());
-      expect(sources).toEqual([{ source: 'document' }]);
+      expect(labels.some((t) => t.includes('Export'))).toBe(false);
     } finally {
-      window.removeEventListener('ogs:designer-export', onExport);
       window.removeEventListener('ogs:upload', onUpload);
     }
   });

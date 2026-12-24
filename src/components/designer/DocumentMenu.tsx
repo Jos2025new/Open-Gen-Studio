@@ -55,8 +55,8 @@ interface DocumentMenuProps {
 
 /**
  * Unified "Document ▾" menu for Designer's left top bar:
- * groups file/I-O actions (New document, Import image / SVG, Save now, Save to Library, Export)
- * and Document setup (Page & background, Color & Soft-Proof).
+ * groups file actions (Import image / SVG, Save now, Save to Library, Save as Template) and Document setup
+ * (Page & background, Color & Soft-Proof). New document has its own + button; Export sits beside Zoom.
  */
 export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, exportOpen, onCloseExport, iconOnly = false }: DocumentMenuProps) {
   const menuPop = usePopover();
@@ -154,6 +154,12 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
         label="Document menu"
       >
         <div className="pc-menu topbar-touch-menu" role="menu">
+          {!doc && (
+            <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => openSub('new')}>
+              <Plus size={15} aria-hidden="true" />
+              <span>New document…</span>
+            </button>
+          )}
           {doc && (
             <>
               <button
