@@ -66,23 +66,47 @@ function normalizedSvgToPdfOps(normalizedD: string, pageH: number): string {
 /** Emits exact PDF vector path operators for rect, ellipse, line, and transformed SVG path shapes. */
 export function shapePathOps(shape: VectorShape, pageH: number): string {
   const yPdf = (y: number) => pageH - y;
+  const mat = shape.rot ? shapeMatrix(shape) : null;
+  const pt = (x: number, y: number): [number, number] => {
+    if (!mat) return [x, yPdf(y)];
+    const tx = mat[0] * x + mat[2] * y + mat[4];
+    const ty = mat[1] * x + mat[3] * y + mat[5];
+    return [tx, yPdf(ty)];
+  };
   if (shape.type === 'rect') {
+    if (mat) {
+      const p0 = pt(shape.x, shape.y);
+      const p1 = pt(shape.x + shape.w, shape.y);
+      const p2 = pt(shape.x + shape.w, shape.y + shape.h);
+      const p3 = pt(shape.x, shape.y + shape.h);
+      return [
+        `${pdfNum(p0[0])} ${pdfNum(p0[1])} m`,
+        `${pdfNum(p1[0])} ${pdfNum(p1[1])} l`,
+        `${pdfNum(p2[0])} ${pdfNum(p2[1])} l`,
+        `${pdfNum(p3[0])} ${pdfNum(p3[1])} l h`,
+      ].join('\n');
+    }
     const x = shape.x, y = yPdf(shape.y + shape.h), w = shape.w, h = shape.h;
     return `${pdfNum(x)} ${pdfNum(y)} ${pdfNum(w)} ${pdfNum(h)} re`;
   }
   if (shape.type === 'ellipse') {
-    const cx = shape.x + shape.w / 2, cy = yPdf(shape.y + shape.h / 2);
+    const cx = shape.x + shape.w / 2, cy = shape.y + shape.h / 2;
     const rx = Math.abs(shape.w) / 2, ry = Math.abs(shape.h) / 2, k = 0.5522847498;
+    const seg = (a: [number, number], b: [number, number], c: [number, number]) =>
+      `${pdfNum(a[0])} ${pdfNum(a[1])} ${pdfNum(b[0])} ${pdfNum(b[1])} ${pdfNum(c[0])} ${pdfNum(c[1])} c`;
+    const p0 = pt(cx + rx, cy);
     return [
-      `${pdfNum(cx + rx)} ${pdfNum(cy)} m`,
-      `${pdfNum(cx + rx)} ${pdfNum(cy + ry * k)} ${pdfNum(cx + rx * k)} ${pdfNum(cy + ry)} ${pdfNum(cx)} ${pdfNum(cy + ry)} c`,
-      `${pdfNum(cx - rx * k)} ${pdfNum(cy + ry)} ${pdfNum(cx - rx)} ${pdfNum(cy + ry * k)} ${pdfNum(cx - rx)} ${pdfNum(cy)} c`,
-      `${pdfNum(cx - rx)} ${pdfNum(cy - ry * k)} ${pdfNum(cx - rx * k)} ${pdfNum(cy - ry)} ${pdfNum(cx)} ${pdfNum(cy - ry)} c`,
-      `${pdfNum(cx + rx * k)} ${pdfNum(cy - ry)} ${pdfNum(cx + rx)} ${pdfNum(cy - ry * k)} ${pdfNum(cx + rx)} ${pdfNum(cy)} c h`,
+      `${pdfNum(p0[0])} ${pdfNum(p0[1])} m`,
+      seg(pt(cx + rx, cy - ry * k), pt(cx + rx * k, cy - ry), pt(cx, cy - ry)),
+      seg(pt(cx - rx * k, cy - ry), pt(cx - rx, cy - ry * k), pt(cx - rx, cy)),
+      seg(pt(cx - rx, cy + ry * k), pt(cx - rx * k, cy + ry), pt(cx, cy + ry)),
+      seg(pt(cx + rx * k, cy + ry), pt(cx + rx, cy + ry * k), p0) + ' h',
     ].join('\n');
   }
   if (shape.type === 'line') {
-    return `${pdfNum(shape.x)} ${pdfNum(yPdf(shape.y))} m ${pdfNum(shape.x + shape.w)} ${pdfNum(yPdf(shape.y + shape.h))} l`;
+    const p0 = pt(shape.x, shape.y);
+    const p1 = pt(shape.x + shape.w, shape.y + shape.h);
+    return `${pdfNum(p0[0])} ${pdfNum(p0[1])} m ${pdfNum(p1[0])} ${pdfNum(p1[1])} l`;
   }
   if (shape.type === 'path' && shape.d) {
     const t = pathTransform(shape);
@@ -107,21 +131,26 @@ export function strokeStyleOps(shape: VectorShape): string {
   return ops.join(' ');
 }
 
+const fin = (v: unknown, fb: number): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fb;
+};
+
 /** Safe raster expansion margin (in doc px) so blur, glow and drop shadows are never clipped at layerBox edges. */
 export function fxRasterMargin(fxLayers: FxLayer[]): number {
   let margin = 0;
   for (const fx of fxLayers) {
     for (const op of fx.ops) {
       if (!op.enabled) continue;
-      if (op.kind === 'blur') margin = Math.max(margin, Math.ceil(Number(op.params.radius ?? op.params.amount ?? 8) * 3));
-      else if (op.kind === 'glow') margin = Math.max(margin, Math.ceil(Number(op.params.radius ?? op.params.size ?? 16) * 3));
+      if (op.kind === 'blur') margin = Math.max(margin, Math.ceil(Math.max(0, fin(op.params.radius ?? op.params.amount, 8)) * 3));
+      else if (op.kind === 'glow') margin = Math.max(margin, Math.ceil(Math.max(0, fin(op.params.radius ?? op.params.size, 16)) * 3));
       else if (op.kind === 'shadow') {
-        const blur = Number(op.params.blur ?? op.params.radius ?? 12);
-        const dx = Math.abs(Number(op.params.x ?? op.params.dx ?? 0));
-        const dy = Math.abs(Number(op.params.y ?? op.params.dy ?? 0));
+        const blur = Math.max(0, fin(op.params.blur ?? op.params.radius, 12));
+        const dx = Math.abs(fin(op.params.x ?? op.params.dx, 0));
+        const dy = Math.abs(fin(op.params.y ?? op.params.dy, 0));
         margin = Math.max(margin, Math.ceil(blur * 3 + Math.max(dx, dy)));
       } else if (op.kind === 'flare') {
-        margin = Math.max(margin, Math.ceil(Number(op.params.radius ?? op.params.size ?? 32) * 2));
+        margin = Math.max(margin, Math.ceil(Math.max(0, fin(op.params.radius ?? op.params.size, 32)) * 2));
       }
     }
   }
@@ -130,9 +159,9 @@ export function fxRasterMargin(fxLayers: FxLayer[]): number {
 
 /** Computes FX rasterization scale from target DPI, capped by MAX_EXPORT_PIXELS to prevent browser OOM. */
 export function clampFxScale(boxW: number, boxH: number, targetDpi: number): { scale: number; effectiveDpi: number } {
-  const safeDpi = Math.max(72, Math.min(1200, targetDpi));
+  const safeDpi = Math.max(72, Math.min(1200, fin(targetDpi, 300)));
   const rawScale = safeDpi / 96;
-  const area = Math.max(1, boxW * boxH);
+  const area = Math.max(1, fin(boxW, 1) * fin(boxH, 1));
   const maxScale = Math.sqrt(MAX_EXPORT_PIXELS / area);
   const scale = Math.min(rawScale, maxScale);
   return { scale, effectiveDpi: Math.round(scale * 96) };

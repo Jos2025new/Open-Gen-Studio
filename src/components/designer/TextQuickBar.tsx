@@ -102,7 +102,7 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
     }
     apply({ indent: clampIndent(indent + delta) });
   };
-  const canIndentPerLine = Boolean(selectedText);
+  const canIndentPerLine = Boolean(selectedText && typeof document !== 'undefined' && document.querySelector('textarea.text-editor'));
   const pages = pagesOf(doc);
 
   const commitHref = () => {

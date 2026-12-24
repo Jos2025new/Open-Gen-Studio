@@ -2,7 +2,7 @@ import type { DesignDoc, TextLayer } from '../types';
 import type { pagesOf } from '../design/pages';
 import { layerBox } from '../design/render';
 import { extractDocumentOutline, normalizeHref } from '../design/richText';
-import { PdfWriter, pdfEscape, pdfNum } from './pdfx4Objects';
+import { PdfWriter, pdfEscape, pdfNum, pdfTextString } from './pdfx4Objects';
 
 type PageSpec = ReturnType<typeof pagesOf>[number];
 
@@ -80,17 +80,6 @@ function collectLayerHrefs(layer: TextLayer): string[] {
     }
   }
   return [...seen];
-}
-
-/** Encode a PDF text string: ASCII literal `(...)` or UTF-16BE hex `<FEFF...>` for full Unicode (accents, ñ, emoji). */
-function pdfTextString(raw: string): string {
-  const clean = raw.replace(/[\r\n]+/g, ' ');
-  if (/^[\x20-\x7e]*$/.test(clean)) return `(${pdfEscape(clean)})`;
-  let hex = 'FEFF';
-  for (let i = 0; i < clean.length; i++) {
-    hex += clean.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0');
-  }
-  return `<${hex}>`;
 }
 
 /** Build a PDF /Outlines bookmark dictionary from semantic document headings (H1–H6) targeting exported pages. */

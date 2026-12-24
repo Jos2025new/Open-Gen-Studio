@@ -5,7 +5,25 @@ import { zlibSync } from 'fflate';
 const enc = new TextEncoder();
 
 export function pdfEscape(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  return s
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t')
+    .replace(/[\x00-\x1f\x7f]/g, '');
+}
+
+/** Encode a PDF text string: ASCII literal `(...)` or UTF-16BE hex `<FEFF...>` for full Unicode (accents, ñ, emoji). */
+export function pdfTextString(raw: string): string {
+  const clean = raw.replace(/[\r\n]+/g, ' ').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+  if (/^[\x20-\x7e]*$/.test(clean)) return `(${pdfEscape(clean)})`;
+  let hex = 'FEFF';
+  for (let i = 0; i < clean.length; i++) {
+    hex += clean.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0');
+  }
+  return `<${hex}>`;
 }
 
 export function pdfNum(v: number): string {
@@ -62,7 +80,9 @@ export class PdfWriter {
 
   /** Uncompressed XMP metadata packet declaring ISO 15930-7 PDF/X-4 conformance. */
   addXmpMetadata(title: string, isoDate: string): number {
-    const safeTitle = title.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
+    const safeTitle = title
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
+      .replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
     const xml = [
       '<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>',
       '<x:xmpmeta xmlns:x="adobe:ns:meta/">',

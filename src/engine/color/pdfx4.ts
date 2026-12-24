@@ -16,7 +16,7 @@ import {
   browserRasterizeFx, clampFxScale, fxRasterMargin, layerHasDirectCmyk, shapePathOps, strokeStyleOps,
   type FxRasterRequest, type FxRasterResult,
 } from './pdfx4Geometry';
-import { PdfWriter, pdfEscape, pdfNum } from './pdfx4Objects';
+import { PdfWriter, pdfNum, pdfTextString } from './pdfx4Objects';
 import { preflightPdfX4, type PdfX4PreflightReport } from './pdfx4Preflight';
 import { buildPageLinkAnnots, buildPdfOutlines, type PdfPageMeta } from './pdfInteractive';
 
@@ -147,6 +147,7 @@ function textOutlineOps(layer: TextLayer, pageH: number, fontBytes?: Uint8Array 
       const font = parseFont(copy.buffer);
       const ops: string[] = [];
       lines.forEach((line, li) => {
+        if (!(layer.fontSize > 0)) return;
         const baselineY = layer.y + layer.fontSize * 0.82 + li * lineH;
         const glyphIdx = (font as unknown as { charToGlyphIndex?: (c: string) => number }).charToGlyphIndex;
         for (const char of line) {
@@ -265,7 +266,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
       const existing = gsByKey.get(key);
       if (existing) return existing;
       const name = `GS${++gsSeq}`;
-      const id = writer.addObj(`<< /Type /ExtGState /ca ${pdfNum(ca)} /CA ${pdfNum(CA)} /BM /${PDF_BLEND[bm]} >>`);
+      const id = writer.addObj(`<< /Type /ExtGState /ca ${pdfNum(ca)} /CA ${pdfNum(CA)} /BM /${PDF_BLEND[bm] ?? 'Normal'} >>`);
       extGStates.set(name, id);
       gsByKey.set(key, name);
       return name;
@@ -530,13 +531,13 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
 
   const destName = profileSummaryOf(destCmykProfile)?.name ?? destCmykProfile;
   const outputIntentId = writer.addObj(
-    `<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (${pdfEscape(destName)}) /Info (${pdfEscape(destName)}) /DestOutputProfile ${destIccId} 0 R >>`,
+    `<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier ${pdfTextString(destName)} /Info ${pdfTextString(destName)} /DestOutputProfile ${destIccId} 0 R >>`,
   );
 
   const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const metadataId = writer.addXmpMetadata(doc.name || 'Design', nowIso);
   const infoId = writer.addObj(
-    `<< /Title (${pdfEscape(doc.name || 'Design')}) /Creator (Open Gen Studio) /Trapped /False /GTS_PDFXVersion (PDF/X-4) >>`,
+    `<< /Title ${pdfTextString(doc.name || 'Design')} /Creator (Open Gen Studio) /Trapped /False /GTS_PDFXVersion (PDF/X-4) >>`,
   );
   const catalogId = writer.addObj(
     `<< /Type /Catalog /Pages ${pagesId} 0 R${outlinesId ? ` /Outlines ${outlinesId} 0 R` : ''} /Metadata ${metadataId} 0 R /OutputIntents [${outputIntentId} 0 R] >>`,

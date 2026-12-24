@@ -184,9 +184,10 @@ export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): De
     }
     pages[0] = { ...pages[0], id: PAGE_1_ID };
   }
-  const active = doc.activePageId === oldFirstId
+  const curActive = doc.activePageId ?? PAGE_1_ID;
+  const active = curActive === oldFirstId
     ? PAGE_1_ID
-    : doc.activePageId === PAGE_1_ID && demotedP1NewId
+    : curActive === PAGE_1_ID && demotedP1NewId
       ? demotedP1NewId
       : doc.activePageId;
   return withPages(doc, pages, active);
@@ -271,7 +272,7 @@ export function fitPageToContent(doc: DesignDoc, pageId: string, margin = 0): De
       for (const s of l.shapes) { const b = shapeBox(s); if (hits(b)) boxes.push(b); }
       for (const st of l.strokes ?? []) { const b = strokeBox(st); if (hits(b)) boxes.push(b); }
     } else {
-      const b = layerBox(l);
+      const b = safeLayerBox(l);
       if (hits(b)) boxes.push(b);
     }
   }
