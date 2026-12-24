@@ -1,4 +1,5 @@
 import type { AgentStyle, LlmProviderId } from '../engine/types';
+import { COLOR_PRESETS } from '../lib/colorPresets';
 
 export const DEFAULT_PROFILE_ID = 'default';
 
@@ -72,16 +73,8 @@ export const DEFAULT_FUNCTIONS: ChatProfileFunctions = {
   offlineReplies: true,
 };
 
-export const PROFILE_COLOR_PRESETS: ReadonlyArray<{ id: string; label: string; value: string }> = [
-  { id: 'emerald', label: 'Emerald', value: '#10b981' },
-  { id: 'blue', label: 'Blue', value: '#3b82f6' },
-  { id: 'indigo', label: 'Indigo', value: '#6366f1' },
-  { id: 'violet', label: 'Violet', value: '#8b5cf6' },
-  { id: 'rose', label: 'Rose', value: '#ec4899' },
-  { id: 'amber', label: 'Amber', value: '#f59e0b' },
-  { id: 'teal', label: 'Teal', value: '#14b8a6' },
-  { id: 'slate', label: 'Slate', value: '#64748b' },
-];
+const PROFILE_COLOR_ORDER = ['emerald', 'blue', 'indigo', 'violet', 'rose', 'amber', 'teal', 'slate'] as const;
+export const PROFILE_COLOR_PRESETS: ReadonlyArray<{ id: string; label: string; value: string }> = PROFILE_COLOR_ORDER.map((id) => COLOR_PRESETS.find((p) => p.id === id)!);
 
 export const PROFILE_EMOJI_PRESETS = ['✨', '🎨', '🎬', '📸', '🧠', '⚡', '📐', '🎵', '🧊', '🤖', '🌿', '🔥'] as const;
 
@@ -136,18 +129,37 @@ function sanitizeProfileEntry(id: string, raw: unknown, fallback: ChatProfile): 
   const ringStyle = r.ringStyle === 'none' || r.ringStyle === 'solid' || r.ringStyle === 'multicolor'
     ? r.ringStyle
     : fallback.ringStyle;
+  const custom = id !== DEFAULT_PROFILE_ID;
   return {
     ...fallback,
     ...r,
     id,
     name,
+    description: typeof r.description === 'string' && r.description.trim() ? r.description.trim().slice(0, 240) : (custom ? undefined : fallback.description),
+    instructions: typeof r.instructions === 'string' && r.instructions.trim() ? r.instructions.trim().slice(0, 4000) : undefined,
     color: normalizeProfileColor(r.color),
     ringStyle,
     avatar: { kind: avatarKind, value: typeof r.avatar?.value === 'string' ? r.avatar.value : '' },
     modelMode,
     functions: { ...DEFAULT_FUNCTIONS, ...(r.functions && typeof r.functions === 'object' ? r.functions : {}) },
+    offlineRules: sanitizeOfflineRules(r.offlineRules),
     builtIn: id === DEFAULT_PROFILE_ID,
   };
+}
+
+function sanitizeOfflineRules(raw: unknown): OfflineCustomRule[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: OfflineCustomRule[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Partial<OfflineCustomRule>;
+    const triggers = Array.isArray(r.triggers) ? r.triggers.filter((t): t is string => typeof t === 'string' && t.trim().length > 0) : [];
+    const repliesEs = Array.isArray(r.repliesEs) ? r.repliesEs.filter((t): t is string => typeof t === 'string') : [];
+    const repliesEn = Array.isArray(r.repliesEn) ? r.repliesEn.filter((t): t is string => typeof t === 'string') : [];
+    if (!triggers.length || (!repliesEs.length && !repliesEn.length)) continue;
+    out.push({ id: typeof r.id === 'string' && r.id ? r.id : `rule_${out.length}`, triggers, repliesEs, repliesEn });
+  }
+  return out.length ? out : undefined;
 }
 
 export function ensureChatProfiles(map?: Record<string, ChatProfile> | null): Record<string, ChatProfile> {

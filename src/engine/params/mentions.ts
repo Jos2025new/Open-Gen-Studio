@@ -1,5 +1,7 @@
+export const escapeMention = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export function mentionSubjects(prompt: string, subjects: Array<{ id: string; name: string }>, template?: string, offset = 0): { prompt: string; ids: string[] } {
-  const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const esc = escapeMention;
   // Longest names claim their text first, so "@Ana Maria" is never also read as "@Ana".
   const hits: Array<{ start: number; end: number; id: string; name: string }> = [];
   for (const s of subjects.filter((x) => x.name.trim()).sort((a, b) => b.name.length - a.name.length)) {

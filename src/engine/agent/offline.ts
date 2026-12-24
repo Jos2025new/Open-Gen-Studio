@@ -95,10 +95,10 @@ export function isConversational(text: string): boolean {
   const politeCreative = /^(¿?\s*(puedes|podr[ií]as|me\s+ayudas\s+a)|help\s+me|can\s+you)\s+(crear|generar|hacer|dise[ñn]ar|dibujar|animar|create|generate|make|design|draw|animate)\b/i;
   if (politeCreative.test(t)) return false;
   const questionOrHelp =
-    /^(¿|c[oó]mo\s+(funciona|uso|se\s+usa|creo|hago|genero|conecto|puedo|empiezo)|qu[eé]\s+(es|son|puedes|haces|perfil|modelo|significa)|qui[eé]n\s+eres|para\s+qu[eé]\s+sirve|cu[aá]nto\s+cuesta|dame\s+ideas|insp[ií]rame|ayuda\b|help\b|how\s+(do|does|to|can)|what\s+(is|are|can|do|model|profile)|who\s+are\s+you|give\s+me\s+ideas|inspire\s+me|prompt\s+tips|consejos?\s+de\s+prompt|est[aá]s\s+offline|are\s+you\s+offline)/i;
-  if (questionOrHelp.test(t)) return true;
+    /^(c[oó]mo\s+(funciona|uso|se\s+usa|creo|hago|genero|conecto|puedo|empiezo)|qu[eé]\s+(es|son|puedes|haces|perfil|modelo|significa)|qui[eé]n\s+eres|para\s+qu[eé]\s+sirve|cu[aá]nto\s+cuesta|dame\s+ideas|insp[ií]rame|ayuda\b|help\b|how\s+(do|does|to|can)|what\s+(is|are|can|do|model|profile)|who\s+are\s+you|give\s+me\s+ideas|inspire\s+me|prompt\s+tips|consejos?\s+de\s+prompt|est[aá]s\s+offline|are\s+you\s+offline)/i;
+  if (questionOrHelp.test(t.replace(/^¿\s*/, ''))) return true;
   const creative =
-    /\b(crea|crear|create|genera|generar|generate|haz|make|dise[ñn]a|dise[ñn]ar|design|dibuj[ae]|draw|anima|animate|render|foto|photo|imagen|im[aá]genes|image|images|video|v[ií]deo|clip|p[oó]ster|cartel|logo|banner|flyer|escena|scene|retrato|portrait|producto|product|relight|ilumina|upscale|fondo|background|flujo|flow|storyboard)\b/i;
+    /(crea|create|genera|generat|haz|make|diseñ|design|dibuj|draw|anima|render|foto|photo|imagen|image|video|vídeo|clip|p[oó]ster|cartel|logo|banner|flyer|escena|scene|retrato|portrait|producto|product|relight|ilumina|upscale|fondo|background|flujo|flow|storyboard)/i;
   if (creative.test(t)) return false;
   return t.length < 240;
 }
@@ -168,6 +168,30 @@ function opFromText(request: string, attachments: OfflineInput['attachments'], s
 }
 
 export function offlinePlan(input: OfflineInput): OfflineAction {
+  return applyProfileFunctions(input, planOffline(input));
+}
+
+function applyProfileFunctions(input: OfflineInput, action: OfflineAction): OfflineAction {
+  if (action.kind !== 'plan' || !input.profile) return action;
+  const fn = input.profile.functions;
+  const lang = detectLang(input.request);
+  const off = (en: string, es: string) => ({ kind: 'reply' as const, text: lang === 'es' ? es : en });
+  if (input.workspace === 'designer' && !fn.designer) return off('Designer is off on this profile.', 'Designer está apagado en este perfil.');
+  if (input.workspace === 'node' && !fn.nodes) return off('Node Canvas is off on this profile.', 'El canvas de nodos está apagado en este perfil.');
+  const planned = action.plan.steps ?? [];
+  const steps = planned.filter((s) => {
+    if (s.kind === 'image' && !fn.image) return false;
+    if ((s.kind === 'video' || (s.kind === 'op' && s.op === 'animate')) && !fn.video) return false;
+    if (s.kind === 'audio' && !fn.audio) return false;
+    if (s.kind === 'model3d' && !fn.model3d) return false;
+    if (s.kind === 'layer' && !fn.designer) return false;
+    return true;
+  });
+  if (!steps.length) return off('That function is off on this profile.', 'Esa función está apagada en este perfil.');
+  return steps.length === planned.length ? action : { ...action, plan: { ...action.plan, steps } };
+}
+
+function planOffline(input: OfflineInput): OfflineAction {
   const request = input.request.trim();
   const lang = detectLang(request);
   const tx = T[lang];

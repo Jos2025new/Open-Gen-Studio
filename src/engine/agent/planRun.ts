@@ -30,7 +30,7 @@ import { createTicket, isFreePrice, priceFromEstimate } from '../money/ticket';
 import { confirmApproved, inheritApproved } from './inherit';
 import { ranFacts } from './ranFacts';
 import { failedStepSummary } from './failureContext';
-import { agentEngine, agentOf, closeRevisedPlan, feedOfAgent, designerDims, feedBase, get, messageMeta, patchAgent, session, setThreadOpen, toCanvasOfItem, turnCanvas } from './runtimeShared';
+import { agentEngine, agentOf, closeRevisedPlan, feedOfAgent, designerDims, feedBase, get, messageMeta, patchAgent, session, setThreadOpen, toCanvasOfItem, turnCanvas, turnStyle } from './runtimeShared';
 import { pushHistory } from './conversation';
 import { approveNodeRun } from './planNodeRun';
 import { llmTurn } from './llmTurn';
@@ -112,7 +112,7 @@ export async function presentNodeRun(sessionId: string, targets: string[], toolC
   const preview = await prepareNodeRun(sessionId, targets);
   if (preview.errors.length) return { errors: preview.errors };
   const item: PlanFeedItem = {
-    ...feedBase('node'), type: 'plan', style: get().composer.agentStyle, status: 'awaiting',
+    ...feedBase('node'), type: 'plan', style: turnStyle(sessionId, owner), status: 'awaiting',
     nodeRun: { targets, force: true, signature: preview.signature, runIds: preview.runIds },
     plan: { id: uid('pln'), title: 'Run existing nodes', summary: 'Existing node IDs and required upstream updates. No new flow is created.', workspace: 'node', steps: preview.steps, adjustments: [] },
     estimate: preview.estimate, stepStates: {}, stepGenerations: {},

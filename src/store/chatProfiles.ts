@@ -1,6 +1,9 @@
 import { uid } from '../lib/id';
+import { downloadBlob } from '../lib/media';
+import { brandSlug } from '../lib/format';
+import { escapeMention } from '../engine/params/mentions';
 import type { AgentStyle, LlmProviderId, Session } from '../engine/types';
-import { setComposer, useStore, type AppState } from './store';
+import { useStore, type AppState } from './store';
 import { toast } from './toasts';
 import { resetSessionLanes } from '../engine/agent/lanes';
 import {
@@ -66,6 +69,7 @@ export function resolveSessionProfile(
   return profiles[DEFAULT_PROFILE_ID];
 }
 
+
 /** Detects `@ProfileName` invocation at the start of a message (for reusing profiles as subagents). */
 export function findInvokedProfile(
   profiles: Record<string, ChatProfile>,
@@ -76,15 +80,79 @@ export function findInvokedProfile(
   const list = Object.values(profiles)
     .filter((p) => p.name.trim().length > 0)
     .sort((a, b) => b.name.length - a.name.length);
-  const low = trimmed.toLowerCase();
   for (const p of list) {
-    const token = `@${p.name.trim().toLowerCase()}`;
-    if (low === token || low.startsWith(`${token} `) || low.startsWith(`${token}:`) || low.startsWith(`${token},`)) {
-      const rest = trimmed.slice(token.length).replace(/^[\s:,]+/, '').trim();
-      return { profile: p, strippedText: rest };
-    }
+    const m = new RegExp(`^@${escapeMention(p.name.trim())}(?![\\p{L}\\p{N}_-])`, 'iu').exec(trimmed);
+    if (!m) continue;
+    return { profile: p, strippedText: trimmed.slice(m[0].length).replace(/^[\s:.,;!?]+/, '').trim() };
   }
   return null;
+}
+
+/** Session profile, or the profile invoked with `@Name` at the start of this request. */
+export function turnProfile(
+  state: Pick<AppState, 'chatProfiles' | 'sessions' | 'projects'>,
+  sessionId: string,
+  request?: string,
+): ChatProfile {
+  const invoked = request ? findInvokedProfile(ensureChatProfiles(state.chatProfiles), request) : null;
+  return invoked?.profile ?? resolveSessionProfile(state, sessionId);
+}
+
+/** Profile mode when the profile pins one; otherwise the composer. */
+export function agentStyleFor(
+  state: Pick<AppState, 'chatProfiles' | 'sessions' | 'projects' | 'composer'>,
+  sessionId: string,
+  request?: string,
+): AgentStyle {
+  const style = turnProfile(state, sessionId, request).agentStyle;
+  return style && style !== 'composer' ? style : state.composer.agentStyle;
+}
+
+type TurnSlice = Pick<AppState, 'chatProfiles' | 'sessions' | 'projects' | 'composer'>;
+
+/** Skill, workflow, kit and style of this turn: the profile when it pins one, otherwise the composer. */
+export function turnDefaults(state: TurnSlice, sessionId: string, request?: string): {
+  skillId: string | null;
+  workflowId: string | null;
+  kitId: string | null;
+  styleId: string | null;
+} {
+  const d = turnProfile(state, sessionId, request).defaults;
+  return {
+    skillId: (d?.skillId !== undefined ? d.skillId : state.composer.skillId) ?? null,
+    workflowId: (d?.workflowId !== undefined ? d.workflowId : state.composer.workflowId) ?? null,
+    kitId: (d?.kitId !== undefined ? d.kitId : state.composer.kitId) ?? null,
+    styleId: (d?.styleId !== undefined ? d.styleId : state.composer.styleId) ?? null,
+  };
+}
+
+/** Same state with this turn's profile defaults overlaid on the composer, without writing the store. */
+export function turnState<S extends TurnSlice>(state: S, sessionId: string, request?: string): S {
+  return { ...state, composer: { ...state.composer, ...turnDefaults(state, sessionId, request) } };
+}
+
+/** Why a plan cannot run on this profile, or null. */
+export function blockedPlanReason(
+  profile: ChatProfile,
+  workspace: string,
+  steps: ReadonlyArray<{ kind: string; op?: string }>,
+): string | null {
+  const fn = profile.functions;
+  if (workspace === 'designer' && !fn.designer) return 'Designer is off on this chat profile.';
+  if (workspace === 'node' && !fn.nodes) return 'Node Canvas is off on this chat profile.';
+  for (const s of steps) {
+    if (s.kind === 'image' && !fn.image) return 'Images are off on this chat profile.';
+    if ((s.kind === 'video' || (s.kind === 'op' && s.op === 'animate')) && !fn.video) return 'Video is off on this chat profile.';
+    if (s.kind === 'audio' && !fn.audio) return 'Audio is off on this chat profile.';
+    if (s.kind === 'model3d' && !fn.model3d) return '3D is off on this chat profile.';
+    if (s.kind === 'layer' && !fn.designer) return 'Designer is off on this chat profile.';
+  }
+  return null;
+}
+
+/** `@Name` choices for the composer mention menu. */
+export function profileMentionChoices(profiles: Record<string, ChatProfile>): Array<{ id: string; label: string; mention: string }> {
+  return listChatProfiles(profiles).map((p) => ({ id: `profile:${p.id}`, label: p.name, mention: `@${p.name}` }));
 }
 
 export function listChatProfiles(profiles: Record<string, ChatProfile>): ChatProfile[] {
@@ -152,13 +220,14 @@ export function updateChatProfile(id: string, patch: Partial<Omit<ChatProfile, '
       id: cur.id,
       builtIn: cur.builtIn,
       name: patch.name !== undefined ? (patch.name.replace(/\s+/g, ' ').trim().slice(0, 60) || cur.name) : cur.name,
-      description: patch.description !== undefined ? (patch.description.trim().slice(0, 240) || undefined) : cur.description,
-      instructions: patch.instructions !== undefined ? (patch.instructions.trim().slice(0, 4000) || undefined) : cur.instructions,
+      description: 'description' in patch ? (patch.description?.trim().slice(0, 240) || undefined) : cur.description,
+      instructions: 'instructions' in patch ? (patch.instructions?.trim().slice(0, 4000) || undefined) : cur.instructions,
       color: patch.color !== undefined ? normalizeProfileColor(patch.color) : cur.color,
       functions: patch.functions ? { ...cur.functions, ...patch.functions } : cur.functions,
       modelMode: nextModelMode,
       model: nextModelMode === 'custom' ? (patch.model ?? cur.model) : undefined,
-      quickReplies: patch.quickReplies !== undefined ? patch.quickReplies.map((q) => q.trim()).filter(Boolean).slice(0, 8) : cur.quickReplies,
+      quickReplies: 'quickReplies' in patch ? (patch.quickReplies ?? []).map((q) => q.trim()).filter(Boolean).slice(0, 8) : cur.quickReplies,
+      offlineRules: 'offlineRules' in patch ? (patch.offlineRules?.length ? patch.offlineRules : undefined) : cur.offlineRules,
       updatedAt: Date.now(),
     };
     return { chatProfiles: { ...profiles, [id]: next } };
@@ -223,14 +292,6 @@ export function assignSessionProfile(sessionId: string, profileId: string): void
       },
     };
   });
-  // Apply profile defaults into composer when explicitly configured on the profile.
-  const composerPatch: Partial<AppState['composer']> = {};
-  if (profile.agentStyle && profile.agentStyle !== 'composer') composerPatch.agentStyle = profile.agentStyle;
-  if (profile.defaults?.skillId !== undefined) composerPatch.skillId = profile.defaults.skillId;
-  if (profile.defaults?.workflowId !== undefined) composerPatch.workflowId = profile.defaults.workflowId;
-  if (profile.defaults?.kitId !== undefined) composerPatch.kitId = profile.defaults.kitId;
-  if (profile.defaults?.styleId !== undefined) composerPatch.styleId = profile.defaults.styleId;
-  if (Object.keys(composerPatch).length) setComposer(composerPatch);
 }
 
 export function assignProjectProfile(projectId: string, profileId: string | undefined): void {
@@ -327,12 +388,6 @@ export function exportSessionChatMarkdown(sessionId: string): void {
   const profile = resolveSessionProfile(st, sessionId);
   const md = formatSessionChatMarkdown(s, profile.name);
   const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  const slug = (s.title || 'chat').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chat';
-  a.href = url;
-  a.download = `${slug}-chat.md`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(blob, `${brandSlug(s.title || 'chat', 'chat')}-chat.md`);
   toast('Chat exported as Markdown', 'success');
 }

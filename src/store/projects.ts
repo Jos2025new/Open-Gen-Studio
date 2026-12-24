@@ -5,6 +5,7 @@ import { createSession, useStore } from './store';
 import { toast } from './toasts';
 import { visibleSessions } from './spaceSession';
 import { isListed } from '../lib/assetFilter';
+import { COLOR_PRESETS } from '../lib/colorPresets';
 
 /**
  * Projects (folders grouping sessions and Library items).
@@ -55,14 +56,7 @@ export interface ProjectColorPreset {
 
 export const PROJECT_COLOR_PRESETS: readonly ProjectColorPreset[] = [
   { id: 'default', label: 'Default', value: undefined },
-  { id: 'blue', label: 'Blue', value: '#3b82f6' },
-  { id: 'indigo', label: 'Indigo', value: '#6366f1' },
-  { id: 'violet', label: 'Violet', value: '#8b5cf6' },
-  { id: 'rose', label: 'Rose', value: '#ec4899' },
-  { id: 'amber', label: 'Amber', value: '#f59e0b' },
-  { id: 'emerald', label: 'Emerald', value: '#10b981' },
-  { id: 'teal', label: 'Teal', value: '#14b8a6' },
-  { id: 'slate', label: 'Slate', value: '#64748b' },
+  ...COLOR_PRESETS,
 ];
 
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;

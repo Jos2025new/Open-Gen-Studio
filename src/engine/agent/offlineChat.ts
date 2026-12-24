@@ -1,4 +1,5 @@
 import { detectLang, type Lang } from '../../lib/lang';
+import { escapeMention } from '../params/mentions';
 import type { ChatProfile, ChatProfileFunctions } from '../../store/chatProfiles';
 
 export interface OfflineChatInput {
@@ -6,19 +7,6 @@ export interface OfflineChatInput {
   profile: ChatProfile;
   modelLabel: string;
   turnIndex?: number;
-}
-
-const ES_HINT_RE = /\b(hola|buenas|buenos|gracias|ayuda|como|cómo|que|qué|quien|quién|puedes|hacer|crear|imagen|imagenes|imágenes|vídeo|diseño|diseñador|capas|nodos|perfil|perfiles|proyecto|proyectos|modelo|modelos|precio|precios|costo|costos|presupuesto|ejemplos|chao|adios|adiós|genial|perfecto|listo|conectar|biblioteca|marca|estilos|sin ia|modo local|funciona|sirve|tarifas)\b/i;
-const EN_HINT_RE = /\b(hello|hi|hey|thanks|thank you|help|how|what|who|can you|make|create|image|video|design|designer|layers|nodes|profile|profiles|project|projects|model|models|price|cost|budget|ideas|examples|bye|goodbye|awesome|great|connect|library|brand|styles|offline|local mode|works)\b/i;
-
-function detectChatLang(text: string): Lang {
-  const base = detectLang(text);
-  if (/[¿¡ñÑ]/.test(text)) return 'es';
-  const esHits = (text.match(new RegExp(ES_HINT_RE.source, 'gi')) ?? []).length;
-  const enHits = (text.match(new RegExp(EN_HINT_RE.source, 'gi')) ?? []).length;
-  if (esHits > enHits) return 'es';
-  if (enHits > esHits) return 'en';
-  return base;
 }
 
 function hashText(s: string): number {
@@ -84,7 +72,7 @@ const INTENTS: readonly IntentSpec[] = [
   },
   {
     id: 'identity',
-    match: /(qui[eé]n\s+eres|qu[eé]\s+eres|qu[eé]\s+perfil|cu[aá]l\s+es\s+tu\s+nombre|h[aá]blame\s+de\s+ti|who\s+are\s+you|what\s+are\s+you|which\s+profile|your\s+name|about\s+yourself|qu[eé]\s+modelo\s+(usas|tienes)|what\s+model)/i,
+    match: /(qui[eé]n\s+eres|qu[eé]\s+eres|qu[eé]\s+perfil|cu[aá]l\s+es\s+tu\s+nombre|h[aá]blame\s+de\s+ti|who\s+are\s+you\b|what\s+are\s+you\b|which\s+profile|your\s+name|about\s+yourself|qu[eé]\s+modelo\s+(usas|tienes)|what\s+model)/i,
     es: [
       'Soy el perfil **{name}** ({desc}). Ahora mismo opero con **{model}** y tengo activas estas funciones: {funcs}.',
       'Estás usando el perfil **{name}**. {desc} · Modelo actual: **{model}**. Puedes editar mi avatar, color, instrucciones y reglas offline tocando mi nombre arriba.',
@@ -182,7 +170,7 @@ const INTENTS: readonly IntentSpec[] = [
   },
   {
     id: 'projects',
-    match: /(proyecto|proyectos|project|projects|documento|documentos|document|documents|carpeta|organizar)/i,
+    match: /^(?!.*(cu[aá]nto\s+cuesta|precio|precios|costo|costos|presupuesto|price|prices|cost|budget)).*(proyecto|proyectos|project|projects|documento|documentos|document|documents|carpeta|organizar)/i,
     es: [
       'Los **Proyectos** agrupan sesiones, assets y documentos (`.md`, `.txt`, `.docx`, `.pdf`, `.svg`) bajo una misma carpeta con color e ícono. Además, puedes asignar un perfil de chat predeterminado a cada proyecto.',
       'Desde la vista de **Info** de este chat puedes vincular la sesión a un Proyecto existente o revisar los medios y documentos compartidos aquí.',
@@ -295,27 +283,27 @@ const FALLBACK = {
   ],
 } as const;
 
-function escapeRe(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function matchCustomRule(profile: ChatProfile, text: string, lang: Lang, turnIndex: number): string | null {
   const rules = profile.offlineRules;
   if (!rules?.length) return null;
   const low = text.trim().toLowerCase();
   for (const rule of rules) {
+    if (!rule || !Array.isArray(rule.triggers)) continue;
     const matched = rule.triggers.some((t) => {
       const needle = t.trim().toLowerCase();
       if (!needle) return false;
       const re = needle.startsWith('/')
-        ? new RegExp(`(^|\\s)${escapeRe(needle)}(?=$|[\\s.,!?;:])`, 'i')
-        : new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(needle)}(?=$|[^\\p{L}\\p{N}])`, 'iu');
+        ? new RegExp(`(^|\\s)${escapeMention(needle)}(?=$|[\\s.,!?;:])`, 'i')
+        : new RegExp(`(^|[^\\p{L}\\p{N}])${escapeMention(needle)}(?=$|[^\\p{L}\\p{N}])`, 'iu');
       return re.test(low);
     });
     if (!matched) continue;
+    const repliesEs = Array.isArray(rule.repliesEs) ? rule.repliesEs : [];
+    const repliesEn = Array.isArray(rule.repliesEn) ? rule.repliesEn : [];
     const pool = lang === 'es'
-      ? (rule.repliesEs.length ? rule.repliesEs : rule.repliesEn)
-      : (rule.repliesEn.length ? rule.repliesEn : rule.repliesEs);
+      ? (repliesEs.length ? repliesEs : repliesEn)
+      : (repliesEn.length ? repliesEn : repliesEs);
     const chosen = pickVariant(pool, text, turnIndex);
     if (chosen) return chosen;
   }
@@ -328,7 +316,7 @@ function matchCustomRule(profile: ChatProfile, text: string, lang: Lang, turnInd
  */
 export function buildOfflineChatReply(input: OfflineChatInput): string {
   const { text, profile, modelLabel, turnIndex = 0 } = input;
-  const lang = detectChatLang(text);
+  const lang = detectLang(text);
   if (profile.functions.offlineReplies === false) {
     return lang === 'es'
       ? 'Las respuestas offline están desactivadas en este perfil. Conecta un proveedor en Settings o actívalas en Profile info → Edit.'

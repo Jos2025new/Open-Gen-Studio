@@ -3,10 +3,10 @@ import { activeSkill, workflowById } from '../skills';
 import type { Workspace } from '../types';
 import { uid } from '../../lib/id';
 import { appendFeed } from '../../store/store';
-import { findInvokedProfile, resolveSessionProfile } from '../../store/chatProfiles';
+import { findInvokedProfile, turnDefaults, turnProfile } from '../../store/chatProfiles';
 import { offlinePlan } from './offline';
 import { startTurnLog, type TurnOutcome, type TurnRoute } from './agentUtils';
-import { agentOf, designerDims, feedBase, get, messageMeta, notice, presentPlan, showQuestions } from './runtimeShared';
+import { agentOf, designerDims, feedBase, get, messageMeta, notice, presentPlan, showQuestions, turnStyle } from './runtimeShared';
 
 export async function offlineTurn(sessionId: string, owner: string, workspace: Workspace, route: TurnRoute, runId = uid('turn')): Promise<void> {
   const end = startTurnLog(sessionId, 'offline', route, runId);
@@ -16,9 +16,9 @@ export async function offlineTurn(sessionId: string, owner: string, workspace: W
 async function offlinePass(sessionId: string, owner: string, workspace: Workspace, runId: string): Promise<TurnOutcome> {
   const draft = agentOf(sessionId, owner).draft ?? { request: '', answers: {}, attachments: [] };
   const st = get();
-  const baseProfile = resolveSessionProfile(st, sessionId);
   const invoked = findInvokedProfile(st.chatProfiles, draft.request);
-  const activeProfile = invoked?.profile ?? baseProfile;
+  const activeProfile = turnProfile(st, sessionId, draft.request);
+  const defaults = turnDefaults(st, sessionId, draft.request);
   const effectiveRequest = invoked ? (invoked.strippedText || 'help') : draft.request;
   const assistantCount = (st.sessions[sessionId]?.feed ?? []).filter((f) => f.type === 'assistant').length;
   const docDims = workspace === 'designer' ? activeDoc(sessionId) ?? designerDims() : undefined;
@@ -27,11 +27,11 @@ async function offlinePass(sessionId: string, owner: string, workspace: Workspac
     answers: draft.answers,
     round: agentOf(sessionId, owner).questionRound,
     maxRounds: st.settings.guidedRounds,
-    style: activeProfile.agentStyle && activeProfile.agentStyle !== 'composer' ? activeProfile.agentStyle : st.composer.agentStyle,
+    style: turnStyle(sessionId, owner),
     workspace,
     attachments: draft.attachments.map((id) => ({ id, kind: st.assets[id]?.kind ?? 'image' })).filter((a) => st.assets[a.id]),
-    skillHint: activeSkill(st.composer.skillId, st.composer.workflowId)?.promptHint,
-    workflow: workflowById(st.composer.workflowId),
+    skillHint: activeSkill(defaults.skillId, defaults.workflowId)?.promptHint,
+    workflow: workflowById(defaults.workflowId),
     doc: docDims ? { width: docDims.width, height: docDims.height } : undefined,
     profile: activeProfile,
     modelLabel: 'Local · Offline',

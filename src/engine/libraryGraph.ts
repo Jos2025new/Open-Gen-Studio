@@ -65,6 +65,15 @@ export function libraryAssetOwners(library: readonly Subject[]): Map<string, Sub
 }
 export const libraryAssetSet = (library: readonly Subject[]): Set<string> => new Set(libraryAssetOwners(library).keys());
 
+/** Library images plus chat-profile avatar files: both outlive the session that made them. */
+export function keptAssetSet(st: { library: readonly Subject[]; chatProfiles?: Record<string, { avatar?: { kind: string; value: string } }> }): Set<string> {
+  const kept = libraryAssetSet(st.library);
+  for (const p of Object.values(st.chatProfiles ?? {})) {
+    if (p.avatar?.kind === 'asset' && p.avatar.value) kept.add(p.avatar.value);
+  }
+  return kept;
+}
+
 const assetMeta = (assets: Record<string, unknown>, aid?: string | null): string => {
   const a = aid && assets[aid] && typeof assets[aid] === 'object' ? (assets[aid] as Partial<Asset>) : undefined;
   return a ? `${a.width && a.height ? ` ${a.width}x${a.height}` : ''}${a.origin ? ` (${a.origin})` : ''}` : '';

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, Cpu, Pencil, Plus, Trash2, Type, Upload } from '../ui/icons';
 import {
   CHAT_THEME_PRESETS,
@@ -22,8 +22,11 @@ import { LLM_LABELS } from '../../engine/providers/llm';
 import { loadLlmCatalog } from '../../engine/catalog';
 import { uploadFiles } from '../../engine/assetActions';
 import { uid } from '../../lib/id';
+import { AGENT_MODES } from '../composer/AgentControls';
 import type { AgentStyle, LlmProviderId } from '../../engine/types';
+import { Field, Segmented, Toggle } from '../ui/primitives';
 import { ChatAvatar } from './ChatAvatar';
+import { ProfileLlmPicker } from './ProfileLlmPicker';
 
 const FUNCTION_META: ReadonlyArray<{ key: keyof ChatProfileFunctions; label: string; desc: string }> = [
   { key: 'image', label: 'Images', desc: 'Generate & edit images' },
@@ -85,6 +88,9 @@ export function ChatProfileEditor({
     [assets],
   );
   const providerModels = llmCatalog[customProvider] ?? [];
+  useEffect(() => {
+    if (modelMode === 'custom') void loadLlmCatalog(customProvider);
+  }, [modelMode, customProvider]);
 
   const handleUploadAvatar = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -252,30 +258,22 @@ export function ChatProfileEditor({
         </div>
 
         <section className="cp-card cp-form-card">
-          <label className="cp-field">
-            <span>Name</span>
+          <Field label="Name">
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Art Director, Offline Helper…" maxLength={60} />
-          </label>
-          <label className="cp-field">
-            <span>Description</span>
+          </Field>
+          <Field label="Description">
             <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short role shown under the profile name" maxLength={240} />
-          </label>
-          <div className="cp-field">
-            <span>Outer ring</span>
-            <div className="cp-chip-row">
-              {([
-                ['none', 'None'],
-                ['solid', 'Solid'],
-                ['multicolor', 'Multicolor'],
-              ] as const).map(([id, label]) => (
-                <button key={id} type="button" className={`cp-choice-chip ${ringStyle === id ? 'is-on' : ''}`} onClick={() => setRingStyle(id)}>
-                  {label}
-                </button>
-              ))}
-            </div>
+          </Field>
+          <div className="field">
+            <span className="field-label">Outer ring</span>
+            <Segmented size="sm" value={ringStyle} onChange={setRingStyle} options={[
+              { value: 'none', label: 'None' },
+              { value: 'solid', label: 'Solid' },
+              { value: 'multicolor', label: 'Multicolor' },
+            ]} />
           </div>
-          <div className="cp-field">
-            <span>Accent color</span>
+          <div className="field">
+            <span className="field-label">Accent color</span>
             <div className="cp-color-row">
               {PROFILE_COLOR_PRESETS.map((c) => (
                 <button
@@ -291,92 +289,65 @@ export function ChatProfileEditor({
               <input type="color" className="cp-color-input" value={color} onChange={(e) => setColor(e.target.value)} aria-label="Custom color" />
             </div>
           </div>
-          <div className="cp-field">
-            <span>Chat theme</span>
-            <div className="cp-chip-row">
-              {CHAT_THEME_PRESETS.map((t) => (
-                <button key={t.id} type="button" className={`cp-choice-chip ${chatTheme === t.id ? 'is-on' : ''}`} onClick={() => setChatTheme(t.id)} title={t.desc}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
+          <div className="field">
+            <span className="field-label">Chat theme</span>
+            <Segmented size="sm" value={chatTheme} onChange={setChatTheme} options={CHAT_THEME_PRESETS.map((t) => ({ value: t.id, label: t.label, tip: t.desc }))} />
           </div>
         </section>
 
         <section className="cp-card cp-form-card">
           <div className="cp-section-head">Model &amp; behavior</div>
-          <div className="cp-field">
-            <span>Model source</span>
-            <div className="cp-chip-row">
-              <button type="button" className={`cp-choice-chip ${modelMode === 'composer' ? 'is-on' : ''}`} onClick={() => setModelMode('composer')}>Follow composer</button>
-              <button type="button" className={`cp-choice-chip ${modelMode === 'custom' ? 'is-on' : ''}`} onClick={() => setModelMode('custom')}>Custom model</button>
-              <button type="button" className={`cp-choice-chip ${modelMode === 'offline' ? 'is-on' : ''}`} onClick={() => setModelMode('offline')}>Offline / Local</button>
-            </div>
+          <div className="field">
+            <span className="field-label">Model source</span>
+            <Segmented size="sm" value={modelMode} onChange={setModelMode} options={[
+              { value: 'composer', label: 'Follow composer' },
+              { value: 'custom', label: 'Custom model' },
+              { value: 'offline', label: 'Offline / Local' },
+            ]} />
           </div>
 
           {modelMode === 'custom' ? (
-            <div className="cp-two-col">
-              <label className="cp-field">
-                <span>Provider</span>
+            <>
+              <Field label="Provider">
                 <select value={customProvider} onChange={(e) => { const next = e.target.value as LlmProviderId; setCustomProvider(next); setCustomModel(''); void loadLlmCatalog(next); }}>
                   {(['openrouter', 'nanogpt', 'atlas'] as const).map((p) => (
                     <option key={p} value={p}>{LLM_LABELS[p]}</option>
                   ))}
                 </select>
-              </label>
-              <label className="cp-field">
-                <span>Model</span>
-                {providerModels.length ? (
-                  <select value={customModel} onChange={(e) => setCustomModel(e.target.value)}>
-                    <option value="">Select model…</option>
-                    {providerModels.map((m) => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input type="text" value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="e.g. openai/gpt-4o-mini" />
-                )}
-              </label>
-            </div>
+              </Field>
+              <div className="field">
+                <span className="field-label">Model</span>
+                <ProfileLlmPicker models={providerModels} value={customModel} onChange={setCustomModel} />
+              </div>
+            </>
           ) : null}
 
-          <div className="cp-field">
-            <span>Agent mode</span>
-            <div className="cp-chip-row">
-              {(['composer', 'auto', 'guided', 'direct'] as const).map((m) => (
-                <button key={m} type="button" className={`cp-choice-chip ${agentStyle === m ? 'is-on' : ''}`} onClick={() => setAgentStyle(m)}>
-                  {m === 'composer' ? 'Composer' : m[0].toUpperCase() + m.slice(1)}
-                </button>
-              ))}
-            </div>
+          <div className="field">
+            <span className="field-label">Agent mode</span>
+            <Segmented size="sm" value={agentStyle} onChange={setAgentStyle} options={[{ value: 'composer', label: 'Composer' }, ...AGENT_MODES.map((m) => ({ value: m.value, label: m.label, tip: m.tip }))]} />
           </div>
 
-          <label className="cp-field">
-            <span>Instructions (system persona)</span>
+          <Field label="Instructions (system persona)">
             <textarea
               rows={3}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
               placeholder="Optional tone, creative rules, or domain focus for this profile…"
             />
-          </label>
+          </Field>
         </section>
 
         <section className="cp-card cp-form-card">
           <div className="cp-section-head">Functions &amp; capabilities</div>
           <div className="cp-toggle-list">
             {FUNCTION_META.map((f) => (
-              <label key={f.key} className="cp-toggle-row">
+              <div key={f.key} className="cp-toggle-row">
                 <span className="cp-toggle-text">
                   <strong>{f.label}</strong>
                   <span className="faint">{f.desc}</span>
                 </span>
-                <input
-                  type="checkbox"
-                  checked={functions[f.key]}
-                  onChange={(e) => setFunctions((cur) => ({ ...cur, [f.key]: e.target.checked }))}
-                />
-              </label>
+                <Toggle checked={functions[f.key]} onChange={(v) => setFunctions((cur) => ({ ...cur, [f.key]: v }))} label={f.label} />
+              </div>
             ))}
           </div>
         </section>
@@ -384,34 +355,30 @@ export function ChatProfileEditor({
         <section className="cp-card cp-form-card">
           <div className="cp-section-head">Studio presets (optional)</div>
           <div className="cp-two-col">
-            <label className="cp-field">
-              <span>Skill</span>
+            <Field label="Skill">
               <select value={skillId} onChange={(e) => setSkillId(e.target.value)}>
                 <option value="">None (composer)</option>
                 {SKILLS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-            </label>
-            <label className="cp-field">
-              <span>Workflow</span>
+            </Field>
+            <Field label="Workflow">
               <select value={workflowId} onChange={(e) => setWorkflowId(e.target.value)}>
                 <option value="">None (composer)</option>
                 {WORKFLOWS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
-            </label>
-            <label className="cp-field">
-              <span>Brand Kit</span>
+            </Field>
+            <Field label="Brand Kit">
               <select value={kitId} onChange={(e) => setKitId(e.target.value)}>
                 <option value="">None (composer)</option>
                 {kits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
               </select>
-            </label>
-            <label className="cp-field">
-              <span>Visual Style</span>
+            </Field>
+            <Field label="Visual Style">
               <select value={styleId} onChange={(e) => setStyleId(e.target.value)}>
                 <option value="">None (composer)</option>
                 {styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-            </label>
+            </Field>
           </div>
         </section>
 
@@ -422,15 +389,14 @@ export function ChatProfileEditor({
               <Plus size={13} /> Add rule
             </button>
           </div>
-          <label className="cp-field">
-            <span>Quick reply chips (one per line)</span>
+          <Field label="Quick reply chips (one per line)">
             <textarea
               rows={3}
               value={quickRepliesText}
               onChange={(e) => setQuickRepliesText(e.target.value)}
               placeholder={'¿Qué puedes hacer?\nDame ideas\nHow does Designer work?'}
             />
-          </label>
+          </Field>
           {rules.map((r, idx) => (
             <div key={r.id} className="cp-rule-box">
               <div className="cp-rule-head">

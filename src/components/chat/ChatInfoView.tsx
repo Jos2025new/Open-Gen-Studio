@@ -55,6 +55,8 @@ import { PanelEmbed } from '../shell/panelEmbed';
 import { ChatAvatar } from './ChatAvatar';
 import { resolveProfileModelSubtitle } from './ChatHeader';
 import { ChatProfileEditor } from './ChatProfileEditor';
+import { MenuConfirm } from '../ui/PanelControls';
+import { Segmented } from '../ui/primitives';
 
 type InfoSubView = 'main' | 'media' | 'starred' | 'providers' | 'spending' | 'spending-details' | 'generations' | 'edit' | 'new';
 
@@ -503,18 +505,7 @@ export function ChatInfoView({
           </button>
           {themeOpen ? (
             <div className="cp-row-expand">
-              <div className="cp-chip-row">
-                {CHAT_THEME_PRESETS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`cp-choice-chip ${activeTheme === t.id ? 'is-on' : ''}`}
-                    onClick={() => setSessionChatTheme(sessionId, t.id)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              <Segmented size="sm" value={activeTheme} onChange={(id) => setSessionChatTheme(sessionId, id)} options={CHAT_THEME_PRESETS.map((t) => ({ value: t.id, label: t.label, tip: t.desc }))} />
             </div>
           ) : null}
 
@@ -592,13 +583,7 @@ export function ChatInfoView({
             <span className="cp-row-label is-accent">Duplicate profile</span>
           </button>
           {confirmClear ? (
-            <div className="cp-confirm-row">
-              <span>Clear all messages in this chat?</span>
-              <div className="cp-confirm-btns">
-                <button type="button" onClick={() => setConfirmClear(false)}>Cancel</button>
-                <button type="button" className="is-danger" onClick={() => { clearSessionChat(sessionId); setConfirmClear(false); onClose(); }}>Clear</button>
-              </div>
-            </div>
+            <MenuConfirm text="Clear all messages in this chat?" action="Clear" onCancel={() => setConfirmClear(false)} onConfirm={() => { clearSessionChat(sessionId); setConfirmClear(false); onClose(); }} />
           ) : (
             <button type="button" className="cp-row" onClick={() => setConfirmClear(true)}>
               <Trash2 size={16} className="cp-row-icon is-danger" />
@@ -607,13 +592,7 @@ export function ChatInfoView({
           )}
           {!profile.builtIn ? (
             confirmDelete ? (
-              <div className="cp-confirm-row">
-                <span>Delete profile &ldquo;{profile.name}&rdquo;?</span>
-                <div className="cp-confirm-btns">
-                  <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                  <button type="button" className="is-danger" onClick={() => { deleteChatProfile(profile.id); setConfirmDelete(false); }}>Delete</button>
-                </div>
-              </div>
+              <MenuConfirm text={`Delete profile “${profile.name}”?`} action="Delete" onCancel={() => setConfirmDelete(false)} onConfirm={() => { deleteChatProfile(profile.id); setConfirmDelete(false); }} />
             ) : (
               <button type="button" className="cp-row" onClick={() => setConfirmDelete(true)}>
                 <Trash2 size={16} className="cp-row-icon is-danger" />

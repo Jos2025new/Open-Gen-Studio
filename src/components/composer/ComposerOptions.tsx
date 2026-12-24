@@ -1,19 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bot, Check, ChevronDown, ChevronRight, FolderOpen, LayoutGrid, MessageSquare, Network, Paperclip, PenTool, Plus, Sparkles, Workflow } from '../ui/icons';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Bot, Check, ChevronDown, ChevronRight, FolderOpen, LayoutGrid, Paperclip, Plus, Sparkles } from '../ui/icons';
 import { MODES } from './ModeMenu';
 import { AssetMedia } from '../ui/AssetMedia';
 import { openLibrary, openOmni } from '../shell/navModel';
-import type { SessionSpaceId } from '../shell/SpaceTabsButton';
+import { SESSION_SPACES, type SessionSpaceId } from '../shell/SpaceTabsButton';
 import { isListed } from '../../lib/assetFilter';
 import { Popover, usePopover, type Placement } from '../ui/Popover';
 import { setComposer, setUi, useStore } from '../../store/store';
-
-const SPACES: Array<{ id: SessionSpaceId; label: string; icon: typeof MessageSquare }> = [
-  { id: 'chat', label: 'Chat', icon: MessageSquare },
-  { id: 'node', label: 'Nodes', icon: Workflow },
-  { id: 'designer', label: 'Designer', icon: PenTool },
-  { id: 'omni', label: 'Omnicanvas', icon: Network },
-];
 
 function Row({ icon, label, right, active, disabled, tip, onClick }: { icon?: ReactNode; label: ReactNode; right?: ReactNode; active?: boolean; disabled?: boolean; tip?: string; onClick: () => void }) {
   return <button type="button" className={`composer-options-file ${active ? 'is-active' : ''}`} disabled={disabled} data-tip={tip} onClick={onClick}>
@@ -28,16 +21,10 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
   const mode = useStore((s) => s.composer.mode);
   const workspace = useStore((s) => s.ui.workspace);
   const omni = useStore((s) => Boolean(s.ui.omni));
-  const openSpacesRaw = useStore((s) => s.sessions[s.activeSessionId]?.openSpaces);
   const dockPref = useStore((s) => s.ui.designerDock) ?? 'tools';
   const assets = useStore((s) => s.assets);
 
   const activeSpace: SessionSpaceId = omni ? 'omni' : workspace;
-  const activeSpaces = useMemo(() => {
-    const list = Array.isArray(openSpacesRaw) && openSpacesRaw.length ? openSpacesRaw : [activeSpace];
-    const ids = list.includes(activeSpace) ? list : [...list, activeSpace];
-    return SPACES.filter((s) => ids.includes(s.id));
-  }, [openSpacesRaw, activeSpace]);
 
   useEffect(() => {
     if (!pop.open) {
@@ -149,7 +136,7 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
             </button>
             {expanded === 'spaces' ? (
               <div className="control-center-group-body">
-                {activeSpaces.map((s) => {
+                {SESSION_SPACES.map((s) => {
                   const on = s.id === activeSpace && (s.id !== 'designer' || toolsShown);
                   return (
                     <Row

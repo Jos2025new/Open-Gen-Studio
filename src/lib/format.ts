@@ -79,3 +79,10 @@ export function truncate(s: string, max: number): string {
 export function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
+
+/** File-safe slug used by brand export and chat markdown download. */
+export function brandSlug(raw: string, fallback = 'asset', maxLen = 64): string {
+  const s = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const base = (s || fallback).slice(0, maxLen).replace(/-+$/g, '');
+  return base || fallback.slice(0, maxLen) || 'asset';
+}

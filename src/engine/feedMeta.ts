@@ -95,6 +95,26 @@ export function formatMessageDateTime(ts: number, timeZone?: string): string {
   return dateTimeFormatterFor(timeZone).format(ts);
 }
 
+const shortTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+let defaultShortTimeFormatter: Intl.DateTimeFormat | undefined;
+const SHORT_TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+
+/** Clock time in the message's saved zone, for the compact meta line. */
+export function formatMessageTimeShort(ts: number, timeZone?: string): string {
+  if (timeZone) {
+    const cached = shortTimeFormatters.get(timeZone);
+    if (cached) return cached.format(ts);
+    try {
+      const fmt = new Intl.DateTimeFormat(undefined, { ...SHORT_TIME_OPTIONS, timeZone });
+      shortTimeFormatters.set(timeZone, fmt);
+      return fmt.format(ts);
+    } catch {
+      // Unknown zone falls back to local time.
+    }
+  }
+  return (defaultShortTimeFormatter ??= new Intl.DateTimeFormat(undefined, SHORT_TIME_OPTIONS)).format(ts);
+}
+
 export function shortModelName(model: string): string {
   return model.replace(/^[^/]+\//, '');
 }

@@ -9,6 +9,7 @@ import type { partsOfSteps } from './settingsParts';
 import type { activityLog } from './activityLog';
 import { canonicalJson } from './agentUtils';
 import { draftGate } from './draftActions';
+import { turnStyle } from './turnStyle';
 import { recordMetric } from './metrics';
 import { waitHooks } from './schemaWait';
 import { formatZodError, proposePlanSchema, toRawPlan } from './tools';
@@ -97,20 +98,21 @@ export async function handleProposePlanCall(opts: {
     if (!feed.slice(userAt + 1).some((f) => f.type === 'settings' && f.status === 'confirmed')) deps.patchAgent(sessionId, { settingsParts: undefined }, owner);
   }
   // Guided confirms settings per request; the session model still persists.
-  if (workspace !== 'node' && deps.get().composer.agentStyle === 'guided' && deps.mine().questionRound === 0) {
+  if (workspace !== 'node' && turnStyle(sessionId, owner) === 'guided' && deps.mine().questionRound === 0) {
     respond('Guided mode: ask your questions first (ask_questions, one card), then propose the plan.');
     return { status: 'continue' };
   }
 
   const kinds = v.data.steps.map((st) => (st.kind === 'op' && (OPS as Record<string, { engine: string }>)[st.op ?? '']?.engine === 'edit' ? 'image' : st.kind));
-  const gate = workspace !== 'node' && deps.get().composer.agentStyle !== 'direct' ? planRequiresSettings(workspace, kinds, (deps.get().composer.agentStyle === 'guided' ? Object.fromEntries((deps.mine().settingsParts ?? []).map((p) => [p.kind, p])) : deps.mine().settings)) : null;
-  const draft = workspace === 'node' ? null : draftGate(v.data.steps, deps.feedOfAgent(sessionId, owner), deps.get().composer.agentStyle, v.data.revision === true);
-  if (gate || draft || (deps.get().composer.agentStyle === 'auto' && await deps.modelsNeedSettings(sessionId, owner, v.data.steps))) {
+  const style = turnStyle(sessionId, owner);
+  const gate = workspace !== 'node' && style !== 'direct' ? planRequiresSettings(workspace, kinds, (style === 'guided' ? Object.fromEntries((deps.mine().settingsParts ?? []).map((p) => [p.kind, p])) : deps.mine().settings)) : null;
+  const draft = workspace === 'node' ? null : draftGate(v.data.steps, deps.feedOfAgent(sessionId, owner), style, v.data.revision === true);
+  if (gate || draft || (style === 'auto' && await deps.modelsNeedSettings(sessionId, owner, v.data.steps))) {
     // Auto: the app confirms itself and answers with the effective settings; the plan is not shown (a flow step, not a rejection).
-    const told = deps.get().composer.agentStyle === 'auto' ? await deps.settingsForPlan(sessionId, owner, deps.rowCanvas(workspace), callId, v.data.steps, until, log, turnMeta()) : (gate ?? draft)!;
+    const told = style === 'auto' ? await deps.settingsForPlan(sessionId, owner, deps.rowCanvas(workspace), callId, v.data.steps, until, log, turnMeta()) : (gate ?? draft)!;
     if (told !== null) {
       let roundBack = false;
-      if (deps.get().composer.agentStyle !== 'auto') recordMetric(sessionId, { type: 'rejected' });
+      if (style !== 'auto') recordMetric(sessionId, { type: 'rejected' });
       else if (!state.settled) { state.settled = true; roundBack = true; }
       respond(told);
       return { status: 'continue', roundBack };

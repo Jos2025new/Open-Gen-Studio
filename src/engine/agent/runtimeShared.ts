@@ -19,10 +19,11 @@ import { activeStyle } from '../activeStyle';
 import { LLM_LABELS, type ChatResult } from '../providers/llm';
 import { composerChosen, defaultModelChoice, defaultModelFor, resolveModel, lineRoutes, sentModelRef } from '../catalog';
 import { VISUAL_MEDIA_KINDS, type AgentQuestion, type AgentState, type Estimate, type LlmProviderId, type MediaKind, type NoticeFeedItem, type Plan, type PlanFeedItem, type QuestionsFeedItem, type Session, type StepState, type Workspace } from '../types';
-import { localTimeZone, type ChatMessageMeta } from '../feedMeta';
+import { localTimeZone, shortModelName, type ChatMessageMeta } from '../feedMeta';
 import { placeFor } from '../place';
 import { appendFeed, patchSession, toast, updateFeedItem, useStore } from '../../store/store';
-import { resolveSessionProfile } from '../../store/chatProfiles';
+import { blockedPlanReason, turnProfile, turnState } from '../../store/chatProfiles';
+import { turnStyle } from './turnStyle';
 import { editCompound, onNodesRemoved } from '../nodecore/edit';
 import { suggestModel } from './modelIndex';
 import { recordMetric } from './metrics';
@@ -30,6 +31,8 @@ import { gateOps } from './force';
 import { agentCanvas } from './agentCanvas';
 import { watchModel } from './turnStop';
 import { approvePlan, removeDraftNodes } from './planRun';
+
+export { turnStyle };
 
 export const get = useStore.getState;
 /** One controller per turn, by session: a turn in one session never stops or clears another's. */
@@ -70,7 +73,7 @@ export function session(id: string): Session {
 export function requestGate(sessionId: string, owner: string) {
   const draft = agentOf(sessionId, owner).draft;
   const inputs = (draft?.attachments ?? []).flatMap((id) => (get().assets[id] ? [get().assets[id]] : []));
-  return gateOps(draft?.request ?? '', inputs, get().composer.agentStyle === 'direct');
+  return gateOps(draft?.request ?? '', inputs, turnStyle(sessionId, owner) === 'direct');
 }
 
 
@@ -183,10 +186,13 @@ export function agentChoice(sessionId: string = get().activeSessionId, agentNode
   const chosen = own?.kind === 'ref' ? own.llm : undefined;
   if (chosen) return { provider: chosen.provider as LlmProviderId | 'offline', model: chosen.model };
   const st = get();
-  const profile = resolveSessionProfile(st, sessionId);
+  const profile = turnProfile(st, sessionId, agentOf(sessionId, resolveOwner(sessionId, agentNodeId)).draft?.request);
   if (profile.modelMode === 'offline') return { provider: 'offline', model: '' };
-  if (profile.modelMode === 'custom' && profile.model?.provider && profile.model.model) {
-    return { provider: profile.model.provider, model: profile.model.model };
+  if (profile.modelMode === 'custom') {
+    if (profile.model?.provider && profile.model.provider !== 'offline' && profile.model.model?.trim()) {
+      return { provider: profile.model.provider, model: profile.model.model };
+    }
+    return { provider: 'offline', model: '' };
   }
   return st.settings.agent;
 }
@@ -202,7 +208,7 @@ export function agentEngine(sessionId: string = get().activeSessionId, agentNode
 
 export function engineLabel(sessionId: string, owner: string): string {
   const e = agentEngine(sessionId, owner);
-  return e.kind === 'offline' ? 'Local planner' : `${e.model.replace(/^[^/]+\//, '')} · ${LLM_LABELS[e.provider]}`;
+  return e.kind === 'offline' ? 'Local planner' : `${shortModelName(e.model)} · ${LLM_LABELS[e.provider]}`;
 }
 
 /** Document size for a new design, from the composer's image aspect. */
@@ -263,10 +269,10 @@ function planContext(sessionId: string, workspace: Workspace, strict: boolean, o
     asset: (id: string) => get().assets[id],
     layer: (id: string) => doc?.layers.find((l) => l.id === id),
     docKit: () => doc?.library?.subjectId,
-    activeStyle: () => activeStyle(get()),
+    activeStyle: () => activeStyle(turnState(get(), sessionId, agentOf(sessionId, owner).draft?.request)),
     suggestModel,
     // Direct keeps session model precedence.
-    composerChosen: (kind: MediaKind) => get().composer.agentStyle === 'direct' || Boolean((kind === 'image' || kind === 'video') && agentOf(sessionId, owner).settings?.[kind]) || composerChosen(kind),
+    composerChosen: (kind: MediaKind) => turnStyle(sessionId, owner) === 'direct' || Boolean((kind === 'image' || kind === 'video') && agentOf(sessionId, owner).settings?.[kind]) || composerChosen(kind),
     routeModel: (mode: 'text' | 'image' | 'reference') => get().composer.videoRoutes?.[mode],
     librarySubjects:()=>get().library,
     strictContinuity:strict,
@@ -280,14 +286,14 @@ function planContext(sessionId: string, workspace: Workspace, strict: boolean, o
       .map((g) => String(g.op?.params.angle ?? ''))
       .filter(Boolean),
     requestImages: () => (agentOf(sessionId, owner).draft?.attachments ?? []).filter((id) => get().assets[id]?.kind === 'image'),
-    direct: () => get().composer.agentStyle === 'direct',
-    canAsk: () => agentOf(sessionId, owner).questionRound < roundsFor(get().composer.agentStyle, get().settings.guidedRounds),
+    direct: () => turnStyle(sessionId, owner) === 'direct',
+    canAsk: () => agentOf(sessionId, owner).questionRound < roundsFor(turnStyle(sessionId, owner), get().settings.guidedRounds),
     answered: () => Object.keys(agentOf(sessionId, owner).draft?.answers ?? {}).length > 0,
-    opModel: () => (workspace === 'node' ? undefined : get().composer.agentStyle === 'direct' ? get().composer.image.modelRef : agentOf(sessionId, owner).settings?.image?.modelRef),
+    opModel: () => (workspace === 'node' ? undefined : turnStyle(sessionId, owner) === 'direct' ? get().composer.image.modelRef : agentOf(sessionId, owner).settings?.image?.modelRef),
     // Direct inherits the session model without forcing the other settings.
-    confirmed: (kind: MediaKind) => (workspace !== 'node' && get().composer.agentStyle !== 'direct' && (kind === 'video' || kind === 'image') ? agentOf(sessionId, owner).settings?.[kind] : undefined),
-    switchedTo: (kind: MediaKind) => (workspace !== 'node' && get().composer.agentStyle === 'auto' && (kind === 'video' || kind === 'image') ? agentOf(sessionId, owner).switchedTo?.[kind] : undefined),
-    confirmedParts: (kind: MediaKind) => (workspace !== 'node' && get().composer.agentStyle !== 'direct' ? (laneState(sessionId, owner)?.settingsParts ?? []).filter((p) => p.kind === kind) : []),
+    confirmed: (kind: MediaKind) => (workspace !== 'node' && turnStyle(sessionId, owner) !== 'direct' && (kind === 'video' || kind === 'image') ? agentOf(sessionId, owner).settings?.[kind] : undefined),
+    switchedTo: (kind: MediaKind) => (workspace !== 'node' && turnStyle(sessionId, owner) === 'auto' && (kind === 'video' || kind === 'image') ? agentOf(sessionId, owner).switchedTo?.[kind] : undefined),
+    confirmedParts: (kind: MediaKind) => (workspace !== 'node' && turnStyle(sessionId, owner) !== 'direct' ? (laneState(sessionId, owner)?.settingsParts ?? []).filter((p) => p.kind === kind) : []),
   };
 }
 
@@ -317,7 +323,7 @@ export function showQuestions(
     intro,
     questions,
     round,
-    maxRounds: roundsFor(get().composer.agentStyle, get().settings.guidedRounds),
+    maxRounds: roundsFor(turnStyle(sessionId, owner), get().settings.guidedRounds),
     status: 'pending',
     ...(toolCallId ? { toolCallId } : {}),
     meta: meta ?? messageMeta(workspace, {}, sessionId, owner),
@@ -351,17 +357,19 @@ export async function presentPlan(
   const journey = revision ? 'plan-revision' : 'settings-correction';
   recordJourneyEvent({ journeyId: journeyIdFor(sessionId) ?? sessionId, journey, event: plan ? 'plan.normalized' : 'plan.rejected', reason: plan ? 'normalizer accepted resolved steps' : 'normalizer rejected plan', sessionId, planId, before: (raw.steps ?? []).map((step) => ({ stepId: step.id, kind: step.kind, model: step.model, references: step.refs, firstFrame: step.first_frame, lastFrame: step.last_frame })), after: plan ? plan.steps.map((step) => ({ stepId: step.id, kind: step.kind, modelRef: 'modelRef' in step ? step.modelRef : undefined, inputs: stepInfo(step).traceInputs(), settings: 'settings' in step ? step.settings : undefined, adjustments: plan.adjustments.filter((a) => a.startsWith(`${step.id}:`)) })) : { errors } });
   if (!plan) return { errors };
+  const blocked = blockedPlanReason(turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request), workspace, plan.steps);
+  if (blocked) return { errors: [blocked] };
   const { total } = estimateSteps(plan.steps);
   // Automation policy (§11) on the normalized plan: cost and candidates are known only here.
   // Nothing is shown before this check: a plan that needs the settings card is not presented.
   const settingKinds = plan.steps.filter(isVisualStep).map((st) => st.kind);
   // Direct mode decides nothing before the plan card: the composer picks the models, the card approves the cost.
-  if (workspace !== 'node' && settingKinds.length && get().composer.agentStyle !== 'direct') {
+  if (workspace !== 'node' && settingKinds.length && turnStyle(sessionId, owner) !== 'direct') {
     const action = needsConfirmation({
       workspace,
       kinds: settingKinds,
       settings: laneState(sessionId, owner)?.settings,
-      style: get().composer.agentStyle,
+      style: turnStyle(sessionId, owner),
       userChoseModel: (raw.steps ?? []).some((s) => Boolean(s.model)),
       estimatedCost: total.usd,
       hasMultipleCandidates: plan.steps.some((st) => 'settings' in st && (st.settings.count ?? 1) > 1),
@@ -370,7 +378,7 @@ export async function presentPlan(
     const confirmedNow = settingKinds.every((k) => (laneState(sessionId, owner)?.settingsParts ?? []).some((p) => p.kind === k));
     if (action === 'ask' && !confirmedNow) return { errors: [], settingsNeeded: costAskMessage([...new Set(settingKinds)], total.usd) };
   }
-  const style = get().composer.agentStyle;
+  const style = turnStyle(sessionId, owner);
   // A Nodes plan is prepared (drafted nodes, reviewed price, signature) before its card exists: a card with no approval to carry is never shown, so it cannot be approved in the gap.
   let nodeRun: PlanFeedItem['nodeRun'];
   let prepared: Awaited<ReturnType<typeof prepareNodeRun>> | undefined;

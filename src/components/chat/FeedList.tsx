@@ -5,7 +5,7 @@ import { feedOwner, firstAgentId } from '../../engine/agent/threads';
 import { useThread, useWorkingPhase } from '../../engine/agent/useThread';
 import { ignoreExcess, openBudgetSettings } from '../../engine/budget';
 import { ChevronDown, CircleAlert, Copy, Info, LoaderCircle, Pencil, RotateCw, Star, Trash } from '../ui/icons';
-import { buildMessageMetaSummary } from '../../engine/feedMeta';
+import { buildMessageMetaSummary, formatMessageTimeShort } from '../../engine/feedMeta';
 import type { FeedItem, NoticeFeedItem } from '../../engine/types';
 import { deleteGarbled, deleteUserMessage, editUserMessage, retryAgentTurn, undoNodeDeletion } from '../../engine/agent/runtime';
 import { copyText } from '../../engine/actions';
@@ -28,7 +28,7 @@ type MetaFeedItem = Extract<FeedItem, { type: 'user' | 'assistant' | 'notice' | 
 
 function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?: string }) {
   const s = buildMessageMetaSummary(item);
-  const shortTime = new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const shortTime = formatMessageTimeShort(item.createdAt, item.meta?.timeZone);
   return (
     <div className={`msg-meta ${className}`.trim()} data-tip={s.tooltip} title={s.tooltip}>
       <span className="ws-badge">{s.spaceLabel}</span>

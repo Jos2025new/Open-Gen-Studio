@@ -17,7 +17,8 @@ import { untilStopped } from './turnStop';
 import { activityLog } from './activityLog';
 import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
-import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions } from './runtimeShared';
+import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, turnStyle } from './runtimeShared';
+import { turnProfile } from '../../store/chatProfiles';
 import { agentOf } from './lanes';
 import { CONVERTED_CALL, flushToolResults, pushHistory, repairHistory } from './conversation';
 import { createTurnGuard, SILENCE_MS, TURN_CAP_MS } from './turnGuard';
@@ -30,8 +31,16 @@ import { autoVersionDraftKits, captureDraftBaseline } from '../libraryHelpers';
 /** Direct mode asks nothing and shows no settings card, so those two tools are not offered to the model. */
 const DIRECT_HIDDEN_TOOLS = new Set(['ask_questions', 'confirm_settings']);
 const PRICE_CATALOG_WAIT_MS = 3000;
-function toolsFor(style: AgentStyle) {
-  return style === 'direct' ? TOOLS.filter((t) => !DIRECT_HIDDEN_TOOLS.has(t.function.name)) : TOOLS;
+const NODE_TOOLS = new Set(['edit_node', 'connect_nodes', 'disconnect_nodes', 'delete_nodes', 'restore_nodes', 'run_nodes', 'read_graph', 'continue_in_canvas', 'open_board']);
+const DESIGNER_TOOL_NAMES = new Set(['export_design', 'view_canvas', 'designer_fx', 'continue_in_designer']);
+function toolsFor(style: AgentStyle, functions: { nodes: boolean; designer: boolean }) {
+  return TOOLS.filter((t) => {
+    const name = t.function.name;
+    if (style === 'direct' && DIRECT_HIDDEN_TOOLS.has(name)) return false;
+    if (!functions.nodes && NODE_TOOLS.has(name)) return false;
+    if (!functions.designer && DESIGNER_TOOL_NAMES.has(name)) return false;
+    return true;
+  });
 }
 
 let systemCache: string | undefined;
@@ -109,7 +118,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         budgetPass: opts.budgetPass,
         engine,
         system: agentSystem(),
-        tools: toolsFor(get().composer.agentStyle),
+        tools: toolsFor(turnStyle(sessionId, owner), turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions),
         showThinking,
         signal,
         until,

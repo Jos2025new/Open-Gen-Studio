@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Check, Plus, Search, Users, X } from '../ui/icons';
 import { assignSessionProfile, listChatProfiles, type ChatProfile } from '../../store/chatProfiles';
 import { useStore } from '../../store/store';
+import { shortModelName } from '../../engine/feedMeta';
 import { LLM_LABELS } from '../../engine/providers/llm';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { TopbarActions } from '../shell/TopBar';
@@ -16,14 +17,14 @@ export function resolveProfileModelSubtitle(
   if (profile.modelMode === 'offline') return 'Local · Offline';
   if (profile.modelMode === 'custom') {
     if (!profile.model || profile.model.provider === 'offline' || !profile.model.model?.trim()) return 'No model selected (Offline)';
-    const short = profile.model.model.replace(/^[^/]+\//, '');
+    const short = shortModelName(profile.model.model);
     const prov = LLM_LABELS[profile.model.provider as keyof typeof LLM_LABELS] ?? profile.model.provider;
     return hasKey(profile.model.provider) ? `${short} · ${prov}` : `${short} (Offline)`;
   }
   if (settingsAgent.provider === 'offline' || !settingsAgent.model || !hasKey(settingsAgent.provider)) {
     return 'Composer · Local offline';
   }
-  const short = settingsAgent.model.replace(/^[^/]+\//, '');
+  const short = shortModelName(settingsAgent.model);
   return `${short} · Composer`;
 }
 
@@ -126,7 +127,7 @@ export function ChatHeader({
                     <span className="pick-text">
                       <span className="pick-name">{p.name}</span>
                       <span className="pick-desc">
-                        {p.modelMode === 'offline' ? 'Local · Offline' : p.modelMode === 'custom' && p.model ? p.model.model.replace(/^[^/]+\//, '') : 'Composer model'}
+                        {p.modelMode === 'offline' ? 'Local · Offline' : p.modelMode === 'custom' && p.model ? shortModelName(p.model.model) : 'Composer model'}
                       </span>
                     </span>
                     {p.id === profile.id ? <Check size={14} className="pick-check" /> : null}
