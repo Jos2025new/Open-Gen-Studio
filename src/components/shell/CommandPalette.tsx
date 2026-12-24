@@ -3,7 +3,7 @@ import { command, invoke } from '../../engine/commands';
 import type { Target } from '../../engine/commands';
 import { activeDoc } from '../../engine/design/actions';
 import { useStore } from '../../store/store';
-import { ArrowLeft, BookOpen, Cpu, Eye, LayoutGrid, Library, MessageSquare, Palette, Paperclip, Play, Scissors, Search, Sparkles, Star, Trash2, Workflow, X, type LucideIcon } from '../ui/icons';
+import { ArrowLeft, BookOpen, ClipboardCopy, Copy, Cpu, Eye, Group, Layers, LayoutGrid, Library, MessageSquare, Palette, Paperclip, Play, Redo2, Scissors, Search, Sparkles, Star, Trash2, Undo2, Ungroup, Workflow, X, type LucideIcon } from '../ui/icons';
 import { MenuItem, Toggle } from '../ui/primitives';
 import { areaName, buildArgs, effectNote, isPaletteKey, paletteSections, rememberRun, type PaletteField, type PaletteRow } from './commandPaletteModel';
 import './CommandPalette.css';
@@ -11,12 +11,19 @@ import './CommandPalette.css';
 const ICONS: Record<string, LucideIcon> = { designer: Palette, nodes: Workflow, studio: Sparkles, library: Library, skills: BookOpen, models: Cpu, sessions: MessageSquare };
 function iconFor(row: PaletteRow): LucideIcon {
   const id = row.id.toLowerCase();
+  if (id.includes('undo')) return Undo2;
+  if (id.includes('redo')) return Redo2;
+  if (id.includes('copy') || id.includes('duplicate')) return Copy;
+  if (id.includes('paste')) return ClipboardCopy;
+  if (id.includes('ungroup')) return Ungroup;
+  if (id.includes('group')) return Group;
   if (id.includes('fav') || id.includes('star')) return Star;
   if (id.includes('trim') || id.includes('cut') || id.includes('crop')) return Scissors;
   if (id.includes('attach') || id.includes('ref')) return Paperclip;
   if (id.includes('start') || id.includes('run') || id.includes('generate')) return Play;
   if (id.includes('check') || id.includes('show') || id.includes('view')) return Eye;
   if (row.effect === 'delete') return Trash2;
+  if (id.startsWith('designer.layer.')) return Layers;
   return ICONS[row.area] ?? LayoutGrid;
 }
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

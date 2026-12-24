@@ -194,8 +194,10 @@ describe('shortcuts', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'undo');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const detail = document.querySelector('.menu-item .cp-detail');
-    expect(detail?.textContent).toBe('Ctrl+Z');
+    const item = document.querySelector('.menu-item')!;
+    expect(item.querySelector('.cp-detail')?.textContent).toBe('Ctrl+Z');
+    expect(item.querySelector('.lucide-undo-2')).not.toBeNull();
+    expect(item.querySelector('.lucide-palette')).toBeNull();
     act(() => root.unmount());
     host.remove();
   });

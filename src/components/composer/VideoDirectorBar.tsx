@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Camera, Frame, ImagePlus, Upload, X } from '../ui/icons';
+import { ArrowLeftRight, Camera, ChevronDown, Frame, ImagePlus, Upload, X } from '../ui/icons';
 import { runAssetOp, uploadFiles } from '../../engine/actions';
 import { supportsLastFrame } from '../../engine/officialLimits';
 import { PICTURE_ACCEPT } from '../../lib/imports';
@@ -45,37 +45,39 @@ function FrameSlot({
 
   return (
     <div className={`vd-slot ${assetId ? 'has-asset' : ''} ${disabled ? 'is-disabled' : ''}`}>
-      <button
-        ref={pop.ref}
-        type="button"
-        className="vd-slot-btn"
-        disabled={disabled}
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={pop.open}
-        data-tip={disabled ? disabledTip : tip ?? (assetId ? `Change ${label}` : `Pick ${label}`)}
-        title={disabled ? disabledTip : tip ?? label}
-        onClick={() => { if (!disabled) pop.toggle(); }}
-      >
-        {assetId && assets[assetId] ? (
-          <span className="vd-slot-thumb">
-            <AssetMedia assetId={assetId} hoverPlay={false} autoPlay={false} draggable={false} />
-          </span>
-        ) : (
-          <span className="vd-slot-empty">
-            <ImagePlus size={14} />
-          </span>
-        )}
-        <span className="vd-slot-meta">
-          <span className="vd-slot-label">{label}</span>
-          <span className="vd-slot-sub">{disabled ? 'Not supported' : assetId ? (assets[assetId]?.name || 'Selected') : 'Optional'}</span>
-        </span>
-      </button>
-      {assetId && !disabled ? (
-        <button type="button" className="vd-slot-clear" aria-label={`Clear ${label}`} onClick={onClear}>
-          <X size={12} />
+      <span className="vd-slot-label">{label}</span>
+      <div className="vd-slot-box">
+        <button
+          ref={pop.ref}
+          type="button"
+          className="vd-slot-btn"
+          disabled={disabled}
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-expanded={pop.open}
+          data-tip={disabled ? disabledTip : tip ?? (assetId ? `Change ${label}` : `Pick ${label}`)}
+          title={disabled ? disabledTip : tip ?? label}
+          onClick={() => { if (!disabled) pop.toggle(); }}
+        >
+          {assetId && assets[assetId] ? (
+            <span className="vd-slot-thumb">
+              <AssetMedia assetId={assetId} hoverPlay={false} autoPlay={false} draggable={false} />
+            </span>
+          ) : (
+            <>
+              <span className="vd-slot-empty">
+                <ImagePlus size={16} />
+              </span>
+              <span className="vd-slot-sub">{disabled ? 'Not supported' : 'Optional'}</span>
+            </>
+          )}
         </button>
-      ) : null}
+        {assetId && !disabled ? (
+          <button type="button" className="vd-slot-clear" aria-label={`Clear ${label}`} onClick={onClear}>
+            <X size={12} />
+          </button>
+        ) : null}
+      </div>
       <input
         ref={fileRef}
         type="file"
@@ -140,6 +142,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   const assets = useStore((s) => s.assets);
   const library = useStore((s) => s.library);
   const [extracting, setExtracting] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -230,6 +233,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   };
 
   const disabledTip = `${model?.name ?? 'This model'} does not support a Last frame slot`;
+  const activeMoveLabel = activeMove ? CAMERA_MOVES.find((m) => m.id === activeMove)?.label : undefined;
 
   return (
     <section className={`vd-bar ${compact ? 'is-compact' : ''}`} aria-label="Video direction">
@@ -244,6 +248,17 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
           onPick={setFirstFrame}
           onClear={clearFirstFrame}
         />
+        {canSwap ? (
+          <button
+            type="button"
+            className="vd-swap-btn"
+            aria-label="Swap first and last frames"
+            data-tip="Swap first and last frames"
+            onClick={swapFrames}
+          >
+            <ArrowLeftRight size={13} />
+          </button>
+        ) : null}
         <FrameSlot
           label="Last frame"
           assetId={validLastFrameId}
@@ -254,57 +269,52 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
           onClear={clearLastFrame}
         />
       </div>
-      {canSwap || canExtract ? (
+      {canExtract ? (
         <div className="vd-actions" role="group" aria-label="Keyframe actions">
-          {canSwap ? (
-            <button
-              type="button"
-              className="vd-action-btn"
-              aria-label="Swap first and last frames"
-              data-tip="Swap first and last frames"
-              onClick={swapFrames}
-            >
-              <ArrowLeftRight size={12} />
-              <span>Swap</span>
-            </button>
-          ) : null}
-          {canExtract ? (
-            <button
-              type="button"
-              className="vd-action-btn"
-              disabled={extracting}
-              aria-label="Extract last frame"
-              data-tip="Extract last frame from video ($0, free)"
-              onClick={() => { void extractLastFrame(); }}
-            >
-              <Frame size={12} />
-              <span>{extracting ? 'Extracting…' : 'Extract last frame ($0)'}</span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="vd-action-btn"
+            disabled={extracting}
+            aria-label="Extract last frame"
+            data-tip="Extract last frame from video ($0, free)"
+            onClick={() => { void extractLastFrame(); }}
+          >
+            <Frame size={12} />
+            <span>{extracting ? 'Extracting…' : 'Extract last frame ($0)'}</span>
+          </button>
         </div>
       ) : null}
-      <div className="vd-camera" role="group" aria-label="Camera move">
-        <span className="vd-camera-head">
+      <div className={`vd-camera ${cameraOpen ? 'is-open' : ''}`} role="group" aria-label="Camera move">
+        <button
+          type="button"
+          className="vd-camera-toggle"
+          aria-expanded={cameraOpen}
+          onClick={() => setCameraOpen((v) => !v)}
+        >
           <Camera size={12} />
           <span>Camera move</span>
-        </span>
-        <div className="vd-camera-chips">
-          {CAMERA_MOVES.map((m) => {
-            const on = activeMove === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                className={`vd-chip ${on ? 'is-active' : ''}`}
-                aria-pressed={on}
-                data-tip={m.directive}
-                onClick={() => setComposer({ videoCameraMove: activeMove === m.id ? null : m.id })}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
+          {activeMoveLabel ? <span className="vd-camera-badge">{activeMoveLabel}</span> : null}
+          <ChevronDown size={13} className="vd-camera-chev" aria-hidden="true" />
+        </button>
+        {cameraOpen ? (
+          <div className="vd-camera-chips">
+            {CAMERA_MOVES.map((m) => {
+              const on = activeMove === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`vd-chip ${on ? 'is-active' : ''}`}
+                  aria-pressed={on}
+                  data-tip={m.directive}
+                  onClick={() => setComposer({ videoCameraMove: activeMove === m.id ? null : m.id })}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
     </section>
   );

@@ -116,10 +116,13 @@ describe('VideoDirectorBar Swap & Extract last frame (QW4)', () => {
     act(() => useStore.setState((s) => ({ composer: { ...s.composer, attachments: ['img1'], videoLastFrame: 'img2', video: { ...s.composer.video, modelRef: 'fal::grok-no-last' } } })));
     expect(swapBtn()).toBeNull();
 
-    // Both frames + canLastFrame -> Swap visible and swaps in 1 click
+    // Both frames + canLastFrame -> Swap visible centered between the two frame slots inside .vd-frames, and swaps in 1 click
     act(() => useStore.setState((s) => ({ composer: { ...s.composer, attachments: ['aud1', 'img1'], videoLastFrame: 'img2', video: { ...s.composer.video, modelRef: 'fal::kling-v3-i2v' } } })));
     const btn = swapBtn();
     expect(btn).not.toBeNull();
+    const frameChildren = [...el.querySelector('.vd-frames')!.children];
+    expect(frameChildren.map((c) => c.className.split(' ')[0])).toEqual(['vd-slot', 'vd-swap-btn', 'vd-slot']);
+    expect(el.querySelector('.vd-slot')?.firstElementChild?.className).toBe('vd-slot-label');
     act(() => btn!.click());
     expect(useStore.getState().composer.attachments).toEqual(['aud1', 'img2']);
     expect(useStore.getState().composer.videoLastFrame).toBe('img1');
