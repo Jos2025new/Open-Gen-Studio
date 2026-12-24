@@ -458,7 +458,7 @@ export function removePageObjects(doc: DesignDoc, pageId: string): DesignDoc {
 }
 
 /** Re-arrange all pages cleanly in one atomic pass (no cross-page stealing), optionally moving each page's content with it. */
-function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number, moveObjects = true): DesignDoc {
+export function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number, moveObjects = true, gridCols?: number): DesignDoc {
   const pages = pagesOf(doc);
   if (pages.length <= 1) return doc;
   const customGap = gap !== undefined ? Math.max(0, Math.round(gap)) : null;
@@ -478,7 +478,9 @@ function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number, moveOb
       y += pg.height + g;
     }
   } else if (kind === 'grid') {
-    const cols = Math.max(2, Math.ceil(Math.sqrt(pages.length)));
+    const cols = gridCols !== undefined && Number.isFinite(gridCols) && gridCols >= 1
+      ? Math.min(20, Math.round(gridCols))
+      : Math.max(2, Math.ceil(Math.sqrt(pages.length)));
     const colGap = customGap ?? 32;
     const rowGap = customGap ?? 64;
     let y = 0;

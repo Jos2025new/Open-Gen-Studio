@@ -15,13 +15,17 @@ it.each([['px', '192', '96', 192, 96], ['mm', '25.4', '50.8', 96, 192], ['in', '
     act(() => root.render(createElement(DocumentMenu, { sessionId: sid, doc: undefined, busy: false, setBusy: () => undefined })));
     act(() => (host.querySelector('[aria-label="Document menu"]') as HTMLButtonElement).click());
     act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
-    const unitSelect = document.querySelector('[aria-label="New document unit"]') as HTMLSelectElement;
-    act(() => { unitSelect.value = unit; unitSelect.dispatchEvent(new Event('change', { bubbles: true })); });
+    const advTab = [...document.querySelectorAll('.new-doc-mode-tab')].find((b) => b.textContent?.trim() === 'Advance') as HTMLButtonElement;
+    act(() => advTab.click());
+    const dpiInput = document.querySelector('[aria-label="Document DPI"]') as HTMLInputElement;
+    act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dpiInput, '96'); dpiInput.dispatchEvent(new Event('input', { bubbles: true })); });
+    act(() => (document.querySelector('[aria-label="New document unit"]') as HTMLButtonElement).click());
+    act(() => (document.querySelector(`.new-doc-opt-pop [role="option"][data-value="${unit}"]`) as HTMLButtonElement).click());
     for (const [label, value] of [['width', w], ['height', h]]) {
       const input = document.querySelector(`[aria-label="New document ${label}"]`) as HTMLInputElement;
       act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); });
     }
-    act(() => (document.querySelector('.doc-create-size button') as HTMLButtonElement).click());
+    act(() => (document.querySelector('.new-doc-dialog button[type="submit"]') as HTMLButtonElement).click());
     const doc = useStore.getState().sessions[sid].docs.at(-1)!;
     expect([doc.width, doc.height]).toEqual([expectedW, expectedH]);
   } finally { act(() => root.unmount()); host.remove(); }
@@ -34,7 +38,7 @@ it('starts a new document with the Edit/Select (move) tool', () => {
     act(() => root.render(createElement(DocumentMenu, { sessionId: sid, doc: undefined, busy: false, setBusy: () => undefined })));
     act(() => (host.querySelector('[aria-label="Document menu"]') as HTMLButtonElement).click());
     act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
-    act(() => (document.querySelector('.doc-create-size button') as HTMLButtonElement).click());
+    act(() => (document.querySelector('.new-doc-dialog button[type="submit"]') as HTMLButtonElement).click());
     expect(useStore.getState().sessions[sid].docs).toHaveLength(1);
     expect(useStore.getState().ui.tool).toBe('move');
   } finally { act(() => root.unmount()); host.remove(); }

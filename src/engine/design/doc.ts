@@ -32,14 +32,32 @@ export function fontStack(name: string): string {
   return FONT_STACKS[name] ?? (name ? `'${name.replace(/['"\\<>;{}]/g, '')}', ${FONT_STACKS.Inter}` : FONT_STACKS.Inter);
 }
 
-export const DOC_PRESETS: Array<{ id: string; label: string; width: number; height: number }> = [
+/** `dpi` marks a paper size: its pixels are for that resolution, and a new document keeps it so it prints at real size. */
+export interface DocPreset { id: string; label: string; width: number; height: number; dpi?: number }
+export const DOC_PRESETS: DocPreset[] = [
   { id: 'square', label: 'Square 1:1', width: 1080, height: 1080 },
   { id: 'portrait', label: 'Portrait 4:5', width: 1080, height: 1350 },
   { id: 'story', label: 'Story 9:16', width: 1080, height: 1920 },
   { id: 'landscape', label: 'Landscape 16:9', width: 1920, height: 1080 },
   { id: 'poster', label: 'Poster 2:3', width: 1200, height: 1800 },
-  { id: 'a4', label: 'A4 portrait', width: 1240, height: 1754 },
+  { id: 'a4', label: 'A4 portrait', width: 2480, height: 3508, dpi: 300 },
 ];
+
+const MAX_PRESET_SIDE = 8192;
+
+/** A preset's size inside an existing document: paper follows that document's own resolution (150 dpi when it has none). */
+export function presetSizeIn(doc: { dpi?: number }, p: DocPreset): { width: number; height: number } {
+  const docDpi = typeof doc.dpi === 'number' && Number.isFinite(doc.dpi) && doc.dpi > 0 ? doc.dpi : 150;
+  const k = p.dpi ? docDpi / p.dpi : 1;
+  const rawW = p.width * k;
+  const rawH = p.height * k;
+  const peak = Math.max(rawW, rawH);
+  const fit = peak > MAX_PRESET_SIDE ? MAX_PRESET_SIDE / peak : 1;
+  return {
+    width: Math.max(1, Math.round(rawW * fit)),
+    height: Math.max(1, Math.round(rawH * fit)),
+  };
+}
 
 /** The background new documents take, chosen where they are created; none (transparent) until then. */
 export const NEW_DOC_BACKGROUND_PREF = 'ogs:new-doc-background';

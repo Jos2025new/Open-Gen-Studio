@@ -168,24 +168,6 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
       ) : (
         <div className="zoom-pill-group" role="group" aria-label="Canvas zoom">
           <button
-            type="button"
-            className="zoom-pill-step"
-            aria-label="Zoom out"
-            title="Zoom out"
-            onClick={() => applyZoom(zoom * 0.8)}
-          >
-            <Minus size={13} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="zoom-pill-step"
-            aria-label="Zoom in"
-            title="Zoom in"
-            onClick={() => applyZoom(zoom * 1.25)}
-          >
-            <Plus size={13} aria-hidden="true" />
-          </button>
-          <button
             ref={pop.ref}
             type="button"
             className={`zoom-pill-btn num${pop.open ? ' is-open' : ''}${cameraActive ? ' has-camera' : ''}`}
@@ -212,6 +194,32 @@ export function ZoomPill({ docId, variant }: { docId: string; variant: 'corner' 
         label="Canvas zoom"
       >
         <div className="zoom-pill-menu" role="menu">
+          {variant === 'topbar' && (
+            <>
+              <div className="zoom-pill-menu-steps" role="group" aria-label="Zoom step">
+                <button
+                  type="button"
+                  className="zoom-pill-step"
+                  aria-label="Zoom out"
+                  title="Zoom out"
+                  onClick={() => applyZoom(zoom * 0.8)}
+                >
+                  <Minus size={13} aria-hidden="true" />
+                </button>
+                <span className="zoom-pill-menu-pct num">{pct}%</span>
+                <button
+                  type="button"
+                  className="zoom-pill-step"
+                  aria-label="Zoom in"
+                  title="Zoom in"
+                  onClick={() => applyZoom(zoom * 1.25)}
+                >
+                  <Plus size={13} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="zoom-pill-divider" role="separator" />
+            </>
+          )}
           <button
             type="button"
             role="menuitemradio"

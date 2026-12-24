@@ -3,10 +3,11 @@ import { DesignsButton } from './ToolPalette';
 import { DrawingChoicePrompt } from './DrawingChoice';
 
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Redo2, Undo2 } from '../ui/icons';
+import { ArrowUpFromLine, Redo2, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
 import { isDesignerDoc } from '../../engine/design/docActions';
@@ -22,7 +23,8 @@ import { TopbarActions } from '../shell/TopBar';
 import { useViewportTier } from '../../lib/breakpoints';
 import { SaveIndicator } from '../shell/SaveIndicator';
 import { IconButton } from '../ui/primitives';
-import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { useDialogFocus } from '../ui/useDialogFocus';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
@@ -87,7 +89,7 @@ export function DesignerWorkspace() {
   const doc = visibleDocs.find((d) => d.id === activeDocId) ?? visibleDocs[0];
   const docId = doc?.id;
   const newKit = useNewKit(sessionId, 'designer');
-  const exportMenu = usePopover();
+  const [exportOpen, setExportOpen] = useState(false);
   const docBtnRef = useRef<HTMLButtonElement | null>(null);
   const zoomPlace = useZoomControlPlace();
   const tool = useStore((s) => s.ui.tool);
@@ -120,14 +122,14 @@ export function DesignerWorkspace() {
     return () => window.removeEventListener('keydown', onKey);
   }, [docId, sessionId]);
 
-  const setExportOpen = exportMenu.setOpen;
-  const exportOpenRef = useRef(exportMenu.open);
-  exportOpenRef.current = exportMenu.open;
-  const exportAnchorRef = useRef<HTMLElement | null>(null);
+  const exportOpenRef = useRef(exportOpen);
+  exportOpenRef.current = exportOpen;
+  const exportBtnRef = useRef<HTMLButtonElement>(null);
+  const exportDialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(Boolean(doc && exportOpen), exportDialogRef, exportBtnRef);
   useEffect(() => {
     if (!docId || busy) return;
     const open = () => {
-      exportAnchorRef.current = docBtnRef.current ?? document.querySelector<HTMLElement>('.topbar-more-btn');
       setExportOpen(true);
     };
     const close = (e: Event) => {
@@ -142,7 +144,19 @@ export function DesignerWorkspace() {
       window.removeEventListener('ogs:designer-export', open);
       window.removeEventListener('ogs:designer-export-close', close);
     };
-  }, [docId, busy, setExportOpen]);
+  }, [docId, busy]);
+  useEffect(() => {
+    if (!doc || !exportOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.popover')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setExportOpen(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [doc, exportOpen]);
 
   const importRef = useRef<HTMLInputElement>(null);
   const importFiles = async (files: File[]) => { if (doc) await importDesignFiles(sessionId, doc.id, files); };
@@ -161,19 +175,18 @@ export function DesignerWorkspace() {
     {/* Left (ultra-clean): Document ▾ (New, Import, Save, Library, Export, Page/Background, Color/Proof), Undo/Redo, silent SaveIndicator.
         Right (output): SelectionChip + ZoomPill. Far right: right panel toggle. */}
     <TopbarActions side="start">
-      <span className="topbar-slash" aria-hidden="true">/</span>
-      <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportMenu.open} onCloseExport={exportMenu.close} iconOnly={narrow} />
-      {doc && (
-        <span className="topbar-mobile-designer-nav" role="toolbar" aria-label="Designs">
-          <span className="topbar-mobile-sep" aria-hidden="true" />
-          <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />
-        </span>
-      )}
+      <span className="topbar-doc-group">
+        <DocumentMenu sessionId={sessionId} doc={doc} busy={busy} setBusy={setBusy} triggerRef={docBtnRef} exportOpen={exportOpen} onCloseExport={() => setExportOpen(false)} iconOnly />
+        {doc && <DesignsButton sessionId={sessionId} active={doc} size="sm" placement="bottom-start" />}
+      </span>
       {doc && !narrow && (
-        <span className="topbar-history" role="toolbar" aria-label="Document history">
-          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
-          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
-        </span>
+        <>
+          <span className="topbar-group-sep" aria-hidden="true" />
+          <span className="topbar-history" role="toolbar" aria-label="Document history">
+            <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+            <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          </span>
+        </>
       )}
       <SaveIndicator />
       {doc && trimmed > 0 && <span className="muted" title="Older undo steps were dropped to keep the history within its memory limit" style={{ fontSize: 'var(--fs-xs)', alignSelf: 'center' }}>History trimmed</span>}
@@ -199,19 +212,52 @@ export function DesignerWorkspace() {
       )}
       {doc && !narrow && zoomPlace === 'topbar' && <ZoomPill docId={doc.id} variant="topbar" />}
       {doc && (
-        <Popover
-          open={exportMenu.open}
-          anchor={exportAnchorRef}
-          onClose={exportMenu.close}
-          width={350}
-          align="start"
-          edge="slide"
-          placement="bottom-start"
-          label="Export design"
+        <>
+          <span className="topbar-group-sep" aria-hidden="true" />
+          <button
+            ref={exportBtnRef}
+            type="button"
+            className={`icon-btn is-sm designer-export-btn${exportOpen ? ' is-open' : ''}`}
+            aria-label="Export"
+            aria-haspopup="dialog"
+            aria-expanded={exportOpen}
+            data-tip="Export"
+            disabled={busy}
+            onClick={() => setExportOpen((o) => !o)}
+          >
+            <ArrowUpFromLine size={15} aria-hidden="true" />
+          </button>
+          <span className="topbar-group-sep" aria-hidden="true" />
+        </>
+      )}
+      {doc && exportOpen && createPortal(
+        <div
+          className="new-doc-backdrop"
+          role="presentation"
+          onPointerDown={(e) => {
+            if (document.querySelector('.popover')) return;
+            if (e.target === e.currentTarget) setExportOpen(false);
+          }}
         >
-          <PopoverHeader title="Export design" />
-          <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} />
-        </Popover>
+          <div
+            ref={exportDialogRef}
+            tabIndex={-1}
+            className="new-doc-dialog export-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Export design"
+          >
+            <ErrorBoundary label="Export" onClose={() => setExportOpen(false)}>
+              <ExportPanel
+                key={doc.id}
+                sessionId={sessionId}
+                doc={doc}
+                onClose={() => setExportOpen(false)}
+              />
+            </ErrorBoundary>
+          </div>
+        </div>,
+        document.body,
       )}
     </TopbarActions>
     <DesignerChatImport sessionId={sessionId} placedAssetsSig={placedAssetsSig} />

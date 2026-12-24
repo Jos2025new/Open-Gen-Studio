@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import type { DesignDoc, Page } from '../../engine/types';
-import { DOC_PRESETS } from '../../engine/design/doc';
+import {
+  PRESET_CATEGORIES,
+  presetsByCategory,
+  recordRecentPreset,
+  type PresetCategory,
+} from '../../engine/design/pagePresets';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
 import { isPageVectorOnly, movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
 import type { View } from '../../engine/design/viewCoordinates';
@@ -8,8 +13,9 @@ import { setUi } from '../../store/store';
 import { AspectGlyph } from '../composer/MediaControls';
 import { ChevronDown, Info } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
-import { Button, MenuItem } from '../ui/primitives';
+import { Button } from '../ui/primitives';
 import { PAGE_MAX_SIDE, PageSizeForm } from './PageSizeForm';
+import './NewDocumentDialog.css';
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 interface DragState {
@@ -41,12 +47,13 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveObjects, setMoveObjects] = useState(true);
   const [scaleContent, setScaleContent] = useState(false);
+  const [presetCat, setPresetCat] = useState<PresetCategory>('recent');
+  const [recentRev, setRecentRev] = useState(0);
   const presetPop = usePopover();
   const pages = pagesOf(doc);
   const activePage = activePageOf(doc);
   const activeId = activePage.id;
   const vectorOnly = isPageVectorOnly(doc, activeId);
-
   const applyCustomSize = (w: number, h: number) => {
     resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent && vectorOnly);
     presetPop.close();
@@ -130,27 +137,54 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
           <span>{`${activePage.width}×${activePage.height}`}</span>
           <ChevronDown size={12} aria-hidden="true" />
         </button>
-        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={264} label="Page size presets">
+        <Popover open={presetPop.open} anchor={presetPop.ref} onClose={presetPop.close} placement="bottom-start" width={300} label="Page size presets">
           <div className="menu" role="menu">
             <PageSizeForm
               initialWidth={activePage.width}
               initialHeight={activePage.height}
+              dpi={doc.dpi}
               resetKey={`${activeId}:${activePage.width}x${activePage.height}`}
               onSubmit={applyCustomSize}
             />
-            <div className="menu-sep-label">Presets</div>
-            {DOC_PRESETS.map((p) => (
-              <MenuItem
-                key={p.id}
-                label={<span className="preset-menu-label"><span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>{p.label}</span>}
-                detail={`${p.width} × ${p.height}`}
-                active={activePage.width === p.width && activePage.height === p.height}
-                onClick={() => {
-                  resizePageAction(sessionId, doc.id, activeId, p.width, p.height, undefined, undefined, scaleContent && vectorOnly);
-                  presetPop.close();
-                }}
-              />
-            ))}
+            <div className="page-preset-tabs" role="tablist" aria-label="Page preset categories">
+              {PRESET_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={presetCat === c.id}
+                  className={`page-preset-tab ${presetCat === c.id ? 'is-active' : ''}`}
+                  onClick={() => setPresetCat(c.id)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="page-preset-list" data-rev={recentRev}>
+              {presetsByCategory(presetCat).map((p) => {
+                const active = activePage.width === p.width && activePage.height === p.height;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="menuitem"
+                    className={`page-preset-item ${active ? 'is-active' : ''}`}
+                    onClick={() => {
+                      resizePageAction(sessionId, doc.id, activeId, p.width, p.height, undefined, undefined, scaleContent && vectorOnly);
+                      recordRecentPreset({ label: p.label, width: p.width, height: p.height, dpi: p.dpi, unit: p.unit });
+                      setRecentRev((r) => r + 1);
+                      presetPop.close();
+                    }}
+                  >
+                    <span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>
+                    <span className="page-preset-item-text">
+                      <span className="page-preset-item-name">{p.label}</span>
+                      <span className="page-preset-item-dims num">{p.width} × {p.height}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </Popover>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}>

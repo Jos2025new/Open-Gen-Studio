@@ -131,7 +131,7 @@ it('side toolbox, one popup at a time: another popup closes the tool\'s; a famil
   expect(sources).toMatch(/if \(space === 'designer' && v === 'create'\) (announceSidePopup\('corner'\)|window\.dispatchEvent\(new CustomEvent\('ogs:side-popup', \{ detail: 'corner' \}\)\))/);
 });
 
-it('top bar: Document menu and undo/redo beside the title, Export in Document, panel toggle & workspace settings on the rail', () => {
+it('top bar: Document menu and undo/redo beside the title, Export beside Zoom, panel toggle & workspace settings on the rail', () => {
   const ws = readFileSync('src/components/designer/DesignerWorkspace.tsx', 'utf8');
   const docMenu = readFileSync('src/components/designer/DocumentMenu.tsx', 'utf8');
   const hub = readFileSync('src/components/shell/TopBarHub.tsx', 'utf8');
@@ -139,7 +139,8 @@ it('top bar: Document menu and undo/redo beside the title, Export in Document, p
   expect(ws).toMatch(/<TopbarActions side="start">[\s\S]*?<DocumentMenu [\s\S]*?aria-label="Document history"[\s\S]*?label="Undo"[\s\S]*?label="Redo"/);
   expect(docMenu).toMatch(/New document…/);
   expect(docMenu).toMatch(/Save to Library…/);
-  expect(docMenu).toMatch(/ogs:designer-export/);
+  expect(docMenu).toMatch(/aria-label="New document"/);
+  expect(ws).toMatch(/<ZoomPill docId=\{doc\.id\} variant="topbar" \/>\}[\s\S]*?designer-export-btn/);
   expect(docMenu).toMatch(/ogs:upload/);
   expect(ws).not.toMatch(/className="topbar-panel-toggle"/);
   expect(rail).toMatch(/<div[^>]*className="panel-rail-group">\s*<IconButton\s+icon=\{collapsed \? PanelRightOpen : PanelRightClose\}/);

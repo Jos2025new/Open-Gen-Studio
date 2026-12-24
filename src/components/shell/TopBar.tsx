@@ -206,7 +206,7 @@ export function TopBar({
         {!home && studioHubOpen && narrow && <span className="topbar-studio-title">Studio</span>}
         {/* Always mounted (hidden on Home), so the portals into it survive a visit to Home. */}
         <div id="workspace-actions-start" className="topbar-slot topbar-slot-start" />
-        {!home && !studioHubOpen && !hideSessionChrome && !(narrow && workspace === 'designer' && !omni) && (!(workspace === 'chat' && !omni) || editing) && <>
+        {!home && !studioHubOpen && !hideSessionChrome && !(workspace === 'designer' && !omni) && (!(workspace === 'chat' && !omni) || editing) && <>
           {editing ? (
             <input
               ref={inputRef}

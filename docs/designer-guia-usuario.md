@@ -23,7 +23,7 @@ Guía para quien usa el Designer, sin rutas de código. Los nombres de botones y
 
 Un documento del Designer es una página con capas. Cada conversación guarda sus propios diseños.
 
-- **Nuevo**: pulsa `New document` (el botón `+` de la barra superior) y elige un tamaño: Square 1:1 (1080 × 1080), Portrait 4:5 (1080 × 1350), Story 9:16 (1080 × 1920), Landscape 16:9 (1920 × 1080), Poster 2:3 (1200 × 1800) o A4 portrait (1240 × 1754). Si todavía no hay ningún diseño, la pantalla "Start a design" muestra esos mismos tamaños.
+- **Nuevo**: pulsa `New document` (el botón `+` de la barra superior) y elige un tamaño: Square 1:1 (1080 × 1080), Portrait 4:5 (1080 × 1350), Story 9:16 (1080 × 1920), Landscape 16:9 (1920 × 1080), Poster 2:3 (1200 × 1800) o A4 portrait (2480 × 3508, 300 dpi). Si todavía no hay ningún diseño, la pantalla "Start a design" muestra esos mismos tamaños.
 - **Cambiar de documento**: pulsa `Choose canvas`, la píldora con el nombre del diseño. Se despliegan las miniaturas de todos los diseños de la conversación; un clic abre uno. Se queda desplegada hasta que la cierres.
 - **Traer una imagen**: `Import image` abre un selector de archivos. Acepta PNG, JPEG, WebP, GIF, SVG, HEIC, HEIF y EPS. Cada imagen se coloca como una capa. Un SVG se abre como un diseño nuevo con sus formas editables. Si un archivo no se puede leer, un aviso dice por qué.
 - **Traer imágenes del chat**: si el chat tiene imágenes que aún no están en un diseño, aparece un selector para importarlas, "As layers of one" (todas en un diseño) o "Each as a design" (un diseño por imagen).

@@ -83,7 +83,7 @@ Seguir en segundo plano, CMYK, PDF/X.
 
 ## Fases 2 y 3 (2026-11-08)
 
-Hecho en `task/export`; motor en `exportSettings.ts`/`exportJob.ts`, campos en `ExportOptions.tsx`/`ExportFields.tsx`.
+Hecho en `task/export`; motor en `exportSettings.ts`/`exportJob.ts`, campos en `ExportAdvanceBlocks.tsx`/`ExportFields.tsx`.
 
 - **Panel con controles propios** (sin `<select>`; test lo comprueba): menú de formato con icono y propósito, escala (deslizador) o ancho/lado largo en px, calidad Compress/High/Limit size, fondo transparente visible, solo los campos que aplican, vista previa con pie, contorno de página (y de corte con sangrado) en PDF de papel.
 - **Varias salidas**: `settings.outputs` = filas `{scale, suffix, format}`; Logo/brand, iOS y Android son listas de filas de serie. Más de un archivo → un ZIP todo o nada. Nombres repetidos se numeran (`-2`).

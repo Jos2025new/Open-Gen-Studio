@@ -9,7 +9,11 @@ Lista única de lo abierto, ordenada por prioridad y con su **fecha de origen**.
 ## Núcleo de nodos, UX-F1 y cierre UX Designer (2026-12-21)
 
 - **Diferido a Olas 2–5 (`task/ux-f1` fusionada en `main` `bc5ae443`):** personas dedicadas `Photo`/`Video`/`Audio`, perfiles de espacio/`QuickAccess`, Curva 2D/Histograma, Timeline multipista/`-14 LUFS`, nodos `develop`/`sequence`/`audiomix`, y ampliación de `Ctrl+K`. Ver [081](history/081-2026-12-W49-ux-f1.md), [082](history/082-2026-12-W49-ux-f1-bloques-ab-packs-movil.md) y [ux-next](ux-next/README.md).
-- **Cierre UX de Designer y TopBar (`244f57e3`):** Bloques A (`A1–A4`) y B (`B1–B3`), Packs 1–4, móvil `375 px` y `UI7` (`Pages`, TopBar sobria) ya están en `main`. **Quedan abiertos:** **B4 (`ExportPanel`)** esperando maqueta del usuario, y la **unificación de presets de tamaño con categorías (`Share / Print / Work / Apps`)** entre `Edit pages`, `DocumentMenu` y `ExportPanel`. Detalle en [10-cierre-sesion-2026-12-07](ux-next/10-cierre-sesion-2026-12-07.md) y [pendientes-gui](pendientes-gui.md).
+- **Cierre UX de Designer y TopBar (`244f57e3` + `task/new-doc-presets`):** Bloques A (`A1–A4`) y B (`B1–B4` `ExportPanel` `Simple | Advance`), `New Document / Presets (Simple | Advance)`, móvil `375 px` y `UI7` (`Pages`, TopBar sobria) completados.
+- **Siguiente bloque prioritario de Export y Designer (2026-12-21, registrado para abordar pronto):**
+  - **Motor de exportación Pro y codificadores:** (1) ampliar formatos de alta precisión (`PNG 16-bit`, `TIFF 16-bit`, `TIFF CMYK`, `EXR`) para soportar `Drawing / Selection / Layer` y escalas (no solo `Canvas` a tamaño nativo); (2) añadir compresión configurable en TIFF (`/x/io/encode`: `None / LZW / Deflate / JPEG + calidad`); (3) inyectar chunk `pHYs` de DPI real en PNG y ampliar controles de PDF/rasterización.
+  - **Reorganización de `Transform & Page` (`Crop` en `panelModules.ts`):** separar `Align` (a `Props`), `Page & crop` y `Guides & rulers`.
+  - **Recorrido visual exhaustivo de `New Document` (`Create`)** con Hydrogen (incluyendo `Simple | Advance`, `Templates`, `Library` y popups).
 
 ## Núcleo de nodos y kits de Library
 

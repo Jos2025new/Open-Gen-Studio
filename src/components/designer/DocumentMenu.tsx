@@ -1,33 +1,29 @@
 import { useState, type RefObject } from 'react';
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, Copy, CopyPlus, Eye, FileText, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
+  ChevronDown, ChevronRight, Copy, CopyPlus, Eye, Frame, ImagePlus, LayoutTemplate, Library, Palette, Pencil, Plus, Save, Settings, Trash,
 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { deleteDoc, newBlankDoc, renameDoc } from '../../engine/design/actions';
+import { deleteDoc, renameDoc } from '../../engine/design/actions';
 import { guideCount } from '../../engine/design/guides';
 import { sliceGridToLayout, sliceGuidesToLayout } from '../../engine/design/layoutTemplates';
 import { listPlaceholders } from '../../engine/design/placeholders';
 import { copyDocImage, duplicateDoc, newArtboardLike } from '../../engine/design/docPages';
 import { requestInspectorFocus } from './inspectorBus';
 import { activePageOf } from '../../engine/design/pages';
-import { DOC_PRESETS } from '../../engine/design/doc';
-import { PageSizeForm } from './PageSizeForm';
-import { assignDocProfile, setDocColorSetup } from '../../engine/color/docColor';
-import { listProfiles, profileSummaryOf, resolveDocColor } from '../../engine/color/profiles';
+import { profileSummaryOf, resolveDocColor } from '../../engine/color/profiles';
 import { useProofView } from '../../engine/color/proofStore';
-import type { ColorPrecision, ProfileId } from '../../engine/color/types';
-import { saveNow, setUi, toast } from '../../store/store';
+import type { ColorPrecision } from '../../engine/color/types';
+import { saveNow, toast } from '../../store/store';
 import { saveStatus } from '../../store/saveStatus';
-import { AspectGlyph } from '../composer/MediaControls';
-import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
 import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
-import { Button, MenuItem } from '../ui/primitives';
+import { Button } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
-import { DocBackgroundChoice } from './DocBackgroundChoice';
-import { SaveTemplateForm, TemplateItems } from './DocTemplates';
+import { SaveTemplateForm } from './DocTemplates';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { NewDocumentDialog } from './NewDocumentDialog';
 
 type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | 'delete' | null;
 
@@ -36,6 +32,15 @@ const SHORT_PREC: Record<ColorPrecision, string> = {
   '16-bit': '16b',
   '32-bit-float': '32b',
 };
+
+function BlankDocIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    </svg>
+  );
+}
 
 interface DocumentMenuProps {
   sessionId: string;
@@ -50,16 +55,14 @@ interface DocumentMenuProps {
 
 /**
  * Unified "Document ▾" menu for Designer's left top bar:
- * groups file/I-O actions (New document, Import image / SVG, Save now, Save to Library, Export)
- * and Document setup (Page & background, Color & Soft-Proof).
+ * groups file actions (Import image / SVG, Save now, Save to Library, Save as Template) and Document setup
+ * (Page & background, Color & Soft-Proof). New document has its own + button; Export sits beside Zoom.
  */
 export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, exportOpen, onCloseExport, iconOnly = false }: DocumentMenuProps) {
   const menuPop = usePopover();
   const triggerBtnRef = triggerRef ?? menuPop.ref;
   const [sub, setSub] = useState<DocSubPanel>(null);
   const [docName, setDocName] = useState('');
-  const [newProfile, setNewProfile] = useState<ProfileId>('builtin:srgb');
-  const [newPrecision, setNewPrecision] = useState<ColorPrecision>('8-bit');
 
   const phase = saveStatus((s) => s.phase);
   const conflict = saveStatus((s) => s.conflict);
@@ -72,14 +75,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
     ? `${shortProfileLabel(working?.name ?? color.workingProfile)}·${SHORT_PREC[color.precision]}${proofActive ? ' · Proof' : ''}`
     : '';
   const saveMeta = conflict ? 'Conflict' : phase === 'error' ? 'Retry' : phase === 'saving' ? 'Saving…' : phase === 'unsaved' ? 'Unsaved' : 'Ctrl+S';
-
-  const createDocument = (preset: { label: string; width: number; height: number }) => {
-    const created = newBlankDoc(sessionId, preset);
-    setUi({ tool: 'move' });
-    if (newPrecision !== '8-bit') setDocColorSetup(sessionId, created.id, { precision: newPrecision });
-    if (newProfile !== 'builtin:srgb') void assignDocProfile(sessionId, created.id, newProfile).catch(() => undefined);
-    closeAll();
-  };
 
   const closeAll = () => {
     menuPop.close();
@@ -99,9 +94,21 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
   return (
     <>
       <button
+        type="button"
+        className="icon-btn is-sm designer-new-document"
+        aria-label="New document"
+        data-tip="New document"
+        onClick={() => openSub('new')}
+      >
+        <Plus size={15} aria-hidden="true" />
+      </button>
+
+      <span className="topbar-group-sep" aria-hidden="true" />
+
+      <button
         ref={triggerBtnRef}
         type="button"
-        className={`topbar-menu topbar-doc-btn ${menuPop.open || sub ? 'is-open' : ''} ${proofActive ? 'has-proof' : ''}`}
+        className={`${iconOnly ? 'icon-btn is-sm' : 'topbar-menu'} topbar-doc-btn ${menuPop.open || sub ? 'is-open' : ''} ${proofActive ? 'has-proof' : ''}`}
         aria-label={proofActive ? 'Document menu · Soft-Proof active' : 'Document menu'}
         aria-haspopup="menu"
         aria-expanded={menuPop.open || Boolean(sub)}
@@ -123,7 +130,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
       >
         {iconOnly ? (
           <>
-            <FileText size={16} aria-hidden="true" />
+            <BlankDocIcon />
             {proof.gamutWarning && doc ? <span className="color-pill-gamut-dot" aria-hidden="true" /> : null}
           </>
         ) : (
@@ -147,12 +154,12 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
         label="Document menu"
       >
         <div className="pc-menu topbar-touch-menu" role="menu">
-          <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status designer-new-document" onClick={() => openSub('new')}>
-            <Plus size={15} aria-hidden="true" />
-            <span>New document…</span>
-            <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-          </button>
-
+          {!doc && (
+            <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => openSub('new')}>
+              <Plus size={15} aria-hidden="true" />
+              <span>New document…</span>
+            </button>
+          )}
           {doc && (
             <>
               <button
@@ -218,21 +225,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
               >
                 <LayoutTemplate size={15} aria-hidden="true" />
                 <span>Save as Template…</span>
-                <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                className="pc-menu-item topbar-menu-status designer-doc-export"
-                disabled={busy}
-                onClick={() => {
-                  closeAll();
-                  window.dispatchEvent(new CustomEvent('ogs:designer-export', { detail: { source: 'document' } }));
-                }}
-              >
-                <ArrowUpFromLine size={15} aria-hidden="true" />
-                <span>Export…</span>
                 <ChevronRight size={14} className="topbar-menu-chev" aria-hidden="true" />
               </button>
 
@@ -330,53 +322,9 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
         </div>
       </Popover>
 
-      <Popover open={sub === 'new'} anchor={triggerBtnRef} onClose={closeAll} width={284} align="start" placement="bottom-start" label="Document presets">
-        <PopoverHeader title="New document" onBack={backToMenu} backLabel="Back to Document menu" />
-        <DocBackgroundChoice />
-        <div className="doc-create-color" aria-label="New document color setup">
-          <span className="doc-create-color-label">Color</span>
-          <select
-            className="doc-create-color-select"
-            aria-label="New document color profile"
-            value={newProfile}
-            onChange={(e) => setNewProfile(e.target.value as ProfileId)}
-          >
-            {listProfiles().filter((p) => p.space === 'RGB').map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-          <select
-            className="doc-create-color-select is-prec"
-            aria-label="New document color precision"
-            value={newPrecision}
-            onChange={(e) => setNewPrecision(e.target.value as ColorPrecision)}
-          >
-            <option value="8-bit">8-bit</option>
-            <option value="16-bit">16-bit</option>
-            <option value="32-bit-float">32-bit</option>
-          </select>
-        </div>
-        <PageSizeForm
-          initialWidth={1080}
-          initialHeight={1080}
-          submitLabel="Create"
-          formLabel="Custom document size"
-          widthLabel="New document width"
-          heightLabel="New document height"
-          unitLabel="New document unit"
-          onSubmit={(width, height) => createDocument({ label: 'Custom', width, height })}
-        />
-        {DOC_PRESETS.map((p) => (
-          <MenuItem
-            key={p.id}
-            label={<span className="preset-menu-label"><span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>{p.label}</span>}
-            detail={`${p.width} × ${p.height}`}
-            onClick={() => createDocument(p)}
-          />
-        ))}
-        <TemplateItems sessionId={sessionId} onDone={closeAll} />
-        <NewKitItems sessionId={sessionId} space="designer" onDone={closeAll} />
-      </Popover>
+      <ErrorBoundary label="New Document" onClose={closeAll}>
+        <NewDocumentDialog open={sub === 'new'} sessionId={sessionId} onClose={closeAll} />
+      </ErrorBoundary>
 
       {doc && (
         <Popover open={sub === 'template'} anchor={triggerBtnRef} onClose={closeAll} width={300} align="start" placement="bottom-start" label="Save as Template">

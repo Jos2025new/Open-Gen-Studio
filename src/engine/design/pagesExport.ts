@@ -25,6 +25,7 @@ export interface PageExportOptions {
   withBackground?: boolean;
   scale?: number;
   format?: 'png' | 'jpg' | 'webp' | 'svg';
+  fileName?: string;
 }
 
 export interface PageExportFile {
@@ -93,7 +94,7 @@ export async function exportSinglePage(
   const bg = opts.withBackground !== false ? pg.background : null;
   const temp = syntheticExportDoc(doc, box, bg);
   const format = opts.format ?? 'png';
-  const fileName = `${sanitizeFilePart(doc.name)}-${sanitizeFilePart(pg.name)}.${format}`;
+  const fileName = opts.fileName ?? `${sanitizeFilePart(doc.name)}-${sanitizeFilePart(pg.name)}.${format}`;
   if (format === 'svg') {
     const svg = await docToSvg(temp, svgDeps);
     return { name: fileName, mime: 'image/svg+xml', bytes: new Blob([svg], { type: 'image/svg+xml' }), pageId: pg.id };

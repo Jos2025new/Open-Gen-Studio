@@ -78,8 +78,14 @@ export function SaveIndicator() {
           else void saveNow().catch(() => undefined);
         }}
       >
-        <span className={`pool-dot ${phase === 'saved' && !chip ? 'is-on' : ''}`} aria-hidden="true" />
-        {chip ? <span role="status" aria-live="polite">{chip}</span> : <span className="sr-only" role="status" aria-live="polite">{detail}</span>}
+        {chip ? (
+          <>
+            <span className="pool-dot" aria-hidden="true" />
+            <span role="status" aria-live="polite">{chip}</span>
+          </>
+        ) : (
+          <span className="sr-only" role="status" aria-live="polite">{detail}</span>
+        )}
       </button>
       {hasIssue && (
         <Popover

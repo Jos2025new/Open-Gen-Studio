@@ -67,9 +67,10 @@ export function selectDoc(sessionId: string, docId: string): void {
   if (doc) void ensureBuffers(doc.layers);
 }
 
-export function newBlankDoc(sessionId: string, preset: { label: string; width: number; height: number; background?: string | null }): DesignDoc {
+export function newBlankDoc(sessionId: string, preset: { label: string; width: number; height: number; dpi?: number; background?: string | null }): DesignDoc {
   const count = sessionDocs(sessionId).length + 1;
   const doc = D.createDoc(`Design ${count}`, preset.width, preset.height, preset.background !== undefined ? preset.background : D.newDocBackground());
+  if (preset.dpi) doc.dpi = preset.dpi;
   addDoc(sessionId, doc);
   return doc;
 }

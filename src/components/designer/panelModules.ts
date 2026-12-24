@@ -28,6 +28,7 @@ export interface PanelLayout {
   panelSide: PanelSide;
   railSide: RailSide;
   hoverPeek: boolean;
+  flushDock?: boolean;
   enabledModules: PanelModuleId[];
   railOrder: PanelModuleId[];
   dockedOrder: PanelModuleId[];
@@ -76,6 +77,7 @@ export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   panelSide: 'right',
   railSide: 'outer',
   hoverPeek: true,
+  flushDock: false,
   enabledModules: [...ESSENTIAL_MODULE_IDS],
   railOrder: [...ALL_MODULE_IDS],
   dockedOrder: [...ALL_MODULE_IDS],
@@ -136,6 +138,7 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
   const panelSide: PanelSide = raw.panelSide === 'left' ? 'left' : 'right';
   const railSide: RailSide = raw.railSide === 'inner' ? 'inner' : 'outer';
   const hoverPeek = typeof raw.hoverPeek === 'boolean' ? raw.hoverPeek : true;
+  const flushDock = typeof raw.flushDock === 'boolean' ? raw.flushDock : false;
   const rawRailOrder = Array.isArray(raw.railOrder) ? raw.railOrder.filter(isPanelModuleId) : [];
   const railOrder = [...new Set([...rawRailOrder, ...ALL_MODULE_IDS])];
   const rawOrder = Array.isArray(raw.dockedOrder) ? raw.dockedOrder.filter(isPanelModuleId) : [];
@@ -184,7 +187,7 @@ export function normalizePanelLayout(raw: Partial<PanelLayout> | null | undefine
       if (typeof h === 'number' && Number.isFinite(h) && h >= 100 && h <= 640) heights[id] = Math.round(h);
     }
   }
-  return { panelSide, railSide, hoverPeek, enabledModules, railOrder, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
+  return { panelSide, railSide, hoverPeek, flushDock, enabledModules, railOrder, dockedOrder, openModules, collapsedModules, floating, lastFloating, heights };
 }
 
 export function dockedOpenModules(layout: PanelLayout): PanelModuleId[] {
@@ -445,6 +448,10 @@ export function toggleRailSide(layout: PanelLayout): PanelLayout {
 
 export function toggleHoverPeek(layout: PanelLayout): PanelLayout {
   return { ...layout, hoverPeek: !layout.hoverPeek };
+}
+
+export function toggleFlushDock(layout: PanelLayout): PanelLayout {
+  return { ...layout, flushDock: !layout.flushDock };
 }
 
 /**

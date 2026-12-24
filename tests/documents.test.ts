@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { zipSync, strToU8 } from 'fflate';
 import { createSession, useStore } from '../src/store/store';
@@ -31,7 +31,9 @@ function resetStore() {
 }
 
 describe('documents (.md, .txt, .docx, .pdf, .svg)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Persist rehydrates when the writer lock is granted; resetting earlier lets that restore wipe the project mid-test.
+    await vi.waitFor(() => expect(useStore.getState().hydrated).toBe(true));
     resetStore();
   });
 

@@ -8,7 +8,11 @@ function visibleFocusables(root: HTMLElement): HTMLElement[] {
 }
 
 /** Moves focus into a modal dialog on open, traps Tab/Shift+Tab inside the topmost modal (or its active popover), and restores focus on close. */
-export function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement | null>): void {
+export function useDialogFocus(
+  open: boolean,
+  dialogRef: RefObject<HTMLElement | null>,
+  restoreRef?: RefObject<HTMLElement | null>,
+): void {
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -54,7 +58,9 @@ export function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement |
         const idx = dialogStack.lastIndexOf(el);
         if (idx >= 0) dialogStack.splice(idx, 1);
       }
-      if (prev && prev.isConnected) prev.focus({ preventScroll: true });
+      const fallback = restoreRef?.current;
+      const target = prev && prev !== document.body && prev.isConnected ? prev : fallback;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
     };
-  }, [open, dialogRef]);
+  }, [open, dialogRef, restoreRef]);
 }

@@ -149,18 +149,16 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
 
       act(() => (host.querySelector('[aria-label="Document menu"]') as HTMLButtonElement).click());
       act(() => (document.querySelector('.designer-new-document') as HTMLButtonElement).click());
+      const advTab = [...document.querySelectorAll('.new-doc-mode-tab')].find((b) => b.textContent?.trim() === 'Advance') as HTMLButtonElement;
+      act(() => { advTab.click(); });
 
-      const profSelect = document.querySelector('[aria-label="New document color profile"]') as HTMLSelectElement;
-      const precSelect = document.querySelector('[aria-label="New document color precision"]') as HTMLSelectElement;
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(profSelect, 'builtin:display-p3');
-        profSelect.dispatchEvent(new Event('change', { bubbles: true }));
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(precSelect, '16-bit');
-        precSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      act(() => (document.querySelector('[aria-label="Color space"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('.new-doc-opt-pop [role="option"][data-value="display-p3"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('[aria-label="New document color precision"]') as HTMLButtonElement).click());
+      act(() => (document.querySelector('.new-doc-opt-pop [role="option"][data-value="16-bit"]') as HTMLButtonElement).click());
 
-      const squareBtn = [...document.querySelectorAll('.popover button')].find((b) => b.textContent?.includes('Square')) as HTMLButtonElement;
-      act(() => { squareBtn.click(); });
+      const createBtn = document.querySelector('.new-doc-dialog button[type="submit"]') as HTMLButtonElement;
+      act(() => { createBtn.click(); });
       await vi.waitFor(() => {
         const docs = useStore.getState().sessions[sid].docs;
         const created = docs[docs.length - 1];
@@ -189,7 +187,7 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
     startSlot.remove();
   });
 
-  it('B4a: Export popover anchors solely to Document button from Document menu and shortcut, returns focus on Escape, and closes when opening Control center', () => {
+  it('B4a: Export modal opens from Export button and shortcut, returns focus on Escape, and closes when opening Control center or Document menu', () => {
     const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const sid = useStore.getState().activeSessionId;
     const prevSession = useStore.getState().sessions[sid];
@@ -199,32 +197,34 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       setUi({ home: false, workspace: 'designer', settingsOpen: false });
       const host = mount(createElement('div', null, createElement(TopBar, { slotRef: () => undefined }), createElement(DesignerWorkspace)));
       const docBtn = host.querySelector('.topbar-doc-btn')!;
+      const exportBtn = host.querySelector('.designer-export-btn')!;
       const moreBtn = host.querySelector('.topbar-more-btn')!;
       expect(docBtn).not.toBeNull();
+      expect(exportBtn).not.toBeNull();
       expect(moreBtn).not.toBeNull();
 
-      // Opening via Document menu anchors to .topbar-doc-btn without Back to Control center and focuses inside Export design.
-      act(() => { (docBtn as HTMLButtonElement).click(); });
-      act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
-      const exportPop = document.querySelector('[aria-label="Export design"]')!;
-      expect(exportPop).not.toBeNull();
-      expect(docBtn.hasAttribute('data-popover-open')).toBe(true);
+      // Opening via direct Export button beside Zoom opens centered Export dialog without Back to Control center and focuses inside Export design.
+      act(() => { (exportBtn as HTMLButtonElement).click(); });
+      const exportDialog = document.querySelector('[role="dialog"][aria-label="Export design"]')!;
+      expect(exportDialog).not.toBeNull();
+      expect(exportDialog.getAttribute('aria-modal')).toBe('true');
+      expect(exportBtn.getAttribute('aria-expanded')).toBe('true');
       expect(moreBtn.hasAttribute('data-popover-open')).toBe(false);
       expect(document.querySelector('[aria-label="Back to Control center"]')).toBeNull();
-      expect(exportPop.contains(document.activeElement)).toBe(true);
+      expect(exportDialog.contains(document.activeElement)).toBe(true);
 
-      // Escape closes Export and restores focus to Document button.
+      // Escape closes Export and restores focus to Export button.
       act(() => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       });
       expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
-      expect(document.activeElement).toBe(docBtn);
+      expect(document.activeElement).toBe(exportBtn);
 
-      // Shortcut event (Ctrl+Shift+E) also anchors to .topbar-doc-btn without Back to Control center.
+      // Shortcut event (Ctrl+Shift+E) also opens Export dialog without Back to Control center.
       act(() => { window.dispatchEvent(new Event('ogs:designer-export')); });
-      expect(docBtn.hasAttribute('data-popover-open')).toBe(true);
+      expect(exportBtn.getAttribute('aria-expanded')).toBe('true');
       expect(moreBtn.hasAttribute('data-popover-open')).toBe(false);
-      expect(document.querySelector('[aria-label="Export design"]')).not.toBeNull();
+      expect(document.querySelector('[role="dialog"][aria-label="Export design"]')).not.toBeNull();
       expect(document.querySelector('[aria-label="Back to Control center"]')).toBeNull();
 
       // Clicking Control center ([☰•]) while Export is open closes Export and opens Control center cleanly.
@@ -232,10 +232,9 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
       expect(document.querySelector('[aria-label="Control center"]')).not.toBeNull();
 
-      // Clicking Document while Export (anchored to Document) is open closes Export without opening Document menu on top.
+      // Clicking Document while Export is open closes Export without opening Document menu on top.
       act(() => { (moreBtn as HTMLButtonElement).click(); });
-      act(() => { (docBtn as HTMLButtonElement).click(); });
-      act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
+      act(() => { (exportBtn as HTMLButtonElement).click(); });
       expect(document.querySelector('[aria-label="Export design"]')).not.toBeNull();
       act(() => { (docBtn as HTMLButtonElement).click(); });
       expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
@@ -247,7 +246,7 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
     }
   });
 
-  it('A4 regression: Export popover opened from Document menu slides within narrow mobile viewport instead of shrinking below 350px', () => {
+  it('A4 regression: Export modal opens inside centered backdrop on narrow mobile viewport instead of shrinking into a popover sliver', () => {
     const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const sid = useStore.getState().activeSessionId;
     const prevSession = useStore.getState().sessions[sid];
@@ -260,15 +259,14 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       addDoc(sid, doc);
       setUi({ home: false, workspace: 'designer', settingsOpen: false });
       const host = mount(createElement('div', null, createElement(TopBar, { slotRef: () => undefined }), createElement(DesignerWorkspace)));
-      const docBtn = host.querySelector('.topbar-doc-btn') as HTMLButtonElement;
-      docBtn.getBoundingClientRect = () => ({ left: 140, right: 226, top: 6, bottom: 34, width: 86, height: 28, x: 140, y: 6, toJSON: () => ({}) } as DOMRect);
+      const exportBtn = host.querySelector('.designer-export-btn') as HTMLButtonElement;
 
-      act(() => { docBtn.click(); });
-      act(() => { (document.querySelector('.designer-doc-export') as HTMLButtonElement).click(); });
-      const pop = document.querySelector<HTMLElement>('[aria-label="Export design"]')!;
-      expect(pop).not.toBeNull();
-      expect(pop.classList.contains('is-mobile-sheet')).toBe(true);
-      expect(pop.dataset.placement).toBe('sheet');
+      act(() => { exportBtn.click(); });
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Export design"]')!;
+      expect(dialog).not.toBeNull();
+      expect(dialog.classList.contains('new-doc-dialog')).toBe(true);
+      expect(dialog.classList.contains('export-dialog')).toBe(true);
+      expect(dialog.closest('.new-doc-backdrop')).not.toBeNull();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });

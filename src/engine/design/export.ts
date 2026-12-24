@@ -365,10 +365,10 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
  * PDF from the same SVG (jsPDF + svg2pdf.js, loaded only when used). Shapes and images stay vector/embedded;
  * text uses the PDF standard fonts unless the family is embedded, so it may not match the design fonts.
  */
-export async function svgToPdf(svg: string, width: number, height: number, page?: PdfPage, print?: PrintOptions, fonts: { family: string; weight: number; italic?: boolean; sfnt: Uint8Array }[] = []): Promise<Blob> {
+export async function svgToPdf(svg: string, width: number, height: number, page?: PdfPage, print?: PrintOptions, fonts: { family: string; weight: number; italic?: boolean; sfnt: Uint8Array }[] = [], fitMode?: 'contain' | 'cover'): Promise<Blob> {
   const [{ jsPDF, GState }, { svg2pdf }, { svgIntoPdf }] = await Promise.all([import('jspdf'), import('svg2pdf.js'), import('./pdfLook')]);
   const el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-  const layout = page ? pageLayout(page, width, height, print) : undefined;
+  const layout = page ? pageLayout(page, width, height, print, fitMode) : undefined;
   const pdf = new jsPDF({
     unit: 'px', format: layout ? [layout.pageWidth, layout.pageHeight] : [width, height],
     orientation: layout ? (layout.pageWidth >= layout.pageHeight ? 'landscape' : 'portrait') : width >= height ? 'landscape' : 'portrait', hotfixes: ['px_scaling'],

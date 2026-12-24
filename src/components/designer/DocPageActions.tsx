@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClipboardCopy, CopyPlus, Ellipsis, Frame, LayoutTemplate, Maximize, Pencil, Plus, Trash } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { DOC_PRESETS } from '../../engine/design/doc';
+import { DOC_PRESETS, presetSizeIn } from '../../engine/design/doc';
 import { resizeCanvas } from '../../engine/design/canvasSize';
 import { copyDocImage } from '../../engine/design/docPages';
 import { PageSizeForm } from './PageSizeForm';
@@ -186,11 +186,12 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           <PageSizeForm
             initialWidth={active.width}
             initialHeight={active.height}
+            dpi={doc.dpi}
             resetKey={`${active.id}:${active.width}x${active.height}`}
             onSubmit={resizeActive}
           />
           <div className="menu-sep-label">Presets</div>
-          {DOC_PRESETS.map((p) => (
+          {DOC_PRESETS.map((p) => ({ ...p, ...presetSizeIn(doc, p) })).map((p) => (
             <MenuItem
               key={p.id}
               label={<span className="preset-menu-label"><span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>{p.label}</span>}

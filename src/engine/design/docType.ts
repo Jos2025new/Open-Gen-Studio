@@ -81,6 +81,10 @@ export interface DesignDoc {
   board?: KitBoard;
   /** Document color setup (working/source ICC profile, precision, policy); absent = legacy sRGB 8-bit. */
   color?: DocColorSettings;
+  /** Optional document color tag for visual organization (e.g. '#ef4444'). */
+  colorTag?: string;
+  /** Document pixel density in pixels per inch (defaults to 72/96 when absent). */
+  dpi?: number;
   lastExport?: RememberedExport;
   /** Optional metadata for page 1 (name/origin when moved or renamed); absent = 'Page 1' at (0, 0). */
   page1?: { name?: string; x?: number; y?: number };

@@ -25,6 +25,7 @@ import {
   setModuleHeight,
   toggleEnabledModule,
   toggleFloatingTransform,
+  toggleFlushDock,
   toggleHoverPeek,
   toggleModule,
   toggleModuleCollapse,
@@ -447,6 +448,7 @@ export function LayersPanel({
     onTogglePanelSide: () => updateLayout(togglePanelSide),
     onToggleRailSide: () => updateLayout(toggleRailSide),
     onToggleHoverPeek: () => updateLayout(toggleHoverPeek),
+    onToggleFlushDock: () => updateLayout(toggleFlushDock),
     onDockAll: () => updateLayout(dockAllModules),
     onRestoreLayout: restoreLayout,
   };
@@ -518,7 +520,7 @@ export function LayersPanel({
       {collapsedRail}
       <aside
         ref={panelRef}
-        className={`layers-panel modular-panel panel-side-${layout.panelSide} rail-${layout.railSide}${isPeekDrawer ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
+        className={`layers-panel modular-panel panel-side-${layout.panelSide} rail-${layout.railSide}${layout.flushDock ? ' is-flush' : ''}${isPeekDrawer ? ' is-peek' : ''}${dockDropHighlight ? ' is-dock-target' : ''}${moduleDrag?.willFloat ? ' is-undocking' : ''}`}
         aria-label="Layers"
         onMouseEnter={isPeekDrawer && !drawerLocked ? clearHoverTimer : undefined}
         onMouseLeave={isPeekDrawer && !drawerLocked ? scheduleHoverClose : undefined}
