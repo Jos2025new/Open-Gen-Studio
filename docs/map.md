@@ -23,15 +23,15 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [types.ts](../src/engine/types.ts) | 601 | 492 |
 | [store.ts](../src/store/store.ts) | 434 | 542 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 231 | 1 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 170 | 1 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 171 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 117 | 132 |
-| [Popover.tsx](../src/components/ui/Popover.tsx) | 105 | 10 |
+| [Popover.tsx](../src/components/ui/Popover.tsx) | 106 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 182 |
 | [id.ts](../src/lib/id.ts) | 85 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 78 | 49 |
 | [media.ts](../src/lib/media.ts) | 72 | 101 |
 | [raster.ts](../src/engine/design/raster.ts) | 67 | 52 |
-| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 60 | 3 |
+| [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 61 | 3 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 24 |
 | [catalog.ts](../src/engine/catalog.ts) | 59 | 34 |
 | [pages.ts](../src/engine/design/pages.ts) | 54 | 25 |
@@ -54,7 +54,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/node` | 34 | 49 |
 | `src/components/omni` | 6 | 6 |
 | `src/components/projects` | 9 | 1 |
-| `src/components/shell` | 47 | 48 |
+| `src/components/shell` | 48 | 49 |
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 9 | 10 |
 | `src/components/ui` | 32 | 40 |
@@ -74,10 +74,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 103 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 51 | 608 |
+| `src/lib` | 51 | 609 |
 | `src/store` | 24 | 548 |
 
-342 de 1068 módulos no tienen ningún test que los importe directamente.
+342 de 1069 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

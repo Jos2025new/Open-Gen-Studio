@@ -91,10 +91,10 @@ describe('rendering', () => {
   });
   it('the narrow bar shows Studio, Create, Library, Projects, the remaining spaces and library links as icons with no text of its own', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: false }));
-    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Nodes', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library']) {
+    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Nodes', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library', 'Customize sidebar']) {
       expect(html).toContain(`aria-label="${s}"`);
     }
-    expect(html.match(/<button/g)).toHaveLength(9);
+    expect(html.match(/<button/g)).toHaveLength(10);
     expect(html.replace(/<[^>]+>/g, '')).toBe('');
   });
 });
