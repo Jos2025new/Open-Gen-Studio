@@ -275,112 +275,6 @@
   color: var(--text-3);
 }
 
-.new-doc-templates {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid color-mix(in srgb, var(--border) 32%, transparent);
-}
-
-.new-doc-section-title {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-3);
-}
-
-.new-doc-template-rail {
-  display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding: 0.125rem 0.125rem 0.375rem;
-  scrollbar-width: thin;
-}
-
-.new-doc-tpl-card {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 12rem;
-  padding: 0.3125rem 0.625rem 0.3125rem 0.3125rem;
-  border: 1px solid color-mix(in srgb, var(--border) 38%, transparent);
-  border-radius: var(--r-s);
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-  overflow: hidden;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-
-.new-doc-tpl-card:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.new-doc-tpl-thumb {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  flex-shrink: 0;
-  border-radius: 0.25rem;
-  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.new-doc-tpl-thumb .glyph-page {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-}
-
-.new-doc-tpl-thumb canvas {
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  display: block;
-}
-
-.new-doc-tpl-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
-.new-doc-template-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-.new-doc-template-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  height: 2rem;
-  padding: 0 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--border) 38%, transparent);
-  border-radius: var(--r-s);
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-
-.new-doc-template-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
 .new-doc-adv-row {
   display: flex;
   flex-wrap: wrap;
@@ -517,13 +411,18 @@
   outline-offset: 0.125rem;
 }
 
-.new-doc-tag-color-input {
+.new-doc-tag-rainbow:focus-within {
+  outline: 2px solid var(--accent-ui, var(--accent));
+  outline-offset: 0.125rem;
+}
+
+/* The shared color picker's trigger, laid invisibly over the rainbow dot. */
+.new-doc-tag-rainbow .opt.opt-color.is-icon {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;
-  cursor: pointer;
 }
 
 .new-doc-tag-clear {

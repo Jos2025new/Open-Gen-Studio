@@ -228,9 +228,12 @@ describe('New Document Dialog — Common Flows (Simple & Advance)', () => {
     act(() => {
       (d2.querySelector('button[aria-label="Color tag"]') as HTMLButtonElement).click();
     });
-    const customTag = document.querySelector('input[aria-label="Custom color tag"]') as HTMLInputElement;
     act(() => {
-      setInputValue(customTag, '#abcdef');
+      (document.querySelector('button[aria-label^="Custom color tag"]') as HTMLButtonElement).click();
+    });
+    const tagHex = [...document.querySelectorAll<HTMLInputElement>('input.swatch-hex[aria-label="Hex"]')].at(-1)!;
+    act(() => {
+      setInputValue(tagHex, '#abcdef');
     });
     act(() => {
       getCreateButton(d2).click();

@@ -149,8 +149,9 @@ describe('New Document & Presets (Simple | Advance)', () => {
     const tagDots = dialog.querySelectorAll('.new-doc-tag-dot');
     expect(tagDots).toHaveLength(7);
     act(() => { (tagDots[2] as HTMLButtonElement).click(); });
-    const customTagInput = dialog.querySelector('input[aria-label="Custom color tag"]') as HTMLInputElement;
-    act(() => { setInputValue(customTagInput, '#12ab34'); });
+    act(() => { (dialog.querySelector('button[aria-label^="Custom color tag"]') as HTMLButtonElement).click(); });
+    act(() => { setInputValue(document.querySelector('input.swatch-hex[aria-label="Hex"]') as HTMLInputElement, '#12ab34'); });
+    act(() => { (document.querySelector('button[aria-label="Close Custom color tag color picker"]') as HTMLButtonElement).click(); });
 
     // Custom size + 1K + Landscape/Portrait swap
     const wInput = dialog.querySelector('input[aria-label="New document width"]') as HTMLInputElement;

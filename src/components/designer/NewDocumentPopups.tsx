@@ -73,18 +73,11 @@ export function ColorTagSwatches({
           />
         );
       })}
-      <label
+      <span
         className={`new-doc-tag-rainbow ${colorTag && !COLOR_TAG_SWATCHES.some((s) => s.hex === colorTag.toLowerCase()) ? 'is-active' : ''}`}
-        data-tip="Pick any color tag"
       >
-        <input
-          type="color"
-          className="new-doc-tag-color-input"
-          aria-label="Custom color tag"
-          value={colorTag || '#3b82f6'}
-          onChange={(e) => setColorTag(e.target.value)}
-        />
-      </label>
+        <InlineColor label="Custom color tag" iconOnly opaque value={colorTag || '#3b82f6'} onChange={(hex) => setColorTag(hex)} />
+      </span>
       {colorTag && (
         <button
           type="button"
