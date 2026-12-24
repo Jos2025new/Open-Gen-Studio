@@ -143,6 +143,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
   const library = useStore((s) => s.library);
   const [extracting, setExtracting] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const extractingRef = useRef(false);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -210,7 +211,8 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
     });
   };
   const extractLastFrame = async () => {
-    if (!sourceVideoId || extracting) return;
+    if (!sourceVideoId || extractingRef.current) return;
+    extractingRef.current = true;
     setExtracting(true);
     try {
       const [frameId] = await runAssetOp(sourceVideoId, 'extract_frame', { which: 'last' });
@@ -228,6 +230,7 @@ export function VideoDirectorBar({ compact = false }: { compact?: boolean }) {
     } catch (err) {
       if (mountedRef.current) toast(err instanceof Error ? err.message : 'Could not extract last frame.', 'error');
     } finally {
+      extractingRef.current = false;
       if (mountedRef.current) setExtracting(false);
     }
   };
