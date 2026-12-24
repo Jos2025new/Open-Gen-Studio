@@ -72,11 +72,11 @@ it('the ⋯ menu groups the session actions with Delete last, behind a confirmat
   expect(useStore.getState().sessions[sid]).toBeDefined();
 });
 
-it('the workspace import item sits inside the right control center menu', () => {
+it('the workspace import item sits inside the right studio menu', () => {
   act(() => root.render(createElement(Fragment, null,
     createElement(TopBar, { slotRef: () => undefined }),
     createElement(TopbarActions, { side: 'left', children: createElement('button', { 'aria-label': 'Import from Chat', className: 'import-chat-btn' }) }))));
   expect(byLabel('Import from Chat')).toBeNull();
-  click(byLabel('Control center'));
+  click(byLabel('Studio menu'));
   expect(document.querySelector('.topbar-menu-imports [aria-label="Import from Chat"]')).not.toBeNull();
 });

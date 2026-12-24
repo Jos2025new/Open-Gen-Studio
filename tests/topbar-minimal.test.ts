@@ -187,7 +187,7 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
     startSlot.remove();
   });
 
-  it('B4a: Export modal opens from Export button and shortcut, returns focus on Escape, and closes when opening Control center or Document menu', () => {
+  it('B4a: Export modal opens from Export button and shortcut, returns focus on Escape, and closes when opening Studio menu or Document menu', () => {
     const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const sid = useStore.getState().activeSessionId;
     const prevSession = useStore.getState().sessions[sid];
@@ -203,14 +203,14 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       expect(exportBtn).not.toBeNull();
       expect(moreBtn).not.toBeNull();
 
-      // Opening via direct Export button beside Zoom opens centered Export dialog without Back to Control center and focuses inside Export design.
+      // Opening via direct Export button beside Zoom opens centered Export dialog without Back to Studio menu and focuses inside Export design.
       act(() => { (exportBtn as HTMLButtonElement).click(); });
       const exportDialog = document.querySelector('[role="dialog"][aria-label="Export design"]')!;
       expect(exportDialog).not.toBeNull();
       expect(exportDialog.getAttribute('aria-modal')).toBe('true');
       expect(exportBtn.getAttribute('aria-expanded')).toBe('true');
       expect(moreBtn.hasAttribute('data-popover-open')).toBe(false);
-      expect(document.querySelector('[aria-label="Back to Control center"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Back to Studio menu"]')).toBeNull();
       expect(exportDialog.contains(document.activeElement)).toBe(true);
 
       // Escape closes Export and restores focus to Export button.
@@ -220,17 +220,17 @@ describe('Propuesta 1: Ultra-Limpia / Convergente Móvil-First', () => {
       expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
       expect(document.activeElement).toBe(exportBtn);
 
-      // Shortcut event (Ctrl+Shift+E) also opens Export dialog without Back to Control center.
+      // Shortcut event (Ctrl+Shift+E) also opens Export dialog without Back to Studio menu.
       act(() => { window.dispatchEvent(new Event('ogs:designer-export')); });
       expect(exportBtn.getAttribute('aria-expanded')).toBe('true');
       expect(moreBtn.hasAttribute('data-popover-open')).toBe(false);
       expect(document.querySelector('[role="dialog"][aria-label="Export design"]')).not.toBeNull();
-      expect(document.querySelector('[aria-label="Back to Control center"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Back to Studio menu"]')).toBeNull();
 
-      // Clicking Control center ([☰•]) while Export is open closes Export and opens Control center cleanly.
+      // Clicking Studio menu ([☰•]) while Export is open closes Export and opens Studio menu cleanly.
       act(() => { (moreBtn as HTMLButtonElement).click(); });
       expect(document.querySelector('[aria-label="Export design"]')).toBeNull();
-      expect(document.querySelector('[aria-label="Control center"]')).not.toBeNull();
+      expect(document.querySelector('[aria-label="Studio menu"]')).not.toBeNull();
 
       // Clicking Document while Export is open closes Export without opening Document menu on top.
       act(() => { (moreBtn as HTMLButtonElement).click(); });

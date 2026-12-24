@@ -36,7 +36,7 @@ describe('top bar on Home', () => {
     expect(host.querySelector('.ws-tag')).toBeNull();
     const more = host.querySelector('.topbar-more-btn') as HTMLButtonElement;
     expect(more).not.toBeNull();
-    expect(more.getAttribute('aria-label')).toBe('Control center');
+    expect(more.getAttribute('aria-label')).toBe('Studio menu');
     expect(more.getAttribute('aria-expanded')).toBe('false');
   });
   it('on Home the Designer save state is not shown', () => {

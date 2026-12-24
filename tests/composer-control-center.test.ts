@@ -16,11 +16,11 @@ const byText = (sel: string, t: string) => [...document.querySelectorAll<HTMLEle
 function openCenter() {
   const onAdd = vi.fn();
   act(() => root.render(createElement(ComposerOptions, { label: 'Attach images', disabled: false, onAdd, onAsset: () => {} })));
-  act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
+  act(() => host.querySelector<HTMLElement>('[aria-label="Prompt options"]')!.click());
   return onAdd;
 }
 
-describe('the "+" control center', () => {
+describe('the "+" prompt options', () => {
   it('renders single-column accordion items, Agent, and Spaces', () => {
     openCenter();
     expect(labels('.control-center-list > button, .control-center-group-head')).toEqual(['Attach images', 'Library', 'Create', 'Agent', 'Spaces']);
@@ -29,7 +29,7 @@ describe('the "+" control center', () => {
     const onAdd = openCenter();
     act(() => byText('.control-center-list button', 'Attach images').click());
     expect(onAdd).toHaveBeenCalled();
-    act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
+    act(() => host.querySelector<HTMLElement>('[aria-label="Prompt options"]')!.click());
     act(() => { byText('.control-center-group-head', 'Create').click(); });
     expect(labels('.control-center-group.is-open .control-center-group-body button')).toEqual(['Image', 'Video', 'Audio', '3D']);
   });
@@ -45,7 +45,7 @@ describe('the "+" control center', () => {
       expect(useStore.getState().ui.designerDock).toBe('tools');
       expect(opened).toEqual(['chat']);
 
-      act(() => host.querySelector<HTMLElement>('[aria-label="Control center"]')!.click());
+      act(() => host.querySelector<HTMLElement>('[aria-label="Prompt options"]')!.click());
       act(() => { byText('.control-center-group-head', 'Create').click(); });
       act(() => byText('.control-center-group.is-open button', 'Image').click());
       expect(useStore.getState().composer.mode).toBe('image');

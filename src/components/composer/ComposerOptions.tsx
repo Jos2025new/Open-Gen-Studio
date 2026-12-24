@@ -47,10 +47,10 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
 
   return (
     <>
-      <button ref={pop.ref} type="button" className={`composer-options-trigger ${pop.open ? 'is-open' : ''}`} aria-label="Control center" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
+      <button ref={pop.ref} type="button" className={`composer-options-trigger ${pop.open ? 'is-open' : ''}`} aria-label="Prompt options" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
         <Plus size={19} />
       </button>
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={260} align="start" placement={placement} clearOf={placement ? undefined : '.composer'} label="Control center" className="composer-options control-center">
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={260} align="start" placement={placement} clearOf={placement ? undefined : '.composer'} label="Prompt options" className="composer-options control-center">
         <div className={`control-center-list ${expanded ? 'has-open' : ''}`}>
           <Row icon={<Paperclip size={16} />} label={label} disabled={disabled} onClick={pick(onAdd)} />
           {canvasName ? <Row icon={<Plus size={16} />} label={<>Upload image to {canvasName}</>} onClick={pick(() => window.dispatchEvent(new Event('ogs:upload')))} /> : null}
