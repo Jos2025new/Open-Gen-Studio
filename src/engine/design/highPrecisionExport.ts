@@ -163,7 +163,7 @@ export async function exportDocHighPrecision(
     profile: destProfile,
     embed: embed ? '1' : '0',
   });
-  if (opts.dpi !== undefined && Number.isFinite(opts.dpi) && opts.dpi > 0) {
+  if (opts.dpi !== undefined && Number.isFinite(opts.dpi) && opts.dpi >= 1 && opts.dpi <= 2400) {
     params.set('dpi', String(opts.dpi));
   }
   if ((opts.format === 'tiff16' || opts.format === 'tiff-cmyk') && opts.tiffCompression) {

@@ -352,7 +352,7 @@ export function NavigatorModule({ doc }: { doc: DesignDoc }) {
           type="button"
           className={`nav-guides-more${nGuides > 0 ? ' num' : ''}`}
           aria-label="Open Guides & rulers panel"
-          title="Lock, snap & exact guide positions in Transform & Page"
+          title="Lock, snap & exact guide positions in Guides & rulers"
           onClick={() => focusGuidesInPanel()}
         >
           <span>{nGuides > 0 ? `Guides · ${nGuides}…` : 'Guides…'}</span>

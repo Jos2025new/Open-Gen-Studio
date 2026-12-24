@@ -110,12 +110,16 @@ export async function exportSinglePage(
     const svg = await docToSvg(temp, svgDeps);
     return { name: fileName, mime: 'image/svg+xml', bytes: new Blob([svg], { type: 'image/svg+xml' }), pageId: pg.id };
   }
-  const scale = Math.max(0.1, opts.scale ?? 1);
+  const rawScale = opts.scale ?? 1;
+  if (!Number.isFinite(rawScale) || rawScale <= 0) {
+    throw new ExportError('The export scale is invalid.');
+  }
+  const scale = rawScale;
   const width = Math.max(1, Math.round(temp.width * scale));
   const height = Math.max(1, Math.round(temp.height * scale));
   if (isHighPrecisionRasterFormat(format)) {
     const maxBytes = 512 * 1024 * 1024;
-    if (width > MAX_EXPORT_SIDE || height > MAX_EXPORT_SIDE || width * height * 8 > maxBytes) {
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || width > MAX_EXPORT_SIDE || height > MAX_EXPORT_SIDE || width * height * 8 > maxBytes) {
       const mib = Math.ceil((width * height * 8) / (1024 * 1024));
       throw new ExportError(`No file was created at ${width} × ${height}: high-precision export supports up to ${MAX_EXPORT_SIDE} px per side and 512 MiB RGBA16 (${mib} MiB requested).`);
     }

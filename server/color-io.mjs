@@ -145,7 +145,7 @@ export async function encodeHighPrecisionBuffer({
       colorSpace: 'CMYK',
       embeddedProfile: Boolean(embedProfile && cmykIcc),
       compression,
-      capabilityNote: `CMYK ${compression.toUpperCase()} TIFF (alpha flattened; ICC FOGRA39 embedded)`,
+      capabilityNote: `CMYK ${compression.toUpperCase()} TIFF (alpha flattened${embedProfile && cmykIcc ? '; ICC FOGRA39 embedded' : ''})`,
     };
   }
 
@@ -214,28 +214,40 @@ export function createColorIoMiddleware({ port, root = process.cwd() } = {}) {
       if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 16384 || height > 16384) {
         throw new Error('Invalid image dimensions.');
       }
+      const expectedBytes = width * height * 8;
+      const contentLength = Number(req.headers['content-length']);
+      if (expectedBytes > MAX_BODY_BYTES || (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES)) {
+        req.resume();
+        res.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: { code: 'too_large', message: 'Payload exceeds 512 MiB.' } }));
+        return;
+      }
       if (dpi !== undefined && (!Number.isFinite(dpi) || dpi < 1 || dpi > 2400)) {
         throw new Error('Invalid DPI (expected 1..2400).');
       }
       if (!VALID_TIFF_COMPRESSIONS.has(compression)) {
         throw new Error(`Unsupported TIFF compression: ${compression}`);
       }
-      if (!Number.isFinite(quality) || quality < 1 || quality > 100) {
+      if (format === 'tiff-cmyk' && compression === 'jpeg' && (!Number.isFinite(quality) || quality < 1 || quality > 100)) {
         throw new Error('Invalid JPEG quality (expected 1..100).');
       }
-      const chunks = [];
+      const rawRgba16 = Buffer.allocUnsafe(expectedBytes);
       let size = 0;
       for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-        size += chunk.length;
-        if (size > MAX_BODY_BYTES) {
+        if (size + chunk.length > MAX_BODY_BYTES) {
           req.resume();
-          res.writeHead(413, { 'Content-Type': 'application/json' });
+          res.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
           res.end(JSON.stringify({ ok: false, error: { code: 'too_large', message: 'Payload exceeds 512 MiB.' } }));
           return;
         }
-        chunks.push(chunk);
+        if (size + chunk.length <= expectedBytes) {
+          chunk.copy(rawRgba16, size);
+        }
+        size += chunk.length;
       }
-      const rawRgba16 = Buffer.concat(chunks);
+      if (size !== expectedBytes) {
+        throw new Error(`Expected RGBA16 buffer of ${expectedBytes} bytes.`);
+      }
       const encoded = await encodeHighPrecisionBuffer({
         rawRgba16,
         width,

@@ -203,10 +203,14 @@ async function placeRaster(
     if (oy < yMin) yMin = oy;
     if (oy > yMax) yMax = oy;
   }
-  const minX = Math.max(0, Math.floor(xMin) - 1);
-  const maxX = Math.min(width, Math.ceil(xMax) + 1);
-  const minY = Math.max(0, Math.floor(yMin) - 1);
-  const maxY = Math.min(height, Math.ceil(yMax) + 1);
+  const clipMinX = Math.max(0, Math.floor(offsetX));
+  const clipMaxX = Math.min(width, Math.ceil(offsetX + box.w * scale));
+  const clipMinY = Math.max(0, Math.floor(offsetY));
+  const clipMaxY = Math.min(height, Math.ceil(offsetY + box.h * scale));
+  const minX = Math.max(clipMinX, Math.floor(xMin) - 1);
+  const maxX = Math.min(clipMaxX, Math.ceil(xMax) + 1);
+  const minY = Math.max(clipMinY, Math.floor(yMin) - 1);
+  const maxY = Math.min(clipMaxY, Math.ceil(yMax) + 1);
   if (minX >= maxX || minY >= maxY) return out;
 
   for (let y = minY; y < maxY; y++) {

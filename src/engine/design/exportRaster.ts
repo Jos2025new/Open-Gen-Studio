@@ -119,11 +119,10 @@ export async function exportDoc(doc: DesignDoc, type: RasterMime = 'image/png', 
       if (!options?.maxKb || blob.size <= options.maxKb * 1024) {
         if (blob.type === 'image/png' && options?.dpi && Number.isFinite(options.dpi) && options.dpi > 0) {
           const raw = new Uint8Array(await blob.arrayBuffer());
+          options?.signal?.throwIfAborted();
           const withPhys = injectPngPhys(raw, options.dpi);
           if (withPhys !== raw) {
-            const copy = new Uint8Array(withPhys.byteLength);
-            copy.set(withPhys);
-            return new Blob([copy], { type: 'image/png' });
+            return new Blob([withPhys.buffer as ArrayBuffer], { type: 'image/png' });
           }
         }
         return blob;
