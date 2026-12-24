@@ -45,15 +45,18 @@ export function buildPageLinkAnnots(
     // Skip layers completely outside this page.
     if (box.x + box.w < page.x || box.x > pageRight || box.y + box.h < page.y || box.y > pageBottom) continue;
 
-    const x1 = marginPt + (box.x - page.x) * scalePt;
-    const x2 = marginPt + (box.x + box.w - page.x) * scalePt;
-    const y2 = marginPt + (page.height - (box.y - page.y)) * scalePt;
-    const y1 = marginPt + (page.height - (box.y + box.h - page.y)) * scalePt;
-    const rect = `[${pdfNum(x1)} ${pdfNum(y1)} ${pdfNum(x2)} ${pdfNum(y2)}]`;
+    for (const item of hrefs) {
+      const subBox = item.start !== undefined && item.end !== undefined
+        ? runSubBox(layer, box, item.start, item.end)
+        : box;
+      const x1 = marginPt + (subBox.x - page.x) * scalePt;
+      const x2 = marginPt + (subBox.x + subBox.w - page.x) * scalePt;
+      const y2 = marginPt + (page.height - (subBox.y - page.y)) * scalePt;
+      const y1 = marginPt + (page.height - (subBox.y + subBox.h - page.y)) * scalePt;
+      const rect = `[${pdfNum(x1)} ${pdfNum(y1)} ${pdfNum(x2)} ${pdfNum(y2)}]`;
 
-    for (const href of hrefs) {
-      if (href.startsWith('#page:')) {
-        const targetId = href.slice('#page:'.length);
+      if (item.href.startsWith('#page:')) {
+        const targetId = item.href.slice('#page:'.length);
         const targetObj = pageIdBySpecId.get(targetId);
         if (!targetObj) continue;
         annotIds.push(
@@ -61,7 +64,7 @@ export function buildPageLinkAnnots(
         );
       } else {
         annotIds.push(
-          writer.addObj(`<< /Type /Annot /Subtype /Link /Rect ${rect} /Border [0 0 0] /A << /S /URI /URI (${pdfEscape(href)}) >> >>`),
+          writer.addObj(`<< /Type /Annot /Subtype /Link /Rect ${rect} /Border [0 0 0] /A << /S /URI /URI (${pdfEscape(encodePdfUri(item.href))}) >> >>`),
         );
       }
     }
@@ -69,17 +72,78 @@ export function buildPageLinkAnnots(
   return annotIds;
 }
 
-function collectLayerHrefs(layer: TextLayer): string[] {
+interface HrefTarget {
+  href: string;
+  start?: number;
+  end?: number;
+}
+
+function encodePdfUri(href: string): string {
+  try {
+    return encodeURI(decodeURI(href));
+  } catch {
+    return encodeURI(href);
+  }
+}
+
+function runSubBox(
+  layer: TextLayer,
+  box: { x: number; y: number; w: number; h: number },
+  start: number,
+  end: number,
+): { x: number; y: number; w: number; h: number } {
+  const text = layer.text || '';
+  if (!text.length || end <= start) return box;
+  const clampedStart = Math.max(0, Math.min(text.length, start));
+  const clampedEnd = Math.max(clampedStart + 1, Math.min(text.length, end));
+  const lines = text.split('\n');
+  let offset = 0;
+  let lineIdx = 0;
+  let colStart = 0;
+  let colEnd = 1;
+  let lineLen = 1;
+  for (let i = 0; i < lines.length; i++) {
+    const len = lines[i].length;
+    if (clampedStart <= offset + len) {
+      lineIdx = i;
+      colStart = clampedStart - offset;
+      colEnd = Math.min(len, clampedEnd - offset);
+      lineLen = Math.max(1, len);
+      break;
+    }
+    offset += len + 1;
+  }
+  const lineH = lines.length > 0 ? box.h / lines.length : box.h;
+  const fracStart = Math.max(0, Math.min(1, colStart / lineLen));
+  const fracEnd = Math.max(fracStart + 0.05, Math.min(1, Math.max(colEnd, colStart + 1) / lineLen));
+  return {
+    x: box.x + box.w * fracStart,
+    y: box.y + lineIdx * lineH,
+    w: Math.max(1, box.w * (fracEnd - fracStart)),
+    h: Math.max(1, lineH),
+  };
+}
+
+function collectLayerHrefs(layer: TextLayer): HrefTarget[] {
+  const targets: HrefTarget[] = [];
   const seen = new Set<string>();
   const top = normalizeHref(layer.href);
-  if (top) seen.add(top);
+  if (top) {
+    seen.add(`top:${top}`);
+    targets.push({ href: top });
+  }
   if (layer.runs) {
     for (const run of layer.runs) {
       const h = normalizeHref(run.href);
-      if (h) seen.add(h);
+      if (!h) continue;
+      if (top && h === top && run.start === 0 && run.end === layer.text.length) continue;
+      const key = `${run.start}:${run.end}:${h}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      targets.push({ href: h, start: run.start, end: run.end });
     }
   }
-  return [...seen];
+  return targets;
 }
 
 /** Build a PDF /Outlines bookmark dictionary from semantic document headings (H1–H6) targeting exported pages. */

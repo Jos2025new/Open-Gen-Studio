@@ -10,7 +10,8 @@ import { PdfWriter, pdfEscape, pdfTextString } from '../src/engine/color/pdfx4Ob
 import { clampFxScale, fxRasterMargin, shapePathOps } from '../src/engine/color/pdfx4Geometry';
 import { buildObjectsExportDoc } from '../src/engine/design/pagesExport';
 import { parseSvgPages } from '../src/engine/design/pagesSvg';
-import { reorderPage } from '../src/engine/design/pageOps';
+import { buildPageLinkAnnots } from '../src/engine/color/pdfInteractive';
+import { addPage, movePage, reorderPage, resizePage } from '../src/engine/design/pageOps';
 import { PAGE_1_ID } from '../src/engine/design/pages';
 import type { DesignDoc, Layer, TextLayer, VectorLayer, VectorShape } from '../src/engine/types';
 type FxLayer = Extract<Layer, { type: 'fx' }>;
@@ -207,5 +208,101 @@ describe('Bloque 3 — RichText / PDF / Pages audit fixes', () => {
     const reordered = reorderPage(doc, PAGE_1_ID, 1);
     expect(reordered.activePageId).toBeDefined();
     expect(reordered.activePageId).not.toBe(PAGE_1_ID);
+  });
+
+  it('ENG-1/ENG-2: applyAutoMarkdown leaves math `2 * 3 * 4` untouched, handles 10k unclosed brackets in linear time, and remaps runs inside **bold** delimiters', () => {
+    const math = applyAutoMarkdown('2 * 3 * 4');
+    expect(math.changed).toBe(false);
+    expect(math.text).toBe('2 * 3 * 4');
+
+    const pathological = '['.repeat(10_000) + '~'.repeat(5_000);
+    const t0 = performance.now();
+    const res = applyAutoMarkdown(pathological);
+    expect(res.changed).toBe(false);
+    expect(performance.now() - t0).toBeLessThan(250);
+
+    // Existing run spanning across the opening delimiter of **bold** remaps cleanly to 'bold'
+    const mapped = applyAutoMarkdown('a **bold** b', {
+      runs: [{ id: 'r1', start: 2, end: 10, italic: true }],
+    });
+    expect(mapped.changed).toBe(true);
+    expect(mapped.text).toBe('a bold b');
+    const r1 = mapped.patch.runs?.find((r) => r.id === 'r1');
+    expect(r1).toEqual({ id: 'r1', start: 2, end: 6, italic: true });
+  });
+
+  it('ENG-3: buildPageLinkAnnots percent-encodes non-ASCII URIs and emits distinct /Rect per run.href', () => {
+    const writer = new PdfWriter();
+    const textLayer: TextLayer = {
+      id: 't-links',
+      name: 'Links',
+      type: 'text',
+      visible: true,
+      opacity: 1,
+      blend: 'normal',
+      text: 'Alpha and Beta',
+      x: 20,
+      y: 40,
+      width: 280,
+      font: 'Inter',
+      fontSize: 16,
+      fontWeight: 400,
+      color: '#000000',
+      align: 'left',
+      lineHeight: 1.2,
+      runs: [
+        { id: 'r1', start: 0, end: 5, href: 'https://example.com/café' },
+        { id: 'r2', start: 10, end: 14, href: 'https://example.com/beta' },
+      ],
+    };
+    const doc = makeDoc({ layers: [textLayer] });
+    const pageSpec = { id: PAGE_1_ID, name: 'Page 1', x: 0, y: 0, width: 800, height: 600, background: '#ffffff' };
+    const ids = buildPageLinkAnnots(writer, doc, { page: pageSpec, pageObjId: 1, marginPt: 0, scalePt: 1 }, new Map([[PAGE_1_ID, 1]]));
+    expect(ids).toHaveLength(2);
+    const pdf = new TextDecoder().decode(writer.finish(1, 1, '0'.repeat(32)));
+    expect(pdf).toContain('https://example.com/caf%C3%A9');
+    const rects = [...pdf.matchAll(/\/Rect (\[[^\]]+\])/g)].map((m) => m[1]);
+    expect(rects).toHaveLength(2);
+    expect(rects[0]).not.toBe(rects[1]);
+  });
+
+  it('ENG-4: addPage, resizePage, movePage, and reorderPage ignore NaN/Infinity inputs safely', () => {
+    const doc = makeDoc({
+      pages: [{ id: 'pg-2', name: 'Page 2', x: 820, y: 0, width: 800, height: 600, background: '#ffffff' }],
+    });
+    const added = addPage(doc, { width: Number.NaN, height: Infinity, x: Number.NaN, y: -Infinity });
+    expect(added.page.width).toBe(800);
+    expect(added.page.height).toBe(600);
+    expect(Number.isFinite(added.page.x)).toBe(true);
+    expect(Number.isFinite(added.page.y)).toBe(true);
+
+    expect(resizePage(doc, PAGE_1_ID, Number.NaN, 500)).toBe(doc);
+    expect(movePage(doc, PAGE_1_ID, Number.NaN, 10)).toBe(doc);
+    expect(reorderPage(doc, 'pg-2', Number.NaN)).toBe(doc);
+  });
+
+  it('ENG-5: extractDocumentOutline skips leading empty lines when extracting heading title', () => {
+    const heading: TextLayer = {
+      id: 'h-empty-first',
+      name: 'Fallback Name',
+      type: 'text',
+      visible: true,
+      opacity: 1,
+      blend: 'normal',
+      text: '\n   \nActual Heading\nBody',
+      headingLevel: 2,
+      x: 10,
+      y: 10,
+      width: 200,
+      font: 'Inter',
+      fontSize: 24,
+      fontWeight: 700,
+      color: '#000000',
+      align: 'left',
+      lineHeight: 1.2,
+    };
+    const outline = extractDocumentOutline(makeDoc({ layers: [heading] }));
+    expect(outline).toHaveLength(1);
+    expect(outline[0].title).toBe('Actual Heading');
   });
 });

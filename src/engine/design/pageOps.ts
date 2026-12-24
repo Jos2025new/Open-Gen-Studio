@@ -40,13 +40,17 @@ function nextPageName(pages: Page[], base?: string): string {
 export function addPage(doc: DesignDoc, opts: AddPageOptions = {}): { doc: DesignDoc; page: Page } {
   const pages = pagesOf(doc);
   const def = nextPagePosition(pages);
+  const rx = opts.x !== undefined && Number.isFinite(opts.x) ? Math.round(opts.x) : def.x;
+  const ry = opts.y !== undefined && Number.isFinite(opts.y) ? Math.round(opts.y) : def.y;
+  const rw = opts.width !== undefined && Number.isFinite(opts.width) ? opts.width : def.width;
+  const rh = opts.height !== undefined && Number.isFinite(opts.height) ? opts.height : def.height;
   const page: Page = {
     id: uid('pg'),
     name: nextPageName(pages, opts.name),
-    x: opts.x !== undefined ? Math.round(opts.x) : def.x,
-    y: opts.y !== undefined ? Math.round(opts.y) : def.y,
-    width: Math.max(1, Math.round(opts.width ?? def.width)),
-    height: Math.max(1, Math.round(opts.height ?? def.height)),
+    x: rx,
+    y: ry,
+    width: Math.max(1, Math.round(rw)),
+    height: Math.max(1, Math.round(rh)),
     background: opts.background !== undefined ? opts.background : def.background,
   };
   return { doc: withPages(doc, [...pages, page], page.id), page };
@@ -166,6 +170,7 @@ export function renamePage(doc: DesignDoc, pageId: string, name: string): Design
 }
 
 export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): DesignDoc {
+  if (!Number.isFinite(toIndex)) return doc;
   const pages = [...pagesOf(doc)];
   const from = pages.findIndex((p) => p.id === pageId);
   if (from < 0) return doc;
@@ -195,6 +200,7 @@ export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): De
 
 /** Moving a page takes the objects fully inside it along by default (Figma frames), as the page overlay does. */
 export function movePage(doc: DesignDoc, pageId: string, x: number, y: number, moveObjects = true): DesignDoc {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return doc;
   const pages = pagesOf(doc);
   const src = pages.find((p) => p.id === pageId);
   if (!src) return doc;
@@ -234,12 +240,15 @@ export function isPageVectorOnly(doc: DesignDoc, pageId: string): boolean {
 }
 
 export function resizePage(doc: DesignDoc, pageId: string, width: number, height: number, x?: number, y?: number, scaleContent = false): DesignDoc {
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return doc;
   const nw = Math.max(1, Math.round(width));
   const nh = Math.max(1, Math.round(height));
   const src = pagesOf(doc).find((p) => p.id === pageId);
-  const nx = x !== undefined ? Math.round(x) : (src?.x ?? 0);
-  const ny = y !== undefined ? Math.round(y) : (src?.y ?? 0);
-  let nextDoc = mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: x !== undefined ? nx : p.x, y: y !== undefined ? ny : p.y }));
+  const hasX = x !== undefined && Number.isFinite(x);
+  const hasY = y !== undefined && Number.isFinite(y);
+  const nx = hasX ? Math.round(x) : (src?.x ?? 0);
+  const ny = hasY ? Math.round(y) : (src?.y ?? 0);
+  let nextDoc = mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: hasX ? nx : p.x, y: hasY ? ny : p.y }));
   if (scaleContent && src && src.width > 0 && src.height > 0 && (nw !== src.width || nh !== src.height) && isPageVectorOnly(doc, pageId)) {
     const scale = Math.min(nw / src.width, nh / src.height);
     const dx = (nx - src.x) + (nw - src.width * scale) / 2;

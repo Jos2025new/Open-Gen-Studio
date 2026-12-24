@@ -243,65 +243,127 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     changed = true;
   }
 
-  // 2. Inline Markdown parsing: [label](url), **bold**, ~~strike~~, *italic*
-  const tokenRe = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|~~([^~\n]+)~~|\*([^*\n]+)\*/g;
-  if (tokenRe.test(text)) {
-    tokenRe.lastIndex = 0;
-    const newRuns: TextRun[] = [];
-    const edits: Array<{ at: number; oldLen: number; newLen: number }> = [];
-    let out = '';
-    let last = 0;
-    let runIdx = existingRuns.reduce((max, r) => {
-      const m = /^run_md_(\d+)$/.exec(r.id);
-      return m ? Math.max(max, Number(m[1])) : max;
-    }, existingRuns.length);
-    let m: RegExpExecArray | null;
-    while ((m = tokenRe.exec(text)) !== null) {
-      if (m.index > last) out += text.slice(last, m.index);
-      const start = out.length;
-      if (m[1] !== undefined && m[2] !== undefined) {
-        const href = normalizeHref(m[2]);
-        if (href) {
-          out += m[1];
-          newRuns.push({ id: `run_md_${++runIdx}`, start, end: out.length, underline: true, href });
-          edits.push({ at: m.index, oldLen: m[0].length, newLen: m[1].length });
-        } else {
-          out += m[0];
+  // 2. Inline Markdown parsing (linear O(n), no regex backtracking): [label](url), **bold**, ~~strike~~, *italic*
+  interface InlineEdit { rawStart: number; innerStart: number; innerEnd: number; rawEnd: number; outStart: number }
+  const newRuns: TextRun[] = [];
+  const edits: InlineEdit[] = [];
+  let out = '';
+  let last = 0;
+  let runIdx = existingRuns.reduce((max, r) => {
+    const m = /^run_md_(\d+)$/.exec(r.id);
+    return m ? Math.max(max, Number(m[1])) : max;
+  }, existingRuns.length);
+
+  const lineEndOf = (pos: number) => {
+    const nl = text.indexOf('\n', pos);
+    return nl < 0 ? text.length : nl;
+  };
+
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '[') {
+      const eol = lineEndOf(i);
+      const closeBracket = text.indexOf(']', i + 1);
+      if (closeBracket > i + 1 && closeBracket < eol && text[closeBracket + 1] === '(') {
+        const closeParen = text.indexOf(')', closeBracket + 2);
+        if (closeParen > closeBracket + 2 && closeParen < eol) {
+          const urlRaw = text.slice(closeBracket + 2, closeParen);
+          if (!/\s/.test(urlRaw)) {
+            const href = normalizeHref(urlRaw);
+            if (href) {
+              if (i > last) out += text.slice(last, i);
+              const outStart = out.length;
+              const label = text.slice(i + 1, closeBracket);
+              out += label;
+              newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, underline: true, href });
+              edits.push({ rawStart: i, innerStart: i + 1, innerEnd: closeBracket, rawEnd: closeParen + 1, outStart });
+              last = closeParen + 1;
+              i = last;
+              continue;
+            }
+          }
         }
-      } else if (m[3] !== undefined) {
-        out += m[3];
-        newRuns.push({ id: `run_md_${++runIdx}`, start, end: out.length, bold: true });
-        edits.push({ at: m.index, oldLen: m[0].length, newLen: m[3].length });
-      } else if (m[4] !== undefined) {
-        out += m[4];
-        newRuns.push({ id: `run_md_${++runIdx}`, start, end: out.length, strike: true });
-        edits.push({ at: m.index, oldLen: m[0].length, newLen: m[4].length });
-      } else if (m[5] !== undefined) {
-        out += m[5];
-        newRuns.push({ id: `run_md_${++runIdx}`, start, end: out.length, italic: true });
-        edits.push({ at: m.index, oldLen: m[0].length, newLen: m[5].length });
       }
-      last = m.index + m[0].length;
+    } else if (ch === '*' && text[i + 1] === '*') {
+      const eol = lineEndOf(i);
+      const close = text.indexOf('**', i + 2);
+      if (close > i + 2 && close < eol) {
+        const body = text.slice(i + 2, close);
+        if (body.length > 0 && !/^\s|\s$/.test(body) && !body.includes('*')) {
+          if (i > last) out += text.slice(last, i);
+          const outStart = out.length;
+          out += body;
+          newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, bold: true });
+          edits.push({ rawStart: i, innerStart: i + 2, innerEnd: close, rawEnd: close + 2, outStart });
+          last = close + 2;
+          i = last;
+          continue;
+        }
+      }
+    } else if (ch === '~' && text[i + 1] === '~') {
+      const eol = lineEndOf(i);
+      const close = text.indexOf('~~', i + 2);
+      if (close > i + 2 && close < eol) {
+        const body = text.slice(i + 2, close);
+        if (body.length > 0 && !/^\s|\s$/.test(body) && !body.includes('~')) {
+          if (i > last) out += text.slice(last, i);
+          const outStart = out.length;
+          out += body;
+          newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, strike: true });
+          edits.push({ rawStart: i, innerStart: i + 2, innerEnd: close, rawEnd: close + 2, outStart });
+          last = close + 2;
+          i = last;
+          continue;
+        }
+      }
+    } else if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
+      const eol = lineEndOf(i);
+      const close = text.indexOf('*', i + 1);
+      if (close > i + 1 && close < eol && text[close + 1] !== '*' && !/\s/.test(text[close - 1])) {
+        const body = text.slice(i + 1, close);
+        if (body.length > 0) {
+          if (i > last) out += text.slice(last, i);
+          const outStart = out.length;
+          out += body;
+          newRuns.push({ id: `run_md_${++runIdx}`, start: outStart, end: out.length, italic: true });
+          edits.push({ rawStart: i, innerStart: i + 1, innerEnd: close, rawEnd: close + 1, outStart });
+          last = close + 1;
+          i = last;
+          continue;
+        }
+      }
     }
+    i += 1;
+  }
+
+  if (edits.length > 0) {
     if (last < text.length) out += text.slice(last);
-    if (out !== text || newRuns.length > 0) {
-      // Remap any previously existing runs around the replaced inline tokens
-      if (existingRuns.length > 0 && edits.length > 0) {
-        let cumulative = 0;
+    // Exact index mapping for previously existing runs across removed inline delimiters
+    if (existingRuns.length > 0) {
+      const mapPos = (pos: number): number => {
+        let delta = 0;
         for (const ed of edits) {
-          existingRuns = shiftRuns(existingRuns, ed.at + cumulative, ed.newLen - ed.oldLen);
-          cumulative += ed.newLen - ed.oldLen;
+          if (pos <= ed.rawStart) return pos + delta;
+          if (pos < ed.innerStart) return ed.outStart;
+          if (pos <= ed.innerEnd) return ed.outStart + (pos - ed.innerStart);
+          if (pos <= ed.rawEnd) return ed.outStart + (ed.innerEnd - ed.innerStart);
+          delta += (ed.innerEnd - ed.innerStart) - (ed.rawEnd - ed.rawStart);
         }
-      }
-      const merged = [...existingRuns, ...newRuns].sort((a, b) => a.start - b.start);
-      text = out;
-      changed = true;
-      if (merged.length === 1 && merged[0].start === 0 && merged[0].end === out.length && merged[0].href) {
-        patch.href = merged[0].href;
-        patch.underline = true;
-      }
-      if (merged.length > 0) patch.runs = merged;
+        return pos + delta;
+      };
+      existingRuns = existingRuns
+        .map((r) => ({ ...r, start: mapPos(r.start), end: mapPos(r.end) }))
+        .filter((r) => r.end > r.start);
     }
+    const merged = [...existingRuns, ...newRuns].sort((a, b) => a.start - b.start);
+    text = out;
+    changed = true;
+    if (merged.length === 1 && merged[0].start === 0 && merged[0].end === out.length && merged[0].href) {
+      patch.href = merged[0].href;
+      patch.underline = true;
+    }
+    if (merged.length > 0) patch.runs = merged;
   }
   if (changed && !('runs' in patch) && current?.runs?.length) {
     patch.runs = existingRuns.length > 0 ? existingRuns : undefined;
@@ -370,8 +432,11 @@ export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
   const entries: OutlineEntry[] = [];
   for (const layer of doc.layers) {
     if (layer.type !== 'text' || !layer.visible || !layer.headingLevel) continue;
-    const firstLine = (layer.text.split('\n')[0] ?? '').replace(/^[\t \u2003]*(?:☐|☑)\s*/, '');
-    const title = firstLine.replace(/\s+/g, ' ').trim() || layer.name || `Heading ${layer.headingLevel}`;
+    const firstNonEmpty = layer.text
+      .split('\n')
+      .map((l) => l.replace(/^[\t \u2003]*(?:☐|☑)\s*/, '').replace(/\s+/g, ' ').trim())
+      .find((l) => l.length > 0);
+    const title = firstNonEmpty || layer.name || `Heading ${layer.headingLevel}`;
     let pageIndex = 0;
     const hit = pageAtPoint(doc, layer.x, layer.y);
     if (hit) {
