@@ -1,22 +1,28 @@
-import { useEffect, useState } from 'react';
-import { Download } from '../ui/icons';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Download, Upload } from '../ui/icons';
 import { diskAvailable } from '../../lib/disk';
-import { useStore } from '../../store/store';
+import { importDataZip } from '../../lib/importZip';
+import { toast, useStore } from '../../store/store';
 import { visibleSessions } from '../../store/spaceSession';
+import { Popover } from '../ui/Popover';
 import { Button } from '../ui/primitives';
 
 interface DiskInfo { path: string; parts: Record<string, { files: number; bytes: number }> }
 
 const size = (b: number) => (b < 1024 ? `${b} B` : b < 1 << 20 ? `${(b / 1024).toFixed(0)} KB` : b < 1 << 30 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${(b / (1 << 30)).toFixed(2)} GB`);
-const PART_LABELS: Record<string, string> = { 'state.json': 'Sessions, chats, settings', asset: 'Media files', raster: 'Designer paint layers' };
+const PART_LABELS: Record<string, string> = { 'state.json': 'Sessions, chats, settings', 'ogs.sqlite': 'Database (SQLite)', asset: 'Media files', raster: 'Designer paint layers' };
 
-/** Settings → Data: what is saved, where, and a ZIP of it (media + state without API keys). */
+/** Settings → Data: what is saved, where, and ZIP export/import (media + state without API keys). */
 export function DataSummary() {
   const sessions = useStore((s) => s.sessions);
   const assets = useStore((s) => s.assets);
   const generations = useStore((s) => s.generations);
   const library = useStore((s) => s.library);
   const [disk, setDisk] = useState<DiskInfo | null | 'none'>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importBtnRef = useRef<HTMLButtonElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -27,6 +33,30 @@ export function DataSummary() {
     });
     return () => { live = false; };
   }, []);
+
+  const clearPending = () => {
+    if (importing) return;
+    setPendingFile(null);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const onFilePick = (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] ?? null;
+    if (!picked) return;
+    setPendingFile(picked);
+  };
+
+  const onConfirmImport = async () => {
+    if (!pendingFile || importing) return;
+    setImporting(true);
+    const res = await importDataZip(pendingFile);
+    if (!res.ok) {
+      setImporting(false);
+      setPendingFile(null);
+      if (fileRef.current) fileRef.current.value = '';
+      toast(res.error, 'error');
+    }
+  };
 
   const list = visibleSessions(sessions);
   const messages = list.reduce((n, s) => n + s.feed.filter((f) => f.type === 'user').length, 0);
@@ -58,9 +88,38 @@ export function DataSummary() {
             <div><dt>Total</dt><dd className="num">{size(total)}</dd></div>
           </dl>
           <p className="set-note">Saved in <code className="data-path">{disk.path}</code>. That folder holds only your work: deleting it does not break the app (it starts empty).</p>
-          <Button size="sm" variant="ghost" icon={Download} onClick={() => { window.location.href = '/x/store/export'; }} data-tip="Media, chats, designs, nodes and settings. API keys are left out.">
-            Download all as ZIP
-          </Button>
+          <div className="data-actions">
+            <Button size="sm" variant="ghost" icon={Download} onClick={() => { window.location.href = '/x/store/export'; }} data-tip="Media, chats, designs, nodes and settings. API keys are left out.">
+              Download all as ZIP
+            </Button>
+            <Button
+              ref={importBtnRef}
+              size="sm"
+              variant="ghost"
+              icon={Upload}
+              disabled={importing}
+              onClick={() => fileRef.current?.click()}
+              data-tip="Restore chats, designs, nodes and media from an OGS backup ZIP. Current data is backed up first."
+            >
+              Import ZIP
+            </Button>
+            <input ref={fileRef} type="file" accept=".zip,application/zip" hidden aria-label="Choose backup ZIP" onChange={onFilePick} />
+          </div>
+          <Popover open={Boolean(pendingFile)} anchor={importBtnRef} onClose={clearPending} width={320} label="Confirm import">
+            <div className="confirm">
+              <p>
+                Replace current data with <span className="data-confirm-file">{pendingFile?.name}</span>? A dated backup of your current data folder is kept first, and the app will reload.
+              </p>
+              <div className="spend-actions">
+                <Button variant="ghost" disabled={importing} onClick={clearPending}>
+                  Cancel
+                </Button>
+                <Button variant="danger" disabled={importing} onClick={() => void onConfirmImport()}>
+                  {importing ? 'Importing…' : 'Replace and reload'}
+                </Button>
+              </div>
+            </div>
+          </Popover>
         </>
       )}
     </div>
