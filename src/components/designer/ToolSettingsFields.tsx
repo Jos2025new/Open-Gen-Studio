@@ -17,6 +17,7 @@ import { tokenPatch, tokenOf } from '../../engine/design/tokenBind';
 import { FontField, SizeTokenField } from './TokenFields';
 import { InlineColor, InlineSelect, InlineSlider, InlineToggle } from './InlineControls';
 import { AlignControls } from './AlignControls';
+import { requestInspectorFocus } from './inspectorBus';
 import type { ToolSettingsProps } from './tools/types';
 
 export function ContextField({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
@@ -127,10 +128,10 @@ export function EditOps({ sessionId, doc, alignOnly = false, turnOnly = false, p
       onFit={!onObjects && !many && one?.type === 'raster' ? () => fitLayer(sessionId, doc.id, one.id, 'contain') : undefined}
       onFill={!onObjects && !many && one?.type === 'raster' ? () => fitLayer(sessionId, doc.id, one.id, 'cover') : undefined} />;
   }
-  const openAlign = () => window.dispatchEvent(new CustomEvent('ogs:designer-panel', { detail: 'tool' }));
+  const openAlign = () => requestInspectorFocus('props', { mode: 'panel' });
   const alignUnavailable = alignOnly && activeTool !== 'move';
   return <>
-    {!turnOnly && <button type="button" className="tool-setting" aria-controls="designer-align-panel" onClick={openAlign} disabled={locked || emptyPick || alignUnavailable} data-tip={alignUnavailable ? 'Switch to Edit to align the selection.' : why ?? 'Align settings in the Tool panel'} aria-label="Align"><AlignCenterVertical size={14} /></button>}
+    {!turnOnly && <button type="button" className="tool-setting" aria-controls="designer-align-panel" onClick={openAlign} disabled={locked || emptyPick || alignUnavailable} data-tip={alignUnavailable ? 'Switch to Edit to align the selection.' : why ?? 'Align settings in the Properties panel'} aria-label="Align"><AlignCenterVertical size={14} /></button>}
     {!alignOnly && <>
     <button type="button" ref={turn.ref} className="tool-setting" aria-expanded={turn.open} onClick={turn.toggle} disabled={locked || emptyPick} data-tip={why ?? 'Transform: mirror and rotate'} aria-label="Transform"><TrianglesCenterlineDashedVertical size={14} /><ChevronDown size={12} /></button>
     <Popover open={turn.open} anchor={turn.ref} onClose={turn.close} placement="bottom-start" width={220} label="Transform">

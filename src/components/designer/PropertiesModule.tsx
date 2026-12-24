@@ -11,17 +11,16 @@ import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
 import { StrokeStyleFields } from './StrokeStyleFields';
 import { TextLayerFields, TokenModeField } from './TokenFields';
 import { requestInspectorFocus } from './inspectorBus';
+import { AlignPanelSection } from './PanelExtraModules';
 
 export function PropertiesModule({
   sessionId,
   doc,
   fxOpen = false,
-  transformOpen = false,
 }: {
   sessionId: string;
   doc: DesignDoc;
   fxOpen?: boolean;
-  transformOpen?: boolean;
 }) {
   const layer = activeLayer(doc);
   const objPick = useObjectSelection((st) => st.byDoc[doc.id]);
@@ -32,7 +31,6 @@ export function PropertiesModule({
   if (!layer) return <p className="empty-block">Select a layer to see its properties.</p>;
 
   const delegatedFx = layer.type === 'fx' && fxOpen;
-  const delegatedTransform = layer.type !== 'fx' && transformOpen;
 
   return (
     <div className="panel-props-module">
@@ -41,12 +39,6 @@ export function PropertiesModule({
         <div className="panel-props-delegated">
           <span>Editing in Effects (FX)</span>
           <button type="button" className="link" onClick={() => requestInspectorFocus('fx')}>Focus FX</button>
-        </div>
-      )}
-      {delegatedTransform && (
-        <div className="panel-props-delegated">
-          <span>Geometry in Transform &amp; Page</span>
-          <button type="button" className="link" onClick={() => requestInspectorFocus('transform')}>Focus Transform</button>
         </div>
       )}
       <div className="layer-properties form-stack" aria-label="Layer properties">
@@ -59,9 +51,9 @@ export function PropertiesModule({
           <fieldset className="layer-properties-lock form-stack" disabled={layer.locked}>
           {layer.type === 'fx' ? (
             !delegatedFx && <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />
-          ) : !delegatedTransform ? (
+          ) : (
             <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
-          ) : null}
+          )}
           {layer.type === 'raster' && layer.sourceAssetId && (
             <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />
           )}
@@ -134,6 +126,10 @@ export function PropertiesModule({
             );
           })()}
           </fieldset>
+          <section id="designer-align-panel" className="sidebar-align-settings" aria-label="Align settings">
+            <h3>Align</h3>
+            <AlignPanelSection sessionId={sessionId} doc={doc} />
+          </section>
       </div>
     </div>
   );

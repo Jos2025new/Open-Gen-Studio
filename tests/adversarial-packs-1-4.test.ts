@@ -21,7 +21,7 @@ import { ZoomPill } from '../src/components/designer/ZoomPill';
 import { GuidesMenuButton } from '../src/components/designer/GuidesCard';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
 import { clearInspectorIntent, consumeInspectorIntent, requestInspectorFocus } from '../src/components/designer/inspectorBus';
-import { AiOpsModule, TransformModule } from '../src/components/designer/PanelExtraModules';
+import { AiOpsModule, GuidesModule } from '../src/components/designer/PanelExtraModules';
 import { LayersPanel } from '../src/components/designer/LayersPanel';
 import { CanvasSize } from '../src/components/designer/CanvasSize';
 import { designerClipboard } from '../src/components/designer/designerClipboard';
@@ -197,7 +197,7 @@ describe('Vector 2: NavigatorModule drawDoc deps, live-paint & unmount cleanup',
 });
 
 describe('Vector 3: inspectorBus TTL, overwrite, cold/warm AiOps & StrictMode', () => {
-  it('3a: expired TTL (> 2000ms) drops pending intent before TransformModule or AiOpsModule mounts', () => {
+  it('3a: expired TTL (> 2000ms) drops pending intent before GuidesModule or AiOpsModule mounts', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-07T10:00:00Z'));
     const sid = newSession();
@@ -205,19 +205,12 @@ describe('Vector 3: inspectorBus TTL, overwrite, cold/warm AiOps & StrictMode', 
     const doc: DesignDoc = { ...createDoc('TtlDoc', 400, 300), layers: [r], activeLayerId: r.id };
     addDoc(sid, doc);
 
-    requestInspectorFocus('transform', { mode: 'focus', section: 'guides' });
+    requestInspectorFocus('guides', { mode: 'focus' });
     vi.advanceTimersByTime(2001);
-    expect(consumeInspectorIntent('transform')).toBeNull();
+    expect(consumeInspectorIntent('guides')).toBeNull();
 
-    const scrollSpy = vi.fn(), origScroll = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = scrollSpy;
-    try {
-      requestInspectorFocus('transform', { mode: 'focus', section: 'guides' });
-      vi.advanceTimersByTime(2001);
-      mount(createElement(TransformModule, { sessionId: sid, doc }));
-      vi.runAllTimers();
-      expect(scrollSpy).not.toHaveBeenCalled();
-    } finally { HTMLElement.prototype.scrollIntoView = origScroll; }
+    const g = mount(createElement(GuidesModule, { sessionId: sid, doc }));
+    expect(g.host.querySelector('.guides-card')).not.toBeNull();
 
     requestInspectorFocus('ai', { mode: 'panel', aiOp: 'remove_bg' });
     vi.advanceTimersByTime(2001);
@@ -225,15 +218,15 @@ describe('Vector 3: inspectorBus TTL, overwrite, cold/warm AiOps & StrictMode', 
     expect(ai.host.querySelector('.panel-ai-list')).not.toBeNull();
   });
 
-  it('3b: rapid overwrite (transform -> ai) preserves ai for cold mount and supports warm switch', () => {
+  it('3b: rapid overwrite (guides -> ai) preserves ai for cold mount and supports warm switch', () => {
     const sid = newSession();
     const r = newRasterLayer('Photo', { x: 0, y: 0, width: 64, height: 64 }, { width: 64, height: 64 });
     const doc: DesignDoc = { ...createDoc('OverwriteDoc', 400, 300), layers: [r], activeLayerId: r.id };
     addDoc(sid, doc);
 
-    requestInspectorFocus('transform', { mode: 'focus', section: 'guides' });
+    requestInspectorFocus('guides', { mode: 'focus' });
     requestInspectorFocus('ai', { mode: 'panel', aiOp: 'remove_bg' });
-    expect(consumeInspectorIntent('transform')).toBeNull();
+    expect(consumeInspectorIntent('guides')).toBeNull();
 
     const ai = mount(createElement(AiOpsModule, { sessionId: sid, doc }));
     expect(ai.host.querySelector('.panel-ai-list')).toBeNull();

@@ -10,7 +10,8 @@ export type PanelModuleId =
   | 'props'
   | 'tool'
   | 'color'
-  | 'transform';
+  | 'transform'
+  | 'guides';
 
 export type RailSide = 'inner' | 'outer';
 export type PanelSide = 'right' | 'left';
@@ -62,7 +63,8 @@ export const PANEL_MODULES: readonly PanelModuleMeta[] = [
   { id: 'props', label: 'Properties', shortLabel: 'Props', tip: 'Layer properties · geometry, text, vector & tokens', group: 3, essential: false, defaultHeight: 240, defaultFloating: { w: 290, h: 360 } },
   { id: 'tool', label: 'Tool', shortLabel: 'Tool', tip: 'Tool settings · active tool options & align', group: 3, essential: false, defaultHeight: 220, defaultFloating: { w: 280, h: 320 } },
   { id: 'color', label: 'Color', shortLabel: 'Color', tip: 'Color · wheel, channels, Lab & CMYK', group: 3, essential: false, defaultHeight: 280, defaultFloating: { w: 280, h: 340 } },
-  { id: 'transform', label: 'Transform & Page', shortLabel: 'Crop', tip: 'Transform & Page · layer geometry, page size, trim & guides', group: 3, essential: false, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
+  { id: 'transform', label: 'Page & crop', shortLabel: 'Page', tip: 'Page & crop · page size, trim & live crop', group: 3, essential: false, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
+  { id: 'guides', label: 'Guides & rulers', shortLabel: 'Guides', tip: 'Guides & rulers · guides, snapping & templates', group: 3, essential: false, defaultHeight: 260, defaultFloating: { w: 290, h: 340 } },
 ] as const;
 
 export const MODULE_BY_ID: Record<PanelModuleId, PanelModuleMeta> = Object.fromEntries(

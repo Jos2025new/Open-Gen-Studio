@@ -266,14 +266,12 @@ describe('Designer UI7 visual bug fixes', () => {
     const el = mount(createElement(PropertiesModule, {
       sessionId: sid,
       doc: getDoc(sid, doc.id)!,
-      transformOpen: true,
     }));
 
     expect(el.textContent).not.toContain('all 1 strokes');
     expect(el.textContent).toContain('No stroke picked: changes apply to this stroke. Pick it with Edit to style it.');
-    const delegated = el.querySelector('.panel-props-delegated');
-    expect(delegated?.textContent).toContain('Geometry in Transform & Page');
-    expect(delegated?.querySelector('button.link')?.textContent).toBe('Focus Transform');
+    expect(el.querySelector('.panel-props-delegated')).toBeNull();
+    expect(el.querySelector('#designer-align-panel')).not.toBeNull();
 
     const s2 = newStroke([[10, 10, 0.5], [40, 40, 0.5]], { ...DEFAULT_STROKE_STYLE }, false);
     const doc2 = createDoc('Props Multi', 400, 400);

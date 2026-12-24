@@ -17,6 +17,7 @@ vi.mock('../src/lib/idb', () => ({
 
 import { isEditableTarget, useModifierKeys } from '../src/components/designer/useModifierKeys';
 import { useDesignerSelectionSummary } from '../src/components/designer/useDesignerSelectionSummary';
+import { PropertiesModule } from '../src/components/designer/PropertiesModule';
 import { ToolModule, TransformModule } from '../src/components/designer/PanelExtraModules';
 import { useBoxSelect } from '../src/components/node/useBoxSelect';
 import { useCanvasShortcuts } from '../src/components/node/useCanvasShortcuts';
@@ -208,7 +209,7 @@ describe('2. useDesignerSelectionSummary & AlignPanelSection', () => {
     expect(summary!.multiLayerCount).toBe(2);
   });
 
-  it('keeps AlignPanelSection state independent between ToolModule and TransformModule', async () => {
+  it('hosts AlignPanelSection once in PropertiesModule and omits duplicate Align from ToolModule and TransformModule', async () => {
     const doc: DesignDoc = {
       id: 'doc-align',
       name: 'AlignDoc',
@@ -237,25 +238,13 @@ describe('2. useDesignerSelectionSummary & AlignPanelSection', () => {
         createElement('div', null,
           createElement(ToolModule, { sessionId: 's1', doc, selectedCurve: null }),
           createElement(TransformModule, { sessionId: 's1', doc }),
+          createElement(PropertiesModule, { sessionId: 's1', doc }),
         ),
       ),
     );
-    const selects = host.querySelectorAll<HTMLSelectElement>('select');
-    const checkboxes = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    if (selects.length >= 2) {
-      const prevSecond = selects[1].value;
-      await act(async () => {
-        selects[0].value = selects[0].options[selects[0].options.length - 1]?.value ?? selects[0].value;
-        selects[0].dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      expect(selects[1].value).toBe(prevSecond);
-    }
-    if (checkboxes.length >= 2) {
-      const prevSecondChecked = checkboxes[1].checked;
-      await act(async () => { checkboxes[0].click(); });
-      expect(checkboxes[1].checked).toBe(prevSecondChecked);
-    }
     expect(host.querySelectorAll('#designer-align-panel').length).toBe(1);
+    expect(host.querySelector('.panel-props-module #designer-align-panel')).not.toBeNull();
+    expect(host.querySelector('.sidebar-tool-settings #designer-align-panel')).toBeNull();
   });
 });
 

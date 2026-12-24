@@ -22,8 +22,8 @@ import { CanvasSize } from '../src/components/designer/CanvasSize';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
 import { LayersPanel } from '../src/components/designer/LayersPanel';
 import { ContextStrip } from '../src/components/designer/ContextStrip';
-import { TransformModule } from '../src/components/designer/PanelExtraModules';
-import { clearInspectorIntent, requestInspectorFocus } from '../src/components/designer/inspectorBus';
+import { GuidesModule, TransformModule } from '../src/components/designer/PanelExtraModules';
+import { clearInspectorIntent } from '../src/components/designer/inspectorBus';
 import { ImportFromChat } from '../src/components/ui/ImportFromChat';
 import { addDoc, getDoc, setActiveLayer } from '../src/engine/design/actions';
 import { measureTrimBox, trimRasterKey, trimToContent } from '../src/engine/design/canvasSize';
@@ -438,7 +438,7 @@ describe('GPT 6.2 Sol verified regressions', () => {
     expect(sheet?.querySelector('.op-form .pop-title')?.textContent).toBe('Remove background');
   });
 
-  it('6: ImportFromChat exposes responsive hooks/texts and TransformModule scrolls guides to start', () => {
+  it('6: ImportFromChat exposes responsive hooks/texts and TransformModule/GuidesModule host Page & crop and Guides & rulers separately', () => {
     const sid = newSession();
     const doc = createDoc('GuidesScroll', 400, 300);
     addDoc(sid, doc);
@@ -469,16 +469,11 @@ describe('GPT 6.2 Sol verified regressions', () => {
     expect(closeBtn).not.toBeNull();
     expect(closeBtn?.getAttribute('aria-label')).toBe('Close');
 
-    const origScroll = HTMLElement.prototype.scrollIntoView;
-    const scrollSpy = vi.fn();
-    HTMLElement.prototype.scrollIntoView = scrollSpy;
-    cleanups.push(() => { HTMLElement.prototype.scrollIntoView = origScroll; });
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1; });
+    const tView = mount(createElement(TransformModule, { sessionId: sid, doc: liveDoc }));
+    expect(tView.host.querySelector('[data-testid="live-crop-btn"]')).not.toBeNull();
+    expect(tView.host.querySelector('.guides-card')).toBeNull();
 
-    mount(createElement(TransformModule, { sessionId: sid, doc: liveDoc }));
-    act(() => {
-      requestInspectorFocus('transform', { mode: 'focus', section: 'guides' });
-    });
-    expect(scrollSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    const gView = mount(createElement(GuidesModule, { sessionId: sid, doc: liveDoc }));
+    expect(gView.host.querySelector('.guides-card')).not.toBeNull();
   });
 });

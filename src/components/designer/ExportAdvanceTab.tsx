@@ -21,17 +21,19 @@ import { ArrowLeft, Link2 } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import {
   ExportAdvanceBlocks,
+  ExportScopeBlock,
+} from './ExportAdvanceBlocks';
+import {
   ExportPaperControls,
   ExportProSpecs,
-  ExportScopeBlock,
   type ExportPageScope,
-} from './ExportAdvanceBlocks';
+} from './ExportProBlocks';
 import { ExportRows, withRows } from './ExportFields';
 import { ExportCanvasPreview, ExportPresetDropdown } from './ExportPopups';
 import { InlineColor } from './InlineControls';
 import { BgColorControls, OptionSelect } from './NewDocumentPopups';
 
-export type { ExportPageScope } from './ExportAdvanceBlocks';
+export type { ExportPageScope } from './ExportProBlocks';
 
 const DPI_QUICK = [72, 150, 300] as const;
 const UNIT_OPTIONS: ReadonlyArray<{ value: PageUnit; label: string }> = PAGE_UNITS.map((u) => ({ value: u, label: u.toUpperCase() }));
