@@ -23,7 +23,7 @@ import { createItem, readKitVersion, saveItem } from '../../engine/libraryVersio
 import type { GraphNode, Subject } from '../../engine/types';
 import { PICTURE_ACCEPT, isSvg } from '../../lib/imports';
 import { AssetMedia } from '../ui/AssetMedia';
-import { ChevronLeft, Images, Layers, PenTool, Plus, Shapes, Sparkles, Trash, Type, Upload } from '../ui/icons';
+import { Check, ChevronLeft, Images, Layers, PenTool, Plus, Shapes, SwatchBook, Trash, Type, Upload } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import { CardMenu, MenuItem } from '../ui/PanelControls';
 import { Popover, usePopover } from '../ui/Popover';
@@ -85,7 +85,7 @@ export function KitPage({ item, chrome, menu, cover, onBack, onOpen, onDesign }:
         <IconButton icon={ChevronLeft} label="Back" size="sm" onClick={section ? () => setTitle(null) : onBack} />
         {section ? <><button type="button" className="kit-crumb" onClick={() => setTitle(null)}>{item.name}</button><span className="faint">/</span><strong>{section.title}</strong></> : <strong>{item.name}</strong>}
         <div className="pc-icons">
-          {section ? <IconButton icon={Sparkles} label={using ? 'In use' : 'Use'} size="sm" active={using} aria-pressed={using} onClick={use} /> : <Button size="sm" icon={Sparkles} variant={using ? 'primary' : 'secondary'} aria-pressed={using} data-tip="The agent and the Designer follow it" onClick={use}>{using ? 'In use' : 'Use'}</Button>}
+          {section ? <IconButton icon={using ? Check : SwatchBook} label={using ? 'In use' : 'Use'} size="sm" active={using} aria-pressed={using} onClick={use} /> : <Button size="sm" icon={using ? Check : SwatchBook} variant={using ? 'primary' : 'secondary'} aria-pressed={using} data-tip="The agent and the Designer follow it" onClick={use}>{using ? 'In use' : 'Use'}</Button>}
           {!section && linkCount > 0 ? <Button size="sm" variant="secondary" disabled={busy} data-tip="Link matching colors, fonts, radii, widths, and logos in one click" onClick={linkDoc}>{`Link (${linkCount})`}</Button> : null}
           {!section ? <>
             <input ref={bulkFile} type="file" aria-label="Import brand files" accept={BRAND_IMPORT_ACCEPT} multiple hidden onChange={(e) => { importAll(e.target.files); e.target.value = ''; }} />

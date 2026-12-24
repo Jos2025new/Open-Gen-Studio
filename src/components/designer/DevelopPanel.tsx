@@ -12,7 +12,7 @@ import {
 import { DEFAULT_DEVELOP_SETTINGS, VIEW_TRANSFORMS, type DevelopSettings, type ViewTransformId } from '../../engine/color/developTypes';
 import { VIEW_TRANSFORM_CATALOG } from '../../engine/color/viewTransform';
 import { setUi, toast, useStore } from '../../store/store';
-import { Contrast, RotateCcw, Sparkles } from '../ui/icons';
+import { Contrast, RotateCcw, SlidersHorizontal } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { InlineSelect, InlineSlider } from './InlineControls';
 
@@ -110,7 +110,7 @@ export function DevelopLayerFields({
         </span>
       </div>
       <div className="develop-quick-actions">
-        <Button size="sm" variant="secondary" icon={Sparkles} disabled={busy || locked} onClick={() => void runAuto()} title="Local Auto-Develop ($0, reversible)">
+        <Button size="sm" variant="secondary" icon={SlidersHorizontal} disabled={busy || locked} onClick={() => void runAuto()} title="Local Auto-Develop ($0, reversible)">
           Auto-Develop
         </Button>
         {(existing || beforeAfter) && (

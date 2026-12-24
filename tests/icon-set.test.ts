@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Eye, Group } from '../src/components/ui/icons';
+import { DesignerIcon, Eye, Group, SquarePlus } from '../src/components/ui/icons';
 import { setIconSet } from '../src/lib/theme';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,5 +54,18 @@ it('a numeric size never becomes inline width/height (a stylesheet size still wi
   // no size prop: no custom property at all, the stylesheet sizes it
   act(() => root.render(createElement(Eye)));
   expect((host.querySelector('svg') as SVGElement).getAttribute('style') ?? '').not.toContain('--icon-size');
+  act(() => root.unmount());
+});
+
+it('DesignerIcon and SquarePlus render cleanly across Lucide, Phosphor, and Obra icon sets', () => {
+  const { host, root } = render(createElement('div', null, createElement(DesignerIcon, { size: 18 }), createElement(SquarePlus, { size: 18 })));
+  for (const set of ['lucide', 'phosphor', 'obra'] as const) {
+    act(() => setIconSet(set));
+    const svgs = [...host.querySelectorAll('svg')];
+    expect(svgs).toHaveLength(2);
+    expect(svgs[0].getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svgs[0].classList.contains('lucide-designer-icon')).toBe(true);
+    expect(svgs[1].classList.contains('lucide-square-plus')).toBe(true);
+  }
   act(() => root.unmount());
 });

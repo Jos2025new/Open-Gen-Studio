@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, ArchiveRestore, Box, Eye, EyeOff, Folder, Image, MessageSquare, Music, Pencil, PenTool, Pin, PinOff, Trash, Video, Workflow } from '../ui/icons';
+import { Archive, ArchiveRestore, Box, DesignerIcon, Eye, EyeOff, Folder, Image, MessageSquare, Music, Network, Pencil, Pin, PinOff, Trash, Video, Workflow } from '../ui/icons';
 import { renameSession, selectSession, setUi, togglePinSession, useStore } from '../../store/store';
 import { deleteSession } from '../../engine/actions';
 import { isRunning } from '../../engine/jobs';
@@ -22,8 +22,8 @@ const MODE_ICON: Record<string, typeof Workflow> = Object.fromEntries(QUICK_MODE
 
 export const CANVAS: Record<Workspace, { label: string; icon: typeof MessageSquare }> = {
   chat: { label: 'Chat', icon: MessageSquare },
-  node: { label: 'Nodes', icon: Workflow },
-  designer: { label: 'Designer', icon: PenTool },
+  node: { label: 'Nodes', icon: Network },
+  designer: { label: 'Designer', icon: DesignerIcon },
 };
 
 /** The canvases a session has work on: its messages there, its nodes, its designs. */

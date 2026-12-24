@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Folder, Frame, Images, Sparkles, SwatchBook, type LucideIcon } from '../ui/icons';
+import { Folder, Frame, Images, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { useStudioHub, useStudioHubTab } from '../../lib/studioHub';
 import {
@@ -105,7 +105,7 @@ function CreateNavButton({ wide, onNavigate }: { wide: boolean; onNavigate?: () 
       aria-current={active ? 'page' : undefined}
       onClick={go}
     >
-      <Sparkles size={16} strokeWidth={1.7} />
+      <SquarePlus size={16} strokeWidth={1.7} />
       <span className="nav-item-label">Create</span>
     </button>
   ) : (
@@ -118,7 +118,7 @@ function CreateNavButton({ wide, onNavigate }: { wide: boolean; onNavigate?: () 
       data-tip-side="right"
       onClick={go}
     >
-      <Sparkles size={18} strokeWidth={1.7} />
+      <SquarePlus size={18} strokeWidth={1.7} />
     </button>
   );
 }

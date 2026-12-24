@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles } from '../ui/icons';
+import { Wand2 } from '../ui/icons';
 import { improveEstimate, improvePlan, improveSessionId, improveShot } from '../../engine/improveShot';
 import type { Estimate, Generation } from '../../engine/types';
 import { Popover, usePopover } from '../ui/Popover';
@@ -20,7 +20,7 @@ export function ImproveShotButton({ g }: { g: Generation }) {
   if (!plan) return null;
   return (
     <>
-      <IconButton ref={pop.ref} icon={Sparkles} label="Improve this shot" size="sm" active={pop.open} onClick={pop.toggle} />
+      <IconButton ref={pop.ref} icon={Wand2} label="Improve this shot" size="sm" active={pop.open} onClick={pop.toggle} />
       <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={300} label="Improve this shot">
         <SpendConfirm
           title="Improve this shot"

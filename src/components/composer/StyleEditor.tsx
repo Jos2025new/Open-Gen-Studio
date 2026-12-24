@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, Pencil, Plus, Sparkles, Upload, X } from '../ui/icons';
+import { Check, Palette, Pencil, Plus, Upload, X } from '../ui/icons';
 import { uploadFiles } from '../../engine/actions';
 import { saveVisualStyle } from '../../engine/activeStyle';
 import { FONT_NAMES, fontNames } from '../../engine/design/doc';
@@ -435,7 +435,7 @@ export function StyleDetailView({
         <Button size="sm" variant="secondary" icon={Pencil} type="button" onClick={onEdit}>
           Edit
         </Button>
-        <Button size="sm" variant={active ? 'secondary' : 'primary'} icon={active ? Check : Sparkles} type="button" onClick={onToggleUse}>
+        <Button size="sm" variant={active ? 'secondary' : 'primary'} icon={active ? Check : Palette} type="button" onClick={onToggleUse}>
           {active ? 'In use (turn off)' : 'Use style'}
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { Bot, Cpu, Database, FileText, MessageSquare, Sparkles, Wand, type LucideIcon } from '../ui/icons';
+import { Bot, Cpu, Database, FileText, MessageSquare, Wand, type LucideIcon } from '../ui/icons';
 import type { SystemNodeType } from '../../engine/types';
 
 /**
@@ -12,7 +12,7 @@ export interface SystemUi { icon: LucideIcon; /** The line under the name. */ su
 export const SYSTEM_UIS = {
   chat: { icon: MessageSquare, sub: 'The chat of this session', keywords: 'chat conversation messages' },
   agent: { icon: Bot, sub: 'The agent that answers in the chat', keywords: 'agent assistant director' },
-  model: { icon: Sparkles, sub: 'A model to attach to the agent or chat', keywords: 'model provider llm' },
+  model: { icon: Cpu, sub: 'A model to attach to the agent or chat', keywords: 'model provider llm' },
   provider: { icon: Cpu, sub: 'A provider and its catalog', keywords: 'provider catalog openrouter' },
   'designer.doc': { icon: FileText, sub: 'A Designer document', keywords: 'designer doc canvas layers' },
   library: { icon: Database, sub: 'Characters, objects and styles', keywords: 'library subjects characters' },

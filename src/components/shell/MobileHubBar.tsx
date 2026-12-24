@@ -1,4 +1,4 @@
-import { Images, Sparkles } from '../ui/icons';
+import { Images, SquarePlus } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { CREATE, SPACES, openCreate, openLibrary, openStudioHub } from './navModel';
 import { setStudioHub, useStudioHub } from '../../lib/studioHub';
@@ -51,7 +51,7 @@ export function MobileHubBar() {
         aria-current={isCreate ? 'page' : undefined}
         onClick={handleCreate}
       >
-        <span className="mobile-hub-icon"><Sparkles size={18} strokeWidth={1.7} /></span>
+        <span className="mobile-hub-icon"><SquarePlus size={18} strokeWidth={1.7} /></span>
         <span className="mobile-hub-label">Create</span>
       </button>
       <button

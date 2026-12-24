@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bot, Check, ChevronDown, ChevronRight, FolderOpen, LayoutGrid, Paperclip, Plus, Sparkles } from '../ui/icons';
+import { Bot, Check, ChevronDown, ChevronRight, FolderOpen, LayoutGrid, Paperclip, Plus, SquarePlus } from '../ui/icons';
 import { MODES } from './ModeMenu';
 import { AssetMedia } from '../ui/AssetMedia';
 import { openLibrary, openOmni } from '../shell/navModel';
@@ -89,7 +89,7 @@ export function ComposerOptions({ label, disabled, onAdd, onAsset, placement }: 
               aria-expanded={expanded === 'create'}
               onClick={() => setExpanded((v) => (v === 'create' ? null : 'create'))}
             >
-              <Sparkles size={16} />
+              <SquarePlus size={16} />
               <span className="truncate">Create</span>
               {expanded === 'create' ? <ChevronDown size={14} className="menu-right" /> : <ChevronRight size={14} className="menu-right" />}
             </button>

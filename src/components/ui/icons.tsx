@@ -206,6 +206,7 @@ export const Sparkle = makeIcon('lucide-sparkle', LU.Sparkle, PH.Sparkle, OB.Spa
 export const Sparkles = makeIcon('lucide-sparkles lucide-stars', LU.Sparkles, PH.Sparkles, OB.Sparkles);
 export const Spline = makeIcon('lucide-spline', LU.Spline, PH.Spline, OB.Spline);
 export const Square = makeIcon('lucide-square', LU.Square, PH.Square, undefined);
+export const SquarePlus = makeIcon('lucide-square-plus', LU.SquarePlus, PH.SquarePlus, OB.SquarePlus);
 export const SquareDashed = makeIcon('lucide-square-dashed lucide-box-select', LU.SquareDashed, PH.SquareDashed, undefined);
 export const SquaresExclude = makeIcon('lucide-squares-exclude', LU.SquaresExclude, PH.SquaresExclude, undefined);
 export const SquaresIntersect = makeIcon('lucide-squares-intersect', LU.SquaresIntersect, PH.SquaresIntersect, undefined);
@@ -242,3 +243,4 @@ export const Zap = makeIcon('lucide-zap', LU.Zap, PH.Zap, OB.Zap);
 export const ZoomIn = makeIcon('lucide-zoom-in', LU.ZoomIn, PH.ZoomIn, OB.ZoomIn);
 export const ZoomOut = makeIcon('lucide-zoom-out', LU.ZoomOut, PH.ZoomOut, OB.ZoomOut);
 export { BoolUnion, BoolSubtract, BoolIntersect, BoolExclude, BoolDivide } from './boolean-icons';
+export { DesignerIcon } from './designer-icon';

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bot, Box, Brain, Eye, Check, ChevronDown, Cpu, Gauge, Lightbulb, ListChecks, MessagesSquare, Search, Sparkles } from '../../ui/icons';
+import { Bot, Box, Brain, Eye, Check, ChevronDown, Cpu, Gauge, Lightbulb, ListChecks, MessagesSquare, Search } from '../../ui/icons';
 import { loadLlmCatalog, pickAgentModel, repickAgentModel } from '../../../engine/catalog';
 import { LLM_LABELS, LLM_TIERS, filterLlm, limitedLlmFallback, llmMakers, type LlmCapability, type LlmModel, type LlmSort } from '../../../engine/providers/llm';
 import type { LlmProviderId } from '../../../engine/types';
@@ -211,7 +211,7 @@ export function AgentTab() {
           checked={Boolean(settings.agent.updateComposerDefaults)}
           onChange={(e) => setSettings((s) => ({ agent: { ...s.agent, updateComposerDefaults: e.target.checked } }))}
         />
-        <Sparkles size={14} className="set-row-icon" aria-hidden />
+        <Cpu size={14} className="set-row-icon" aria-hidden />
         Update the composer's default model when I change the model in a session
       </label>
       <PeopleLookRow />

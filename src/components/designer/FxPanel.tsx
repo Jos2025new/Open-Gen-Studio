@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Contrast, Layers as LayersIcon, Sparkles, Trash } from '../ui/icons';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Contrast, Layers as LayersIcon, Sun, Trash } from '../ui/icons';
 import type { DesignDoc, Layer } from '../../engine/types';
 import type { FxGroup, FxLayer, FxOp } from '../../engine/fx/types';
 import { FX_DEFS, fxKindsOf, type FxParam } from '../../engine/fx/defs';
@@ -13,7 +13,7 @@ import { toast } from '../../store/store';
 
 /* FX in the layers panel (ADR 0011): the FX menu next to Operations and the editor of an FX layer. */
 
-export const fxIcon = (group: FxGroup) => (group === 'filter' ? Contrast : Sparkles);
+export const fxIcon = (group: FxGroup) => (group === 'filter' ? Contrast : Sun);
 
 function run(sessionId: string, docId: string, commands: FxCommand[]) {
   const r = runFx(sessionId, docId, commands);
@@ -49,7 +49,7 @@ export function FxCatalogList({
     <div className="menu fx-menu" role="menu">
       {locked && <p className="field-hint" style={{ padding: '0.25rem 0.5rem' }}>Unlock &ldquo;{layer!.name}&rdquo; to add FX.</p>}
       <MenuItem icon={Contrast} label="New filter layer" detail="Several filters, over everything below" disabled={locked} onClick={() => add({ do: 'add', group: 'filter', scope: 'below', above: layer?.id })} />
-      <MenuItem icon={Sparkles} label="New effect layer" detail="Several effects, over everything below" disabled={locked} onClick={() => add({ do: 'add', group: 'effect', scope: 'below', above: layer?.id })} />
+      <MenuItem icon={Sun} label="New effect layer" detail="Several effects, over everything below" disabled={locked} onClick={() => add({ do: 'add', group: 'effect', scope: 'below', above: layer?.id })} />
       {(['filter', 'effect'] as const).map((group) => (
         <div key={group}>
           <div className="menu-sep" />

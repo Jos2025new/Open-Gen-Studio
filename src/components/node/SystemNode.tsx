@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Handle, MarkerType, Position, type NodeProps } from '@xyflow/react';
-import { Bot, Cpu, Database, FileText, Layers, MessageSquare, Sparkles, Wand } from '../ui/icons';
+import { Bot, Cpu, Database, FileText, Layers, MessageSquare, SlidersHorizontal, Wand } from '../ui/icons';
 import type { LucideIcon } from '../ui/icons';
 import { CREATIVE_LINK_PORTS, resolveSystemNodeLive, systemNodePorts, type LiveSystemSummary } from '../../engine/nodes/spec';
 import type { GraphEdge, PortSpec, PortType, SystemNodeType } from '../../engine/types';
@@ -14,7 +14,7 @@ import { AgentLlmSelect, AgentTitle } from './AgentNodeControls';
 const ICONS: Record<SystemNodeType, LucideIcon> = {
   chat: MessageSquare,
   agent: Bot,
-  model: Sparkles,
+  model: Cpu,
   provider: Cpu,
   session: MessageSquare,
   space: Layers,
@@ -22,7 +22,7 @@ const ICONS: Record<SystemNodeType, LucideIcon> = {
   library: Database,
   toolset: Wand,
   prompt: MessageSquare,
-  mediaSettings: Sparkles,
+  mediaSettings: SlidersHorizontal,
 };
 
 /** One handle per port. The link class shows in the shape (data: dot, ref: ring, control: diamond), not only in the colour. */

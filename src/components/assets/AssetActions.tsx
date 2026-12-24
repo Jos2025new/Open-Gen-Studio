@@ -3,6 +3,7 @@ import type { LucideIcon } from '../ui/icons';
 import {
   ArrowLeft,
   Camera,
+  Check,
   AudioLines,
   Image as ImageIcon,
   ChevronDown,
@@ -38,7 +39,6 @@ import {
   UserPlus,
   Workflow,
   Pencil,
-  Sparkles,
 } from '../ui/icons';
 import { OPS, opsFor } from '../../engine/ops';
 import { downloadAsset, libraryItem, saveSheetViews, sendToNodes, SUBJECT_KINDS, subjectFromAsset, toggleFavorite, addAsReference } from '../../engine/actions';
@@ -91,7 +91,7 @@ export const QUICK_LABEL: Partial<Record<OpId, string>> = {
   continue: 'Continue',
 };
 
-const DOCK_GROUP_ICON: Record<OpGroupId, LucideIcon> = { edit: Pencil, explore: Shuffle, reuse: Clapperboard, finalize: Sparkles };
+const DOCK_GROUP_ICON: Record<OpGroupId, LucideIcon> = { edit: Pencil, explore: Shuffle, reuse: Clapperboard, finalize: Check };
 
 export function OpChip({ assetId, op, parentId, compact, fullLabel }: { assetId: string; op: OpId; parentId?: string; compact?: boolean; fullLabel?: boolean }) {
   const pop = usePopover();

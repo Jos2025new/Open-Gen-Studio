@@ -8,7 +8,7 @@ import {
   Layers as LayersIcon,
   Lock,
   SlidersHorizontal,
-  Sparkles,
+  Sun,
   Trash,
   Unlock,
   Upload,
@@ -99,7 +99,7 @@ export function StageContextMenu({
               onClick={() => run(() => requestInspectorFocus('adjust'))}
             />
             <MenuItem
-              icon={Sparkles}
+              icon={Sun}
               label="Effects (Fx)"
               onClick={() => run(() => requestInspectorFocus('fx'))}
             />
