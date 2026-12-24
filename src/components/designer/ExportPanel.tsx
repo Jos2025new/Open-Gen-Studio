@@ -9,7 +9,13 @@ import {
   rememberDesignExport,
   resolveExportTarget,
 } from '../../engine/design/exportDesign';
-import { exportDownloadFile, exportFileNames, exportGeometry, validateExport } from '../../engine/design/exportJob';
+import {
+  exportDownloadFile,
+  exportFileNames,
+  exportGeometry,
+  validateExport,
+  type ExportTarget,
+} from '../../engine/design/exportJob';
 import { canChooseFolder, chooseFolder, writeFilesToFolder, type FolderHandle } from '../../engine/design/exportFolder';
 import { useObjectSelection } from '../../engine/design/objectSelection';
 import {
@@ -92,6 +98,16 @@ function initialExport(doc: DesignDoc): RememberedExport {
     : saved;
 }
 
+function computeExportGeometry(doc: DesignDoc, settings: ExportSettings, target: ExportTarget) {
+  validateExport(doc, settings, target);
+  const first = exportRows(settings)[0];
+  return exportGeometry(
+    doc,
+    { ...settings, size: settings.outputs?.length ? first.scale : settings.size, format: first.format },
+    target,
+  );
+}
+
 export function ExportPanel({
   sessionId,
   doc,
@@ -129,28 +145,51 @@ export function ExportPanel({
   const objectPicks = useObjectSelection((st) => st.byDoc[doc.id]);
   const pixelVersion = useSyncExternalStore(subscribeRaster, rasterVersion);
   const { settings } = draft;
+  const pages = pagesOf(doc);
+  const multiPage = pages.length > 1;
+  const activePage = activePageOf(doc);
+  const activeBg = activePage.background;
+  const rows = exportRows(settings);
+  const pageColor =
+    settings.background !== undefined
+      ? settings.background
+      : activeBg ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
+
+  const wholeBuilt = useMemo(() => {
+    if (pageScope !== 'objects' || isProfessionalFormat(settings.format)) return undefined;
+    if (!objectPicks?.length) return null;
+    return buildObjectsExportDoc(doc, objectPicks, pageColor);
+  }, [pageScope, settings.format, doc, objectPicks, pageColor]);
+
   const target = useMemo(() => resolveExportTarget(doc, draft), [doc.id, draft, selectionVersion, objectPicks]);
+  const evalDoc = wholeBuilt ? wholeBuilt.doc : doc;
+  const evalSettings = useMemo(
+    () => (wholeBuilt ? { ...settings, area: 'canvas' as const } : settings),
+    [wholeBuilt, settings],
+  );
+  const evalTarget = wholeBuilt ? {} : target;
+
   // Keep the thumbnail when only export metadata changes.
   const request = useMemo(
     () => ({}),
-    [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion],
+    [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion, pageScope, wholeBuilt],
   );
   const { geometry, invalid } = useMemo(() => {
-    try {
-      validateExport(doc, settings, target);
-      const first = exportRows(settings)[0];
+    if (pageScope === 'objects' && !isProfessionalFormat(settings.format) && !wholeBuilt) {
       return {
-        geometry: exportGeometry(
-          doc,
-          { ...settings, size: settings.outputs?.length ? first.scale : settings.size, format: first.format },
-          target,
-        ),
+        geometry: undefined,
+        invalid: !objectPicks?.length ? 'Pick objects on the canvas first.' : 'No visible objects selected.',
+      };
+    }
+    try {
+      return {
+        geometry: computeExportGeometry(evalDoc, evalSettings, evalTarget),
         invalid: undefined,
       };
     } catch (err) {
       return { geometry: undefined, invalid: message(err) };
     }
-  }, [doc, settings, target]);
+  }, [pageScope, settings.format, wholeBuilt, objectPicks, evalDoc, evalSettings, evalTarget]);
 
   const image = preview?.request === request ? preview.image : undefined;
   const [lastImage, setLastImage] = useState<HTMLCanvasElement>();
@@ -162,23 +201,13 @@ export function ExportPanel({
 
   useEffect(() => () => { running.current?.abort(); }, []);
 
-  const pages = pagesOf(doc);
-  const multiPage = pages.length > 1;
-  const activePage = activePageOf(doc);
-  const activeBg = activePage.background;
-  const rows = exportRows(settings);
-  const pageColor =
-    settings.background !== undefined
-      ? settings.background
-      : activeBg ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
-
   useEffect(() => {
     if (invalid) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const img = await prepareDesignPreview(doc, settings, target, controller.signal);
-        const inBox = geometry ? hasVisibleContentInBox(doc, geometry.box) : hasVisibleContent(doc);
+        const img = await prepareDesignPreview(evalDoc, evalSettings, evalTarget, controller.signal);
+        const inBox = geometry ? hasVisibleContentInBox(evalDoc, geometry.box) : hasVisibleContent(evalDoc);
         const emptyPage = settings.area === 'canvas' && !inBox;
         const sample = inBox ? samplePreview(img) : null;
         if (!controller.signal.aborted) {
@@ -240,12 +269,13 @@ export function ExportPanel({
     setProgress('Preparing export…');
     try {
       const pro = isProfessionalFormat(settings.format);
-      if (!pro && pageScope !== 'active-export') {
-        const batchFormat = (['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? settings.format : 'png') as
-          'png' | 'jpg' | 'webp' | 'svg';
+      const batchFmt = ['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? (settings.format as 'png' | 'jpg' | 'webp' | 'svg') : undefined;
+      const baseName = filename.trim() || doc.name;
+      const wholeSingleBatch = pageScope === 'objects' && !!batchFmt && !settings.outputs?.length && !(settings.preset === 'instagram' && settings.fitInstagram);
+      if (!pro && (pageScope === 'all' || pageScope === 'single' || wholeSingleBatch)) {
+        const batchFormat = batchFmt ?? 'png';
         const withBg = pageColor !== null;
         const scale = typeof settings.size === 'number' ? settings.size : 1;
-        const baseName = filename.trim() || doc.name;
         let files;
         if (pageScope === 'all') {
           const validIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
@@ -260,10 +290,11 @@ export function ExportPanel({
             }
           }
         } else if (pageScope === 'objects') {
-          if (!objectPicks?.length) throw new Error('Pick objects on the canvas first.');
-          const built = buildObjectsExportDoc(doc, objectPicks, withBg ? activePage.background : null);
-          if (!built) throw new Error('No visible objects selected.');
-          files = [await exportSinglePage(built.doc, undefined, { withBackground: withBg, scale, format: batchFormat })];
+          const built = wholeBuilt ?? (objectPicks?.length ? buildObjectsExportDoc(doc, objectPicks, pageColor) : null);
+          if (!built) throw new Error(!objectPicks?.length ? 'Pick objects on the canvas first.' : 'No visible objects selected.');
+          const objectScale = geometry?.scale ?? scale;
+          const objectFileName = exportFileNames(settings, `${baseName}-objects`)[0];
+          files = [await exportSinglePage(built.doc, undefined, { withBackground: withBg, scale: objectScale, format: batchFormat, fileName: objectFileName })];
         } else {
           const targetId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
           files = [await exportSinglePage(doc, targetId, { withBackground: withBg, scale, format: batchFormat })];
@@ -283,13 +314,14 @@ export function ExportPanel({
           setStatus(`Download requested for ${deliverDesignExport(packed)} (${files.length} pages).`);
         }
       } else {
+        const exportBase = pageScope === 'objects' ? `${baseName}-objects` : filename;
         const result = await prepareDesignExport(
-          doc,
-          settings,
-          target,
+          evalDoc,
+          evalSettings,
+          evalTarget,
           controller.signal,
           (done, total) => setProgress(total === 1 ? 'Preparing file…' : `Preparing file ${done + 1} of ${total}…`),
-          filename,
+          exportBase,
         );
         controller.signal.throwIfAborted();
         if (result.files.length > 1 && !folder) setProgress('Packing ZIP…');
@@ -302,7 +334,7 @@ export function ExportPanel({
           kb = Math.max(1, Math.round(result.files.reduce((sum, f) => sum + f.bytes.size, 0) / 1024));
           said = `Saved ${names.length === 1 ? names[0] : `${names.length} files`} to ${folder.name}.`;
         } else {
-          const file = await exportDownloadFile(filename, result.files, controller.signal);
+          const file = await exportDownloadFile(exportBase, result.files, controller.signal);
           controller.signal.throwIfAborted();
           kb = Math.max(1, Math.round(file.bytes.size / 1024));
           said = `Download requested for ${deliverDesignExport(file)}.`;
@@ -364,7 +396,7 @@ export function ExportPanel({
         : '';
 
   const hasText = doc.layers.some((l) => l.type === 'text' && l.visible);
-  const files = exportFileNames(settings, filename);
+  const files = exportFileNames(settings, !professional && pageScope === 'objects' ? `${filename.trim() || doc.name}-objects` : filename);
   const batchFmt = (['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? settings.format : 'png');
   const currentSelectedPageId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
   const currentSelectedPage = pages.find((pg) => pg.id === currentSelectedPageId) ?? activePage;
@@ -373,9 +405,7 @@ export function ExportPanel({
     ? `${validSelectedPageIds.length} ${validSelectedPageIds.length === 1 ? 'page' : 'pages'} (.${batchFmt})${validSelectedPageIds.length > 1 && !folder ? ' · ZIP' : ''}`
     : !professional && pageScope === 'single'
       ? `${(filename.trim() || doc.name).replace(/\s+/g, '-')}-${currentSelectedPage.name.replace(/\s+/g, '-')}.${batchFmt}`
-      : !professional && pageScope === 'objects'
-        ? `${(filename.trim() || doc.name).replace(/\s+/g, '-')}-objects.${batchFmt}`
-        : `${files.slice(0, 3).join(', ')}${files.length > 3 ? ` +${files.length - 3}` : ''}${files.length > 1 && !folder ? ' · ZIP' : ''}`;
+      : `${files.slice(0, 3).join(', ')}${files.length > 3 ? ` +${files.length - 3}` : ''}${files.length > 1 && !folder ? ' · ZIP' : ''}`;
 
   const warnings = [
     ...(preview?.request === request && preview.emptyPage

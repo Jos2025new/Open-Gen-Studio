@@ -450,10 +450,7 @@ export function ExportScopeBlock(p: Pick<
                   onChange={(kind) => {
                     const whole = kind === 'whole-objects';
                     p.setPageScope(whole ? 'objects' : 'active-export');
-                    p.onPatch({
-                      area: whole ? 'objects' : kind,
-                      ...(whole && !['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? { format: 'png' as const } : {}),
-                    });
+                    p.onPatch({ area: whole ? 'objects' : kind });
                   }}
                 />
               </div>

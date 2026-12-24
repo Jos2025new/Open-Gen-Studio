@@ -12,11 +12,21 @@ import { layerObjects } from '../src/engine/design/objectOps';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { setSettings, useStore } from '../src/store/store';
 
-const preview = vi.hoisted(() => ({ promise: new Promise<HTMLCanvasElement>(() => undefined), sample: null as Uint8ClampedArray | null }));
+const preview = vi.hoisted(() => ({
+  promise: new Promise<HTMLCanvasElement>(() => undefined),
+  sample: null as Uint8ClampedArray | null,
+  spy: vi.fn(),
+  exportSpy: vi.fn(async () => ({ files: [{ name: 'Pasteboard-Card-objects.pdf', mime: 'application/pdf', bytes: new Blob(['%PDF']) }], notices: [] as string[] })),
+}));
 vi.mock('../src/lib/idb', async (original) => ({ ...await original<typeof import('../src/lib/idb')>(), stateDb: { get: async () => undefined, set: async () => undefined } }));
 vi.mock('../src/engine/design/exportDesign', async (original) => ({
   ...await original<typeof import('../src/engine/design/exportDesign')>(),
-  prepareDesignPreview: () => preview.promise,
+  prepareDesignPreview: (...args: unknown[]) => {
+    preview.spy(...args);
+    return preview.promise;
+  },
+  prepareDesignExport: (...args: unknown[]) => (preview.exportSpy as (...a: unknown[]) => Promise<unknown>)(...args),
+  deliverDesignExport: (file: { name: string }) => file.name,
 }));
 vi.mock('../src/engine/design/exportContrast', async (original) => ({
   ...await original<typeof import('../src/engine/design/exportContrast')>(),
@@ -381,6 +391,83 @@ describe('export panel', () => {
       choose('Selection type', 'Objects');
       expect(field('Selection type')?.textContent).not.toContain('Whole');
     } finally {
+      act(() => setObjectPicks(doc.id, null));
+    }
+  });
+
+  it('supports whole-objects in pasteboard: validates, previews unclipped bounds, scales width/long-side, honors Name, and keeps PDF', async () => {
+    const pasteboard = { type: 'rect' as const, x: 200, y: 10, w: 60, h: 20, radius: 0, fill: '#00ff00', stroke: null, strokeWidth: 0 };
+    const offLayer = { ...newVectorLayer('Off', [pasteboard]), id: 'off-layer' };
+    const doc = { ...base, layers: [offLayer], activeLayerId: offLayer.id };
+    const setInput = (el: HTMLInputElement, val: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => setObjectPicks(doc.id, [{ layerId: offLayer.id, ids: [layerObjects(offLayer)[0].id] }]));
+    pages.single.mockClear();
+    preview.spy.mockClear();
+    preview.exportSpy.mockClear();
+    vi.useFakeTimers();
+    try {
+      mountAdv(doc);
+      click([...document.querySelectorAll('.export-area-tabs button')].find((b) => b.textContent === 'Selection'));
+      // Plain Objects clips to the page and fails in pasteboard.
+      const submitBtn = () => document.querySelector<HTMLButtonElement>('.new-doc-foot button[type="submit"]')!;
+      expect(submitBtn().disabled).toBe(true);
+
+      choose('Selection type', 'Whole objects');
+      expect(submitBtn().disabled).toBe(false);
+      expect(text()).toContain('60 × 20 px');
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(preview.spy).toHaveBeenCalled();
+      const [prevDoc, prevSettings] = preview.spy.mock.calls.at(-1) as [{ width: number; height: number }, { area: string }];
+      expect(prevDoc).toMatchObject({ width: 60, height: 20 });
+      expect(prevSettings.area).toBe('canvas');
+
+      const nameInput = document.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
+      setInput(nameInput, 'Pasteboard Card');
+      const widthInput = document.querySelector<HTMLInputElement>('input[aria-label="Export width"]')!;
+      setInput(widthInput, '120');
+      expect(text()).toContain('120 × 40 px');
+      expect(text()).toContain('Pasteboard-Card-objects.png');
+
+      await act(async () => { submitBtn().click(); });
+      expect(pages.single).toHaveBeenCalledOnce();
+      expect(pages.single.mock.calls[0]).toEqual([
+        expect.objectContaining({ width: 60, height: 20 }),
+        undefined,
+        expect.objectContaining({ scale: 2, format: 'png', fileName: 'Pasteboard-Card-objects.png' }),
+      ]);
+
+      choose('Format', 'PDF');
+      expect(field('Selection type')?.textContent).toContain('Whole objects');
+      expect(text()).toContain('Pasteboard-Card-objects.pdf');
+      await act(async () => { submitBtn().click(); });
+      expect(preview.exportSpy).toHaveBeenCalledOnce();
+      expect((preview.exportSpy.mock.calls[0] as unknown[])[0]).toMatchObject({ width: 60, height: 20 });
+      expect((preview.exportSpy.mock.calls[0] as unknown[])[1]).toMatchObject({ area: 'canvas', format: 'pdf' });
+      expect((preview.exportSpy.mock.calls[0] as unknown[])[5]).toBe('Pasteboard Card-objects');
+
+      // Also verify size: 'long-side' scales against the unclipped object bounds.
+      pages.single.mockClear();
+      const longDoc = {
+        ...doc,
+        lastExport: {
+          settings: { ...DEFAULT_EXPORT, area: 'objects' as const, size: 'long-side' as const, pixels: 180 },
+          target: JSON.stringify([{ layerId: offLayer.id, ids: [layerObjects(offLayer)[0].id] }]),
+        },
+      };
+      act(() => root.unmount());
+      root = createRoot(host);
+      mountAdv(longDoc);
+      choose('Selection type', 'Whole objects');
+      expect(text()).toContain('180 × 60 px');
+      await act(async () => { submitBtn().click(); });
+      expect(pages.single).toHaveBeenCalledOnce();
+      expect((pages.single.mock.calls[0] as unknown[])[2]).toMatchObject({ scale: 3, format: 'png' });
+    } finally {
+      vi.useRealTimers();
       act(() => setObjectPicks(doc.id, null));
     }
   });
