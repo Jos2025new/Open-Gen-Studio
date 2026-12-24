@@ -63,7 +63,7 @@ Después, por riesgo: **B3** (el presupuesto no es un máximo), **B4** (variaci�
 - [pendientes-agente](pendientes-agente.md): agente (`A1–A28`) y proveedores, precios y coste (`B1–B14`).
 - [pendientes-sistema](pendientes-sistema.md): datos, guardado, calidad y pruebas (`C0–C18`), funciones propuestas (`F1–F7`), decisiones y ramas (`G1–G8`).
 - [pendientes-designer](pendientes-designer.md): Designer, formas, brocha y render (`D1–D80`).
-- [pendientes-gui](pendientes-gui.md): interfaz por espacios, Home, tarjetas del chat, `B4` (`ExportPanel`) y presets unificados (prioridad y origen en su cabecera).
+- [pendientes-gui](pendientes-gui.md): interfaz por espacios, Home y tarjetas del chat (prioridad y origen en su cabecera).
 - [pendientes-cerrados](pendientes-cerrados.md): lo hecho, superado u obsoleto, con evidencia.
 - Otras fuentes únicas: [render-estado](render-estado.md) (`D14`), [modelos-pruebas](modelos-pruebas.md) (`A22`), [fx-pruebas](fx-pruebas.md) (`D16`), [gui-cohesion-pruebas](gui-cohesion-pruebas.md).
 
