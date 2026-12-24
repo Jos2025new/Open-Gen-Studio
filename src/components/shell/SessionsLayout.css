@@ -19,17 +19,10 @@
 .sess-row .pc-text { cursor: pointer; }
 .sess-row .sess-cover { border-radius: 7px; }
 /* List rows: date and menu sit cleanly on the right without reserved column widths. */
-.sessions { --pc-w-mode: 4.5rem; --pc-w-gens: 5.25rem; --pc-w-nodes: 3.5rem; --pc-w-designs: 4rem; --pc-w-spend: 4rem; --pc-w-date: 4rem; --pc-w-tools: auto; }
-.sessions .pc-cols .pc-row .pc-when { width: auto; }
-.sessions .pc-cols .pc-row .pc-tools { width: auto; min-width: 0; align-items: center; gap: 0.25rem; }
+.sessions { --pc-w-tools: auto; }
+.sess-row .pc-when { width: auto; }
+.sess-row .pc-tools { width: auto; min-width: 0; align-items: center; gap: 0.25rem; }
 .sess-row .pc-pin-badge { display: inline-grid; place-items: center; flex: none; color: var(--accent); }
-/* Sessions rows: figures that read as figures. */
-.sess-row .pc-col.num { color: var(--text); font-size: var(--fs-m); font-weight: 600; }
-.pc-col-mode { width: var(--pc-w-mode); }
-.pc-col-gens { width: var(--pc-w-gens); }
-.pc-col-nodes { width: var(--pc-w-nodes); }
-.pc-col-designs { width: var(--pc-w-designs); }
-.pc-col-spend { width: var(--pc-w-spend); }
 
 /* Sessions uses one theme border for its frame and dividers. */
 .side-panel.panel-sessions { border-color: var(--border); box-shadow: 0 12px 32px rgba(0, 0, 0, .225), 0 2px 8px rgba(0, 0, 0, .15); }
@@ -112,9 +105,11 @@
   background: var(--surface-2);
 }
 .browse-crumb-cur {
+  display: inline-flex;
+  align-items: center;
   color: var(--text);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1;
   padding: 0.125rem 0.25rem;
   overflow: hidden;
   text-overflow: ellipsis;

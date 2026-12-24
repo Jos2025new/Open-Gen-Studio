@@ -192,6 +192,39 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
   overflow-y: auto;
   scrollbar-width: thin;
 }
+.sidebar-customize-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.sidebar-customize-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sidebar-customize-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  flex-shrink: 0;
+}
+.sidebar-move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border-radius: var(--r-s);
+  color: var(--text-3);
+}
+.sidebar-move-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.sidebar-move-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .sidebar-customize-row .opt.opt-toggle {
   display: flex;
   align-items: center;

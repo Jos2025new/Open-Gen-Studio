@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Crop, Eraser, Settings2, SlidersHorizontal } from '../ui/icons';
+import { Crop, Eraser, Scissors, Settings2, SlidersHorizontal } from '../ui/icons';
 import type { DesignDoc, OpId, VectorShape } from '../../engine/types';
 import { activeLayer } from '../../engine/design/doc';
 import { TOOL_NAMES } from '../../engine/shortcuts';
@@ -115,7 +115,7 @@ export function ContextStrip({ sessionId, doc, variant = 'card' }: { sessionId: 
     </div> : selectedText && TextContext ? <TextContext sessionId={sessionId} docId={doc.id} layer={selectedText} /> : selectedText ? <TextQuickBar sessionId={sessionId} doc={doc} mode="edit" /> : selectedRaster ? <div className="tool-settings" role="group" aria-label="Selected image">
       <button type="button" className="opt" onClick={() => openPanel('props')}><SlidersHorizontal size={13} />Develop</button>
       <button type="button" className="opt" data-tip="Live crop on canvas (C)" onClick={() => setUi({ designerCropActive: true, designerBeforeAfter: false })}><Crop size={13} />Crop</button>
-      <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_bg')}><Eraser size={13} />Remove BG</button>
+      <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_bg')}><Scissors size={13} />Remove BG</button>
       <button type="button" className="opt" onClick={() => openPanel('ai', 'remove_object')}><Eraser size={13} />Remove object</button>
     </div> : selectedShape ? <div className="tool-settings" role="group" aria-label={editing ? 'Editing shape' : 'Selected shape'}>
       {/* One click transforms; double-click or «Edit shape» edits (docs/plan-edicion-formas.md). */}

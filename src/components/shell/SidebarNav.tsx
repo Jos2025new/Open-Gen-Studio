@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { Folder, Frame, Images, SlidersHorizontal, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
+import { ArrowDown, ArrowUp, Folder, Frame, Images, SlidersHorizontal, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { useStudioHub, useStudioHubTab } from '../../lib/studioHub';
 import { Button } from '../ui/primitives';
@@ -274,16 +274,41 @@ function CustomizeControl({
             <span className="sidebar-customize-hint">Drag items in the bar to reorder</span>
           </div>
           <div className="sidebar-customize-list" role="group" aria-label="Sidebar items">
-            {layout.order.map((id) => {
+            {layout.order.map((id, idx) => {
               const essential = ESSENTIAL_SIDEBAR_IDS.includes(id);
+              const label = entries[id].label;
               return (
                 <div key={id} className={`sidebar-customize-row${essential ? ' is-essential' : ''}`}>
-                  <InlineToggle
-                    label={entries[id].label}
-                    checked={!hiddenSet.has(id)}
-                    tip={essential ? 'Always visible' : undefined}
-                    onChange={() => onUpdate(toggleSidebarItem(layout, id))}
-                  />
+                  <div className="sidebar-customize-toggle" aria-disabled={essential || undefined}>
+                    <InlineToggle
+                      label={label}
+                      checked={!hiddenSet.has(id)}
+                      tip={essential ? 'Always visible' : undefined}
+                      onChange={() => {
+                        if (!essential) onUpdate(toggleSidebarItem(layout, id));
+                      }}
+                    />
+                  </div>
+                  <div className="sidebar-customize-move">
+                    <button
+                      type="button"
+                      className="sidebar-move-btn"
+                      aria-label={`Move ${label} up`}
+                      disabled={idx === 0}
+                      onClick={() => onUpdate(reorderSidebarItem(layout, id, layout.order[idx - 1]))}
+                    >
+                      <ArrowUp size={12} strokeWidth={1.8} />
+                    </button>
+                    <button
+                      type="button"
+                      className="sidebar-move-btn"
+                      aria-label={`Move ${label} down`}
+                      disabled={idx === layout.order.length - 1}
+                      onClick={() => onUpdate(reorderSidebarItem(layout, id, layout.order[idx + 1]))}
+                    >
+                      <ArrowDown size={12} strokeWidth={1.8} />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -408,18 +433,22 @@ export function SidebarNav({ wide, mobile: _mobile, onNavigate }: { wide: boolea
   const [draggingId, setDraggingId] = useState<SidebarItemId | null>(null);
   const [dragOverId, setDragOverId] = useState<SidebarItemId | null>(null);
 
+  const DRAG_MIME = 'application/x-ogs-sidebar-item';
   const dnd: DragHandlers = {
     draggingId,
     dragOverId,
     onDragStart: (id, e) => {
       setDraggingId(id);
       if (e.dataTransfer) {
+        e.dataTransfer.setData(DRAG_MIME, id);
         e.dataTransfer.setData('text/plain', id);
         e.dataTransfer.effectAllowed = 'move';
       }
     },
     onDragOver: (id, e) => {
-      const hasDrag = Boolean(draggingId) || Boolean(e.dataTransfer?.types?.includes('text/plain'));
+      if (draggingId === id) return;
+      const types = e.dataTransfer?.types;
+      const hasDrag = Boolean(draggingId) || Boolean(types?.includes(DRAG_MIME));
       if (!hasDrag) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
@@ -430,7 +459,7 @@ export function SidebarNav({ wide, mobile: _mobile, onNavigate }: { wide: boolea
     },
     onDrop: (id, e) => {
       e.preventDefault();
-      const from = (draggingId ?? e.dataTransfer?.getData('text/plain')) as SidebarItemId | null;
+      const from = (draggingId ?? (e.dataTransfer?.getData(DRAG_MIME) || e.dataTransfer?.getData('text/plain'))) as SidebarItemId | null;
       setDraggingId(null);
       setDragOverId(null);
       if (from && from !== id) {

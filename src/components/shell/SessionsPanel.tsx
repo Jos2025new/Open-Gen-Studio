@@ -435,12 +435,14 @@ export function SessionsPanel(props: {
           <section key={g.label} className="date-group">
             {g.label ? (
               <h4 className="date-head">
-                <GroupCheck label={g.label} state={g.items.every((s) => selected.has(s.id)) ? 'all' : g.items.some((s) => selected.has(s.id)) ? 'some' : 'none'} onToggle={() => setSelected((current) => {
-                  const next = new Set(current);
-                  const all = g.items.every((s) => next.has(s.id));
-                  for (const item of g.items) { if (all) next.delete(item.id); else next.add(item.id); }
-                  return next;
-                })} />
+                {selecting ? (
+                  <GroupCheck label={g.label} state={g.items.every((s) => selected.has(s.id)) ? 'all' : g.items.some((s) => selected.has(s.id)) ? 'some' : 'none'} onToggle={() => setSelected((current) => {
+                    const next = new Set(current);
+                    const all = g.items.every((s) => next.has(s.id));
+                    for (const item of g.items) { if (all) next.delete(item.id); else next.add(item.id); }
+                    return next;
+                  })} />
+                ) : null}
                 {g.label} <span className="faint num">{g.items.length}</span>
               </h4>
             ) : null}
