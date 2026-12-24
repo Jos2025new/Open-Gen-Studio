@@ -68,7 +68,8 @@ beforeEach(() => {
       schemas: {
         ...st.catalog.schemas,
         'fal::kling-v3-i2v': {
-          source: 'fal',
+          ref: 'fal::kling-v3-i2v',
+          source: 'catalog',
           params: [],
           slots: {
             prompt: 'prompt',
@@ -77,7 +78,8 @@ beforeEach(() => {
           },
         },
         'fal::grok-no-last': {
-          source: 'fal',
+          ref: 'fal::grok-no-last',
+          source: 'catalog',
           params: [],
           slots: {
             prompt: 'prompt',
