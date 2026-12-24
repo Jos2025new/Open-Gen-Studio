@@ -71,7 +71,8 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
       }));
 
   const rows = exportRows(p.settings);
-  const canTransparent = rows.some((r) => r.format === 'png' || r.format === 'webp' || r.format === 'svg');
+  const canTransparent = rows.some((r) => ['png', 'webp', 'svg', 'png16', 'tiff16', 'avif-lossless', 'exr-half', 'exr-float'].includes(r.format));
+  const hideBgSwatch = p.settings.format === 'tiff-cmyk' || p.settings.format === 'pdfx4';
   const previewRatio = p.layout
     ? p.layout.pageWidth / p.layout.pageHeight
     : p.geometry
@@ -244,7 +245,7 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
             compact
             placement="top-start"
           />
-          {!p.professional && (
+          {!hideBgSwatch && (
             <ExportBgSwatch
               background={p.pageColor}
               canTransparent={canTransparent}

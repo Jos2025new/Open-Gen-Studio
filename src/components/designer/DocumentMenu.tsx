@@ -251,7 +251,7 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
                 className="pc-menu-item topbar-menu-status"
                 onClick={() => {
                   closeAll();
-                  requestInspectorFocus('transform', { mode: 'focus' });
+                  requestInspectorFocus('props', { mode: 'focus' });
                 }}
               >
                 <Settings size={15} aria-hidden="true" />

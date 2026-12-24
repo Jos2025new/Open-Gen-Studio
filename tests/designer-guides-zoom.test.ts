@@ -6,7 +6,7 @@ vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: a
 import { subscribeStageCommands, type StageViewCommand } from '../src/components/designer/stageViewBus';
 import { GuidesMenuButton, focusGuidesInPanel } from '../src/components/designer/GuidesCard';
 import { NavigatorModule } from '../src/components/designer/NavigatorModule';
-import { TransformModule } from '../src/components/designer/PanelExtraModules';
+import { GuidesModule } from '../src/components/designer/PanelExtraModules';
 import { ZoomPill } from '../src/components/designer/ZoomPill';
 import { zoom as zoomTool } from '../src/components/designer/tools/zoom';
 import { addDoc } from '../src/engine/design/actions';
@@ -126,7 +126,7 @@ describe('ZoomPill, GuidesMenuButton, NavigatorModule guides footer & TransformM
 
       const moreBtn = document.body.querySelector<HTMLButtonElement>('.guides-pop-more')!;
       act(() => moreBtn.click());
-      expect(focused).toEqual(['transform']);
+      expect(focused).toEqual(['guides']);
       expect(document.body.querySelector(popSel)).toBeNull();
     } finally {
       window.removeEventListener('ogs:panel-focus-module', onFocusModule);
@@ -137,7 +137,7 @@ describe('ZoomPill, GuidesMenuButton, NavigatorModule guides footer & TransformM
     }
   });
 
-  it('NavigatorModule exposes single Guides… panel jump without redundant chips, and TransformModule hosts Guides & rulers', () => {
+  it('NavigatorModule exposes single Guides… panel jump without redundant chips, and GuidesModule hosts Guides & rulers', () => {
     const prevRO = globalThis.ResizeObserver;
     const prevGetCtx = HTMLCanvasElement.prototype.getContext;
     globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -164,23 +164,14 @@ describe('ZoomPill, GuidesMenuButton, NavigatorModule guides footer & TransformM
       expect(moreBtn.textContent).toBe('Guides · 2…');
 
       act(() => moreBtn.click());
-      expect(focused).toEqual(['transform']);
+      expect(focused).toEqual(['guides']);
 
-      // Cold mount of TransformModule consumes pending focus signal and opens Guides & rulers.
-      act(() => root.render(createElement(TransformModule, { sessionId: sid, doc })));
-      const section = host.querySelector<HTMLDetailsElement>('details[data-section="guides"]')!;
-      expect(section).not.toBeNull();
-      expect(section.open).toBe(true);
-      expect(section.querySelector('.guides-card')).not.toBeNull();
+      // Cold mount of GuidesModule renders GuidesCard cleanly and focusGuidesInPanel targets 'guides'.
+      act(() => root.render(createElement(GuidesModule, { sessionId: sid, doc })));
+      expect(host.querySelector('.guides-card')).not.toBeNull();
 
-      // Re-opens automatically when manually folded and re-focused.
-      act(() => {
-        section.open = false;
-        section.dispatchEvent(new Event('toggle'));
-      });
-      expect(section.open).toBe(false);
       act(() => focusGuidesInPanel());
-      expect(section.open).toBe(true);
+      expect(focused).toEqual(['guides', 'guides']);
     } finally {
       window.removeEventListener('ogs:panel-focus-module', onFocusModule);
       act(() => root.unmount());

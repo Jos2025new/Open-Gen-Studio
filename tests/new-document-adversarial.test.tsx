@@ -440,6 +440,15 @@ describe('New Document Dialog — Edge Cases & Adversarial Attacks', () => {
     expect(document.querySelector('.new-doc-preset-pop')).toBeNull();
     expect(onClose2).not.toHaveBeenCalled();
 
+    // 3) OptionSelect (Unit dropdown) inside Advance tab
+    act(() => {
+      (d2.querySelector('button[aria-label="New document unit"]') as HTMLButtonElement).click();
+    });
+    expect(document.querySelector('.new-doc-opt-pop')).not.toBeNull();
+    pressEscape();
+    expect(document.querySelector('.new-doc-opt-pop')).toBeNull();
+    expect(onClose2).not.toHaveBeenCalled();
+
     pressEscape();
     expect(onClose2).toHaveBeenCalledTimes(1);
   });

@@ -1,3 +1,4 @@
+import { injectPngPhys } from '../../../server/pngPhys.mjs';
 import { canvasToBlob, createCanvas, ctx2d } from '../../lib/media';
 import { fxPlan } from '../fx/plan';
 import type { DesignDoc } from '../types';
@@ -34,6 +35,7 @@ export interface RasterExport {
   background?: string;
   quality?: number;
   maxKb?: number;
+  dpi?: number;
   signal?: AbortSignal;
   webFallback?: boolean;
 }
@@ -114,7 +116,17 @@ export async function exportDoc(doc: DesignDoc, type: RasterMime = 'image/png', 
         ctx.fillRect(0, 0, width, height);
         continue;
       }
-      if (!options?.maxKb || blob.size <= options.maxKb * 1024) return blob;
+      if (!options?.maxKb || blob.size <= options.maxKb * 1024) {
+        if (blob.type === 'image/png' && options?.dpi && Number.isFinite(options.dpi) && options.dpi > 0) {
+          const raw = new Uint8Array(await blob.arrayBuffer());
+          options?.signal?.throwIfAborted();
+          const withPhys = injectPngPhys(raw, options.dpi);
+          if (withPhys !== raw) {
+            return new Blob([withPhys.buffer as ArrayBuffer], { type: 'image/png' });
+          }
+        }
+        return blob;
+      }
       if (quality === 0) throw new ExportError(`The image cannot fit in ${options.maxKb} KB, so increase the limit or choose a smaller size.`);
       quality = Math.max(0, quality - 10);
     }

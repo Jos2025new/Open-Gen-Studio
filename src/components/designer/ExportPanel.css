@@ -515,6 +515,8 @@
 
 .export-fmt-opts-pop {
   padding: 0.625rem 0.75rem;
+  max-width: min(19rem, calc(100vw - 1.5rem));
+  box-sizing: border-box;
 }
 
 .export-fmt-opts-body {

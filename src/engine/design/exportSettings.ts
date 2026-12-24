@@ -1,6 +1,9 @@
-const PROFESSIONAL_FORMATS = ['png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless', 'pdfx4'] as const;
+const HIGH_PRECISION_RASTER_FORMATS = ['png16', 'tiff16', 'tiff-cmyk', 'exr-half', 'exr-float', 'avif-lossless'] as const;
+const PROFESSIONAL_FORMATS = [...HIGH_PRECISION_RASTER_FORMATS, 'pdfx4'] as const;
 export const EXPORT_FORMATS = ['png', 'jpg', 'webp', 'svg', 'pdf', ...PROFESSIONAL_FORMATS] as const;
+export const isHighPrecisionRasterFormat = (format: string): format is typeof HIGH_PRECISION_RASTER_FORMATS[number] => (HIGH_PRECISION_RASTER_FORMATS as readonly string[]).includes(format);
 export const isProfessionalFormat = (format: string): format is typeof PROFESSIONAL_FORMATS[number] => (PROFESSIONAL_FORMATS as readonly string[]).includes(format);
+export type TiffCompression = 'none' | 'lzw' | 'deflate' | 'jpeg';
 export const exportExtension = (format: ExportFormat): string => ({ png16: 'png', tiff16: 'tiff', 'tiff-cmyk': 'tiff', 'exr-half': 'exr', 'exr-float': 'exr', 'avif-lossless': 'avif', pdfx4: 'pdf' } as Partial<Record<ExportFormat, string>>)[format] ?? format;
 export type ExportFormat = typeof EXPORT_FORMATS[number];
 
@@ -72,6 +75,11 @@ export interface ExportSettings {
   renderMode?: 'master' | 'rendered';
   pdfxColorMode?: 'managed' | 'cmyk';
   pdfxPages?: 'active' | 'all';
+  pdfxBleedMm?: number;
+  pdfxMarks?: boolean;
+  dpi?: number;
+  tiffCompression?: TiffCompression;
+  tiffQuality?: number;
   area: ExportArea;
   size: number | 'width' | 'long-side';
   pixels?: number;

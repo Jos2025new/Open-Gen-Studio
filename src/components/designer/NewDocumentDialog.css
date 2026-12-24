@@ -331,11 +331,13 @@
 }
 
 .new-doc-num.is-sm {
-  width: 3.5rem;
+  width: 4.5rem;
+  min-width: 4.5rem;
 }
 
 .new-doc-num.is-xs {
-  width: 3.5rem;
+  width: 4.5rem;
+  min-width: 4.5rem;
 }
 
 .new-doc-num.is-full {

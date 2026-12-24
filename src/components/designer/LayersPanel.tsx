@@ -44,7 +44,7 @@ import { AdjustModule } from './AdjustModule';
 import { UploadsModule } from './UploadsModule';
 import { PropertiesModule } from './PropertiesModule';
 import { ColorModule } from './ColorModule';
-import { AiOpsModule, FxModule, ToolModule, TransformModule } from './PanelExtraModules';
+import { AiOpsModule, FxModule, GuidesModule, ToolModule, TransformModule } from './PanelExtraModules';
 import { MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
 import { FramesCard } from './FramesCard';
 
@@ -309,11 +309,12 @@ export function LayersPanel({
       case 'tool': return <ToolModule sessionId={sessionId} doc={doc} selectedCurve={selectedCurve} />;
       case 'color': return <ColorModule doc={doc} />;
       case 'transform': return <TransformModule sessionId={sessionId} doc={doc} />;
+      case 'guides': return <GuidesModule sessionId={sessionId} doc={doc} />;
       case 'ai': return <AiOpsModule sessionId={sessionId} doc={doc} />;
       case 'fx': return <FxModule sessionId={sessionId} doc={doc} />;
       case 'props': {
         const isExpanded = (mod: PanelModuleId) => layout.openModules.includes(mod) && (Boolean(layout.floating[mod]) || (!collapsed && !layout.collapsedModules.includes(mod)));
-        return <PropertiesModule sessionId={sessionId} doc={doc} fxOpen={isExpanded('fx')} transformOpen={isExpanded('transform')} />;
+        return <PropertiesModule sessionId={sessionId} doc={doc} fxOpen={isExpanded('fx')} />;
       }
     }
   };

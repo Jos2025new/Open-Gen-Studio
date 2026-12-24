@@ -16,6 +16,7 @@ import {
   Pin,
   Plus,
   RotateCcw,
+  Ruler,
   Settings2,
   SlidersHorizontal,
   Sparkles,
@@ -53,6 +54,7 @@ const MODULE_ICONS: Record<Exclude<PanelModuleId, 'fx' | 'navigator'>, LucideIco
   tool: Wrench,
   color: Palette,
   transform: Crop,
+  guides: Ruler,
   ai: Sparkles,
 };
 

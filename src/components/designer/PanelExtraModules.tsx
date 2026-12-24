@@ -4,7 +4,6 @@ import type { DesignDoc, Layer, OpId } from '../../engine/types';
 import type { RelativeTo } from '../../engine/design/transform';
 import { activeLayer } from '../../engine/design/doc';
 import { patchLayer, setActiveLayer } from '../../engine/design/actions';
-import { guideCount } from '../../engine/design/guides';
 import { FX_DEFS, fxKindsOf } from '../../engine/fx/defs';
 import { runFx } from '../../engine/design/fx';
 import { OPS } from '../../engine/ops';
@@ -14,13 +13,12 @@ import { OpForm } from '../assets/OpForm';
 import { CanvasSize } from './CanvasSize';
 import { GuidesCard } from './GuidesCard';
 import { consumeInspectorIntent, subscribeInspectorIntent } from './inspectorBus';
-import { LayerGeometry } from './LayerGeometry';
 import { FxEditor, fxIcon } from './FxPanel';
 import { EditOps, ToolSettings } from './ToolSettings';
 
 type AlignPrefs = { relativeTo: RelativeTo | null; alignAsGroup: boolean };
 
-function AlignPanelSection({
+export function AlignPanelSection({
   sessionId,
   doc,
   prefs,
@@ -58,16 +56,9 @@ export function ToolModule({
   selectedCurve: { layerId: string; strokeId: string } | null;
 }) {
   const tool = useStore((s) => s.ui.tool);
-  const [alignPrefs, setAlignPrefs] = useState<AlignPrefs>({ relativeTo: null, alignAsGroup: false });
 
   return (
     <section className={`sidebar-tool-settings settings-${tool}`} aria-label="Active tool settings">
-      {tool === 'move' && (
-        <section id="designer-align-panel" className="sidebar-align-settings" aria-label="Align settings">
-          <h3>Align</h3>
-          <AlignPanelSection sessionId={sessionId} doc={doc} prefs={alignPrefs} setPrefs={setAlignPrefs} />
-        </section>
-      )}
       {tool === 'hand' ? (
         <p className="field-hint">Pan has no additional settings.</p>
       ) : tool === 'zoom' ? (
@@ -80,69 +71,33 @@ export function ToolModule({
 }
 
 export function TransformModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
-  const layer = activeLayer(doc);
   const cropActive = useStore((s) => Boolean(s.ui.designerCropActive));
-  const guidesRef = useRef<HTMLDetailsElement>(null);
-  const [guidesOpen, setGuidesOpen] = useState(true);
-  const count = guideCount(doc);
-
-  useEffect(() => {
-    const focusGuides = () => {
-      setGuidesOpen(true);
-      requestAnimationFrame(() => guidesRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
-    };
-    if (consumeInspectorIntent('transform')?.section === 'guides') focusGuides();
-    return subscribeInspectorIntent('transform', (intent) => {
-      if (intent.section === 'guides') focusGuides();
-    });
-  }, []);
 
   return (
-    <div className="panel-extra-stack">
-      {layer && layer.type !== 'fx' && (
-        <details className="layer-details" open>
-          <summary>Layer transform · {layer.name}</summary>
-          <fieldset className="layer-properties form-stack" disabled={layer.locked}>
-            <LayerGeometry sessionId={sessionId} doc={doc} layer={layer} />
-          </fieldset>
-        </details>
-      )}
-      <details className="layer-details" open>
-        <summary>Align</summary>
-        <div className="panel-extra-pad"><AlignPanelSection sessionId={sessionId} doc={doc} /></div>
-      </details>
-      <details className="layer-details" open>
-        <summary>Page &amp; crop</summary>
-        <div className="panel-extra-pad">
-          <div className="transform-live-crop-row">
-            <Button
-              size="sm"
-              variant={cropActive ? 'secondary' : 'ghost'}
-              icon={Crop}
-              aria-pressed={cropActive}
-              data-testid="live-crop-btn"
-              title="Live crop on canvas (C)"
-              onClick={() => setUi({ designerCropActive: !cropActive, designerBeforeAfter: false })}
-            >
-              Live crop
-            </Button>
-            <span className="muted num" aria-hidden="true" style={{ fontSize: 'var(--fs-xs)' }}>C</span>
-          </div>
-          <CanvasSize sessionId={sessionId} doc={doc} inline />
-        </div>
-      </details>
-      <details
-        ref={guidesRef}
-        className="layer-details"
-        data-section="guides"
-        open={guidesOpen}
-        onToggle={(e) => setGuidesOpen(e.currentTarget.open)}
-      >
-        <summary>Guides &amp; rulers{count > 0 ? ` · ${count}` : ''}</summary>
-        <div className="panel-extra-pad">
-          <GuidesCard sessionId={sessionId} doc={doc} />
-        </div>
-      </details>
+    <div className="panel-extra-pad">
+      <div className="transform-live-crop-row">
+        <Button
+          size="sm"
+          variant={cropActive ? 'secondary' : 'ghost'}
+          icon={Crop}
+          aria-pressed={cropActive}
+          data-testid="live-crop-btn"
+          title="Live crop on canvas (C)"
+          onClick={() => setUi({ designerCropActive: !cropActive, designerBeforeAfter: false })}
+        >
+          Live crop
+        </Button>
+        <span className="muted num" aria-hidden="true" style={{ fontSize: 'var(--fs-xs)' }}>C</span>
+      </div>
+      <CanvasSize sessionId={sessionId} doc={doc} inline />
+    </div>
+  );
+}
+
+export function GuidesModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+  return (
+    <div className="panel-extra-pad">
+      <GuidesCard sessionId={sessionId} doc={doc} />
     </div>
   );
 }

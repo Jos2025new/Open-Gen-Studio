@@ -4,24 +4,19 @@ import {
   DEFAULT_JPEG_QUALITY,
   DEFAULT_PDF_PAGE,
   exportRows,
-  PDF_PAPERS,
   type ExportFormat,
   type ExportSettings,
   type PdfPage,
-  type PdfPaper,
+  type TiffCompression,
 } from '../../engine/design/exportSettings';
-import { profileSummaryOf } from '../../engine/color/profiles';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
-import { AspectGlyph } from '../composer/MediaControls';
 import { Check, Folder, SlidersHorizontal, X } from '../ui/icons';
 import { Popover, usePopover } from '../ui/Popover';
-import { FORMAT_INFO } from './ExportFields';
 import { ExportFormatSelect } from './ExportPopups';
+import { type ExportPageScope } from './ExportProBlocks';
 import { InlineToggle } from './InlineControls';
 import { OptionSelect } from './NewDocumentPopups';
 import { PageThumb } from './PagesModule';
-
-export type ExportPageScope = 'active-export' | 'all' | 'single' | 'objects';
 
 const QUALITY_LEVELS: ReadonlyArray<{ value: 'compress' | 'high' | 'limit'; label: string }> = [
   { value: 'compress', label: 'Compress' },
@@ -38,200 +33,15 @@ const TEXT_OPTIONS: ReadonlyArray<{ value: 'fonts' | 'paths'; label: string }> =
   { value: 'fonts', label: 'Embed fonts' },
   { value: 'paths', label: 'Convert to paths' },
 ];
-const DPI_QUICK = [72, 150, 300] as const;
-const PAPER_OPTIONS: ReadonlyArray<{ value: PdfPaper; label: string }> = Object.entries(PDF_PAPERS).map(
-  ([paper, { label }]) => ({ value: paper as PdfPaper, label }),
-);
-const EXR_OPTIONS: ReadonlyArray<{ value: 'master' | 'rendered'; label: string }> = [
-  { value: 'master', label: 'Scene-linear master' },
-  { value: 'rendered', label: 'Rendered view' },
+const TIFF_COMPRESSION_OPTIONS: ReadonlyArray<{ value: TiffCompression; label: string }> = [
+  { value: 'none', label: 'None' },
+  { value: 'lzw', label: 'LZW' },
+  { value: 'deflate', label: 'Deflate' },
 ];
-const PDFX_COLOR_OPTIONS: ReadonlyArray<{ value: 'managed' | 'cmyk'; label: string }> = [
-  { value: 'managed', label: 'Managed RGB and CMYK' },
-  { value: 'cmyk', label: 'Convert RGB to CMYK' },
+const TIFF_CMYK_COMPRESSION_OPTIONS: ReadonlyArray<{ value: TiffCompression; label: string }> = [
+  ...TIFF_COMPRESSION_OPTIONS,
+  { value: 'jpeg', label: 'JPEG' },
 ];
-
-export function ExportProSpecs({
-  doc,
-  settings,
-  onPatch,
-}: {
-  doc: DesignDoc;
-  settings: ExportSettings;
-  onPatch: (options: Partial<ExportSettings>) => void;
-}) {
-  const pages = pagesOf(doc);
-  const multiPage = pages.length > 1;
-  const activePage = activePageOf(doc);
-  const workingProfileName =
-    profileSummaryOf(doc.color?.workingProfile ?? 'builtin:srgb', doc.color?.profileDeps)?.name ?? 'sRGB';
-  const proInfo = FORMAT_INFO[settings.format];
-
-  return (
-    <div className="export-pro-specs">
-      <div className="new-doc-field">
-        <span className="new-doc-field-label">Format &amp; Scope</span>
-        <div className="export-pro-card">
-          <span className="export-pro-title">{proInfo?.label ?? settings.format.toUpperCase()}</span>
-          <span className="export-hint-text">
-            {settings.format === 'pdfx4' && multiPage && settings.pdfxPages === 'all'
-              ? `All ${pages.length} pages · native sizes · single PDF/X-4`
-              : multiPage
-                ? `${activePage.name} · native size · single file`
-                : 'Full canvas · native size · single file'}
-          </span>
-        </div>
-      </div>
-
-      {settings.format === 'pdfx4' && (
-        <div className="new-doc-field">
-          <span className="new-doc-field-label">PDF color</span>
-          <OptionSelect
-            value={settings.pdfxColorMode ?? 'managed'}
-            ariaLabel="PDF color"
-            options={PDFX_COLOR_OPTIONS}
-            onChange={(pdfxColorMode) => onPatch({ pdfxColorMode })}
-          />
-        </div>
-      )}
-
-      {settings.format.startsWith('exr') && (
-        <div className="new-doc-field">
-          <span className="new-doc-field-label">Output</span>
-          <OptionSelect
-            value={settings.renderMode ?? 'master'}
-            ariaLabel="EXR output"
-            options={EXR_OPTIONS}
-            onChange={(renderMode) => onPatch({ renderMode })}
-          />
-        </div>
-      )}
-
-      <div className="new-doc-field">
-        <span className="new-doc-field-label">Color profile</span>
-        <p className="export-hint-text">
-          {settings.format === 'pdfx4'
-            ? 'PDF/X-4 · FOGRA39 output intent · 3 mm bleed'
-            : settings.format === 'tiff-cmyk'
-              ? 'CMYK 8-bit · FOGRA39 · alpha removed'
-              : settings.format.startsWith('exr')
-                ? `Working profile: ${workingProfileName} · linear RGB`
-                : `Working profile: ${workingProfileName} · ${proInfo?.detail ?? 'rendered RGB'}`}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-export function ExportPaperControls({
-  paper,
-  settings,
-  onPatch,
-}: {
-  paper: PdfPage;
-  settings: ExportSettings;
-  onPatch: (options: Partial<ExportSettings>) => void;
-}) {
-  return (
-    <>
-      <div className="new-doc-adv-row">
-        <div className="new-doc-field is-grow">
-          <span className="new-doc-field-label">Paper</span>
-          <OptionSelect
-            value={paper.paper}
-            options={PAPER_OPTIONS}
-            ariaLabel="Paper"
-            onChange={(nextPaper) => onPatch({ pdf: { ...paper, paper: nextPaper } })}
-          />
-        </div>
-        <div className="new-doc-field">
-          <span className="new-doc-field-label">Orientation</span>
-          <div className="new-doc-inline-group" role="group" aria-label="Orientation">
-            <button
-              type="button"
-              className={`new-doc-orient-btn ${paper.orientation === 'portrait' ? 'is-active' : ''}`}
-              aria-label="Portrait"
-              aria-pressed={paper.orientation === 'portrait'}
-              data-tip="Portrait"
-              onClick={() => onPatch({ pdf: { ...paper, orientation: 'portrait' } })}
-            >
-              <AspectGlyph value="9:16" size={14} />
-            </button>
-            <button
-              type="button"
-              className={`new-doc-orient-btn ${paper.orientation === 'landscape' ? 'is-active' : ''}`}
-              aria-label="Landscape"
-              aria-pressed={paper.orientation === 'landscape'}
-              data-tip="Landscape"
-              onClick={() => onPatch({ pdf: { ...paper, orientation: 'landscape' } })}
-            >
-              <AspectGlyph value="16:9" size={14} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="new-doc-field">
-        <span className="new-doc-field-label">Raster resolution (PPI)</span>
-        <div className="new-doc-inline-group">
-          <input
-            className="new-doc-input new-doc-num is-xs"
-            aria-label="Raster resolution"
-            type="number"
-            min={72}
-            max={600}
-            value={settings.ppi ?? 300}
-            onChange={(e) => {
-              const v = Math.round(Number(e.target.value));
-              if (Number.isFinite(v) && v >= 72 && v <= 600) onPatch({ ppi: v });
-            }}
-          />
-          {DPI_QUICK.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={`new-doc-chip-btn num ${(settings.ppi ?? 300) === d ? 'is-active' : ''}`}
-              aria-pressed={(settings.ppi ?? 300) === d}
-              onClick={() => onPatch({ ppi: d })}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {settings.print && (
-        <div className="new-doc-adv-row">
-          <label className="new-doc-field">
-            <span className="new-doc-field-label">Bleed (mm)</span>
-            <input
-              className="new-doc-input new-doc-num is-xs"
-              aria-label="Bleed"
-              type="number"
-              min={0}
-              max={25}
-              step={0.5}
-              value={settings.print.bleedMm}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v) && v >= 0 && v <= 25) {
-                  onPatch({ print: { ...settings.print!, bleedMm: v } });
-                }
-              }}
-            />
-          </label>
-          <div className="export-toggle-wrap">
-            <InlineToggle
-              label="Crop marks"
-              checked={settings.print.marks}
-              onChange={(marks) => onPatch({ print: { ...settings.print!, marks } })}
-            />
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
 
 export interface ExportAdvanceBlocksProps {
   doc: DesignDoc;
@@ -288,17 +98,18 @@ export function ExportScopeBlock(p: Pick<
   const multiPage = pages.length > 1;
   const activePage = activePageOf(p.doc);
   const visibleLayers = p.doc.layers.filter((l) => l.visible && l.type !== 'fx');
-  const pagesTabActive = !p.professional && (p.pageScope === 'all' || p.pageScope === 'single');
-  const areaTab: 'canvas' | 'pages' | 'content' | 'selection' | 'layer' = p.professional
+  const isPdfx = settings.format === 'pdfx4';
+  const pagesTabActive = !isPdfx && (p.pageScope === 'all' || p.pageScope === 'single');
+  const areaTab: 'canvas' | 'pages' | 'content' | 'selection' | 'layer' = isPdfx
     ? 'canvas'
     : pagesTabActive
       ? 'pages'
       : settings.area === 'objects'
         ? 'selection'
         : settings.area;
-  const showPdfxOpts = settings.format === 'pdfx4';
+  const showPdfxOpts = isPdfx;
 
-  const proTip = 'High-precision formats export the full canvas at native size';
+  const proTip = 'PDF/X-4 exports the full canvas at native size';
   const areaOptions: ReadonlyArray<{
     value: 'canvas' | 'pages' | 'content' | 'selection' | 'layer';
     label: string;
@@ -306,15 +117,15 @@ export function ExportScopeBlock(p: Pick<
     tip?: string;
   }> = [
     { value: 'canvas', label: 'Canvas' },
-    { value: 'pages', label: multiPage ? `Pages (${pages.length})` : 'Pages', disabled: p.professional, tip: proTip },
-    { value: 'content', label: 'Drawing', disabled: p.professional, tip: proTip },
+    { value: 'pages', label: multiPage ? `Pages (${pages.length})` : 'Pages', disabled: isPdfx, tip: proTip },
+    { value: 'content', label: 'Drawing', disabled: isPdfx, tip: proTip },
     {
       value: 'selection',
       label: 'Selection',
-      disabled: p.professional || (!p.picked && !p.pixels && areaTab !== 'selection'),
-      tip: p.professional ? proTip : 'Select objects or an area first',
+      disabled: isPdfx || (!p.picked && !p.pixels && areaTab !== 'selection'),
+      tip: isPdfx ? proTip : 'Select objects or an area first',
     },
-    { value: 'layer', label: 'Layer', disabled: p.professional, tip: proTip },
+    { value: 'layer', label: 'Layer', disabled: isPdfx, tip: proTip },
   ];
 
   const allChecked = pages.length > 0 && p.selectedPageIds.length === pages.length;
@@ -344,7 +155,7 @@ export function ExportScopeBlock(p: Pick<
                 if (opt.disabled) return;
                 if (opt.value === 'pages') {
                   p.setPageScope('all');
-                  if (!['png', 'jpg', 'webp', 'svg'].includes(settings.format)) {
+                  if (settings.format === 'pdf' || settings.format === 'pdfx4') {
                     p.onPatch({ format: 'png' });
                   }
                   return;
@@ -361,7 +172,7 @@ export function ExportScopeBlock(p: Pick<
         })}
       </div>
 
-      {!p.professional && (
+      {!isPdfx && (
         <>
 
           {areaTab === 'pages' && (
@@ -503,7 +314,11 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
   const showQuality = has('jpg', 'webp');
   const showPdfOpts = has('pdf');
   const showSvgOpts = has('svg');
-  const showFormatBlock = showQuality || showPdfOpts || showSvgOpts;
+  const showTiffOpts = has('tiff16', 'tiff-cmyk');
+  const isTiffCmyk = has('tiff-cmyk');
+  const tiffCompression: TiffCompression =
+    !isTiffCmyk && settings.tiffCompression === 'jpeg' ? 'lzw' : (settings.tiffCompression ?? 'lzw');
+  const showFormatBlock = showQuality || showPdfOpts || showSvgOpts || showTiffOpts;
   const showPrefix = rows.length > 1 || !!settings.prefix;
 
   const formatOptionsContent = (
@@ -565,48 +380,33 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
                   }
                 />
               </div>
-              {settings.print && (
-                <>
-                  <label className="new-doc-field">
-                    <span className="new-doc-field-label">Bleed (mm)</span>
-                    <input
-                      className="new-doc-input new-doc-num is-xs"
-                      aria-label="Bleed (mm)"
-                      type="number"
-                      min={0}
-                      max={10}
-                      step={0.5}
-                      value={settings.print.bleedMm}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (Number.isFinite(v) && v >= 0 && v <= 10) {
-                          p.onPatch({ print: { ...settings.print!, bleedMm: v } });
-                        }
-                      }}
-                    />
-                  </label>
-                  <div className="export-toggle-wrap">
-                    <InlineToggle
-                      label="Crop marks"
-                      checked={settings.print.marks}
-                      onChange={(marks) => p.onPatch({ print: { ...settings.print!, marks } })}
-                    />
-                  </div>
-                </>
-              )}
-              {paper && (
+            </div>
+          )}
+
+          {showTiffOpts && (
+            <div className="new-doc-adv-row">
+              <div className="new-doc-field">
+                <span className="new-doc-field-label">Compression</span>
+                <OptionSelect
+                  value={tiffCompression}
+                  ariaLabel="TIFF compression"
+                  options={isTiffCmyk ? TIFF_CMYK_COMPRESSION_OPTIONS : TIFF_COMPRESSION_OPTIONS}
+                  onChange={(nextComp) => p.onPatch({ tiffCompression: nextComp })}
+                />
+              </div>
+              {isTiffCmyk && tiffCompression === 'jpeg' && (
                 <label className="new-doc-field">
-                  <span className="new-doc-field-label">Raster resolution (ppi)</span>
+                  <span className="new-doc-field-label">Quality</span>
                   <input
-                    className="new-doc-input new-doc-num is-sm"
-                    aria-label="Raster resolution"
+                    className="new-doc-input new-doc-num is-xs"
+                    aria-label="TIFF JPEG quality"
                     type="number"
-                    min={72}
-                    max={600}
-                    value={settings.ppi ?? 300}
+                    min={1}
+                    max={100}
+                    value={settings.tiffQuality ?? 85}
                     onChange={(e) => {
                       const v = Math.round(Number(e.target.value));
-                      if (Number.isFinite(v) && v >= 72 && v <= 1200) p.onPatch({ ppi: v });
+                      if (Number.isFinite(v) && v >= 1 && v <= 100) p.onPatch({ tiffQuality: v });
                     }}
                   />
                 </label>
@@ -748,6 +548,7 @@ export function ExportAdvanceBlocks(p: ExportAdvanceBlocksProps) {
                 width={296}
                 align="end"
                 placement="top-start"
+                boundarySelector=".export-dialog, .export-panel"
                 className="new-doc-foot-pop export-fmt-opts-pop"
               >
                 {formatOptionsContent}

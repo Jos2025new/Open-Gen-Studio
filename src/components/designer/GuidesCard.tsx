@@ -19,9 +19,9 @@ import { requestInspectorFocus } from './inspectorBus';
 import { DEFAULT_GRID } from './drawGuides';
 import { useStageViewSelector } from './stageViewBus';
 
-/** Focuses Transform & Page in the inspector and scrolls to/expands Guides & rulers (handles cold mounts too). */
+/** Focuses Guides & rulers in the inspector (handles cold mounts too). */
 export function focusGuidesInPanel() {
-  requestInspectorFocus('transform', { mode: 'focus', section: 'guides' });
+  requestInspectorFocus('guides', { mode: 'focus' });
 }
 
 function GuidesToggleList({ doc }: { doc: DesignDoc }) {

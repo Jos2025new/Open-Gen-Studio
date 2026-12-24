@@ -138,8 +138,8 @@ export function NewDocumentDialog({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (document.querySelector('.popover')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (document.querySelector('.popover, .popover-scrim, [data-popover-open]')) return;
       e.preventDefault();
       e.stopPropagation();
       onClose();

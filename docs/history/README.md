@@ -105,6 +105,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [102: Cierre de auditoría integral (`task/audit-fixes`, Bloques 1–5, P1 motor/UI y `PageSizeForm` DRY) (2026-12-24)](102-audit-fixes-blocks-1-5.md).
 - [103: Cierre de `task/plan-nodal`, `task/new-doc-presets` (`B4` + Presets), `F5` (`task/import-zip` + `fflate`) y ciclo histórico `ux-next` (2026-12-24)](103-new-doc-presets-import-zip-ux-next-close.md).
 - [104: Micro-ola UX Quick Wins (`task/ux-quick-wins`, QW1–QW5, iconos `CommandPalette` y `VideoDirectorBar` cuadrado/plegable) (2026-12-24)](104-ux-quick-wins.md).
+- [105: Export Pro (`512 MiB`, `pHYs`, TIFF/PDF/X-4, `Pages`/`FX`), reorganización `Transform & Page` y verificación sandbox `C0`/`D43`/`D61`/`New Document` (2026-12-24)](105-export-pro-designer-sandbox.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

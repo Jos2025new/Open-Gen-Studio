@@ -84,7 +84,7 @@ describe('UI5 Block 2 — Restored Document menu entries + workspace background 
     // 2. Properties
     act(() => { findBtn(/Document menu/i).click(); });
     act(() => { findBtn(/^Properties$/i).click(); });
-    expect(focusSpy).toHaveBeenCalledWith('transform', { mode: 'focus' });
+    expect(focusSpy).toHaveBeenCalledWith('props', { mode: 'focus' });
 
     // 3. Copy document
     act(() => { findBtn(/Document menu/i).click(); });

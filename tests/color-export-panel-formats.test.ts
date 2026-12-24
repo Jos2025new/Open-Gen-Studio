@@ -22,11 +22,17 @@ describe('professional exports in the normal job', () => {
     expect(file.name).toBe('My-page.exr');
     expect(Array.from(new Uint8Array(await file.bytes.arrayBuffer()))).toEqual([0x76, 0x2f]);
   });
-  it('rejects unsupported area, scaling, and multi-output instead of silently ignoring them', () => {
-    const base = { ...DEFAULT_EXPORT, format: 'png16' as const };
-    for (const settings of [{ ...base, area: 'layer' as const }, { ...base, size: 2 }, { ...base, outputs: [{ format: 'png16' as const, scale: 1, suffix: '' }] }]) {
+  it('allows area and scaling for high-precision raster formats while keeping PDF/X-4 native-canvas-only and rejecting multi-row pro outputs', () => {
+    const png16Base = { ...DEFAULT_EXPORT, format: 'png16' as const };
+    expect(() => validateExport(doc, { ...png16Base, size: 2 }, {})).not.toThrow();
+    expect(() => validateExport(doc, { ...png16Base, outputs: [{ format: 'png16' as const, scale: 1, suffix: '' }] }, {})).toThrow(/Professional/i);
+    const pdfxBase = { ...DEFAULT_EXPORT, format: 'pdfx4' as const };
+    for (const settings of [{ ...pdfxBase, area: 'layer' as const }, { ...pdfxBase, size: 2 }]) {
       expect(() => validateExport(doc, settings, {})).toThrow(/canvas.*native.*single/i);
     }
+    expect(() => validateExport(doc, { ...pdfxBase, outputs: [{ format: 'pdfx4' as const, scale: 1, suffix: '' }] }, {})).toThrow(/single file/i);
+    expect(() => validateExport(doc, { ...DEFAULT_EXPORT, format: 'tiff16' as const, tiffCompression: 'jpeg' }, {})).toThrow(/16-bit RGB TIFF/i);
+    expect(() => validateExport(doc, { ...DEFAULT_EXPORT, format: 'tiff16' as const, size: 500 }, {})).toThrow(/512 MiB|8192/);
   });
   it('returns PDF/X bytes using the normal download job', async () => {
     const settings = { ...DEFAULT_EXPORT, format: 'pdfx4' as const };

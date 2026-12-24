@@ -21,7 +21,9 @@ import { useObjectSelection } from '../../engine/design/objectSelection';
 import {
   BUILTIN_EXPORTS,
   DEFAULT_EXPORT,
+  exportExtension,
   exportRows,
+  isHighPrecisionRasterFormat,
   isProfessionalFormat,
   pageLayout,
   PDF_PAPERS,
@@ -155,11 +157,12 @@ export function ExportPanel({
       ? settings.background
       : activeBg ?? (rows.some((r) => r.format === 'pdf' || r.format === 'jpg') ? '#ffffff' : null);
 
+  const isPdfx = settings.format === 'pdfx4';
   const wholeBuilt = useMemo(() => {
-    if (pageScope !== 'objects' || isProfessionalFormat(settings.format)) return undefined;
+    if (pageScope !== 'objects' || isPdfx) return undefined;
     if (!objectPicks?.length) return null;
     return buildObjectsExportDoc(doc, objectPicks, pageColor);
-  }, [pageScope, settings.format, doc, objectPicks, pageColor]);
+  }, [pageScope, isPdfx, doc, objectPicks, pageColor]);
 
   const target = useMemo(() => resolveExportTarget(doc, draft), [doc.id, draft, selectionVersion, objectPicks]);
   const evalDoc = wholeBuilt ? wholeBuilt.doc : doc;
@@ -172,10 +175,10 @@ export function ExportPanel({
   // Keep the thumbnail when only export metadata changes.
   const request = useMemo(
     () => ({}),
-    [doc.id, doc.name, doc.width, doc.height, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion, pageScope, wholeBuilt],
+    [doc.id, doc.name, doc.width, doc.height, doc.dpi, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion, pageScope, wholeBuilt],
   );
   const { geometry, invalid } = useMemo(() => {
-    if (pageScope === 'objects' && !isProfessionalFormat(settings.format) && !wholeBuilt) {
+    if (pageScope === 'objects' && !isPdfx && !wholeBuilt) {
       return {
         geometry: undefined,
         invalid: !objectPicks?.length ? 'Pick objects on the canvas first.' : 'No visible objects selected.',
@@ -240,13 +243,21 @@ export function ExportPanel({
   function patch(options: Partial<ExportSettings>) {
     const next = { ...settings, ...options };
     if (options.format && options.format !== settings.format) {
-      if (isProfessionalFormat(options.format)) {
+      if (options.format === 'pdfx4') {
         Object.assign(next, { area: 'canvas', size: 1, outputs: undefined, background: undefined, fitInstagram: undefined });
         setPageScope('active-export');
+      } else if (options.format === 'pdf') {
+        if (pageScope === 'all' || pageScope === 'single') setPageScope('active-export');
+      } else if (isHighPrecisionRasterFormat(options.format)) {
+        next.outputs = undefined;
+        if (options.format === 'tiff16' && next.tiffCompression === 'jpeg') {
+          next.tiffCompression = 'lzw';
+        }
       }
       next.preset = undefined;
       next.fitInstagram = undefined;
-      if (options.format !== 'png' && options.format !== 'webp' && options.format !== 'svg') next.background = undefined;
+      const keepsAlpha = ['png', 'webp', 'svg', 'png16', 'tiff16', 'avif-lossless', 'exr-half', 'exr-float'].includes(options.format);
+      if (!keepsAlpha) next.background = undefined;
     }
     let nextTarget = options.area ? currentExportTarget(doc, next) : draft.target;
     if (options.area === 'layer') {
@@ -268,25 +279,36 @@ export function ExportPanel({
     setStatus(undefined);
     setProgress('Preparing export…');
     try {
-      const pro = isProfessionalFormat(settings.format);
-      const batchFmt = ['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? (settings.format as 'png' | 'jpg' | 'webp' | 'svg') : undefined;
+      const batchFmt = settings.format !== 'pdf' && settings.format !== 'pdfx4' ? settings.format : undefined;
       const baseName = filename.trim() || doc.name;
       const wholeSingleBatch = pageScope === 'objects' && !!batchFmt && !settings.outputs?.length && !(settings.preset === 'instagram' && settings.fitInstagram);
-      if (!pro && (pageScope === 'all' || pageScope === 'single' || wholeSingleBatch)) {
+      if (!isPdfx && (pageScope === 'all' || pageScope === 'single' || wholeSingleBatch)) {
         const batchFormat = batchFmt ?? 'png';
         const withBg = pageColor !== null;
-        const scale = typeof settings.size === 'number' ? settings.size : 1;
+        const scale = typeof settings.size === 'number' ? settings.size : (geometry?.scale ?? 1);
+        const batchNotices = new Set<string>();
+        const pageOpts = {
+          withBackground: withBg,
+          scale,
+          format: batchFormat,
+          dpi: settings.dpi ?? doc.dpi,
+          renderMode: settings.renderMode,
+          tiffCompression: settings.tiffCompression,
+          tiffQuality: settings.tiffQuality,
+          signal: controller.signal,
+          onNotice: (m: string) => batchNotices.add(m),
+        };
         let files;
         if (pageScope === 'all') {
           const validIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
           if (validIds.length === 0) throw new Error('Select at least one page to export.');
           if (validIds.length === pages.length) {
-            files = await exportAllPages(doc, { withBackground: withBg, scale, format: batchFormat });
+            files = await exportAllPages(doc, pageOpts);
           } else {
             files = [];
             for (const pgId of validIds) {
               controller.signal.throwIfAborted();
-              files.push(await exportSinglePage(doc, pgId, { withBackground: withBg, scale, format: batchFormat }));
+              files.push(await exportSinglePage(doc, pgId, pageOpts));
             }
           }
         } else if (pageScope === 'objects') {
@@ -294,25 +316,33 @@ export function ExportPanel({
           if (!built) throw new Error(!objectPicks?.length ? 'Pick objects on the canvas first.' : 'No visible objects selected.');
           const objectScale = geometry?.scale ?? scale;
           const objectFileName = exportFileNames(settings, `${baseName}-objects`)[0];
-          files = [await exportSinglePage(built.doc, undefined, { withBackground: withBg, scale: objectScale, format: batchFormat, fileName: objectFileName })];
+          files = [await exportSinglePage(built.doc, undefined, { ...pageOpts, scale: objectScale, fileName: objectFileName })];
         } else {
           const targetId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
-          files = [await exportSinglePage(doc, targetId, { withBackground: withBg, scale, format: batchFormat })];
+          files = [await exportSinglePage(doc, targetId, pageOpts)];
         }
         controller.signal.throwIfAborted();
         if (files.length > 1 && !folder) setProgress('Packing ZIP…');
+        let kb: number;
+        let said: string;
         if (folder) {
           setProgress('Saving files…');
           const names = await writeFilesToFolder(folder, files, !!settings.subfolders);
           controller.signal.throwIfAborted();
-          setStatus(`Saved ${names.length === 1 ? names[0] : `${names.length} files`} to ${folder.name}.`);
+          kb = Math.max(1, Math.round(files.reduce((sum, f) => sum + f.bytes.size, 0) / 1024));
+          said = `Saved ${names.length === 1 ? names[0] : `${names.length} files`} to ${folder.name}.`;
         } else if (files.length === 1) {
-          setStatus(`Download requested for ${deliverDesignExport(files[0])}.`);
+          kb = Math.max(1, Math.round(files[0].bytes.size / 1024));
+          said = `Download requested for ${deliverDesignExport(files[0])}.`;
         } else {
           const packed = await exportDownloadFile(`${baseName}-pages`, files, controller.signal);
           controller.signal.throwIfAborted();
-          setStatus(`Download requested for ${deliverDesignExport(packed)} (${files.length} pages).`);
+          kb = Math.max(1, Math.round(packed.bytes.size / 1024));
+          said = `Download requested for ${deliverDesignExport(packed)} (${files.length} pages).`;
         }
+        setDelivery({ request, kb, notices: [...batchNotices] });
+        if (doc.lastExport !== draft) rememberDesignExport(sessionId, doc.id, draft);
+        setStatus(said);
       } else {
         const exportBase = pageScope === 'objects' ? `${baseName}-objects` : filename;
         const result = await prepareDesignExport(
@@ -396,15 +426,16 @@ export function ExportPanel({
         : '';
 
   const hasText = doc.layers.some((l) => l.type === 'text' && l.visible);
-  const files = exportFileNames(settings, !professional && pageScope === 'objects' ? `${filename.trim() || doc.name}-objects` : filename);
-  const batchFmt = (['png', 'jpg', 'webp', 'svg'].includes(settings.format) ? settings.format : 'png');
+  const files = exportFileNames(settings, !isPdfx && pageScope === 'objects' ? `${filename.trim() || doc.name}-objects` : filename);
+  const batchFmt = settings.format !== 'pdf' && !isPdfx ? settings.format : 'png';
+  const batchExt = exportExtension(batchFmt);
   const currentSelectedPageId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
   const currentSelectedPage = pages.find((pg) => pg.id === currentSelectedPageId) ?? activePage;
   const validSelectedPageIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
-  const namesLine = !professional && pageScope === 'all'
-    ? `${validSelectedPageIds.length} ${validSelectedPageIds.length === 1 ? 'page' : 'pages'} (.${batchFmt})${validSelectedPageIds.length > 1 && !folder ? ' · ZIP' : ''}`
-    : !professional && pageScope === 'single'
-      ? `${(filename.trim() || doc.name).replace(/\s+/g, '-')}-${currentSelectedPage.name.replace(/\s+/g, '-')}.${batchFmt}`
+  const namesLine = !isPdfx && pageScope === 'all'
+    ? `${validSelectedPageIds.length} ${validSelectedPageIds.length === 1 ? 'page' : 'pages'} (.${batchExt})${validSelectedPageIds.length > 1 && !folder ? ' · ZIP' : ''}`
+    : !isPdfx && pageScope === 'single'
+      ? `${(filename.trim() || doc.name).replace(/\s+/g, '-')}-${currentSelectedPage.name.replace(/\s+/g, '-')}.${batchExt}`
       : `${files.slice(0, 3).join(', ')}${files.length > 3 ? ` +${files.length - 3}` : ''}${files.length > 1 && !folder ? ' · ZIP' : ''}`;
 
   const warnings = [
