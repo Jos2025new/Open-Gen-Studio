@@ -11,8 +11,7 @@ import { copyDocImage, duplicateDoc, newArtboardLike } from '../../engine/design
 import { requestInspectorFocus } from './inspectorBus';
 import { activePageOf } from '../../engine/design/pages';
 import { DOC_PRESETS } from '../../engine/design/doc';
-import { MAX_SIDE } from '../../engine/design/canvasSize';
-import { DEFAULT_DPI, pxToUnit, unitToPx, type PageUnit } from '../../engine/design/pageUnits';
+import { PageSizeForm } from './PageSizeForm';
 import { assignDocProfile, setDocColorSetup } from '../../engine/color/docColor';
 import { listProfiles, profileSummaryOf, resolveDocColor } from '../../engine/color/profiles';
 import { useProofView } from '../../engine/color/proofStore';
@@ -60,9 +59,6 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
   const [sub, setSub] = useState<DocSubPanel>(null);
   const [docName, setDocName] = useState('');
   const [newProfile, setNewProfile] = useState<ProfileId>('builtin:srgb');
-  const [newWidth, setNewWidth] = useState('1080');
-  const [newHeight, setNewHeight] = useState('1080');
-  const [newUnit, setNewUnit] = useState<PageUnit>('px');
   const [newPrecision, setNewPrecision] = useState<ColorPrecision>('8-bit');
 
   const phase = saveStatus((s) => s.phase);
@@ -360,12 +356,16 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
             <option value="32-bit-float">32-bit</option>
           </select>
         </div>
-        <div className="doc-create-size" aria-label="Custom document size">
-          <label>W <input aria-label="New document width" type="number" min="0.01" step="any" value={newWidth} onChange={(e) => setNewWidth(e.target.value)} /></label>
-          <label>H <input aria-label="New document height" type="number" min="0.01" step="any" value={newHeight} onChange={(e) => setNewHeight(e.target.value)} /></label>
-          <select aria-label="New document unit" value={newUnit} onChange={(e) => { const unit = e.target.value as PageUnit; setNewWidth(String(pxToUnit(unitToPx(Number(newWidth) || 1, newUnit, DEFAULT_DPI), unit, DEFAULT_DPI))); setNewHeight(String(pxToUnit(unitToPx(Number(newHeight) || 1, newUnit, DEFAULT_DPI), unit, DEFAULT_DPI))); setNewUnit(unit); }}><option value="px">px</option><option value="mm">mm</option><option value="in">in</option></select>
-          <button type="button" disabled={!Number.isFinite(Number(newWidth)) || !Number.isFinite(Number(newHeight)) || Number(newWidth) <= 0 || Number(newHeight) <= 0} onClick={() => createDocument({ label: 'Custom', width: Math.min(MAX_SIDE, unitToPx(Number(newWidth), newUnit, DEFAULT_DPI)), height: Math.min(MAX_SIDE, unitToPx(Number(newHeight), newUnit, DEFAULT_DPI)) })}>Create</button>
-        </div>
+        <PageSizeForm
+          initialWidth={1080}
+          initialHeight={1080}
+          submitLabel="Create"
+          formLabel="Custom document size"
+          widthLabel="New document width"
+          heightLabel="New document height"
+          unitLabel="New document unit"
+          onSubmit={(width, height) => createDocument({ label: 'Custom', width, height })}
+        />
         {DOC_PRESETS.map((p) => (
           <MenuItem
             key={p.id}

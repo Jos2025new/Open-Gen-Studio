@@ -215,11 +215,16 @@ describe('Bloque 3 — RichText / PDF / Pages audit fixes', () => {
     expect(math.changed).toBe(false);
     expect(math.text).toBe('2 * 3 * 4');
 
-    const pathological = '['.repeat(10_000) + '~'.repeat(5_000);
+    const pathological = '['.repeat(90_000) + '~'.repeat(10_000);
     const t0 = performance.now();
     const res = applyAutoMarkdown(pathological);
     expect(res.changed).toBe(false);
-    expect(performance.now() - t0).toBeLessThan(250);
+    expect(performance.now() - t0).toBeLessThan(100);
+
+    // URLs containing asterisks must not trigger italic parsing
+    const urlWithStars = applyAutoMarkdown('See https://a.com/*x*/y for details');
+    expect(urlWithStars.changed).toBe(false);
+    expect(urlWithStars.text).toBe('See https://a.com/*x*/y for details');
 
     // Existing run spanning across the opening delimiter of **bold** remaps cleanly to 'bold'
     const mapped = applyAutoMarkdown('a **bold** b', {

@@ -243,7 +243,7 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     changed = true;
   }
 
-  // 2. Inline Markdown parsing (linear O(n), no regex backtracking): [label](url), **bold**, ~~strike~~, *italic*
+  // 2. Inline Markdown parsing (strict linear O(n), skips URLs, no regex backtracking): [label](url), **bold**, ~~strike~~, *italic*
   interface InlineEdit { rawStart: number; innerStart: number; innerEnd: number; rawEnd: number; outStart: number }
   const newRuns: TextRun[] = [];
   const edits: InlineEdit[] = [];
@@ -254,18 +254,37 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     return m ? Math.max(max, Number(m[1])) : max;
   }, existingRuns.length);
 
-  const lineEndOf = (pos: number) => {
-    const nl = text.indexOf('\n', pos);
-    return nl < 0 ? text.length : nl;
-  };
+  let eol = -1;
+  let noCloseBracketAt = -1;
+  let noCloseBoldAt = -1;
+  let noCloseStrikeAt = -1;
+  let noCloseItalicAt = -1;
 
   let i = 0;
   while (i < text.length) {
+    if (i >= eol) {
+      const nl = text.indexOf('\n', i);
+      eol = nl < 0 ? text.length : nl;
+    }
     const ch = text[i];
-    if (ch === '[') {
-      const eol = lineEndOf(i);
+    // Skip bare URLs so `*` or `~` inside URLs (e.g. https://a.com/*x*/y) are never parsed as inline markdown.
+    if (
+      (ch === 'h' && (text.startsWith('https://', i) || text.startsWith('http://', i)))
+      || (ch === 'm' && text.startsWith('mailto:', i))
+    ) {
+      const prev = i > 0 ? text[i - 1] : '';
+      if (!prev || /[\s(]/.test(prev)) {
+        let end = i;
+        while (end < eol && !/\s/.test(text[end])) end += 1;
+        i = end;
+        continue;
+      }
+    }
+    if (ch === '[' && noCloseBracketAt !== eol) {
       const closeBracket = text.indexOf(']', i + 1);
-      if (closeBracket > i + 1 && closeBracket < eol && text[closeBracket + 1] === '(') {
+      if (closeBracket < 0 || closeBracket >= eol) {
+        noCloseBracketAt = eol;
+      } else if (closeBracket > i + 1 && text[closeBracket + 1] === '(') {
         const closeParen = text.indexOf(')', closeBracket + 2);
         if (closeParen > closeBracket + 2 && closeParen < eol) {
           const urlRaw = text.slice(closeBracket + 2, closeParen);
@@ -285,10 +304,11 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
           }
         }
       }
-    } else if (ch === '*' && text[i + 1] === '*') {
-      const eol = lineEndOf(i);
+    } else if (ch === '*' && text[i + 1] === '*' && noCloseBoldAt !== eol) {
       const close = text.indexOf('**', i + 2);
-      if (close > i + 2 && close < eol) {
+      if (close < 0 || close >= eol) {
+        noCloseBoldAt = eol;
+      } else if (close > i + 2) {
         const body = text.slice(i + 2, close);
         if (body.length > 0 && !/^\s|\s$/.test(body) && !body.includes('*')) {
           if (i > last) out += text.slice(last, i);
@@ -301,10 +321,11 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
           continue;
         }
       }
-    } else if (ch === '~' && text[i + 1] === '~') {
-      const eol = lineEndOf(i);
+    } else if (ch === '~' && text[i + 1] === '~' && noCloseStrikeAt !== eol) {
       const close = text.indexOf('~~', i + 2);
-      if (close > i + 2 && close < eol) {
+      if (close < 0 || close >= eol) {
+        noCloseStrikeAt = eol;
+      } else if (close > i + 2) {
         const body = text.slice(i + 2, close);
         if (body.length > 0 && !/^\s|\s$/.test(body) && !body.includes('~')) {
           if (i > last) out += text.slice(last, i);
@@ -317,10 +338,11 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
           continue;
         }
       }
-    } else if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
-      const eol = lineEndOf(i);
+    } else if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== undefined && !/\s/.test(text[i + 1]) && noCloseItalicAt !== eol) {
       const close = text.indexOf('*', i + 1);
-      if (close > i + 1 && close < eol && text[close + 1] !== '*' && !/\s/.test(text[close - 1])) {
+      if (close < 0 || close >= eol) {
+        noCloseItalicAt = eol;
+      } else if (close > i + 1 && text[close + 1] !== '*' && !/\s/.test(text[close - 1])) {
         const body = text.slice(i + 1, close);
         if (body.length > 0) {
           if (i > last) out += text.slice(last, i);
