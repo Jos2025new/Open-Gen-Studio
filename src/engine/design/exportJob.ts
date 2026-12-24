@@ -267,18 +267,45 @@ async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: Ex
       const result = await exportDocToPdfX4(doc, {
         colorMode: settings.pdfxColorMode ?? 'managed',
         allPages: settings.pdfxPages === 'all',
+        bleedMm: settings.pdfxBleedMm,
+        cropMarks: settings.pdfxMarks,
       });
       if (!result.preflight.ok) throw new ExportError('PDF/X-4 structural preflight failed.');
       data = result.pdf; mime = 'application/pdf';
     } else {
+      const { renderDoc, options } = rasterLayout(doc, settings, target, signal);
       const { exportDocHighPrecision } = await import('./highPrecisionExport');
-      const result = await exportDocHighPrecision(doc, { format, renderMode: settings.renderMode });
+      const result = await exportDocHighPrecision(renderDoc, {
+        format,
+        renderMode: settings.renderMode,
+        dpi: settings.dpi ?? doc.dpi,
+        tiffCompression: settings.tiffCompression,
+        tiffQuality: settings.tiffQuality,
+        background: options.background,
+        signal,
+        onNotice: deps.notice,
+        region: {
+          box: options.box,
+          width: options.width,
+          height: options.height,
+          scale: options.scale,
+          offsetX: options.offsetX,
+          offsetY: options.offsetY,
+          mask: options.mask,
+          maskBox: options.maskBox,
+          clip: options.clip,
+          background: options.background,
+          signal,
+          onNotice: deps.notice,
+        },
+      });
       data = result.bytes; mime = result.mime;
       deps.notice?.(`${result.depth} · ${result.colorSpace} · profile ${result.embeddedProfile ? 'embedded' : 'not embedded'}.`);
     }
     signal?.throwIfAborted();
     const copy = new Uint8Array(data);
-    return { name: `${base}.${exportExtension(format)}`, mime, bytes: new Blob([copy], { type: mime }) };
+    const suffix = format === 'pdfx4' ? '' : safeSuffix(settings.suffix ?? (typeof settings.size === 'number' ? autoSuffix(settings.size) : ''));
+    return { name: `${base}${suffix}.${exportExtension(format)}`, mime, bytes: new Blob([copy], { type: mime }) };
   }
   const { renderDoc, options, selection } = rasterLayout(doc, settings, target, signal);
   const raster = rasterMime[format as keyof typeof rasterMime];
@@ -286,7 +313,7 @@ async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: Ex
   let bytes: Blob;
   if (raster) {
     bytes = await exportDoc(renderDoc, raster, {
-      ...options, quality: maxKb ? 100 : settings.quality ?? DEFAULT_JPEG_QUALITY, maxKb, webFallback: settings.preset === 'web',
+      ...options, dpi: settings.dpi ?? doc.dpi, quality: maxKb ? 100 : settings.quality ?? DEFAULT_JPEG_QUALITY, maxKb, webFallback: settings.preset === 'web',
     });
   } else {
     // Pixel selections can have arbitrary alpha. Preserve their exact shape in SVG and PDF as an embedded image.

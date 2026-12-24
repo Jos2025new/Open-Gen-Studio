@@ -23,6 +23,38 @@ describe('high precision document export', () => {
       expect(at(11, 12)).toEqual([0, 1, 0, 0.5]);
     } finally { deleteHighPrecisionBuffer(layer.id); }
   });
+
+  it('exports a scaled region with HDR samples and aborts cleanly via AbortSignal', async () => {
+    const layer: RasterLayer = {
+      id: 'hdr-region', name: 'HDR', type: 'raster', visible: true, locked: false,
+      opacity: 1, blend: 'normal', x: 10, y: 10, width: 2, height: 2, pxWidth: 2, pxHeight: 2, rev: 0,
+    };
+    const doc: DesignDoc = {
+      id: 'doc-reg', name: 'region', width: 100, height: 100, background: null,
+      layers: [layer], activeLayerId: layer.id, createdAt: 0, updatedAt: 0,
+    };
+    const buffer = new TiledBuffer(2, 2, '32-bit-float');
+    buffer.setPixel(0, 0, 3.0, 1.0, 0.5, 1);
+    buffer.setPixel(1, 1, 2.0, 0.25, 0.125, 1);
+    setHighPrecisionBuffer(layer.id, buffer);
+    try {
+      const result = await exportDocHighPrecision(doc, {
+        format: 'exr-float',
+        region: { box: { x: 10, y: 10, w: 2, h: 2 }, width: 4, height: 4, scale: 2 },
+      });
+      const decoded = decodeExr(result.bytes);
+      expect([decoded.width, decoded.height]).toEqual([4, 4]);
+      expect(decoded.rgba[0]).toBeCloseTo(3.0, 5);
+      const last = (3 * 4 + 3) * 4;
+      expect(decoded.rgba[last]).toBeCloseTo(2.0, 5);
+
+      const ac = new AbortController();
+      ac.abort(new DOMException('Aborted', 'AbortError'));
+      await expect(exportDocHighPrecision(doc, { format: 'exr-float', signal: ac.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    } finally {
+      deleteHighPrecisionBuffer(layer.id);
+    }
+  });
 });
 
 it('reports the backend of the last rendered document instead of a capability probe', async () => {

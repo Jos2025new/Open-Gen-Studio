@@ -7,6 +7,7 @@ import { shownLayer } from './objectGroupTree';
 import { blurRegion } from './shapeLook';
 import { findPage, pageBox, pagesOf } from './pages';
 import { exportDoc, type RasterMime } from './exportRaster';
+import { exportExtension, isHighPrecisionRasterFormat, type ExportFormat, type TiffCompression } from './exportSettings';
 import { docToSvg, type SvgDeps } from './export';
 import { getBuffer } from './raster';
 import { layerBox, layoutText, textAscent } from './render';
@@ -24,8 +25,14 @@ const DEFAULT_SVG_DEPS: SvgDeps = {
 export interface PageExportOptions {
   withBackground?: boolean;
   scale?: number;
-  format?: 'png' | 'jpg' | 'webp' | 'svg';
+  format?: Exclude<ExportFormat, 'pdf' | 'pdfx4'>;
   fileName?: string;
+  dpi?: number;
+  renderMode?: 'master' | 'rendered';
+  tiffCompression?: TiffCompression;
+  tiffQuality?: number;
+  signal?: AbortSignal;
+  onNotice?: (msg: string) => void;
 }
 
 export interface PageExportFile {
@@ -89,23 +96,54 @@ export async function exportSinglePage(
   opts: PageExportOptions = {},
   svgDeps: SvgDeps = DEFAULT_SVG_DEPS,
 ): Promise<PageExportFile> {
+  opts.signal?.throwIfAborted();
   const pg: Page = findPage(doc, pageId);
   const box = pageBox(pg);
   const bg = opts.withBackground !== false ? pg.background : null;
   const temp = syntheticExportDoc(doc, box, bg);
   const format = opts.format ?? 'png';
-  const fileName = opts.fileName ?? `${sanitizeFilePart(doc.name)}-${sanitizeFilePart(pg.name)}.${format}`;
+  const ext = exportExtension(format);
+  const fileName = opts.fileName ?? `${sanitizeFilePart(doc.name)}-${sanitizeFilePart(pg.name)}.${ext}`;
   if (format === 'svg') {
     const svg = await docToSvg(temp, svgDeps);
     return { name: fileName, mime: 'image/svg+xml', bytes: new Blob([svg], { type: 'image/svg+xml' }), pageId: pg.id };
   }
   const scale = Math.max(0.1, opts.scale ?? 1);
-  const mime = MIME_BY_FORMAT[format];
+  const width = Math.max(1, Math.round(temp.width * scale));
+  const height = Math.max(1, Math.round(temp.height * scale));
+  if (isHighPrecisionRasterFormat(format)) {
+    const { exportDocHighPrecision } = await import('./highPrecisionExport');
+    const result = await exportDocHighPrecision(temp, {
+      format,
+      renderMode: opts.renderMode,
+      dpi: opts.dpi ?? doc.dpi,
+      tiffCompression: opts.tiffCompression,
+      tiffQuality: opts.tiffQuality,
+      background: bg,
+      signal: opts.signal,
+      onNotice: opts.onNotice,
+      region: {
+        box: { x: 0, y: 0, w: temp.width, h: temp.height },
+        width,
+        height,
+        scale,
+        background: bg,
+        signal: opts.signal,
+        onNotice: opts.onNotice,
+      },
+    });
+    opts.signal?.throwIfAborted();
+    const copy = new Uint8Array(result.bytes);
+    return { name: fileName, mime: result.mime, bytes: new Blob([copy], { type: result.mime }), pageId: pg.id };
+  }
+  const mime = MIME_BY_FORMAT[format as 'png' | 'jpg' | 'webp'];
   const bytes = await exportDoc(temp, mime, {
-    width: Math.max(1, Math.round(temp.width * scale)),
-    height: Math.max(1, Math.round(temp.height * scale)),
+    width,
+    height,
     box: { x: 0, y: 0, w: temp.width, h: temp.height },
     scale,
+    dpi: opts.dpi ?? doc.dpi,
+    signal: opts.signal,
   });
   return { name: fileName, mime, bytes, pageId: pg.id };
 }
@@ -118,6 +156,7 @@ export async function exportAllPages(
 ): Promise<PageExportFile[]> {
   const out: PageExportFile[] = [];
   for (const pg of pagesOf(doc)) {
+    opts.signal?.throwIfAborted();
     out.push(await exportSinglePage(doc, pg.id, opts, svgDeps));
   }
   return out;
