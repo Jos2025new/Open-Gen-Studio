@@ -22,4 +22,13 @@ describe('A4 is a 300 dpi paper size everywhere', () => {
     expect(presetSizeIn({ dpi: 300 }, a4)).toEqual({ width: 2480, height: 3508 });
     expect(presetSizeIn({ dpi: 72 }, DOC_PRESETS[0])).toEqual({ width: DOC_PRESETS[0].width, height: DOC_PRESETS[0].height });
   });
+  it('falls back to 150 dpi on invalid doc.dpi and clamps proportionally to 8192 px', () => {
+    expect(presetSizeIn({ dpi: 0 }, a4)).toEqual({ width: 1240, height: 1754 });
+    expect(presetSizeIn({ dpi: -96 }, a4)).toEqual({ width: 1240, height: 1754 });
+    expect(presetSizeIn({ dpi: Number.NaN }, a4)).toEqual({ width: 1240, height: 1754 });
+    expect(presetSizeIn({ dpi: Number.POSITIVE_INFINITY }, a4)).toEqual({ width: 1240, height: 1754 });
+    const hi = presetSizeIn({ dpi: 1200 }, a4);
+    expect(hi.height).toBe(8192);
+    expect(hi.width).toBe(Math.round(2480 * (8192 / 3508)));
+  });
 });

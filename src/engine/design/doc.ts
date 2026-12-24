@@ -43,10 +43,20 @@ export const DOC_PRESETS: DocPreset[] = [
   { id: 'a4', label: 'A4 portrait', width: 2480, height: 3508, dpi: 300 },
 ];
 
+const MAX_PRESET_SIDE = 8192;
+
 /** A preset's size inside an existing document: paper follows that document's own resolution (150 dpi when it has none). */
 export function presetSizeIn(doc: { dpi?: number }, p: DocPreset): { width: number; height: number } {
-  const k = p.dpi ? (doc.dpi ?? 150) / p.dpi : 1;
-  return { width: Math.round(p.width * k), height: Math.round(p.height * k) };
+  const docDpi = typeof doc.dpi === 'number' && Number.isFinite(doc.dpi) && doc.dpi > 0 ? doc.dpi : 150;
+  const k = p.dpi ? docDpi / p.dpi : 1;
+  const rawW = p.width * k;
+  const rawH = p.height * k;
+  const peak = Math.max(rawW, rawH);
+  const fit = peak > MAX_PRESET_SIDE ? MAX_PRESET_SIDE / peak : 1;
+  return {
+    width: Math.max(1, Math.round(rawW * fit)),
+    height: Math.max(1, Math.round(rawH * fit)),
+  };
 }
 
 /** The background new documents take, chosen where they are created; none (transparent) until then. */
