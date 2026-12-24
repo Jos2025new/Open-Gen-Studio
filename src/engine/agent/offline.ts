@@ -98,7 +98,7 @@ export function isConversational(text: string): boolean {
     /^(c[oó]mo\s+(funciona|uso|se\s+usa|creo|hago|genero|conecto|puedo|empiezo)|qu[eé]\s+(es|son|puedes|haces|perfil|modelo|significa)|qui[eé]n\s+eres|para\s+qu[eé]\s+sirve|cu[aá]nto\s+cuesta|dame\s+ideas|insp[ií]rame|ayuda\b|help\b|how\s+(do|does|to|can)|what\s+(is|are|can|do|model|profile)|who\s+are\s+you|give\s+me\s+ideas|inspire\s+me|prompt\s+tips|consejos?\s+de\s+prompt|est[aá]s\s+offline|are\s+you\s+offline)/i;
   if (questionOrHelp.test(t.replace(/^¿\s*/, ''))) return true;
   const creative =
-    /(crea|create|genera|generat|haz|make|diseñ|design|dibuj|draw|anima|render|foto|photo|imagen|image|video|vídeo|clip|p[oó]ster|cartel|logo|banner|flyer|escena|scene|retrato|portrait|producto|product|relight|ilumina|upscale|fondo|background|flujo|flow|storyboard)/i;
+    /\b(crea\w*|create\w*|genera\w*|haz\w*|make|making|dise[ñn]\w*|design\w*|dibuj\w*|draw\w*|anima(?:r|rl[aoe]s?|m[eo]s?|ci[oó]n|ciones|te|ting|ted|tion)?|render\w*|foto\w*|photo\w*|im[aá]gen\w*|image\w*|video\w*|v[ií]deo\w*|clip\w*|p[oó]ster\w*|cartel\w*|logo\w*|banner\w*|flyer\w*|escena\w*|scene\w*|retrato\w*|portrait\w*|producto\w*|product\w*|relight|ilumina\w*|upscale|fondo\w*|background\w*|flujo\w*|flow\w*|storyboard\w*)\b/i;
   if (creative.test(t)) return false;
   return t.length < 240;
 }
@@ -179,16 +179,25 @@ function applyProfileFunctions(input: OfflineInput, action: OfflineAction): Offl
   if (input.workspace === 'designer' && !fn.designer) return off('Designer is off on this profile.', 'Designer está apagado en este perfil.');
   if (input.workspace === 'node' && !fn.nodes) return off('Node Canvas is off on this profile.', 'El canvas de nodos está apagado en este perfil.');
   const planned = action.plan.steps ?? [];
+  const keptIds = new Set<string>();
   const steps = planned.filter((s) => {
     if (s.kind === 'image' && !fn.image) return false;
     if ((s.kind === 'video' || (s.kind === 'op' && s.op === 'animate')) && !fn.video) return false;
     if (s.kind === 'audio' && !fn.audio) return false;
     if (s.kind === 'model3d' && !fn.model3d) return false;
     if (s.kind === 'layer' && !fn.designer) return false;
+    if (s.source && !s.source.startsWith('asset:') && !keptIds.has(s.source)) return false;
+    if (s.first_frame && !s.first_frame.startsWith('asset:') && !keptIds.has(s.first_frame)) return false;
+    if (s.id) keptIds.add(s.id);
     return true;
   });
-  if (!steps.length) return off('That function is off on this profile.', 'Esa función está apagada en este perfil.');
-  return steps.length === planned.length ? action : { ...action, plan: { ...action.plan, steps } };
+  const removedAny = steps.length < planned.length;
+  const hasExecutable = steps.some((s) => s.kind !== 'text');
+  if (!steps.length || !hasExecutable) return off('That function is off on this profile.', 'Esa función está apagada en este perfil.');
+  if (removedAny && planned.some((s) => s.kind === 'video' || (s.kind === 'op' && s.op === 'animate')) && !fn.video) {
+    return off('Video is off on this profile. Turn it on in Profile info → Edit, or ask for an image instead.', 'Video está apagado en este perfil. Actívalo en Profile info → Edit, o pide una imagen.');
+  }
+  return removedAny ? { ...action, plan: { ...action.plan, steps } } : action;
 }
 
 function planOffline(input: OfflineInput): OfflineAction {

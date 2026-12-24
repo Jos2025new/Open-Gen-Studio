@@ -271,7 +271,10 @@ export function deleteChatProfile(id: string): boolean {
   const projects = Object.fromEntries(
     Object.entries(st.projects).map(([pid, p]) => (p.defaultProfileId === id ? [pid, { ...p, defaultProfileId: undefined }] : [pid, p])),
   );
-  useStore.setState({ chatProfiles: ensureChatProfiles(rest), sessions, projects });
+  const nextSettings = st.settings.defaultProfileId === id
+    ? { ...st.settings, defaultProfileId: undefined }
+    : st.settings;
+  useStore.setState({ chatProfiles: ensureChatProfiles(rest), sessions, projects, settings: nextSettings });
   toast(`Profile "${target.name}" deleted`, 'info');
   return true;
 }

@@ -160,6 +160,39 @@ export function TopBar({
     setUi({ settingsOpen: false });
   };
 
+  const rightActions = (
+    <>
+      <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
+      {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
+        <TopBarRightMenu
+          open={menuPop.open}
+          subPanel={subPanel}
+          onToggle={() => {
+            if (menuPop.open || subPanel) {
+              closeAll();
+            } else {
+              closeAll();
+              menuPop.setOpen(true);
+            }
+          }}
+          onClose={closeAll}
+          onOpenSub={(panel) => {
+            menuPop.close();
+            setSubPanel(panel);
+          }}
+          anchorRef={menuPop.ref}
+          home={Boolean(home)}
+          hasSession={hasSession}
+          onRename={() => setEditing(true)}
+          link={link}
+          connectedCount={connected.length}
+          shownProviders={shownProviders}
+          onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
+        />
+      )}
+    </>
+  );
+
   return (
     <header className={`topbar ${home ? 'is-home' : ''}`}>
       <div className="topbar-left">
@@ -194,69 +227,9 @@ export function TopBar({
         </>}
       </div>
       <div className="topbar-right">
-        {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat' ? (
-          <div className="cp-topbar-pill">
-            <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-            {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
-              <TopBarRightMenu
-                open={menuPop.open}
-                subPanel={subPanel}
-                onToggle={() => {
-                  if (menuPop.open || subPanel) {
-                    closeAll();
-                  } else {
-                    closeAll();
-                    menuPop.setOpen(true);
-                  }
-                }}
-                onClose={closeAll}
-                onOpenSub={(panel) => {
-                  menuPop.close();
-                  setSubPanel(panel);
-                }}
-                anchorRef={menuPop.ref}
-                home={Boolean(home)}
-                hasSession={hasSession}
-                onRename={() => setEditing(true)}
-                link={link}
-                connectedCount={connected.length}
-                shownProviders={shownProviders}
-                onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
-              />
-            )}
-          </div>
-        ) : (
-          <>
-            <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
-            {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
-              <TopBarRightMenu
-                open={menuPop.open}
-                subPanel={subPanel}
-                onToggle={() => {
-                  if (menuPop.open || subPanel) {
-                    closeAll();
-                  } else {
-                    closeAll();
-                    menuPop.setOpen(true);
-                  }
-                }}
-                onClose={closeAll}
-                onOpenSub={(panel) => {
-                  menuPop.close();
-                  setSubPanel(panel);
-                }}
-                anchorRef={menuPop.ref}
-                home={Boolean(home)}
-                hasSession={hasSession}
-                onRename={() => setEditing(true)}
-                link={link}
-                connectedCount={connected.length}
-                shownProviders={shownProviders}
-                onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
-              />
-            )}
-          </>
-        )}
+        {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat'
+          ? <div className="cp-topbar-pill">{rightActions}</div>
+          : rightActions}
         {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat' ? <StudioReopen /> : null}
         <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />
       </div>

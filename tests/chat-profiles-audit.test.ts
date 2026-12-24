@@ -64,10 +64,13 @@ describe('custom model and @profile', () => {
 });
 
 describe('functions, mode and conversation', () => {
-  it('video off: the offline planner makes no video step', () => {
+  it('video off: the offline planner replies instead of making a broken video plan', () => {
     const p = { ...P.createDefaultProfile(), functions: { ...P.DEFAULT_FUNCTIONS, video: false } };
     const a = offlinePlan({ request: 'Crea un video de un perro corriendo', answers: {}, round: 0, maxRounds: 2, style: 'auto', workspace: 'chat', attachments: [], profile: p });
-    expect(a.kind === 'plan' ? (a.plan.steps ?? []).map((s) => s.kind) : []).not.toContain('video');
+    expect(a.kind).toBe('reply');
+  });
+  it.each(['Quiero aprender a usar Studio', 'Dime sobre animales', '¿Cómo funciona un workflow?'])('%s stays conversational', (t) => {
+    expect(isConversational(t)).toBe(true);
   });
   it.each(['fotos de un perro en la playa', 'dibujame un gato', 'hazme un gato astronauta', 'dos posters de jazz', 'videos de olas', 'logos para una cafeteria', 'photos of a red car', '¿Me haces un póster de jazz?', 'diseños de tarjetas', 'animación de un robot'])('%s is a creative request', (t) => {
     expect(isConversational(t)).toBe(false);
@@ -149,7 +152,7 @@ describe('editor and spaces', () => {
     expect(useStore.getState().ui.workspace).toBe(workspace);
     expect(useStore.getState().sessions[a].openSpaces).toContain('designer');
   });
-  it('newSession respects global defaultSpace (including omni) and defaultProfileId', () => {
+  it('newSession respects global defaultSpace (including omni) and defaultProfileId, and deleteChatProfile clears it', () => {
     const custom = P.createChatProfile({ name: 'Storyboarder' });
     useStore.setState((st) => ({ settings: { ...st.settings, defaultSpace: 'omni', defaultProfileId: custom.id } }));
     const sid = newSession();
@@ -158,6 +161,14 @@ describe('editor and spaces', () => {
     expect(st.sessions[sid].profileId).toBe(custom.id);
     expect(st.ui.omni).toBe(true);
     expect(st.ui.home).toBe(false);
+    // Explicit space override avoids phantom default tabs.
+    const nodeSid = newSession({ space: 'node' });
+    expect(useStore.getState().sessions[nodeSid].openSpaces).toEqual(['node']);
+    expect(useStore.getState().ui.omni).toBe(false);
+    expect(useStore.getState().ui.workspace).toBe('node');
+    // Deleting the default profile clears settings.defaultProfileId.
+    P.deleteChatProfile(custom.id);
+    expect(useStore.getState().settings.defaultProfileId).toBeUndefined();
   });
 });
 

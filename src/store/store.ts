@@ -467,13 +467,17 @@ export { toast, dismissToast } from './toasts';
 // ------------------
 // Sessions
 
-export function newSession(): string {
+export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni'; projectId?: string; title?: string }): string {
   const st0 = get();
-  const defaultSpace = st0.settings.defaultSpace ?? 'chat';
+  const targetSpace = opts?.space ?? st0.settings.defaultSpace ?? 'chat';
   const defaultProfileId = st0.settings.defaultProfileId;
-  const s = createSession();
-  s.openSpaces = [defaultSpace];
-  if (defaultProfileId && defaultProfileId !== 'default' && st0.chatProfiles[defaultProfileId]) {
+  const validProjectId = opts?.projectId && st0.projects[opts.projectId] ? opts.projectId : undefined;
+  const s = createSession(opts?.title);
+  s.openSpaces = [targetSpace];
+  if (validProjectId) s.projectId = validProjectId;
+  if (!validProjectId && defaultProfileId && defaultProfileId !== 'default' && st0.chatProfiles[defaultProfileId]) {
+    s.profileId = defaultProfileId;
+  } else if (validProjectId && !st0.projects[validProjectId]?.defaultProfileId && defaultProfileId && defaultProfileId !== 'default' && st0.chatProfiles[defaultProfileId]) {
     s.profileId = defaultProfileId;
   }
   set((st) => ({
@@ -484,7 +488,8 @@ export function newSession(): string {
       ...st.ui,
       home: false,
       space: undefined,
-      ...(defaultSpace === 'omni' ? { omni: true } : { workspace: defaultSpace, omni: false }),
+      panel: null,
+      ...(targetSpace === 'omni' ? { omni: true } : { workspace: targetSpace, omni: false }),
     },
   }));
   return s.id;

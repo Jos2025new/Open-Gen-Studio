@@ -225,7 +225,7 @@ export function SessionsPanel(props: {
                 {(['chat', 'node', 'designer'] as const).map((w) => {
                   const Icon = CANVAS[w].icon;
                   return (
-                    <button key={w} type="button" onClick={() => { headerNewPop.close(); newSession(); setUi({ panel: null, workspace: w, home: false, space: undefined }); }}>
+                    <button key={w} type="button" onClick={() => { headerNewPop.close(); newSession({ space: w }); }}>
                       <Icon size={14} /> {CANVAS[w].label}
                     </button>
                   );
@@ -372,8 +372,7 @@ export function SessionsPanel(props: {
                     type="button"
                     onClick={() => {
                       newPop.close();
-                      newSession();
-                      setUi({ panel: null, workspace: w, home: false, space: undefined });
+                      newSession({ space: w });
                     }}
                   >
                     <Icon size={14} /> {CANVAS[w].label}

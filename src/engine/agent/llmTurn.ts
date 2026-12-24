@@ -31,12 +31,13 @@ import { autoVersionDraftKits, captureDraftBaseline } from '../libraryHelpers';
 /** Direct mode asks nothing and shows no settings card, so those two tools are not offered to the model. */
 const DIRECT_HIDDEN_TOOLS = new Set(['ask_questions', 'confirm_settings']);
 const PRICE_CATALOG_WAIT_MS = 3000;
-const NODE_TOOLS = new Set(['edit_node', 'connect_nodes', 'disconnect_nodes', 'delete_nodes', 'restore_nodes', 'run_nodes', 'read_graph', 'continue_in_canvas', 'open_board']);
+const NODE_TOOLS = new Set(['edit_node', 'connect_nodes', 'disconnect_nodes', 'delete_nodes', 'restore_nodes', 'run_nodes', 'read_graph', 'continue_in_canvas']);
 const DESIGNER_TOOL_NAMES = new Set(['export_design', 'view_canvas', 'designer_fx', 'continue_in_designer']);
 function toolsFor(style: AgentStyle, functions: { nodes: boolean; designer: boolean }) {
   return TOOLS.filter((t) => {
     const name = t.function.name;
     if (style === 'direct' && DIRECT_HIDDEN_TOOLS.has(name)) return false;
+    if (name === 'open_board' && !functions.nodes && !functions.designer) return false;
     if (!functions.nodes && NODE_TOOLS.has(name)) return false;
     if (!functions.designer && DESIGNER_TOOL_NAMES.has(name)) return false;
     return true;

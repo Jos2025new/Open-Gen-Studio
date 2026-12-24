@@ -55,8 +55,8 @@ export function ChatWorkspace() {
 
   const matchCount = useMemo(() => {
     if (!searchQuery.trim()) return 0;
-    return (session?.feed ?? []).filter((f) => canvases.includes(f.workspace) && matchesFeedSearch(f, searchQuery)).length;
-  }, [session?.feed, searchQuery, canvases]);
+    return (session?.feed ?? []).filter((f) => matchesFeedSearch(f, searchQuery)).length;
+  }, [session?.feed, searchQuery]);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;

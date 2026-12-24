@@ -28,8 +28,8 @@ import { rememberSessionModel } from './sessionModel';
 import { agentCanvas } from './agentCanvas';
 import { canvasParts } from './canvasView';
 import { promptsWiredToAgent } from '../nodes/spec';
-import { addReplyToRequest, agentEngine, agentOf, agentNodeOf, chatNodeOf, controllers, turnKey, engineLabel, feedBase, get, messageMeta, notice, patchAgent, requestGate, session, setTurnChat, toCanvas, toCanvasOfItem, turnCanvas, turnStyle, userBlock } from './runtimeShared';
-import { findInvokedProfile, turnProfile } from '../../store/chatProfiles';
+import { addReplyToRequest, agentChoice, agentEngine, agentOf, agentNodeOf, chatNodeOf, controllers, turnKey, engineLabel, feedBase, get, messageMeta, notice, patchAgent, requestGate, session, setTurnChat, toCanvas, toCanvasOfItem, turnCanvas, turnStyle, userBlock } from './runtimeShared';
+import { findInvokedProfile } from '../../store/chatProfiles';
 import { uid } from '../../lib/id';
 import { offlineTurn } from './offlineTurn';
 import { removeDraftNodes } from './planRun';
@@ -146,11 +146,10 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   patchAgent(sessionId, { questionRound: 0, draftMode: carried(sessionId, to.id), draft: { request: clean, answers: {}, attachments }, settingsParts: undefined }, to.id);
   const engine = agentEngine(sessionId, to.id);
   if (engine.kind === 'offline') {
-    const { agent, keys } = get().settings;
-    const profile = turnProfile(get(), sessionId, clean);
-    const choseOffline = profile.modelMode === 'offline' || (profile.modelMode === 'custom' && (!profile.model?.model?.trim() || profile.model.provider === 'offline'));
-    if (!choseOffline && agent.provider !== 'offline') {
-      const why = keys[agent.provider]?.trim() ? `No agent model is chosen for ${LLM_LABELS[agent.provider]}` : `There is no ${LLM_LABELS[agent.provider]} key`;
+    const { keys } = get().settings;
+    const choice = agentChoice(sessionId, to.id);
+    if (choice.provider !== 'offline') {
+      const why = keys[choice.provider]?.trim() ? `No agent model is chosen for ${LLM_LABELS[choice.provider]}` : `There is no ${LLM_LABELS[choice.provider]} key`;
       notice(sessionId, workspace, `${why}, so the local planner answers. Fix it in Settings → Agent.`, 'info', undefined, { runId });
     }
     await offlineTurn(sessionId, to.id, workspace, 'new', runId);

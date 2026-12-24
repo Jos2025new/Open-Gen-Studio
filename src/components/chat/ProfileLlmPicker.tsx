@@ -32,10 +32,11 @@ export function ProfileLlmPicker({
   }, [caps, needle, sort, maker, models]);
 
   if (!models.length) {
-    return <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder="e.g. openai/gpt-4o-mini" />;
+    return <input type="text" aria-label="Model ID" value={value} onChange={(e) => onChange(e.target.value)} placeholder="e.g. openai/gpt-4o-mini" />;
   }
 
   const visible = list.slice(0, shown);
+  const selectedOutside = value && !visible.some((m) => m.id === value) ? models.find((m) => m.id === value) : undefined;
   const remaining = list.length - visible.length;
 
   return (
@@ -43,8 +44,14 @@ export function ProfileLlmPicker({
       <div className="ml-search"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search profile models" /></div>
       <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} />
       <div className="ml-scroll cp-llm-list">
+        {selectedOutside ? (
+          <button key={`sel:${selectedOutside.id}`} type="button" aria-pressed="true" className="ml-row is-selected" onClick={() => onChange(selectedOutside.id)}>
+            <LlmRowBody m={selectedOutside} />
+            <Check size={14} className="ml-check" />
+          </button>
+        ) : null}
         {visible.map((m) => (
-          <button key={m.id} type="button" className={`ml-row ${m.id === value ? 'is-selected' : ''}`} onClick={() => onChange(m.id)}>
+          <button key={m.id} type="button" aria-pressed={m.id === value} className={`ml-row ${m.id === value ? 'is-selected' : ''}`} onClick={() => onChange(m.id)}>
             <LlmRowBody m={m} />
             {m.id === value ? <Check size={14} className="ml-check" /> : null}
           </button>

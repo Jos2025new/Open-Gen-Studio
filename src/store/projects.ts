@@ -1,7 +1,7 @@
 import { uid } from '../lib/id';
 import type { Asset, Session, Subject } from '../engine/types';
 import type { ProjectDocument } from './documents';
-import { createSession, useStore } from './store';
+import { newSession, useStore } from './store';
 import { toast } from './toasts';
 import { visibleSessions } from './spaceSession';
 import { isListed } from '../lib/assetFilter';
@@ -236,14 +236,11 @@ export function assignLibraryItemsToProject(subjectIds: string[], projectId: str
 /** Create a brand-new session already linked to a project (if it exists) and activate it. */
 export function newSessionInProject(projectId: string, title?: string): string {
   const validProjectId = useStore.getState().projects[projectId] ? projectId : undefined;
-  const s = { ...createSession(title), ...(validProjectId ? { projectId: validProjectId } : {}) };
-  useStore.setState((st) => ({
-    sessions: { ...st.sessions, [s.id]: s },
-    activeSessionId: s.id,
-    projects: validProjectId ? touchProjects(st.projects, [validProjectId]) : st.projects,
-    composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null },
-  }));
-  return s.id;
+  const id = newSession({ projectId: validProjectId, title });
+  if (validProjectId) {
+    useStore.setState((st) => ({ projects: touchProjects(st.projects, [validProjectId]) }));
+  }
+  return id;
 }
 
 export interface ProjectSummary {

@@ -72,8 +72,8 @@ export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
   const [confirmClose, setConfirmClose] = useState<SessionSpaceId | null>(null);
 
   useEffect(() => {
-    if (!pop.open) setConfirmClose(null);
-  }, [pop.open]);
+    setConfirmClose(null);
+  }, [pop.open, sessionId]);
 
   const activeSpace: SessionSpaceId = omni ? 'omni' : workspace;
   const openSpaces = useMemo(
