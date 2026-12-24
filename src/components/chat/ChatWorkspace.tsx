@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown } from '../ui/icons';
 import { setComposer, setUi, useStore } from '../../store/store';
 import { resolveSessionProfile } from '../../store/chatProfiles';
@@ -49,7 +49,9 @@ export function ChatWorkspace() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [showJump, setShowJump] = useState(false);
-  const [infoMode, setInfoMode] = useState<null | 'main' | 'new' | 'edit'>(null);
+  const [infoState, setInfoState] = useState<null | { mode: 'main' | 'new' | 'edit'; profileId?: string }>(null);
+  const openProfileInfo = useCallback((profileId: string) => setInfoState({ mode: 'main', profileId }), []);
+  const viewedProfile = (infoState?.profileId && chatProfiles?.[infoState.profileId]) || profile;
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -65,7 +67,7 @@ export function ChatWorkspace() {
 
   useEffect(() => {
     stick.current = true;
-    setInfoMode(null);
+    setInfoState(null);
     setSearchOpen(false);
     setSearchQuery('');
     const el = scrollRef.current;
@@ -96,14 +98,14 @@ export function ChatWorkspace() {
         matchCount={matchCount}
         onToggleSearch={() => setSearchOpen((v) => !v)}
         onSearchChange={setSearchQuery}
-        onOpenInfo={() => setInfoMode('main')}
-        onCreateProfile={() => setInfoMode('new')}
+        onOpenInfo={() => setInfoState({ mode: 'main' })}
+        onCreateProfile={() => setInfoState({ mode: 'new' })}
       />
 
       <div className="chat" ref={scrollRef} onScroll={onScroll}>
         {count ? (
           <div className="chat-column">
-            <FeedList sessionId={sessionId} studio searchQuery={searchOpen ? searchQuery : undefined} />
+            <FeedList sessionId={sessionId} studio searchQuery={searchOpen ? searchQuery : undefined} onOpenProfile={openProfileInfo} />
             {profile.quickReplies?.length ? (
               <div className="cp-quick-replies" aria-label="Quick replies">
                 {profile.quickReplies.map((q, idx) => (
@@ -177,15 +179,16 @@ export function ChatWorkspace() {
         ) : null}
       </div>
 
-      {infoMode ? (
+      {infoState ? (
         <div className="cp-overlay">
           <ChatInfoView
             sessionId={sessionId}
-            profile={profile}
-            initialSubView={infoMode}
-            onClose={() => setInfoMode(null)}
+            profile={viewedProfile}
+            initialSubView={infoState.mode}
+            onClose={() => setInfoState(null)}
+            onSelectProfile={(id) => setInfoState((cur) => (cur ? { ...cur, profileId: id } : cur))}
             onOpenSearch={() => {
-              setInfoMode(null);
+              setInfoState(null);
               setSearchOpen(true);
             }}
           />

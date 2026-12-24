@@ -156,7 +156,6 @@ export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
         onClick={pop.toggle}
       >
         <LayoutGrid size={16} />
-        {openSpaces.length > 1 ? <span className="space-tabs-count num">{openSpaces.length}</span> : null}
       </button>
 
       <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} align="start" label="Session spaces">

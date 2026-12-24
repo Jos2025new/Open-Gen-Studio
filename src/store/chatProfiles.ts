@@ -88,6 +88,39 @@ export function findInvokedProfile(
   return null;
 }
 
+/** Splits message text into plain segments and matched `@ProfileName` links. */
+export function splitProfileMentions(
+  profiles: Record<string, ChatProfile> | undefined,
+  text: string,
+): Array<{ text: string; profile?: ChatProfile }> {
+  if (!text || !text.includes('@')) return [{ text }];
+  const list = Object.values(ensureChatProfiles(profiles))
+    .filter((p) => p.name.trim().length > 0)
+    .sort((a, b) => b.name.length - a.name.length);
+  if (!list.length) return [{ text }];
+  const byLower = new Map<string, ChatProfile>();
+  for (const p of list) {
+    const k = p.name.trim().toLowerCase();
+    if (!byLower.has(k)) byLower.set(k, p);
+  }
+  const pattern = list.map((p) => escapeMention(p.name.trim())).join('|');
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}_-])(@(?:${pattern}))(?![\\p{L}\\p{N}_-])`, 'giu');
+  const out: Array<{ text: string; profile?: ChatProfile }> = [];
+  let cursor = 0;
+  for (const m of text.matchAll(re)) {
+    const fullIdx = m.index ?? 0;
+    const prefix = m[1] ?? '';
+    const mention = m[2] ?? '';
+    const mentionStart = fullIdx + prefix.length;
+    if (mentionStart > cursor) out.push({ text: text.slice(cursor, mentionStart) });
+    const prof = byLower.get(mention.slice(1).toLowerCase());
+    out.push(prof ? { text: mention, profile: prof } : { text: mention });
+    cursor = mentionStart + mention.length;
+  }
+  if (cursor < text.length) out.push({ text: text.slice(cursor) });
+  return out.length ? out : [{ text }];
+}
+
 /** Session profile, or the profile invoked with `@Name` at the start of this request. */
 export function turnProfile(
   state: Pick<AppState, 'chatProfiles' | 'sessions' | 'projects'>,

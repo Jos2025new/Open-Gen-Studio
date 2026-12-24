@@ -9,7 +9,7 @@ import { buildMessageMetaSummary, formatMessageTimeShort } from '../../engine/fe
 import type { FeedItem, NoticeFeedItem } from '../../engine/types';
 import { deleteGarbled, deleteUserMessage, editUserMessage, retryAgentTurn, undoNodeDeletion } from '../../engine/agent/runtime';
 import { copyText } from '../../engine/actions';
-import { toggleStarredMessage } from '../../store/chatProfiles';
+import { splitProfileMentions, toggleStarredMessage } from '../../store/chatProfiles';
 import { useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { AssetMedia } from '../ui/AssetMedia';
@@ -75,8 +75,39 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+function UserText({ text, onOpenProfile }: { text: string; onOpenProfile?: (profileId: string) => void }) {
+  const hasAt = text.includes('@');
+  const chatProfiles = useStore((s) => (hasAt ? s.chatProfiles : undefined));
+  if (!hasAt) return <p>{text}</p>;
+  const segments = splitProfileMentions(chatProfiles, text);
+  return (
+    <p>
+      {segments.map((seg, i) => {
+        if (!seg.profile) return <span key={i}>{seg.text}</span>;
+        const p = seg.profile;
+        return onOpenProfile ? (
+          <button
+            key={i}
+            type="button"
+            className="cp-mention-link"
+            style={{ ['--mention-color' as string]: p.color }}
+            title={`Open ${p.name} profile`}
+            onClick={() => onOpenProfile(p.id)}
+          >
+            {seg.text}
+          </button>
+        ) : (
+          <span key={i} className="cp-mention-link is-static" style={{ ['--mention-color' as string]: p.color }}>
+            {seg.text}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
 /** One of the user's messages; copy, edit and delete show on hover or focus. Editing makes the answer again. */
-function UserMessage({ item, sessionId }: { item: Extract<FeedItem, { type: 'user' }>; sessionId: string }) {
+function UserMessage({ item, sessionId, onOpenProfile }: { item: Extract<FeedItem, { type: 'user' }>; sessionId: string; onOpenProfile?: (profileId: string) => void }) {
   const busy = useThread(sessionId, resolveOwner(sessionId, item.meta?.agentNodeId), (a) => a.busy, false);
   const starred = useStore((s) => Boolean(s.sessions[sessionId]?.starredIds?.includes(item.id)));
   const [editing, setEditing] = useState(false);
@@ -142,7 +173,7 @@ function UserMessage({ item, sessionId }: { item: Extract<FeedItem, { type: 'use
             </div>
           </div>
         ) : item.text ? (
-          <p>{item.text}</p>
+          <UserText text={item.text} onOpenProfile={onOpenProfile} />
         ) : null}
       </div>
       {!editing ? (
@@ -234,10 +265,10 @@ function AssistantMessage({ item, sessionId }: { item: Extract<FeedItem, { type:
 }
 
 /** One row. Memoized: while the agent writes only its own bubble changes, so the rest of the conversation is not redrawn. */
-export const FeedItemView = memo(function FeedItemView({ item, sessionId, compact, studio }: { item: FeedItem; sessionId: string; compact?: boolean; studio?: boolean }) {
+export const FeedItemView = memo(function FeedItemView({ item, sessionId, compact, studio, onOpenProfile }: { item: FeedItem; sessionId: string; compact?: boolean; studio?: boolean; onOpenProfile?: (profileId: string) => void }) {
   switch (item.type) {
     case 'user':
-      return <UserMessage item={item} sessionId={sessionId} />;
+      return <UserMessage item={item} sessionId={sessionId} onOpenProfile={onOpenProfile} />;
     case 'assistant':
       return <AssistantMessage item={item} sessionId={sessionId} />;
     case 'activity':
@@ -291,7 +322,7 @@ export function matchesFeedSearch(item: FeedItem, query: string): boolean {
 }
 
 /** `studio`: Studio's chat, where generations show as small inline results instead of cards. */
-export function FeedList({ sessionId, compact, studio, searchQuery }: { sessionId: string; compact?: boolean; studio?: boolean; searchQuery?: string }) {
+export function FeedList({ sessionId, compact, studio, searchQuery, onOpenProfile }: { sessionId: string; compact?: boolean; studio?: boolean; searchQuery?: string; onOpenProfile?: (profileId: string) => void }) {
   // The conversation is continuous across Spaces; every message carries its own Space badge instead of hiding others.
   const rawFeed = useStore((s) => s.sessions[sessionId]?.feed ?? EMPTY);
   const feed = searchQuery?.trim() ? rawFeed.filter((item) => matchesFeedSearch(item, searchQuery)) : rawFeed;
@@ -306,7 +337,7 @@ export function FeedList({ sessionId, compact, studio, searchQuery }: { sessionI
         Array.isArray(row) ? (
           <StudioRun key={row[0].id} items={row} />
         ) : (
-          <FeedItemView key={row.id} item={row} sessionId={sessionId} compact={compact} studio={studio} />
+          <FeedItemView key={row.id} item={row} sessionId={sessionId} compact={compact} studio={studio} onOpenProfile={onOpenProfile} />
         ),
       )}
       {showStatus ? (

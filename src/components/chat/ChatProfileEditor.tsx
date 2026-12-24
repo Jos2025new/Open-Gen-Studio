@@ -25,6 +25,7 @@ import { uid } from '../../lib/id';
 import { AGENT_MODES } from '../composer/AgentControls';
 import type { AgentStyle, LlmProviderId } from '../../engine/types';
 import { Field, Segmented, Toggle } from '../ui/primitives';
+import { SelectMenu } from '../ui/SelectMenu';
 import { ChatAvatar } from './ChatAvatar';
 import { ProfileLlmPicker } from './ProfileLlmPicker';
 
@@ -309,11 +310,15 @@ export function ChatProfileEditor({
           {modelMode === 'custom' ? (
             <>
               <Field label="Provider">
-                <select value={customProvider} onChange={(e) => { const next = e.target.value as LlmProviderId; setCustomProvider(next); setCustomModel(''); void loadLlmCatalog(next); }}>
-                  {(['openrouter', 'nanogpt', 'atlas'] as const).map((p) => (
-                    <option key={p} value={p}>{LLM_LABELS[p]}</option>
-                  ))}
-                </select>
+                <SelectMenu
+                  variant="field"
+                  align="start"
+                  width={260}
+                  ariaLabel="Provider"
+                  value={customProvider}
+                  options={(['openrouter', 'nanogpt', 'atlas'] as const).map((p) => ({ value: p, label: LLM_LABELS[p] }))}
+                  onChange={(next) => { setCustomProvider(next); setCustomModel(''); void loadLlmCatalog(next); }}
+                />
               </Field>
               <div className="field">
                 <span className="field-label">Model</span>
@@ -356,28 +361,48 @@ export function ChatProfileEditor({
           <div className="cp-section-head">Studio presets (optional)</div>
           <div className="cp-two-col">
             <Field label="Skill">
-              <select value={skillId} onChange={(e) => setSkillId(e.target.value)}>
-                <option value="">None (composer)</option>
-                {SKILLS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              <SelectMenu
+                variant="field"
+                align="start"
+                width={260}
+                ariaLabel="Skill"
+                value={skillId}
+                options={[{ value: '', label: 'None (composer)' }, ...SKILLS.map((s) => ({ value: s.id, label: s.name }))]}
+                onChange={setSkillId}
+              />
             </Field>
             <Field label="Workflow">
-              <select value={workflowId} onChange={(e) => setWorkflowId(e.target.value)}>
-                <option value="">None (composer)</option>
-                {WORKFLOWS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
+              <SelectMenu
+                variant="field"
+                align="start"
+                width={260}
+                ariaLabel="Workflow"
+                value={workflowId}
+                options={[{ value: '', label: 'None (composer)' }, ...WORKFLOWS.map((w) => ({ value: w.id, label: w.name }))]}
+                onChange={setWorkflowId}
+              />
             </Field>
             <Field label="Brand Kit">
-              <select value={kitId} onChange={(e) => setKitId(e.target.value)}>
-                <option value="">None (composer)</option>
-                {kits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-              </select>
+              <SelectMenu
+                variant="field"
+                align="start"
+                width={260}
+                ariaLabel="Brand Kit"
+                value={kitId}
+                options={[{ value: '', label: 'None (composer)' }, ...kits.map((k) => ({ value: k.id, label: k.name }))]}
+                onChange={setKitId}
+              />
             </Field>
             <Field label="Visual Style">
-              <select value={styleId} onChange={(e) => setStyleId(e.target.value)}>
-                <option value="">None (composer)</option>
-                {styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              <SelectMenu
+                variant="field"
+                align="start"
+                width={260}
+                ariaLabel="Visual Style"
+                value={styleId}
+                options={[{ value: '', label: 'None (composer)' }, ...styles.map((s) => ({ value: s.id, label: s.name }))]}
+                onChange={setStyleId}
+              />
             </Field>
           </div>
         </section>

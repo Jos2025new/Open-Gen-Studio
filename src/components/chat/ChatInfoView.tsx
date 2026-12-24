@@ -57,6 +57,7 @@ import { resolveProfileModelSubtitle } from './ChatHeader';
 import { ChatProfileEditor } from './ChatProfileEditor';
 import { MenuConfirm } from '../ui/PanelControls';
 import { Segmented } from '../ui/primitives';
+import { SelectMenu } from '../ui/SelectMenu';
 
 type InfoSubView = 'main' | 'media' | 'starred' | 'providers' | 'spending' | 'spending-details' | 'generations' | 'edit' | 'new';
 
@@ -66,12 +67,14 @@ export function ChatInfoView({
   initialSubView = 'main',
   onClose,
   onOpenSearch,
+  onSelectProfile,
 }: {
   sessionId: string;
   profile: ChatProfile;
   initialSubView?: 'main' | 'new' | 'edit';
   onClose: () => void;
   onOpenSearch: () => void;
+  onSelectProfile?: (profileId: string) => void;
 }) {
   const [sub, setSub] = useState<InfoSubView>(initialSubView);
   useEffect(() => {
@@ -427,15 +430,18 @@ export function ChatInfoView({
           </button>
           {projectOpen ? (
             <div className="cp-row-expand">
-              <select
+              <SelectMenu
+                variant="field"
+                align="start"
+                width={280}
+                ariaLabel="Session project"
                 value={session?.projectId ?? ''}
-                onChange={(e) => assignSessionsToProject([sessionId], e.target.value || null)}
-              >
-                <option value="">No project</option>
-                {projectList.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'No project' },
+                  ...projectList.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+                onChange={(v) => assignSessionsToProject([sessionId], v || null)}
+              />
               {currentProject ? (
                 <button
                   type="button"
@@ -543,7 +549,10 @@ export function ChatInfoView({
               key={p.id}
               type="button"
               className="cp-row"
-              onClick={() => assignSessionProfile(sessionId, p.id)}
+              onClick={() => {
+                assignSessionProfile(sessionId, p.id);
+                onSelectProfile?.(p.id);
+              }}
             >
               <ChatAvatar profile={p} size="xs" />
               <span className="cp-row-label">

@@ -8,6 +8,8 @@ const chat = vi.hoisted(() => vi.fn<(o: { messages: unknown[]; model?: string })
 vi.mock('../src/engine/providers/llm', async (orig) => ({ ...(await orig<typeof import('../src/engine/providers/llm')>()), chat }));
 
 import { ChatProfileEditor } from '../src/components/chat/ChatProfileEditor';
+import { FeedList } from '../src/components/chat/FeedList';
+import { SessionsTab } from '../src/components/shell/settings/SessionsTab';
 import { SpaceTabsButton } from '../src/components/shell/SpaceTabsButton';
 import { sendAgentMessage } from '../src/engine/agent/conversation';
 import { deleteAssets } from '../src/engine/assetActions';
@@ -60,6 +62,14 @@ describe('custom model and @profile', () => {
   it('lists profiles in the composer @ menu', () => {
     P.createChatProfile({ name: 'Copywriter' });
     expect(P.profileMentionChoices(useStore.getState().chatProfiles).map((c) => c.mention)).toEqual(expect.arrayContaining(['@Default', '@Copywriter']));
+  });
+  it('splits @ProfileName mentions into linkable segments and ignores emails', () => {
+    const p = P.createChatProfile({ name: 'Art Director' });
+    const segs = P.splitProfileMentions(useStore.getState().chatProfiles, '@Art Director check mail@Default.com and @default');
+    expect(segs.filter((s) => s.profile).map((s) => [s.text, s.profile?.id])).toEqual([
+      ['@Art Director', p.id],
+      ['@default', P.DEFAULT_PROFILE_ID],
+    ]);
   });
 });
 
@@ -169,6 +179,39 @@ describe('editor and spaces', () => {
     // Deleting the default profile clears settings.defaultProfileId.
     P.deleteChatProfile(custom.id);
     expect(useStore.getState().settings.defaultProfileId).toBeUndefined();
+  });
+  it('SpaceTabsButton omits the count badge, SessionsTab uses custom SelectMenu (no native select), and @mention links open the profile', () => {
+    const sub = P.createChatProfile({ name: 'Subagent' });
+    const sid = newSession();
+    act(() => { setUi({ workspace: 'designer', home: false }); });
+    act(() => root.render(createElement(SpaceTabsButton, {})));
+    expect(host.querySelector('.space-tabs-count')).toBeNull();
+
+    // SessionsTab uses custom Popover SelectMenu instead of native <select>.
+    act(() => root.render(createElement(SessionsTab)));
+    expect(host.querySelector('select')).toBeNull();
+    const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Default chat profile"]')!;
+    act(() => trigger.click());
+    const opt = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((b) => b.textContent?.includes('Subagent'))!;
+    act(() => opt.click());
+    expect(useStore.getState().settings.defaultProfileId).toBe(sub.id);
+
+    // Sent user message transforms @Subagent into a clickable button opening that profile.
+    const opened: string[] = [];
+    useStore.setState((st) => ({
+      sessions: {
+        ...st.sessions,
+        [sid]: {
+          ...st.sessions[sid],
+          feed: [{ id: 'u1', type: 'user', mode: 'agent', text: '@Subagent hello', attachments: [], workspace: 'chat', createdAt: Date.now() }],
+        },
+      },
+    }));
+    act(() => root.render(createElement(FeedList, { sessionId: sid, studio: true, onOpenProfile: (id) => opened.push(id) })));
+    const mentionBtn = host.querySelector<HTMLButtonElement>('button.cp-mention-link')!;
+    expect(mentionBtn.textContent).toBe('@Subagent');
+    act(() => mentionBtn.click());
+    expect(opened).toEqual([sub.id]);
   });
 });
 

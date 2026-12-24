@@ -4,6 +4,7 @@ import { DEFAULT_PROFILE_ID, listChatProfiles } from '../../../store/chatProfile
 import { setSettings, useStore } from '../../../store/store';
 import type { SessionSpaceId } from '../SpaceTabsButton';
 import { Segmented } from '../../ui/primitives';
+import { SelectMenu } from '../../ui/SelectMenu';
 import { SetGroup, SetRow } from './SettingsRows';
 
 const SPACE_OPTIONS: Array<{ value: SessionSpaceId; label: string }> = [
@@ -41,16 +42,15 @@ export function SessionsTab() {
         label="Default chat profile"
         tip="Global profile assigned to new sessions when not created inside a project with its own default."
       >
-        <select
-          className="set-select"
-          aria-label="Default chat profile"
+        <SelectMenu
+          variant="chip"
+          align="end"
+          width={260}
+          ariaLabel="Default chat profile"
           value={selectedProfile}
-          onChange={(e) => setSettings({ defaultProfileId: e.target.value === DEFAULT_PROFILE_ID ? undefined : e.target.value })}
-        >
-          {profiles.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
+          options={profiles.map((p) => ({ value: p.id, label: p.name, detail: p.description }))}
+          onChange={(v) => setSettings({ defaultProfileId: v === DEFAULT_PROFILE_ID ? undefined : v })}
+        />
       </SetRow>
     </SetGroup>
   );
