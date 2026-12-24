@@ -186,6 +186,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
           <PageSizeForm
             initialWidth={active.width}
             initialHeight={active.height}
+            dpi={doc.dpi}
             resetKey={`${active.id}:${active.width}x${active.height}`}
             onSubmit={resizeActive}
           />

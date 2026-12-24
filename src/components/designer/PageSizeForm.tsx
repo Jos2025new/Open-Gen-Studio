@@ -31,26 +31,27 @@ export function PageSizeForm({
   unitLabel = 'Page unit',
   onSubmit,
 }: PageSizeFormProps) {
+  const safeDpi = typeof dpi === 'number' && Number.isFinite(dpi) && dpi > 0 ? dpi : DEFAULT_DPI;
   const [unit, setUnit] = useState<PageUnit>('px');
-  const [wStr, setWStr] = useState(() => String(pxToUnit(initialWidth, 'px', dpi)));
-  const [hStr, setHStr] = useState(() => String(pxToUnit(initialHeight, 'px', dpi)));
+  const [wStr, setWStr] = useState(() => String(pxToUnit(initialWidth, 'px', safeDpi)));
+  const [hStr, setHStr] = useState(() => String(pxToUnit(initialHeight, 'px', safeDpi)));
 
   useEffect(() => {
     if (resetKey === undefined) return;
-    setWStr(String(pxToUnit(initialWidth, unit, dpi)));
-    setHStr(String(pxToUnit(initialHeight, unit, dpi)));
+    setWStr(String(pxToUnit(initialWidth, unit, safeDpi)));
+    setHStr(String(pxToUnit(initialHeight, unit, safeDpi)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- changing unit converts typed inputs via handleUnitChange instead of resetting
-  }, [resetKey, dpi]);
+  }, [resetKey, safeDpi]);
 
   const handleUnitChange = (nextUnit: PageUnit) => {
     if (nextUnit === unit) return;
     const curW = Number(wStr);
     const curH = Number(hStr);
     if (Number.isFinite(curW) && curW > 0) {
-      setWStr(String(pxToUnit(unitToPx(curW, unit, dpi), nextUnit, dpi)));
+      setWStr(String(pxToUnit(unitToPx(curW, unit, safeDpi), nextUnit, safeDpi)));
     }
     if (Number.isFinite(curH) && curH > 0) {
-      setHStr(String(pxToUnit(unitToPx(curH, unit, dpi), nextUnit, dpi)));
+      setHStr(String(pxToUnit(unitToPx(curH, unit, safeDpi), nextUnit, safeDpi)));
     }
     setUnit(nextUnit);
   };
@@ -58,8 +59,8 @@ export function PageSizeForm({
   const valid = Number.isFinite(Number(wStr)) && Number.isFinite(Number(hStr)) && Number(wStr) > 0 && Number(hStr) > 0;
 
   const submit = () => {
-    const rawW = Math.round(unitToPx(Number(wStr), unit, dpi));
-    const rawH = Math.round(unitToPx(Number(hStr), unit, dpi));
+    const rawW = Math.round(unitToPx(Number(wStr), unit, safeDpi));
+    const rawH = Math.round(unitToPx(Number(hStr), unit, safeDpi));
     if (!Number.isFinite(rawW) || !Number.isFinite(rawH) || rawW < 1 || rawH < 1) return;
     onSubmit(Math.min(PAGE_MAX_SIDE, rawW), Math.min(PAGE_MAX_SIDE, rawH));
   };
