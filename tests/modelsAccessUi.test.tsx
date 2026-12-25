@@ -1,0 +1,321 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+vi.mock('../src/lib/idb', () => ({
+  stateDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined },
+  cacheDb: { get: async () => undefined, set: async () => undefined, del: async () => undefined },
+}));
+vi.mock('../src/engine/catalog', async (orig) => ({
+  ...(await orig<object>()),
+  loadCatalogs: async () => undefined,
+  loadLlmCatalog: async () => undefined,
+}));
+
+import { AccessBadge, accessKindForLlm } from '../src/components/ui/AccessBadge';
+import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../src/components/ui/LlmFilters';
+import { SettingsPanel } from '../src/components/shell/SettingsPanel';
+import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
+import { LocalGatewaysSection } from '../src/components/shell/settings/LocalGatewaysSection';
+import { WelcomeModal, openWelcomeGuide } from '../src/components/shell/WelcomeModal';
+import type { LlmModel } from '../src/engine/providers/llm';
+import { setSettings, setUi, useStore } from '../src/store/store';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+
+const initialSettings = useStore.getState().settings;
+const initialUi = useStore.getState().ui;
+
+let host: HTMLDivElement;
+let root: Root;
+
+function render(el: React.ReactElement) {
+  act(() => {
+    root.render(el);
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  setSettings({
+    ...initialSettings,
+    keys: { ...initialSettings.keys, nvidia: '' },
+    localGateways: [],
+    activeLocalGatewayId: undefined,
+    openrouterFreeOnly: false,
+    agent: { ...initialSettings.agent },
+  });
+  setUi({ ...initialUi, settingsOpen: false });
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => {
+    root.unmount();
+  });
+  host.remove();
+  vi.restoreAllMocks();
+});
+
+describe('AccessBadge & accessKindForLlm', () => {
+  it('renders compact accessible pills for Subscription, Free, API, and Local', () => {
+    render(
+      createElement(
+        'div',
+        null,
+        createElement(AccessBadge, { kind: 'subscription' }),
+        createElement(AccessBadge, { kind: 'free' }),
+        createElement(AccessBadge, { kind: 'api' }),
+        createElement(AccessBadge, { kind: 'local' }),
+      ),
+    );
+    const pills = [...host.querySelectorAll('.access-badge')];
+    expect(pills.map((p) => p.textContent)).toEqual(['Subscription', 'Free', 'API', 'Local']);
+    expect(pills.map((p) => p.getAttribute('data-access'))).toEqual(['subscription', 'free', 'api', 'local']);
+    expect(pills.map((p) => p.getAttribute('aria-label'))).toEqual([
+      'Access: Subscription',
+      'Access: Free',
+      'Access: API',
+      'Access: Local',
+    ]);
+  });
+
+  it('classifies offline, local_gateway, nvidia, free OpenRouter, and paid API models accurately', () => {
+    expect(accessKindForLlm('offline')).toBe('local');
+    expect(accessKindForLlm('local_gateway', { id: 'qwen3:8b' })).toBe('local');
+    expect(accessKindForLlm('nvidia', { id: 'meta/llama-3.3-70b-instruct' })).toBe('free');
+    expect(accessKindForLlm('openrouter', { id: 'openrouter/free' })).toBe('free');
+    expect(accessKindForLlm('openrouter', { id: 'google/gemma-3-27b-it:free', inputPrice: 0.1, outputPrice: 0.2 })).toBe('free');
+    expect(accessKindForLlm('openrouter', { id: 'zero/priced', inputPrice: 0, outputPrice: 0 })).toBe('free');
+    expect(accessKindForLlm('openrouter', { id: 'openai/gpt-6-luna', inputPrice: 0.5, outputPrice: 1.5 })).toBe('api');
+    expect(accessKindForLlm('nanogpt', { id: 'openai/gpt-6-luna', inputPrice: 0, outputPrice: 0 })).toBe('api');
+    expect(accessKindForLlm('atlas', { id: 'qwen/qwen3.8-max' })).toBe('api');
+  });
+});
+
+describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
+  it('renames the providers tab to Models & Access while preserving persisted value "providers"', () => {
+    render(createElement(SettingsPanel));
+    const tabs = [...host.querySelectorAll('.set-nav [role="tab"]')];
+    expect(tabs[0]?.textContent).toBe('Models & Access');
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+
+    act(() => {
+      (tabs[1] as HTMLElement).click();
+    });
+    expect(localStorage.getItem('ogs:settings-tab')).toBe('"agent"');
+
+    act(() => {
+      (tabs[0] as HTMLElement).click();
+    });
+    expect(localStorage.getItem('ogs:settings-tab')).toBe('"providers"');
+  });
+
+  it('renders Accounts & agents, Free & API providers, Local gateways, and Notifications', async () => {
+    const oauthSpy = vi.fn();
+    window.addEventListener('ogs:openrouter-oauth', oauthSpy);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ mask: 'ogs:****abcd' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+
+    render(createElement(ProvidersTab));
+
+    const groups = [...host.querySelectorAll('.set-group-head')].map((h) => h.textContent);
+    expect(groups).toEqual(['Accounts & agents', 'Free & API providers', 'Local gateways', 'Notifications']);
+
+    // Wave 2 account slots
+    const slots = [...host.querySelectorAll('[data-account-slot]')].map((el) => el.textContent);
+    expect(slots.some((t) => t?.includes('Antigravity'))).toBe(true);
+    expect(slots.some((t) => t?.includes('Codex / ChatGPT'))).toBe(true);
+    expect(slots.some((t) => t?.includes('Claude Code'))).toBe(true);
+
+    // OpenRouter free-only toggle & OAuth button
+    const freeToggle = host.querySelector('[role="switch"][aria-label="Free models only (:free)"]') as HTMLButtonElement;
+    expect(freeToggle).not.toBeNull();
+    expect(host.textContent).toContain('Blocks silent fallback to paid models');
+    act(() => freeToggle.click());
+    expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
+
+    const oauthBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Connect OpenRouter (OAuth)'))!;
+    expect(oauthBtn).toBeDefined();
+    act(() => oauthBtn.click());
+    expect(oauthSpy).toHaveBeenCalledTimes(1);
+    window.removeEventListener('ogs:openrouter-oauth', oauthSpy);
+
+    // NVIDIA NIM row + build.nvidia.com link
+    const nvidiaRow = host.querySelector('[data-provider="nvidia"]')!;
+    expect(nvidiaRow).not.toBeNull();
+    expect(nvidiaRow.querySelector('a')?.getAttribute('href')).toBe('https://build.nvidia.com');
+    const nvidiaInput = nvidiaRow.querySelector('input[aria-label="NVIDIA NIM (Free credits) API key"]') as HTMLInputElement;
+    expect(nvidiaInput).not.toBeNull();
+
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setter.call(nvidiaInput, 'nvapi-secret-abcd');
+      nvidiaInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      nvidiaInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/x/store/keys/nvidia',
+      expect.objectContaining({ method: 'PUT' }),
+    );
+  });
+});
+
+describe('LocalGatewaysSection', () => {
+  it('adds via presets, tests connection, activates local_gateway, toggles, and removes', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ id: 'm1' }, { id: 'm2' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    render(createElement(LocalGatewaysSection));
+
+    const addBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Add local or compatible service')) as HTMLButtonElement;
+    act(() => addBtn.click());
+
+    // Preset chips
+    const freellmChip = [...host.querySelectorAll('.gw-preset-chip')].find((b) => b.textContent === 'FreeLLMAPI') as HTMLButtonElement;
+    expect(freellmChip).toBeDefined();
+    act(() => freellmChip.click());
+
+    const nameInput = host.querySelector('input[aria-label="Gateway name"]') as HTMLInputElement;
+    const urlInput = host.querySelector('input[aria-label="Gateway base URL"]') as HTMLInputElement;
+    expect(nameInput.value).toBe('FreeLLMAPI');
+    expect(urlInput.value).toBe('http://127.0.0.1:3001/v1');
+
+    const saveBtn = [...host.querySelectorAll('button[type="submit"]')].find((b) => b.textContent?.includes('Save service')) as HTMLButtonElement;
+    act(() => saveBtn.click());
+
+    const savedList = useStore.getState().settings.localGateways ?? [];
+    expect(savedList).toHaveLength(1);
+    expect(savedList[0].preset).toBe('freellm');
+    expect(savedList[0].baseUrl).toBe('http://127.0.0.1:3001/v1');
+
+    // Test connection
+    const testBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Test connection')) as HTMLButtonElement;
+    await act(async () => {
+      testBtn.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/x/store/local-gateway',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'X-OGS-Target': 'http://127.0.0.1:3001/v1/models',
+          'X-OGS-Method': 'GET',
+          'X-OGS': '1',
+        }),
+      }),
+    );
+    expect(host.textContent).toContain('Connected · 2 models');
+
+    // Use as active
+    const activeBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Use as active'))!;
+    act(() => activeBtn.click());
+    expect(useStore.getState().settings.activeLocalGatewayId).toBe(savedList[0].id);
+    expect(useStore.getState().settings.agent.provider).toBe('local_gateway');
+
+    // Toggle disabled -> resets agent provider back to offline when no enabled gateway remains
+    const toggle = host.querySelector('[role="switch"][aria-label="Enable FreeLLMAPI"]') as HTMLButtonElement;
+    act(() => toggle.click());
+    expect(useStore.getState().settings.localGateways?.[0].enabled).toBe(false);
+    expect(useStore.getState().settings.agent.provider).toBe('offline');
+
+    // Remove
+    const removeBtn = host.querySelector('button[aria-label="Remove FreeLLMAPI"]') as HTMLButtonElement;
+    act(() => removeBtn.click());
+    expect(useStore.getState().settings.localGateways).toEqual([]);
+  });
+});
+
+describe('WelcomeModal', () => {
+  it('shows the 3 AI onboarding paths in setup and activates free mode on Start free', () => {
+    render(createElement(WelcomeModal));
+    act(() => {
+      openWelcomeGuide();
+    });
+
+    const dialog = document.body.querySelector('.welcome-dialog');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain('How do you want to use AI?');
+    expect(dialog?.textContent).toContain('Start free');
+    expect(dialog?.textContent).toContain('Local or free router');
+    expect(dialog?.textContent).toContain('Accounts on this computer / API');
+
+    const startFreeBtn = [...dialog!.querySelectorAll('.welcome-ai-card')].find((b) =>
+      b.textContent?.includes('Start free'),
+    ) as HTMLButtonElement;
+    expect(startFreeBtn).toBeDefined();
+    act(() => startFreeBtn.click());
+
+    expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
+    expect(useStore.getState().ui.settingsOpen).toBe(true);
+    expect(localStorage.getItem('ogs:settings-tab')).toBe('"providers"');
+  });
+});
+
+describe('LlmFilters', () => {
+  const models: LlmModel[] = [
+    { id: 'openrouter/free', name: 'Free Router', tools: true, vision: true },
+    { id: 'meta-llama/llama-3.3-70b:free', name: 'Llama 3.3 Free', tools: true, inputPrice: 0.2, outputPrice: 0.2 },
+    { id: 'zero/model', name: 'Zero Price', tools: true, inputPrice: 0, outputPrice: 0 },
+    { id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', tools: true, vision: true, inputPrice: 0.5, outputPrice: 1.5 },
+  ];
+
+  it('filters free models via filterLlmWithFree and renders the Free chip in LlmFilterBar', () => {
+    expect(filterLlmWithFree(models, { freeOnly: true }).map((m) => m.id)).toEqual([
+      'openrouter/free',
+      'meta-llama/llama-3.3-70b:free',
+      'zero/model',
+    ]);
+
+    const onFreeOnly = vi.fn();
+    render(
+      createElement(LlmFilterBar, {
+        caps: [],
+        onCaps: () => undefined,
+        sort: 'recommended',
+        onSort: () => undefined,
+        freeOnly: false,
+        onFreeOnly,
+      }),
+    );
+
+    const freeChip = [...host.querySelectorAll('button.ml-filter')].find((b) => b.textContent?.trim() === 'Free') as HTMLButtonElement;
+    expect(freeChip).toBeDefined();
+    expect(freeChip.getAttribute('aria-pressed')).toBe('false');
+    act(() => freeChip.click());
+    expect(onFreeOnly).toHaveBeenCalledWith(true);
+  });
+
+  it('renders AccessBadge inside LlmRowBody for Free, Local, API, and Subscription', () => {
+    render(
+      createElement(
+        'div',
+        null,
+        createElement(LlmRowBody, { m: models[1], provider: 'openrouter' }),
+        createElement(LlmRowBody, { m: models[3], provider: 'openrouter' }),
+        createElement(LlmRowBody, { m: models[3], provider: 'local_gateway' }),
+        createElement(LlmRowBody, { m: models[3], accessKind: 'subscription' }),
+      ),
+    );
+    const badges = [...host.querySelectorAll('.access-badge')].map((el) => el.textContent);
+    expect(badges).toEqual(['Free', 'API', 'Local', 'Subscription']);
+  });
+});
