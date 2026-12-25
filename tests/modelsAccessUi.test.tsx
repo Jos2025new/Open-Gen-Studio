@@ -126,22 +126,22 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     render(createElement(ProvidersTab));
 
     const groups = [...host.querySelectorAll('.set-group-head')].map((h) => h.textContent);
-    expect(groups).toEqual(['Accounts & agents', 'Free & API providers', 'Local gateways', 'Notifications']);
+    expect(groups).toEqual(['Start free', 'Accounts on this computer', 'Local apps', 'API keys', 'Notifications']);
 
-    // Wave 2 account slots
+    // Wave 2 account slots (friendly labels, no dev jargon)
     const slots = [...host.querySelectorAll('[data-account-slot]')].map((el) => el.textContent);
     expect(slots.some((t) => t?.includes('Antigravity'))).toBe(true);
     expect(slots.some((t) => t?.includes('Codex / ChatGPT'))).toBe(true);
     expect(slots.some((t) => t?.includes('Claude Code'))).toBe(true);
 
-    // OpenRouter free-only toggle & OAuth button
+    // OpenRouter free-only toggle & friendly Continue button
     const freeToggle = host.querySelector('[role="switch"][aria-label="Free models only (:free)"]') as HTMLButtonElement;
     expect(freeToggle).not.toBeNull();
-    expect(host.textContent).toContain('Applies to Agent LLM calls');
+    expect(host.textContent).toContain('Keeps your agent on $0 models');
     act(() => freeToggle.click());
     expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
 
-    const oauthBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Connect OpenRouter (OAuth)'))!;
+    const oauthBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Continue with OpenRouter'))!;
     expect(oauthBtn).toBeDefined();
     act(() => oauthBtn.click());
     expect(oauthSpy).toHaveBeenCalledTimes(1);

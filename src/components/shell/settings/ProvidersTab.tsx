@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Lock, Users } from '../../ui/icons';
+import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Sparkles, Users } from '../../ui/icons';
 import { WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
@@ -13,6 +13,7 @@ import { PROVIDER_LABELS } from '../../../engine/providers/types';
 import type { KeyProviderId, RemoteProviderId } from '../../../engine/types';
 import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
+import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button, Toggle } from '../../ui/primitives';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { SetGroup, SetRow } from './SettingsRows';
@@ -22,7 +23,7 @@ function providerMeta(id: KeyProviderId, openrouterFreeOnly: boolean) {
     return {
       label: 'NVIDIA NIM (Dev credits)',
       keysUrl: NVIDIA_KEYS_URL,
-      tip: 'Free developer credits on build.nvidia.com (catalog does not report per-token USD price)',
+      tip: 'Free developer credits on build.nvidia.com',
       accessKind: 'free' as const,
     };
   }
@@ -44,7 +45,6 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
       ? (s.catalog.llm.nvidia?.length ?? 0)
       : Object.values(s.catalog.models).filter((m) => m.provider === id).length,
   );
-  // A stored key is never in the page: the field shows its last 4 characters, and typing replaces the key.
   const [value, setValue] = useState(saved);
   const [show, setShow] = useState(false);
   useEffect(() => setValue(saved), [saved]);
@@ -63,7 +63,6 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
     }
     const remoteId: RemoteProviderId = id;
     await saveKey(remoteId, v);
-    // Schemas may include prices that depend on the key.
     setCatalog((c) => ({ schemas: Object.fromEntries(Object.entries(c.schemas).filter(([ref]) => !ref.startsWith(`${remoteId}::`))) }));
     void loadCatalogs({ force: true, preferRemote: Boolean(v) && !wasConnected });
     if (v && (remoteId === 'openrouter' || remoteId === 'nanogpt' || remoteId === 'atlas')) void loadLlmCatalog(remoteId);
@@ -78,7 +77,7 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
         <span className="prov-name">{meta.label}</span>
         <AccessBadge kind={meta.accessKind} />
         <span className="prov-status faint">
-          {!saved ? 'Not connected' : status === 'ready' ? `Connected · ${count} models` : status === 'error' ? 'Catalog error' : 'Loading models…'}
+          {!saved ? 'Not connected' : status === 'ready' ? `Connected · ${count} models` : status === 'error' ? 'Catalog error' : 'Loading…'}
         </span>
         <a className="prov-link" href={meta.keysUrl} target="_blank" rel="noreferrer" data-tip={meta.tip} aria-label={`${meta.label} keys page`}>
           <ExternalLink size={13} />
@@ -88,7 +87,7 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
         <input
           type={show ? 'text' : 'password'}
           value={value}
-          placeholder="API key"
+          placeholder="Paste API key"
           spellCheck={false}
           autoComplete="off"
           autoFocus={autoFocus}
@@ -106,13 +105,15 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
   );
 }
 
-/** Settings -> Models & Access: host accounts, free & API providers, local gateways, and notifications. */
+/** Settings -> Models & Access: stepped, friendly sign-in flow from free start to advanced API keys. */
 export function ProvidersTab() {
   const settings = useStore((s) => s.settings);
   const warning = useKeyWarning();
-  const otherRemoteProviders = REMOTE_PROVIDERS.filter((p) => p !== 'openrouter');
   const [orQuota, setOrQuota] = useState<OpenRouterKeyQuota | null>(null);
   const orKey = settings.keys.openrouter?.trim() ?? '';
+  const allKeyProviders: KeyProviderId[] = ['openrouter', 'nvidia', ...REMOTE_PROVIDERS.filter((p) => p !== 'openrouter')];
+  const connectedApiCount = allKeyProviders.filter((p) => Boolean(settings.keys[p]?.trim())).length;
+  const [keysOpen, setKeysOpen] = useState(connectedApiCount > 0);
 
   useEffect(() => {
     if (!orKey) {
@@ -132,43 +133,61 @@ export function ProvidersTab() {
     }
     void startOpenRouterPkce()
       .then((url) => openUrl(url))
-      .catch(() => toast('Could not start OpenRouter OAuth flow.', 'error'));
+      .catch(() => toast('Could not start OpenRouter sign-in.', 'error'));
   };
+
+  const isOrFreeActive = settings.agent.provider === 'openrouter' && isFreeLlmModel('openrouter', { id: settings.agent.model });
 
   return (
     <>
-      <SetGroup icon={Users} title="Accounts & agents">
-        <p className="set-note">
-          Ready for Wave 2 local subscription runtimes on this computer (Antigravity, Codex/ChatGPT, Claude Code).
-        </p>
-        {WAVE2_ACCOUNT_SLOTS.map((slot) => (
-          <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
-            <div className="acc-slot-main">
+      <SetGroup icon={Sparkles} title="Start free">
+        <div className="acc-hero">
+          <div className="acc-hero-head">
+            <AccessBrandIcon id="openrouter" />
+            <div className="acc-hero-copy">
               <div className="acc-slot-title">
-                <span className="prov-name">{slot.label}</span>
-                <AccessBadge kind="subscription" />
-                <code className="acc-runtime">{slot.runtime}</code>
+                <span className="prov-name">OpenRouter Free</span>
+                <AccessBadge kind="free" />
+                {orKey ? <span className="acc-status is-connected">Connected</span> : null}
               </div>
-              <span className="acc-slot-detail faint">{slot.detail}</span>
+              <span className="acc-slot-detail faint">
+                {orKey
+                  ? 'Ready to chat with free models.'
+                  : 'Free AI models, no credit card required.'}
+              </span>
             </div>
-            <span className="acc-status is-not_detected" data-status="coming_soon">
-              Coming in Wave 2
-            </span>
           </div>
-        ))}
-      </SetGroup>
 
-      <SetGroup icon={KeyRound} title="Free & API providers">
-        {warning ? <div className="prov-error" role="status">{warning}</div> : null}
-        <ProviderRow id="openrouter" />
-        <div className="prov-sub-row">
+          <div className="acc-hero-actions">
+            {!orKey ? (
+              <Button size="sm" variant="primary" icon={Link2} onClick={startOpenRouterOAuth}>
+                Continue with OpenRouter
+              </Button>
+            ) : !isOrFreeActive ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  activateOpenRouterFreeAgent();
+                  toast('OpenRouter Free is active for your agent', 'success');
+                }}
+              >
+                Use OpenRouter Free for my agent
+              </Button>
+            ) : (
+              <span className="acc-active-note">Active for your agent</span>
+            )}
+            {orKey ? (
+              <Button size="sm" variant="ghost" icon={Link2} onClick={startOpenRouterOAuth}>
+                Reconnect
+              </Button>
+            ) : null}
+          </div>
+
           <div className="prov-sub-toggle">
             <div className="prov-sub-copy">
-              <span className="prov-sub-label">
-                <Lock size={13} className="set-row-icon" aria-hidden />
-                Free agent models only (<code>:free</code>)
-              </span>
-              <span className="prov-sub-desc faint">Applies to Agent LLM calls (sends allow_fallbacks: false and blocks paid model selection; image/video billing unchanged)</span>
+              <span className="prov-sub-label">Free agent models only</span>
+              <span className="prov-sub-desc faint">Keeps your agent on $0 models (image/video billing unchanged)</span>
             </div>
             <Toggle
               checked={Boolean(settings.openrouterFreeOnly)}
@@ -181,38 +200,52 @@ export function ProvidersTab() {
               label="Free models only (:free)"
             />
           </div>
-          <div className="prov-sub-actions">
-            <Button size="sm" variant="secondary" icon={Link2} onClick={startOpenRouterOAuth}>
-              Connect OpenRouter (OAuth)
-            </Button>
-            {orKey && (settings.agent.provider !== 'openrouter' || !isFreeLlmModel('openrouter', { id: settings.agent.model })) ? (
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  activateOpenRouterFreeAgent();
-                  toast('OpenRouter Free is active for your agent', 'success');
-                }}
-              >
-                Use OpenRouter Free for my agent
-              </Button>
-            ) : null}
-            {orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number') ? (
-              <span className="faint" data-testid="or-free-quota">
-                Free daily requests: {orQuota.freeModelDailyRequests ?? 0}
-                {typeof orQuota.freeModelDailyLimit === 'number' ? ` / ${orQuota.freeModelDailyLimit}` : ''}
-                {typeof orQuota.freeModelDailyRemaining === 'number' ? ` (${orQuota.freeModelDailyRemaining} left)` : ''}
-              </span>
-            ) : null}
-          </div>
+
+          {orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number') ? (
+            <span className="faint acc-quota" data-testid="or-free-quota">
+              Free daily requests: {orQuota.freeModelDailyRequests ?? 0}
+              {typeof orQuota.freeModelDailyLimit === 'number' ? ` / ${orQuota.freeModelDailyLimit}` : ''}
+              {typeof orQuota.freeModelDailyRemaining === 'number' ? ` (${orQuota.freeModelDailyRemaining} left)` : ''}
+            </span>
+          ) : null}
         </div>
-        <ProviderRow id="nvidia" />
-        {otherRemoteProviders.map((p) => (
-          <ProviderRow key={p} id={p} />
+      </SetGroup>
+
+      <SetGroup icon={Users} title="Accounts on this computer">
+        {WAVE2_ACCOUNT_SLOTS.map((slot) => (
+          <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
+            <div className="acc-slot-lead">
+              <AccessBrandIcon id={slot.id} />
+              <div className="acc-slot-main">
+                <span className="prov-name">{slot.label}</span>
+                <span className="acc-slot-detail faint">Use your existing subscription</span>
+              </div>
+            </div>
+            <span className="acc-status is-not_detected" data-status="coming_soon">
+              Soon
+            </span>
+          </div>
         ))}
       </SetGroup>
 
       <LocalGatewaysSection />
+
+      <SetGroup icon={KeyRound} title="API keys">
+        <details className="acc-keys-fold" open={keysOpen} onToggle={(e) => setKeysOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary className="acc-keys-summary">
+            <span>Have your own API key?</span>
+            <span className="faint">
+              {connectedApiCount > 0 ? `${connectedApiCount} connected` : 'NVIDIA NIM, OpenRouter, fal.ai, NanoGPT, Atlas'}
+            </span>
+          </summary>
+          <div className="acc-keys-list">
+            {warning ? <div className="prov-error" role="status">{warning}</div> : null}
+            {allKeyProviders.map((p) => (
+              <ProviderRow key={p} id={p} />
+            ))}
+          </div>
+        </details>
+      </SetGroup>
 
       <SetGroup icon={Bell} title="Notifications">
         <SetRow icon={BellRing} label="Browser notification" tip="When a generation finishes while this tab is in the background, show a browser notification.">

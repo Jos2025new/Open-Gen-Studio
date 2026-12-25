@@ -216,10 +216,10 @@ export function LocalGatewaysSection() {
   };
 
   return (
-    <SetGroup icon={Network} title="Local gateways">
+    <SetGroup icon={Network} title="Local apps">
       {gateways.length === 0 ? (
         <p className="set-note">
-          Connect Ollama, LM Studio, FreeLLMAPI, OmniRoute, or any local OpenAI-compatible <code>/v1</code> endpoint.
+          Already running Ollama, LM Studio, FreeLLMAPI or OmniRoute? Connect it in two clicks.
         </p>
       ) : (
         gateways.map((gw) => {
