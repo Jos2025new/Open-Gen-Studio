@@ -269,7 +269,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     return screenToDocument({ x: clientX, y: clientY }, view, r);
   }, [view]);
 
-  const blocked = toolBlockReason(tool, active);
+  const blocked = board && tool === 'eraser' ? null : toolBlockReason(tool, active);
 
   const rasterMoveAt = useRef<{ d: Extract<Drag, { kind: 'objMove' }>; x: number; y: number } | null>(null);
   const rasterMoveFrame = useRef<number | null>(null);

@@ -30,7 +30,8 @@ export type Drag =
   | SampleDrag
   | ShapeDrag
   | { kind: 'stroke'; layerId: string | null; points: Array<[number, number, number]>; pen: boolean }
-  | { kind: 'bend'; layerId: string; stroke: number; point: number; startX: number; startY: number; base: Stroke[]; influence?: number; recorded?: boolean };
+  | { kind: 'bend'; layerId: string; stroke: number; point: number; startX: number; startY: number; base: Stroke[]; influence?: number; recorded?: boolean }
+  | { kind: 'vectorErase'; last: { x: number; y: number }; trail: Array<[number, number]>; radius: number; recorded: boolean };
 
 type Point = { x: number; y: number };
 export interface PointerHover {

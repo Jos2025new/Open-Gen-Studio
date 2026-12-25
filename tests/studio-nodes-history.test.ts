@@ -35,7 +35,7 @@ vi.mock('@xyflow/react', async (importOriginal) => {
     useStore: (selector: (state: { transform: [number, number, number] }) => unknown) => selector({ transform: [0, 0, 1] }),
     Background: () => null,
     MiniMap: () => null,
-    Panel: ({ children, className }: { children?: ReactNode; className?: string }) => createElement('div', { className }, children),
+    Panel: ({ children, className, role }: { children?: ReactNode; className?: string; role?: string }) => createElement('div', { className, role }, children),
     Handle: () => null,
     NodeToolbar: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   };
@@ -51,6 +51,7 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { EmbeddedNodeCanvas } from '../src/components/node/NodeWorkspace';
+import { useDeleteRequest } from '../src/components/node/LinkBar';
 import type { Generation, GraphNode } from '../src/engine/types';
 import { createSession, useStore } from '../src/store/store';
 
@@ -156,5 +157,47 @@ describe('embedded Nodes history and keyboard scope', () => {
     press(document.body, { key: 'z', ctrlKey: true });
     expect(nodes()).toHaveLength(1);
     expect(nodes()[0].data).toMatchObject({ generationId: 'job' });
+  });
+
+  it('asks contextual confirmation on Trash icon click ({ confirm: true }) while keyboard Delete stays immediate', async () => {
+    await addNode('Text');
+    await addNode('Text');
+    expect(nodes()).toHaveLength(2);
+    const [first, second] = nodes();
+
+    let api!: ReturnType<typeof useDeleteRequest>;
+    function Harness() {
+      api = useDeleteRequest(sid, () => undefined);
+      return api.card;
+    }
+    const hHost = document.createElement('div');
+    document.body.append(hHost);
+    const hRoot = createRoot(hHost);
+    act(() => hRoot.render(createElement(Harness)));
+
+    // Icon click: asks confirmation, Cancel keeps the node
+    act(() => api.request([first.id], [], undefined, { confirm: true }));
+    expect(nodes()).toHaveLength(2);
+    const dialog = hHost.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    const cancelBtn = [...hHost.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!;
+    act(() => cancelBtn.click());
+    expect(nodes()).toHaveLength(2);
+    expect(hHost.querySelector('[role="alertdialog"]')).toBeNull();
+
+    // Icon click again + confirm Delete removes the node
+    act(() => api.request([first.id], [], undefined, { confirm: true }));
+    const confirmBtn = [...hHost.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Delete')!;
+    act(() => confirmBtn.click());
+    expect(nodes()).toHaveLength(1);
+    expect(nodes()[0].id).toBe(second.id);
+
+    // Keyboard Delete (del.before): deletes immediately without dialog
+    await act(async () => { await api.before({ nodes: [{ id: second.id }], edges: [] }); });
+    expect(nodes()).toHaveLength(0);
+    expect(hHost.querySelector('[role="alertdialog"]')).toBeNull();
+
+    act(() => hRoot.unmount());
+    hHost.remove();
   });
 });

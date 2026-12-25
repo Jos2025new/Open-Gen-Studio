@@ -59,6 +59,7 @@
 .studio-view-open { display: inline-flex; align-items: center; gap: 0.25rem; height: 1.625rem; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 500; }
 .studio-view-open:hover { color: var(--text); border-color: var(--border-strong); }
 .node-canvas.is-embedded { position: relative; }
+.node-canvas.is-embedded .node-problems { bottom: 3.5rem; }
 .node-canvas.is-embedded .node-empty { position: absolute; left: 0; right: 0; top: 40%; width: auto; transform: none; margin: 0; text-align: center; pointer-events: none; font-size: var(--fs-s); }
 .studio-node-controls.canvas-navigation { flex-direction: row; align-items: center; gap: 0.125rem; padding: 0.25rem; max-width: calc(100% - var(--sp-3) * 2); overflow-x: auto; }
 .studio-node-sep, .studio-dock-sep { width: 1px; height: 1.125rem; background: var(--border); margin: 0 0.125rem; flex-shrink: 0; }

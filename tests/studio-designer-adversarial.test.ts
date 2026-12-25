@@ -16,6 +16,7 @@ import { EmbeddedDesignerBar } from '../src/components/studio/EmbeddedDesignerBa
 import { addEmptyLayer, newBlankDoc, redoDoc, undoDoc } from '../src/engine/design/actions';
 import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { newStroke } from '../src/engine/design/strokes';
+import { eraseVectorAreas, eraseVectorStep } from '../src/engine/design/vectorBoardErase';
 import type { VectorShape } from '../src/engine/types';
 import { setDoc, setUi, useStore } from '../src/store/store';
 
@@ -125,5 +126,39 @@ describe('embedded Designer heterogeneous selections', () => {
     expect(colors()).toEqual(['#111111', '#222222']);
     act(() => redoDoc(sid, doc().id));
     expect(colors()).toEqual(['#00ff00', '#00ff00']);
+  });
+
+  it('whiteboard vector eraser rubs out Lineart strokes and filled shapes in one Undo step and skips locked layers', () => {
+    const unlocked = addEmptyLayer(sid, doc().id, 'vector')!;
+    const locked = addEmptyLayer(sid, doc().id, 'vector')!;
+    const stroke = { ...newStroke([[0, 50, 0.5], [100, 50, 0.5]], useStore.getState().ui.lineart, false), id: 'st-1' };
+    const rect: VectorShape = { ...shape('rect-1', null, 0), type: 'rect', x: 10, y: 10, w: 80, h: 80, fill: '#3366ff' };
+    const lockedStroke = { ...newStroke([[0, 50, 0.5], [100, 50, 0.5]], useStore.getState().ui.lineart, false), id: 'st-locked' };
+    setDoc(sid, doc().id, (d) => ({
+      ...d,
+      layers: d.layers.map((l) => l.id === unlocked && l.type === 'vector'
+        ? { ...l, strokes: [stroke], shapes: [rect] }
+        : l.id === locked && l.type === 'vector'
+          ? { ...l, locked: true, strokes: [lockedStroke] }
+          : l),
+    }));
+
+    const gesture = { recorded: false };
+    const touchedStroke = eraseVectorStep(sid, doc().id, { x: 40, y: 50 }, { x: 60, y: 50 }, 12, gesture);
+    const touchedArea = eraseVectorAreas(sid, doc().id, [[40, 50], [60, 50]], 12, gesture);
+    expect(touchedStroke).toBe(true);
+    expect(touchedArea).toBe(true);
+    expect(gesture.recorded).toBe(true);
+
+    const uLayer = () => doc().layers.find((l) => l.id === unlocked && l.type === 'vector') as Extract<typeof doc extends () => infer D ? D extends { layers: (infer L)[] } ? L : never : never, { type: 'vector' }>;
+    const lLayer = () => doc().layers.find((l) => l.id === locked && l.type === 'vector') as Extract<typeof doc extends () => infer D ? D extends { layers: (infer L)[] } ? L : never : never, { type: 'vector' }>;
+    expect(uLayer().strokes!.length).toBeGreaterThanOrEqual(2);
+    expect(uLayer().shapes[0].type).toBe('path');
+    expect(lLayer().strokes).toHaveLength(1);
+    expect(lLayer().strokes![0].id).toBe('st-locked');
+
+    act(() => undoDoc(sid, doc().id));
+    expect(uLayer().strokes).toHaveLength(1);
+    expect(uLayer().shapes[0].type).toBe('rect');
   });
 });

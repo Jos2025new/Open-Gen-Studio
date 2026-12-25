@@ -52,7 +52,7 @@ import { useCanvasShortcuts } from './useCanvasShortcuts';
 
 const nodeTypes = { studio: StudioNode, group: GroupNode };
 
-/** `embedded`: Studio's board. A smaller canvas: no Add node, Operations, import from chat or top bar; shortcuts only while focus is inside it. */
+/** `embedded`: Studio's board. Essential controls (Add node, Undo/Redo, Delete, Zoom/Fit, Operations); shortcuts only while focus is inside it. */
 function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?: boolean }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const insideRef = useBoardFocus(embedded ? canvasRef : undefined);
@@ -362,7 +362,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
             insideRef={insideRef}
             add={<AddNodeMenu placement="top-start" onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} />}
             selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
-            onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}
+            onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet], undefined, { confirm: true })}
           />
         ) : (
         <CanvasNavigation
@@ -377,7 +377,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
           onTool={pickTool}
           selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
           selectedIds={liveSelected}
-          onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}
+          onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet], undefined, { confirm: true })}
           omni={omni}
         />)}
         <CanvasProblems notices={notices} onJump={jumpToNode} />

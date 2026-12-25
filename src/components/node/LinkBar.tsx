@@ -67,13 +67,15 @@ export function LinkBar({ sessionId, graph, selected }: { sessionId: string; gra
   );
 }
 
-export const DeleteRequestContext = createContext<((nodeIds: string[], edgeIds?: string[], beforeDelete?: () => void) => void) | null>(null);
+export type DeleteRequestOptions = { confirm?: boolean };
+export const DeleteRequestContext = createContext<((nodeIds: string[], edgeIds?: string[], beforeDelete?: () => void, options?: DeleteRequestOptions) => void) | null>(null);
 export const useDeleteRequestContext = () => useContext(DeleteRequestContext);
 
 /** A system node is a pointer: removing it only takes it off the canvas. When it holds model links, ask first.
- *  A non-empty ordinary group asks whether to ungroup or delete with contents; empty and special groups delete directly. */
+ *  A non-empty ordinary group asks whether to ungroup or delete with contents; empty and special groups delete directly.
+ *  Icon clicks can pass `{ confirm: true }` to ask before deleting regular nodes/links, while keyboard Delete stays immediate. */
 export function useDeleteRequest(sessionId: string, afterDelete: (nodes: string[], edges: string[]) => void) {
-  const [ask, setAsk] = useState<{ nodes: string[]; edges: string[]; groups?: string[]; beforeDelete?: () => void } | null>(null);
+  const [ask, setAsk] = useState<{ nodes: string[]; edges: string[]; groups?: string[]; system?: boolean; beforeDelete?: () => void } | null>(null);
   const graph = useStore((s) => s.sessions[sessionId]?.graph);
   const nonEmptyGroups = (ids: string[]) => {
     const g = useStore.getState().sessions[sessionId]?.graph ?? graph;
@@ -135,13 +137,15 @@ export function useDeleteRequest(sessionId: string, afterDelete: (nodes: string[
     }
     afterDeleteRef.current([...groupIds, ...dropGroups, ...realNodes], edgeIds);
   }, [sessionId]);
-  const askOrRun = (nodeIds: string[], edgeIds: string[] = [], beforeDelete?: () => void) => {
+  const askOrRun = (nodeIds: string[], edgeIds: string[] = [], beforeDelete?: () => void, forceConfirm = false) => {
     const groups = nonEmptyGroups(nodeIds);
     if (groups.length) { setAsk({ nodes: nodeIds, edges: edgeIds, groups, beforeDelete }); return; }
-    if (needsConfirm(nodeIds)) { setAsk({ nodes: nodeIds, edges: edgeIds, beforeDelete }); return; }
+    if (needsConfirm(nodeIds)) { setAsk({ nodes: nodeIds, edges: edgeIds, system: true, beforeDelete }); return; }
+    if (forceConfirm && (nodeIds.length || edgeIds.length)) { setAsk({ nodes: nodeIds, edges: edgeIds, beforeDelete }); return; }
     runDelete(nodeIds, edgeIds, beforeDelete);
   };
-  const request = (nodeIds: string[], edgeIds: string[] = [], beforeDelete?: () => void) => askOrRun(nodeIds, edgeIds, beforeDelete);
+  const request = (nodeIds: string[], edgeIds: string[] = [], beforeDelete?: () => void, options?: DeleteRequestOptions) =>
+    askOrRun(nodeIds, edgeIds, beforeDelete, Boolean(options?.confirm));
   const card = useMemo(() => {
     if (!ask || !graph) return null;
     if (ask.groups?.length) {
@@ -157,14 +161,32 @@ export function useDeleteRequest(sessionId: string, afterDelete: (nodes: string[
         </Panel>
       );
     }
-    const names = ask.nodes.map((id) => graph.nodes.find((n) => n.id === id)?.data.title ?? id).join(', ');
-    const links = graph.edges.filter((e) => ask.nodes.includes(e.source) || ask.nodes.includes(e.target)).length;
+    if (ask.system) {
+      const names = ask.nodes.map((id) => graph.nodes.find((n) => n.id === id)?.data.title ?? id).join(', ');
+      const links = graph.edges.filter((e) => ask.nodes.includes(e.source) || ask.nodes.includes(e.target)).length;
+      return (
+        <Panel position="top-center" className="link-bar confirm-pop" role="alertdialog" aria-label="Remove from canvas">
+          <p>Remove <strong>{names}</strong> from the canvas? It only takes the node off the canvas; the data stays where it is. {links} link{links === 1 ? '' : 's'} (models included) will be detached.</p>
+          <div className="spend-actions">
+            <Button variant="ghost" onClick={() => setAsk(null)}>Cancel</Button>
+            <Button variant="danger" onClick={() => { runDelete(ask.nodes, ask.edges, ask.beforeDelete); setAsk(null); }}>Remove</Button>
+          </div>
+        </Panel>
+      );
+    }
+    const realNodes = ask.nodes.filter((id) => graph.nodes.some((n) => n.id === id));
+    const singleName = realNodes.length === 1 ? (graph.nodes.find((n) => n.id === realNodes[0])?.data.title ?? realNodes[0]) : null;
+    const message = realNodes.length === 1
+      ? <>Delete <strong>{singleName}</strong>? Its results stay in the Library.</>
+      : realNodes.length > 1
+        ? <>Delete <strong>{realNodes.length} nodes</strong>? Their results stay in the Library.</>
+        : <>Remove <strong>{ask.edges.length} link{ask.edges.length === 1 ? '' : 's'}</strong>?</>;
     return (
-      <Panel position="top-center" className="link-bar confirm-pop" role="alertdialog" aria-label="Remove from canvas">
-        <p>Remove <strong>{names}</strong> from the canvas? It only takes the node off the canvas; the data stays where it is. {links} link{links === 1 ? '' : 's'} (models included) will be detached.</p>
+      <Panel position="top-center" className="link-bar confirm-pop" role="alertdialog" aria-label="Delete selected">
+        <p>{message}</p>
         <div className="spend-actions">
           <Button variant="ghost" onClick={() => setAsk(null)}>Cancel</Button>
-          <Button variant="danger" onClick={() => { runDelete(ask.nodes, ask.edges, ask.beforeDelete); setAsk(null); }}>Remove</Button>
+          <Button variant="danger" onClick={() => { runDelete(ask.nodes, ask.edges, ask.beforeDelete); setAsk(null); }}>Delete</Button>
         </div>
       </Panel>
     );
