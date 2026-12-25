@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Lock, Users } from '../../ui/icons';
-import { WAVE2_ACCOUNT_SLOTS, type AccountStatus } from '../../../engine/accessTypes';
+import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
-import { LOCAL_WRITE } from '../../../lib/disk';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
 import { loadCatalogs, loadLlmCatalog } from '../../../engine/catalog';
+import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
+import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
+import { openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
 import { PROVIDER_SITES, REMOTE_PROVIDERS } from '../../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../../engine/providers/types';
 import type { KeyProviderId, RemoteProviderId } from '../../../engine/types';
@@ -22,36 +24,11 @@ const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   login_required: 'Login required',
 };
 
-const NVIDIA_SITE = 'https://build.nvidia.com';
-
-async function saveNvidiaKey(value: string): Promise<void> {
-  const v = value.trim();
-  const setNvidia = (next: string) => setSettings((s) => ({ keys: { ...s.keys, nvidia: next } }));
-  try {
-    if (!v) {
-      const r = await fetch('/x/store/keys/nvidia', { method: 'DELETE', headers: LOCAL_WRITE });
-      if (!r.ok) throw new Error('delete');
-      setNvidia('');
-      return;
-    }
-    const r = await fetch('/x/store/keys/nvidia', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
-      body: JSON.stringify({ key: v }),
-    });
-    if (!r.ok) throw new Error('put');
-    const j = (await r.json()) as { mask?: string };
-    setNvidia(j.mask || v);
-  } catch {
-    setNvidia(v);
-  }
-}
-
 function providerMeta(id: KeyProviderId, openrouterFreeOnly: boolean) {
   if (id === 'nvidia') {
     return {
       label: 'NVIDIA NIM (Free credits)',
-      keysUrl: NVIDIA_SITE,
+      keysUrl: NVIDIA_KEYS_URL,
       tip: 'Get free developer credits at build.nvidia.com',
       accessKind: 'free' as const,
     };
@@ -86,7 +63,7 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
     if (v === saved) return;
     const wasConnected = Boolean(saved);
     if (id === 'nvidia') {
-      await saveNvidiaKey(v);
+      await saveKey('nvidia', v);
       if (v) void loadLlmCatalog('nvidia');
       toast(v ? 'NVIDIA NIM key saved' : 'NVIDIA NIM disconnected', 'success');
       return;
@@ -141,11 +118,28 @@ export function ProvidersTab() {
   const settings = useStore((s) => s.settings);
   const warning = useKeyWarning();
   const otherRemoteProviders = REMOTE_PROVIDERS.filter((p) => p !== 'openrouter');
+  const [orQuota, setOrQuota] = useState<OpenRouterKeyQuota | null>(null);
+  const orKey = settings.keys.openrouter?.trim() ?? '';
+
+  useEffect(() => {
+    if (!orKey) {
+      setOrQuota(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchOpenRouterQuota(orKey).then((q) => {
+      if (!cancelled) setOrQuota(q);
+    });
+    return () => { cancelled = true; };
+  }, [orKey]);
 
   const startOpenRouterOAuth = () => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('ogs:openrouter-oauth'));
     }
+    void startOpenRouterPkce()
+      .then((url) => openUrl(url))
+      .catch(() => toast('Could not start OpenRouter OAuth flow.', 'error'));
   };
 
   return (
@@ -193,6 +187,12 @@ export function ProvidersTab() {
             <Button size="sm" variant="secondary" icon={Link2} onClick={startOpenRouterOAuth}>
               Connect OpenRouter (OAuth)
             </Button>
+            {orQuota && typeof orQuota.freeModelDailyRequests === 'number' ? (
+              <span className="faint" data-testid="or-free-quota">
+                Free daily requests: {orQuota.freeModelDailyRequests}
+                {orQuota.freeModelDailyLimit ? ` / ${orQuota.freeModelDailyLimit}` : ''}
+              </span>
+            ) : null}
           </div>
         </div>
         <ProviderRow id="nvidia" />

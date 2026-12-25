@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bot, Box, Brain, Eye, Check, ChevronDown, Cpu, Gauge, Lightbulb, ListChecks, MessagesSquare, Search } from '../../ui/icons';
 import { hasLlmAccess } from '../../../engine/accessTypes';
 import { loadLlmCatalog, pickAgentModel, repickAgentModel } from '../../../engine/catalog';
-import { LLM_LABELS, LLM_TIERS, filterLlm, limitedLlmFallback, llmMakers, type LlmCapability, type LlmModel, type LlmSort } from '../../../engine/providers/llm';
+import { LLM_LABELS, LLM_TIERS, limitedLlmFallback, llmMakers, type LlmCapability, type LlmModel, type LlmSort } from '../../../engine/providers/llm';
 import type { LlmProviderId } from '../../../engine/types';
 import { setSettings, toast, useStore } from '../../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../../ui/Popover';
 import { Button, Chip, Segmented, Spinner } from '../../ui/primitives';
 import { VisionTag } from '../../ui/VisionTag';
-import { LlmFilterBar, LlmRowBody } from '../../ui/LlmFilters';
+import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../../ui/LlmFilters';
 import { PeopleLookRow } from '../PeopleLookRow';
 import { SetGroup, SetRow } from './SettingsRows';
 
@@ -21,6 +21,7 @@ function LlmModelPicker() {
   const [q, setQ] = useState('');
   const [browseAll, setBrowseAll] = useState(false);
   const [caps, setCaps] = useState<LlmCapability[]>([]);
+  const [freeOnly, setFreeOnly] = useState(false);
   const [sort, setSort] = useState<LlmSort>('recommended');
   const [maker, setMaker] = useState('');
   const [shown, setShown] = useState(100);
@@ -38,11 +39,11 @@ function LlmModelPicker() {
   );
   const needle = q.trim().toLowerCase();
   // Any filter or order shows the whole catalog through it; otherwise the recommended tiers first.
-  const full = browseAll || Boolean(needle) || caps.length > 0 || Boolean(maker) || sort !== 'recommended' || !groups.length;
-  const list = useMemo(() => (full ? filterLlm(models ?? [], { caps, q: needle, sort, maker }) : []), [full, models, caps, needle, sort, maker]);
+  const full = browseAll || Boolean(needle) || caps.length > 0 || freeOnly || Boolean(maker) || sort !== 'recommended' || !groups.length;
+  const list = useMemo(() => (full ? filterLlmWithFree(models ?? [], { caps, q: needle, sort, maker, freeOnly }) : []), [full, models, caps, needle, sort, maker, freeOnly]);
   const makers = useMemo(() => llmMakers(models ?? []), [models]);
   // Long catalogs render in steps of 100; the button says how many remain, nothing is cut silently.
-  useEffect(() => setShown(100), [caps, needle, sort, maker, provider]);
+  useEffect(() => setShown(100), [caps, freeOnly, needle, sort, maker, provider]);
   if (!provider) return null;
   const current = models?.find((m) => m.id === agent.model);
   const row = (m: LlmModel) => (
@@ -56,7 +57,7 @@ function LlmModelPicker() {
         pop.close();
       }}
     >
-      <LlmRowBody m={m} />
+      <LlmRowBody m={m} provider={provider} />
       {m.id === agent.model ? <Check size={14} className="ml-check" /> : null}
     </button>
   );
@@ -73,7 +74,7 @@ function LlmModelPicker() {
           <Search size={14} />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search agent models" />
         </div>
-        <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} />
+        <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} freeOnly={freeOnly} onFreeOnly={setFreeOnly} />
         <div className="ml-scroll">
           {full && !list.length && status !== 'loading' ? <div className="ml-empty">No model matches these filters.</div> : null}
           {status === 'loading' ? (
@@ -146,7 +147,11 @@ export function AgentTab() {
   const settings = useStore((s) => s.settings);
   const engines: Array<{ value: LlmProviderId | 'offline'; label: string; tip: string }> = [
     { value: 'offline', label: 'Local', tip: 'Built-in planner, no LLM' },
-    ...(['openrouter', 'nanogpt', 'atlas'] as const).map((p) => ({ value: p, label: LLM_LABELS[p], tip: settings.keys[p] ? `Agent via ${LLM_LABELS[p]}` : `Add a ${LLM_LABELS[p]} key first` })),
+    ...(['openrouter', 'nvidia', 'local_gateway', 'nanogpt', 'atlas'] as const).map((p) => ({
+      value: p,
+      label: LLM_LABELS[p],
+      tip: hasLlmAccess(settings, p) ? `Agent via ${LLM_LABELS[p]}` : `Configure ${LLM_LABELS[p]} in Models & Access first`,
+    })),
   ];
   const setEngine = (v: LlmProviderId | 'offline') => {
     if (v !== 'offline' && !hasLlmAccess(settings, v)) {

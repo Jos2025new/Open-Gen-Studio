@@ -9,6 +9,7 @@ import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@xyflow/react/dist/style.css';
 import { startKeySync } from './engine/providerKeys';
+import { completeOpenRouterPkceFromUrl } from './engine/providers/openrouterFree';
 // Registers the load migration into the store; explicit so a saved v1 graph is upgraded whatever else loads first.
 import './engine/nodecore/migrate';
 // Registers Designer and Nodes hooks into storeBindings so src/store/store.ts never statically imports domain modules.
@@ -80,6 +81,14 @@ installActiveKit();
 installOwnFonts();
 
 startKeySync();
+if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+  void completeOpenRouterPkceFromUrl(window.location.href).then((done) => {
+    if (!done) return;
+    const clean = new URL(window.location.href);
+    clean.searchParams.delete('code');
+    window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+  });
+}
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

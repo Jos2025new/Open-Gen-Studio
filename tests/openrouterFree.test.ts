@@ -11,13 +11,13 @@ vi.mock('../src/lib/idb', () => ({
   putAssetBlob: async () => undefined,
 }));
 
+import { fetchOpenRouterQuota } from '../src/engine/providers/llm';
 import {
   assertNoPaidFallback,
   buildOpenRouterAuthUrl,
   completeOpenRouterPkceFromUrl,
   createPkcePair,
   exchangeOpenRouterPkceCode,
-  fetchOpenRouterQuota,
   FreeOnlyFallbackError,
   isFreeLlmModel,
   OPENROUTER_FREE_ROUTER,

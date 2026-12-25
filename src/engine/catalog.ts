@@ -7,7 +7,9 @@ import { LOCAL_IMAGE_REF, LOCAL_VIDEO_REF } from './providers/demo';
 import { listLlmModels, pickDefaultLlm } from './providers/llm';
 import { parseModelRef } from './providers/types';
 import { isVideoOpEngine, VIDEO_OP_ENGINES, type OpEngine } from './ops';
+import { activeLocalGateway } from './accessTypes';
 import { MEDIA_KINDS, type LlmProviderId, type MediaKind, type ModelSchema, type ModelSummary, type ProviderId, type RemoteProviderId, type TranscriberSummary } from './types';
+import { isFreeLlmModel, OPENROUTER_FREE_ROUTER } from './providers/openrouterFree';
 import { rememberSessionModel } from './agent/sessionModel';
 import { setCatalog, setComposer, setComposerMedia, setSettings, useStore } from '../store/store';
 
@@ -89,11 +91,18 @@ export function loadLlmCatalog(provider: LlmProviderId): Promise<void> {
 
 async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
   try {
-    const models = await listLlmModels(provider);
+    const settings = get().settings;
+    const models = await listLlmModels(provider, {
+      gateway: provider === 'local_gateway' ? activeLocalGateway(settings) : undefined,
+      apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined,
+    });
     setCatalog((c) => ({ llm: { ...c.llm, [provider]: models }, llmStatus: { ...c.llmStatus, [provider]: 'ready' } }));
     const agent = get().settings.agent;
     if (agent.provider === provider && (!agent.model || !models.some((m) => m.id === agent.model))) {
-      const pick = pickDefaultLlm(models, agent.tier);
+      const pick =
+        provider === 'openrouter' && settings.openrouterFreeOnly
+          ? (models.find((m) => m.id === OPENROUTER_FREE_ROUTER)?.id ?? models.find((m) => isFreeLlmModel('openrouter', m) && m.tools)?.id)
+          : pickDefaultLlm(models, agent.tier);
       if (pick) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
     }
   } catch {

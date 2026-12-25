@@ -1,8 +1,12 @@
 import { providerFetch } from '../../lib/providerFetch';
 import { AbortedError, HttpError, NetworkError, extractErrorMessage, isAbort, readSse, requestJson } from '../../lib/http';
+import type { LocalGatewayConfig, OpenRouterKeyQuota } from '../accessTypes';
 import type { LlmMessage, LlmProviderId } from '../types';
+import { chatLocalGateway, listLocalGatewayModels } from './localGateway';
 import { NANO_BASE } from './nanogpt';
+import { nvidiaHeaders, parseNvidiaModels } from './nvidia';
 import { orHeaders } from './openrouter';
+import { OPENROUTER_FREE_ROUTER, OR_KEY_URL, assertNoPaidFallback, parseOpenRouterQuota } from './openrouterFree';
 import { cachedJson } from './shared';
 
 /* OpenAI-compatible chat completions for the agent (OpenRouter, NanoGPT, Atlas Cloud). */
@@ -92,6 +96,7 @@ const TOP_LLM = [
 
 function headers(provider: LlmProviderId, key: string): Record<string, string> {
   if (provider === 'openrouter') return orHeaders(key);
+  if (provider === 'nvidia') return nvidiaHeaders(key);
   return { Authorization: `Bearer ${key}` };
 }
 
@@ -103,11 +108,38 @@ function perMillion(v: unknown, unit: 'token' | 'million'): number | undefined {
   return unit === 'token' ? n * 1_000_000 : n;
 }
 
-export async function listLlmModels(provider: LlmProviderId): Promise<LlmModel[]> {
-  return (await cachedJson(`llm:v4:${provider}`, 12 * 3600 * 1000, () => fetchLlmModels(provider)))!;
+/** Queries OpenRouter key quota and daily free-tier limits (`GET /api/v1/key`). Never throws. */
+export async function fetchOpenRouterQuota(apiKey: string): Promise<OpenRouterKeyQuota | null> {
+  const key = apiKey.trim();
+  if (!key) return null;
+  try {
+    const res = await providerFetch(OR_KEY_URL, { method: 'GET', headers: orHeaders(key) });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown> } | null;
+    return parseOpenRouterQuota(json);
+  } catch {
+    return null;
+  }
 }
 
-async function fetchLlmModels(provider: LlmProviderId): Promise<LlmModel[]> {
+export async function listLlmModels(provider: LlmProviderId, opts?: { gateway?: LocalGatewayConfig | null; apiKey?: string }): Promise<LlmModel[]> {
+  if (provider === 'local_gateway') {
+    if (!opts?.gateway) return [];
+    return listLocalGatewayModels(opts.gateway);
+  }
+  return (await cachedJson(`llm:v4:${provider}`, 12 * 3600 * 1000, () => fetchLlmModels(provider, opts?.apiKey)))!;
+}
+
+async function fetchLlmModels(provider: LlmProviderId, apiKey?: string): Promise<LlmModel[]> {
+  if (provider === 'nvidia') {
+    const res = await providerFetch(ENDPOINTS.nvidia.models, {
+      method: 'GET',
+      headers: apiKey ? nvidiaHeaders(apiKey) : undefined,
+    });
+    if (!res.ok) throw new HttpError(res.status, `NVIDIA NIM error ${res.status}`, undefined);
+    const body = (await res.json()) as { data?: unknown[] };
+    return parseNvidiaModels(body.data ?? []);
+  }
   const res = await requestJson<{ data: Loose[] }>(ENDPOINTS[provider].models);
   const out: LlmModel[] = [];
   for (const m of res.data ?? []) {
@@ -162,6 +194,17 @@ async function fetchLlmModels(provider: LlmProviderId): Promise<LlmModel[]> {
       contextLength: typeof m.context_length === 'number' ? m.context_length : undefined,
       inputPrice,
       outputPrice,
+    });
+  }
+  if (provider === 'openrouter' && !out.some((m) => m.id === OPENROUTER_FREE_ROUTER)) {
+    out.unshift({
+      id: OPENROUTER_FREE_ROUTER,
+      name: 'Free Models Router',
+      tools: true,
+      vision: true,
+      description: 'Automatically routes only across free OpenRouter models without falling back to paid models.',
+      inputPrice: 0,
+      outputPrice: 0,
     });
   }
   return out;
@@ -312,6 +355,10 @@ export async function chat(opts: {
   effort?: ReasoningEffort;
   /** Ask the provider to stream the model's reasoning instead of hiding it (it thinks the same either way). */
   showReasoning?: boolean;
+  /** When true on OpenRouter, block any paid model or silent fallback to a paid model. */
+  openrouterFreeOnly?: boolean;
+  /** Active local gateway config when provider === 'local_gateway'. */
+  localGateway?: LocalGatewayConfig | null;
   signal: AbortSignal;
   onText?: (delta: string, full: string) => void;
   /** Reasoning fragments, when the provider streams them. */
@@ -321,6 +368,11 @@ export async function chat(opts: {
   /** Told when the provider refused the reasoning settings and the answer runs without them. */
   onNotice?: (text: string) => void;
 }): Promise<ChatResult> {
+  assertNoPaidFallback({
+    provider: opts.provider,
+    requestedModel: opts.model,
+    openrouterFreeOnly: opts.openrouterFreeOnly,
+  });
   const anthropic = isAnthropicModel(opts.model);
   const systemMessage = anthropic && opts.system
     ? { role: 'system' as const, content: [{ type: 'text' as const, text: opts.system, cache_control: { type: 'ephemeral' as const } }] }
@@ -337,8 +389,11 @@ export async function chat(opts: {
     stream: true,
     max_tokens: 16000,
   };
-  if (opts.provider === 'openrouter') body.usage = { include: true };
-  if (opts.provider !== 'openrouter') body.stream_options = { include_usage: true };
+  if (opts.provider === 'openrouter') {
+    body.usage = { include: true };
+    if (opts.model.endsWith(':free')) body.provider = { allow_fallbacks: false };
+  }
+  if (opts.provider !== 'openrouter' && opts.provider !== 'local_gateway') body.stream_options = { include_usage: true };
   const reasoning = reasoningBody(opts.provider, opts.effort, opts.showReasoning === true);
 
   // A provider that goes silent (no headers, or no chunk mid-stream) would hang the turn forever: after STALL_MS of
@@ -369,15 +424,21 @@ export async function chat(opts: {
   async function stream(): Promise<ChatResult> {
   const t0 = Date.now();
   const send = async (withReasoning: boolean): Promise<Response> => {
+    const payload = withReasoning ? { ...body, ...reasoning } : body;
     try {
+      if (opts.provider === 'local_gateway') {
+        if (!opts.localGateway) throw new NetworkError('No active local gateway configured.');
+        return await chatLocalGateway(opts.localGateway, payload, watch.signal);
+      }
       return await providerFetch(ENDPOINTS[opts.provider].chat, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers(opts.provider, opts.apiKey) },
-        body: JSON.stringify(withReasoning ? { ...body, ...reasoning } : body),
+        body: JSON.stringify(payload),
         signal: watch.signal,
       });
     } catch (err) {
       if (isAbort(err)) throw new AbortedError();
+      if (err instanceof NetworkError) throw err;
       throw new NetworkError(`Could not reach ${LLM_LABELS[opts.provider]}. Check your connection.`);
     }
   };
@@ -422,6 +483,14 @@ export async function chat(opts: {
       continue;
     }
     if (chunk.error) throw new HttpError(500, extractErrorMessage(chunk, 'Model error'), chunk);
+    if (opts.provider === 'openrouter' && typeof chunk.model === 'string') {
+      assertNoPaidFallback({
+        provider: opts.provider,
+        requestedModel: opts.model,
+        actualModel: chunk.model,
+        openrouterFreeOnly: opts.openrouterFreeOnly,
+      });
+    }
     const u = chunk.usage as Loose | undefined;
     if (u && (typeof u.cost === 'number' || (typeof u.prompt_tokens === 'number' && typeof u.completion_tokens === 'number'))) {
       const out = u.completion_tokens_details as Loose | undefined;

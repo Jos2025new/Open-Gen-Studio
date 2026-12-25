@@ -1,8 +1,6 @@
-import { providerFetch } from '../../lib/providerFetch';
 import type { OpenRouterKeyQuota } from '../accessTypes';
 import { saveKey } from '../providerKeys';
 import type { LlmProviderId } from '../types';
-import { orHeaders } from './openrouter';
 
 export type { OpenRouterKeyQuota } from '../accessTypes';
 
@@ -10,7 +8,7 @@ export const OPENROUTER_FREE_ROUTER = 'openrouter/free';
 export const OR_PKCE_VERIFIER_KEY = 'ogs:or-pkce-verifier';
 const OR_AUTH_URL = 'https://openrouter.ai/auth';
 const OR_PKCE_EXCHANGE_URL = 'https://openrouter.ai/api/v1/auth/keys';
-const OR_KEY_URL = 'https://openrouter.ai/api/v1/key';
+export const OR_KEY_URL = 'https://openrouter.ai/api/v1/key';
 
 /** True when a model is free to invoke (local gateway, `:free`, `openrouter/free`, or 0/0 OpenRouter pricing). */
 export function isFreeLlmModel(
@@ -70,36 +68,27 @@ export function assertNoPaidFallback(opts: {
   }
 }
 
-/** Queries OpenRouter key quota and daily free-tier limits (`GET /api/v1/key`). Never throws. */
-export async function fetchOpenRouterQuota(apiKey: string): Promise<OpenRouterKeyQuota | null> {
-  const key = apiKey.trim();
-  if (!key) return null;
-  try {
-    const res = await providerFetch(OR_KEY_URL, { method: 'GET', headers: orHeaders(key) });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { data?: Record<string, unknown> } | null;
-    const d = json?.data;
-    if (!d || typeof d !== 'object') return null;
+/** Normalizes the JSON body from `GET https://openrouter.ai/api/v1/key`. */
+export function parseOpenRouterQuota(json: { data?: Record<string, unknown> } | null | undefined): OpenRouterKeyQuota | null {
+  const d = json?.data;
+  if (!d || typeof d !== 'object') return null;
 
-    const isFreeTier = typeof d.is_free_tier === 'boolean' ? d.is_free_tier : undefined;
-    const limitRemaining = typeof d.limit_remaining === 'number' ? d.limit_remaining : d.limit_remaining === null ? null : undefined;
-    const freeModelDailyLimit = isFreeTier !== undefined
-      ? (isFreeTier ? 50 : 1000)
-      : (typeof limitRemaining === 'number' ? (limitRemaining < 10 ? 50 : 1000) : undefined);
+  const isFreeTier = typeof d.is_free_tier === 'boolean' ? d.is_free_tier : undefined;
+  const limitRemaining = typeof d.limit_remaining === 'number' ? d.limit_remaining : d.limit_remaining === null ? null : undefined;
+  const freeModelDailyLimit = isFreeTier !== undefined
+    ? (isFreeTier ? 50 : 1000)
+    : (typeof limitRemaining === 'number' ? (limitRemaining < 10 ? 50 : 1000) : undefined);
 
-    return {
-      label: typeof d.label === 'string' && d.label.trim() ? d.label.trim() : undefined,
-      usageDaily: typeof d.usage_daily === 'number' ? d.usage_daily : undefined,
-      limit: typeof d.limit === 'number' ? d.limit : d.limit === null ? null : undefined,
-      limitRemaining,
-      isFreeTier,
-      freeModelDailyRequests: typeof d.free_model_daily_requests === 'number' ? d.free_model_daily_requests : undefined,
-      freeModelDailyLimit,
-      fetchedAt: Date.now(),
-    };
-  } catch {
-    return null;
-  }
+  return {
+    label: typeof d.label === 'string' && d.label.trim() ? d.label.trim() : undefined,
+    usageDaily: typeof d.usage_daily === 'number' ? d.usage_daily : undefined,
+    limit: typeof d.limit === 'number' ? d.limit : d.limit === null ? null : undefined,
+    limitRemaining,
+    isFreeTier,
+    freeModelDailyRequests: typeof d.free_model_daily_requests === 'number' ? d.free_model_daily_requests : undefined,
+    freeModelDailyLimit,
+    fetchedAt: Date.now(),
+  };
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -155,7 +144,7 @@ export async function exchangeOpenRouterPkceCode(code: string, verifier?: string
   if (!resolvedVerifier) throw new Error('Missing OpenRouter PKCE verifier.');
 
   try {
-    const res = await providerFetch(OR_PKCE_EXCHANGE_URL, {
+    const res = await fetch(OR_PKCE_EXCHANGE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
