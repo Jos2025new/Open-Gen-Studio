@@ -294,6 +294,10 @@
     display: none !important;
   }
 
+  .main:has(.workspace.ws-chat.has-studio-board.studio-mobile-board) > .topbar {
+    display: none;
+  }
+
   .workspace.ws-chat.has-studio-board.studio-mobile-board > .studio-board {
     display: flex;
     position: absolute;
@@ -303,6 +307,24 @@
     bottom: 0;
     width: 100% !important;
     border-left: 0;
+  }
+
+  .studio-board .studio-views {
+    padding: var(--sp-1) var(--sp-2);
+  }
+
+  .studio-board .studio-view {
+    width: 2.25rem;
+    height: 2rem;
+    padding: 0;
+  }
+
+  .studio-board .studio-view-icon {
+    display: inline-flex;
+  }
+
+  .studio-board .studio-view-label {
+    display: none;
   }
 }
 

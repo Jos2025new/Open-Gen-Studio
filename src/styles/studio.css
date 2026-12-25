@@ -51,7 +51,8 @@
 .studio-board-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .studio-board-main > .space-board, .studio-board-main > .node-canvas { flex: 1; min-height: 0; }
 .studio-views { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); }
-.studio-view { height: 1.75rem; padding: 0 var(--sp-3); border-radius: var(--r-s); color: var(--text-3); font-size: var(--fs-s); font-weight: 500; }
+.studio-view { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 1.75rem; padding: 0 var(--sp-3); border-radius: var(--r-s); color: var(--text-3); font-size: var(--fs-s); font-weight: 500; }
+.studio-view-icon { display: none; flex-shrink: 0; }
 .studio-view:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
 .studio-view.is-active { background: var(--active-bg); color: var(--active-text); }
 .studio-view:disabled { opacity: .45; cursor: default; }

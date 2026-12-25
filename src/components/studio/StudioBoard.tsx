@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
-import { ArrowRight, X } from '../ui/icons';
+import { ArrowRight, DesignerIcon, Image as ImageIcon, Network, X, type LucideIcon } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { SPACES, openSpace } from '../shell/navModel';
 import { SpaceBoard } from '../space/SpaceBoard';
@@ -7,7 +7,11 @@ import { EmbeddedNodeCanvas } from '../node/NodeWorkspace';
 import { EmbeddedDesigner } from './EmbeddedDesigner';
 import { BOARD_MIN, boardMax, setStudioBoard, useStudioBoard, type StudioView } from '../../lib/studioBoard';
 
-const VIEWS: Array<{ id: StudioView; label: string }> = [{ id: 'assets', label: 'Generations' }, { id: 'nodes', label: 'Nodes' }, { id: 'designer', label: 'Designer' }];
+const VIEWS: Array<{ id: StudioView; label: string; icon: LucideIcon }> = [
+  { id: 'assets', label: 'Generations', icon: ImageIcon },
+  { id: 'nodes', label: 'Nodes', icon: Network },
+  { id: 'designer', label: 'Designer', icon: DesignerIcon },
+];
 
 /** Studio's right column: the Generations board (Done and Ongoing), resizable and closable. Closed, the composer's Show generations control reopens it. */
 export function StudioBoard() {
@@ -45,7 +49,15 @@ export function StudioBoard() {
       onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setStudioBoard({ width: width + (e.key === 'ArrowLeft' ? 16 : -16) }); } }} />
     <div className="studio-board-main">
       <div className="studio-views" role="tablist" aria-label="Board view">
-        {VIEWS.map((v) => <button key={v.id} type="button" role="tab" aria-selected={view === v.id} className={`studio-view ${view === v.id ? 'is-active' : ''}`} onClick={() => setStudioBoard({ view: v.id })}>{v.label}</button>)}
+        {VIEWS.map((v) => {
+          const Icon = v.icon;
+          return (
+            <button key={v.id} type="button" role="tab" aria-selected={view === v.id} aria-label={v.label} title={v.label} className={`studio-view ${view === v.id ? 'is-active' : ''}`} onClick={() => setStudioBoard({ view: v.id })}>
+              <Icon className="studio-view-icon" size={16} aria-hidden="true" />
+              <span className="studio-view-label">{v.label}</span>
+            </button>
+          );
+        })}
         <span className="studio-views-end">
           {view === 'nodes' || view === 'designer' ? (
             <button
