@@ -208,6 +208,28 @@
 .welcome-btn:hover { background: var(--surface-hover); color: var(--text); }
 .welcome-btn.is-primary { background: var(--accent-ui, var(--accent)); border-color: transparent; color: var(--accent-fg, #0b0b0c); font-weight: 600; }
 
+.welcome-ai-paths { display: flex; flex-direction: column; gap: 0.5rem; }
+.welcome-ai-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.welcome-ai-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.6875rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
+  border-radius: 0.625rem;
+  background: var(--surface-2);
+  color: var(--text-2);
+  text-align: left;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.welcome-ai-card:hover { border-color: color-mix(in srgb, var(--accent-ui, var(--accent)) 55%, transparent); background: var(--surface-hover); color: var(--text); }
+.welcome-ai-card strong { font-size: var(--fs-s); color: var(--text); }
+.welcome-ai-badges { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.125rem; }
+
 @media (max-width: 560px) {
   .welcome-launch-grid { grid-template-columns: minmax(0, 1fr); }
+  .welcome-ai-grid { grid-template-columns: minmax(0, 1fr); }
 }

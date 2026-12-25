@@ -25,7 +25,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 it('the sections sit in a side rail, each with its icon, and the chosen one is remembered', () => {
   const rail = [...host.querySelectorAll('.set-nav [role="tab"]')];
-  expect(rail.map((b) => b.textContent)).toEqual(['Providers', 'Agent', 'Sessions', 'Operations', 'Budget', 'Look', 'Data', 'Shortcuts']);
+  expect(rail.map((b) => b.textContent)).toEqual(['Models & Access', 'Agent', 'Sessions', 'Operations', 'Budget', 'Look', 'Data', 'Shortcuts']);
   expect(rail.every((b) => b.querySelector('svg'))).toBe(true);
   expect(rail[0].getAttribute('aria-selected')).toBe('true');
   tab('Budget');
@@ -34,7 +34,7 @@ it('the sections sit in a side rail, each with its icon, and the chosen one is r
 });
 
 it('each section groups its rows under titled cards, and rows lead with an icon', () => {
-  expect(groups()).toEqual(['Notifications', 'API keys']);
+  expect(groups()).toEqual(['Accounts & agents', 'Free & API providers', 'Local gateways', 'Notifications']);
   tab('Operations');
   expect(groups()).toEqual(['Image', 'Video', 'Audio']);
   const rows = [...host.querySelectorAll('.set-group-body > .set-row')];

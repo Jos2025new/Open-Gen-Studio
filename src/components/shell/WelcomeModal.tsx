@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, DesignerIcon, Image as ImageIcon, Lock, MessageSquare, Minus, Network, Plug, Plus, SquarePlus, X } from '../ui/icons';
 import { ACCENT_CHOICES, TEXT_SCALES, currentTextScale, readTheme, setAccent, setBase, stepTextScale, subscribePrefs, type AccentChoice, type BaseChoice } from '../../lib/theme';
-import { setUi } from '../../store/store';
+import { setSettings, setUi } from '../../store/store';
 import { setStudioHub } from '../../lib/studioHub';
+import { AccessBadge } from '../ui/AccessBadge';
 import { IconButton } from '../ui/primitives';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { SPACES, newCanvas, newDesign, openSpace } from './navModel';
@@ -132,6 +133,11 @@ export function WelcomeModal() {
     setUi({ settingsOpen: true });
   };
 
+  const startFree = () => {
+    setSettings({ openrouterFreeOnly: true });
+    openProviders();
+  };
+
   const tabIndex = TABS.findIndex((t) => t.id === tab);
 
   return createPortal(
@@ -170,6 +176,30 @@ export function WelcomeModal() {
         <div className="welcome-body" role="tabpanel">
           {tab === 'setup' && (
             <div className="welcome-step">
+              <div className="welcome-ai-paths">
+                <h3>How do you want to use AI?</h3>
+                <div className="welcome-ai-grid">
+                  <button type="button" className="welcome-ai-card" onClick={startFree}>
+                    <span className="welcome-ai-badges"><AccessBadge kind="free" /></span>
+                    <strong>Start free</strong>
+                    <span>OpenRouter <code>:free</code> / NVIDIA NIM free credits</span>
+                  </button>
+                  <button type="button" className="welcome-ai-card" onClick={openProviders}>
+                    <span className="welcome-ai-badges"><AccessBadge kind="local" /></span>
+                    <strong>Local or free router</strong>
+                    <span>FreeLLMAPI, OmniRoute, Ollama, LM Studio</span>
+                  </button>
+                  <button type="button" className="welcome-ai-card" onClick={openProviders}>
+                    <span className="welcome-ai-badges">
+                      <AccessBadge kind="subscription" />
+                      <AccessBadge kind="api" />
+                    </span>
+                    <strong>Accounts on this computer / API</strong>
+                    <span>Existing API keys or upcoming host accounts</span>
+                  </button>
+                </div>
+              </div>
+
               <h3>Make it comfortable</h3>
               <p className="welcome-copy">Pick your theme and text size. Adjust anytime in Settings or with <kbd>Ctrl</kbd> + <kbd>+</kbd>/<kbd>−</kbd>.</p>
               <div className="welcome-field">
@@ -270,7 +300,7 @@ export function WelcomeModal() {
               </div>
               <button type="button" className="welcome-key-bar" onClick={openProviders}>
                 <Plug size={15} aria-hidden />
-                <span><strong>Have an API key?</strong> Connect OpenRouter, fal.ai, NanoGPT or Atlas Cloud</span>
+                <span><strong>Models &amp; Access:</strong> Connect free tiers, API keys, or local gateways</span>
                 <ArrowRight size={14} aria-hidden />
               </button>
             </div>

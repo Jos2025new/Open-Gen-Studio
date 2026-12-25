@@ -18,7 +18,7 @@ import './settings/Settings.css';
 
 type Tab = 'providers' | 'agent' | 'sessions' | 'ops' | 'budget' | 'look' | 'data' | 'keys';
 const TABS: Array<{ value: Tab; label: string; icon: LucideIcon }> = [
-  { value: 'providers', label: 'Providers', icon: Plug },
+  { value: 'providers', label: 'Models & Access', icon: Plug },
   { value: 'agent', label: 'Agent', icon: Bot },
   { value: 'sessions', label: 'Sessions', icon: MessagesSquare },
   { value: 'ops', label: 'Operations', icon: Workflow },
