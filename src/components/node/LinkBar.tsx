@@ -175,12 +175,18 @@ export function useDeleteRequest(sessionId: string, afterDelete: (nodes: string[
       );
     }
     const realNodes = ask.nodes.filter((id) => graph.nodes.some((n) => n.id === id));
+    const realGroups = ask.nodes.filter((id) => graph.groups?.some((g) => g.id === id));
     const singleName = realNodes.length === 1 ? (graph.nodes.find((n) => n.id === realNodes[0])?.data.title ?? realNodes[0]) : null;
+    const singleGroupName = realGroups.length === 1 ? (graph.groups?.find((g) => g.id === realGroups[0])?.title ?? realGroups[0]) : null;
     const message = realNodes.length === 1
       ? <>Delete <strong>{singleName}</strong>? Its results stay in the Library.</>
       : realNodes.length > 1
         ? <>Delete <strong>{realNodes.length} nodes</strong>? Their results stay in the Library.</>
-        : <>Remove <strong>{ask.edges.length} link{ask.edges.length === 1 ? '' : 's'}</strong>?</>;
+        : realGroups.length === 1
+          ? <>Delete <strong>{singleGroupName}</strong>?</>
+          : realGroups.length > 1
+            ? <>Delete <strong>{realGroups.length} groups</strong>?</>
+            : <>Remove <strong>{ask.edges.length} link{ask.edges.length === 1 ? '' : 's'}</strong>?</>;
     return (
       <Panel position="top-center" className="link-bar confirm-pop" role="alertdialog" aria-label="Delete selected">
         <p>{message}</p>

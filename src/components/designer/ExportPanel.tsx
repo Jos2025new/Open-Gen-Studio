@@ -288,7 +288,7 @@ export function ExportPanel({
       const batchFmt = settings.format !== 'pdf' && settings.format !== 'pdfx4' ? settings.format : undefined;
       const baseName = filename.trim() || doc.name;
       const wholeSingleBatch = pageScope === 'objects' && !!batchFmt && !settings.outputs?.length && !(settings.preset === 'instagram' && settings.fitInstagram);
-      if (!isPdfx && (pageScope === 'all' || (pageScope === 'single' && !!batchFmt) || wholeSingleBatch)) {
+      if (!isPdfx && (pageScope === 'all' || (pageScope === 'single' && !!batchFmt && mode !== 'simple') || wholeSingleBatch)) {
         const batchFormat = batchFmt ?? 'png';
         const withBg = pageColor !== null;
         const scale = typeof settings.size === 'number' ? settings.size : (geometry?.scale ?? 1);
@@ -507,7 +507,7 @@ export function ExportPanel({
           docHeight={chosenPage.height}
           pages={pages}
           pageScope={pageScope}
-          selectedPageId={currentSelectedPageId}
+          selectedPageId={chosenPage.id}
           onPickPage={(value) => {
             if (value === 'all') {
               setPageScope('all');

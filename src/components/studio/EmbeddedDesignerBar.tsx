@@ -100,7 +100,7 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
       token: undefined,
       onColor: () => undefined,
       size: {
-        label: 'Eraser', unit: 'px', min: 1, max: 240, value: uiBrushSize,
+        label: 'Eraser size', unit: 'px', min: 1, max: 240, value: uiBrushSize,
         set: (size: number) => setUi({ brush: { ...useStore.getState().ui.brush, size } }),
         disabled: false,
       },

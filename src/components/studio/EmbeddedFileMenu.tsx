@@ -41,6 +41,25 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
   const redoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canRedo(doc.id));
   const pageCount = doc ? pagesOf(doc).length : 0;
   const closeFile = () => { filePop.close(); setFileView('menu'); };
+  const renderNewItems = (onDone: () => void) => (
+    <>
+      <DocBackgroundChoice />
+      {DOC_PRESETS.map((p) => (
+        <MenuItem
+          key={p.id}
+          label={
+            <span className="preset-menu-label">
+              <span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>
+              {p.label}
+            </span>
+          }
+          detail={`${p.width} × ${p.height}`}
+          onClick={() => { newBlankDoc(sessionId, p); onDone(); }}
+        />
+      ))}
+      <NewKitItems sessionId={sessionId} space="studio" onDone={onDone} />
+    </>
+  );
 
   const setExportOpen = exportPop.setOpen;
   useEffect(() => {
@@ -100,21 +119,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
                   {doc && <MenuItem icon={ArrowUpFromLine} label="Export…" onClick={() => setFileView('export')} />}
                 </>
               )}
-              {fileView === 'new' && <DocBackgroundChoice />}
-              {fileView === 'new' && DOC_PRESETS.map((p) => (
-                <MenuItem
-                  key={p.id}
-                  label={
-                    <span className="preset-menu-label">
-                      <span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>
-                      {p.label}
-                    </span>
-                  }
-                  detail={`${p.width} × ${p.height}`}
-                  onClick={() => { newBlankDoc(sessionId, p); closeFile(); }}
-                />
-              ))}
-              {fileView === 'new' && <NewKitItems sessionId={sessionId} space="studio" onDone={closeFile} />}
+              {fileView === 'new' && renderNewItems(closeFile)}
               {fileView === 'open' && doc && <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />}
               {fileView === 'library' && doc && (
                 <SaveDesignToLibrary
@@ -144,21 +149,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
         />
         <Popover open={newPop.open} anchor={newPop.ref} onClose={newPop.close} placement="bottom-start" width={250} label="New design">
           <div className="menu" role="menu">
-            <DocBackgroundChoice />
-            {DOC_PRESETS.map((p) => (
-              <MenuItem
-                key={p.id}
-                label={
-                  <span className="preset-menu-label">
-                    <span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>
-                    {p.label}
-                  </span>
-                }
-                detail={`${p.width} × ${p.height}`}
-                onClick={() => { newBlankDoc(sessionId, p); newPop.close(); }}
-              />
-            ))}
-            <NewKitItems sessionId={sessionId} space="studio" onDone={newPop.close} />
+            {renderNewItems(newPop.close)}
           </div>
         </Popover>
       </div>

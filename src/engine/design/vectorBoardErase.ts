@@ -4,6 +4,7 @@ import { setDoc } from '../../store/store';
 import { getDoc } from './docActions';
 import { record } from './history';
 import { objectPicks, setObjectPicks } from './objectSelection';
+import { pickable } from './objectGroupTree';
 import { eraseStroke } from './strokeCut';
 import { erasePath } from './vectorErase';
 import { eraseArea } from './pathBoolean';
@@ -101,6 +102,7 @@ export function eraseVectorStep(
       let shapesChanged = false;
       const out: VectorShape[] = [];
       for (const s of layer.shapes) {
+        if (!pickable(layer, s)) { out.push(s); continue; }
         const segs = outlineOf(s);
         if (isFilledClosed(s, segs)) { out.push(s); continue; }
         let pieces: Seg[][] = [segs];
