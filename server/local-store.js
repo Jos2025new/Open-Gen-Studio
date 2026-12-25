@@ -10,6 +10,7 @@ import { BROTLI_MAX_BYTES, handleUnbrotli } from './brotli.js';
 import { EPS_MAX_BYTES, handleEps } from './eps.js';
 import { PROVIDERS, createKeyStore, maskOf, sanitizeKeysInText } from './keys.js';
 import { handleJoin, joinArgs } from './media-join.js';
+import { handleLocalGatewayProxy } from './local-gateway.js';
 import { handleProxy } from './provider-proxy.js';
 import { recordLosses, recordsBody } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
@@ -175,7 +176,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
     }
 
     // Keys and provider calls (docs/seguridad.md): the page never holds a key. Same loopback and X-OGS checks as every write.
-    if (path === '/keys' || path.startsWith('/keys/') || path === '/proxy') {
+    if (path === '/keys' || path.startsWith('/keys/') || path === '/proxy' || path === '/local-gateway') {
       if (path === '/keys' && req.method === 'GET') return send(200, JSON.stringify({ ...(await keys.status()), migrated: m.migrated, failed: m.failed }), 'application/json');
       if (path.startsWith('/keys/')) {
         const p = path.slice('/keys/'.length);
@@ -190,6 +191,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
         if (req.method === 'DELETE') { await keys.remove(p); return send(204); }
       }
       if (path === '/proxy' && req.method === 'POST') return handleProxy(req, res, keys);
+      if (path === '/local-gateway' && req.method === 'POST') return handleLocalGatewayProxy(req, res);
       return send(405, 'method not allowed');
     }
 
