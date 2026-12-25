@@ -109,6 +109,54 @@ describe('the Designer view of the Studio board', () => {
     act(() => document.querySelectorAll<HTMLElement>('.studio-layer-name')[rows.length - 1].click());
     expect(doc().activeLayerId).not.toBe(second);
   });
+  it('edits picked shape opacity/stroke with Undo and supports picked Lineart strokes in Select mode', async () => {
+    const { setObjectPick } = await import('../src/engine/design/objectSelection');
+    const { undoDoc } = await import('../src/engine/design/actions');
+    const { newStroke } = await import('../src/engine/design/strokes');
+    const { EmbeddedDesignerBar } = await import('../src/components/studio/EmbeddedDesignerBar');
+    const shape1 = { id: 'sh1', type: 'rect' as const, x: 10, y: 10, w: 100, h: 100, fill: '#3b82f6', stroke: '#ffffff', strokeWidth: 4, strokeToken: { kit: 'k1', token: 't1', value: '#ffffff' }, radius: 0 };
+    const shape2 = { id: 'sh2', type: 'rect' as const, x: 140, y: 10, w: 100, h: 100, fill: '#ef4444', stroke: null, strokeWidth: 0, radius: 0 };
+    const stroke1 = newStroke([[0, 0, 0.5], [50, 50, 0.5]], useStore.getState().ui.lineart, false);
+    const lid = addEmptyLayer(sid, doc().id, 'vector')!;
+    setDoc(sid, doc().id, (d) => ({
+      ...d,
+      layers: d.layers.map((l) => (l.id === lid && l.type === 'vector' ? { ...l, shapes: [shape1, shape2], strokes: [stroke1] } : l)),
+    }));
+    setUi({ tool: 'move' });
+    setObjectPick(doc().id, { layerId: lid, ids: ['sh1'] });
+    function LiveBar() {
+      const liveDoc = useStore((s) => s.sessions[sid].docs[0]);
+      return createElement(EmbeddedDesignerBar, { sessionId: sid, doc: liveDoc });
+    }
+    render(createElement(LiveBar));
+
+    // Change opacity on sh1 only (not sh2) and verify Undo reverts it.
+    act(() => q('button[aria-label="Opacity"]')!.click());
+    const opInput = document.querySelector<HTMLInputElement>('.popover input[type="range"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(opInput, '40');
+      opInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const vecAfterOp = doc().layers.find((l) => l.id === lid)!;
+    expect(vecAfterOp.type === 'vector' && vecAfterOp.shapes[0].fillOpacity).toBeCloseTo(0.4, 2);
+    expect(vecAfterOp.type === 'vector' && vecAfterOp.shapes[1].fillOpacity).toBeUndefined();
+    act(() => undoDoc(sid, doc().id));
+    const vecAfterUndo = doc().layers.find((l) => l.id === lid)!;
+    expect(vecAfterUndo.type === 'vector' && vecAfterUndo.shapes[0].fillOpacity).toBeUndefined();
+
+    // Clear stroke via None and verify strokeToken is cleared too.
+    act(() => q('button[aria-label="Stroke"]')!.click());
+    act(() => document.querySelector<HTMLButtonElement>('.studio-stroke-clear')!.click());
+    const vecNoStroke = doc().layers.find((l) => l.id === lid)!;
+    expect(vecNoStroke.type === 'vector' && vecNoStroke.shapes[0].stroke).toBeNull();
+    expect(vecNoStroke.type === 'vector' && vecNoStroke.shapes[0].strokeToken).toBeUndefined();
+
+    // Pick Lineart stroke and verify Line size + Opacity are enabled.
+    act(() => { setObjectPick(doc().id, { layerId: lid, ids: [stroke1.id] }); });
+    expect((q('button[aria-label="Line size"]') as HTMLButtonElement | null)?.disabled).toBe(false);
+    expect((q('button[aria-label="Opacity"]') as HTMLButtonElement | null)?.disabled).toBe(false);
+    setObjectPick(doc().id, null);
+  });
   it('the compact whiteboard bottom bar switches tools, opens Elements and Transparency, and disables Color on Eraser', () => {
     addEmptyLayer(sid, doc().id, 'raster');
     setStudioBoard({ view: 'designer' });

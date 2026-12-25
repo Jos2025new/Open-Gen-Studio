@@ -43,7 +43,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
     const onExport = () => setExportOpen(true);
     window.addEventListener('ogs:designer-export', onExport);
     return () => window.removeEventListener('ogs:designer-export', onExport);
-  }, [doc?.id, busy, setExportOpen]);
+  }, [doc, busy, setExportOpen]);
 
   return (
     <>
@@ -73,10 +73,8 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
               aria-expanded={docsPop.open}
               onClick={docsPop.toggle}
             />
-            <Popover open={docsPop.open} anchor={docsPop.ref} onClose={docsPop.close} placement="bottom-start" width={220} label="Documents">
-              <div className="menu" role="menu">
-                <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />
-              </div>
+            <Popover open={docsPop.open} anchor={docsPop.ref} onClose={docsPop.close} placement="bottom-start" width={260} label="Documents">
+              <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />
             </Popover>
           </>
         ) : null}
@@ -159,7 +157,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
             width={350}
             label="Export"
           >
-            <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} />
+            <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} onClose={exportPop.close} />
           </Popover>
 
           <IconButton

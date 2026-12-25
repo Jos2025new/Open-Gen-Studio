@@ -359,6 +359,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
         {embedded ? (
           <EmbeddedControls
             sessionId={sessionId}
+            insideRef={insideRef}
             add={<AddNodeMenu placement="top-start" onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} />}
             selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
             onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}

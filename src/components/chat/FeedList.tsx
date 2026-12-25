@@ -234,7 +234,7 @@ export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionI
           Retry
         </button>
       ) : null}
-      {!uncertain ? (
+      {!uncertain && !(item.overLimitFor && !item.overLimitFor.ignored) ? (
         <IconButton icon={X} label="Dismiss notice" size="sm" onClick={() => removeFeedItem(sessionId, item.id)} />
       ) : null}
       <MessageMeta item={item} className="notice-meta faint" />

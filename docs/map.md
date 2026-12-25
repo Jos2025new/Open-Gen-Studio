@@ -28,7 +28,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 106 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 182 |
 | [id.ts](../src/lib/id.ts) | 85 | 0 |
-| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 49 |
+| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 50 |
 | [media.ts](../src/lib/media.ts) | 72 | 101 |
 | [raster.ts](../src/engine/design/raster.ts) | 67 | 52 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 61 | 3 |
@@ -51,7 +51,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/composer` | 20 | 27 |
 | `src/components/designer` | 188 | 122 |
 | `src/components/gallery` | 16 | 17 |
-| `src/components/node` | 34 | 49 |
+| `src/components/node` | 35 | 49 |
 | `src/components/omni` | 6 | 6 |
 | `src/components/projects` | 9 | 1 |
 | `src/components/shell` | 48 | 50 |
@@ -77,7 +77,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 612 |
 | `src/store` | 26 | 551 |
 
-341 de 1072 módulos no tienen ningún test que los importe directamente.
+342 de 1073 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

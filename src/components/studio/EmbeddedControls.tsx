@@ -1,42 +1,21 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Panel, useReactFlow } from '@xyflow/react';
 import { Maximize, Minus, Plus, Redo2, Trash, Undo2 } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
-import { reconcileDeletionNotices, toast, useStore } from '../../store/store';
-import { applyEdit } from '../../engine/nodecore/edit';
-import { graphEditProblem, lockedNodes } from '../../engine/flow/locks';
-import { graphHistory, historyRevision, subscribeGraphHistory, travelGraph } from '../../engine/flow/history';
+import { useGraphHistory } from '../node/useGraphHistory';
 
 export interface EmbeddedControlsProps {
   sessionId: string;
+  insideRef: RefObject<boolean>;
   add?: ReactNode;
   selectedCount: number;
   onDelete: () => void;
 }
 
-/** Essential embedded Nodes bar: Add node, Undo/Redo, Delete selection, and Zoom/Fit in one compact horizontal row. */
-export function EmbeddedControls({ sessionId, add, selectedCount, onDelete }: EmbeddedControlsProps) {
+/** Essential embedded Nodes bar: Add node, Undo/Redo (scoped Ctrl+Z/Y), Delete selection, and Zoom/Fit in one compact horizontal row. */
+export function EmbeddedControls({ sessionId, insideRef, add, selectedCount, onDelete }: EmbeddedControlsProps) {
   const rf = useReactFlow();
-  const hasRunning = useStore((s) => s.sessions[sessionId]?.graph.nodes.some((n) => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(s.generations[n.data.generationId!]?.status)) ?? false);
-  useSyncExternalStore(subscribeGraphHistory, historyRevision);
-  const blocked = lockedNodes(sessionId).size > 0 || hasRunning;
-  const canUndo = !blocked && graphHistory(sessionId, 'undo').length > 0;
-  const canRedo = !blocked && graphHistory(sessionId, 'redo').length > 0;
-
-  const travel = (dir: 'undo' | 'redo') => {
-    const st = useStore.getState();
-    const current = st.sessions[sessionId]?.graph;
-    if (!current) return;
-    const busy = lockedNodes(sessionId).size > 0 || current.nodes.some((n) => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(st.generations[n.data.generationId!]?.status));
-    if (busy) return;
-    travelGraph(sessionId, current, dir, 1, (next) => {
-      const problem = graphEditProblem(sessionId, current, next);
-      if (problem) { toast(problem, 'error'); return false; }
-      applyEdit({ session: sessionId, op: { op: 'travel', graph: next } });
-      reconcileDeletionNotices(sessionId);
-      return true;
-    });
-  };
+  const { canUndo, canRedo, travel } = useGraphHistory(sessionId, { keyboard: true, insideRef });
 
   return (
     <Panel position="bottom-left" className="canvas-navigation studio-node-controls">

@@ -1,12 +1,15 @@
 import { Brush as BrushIcon, Circle, Droplet, Eraser, Layers as LayersIcon, MousePointer2, PenTool, Shapes, Type } from '../ui/icons';
 import type { DesignDoc, VectorShape } from '../../engine/types';
+import type { Stroke } from '../../engine/strokeTypes';
 import type { DesignTool } from '../../engine/design/rules';
 import { patchLayer } from '../../engine/design/actions';
 import { patchPickedShapes } from '../../engine/design/multiObjectOps';
 import { objectPicks, useObjectSelection } from '../../engine/design/objectSelection';
+import { paintOpacity, paintOpacityPatch } from '../../engine/design/shapeLook';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ElementsCard } from '../designer/ElementsCard';
+import { restyleStrokes, strokePageScale } from '../designer/StrokeEditBar';
 import type { TokenRef } from '../../engine/libraryTypes';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { InlineColor, InlineSlider, useHistoryDrag } from '../designer/InlineControls';
@@ -28,7 +31,7 @@ interface StrokeControl {
   onClear?: () => void;
 }
 
-/** Contextual color, size/stroke and opacity: edits picked objects / active unlocked layer in Select mode, or the active tool otherwise. */
+/** Contextual color, size/stroke and opacity: edits picked shapes/strokes (before active layer), active unlocked layer, or the active tool. */
 function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool) {
   const uiText = useStore((s) => s.ui.text);
   const uiShape = useStore((s) => s.ui.shape);
@@ -78,13 +81,13 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
           const cur = useStore.getState().ui.shape;
           setUi({ shape: { ...cur, ...tokenPatch('stroke', c, t, p), strokeWidth: cur.strokeWidth > 0 ? cur.strokeWidth : 2 } });
         },
-        onClear: () => setUi({ shape: { ...useStore.getState().ui.shape, stroke: null, strokeWidth: 0 } }),
+        onClear: () => setUi({ shape: { ...useStore.getState().ui.shape, stroke: null, strokeToken: undefined, strokeWidth: 0 } }),
       } as StrokeControl,
       opacity: {
-        value: Math.round((uiShape.fillOpacity ?? 1) * 100),
+        value: Math.round(paintOpacity(uiShape, 'fill') * 100),
         set: (pct: number) => {
           const v = pct / 100;
-          setUi({ shape: { ...useStore.getState().ui.shape, fillOpacity: v, strokeOpacity: v } });
+          setUi({ shape: { ...useStore.getState().ui.shape, ...paintOpacityPatch('fill', v), ...paintOpacityPatch('stroke', v) } });
         },
         disabled: false,
       },
@@ -126,39 +129,22 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
     };
   }
 
-  // Select / Hand: edit picked vector shapes (only the picked shapes, never whole layer), or active unlocked text/raster layer.
-  if (editableLayer?.type === 'text') {
-    return {
-      color: editableLayer.color,
-      token: tokenOf(editableLayer, 'color'),
-      onColor: (c: string, t?: TokenRef, p?: TokenRef) =>
-        patchLayer(sessionId, doc.id, editableLayer.id, tokenPatch('color', c, t, p)),
-      size: {
-        label: 'Text size', unit: 'px', min: 8, max: 500, value: editableLayer.fontSize,
-        set: (fontSize: number) => patchLayer(sessionId, doc.id, editableLayer.id, { fontSize }, { record: false }),
-        disabled: false,
-      },
-      stroke: null as StrokeControl | null,
-      opacity: {
-        value: Math.round(editableLayer.opacity * 100),
-        set: (pct: number) => patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }, { record: false }),
-        disabled: false,
-      },
-    };
-  }
-
+  // Select / Hand: picked objects (shapes or Lineart strokes) take priority over active layer.
   const pickedShapes: VectorShape[] = [];
+  const pickedStrokeGroups: Array<{ layerId: string; strokes: Stroke[] }> = [];
   for (const pk of picks) {
     const l = doc.layers.find((x) => x.id === pk.layerId && x.type === 'vector' && !x.locked && x.visible);
     if (l?.type === 'vector') {
       const idSet = new Set(pk.ids);
       for (const s of l.shapes) if (idSet.has(s.id)) pickedShapes.push(s);
+      const strokes = (l.strokes ?? []).filter((st) => idSet.has(st.id));
+      if (strokes.length) pickedStrokeGroups.push({ layerId: l.id, strokes });
     }
   }
-  const refShape = pickedShapes[0];
-  const colorKey = refShape && !refShape.fill && refShape.stroke ? 'stroke' : 'fill';
 
+  const refShape = pickedShapes[0];
   if (refShape) {
+    const colorKey = !refShape.fill && refShape.stroke ? 'stroke' : 'fill';
     return {
       color: (colorKey === 'stroke' ? refShape.stroke : refShape.fill) ?? '#d4f25a',
       token: tokenOf(refShape, colorKey),
@@ -170,7 +156,7 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
           const patch = strokeWidth > 0 && !refShape.stroke
             ? { strokeWidth, stroke: uiShape.stroke ?? '#ffffff' }
             : { strokeWidth };
-          patchPickedShapes(sessionId, doc.id, doc, picks, patch, { record: false });
+          patchPickedShapes(sessionId, doc.id, doc, picks, patch);
         },
         disabled: false,
       },
@@ -181,14 +167,57 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
           const widthPatch = refShape.strokeWidth > 0 ? {} : { strokeWidth: 2 };
           patchPickedShapes(sessionId, doc.id, doc, picks, { ...tokenPatch('stroke', c, t, p), ...widthPatch });
         },
-        onClear: () => patchPickedShapes(sessionId, doc.id, doc, picks, { stroke: null, strokeWidth: 0 }),
+        onClear: () => patchPickedShapes(sessionId, doc.id, doc, picks, { stroke: null, strokeToken: undefined, strokeWidth: 0 }),
       } as StrokeControl,
       opacity: {
-        value: Math.round((refShape.fillOpacity ?? refShape.strokeOpacity ?? 1) * 100),
+        value: Math.round(paintOpacity(refShape, colorKey) * 100),
         set: (pct: number) => {
           const v = pct / 100;
-          patchPickedShapes(sessionId, doc.id, doc, picks, { fillOpacity: v, strokeOpacity: v }, { record: false });
+          patchPickedShapes(sessionId, doc.id, doc, picks, { ...paintOpacityPatch('fill', v), ...paintOpacityPatch('stroke', v) });
         },
+        disabled: false,
+      },
+    };
+  }
+
+  const refStroke = pickedStrokeGroups[0]?.strokes[0];
+  if (refStroke) {
+    const applyStrokes = (patch: Partial<Stroke>) => {
+      for (const g of pickedStrokeGroups) restyleStrokes(sessionId, doc, g.layerId, g.strokes.map((s) => s.id), patch);
+    };
+    return {
+      color: refStroke.color,
+      token: tokenOf(refStroke, 'color'),
+      onColor: (c: string, t?: TokenRef, p?: TokenRef) => applyStrokes(tokenPatch('color', c, t, p, 'opacity')),
+      size: {
+        label: 'Line size', unit: 'px', min: 1, max: 120, value: Math.round(refStroke.size * strokePageScale(refStroke) * 10) / 10,
+        set: (size: number) => applyStrokes({ size }),
+        disabled: false,
+      },
+      stroke: null as StrokeControl | null,
+      opacity: {
+        value: Math.round((refStroke.opacity ?? 1) * 100),
+        set: (pct: number) => applyStrokes({ opacity: pct / 100 }),
+        disabled: false,
+      },
+    };
+  }
+
+  if (editableLayer?.type === 'text') {
+    return {
+      color: editableLayer.color,
+      token: tokenOf(editableLayer, 'color'),
+      onColor: (c: string, t?: TokenRef, p?: TokenRef) =>
+        patchLayer(sessionId, doc.id, editableLayer.id, tokenPatch('color', c, t, p)),
+      size: {
+        label: 'Text size', unit: 'px', min: 8, max: 500, value: editableLayer.fontSize,
+        set: (fontSize: number) => patchLayer(sessionId, doc.id, editableLayer.id, { fontSize }),
+        disabled: false,
+      },
+      stroke: null as StrokeControl | null,
+      opacity: {
+        value: Math.round(editableLayer.opacity * 100),
+        set: (pct: number) => patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }),
         disabled: false,
       },
     };
@@ -202,7 +231,7 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
     stroke: null as StrokeControl | null,
     opacity: {
       value: Math.round((editableLayer?.opacity ?? 1) * 100),
-      set: (pct: number) => { if (editableLayer && editableLayer.type === 'raster') patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }, { record: false }); },
+      set: (pct: number) => { if (editableLayer && editableLayer.type === 'raster') patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }); },
       disabled: !editableLayer || editableLayer.type !== 'raster',
     },
   };
@@ -296,6 +325,7 @@ export function EmbeddedDesignerBar({ sessionId, doc }: { sessionId: string; doc
                   label="Stroke color"
                   value={ctrl.stroke.color ?? '#ffffff'}
                   token={ctrl.stroke.token}
+                  {...historyDrag}
                   onChange={ctrl.stroke.onColor}
                 />
                 {ctrl.stroke.color && ctrl.stroke.onClear ? (
@@ -341,9 +371,9 @@ export function EmbeddedDesignerBar({ sessionId, doc }: { sessionId: string; doc
         </Popover>
 
         {ctrl.color === null ? (
-          <IconButton icon={BrushIcon} label="Color" size="md" disabled data-tip={tool === 'eraser' ? 'The eraser has no color' : 'Select a shape or text to edit its color'} />
+          <IconButton icon={BrushIcon} label="Color" size="md" disabled data-tip={tool === 'eraser' ? 'The eraser has no color' : 'Select a shape, stroke or text to edit its color'} />
         ) : (
-          <InlineColor label="Color" iconOnly value={ctrl.color} token={ctrl.token} onChange={ctrl.onColor} />
+          <InlineColor label="Color" iconOnly value={ctrl.color} token={ctrl.token} {...historyDrag} onChange={ctrl.onColor} />
         )}
 
         <IconButton
