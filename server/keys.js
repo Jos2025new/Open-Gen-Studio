@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 
-export const PROVIDERS = ['openrouter', 'fal', 'nanogpt', 'atlas'];
+export const PROVIDERS = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia'];
 /** What the page keeps instead of a key: ASCII (it can travel in a header), never a secret. */
 export const KEY_MARKER = 'ogs:';
 export const maskOf = (key) => `${KEY_MARKER}****${String(key).slice(-4)}`;

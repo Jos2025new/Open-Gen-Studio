@@ -10,6 +10,7 @@ export const KEYED_HOSTS = {
   'openrouter.ai': 'openrouter',
   'nano-gpt.com': 'nanogpt',
   'api.atlascloud.ai': 'atlas',
+  'integrate.api.nvidia.com': 'nvidia',
 };
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']);

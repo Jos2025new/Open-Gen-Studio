@@ -10,6 +10,7 @@ export const KEYED_HOSTS: Record<string, string> = {
   'openrouter.ai': 'openrouter',
   'nano-gpt.com': 'nanogpt',
   'api.atlascloud.ai': 'atlas',
+  'integrate.api.nvidia.com': 'nvidia',
 };
 
 /** What the page keeps instead of a key. ASCII: it can travel in a header. */
