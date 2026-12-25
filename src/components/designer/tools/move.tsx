@@ -48,7 +48,8 @@ function pickHandle(
 }
 
 function beginMove({ state, current, act, p, e }: PointerPress) {
-  const { sessionId, doc, drag, view, handles, tBox, pivotAt, xformTargets, selectedCurve, influence, editLayers, setSelectedCurve, setEditMarquee, setDismissedFor, dismissed } = state;
+  const { sessionId, doc, board, drag, view, handles, tBox, pivotAt, xformTargets, selectedCurve, influence, editLayers, setSelectedCurve, setEditMarquee, setDismissedFor, dismissed } = state;
+  const autoSelect = Boolean(board) || (useStore.getState().ui.autoSelect ?? true);
   const move = startPixelMove(sessionId, current, p, 3 / view.zoom);
   if (move) { if (move !== true) drag.current = { kind: 'pixelMove', move, start: p }; return; }
   const hHit = pickHandle(handles, p, tBox, view.zoom);
@@ -81,7 +82,7 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
     }
   }
 
-  const marquee = beginEditMarquee({ doc: current, point: p, layersMode: editLayers, shift: e.shiftKey, alt: e.altKey, autoSelect: useStore.getState().ui.autoSelect ?? true });
+  const marquee = beginEditMarquee({ doc: current, point: p, layersMode: editLayers, shift: e.shiftKey, alt: e.altKey, autoSelect });
   if (marquee) {
     drag.current = marquee;
     setEditMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
@@ -93,7 +94,7 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   if (!editLayers) {
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
     const owner = (l: Layer | null | undefined) => (l && l.visible && !l.locked ? l : null);
-    const top = clickCandidate(useStore.getState().ui.autoSelect ?? true, hitTestPixel(current, p.x, p.y), act ?? undefined, (l) => !!objectAt(l, p.x, p.y));
+    const top = clickCandidate(autoSelect, hitTestPixel(current, p.x, p.y), act ?? undefined, (l) => !!objectAt(l, p.x, p.y));
     let layer: Layer | null = null;
     const picks = objectPicks(doc.id);
     const pickedLayerIds = pickedLayers(doc.id, current.layers.map((l) => l.id));
@@ -138,7 +139,7 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
       return;
     }
     // A layer with no parts (image, text, a painted layer without strokes): its content is the object.
-    const auto = useStore.getState().ui.autoSelect ?? true;
+    const auto = autoSelect;
     const whole = auto ? hitTestPixel(current, p.x, p.y) : pixelTarget(current, p.x, p.y, false);
     if (!whole && !auto && hitTestPixel(current, p.x, p.y)) return;
     setObjectPick(doc.id, null);

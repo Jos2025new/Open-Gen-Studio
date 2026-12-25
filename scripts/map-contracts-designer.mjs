@@ -60,7 +60,7 @@ export default [
     ['src/components/designer/ToolDock.tsx', 'export function ToolDock'],
     ['src/components/composer/Composer.tsx', '<DockSlot '],
     ['src/components/designer/ToolPalette.tsx', '<ToolDock '],
-    ['src/components/studio/EmbeddedDesignerBar.tsx', '<ToolDock '],
+    ['src/components/studio/EmbeddedDesignerBar.tsx', '<ElementsCard '],
     ['src/components/designer/ToolDock.tsx', '<EditCard '],
     ['src/components/designer/EditCard.tsx', 'export function EditCard'],
   ],

@@ -53,7 +53,7 @@ export function StudioBoard() {
               className="studio-view-open"
               onClick={() => openSpace(view === 'nodes' ? SPACES[1] : SPACES[2])}
             >
-              <span>{view === 'nodes' ? 'Full Canvas' : 'Full Designer'}</span>
+              <span>{view === 'nodes' ? 'Full Nodes' : 'Full Designer'}</span>
               <ArrowRight size={13} />
             </button>
           ) : null}

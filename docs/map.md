@@ -21,10 +21,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 602 | 492 |
-| [store.ts](../src/store/store.ts) | 437 | 545 |
+| [store.ts](../src/store/store.ts) | 438 | 545 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 231 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 171 | 1 |
-| [actions.ts](../src/engine/design/actions.ts) | 117 | 132 |
+| [actions.ts](../src/engine/design/actions.ts) | 118 | 132 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 106 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 182 |
 | [id.ts](../src/lib/id.ts) | 85 | 0 |
@@ -34,7 +34,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 61 | 3 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 24 |
 | [catalog.ts](../src/engine/catalog.ts) | 59 | 34 |
-| [pages.ts](../src/engine/design/pages.ts) | 54 | 25 |
+| [pages.ts](../src/engine/design/pages.ts) | 55 | 25 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 52 | 15 |
 | [index.ts](../src/engine/params/index.ts) | 52 | 21 |
 | [actions.ts](../src/engine/actions.ts) | 46 | 46 |
