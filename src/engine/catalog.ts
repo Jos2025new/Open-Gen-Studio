@@ -4,12 +4,10 @@ import { withOfficialLimits } from './officialLimits';
 import { byCost, lineKey, variantRoute, type VariantRoute } from './variants';
 import { ADAPTERS, PREFERRED, REMOTE_PROVIDERS, editCounterpart, i2vCounterpart } from './providers/registry';
 import { LOCAL_IMAGE_REF, LOCAL_VIDEO_REF } from './providers/demo';
-import { listLlmModels, pickDefaultLlm } from './providers/llm';
 import { parseModelRef } from './providers/types';
 import { isVideoOpEngine, VIDEO_OP_ENGINES, type OpEngine } from './ops';
-import { activeLocalGateway } from './accessTypes';
-import { MEDIA_KINDS, type LlmProviderId, type MediaKind, type ModelSchema, type ModelSummary, type ProviderId, type RemoteProviderId, type TranscriberSummary } from './types';
-import { isFreeLlmModel, OPENROUTER_FREE_ROUTER } from './providers/openrouterFree';
+import { MEDIA_KINDS, type MediaKind, type ModelSchema, type ModelSummary, type ProviderId, type RemoteProviderId, type TranscriberSummary } from './types';
+export { loadLlmCatalog, pickAgentModel, repickAgentModel, resetAgentModel } from './llmCatalog';
 import { rememberSessionModel } from './agent/sessionModel';
 import { setCatalog, setComposer, setComposerMedia, setSettings, useStore } from '../store/store';
 
@@ -74,61 +72,6 @@ function loadProvider(p: ProviderId, force = false): Promise<void> {
   })();
   inflight.set(p, run);
   return run;
-}
-
-const llmInflight = new Map<LlmProviderId, Promise<void>>();
-
-/** All callers can await the same catalog load, including one started by the app at startup. */
-export function loadLlmCatalog(provider: LlmProviderId): Promise<void> {
-  const existing = llmInflight.get(provider);
-  if (existing) return existing;
-  if (get().catalog.llmStatus[provider] === 'ready') return Promise.resolve();
-  const run = refreshLlmCatalog(provider).finally(() => llmInflight.delete(provider));
-  llmInflight.set(provider, run);
-  setCatalog((c) => ({ llmStatus: { ...c.llmStatus, [provider]: 'loading' } }));
-  return run;
-}
-
-async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
-  try {
-    const settings = get().settings;
-    const models = await listLlmModels(provider, {
-      gateway: provider === 'local_gateway' ? activeLocalGateway(settings) : undefined,
-      apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined,
-    });
-    setCatalog((c) => ({ llm: { ...c.llm, [provider]: models }, llmStatus: { ...c.llmStatus, [provider]: 'ready' } }));
-    const agent = get().settings.agent;
-    if (agent.provider === provider && (!agent.model || !models.some((m) => m.id === agent.model))) {
-      const pick =
-        provider === 'openrouter' && settings.openrouterFreeOnly
-          ? (models.find((m) => m.id === OPENROUTER_FREE_ROUTER)?.id ?? models.find((m) => isFreeLlmModel('openrouter', m) && m.tools)?.id)
-          : pickDefaultLlm(models, agent.tier);
-      if (pick) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
-    }
-  } catch {
-    setCatalog((c) => ({ llmStatus: { ...c.llmStatus, [provider]: 'error' } }));
-  }
-}
-
-/** Pick the agent model again after the user changes the engine or the tier. */
-export async function repickAgentModel(): Promise<void> {
-  const { provider } = get().settings.agent;
-  if (provider === 'offline') return;
-  await loadLlmCatalog(provider);
-  const { agent } = get().settings;
-  const models = get().catalog.llm[provider];
-  const pick = agent.provider === provider && models ? pickDefaultLlm(models, agent.tier) : undefined;
-  if (pick) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
-}
-
-/** Pin one director model, or return to the tier's automatic pick. */
-export function pickAgentModel(model: string): void {
-  setSettings((s) => ({ agent: { ...s.agent, model, modelPinned: true } }));
-}
-
-export async function resetAgentModel(): Promise<void> {
-  setSettings((s) => ({ agent: { ...s.agent, modelPinned: false } }));
-  await repickAgentModel();
 }
 
 export function modelSummary(ref: string): ModelSummary | undefined {

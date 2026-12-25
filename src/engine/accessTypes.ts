@@ -32,10 +32,10 @@ export interface OpenRouterKeyQuota {
   limit?: number | null;
   limitRemaining?: number | null;
   isFreeTier?: boolean;
-  /** Daily requests used on free models when reported by GET /api/v1/key. */
+  /** Daily free-model requests reported by `GET /api/v1/key` (`free_model_daily_requests`). */
   freeModelDailyRequests?: number;
-  /** Daily request cap for free models (50 when <10 credits, 1000 when >=10 credits). */
   freeModelDailyLimit?: number;
+  freeModelDailyRemaining?: number;
   fetchedAt: number;
 }
 

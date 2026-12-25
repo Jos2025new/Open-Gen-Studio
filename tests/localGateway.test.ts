@@ -7,6 +7,8 @@ import { PassThrough, Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleLocalGatewayProxy, validateLoopbackGatewayUrl } from '../server/local-gateway.js';
 import { localStore } from '../server/local-store.js';
+import { loadLlmCatalog } from '../src/engine/catalog';
+import { setCatalog, setSettings, useStore } from '../src/store/store';
 import {
   chatLocalGateway,
   isLoopbackUrl,
@@ -359,5 +361,40 @@ describe('client localGateway helpers', () => {
     const authFail = await testLocalGateway({ baseUrl: 'http://127.0.0.1:3001/v1' });
     expect(authFail.ok).toBe(false);
     expect(authFail.error).toBe('Invalid local token');
+  });
+
+  it('loadLlmCatalog reloads models and replaces stale model when activeLocalGatewayId changes between two gateways', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const target = new Headers(init?.headers).get('X-OGS-Target') ?? '';
+      if (target.includes(':3001/')) {
+        return new Response(JSON.stringify({ data: [{ id: 'gw-a/model-1' }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [{ id: 'gw-b/llama3' }] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const prevSettings = useStore.getState().settings;
+    try {
+      setCatalog({ llm: {}, llmStatus: {} });
+      setSettings({
+        localGateways: [
+          { id: 'gw-a', name: 'Gateway A', preset: 'freellm', baseUrl: 'http://127.0.0.1:3001/v1', enabled: true },
+          { id: 'gw-b', name: 'Gateway B', preset: 'ollama', baseUrl: 'http://127.0.0.1:11434/v1', enabled: true },
+        ],
+        activeLocalGatewayId: 'gw-a',
+        agent: { ...prevSettings.agent, provider: 'local_gateway', model: '' },
+      });
+      await loadLlmCatalog('local_gateway', { force: true });
+      expect(useStore.getState().catalog.llm.local_gateway?.map((m) => m.id)).toEqual(['gw-a/model-1']);
+      expect(useStore.getState().settings.agent.model).toBe('gw-a/model-1');
+
+      // Switch to Gateway B even without force: staleGw detects activeLocalGatewayId change!
+      setSettings({ activeLocalGatewayId: 'gw-b' });
+      await loadLlmCatalog('local_gateway');
+      expect(useStore.getState().catalog.llm.local_gateway?.map((m) => m.id)).toEqual(['gw-b/llama3']);
+      expect(useStore.getState().settings.agent.model).toBe('gw-b/llama3');
+    } finally {
+      setSettings(prevSettings);
+    }
   });
 });

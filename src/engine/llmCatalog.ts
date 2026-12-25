@@ -1,0 +1,83 @@
+import { setCatalog, setSettings, useStore } from '../store/store';
+import { activeLocalGateway } from './accessTypes';
+import { listLlmModels, pickDefaultLlm, type AgentTier, type LlmModel } from './providers/llm';
+import { isFreeLlmModel, OPENROUTER_FREE_ROUTER } from './providers/openrouterFree';
+import type { LlmProviderId } from './types';
+
+const get = () => useStore.getState();
+const llmInflight = new Map<LlmProviderId, Promise<void>>();
+let loadedGwKey = '';
+const gwKey = () => {
+  const g = activeLocalGateway(get().settings);
+  return g ? `${g.id}|${g.baseUrl}` : '';
+};
+
+function pickAgentLlm(provider: LlmProviderId, models: LlmModel[], tier: AgentTier, freeOnly?: boolean): string | undefined {
+  if (provider === 'openrouter' && freeOnly) {
+    const free = models.filter((m) => isFreeLlmModel('openrouter', m));
+    return free.find((m) => m.id === OPENROUTER_FREE_ROUTER)?.id ?? pickDefaultLlm(free, tier) ?? free.find((m) => m.tools)?.id;
+  }
+  const picked = pickDefaultLlm(models, tier);
+  if (picked) return picked;
+  if (provider === 'local_gateway' || provider === 'nvidia') {
+    return models.find((m) => m.tools)?.id ?? models[0]?.id;
+  }
+  return undefined;
+}
+
+/** All callers can await the same catalog load, including one started by the app at startup. */
+export function loadLlmCatalog(provider: LlmProviderId, opts?: { force?: boolean }): Promise<void> {
+  const staleGw = provider === 'local_gateway' && loadedGwKey !== gwKey();
+  if (!opts?.force && !staleGw) {
+    const existing = llmInflight.get(provider);
+    if (existing) return existing;
+    if (get().catalog.llmStatus[provider] === 'ready') return Promise.resolve();
+  }
+  const run = refreshLlmCatalog(provider).finally(() => {
+    if (llmInflight.get(provider) === run) llmInflight.delete(provider);
+  });
+  llmInflight.set(provider, run);
+  setCatalog((c) => ({ llmStatus: { ...c.llmStatus, [provider]: 'loading' } }));
+  return run;
+}
+
+async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
+  try {
+    const settings = get().settings;
+    const gw = provider === 'local_gateway' ? activeLocalGateway(settings) : undefined;
+    const key = gw ? `${gw.id}|${gw.baseUrl}` : '';
+    const models = await listLlmModels(provider, { gateway: gw, apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined });
+    if (provider === 'local_gateway' && key !== gwKey()) return;
+    if (provider === 'local_gateway') loadedGwKey = key;
+    setCatalog((c) => ({ llm: { ...c.llm, [provider]: models }, llmStatus: { ...c.llmStatus, [provider]: 'ready' } }));
+    const { agent, openrouterFreeOnly } = get().settings;
+    const blockedPaid = provider === 'openrouter' && openrouterFreeOnly && agent.model && !isFreeLlmModel('openrouter', { id: agent.model });
+    if (agent.provider === provider && (!agent.model || blockedPaid || !models.some((m) => m.id === agent.model))) {
+      const pick = pickAgentLlm(provider, models, agent.tier, openrouterFreeOnly);
+      setSettings((s) => ({ agent: { ...s.agent, model: pick ?? '', modelPinned: false } }));
+    }
+  } catch {
+    setCatalog((c) => ({ llmStatus: { ...c.llmStatus, [provider]: 'error' } }));
+  }
+}
+
+/** Pick the agent model again after the user changes the engine, tier, or free-only policy. */
+export async function repickAgentModel(opts?: { force?: boolean }): Promise<void> {
+  const { provider } = get().settings.agent;
+  if (provider === 'offline') return;
+  await loadLlmCatalog(provider, opts);
+  const { agent, openrouterFreeOnly } = get().settings;
+  const models = get().catalog.llm[provider];
+  const pick = agent.provider === provider && models ? pickAgentLlm(provider, models, agent.tier, openrouterFreeOnly) : undefined;
+  if (pick !== undefined) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
+}
+
+/** Pin one director model, or return to the tier's automatic pick. */
+export function pickAgentModel(model: string): void {
+  setSettings((s) => ({ agent: { ...s.agent, model, modelPinned: true } }));
+}
+
+export async function resetAgentModel(): Promise<void> {
+  setSettings((s) => ({ agent: { ...s.agent, modelPinned: false } }));
+  await repickAgentModel();
+}

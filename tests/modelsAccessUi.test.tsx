@@ -20,7 +20,7 @@ import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import { LocalGatewaysSection } from '../src/components/shell/settings/LocalGatewaysSection';
 import { WelcomeModal, openWelcomeGuide } from '../src/components/shell/WelcomeModal';
 import type { LlmModel } from '../src/engine/providers/llm';
-import { setSettings, setUi, useStore } from '../src/store/store';
+import { DEFAULT_SETTINGS, setCatalog, setSettings, setUi, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -137,7 +137,7 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     // OpenRouter free-only toggle & OAuth button
     const freeToggle = host.querySelector('[role="switch"][aria-label="Free models only (:free)"]') as HTMLButtonElement;
     expect(freeToggle).not.toBeNull();
-    expect(host.textContent).toContain('Blocks silent fallback to paid models');
+    expect(host.textContent).toContain('Applies to Agent LLM calls');
     act(() => freeToggle.click());
     expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
 
@@ -151,7 +151,7 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     const nvidiaRow = host.querySelector('[data-provider="nvidia"]')!;
     expect(nvidiaRow).not.toBeNull();
     expect(nvidiaRow.querySelector('a')?.getAttribute('href')).toBe('https://build.nvidia.com');
-    const nvidiaInput = nvidiaRow.querySelector('input[aria-label="NVIDIA NIM (Free credits) API key"]') as HTMLInputElement;
+    const nvidiaInput = nvidiaRow.querySelector('input[aria-label="NVIDIA NIM (Dev credits) API key"]') as HTMLInputElement;
     expect(nvidiaInput).not.toBeNull();
 
     act(() => {
@@ -238,6 +238,68 @@ describe('LocalGatewaysSection', () => {
     const removeBtn = host.querySelector('button[aria-label="Remove FreeLLMAPI"]') as HTMLButtonElement;
     act(() => removeBtn.click());
     expect(useStore.getState().settings.localGateways).toEqual([]);
+  });
+
+  it('clears previous model and reloads catalog when switching between two local gateways', async () => {
+    const fetchSpy = vi.fn(async (_url: string, init?: RequestInit) => {
+      const target = new Headers(init?.headers).get('X-OGS-Target') ?? '';
+      if (target.includes(':3001/')) {
+        return new Response(JSON.stringify({ data: [{ id: 'gw-a/model-1' }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [{ id: 'gw-b/llama3' }] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    setSettings({
+      localGateways: [
+        { id: 'gw-a', name: 'Gateway A', preset: 'freellm', baseUrl: 'http://127.0.0.1:3001/v1', enabled: true },
+        { id: 'gw-b', name: 'Gateway B', preset: 'ollama', baseUrl: 'http://127.0.0.1:11434/v1', enabled: true },
+      ],
+      activeLocalGatewayId: 'gw-a',
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'local_gateway', model: 'gw-a/model-1' },
+    });
+
+    render(createElement(LocalGatewaysSection));
+    const useButtons = [...host.querySelectorAll('button')].filter((b) => b.textContent?.includes('Use as active'));
+    expect(useButtons.length).toBe(1);
+
+    await act(async () => {
+      useButtons[0].click();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(useStore.getState().settings.activeLocalGatewayId).toBe('gw-b');
+    expect(useStore.getState().settings.agent.model).toBe('');
+    expect(useStore.getState().catalog.llm.local_gateway).toEqual([]);
+  });
+
+  it('replaces a paid OpenRouter model when Free agent models only is toggled ON', async () => {
+    setCatalog({
+      llm: {
+        openrouter: [
+          { id: 'openrouter/free', name: 'Free Models Router', tools: true, vision: true, inputPrice: 0, outputPrice: 0 },
+          { id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', tools: true, vision: true, inputPrice: 1, outputPrice: 2 },
+        ],
+      },
+      llmStatus: { openrouter: 'ready' },
+    });
+    setSettings({
+      openrouterFreeOnly: false,
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'openrouter', model: 'openai/gpt-6-luna' },
+    });
+
+    render(createElement(ProvidersTab));
+    const freeToggle = host.querySelector('[role="switch"][aria-label="Free models only (:free)"]') as HTMLButtonElement;
+    await act(async () => {
+      freeToggle.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
+    expect(useStore.getState().settings.agent.model).toBe('openrouter/free');
   });
 });
 

@@ -6,8 +6,9 @@ import {
   type LocalGatewayConfig,
   type LocalGatewayPreset,
 } from '../../../engine/accessTypes';
+import { loadLlmCatalog } from '../../../engine/catalog';
 import { isLoopbackUrl, normalizeGatewayBaseUrl, testLocalGateway } from '../../../engine/providers/localGateway';
-import { setSettings, toast, useStore } from '../../../store/store';
+import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
 import { Button, Toggle } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
@@ -74,52 +75,80 @@ export function LocalGatewaysSection() {
     toast(`${cleanName} added`, 'success');
   };
 
+  const invalidateLocalGatewayCatalog = () => {
+    setCatalog((c) => ({
+      llm: { ...c.llm, local_gateway: [] },
+      llmStatus: { ...c.llmStatus, local_gateway: 'idle' },
+    }));
+  };
+
   const toggleGateway = (id: string, enabled: boolean) => {
+    let switchedActive = false;
     setSettings((s) => {
       const nextList = (s.localGateways ?? []).map((g) => (g.id === id ? { ...g, enabled } : g));
       const nextActive =
         s.activeLocalGatewayId === id && !enabled
           ? nextList.find((g) => g.enabled)?.id
           : s.activeLocalGatewayId || (enabled ? id : undefined);
+      switchedActive = nextActive !== s.activeLocalGatewayId;
       const anyEnabled = nextList.some((g) => g.enabled && g.baseUrl.trim());
       return {
         localGateways: nextList,
         activeLocalGatewayId: nextActive,
         ...(!anyEnabled && s.agent.provider === 'local_gateway'
           ? { agent: { ...s.agent, provider: 'offline', model: '', modelPinned: false } }
-          : {}),
+          : switchedActive && s.agent.provider === 'local_gateway'
+            ? { agent: { ...s.agent, model: '', modelPinned: false } }
+            : {}),
       };
     });
+    if (switchedActive) {
+      invalidateLocalGatewayCatalog();
+      void loadLlmCatalog('local_gateway', { force: true });
+    }
   };
 
   const activateGateway = (gw: LocalGatewayConfig) => {
+    const changingGateway = settings.activeLocalGatewayId !== gw.id || settings.agent.provider !== 'local_gateway';
     setSettings((s) => ({
       localGateways: (s.localGateways ?? []).map((item) => (item.id === gw.id ? { ...item, enabled: true } : item)),
       activeLocalGatewayId: gw.id,
       agent: {
         ...s.agent,
         provider: 'local_gateway',
-        model: s.agent.provider === 'local_gateway' ? s.agent.model : '',
+        model: changingGateway ? '' : s.agent.model,
         modelPinned: false,
       },
     }));
+    if (changingGateway) {
+      invalidateLocalGatewayCatalog();
+      void loadLlmCatalog('local_gateway', { force: true });
+    }
     toast(`Active local gateway: ${gw.name}`, 'success');
   };
 
   const removeGateway = (gw: LocalGatewayConfig) => {
+    let switchedActive = false;
     setSettings((s) => {
       const nextList = (s.localGateways ?? []).filter((item) => item.id !== gw.id);
       const nextActive =
         s.activeLocalGatewayId === gw.id ? nextList.find((item) => item.enabled)?.id : s.activeLocalGatewayId;
+      switchedActive = nextActive !== s.activeLocalGatewayId;
       const anyEnabled = nextList.some((item) => item.enabled && item.baseUrl.trim());
       return {
         localGateways: nextList,
         activeLocalGatewayId: nextActive,
         ...(!anyEnabled && s.agent.provider === 'local_gateway'
           ? { agent: { ...s.agent, provider: 'offline', model: '', modelPinned: false } }
-          : {}),
+          : switchedActive && s.agent.provider === 'local_gateway'
+            ? { agent: { ...s.agent, model: '', modelPinned: false } }
+            : {}),
       };
     });
+    if (switchedActive) {
+      invalidateLocalGatewayCatalog();
+      void loadLlmCatalog('local_gateway', { force: true });
+    }
     setTests((prev) => {
       const next = { ...prev };
       delete next[gw.id];
@@ -245,7 +274,7 @@ export function LocalGatewaysSection() {
               />
             </label>
             <div className="field">
-              <span className="field-label">API key (optional)</span>
+              <span className="field-label">Local token (optional · stored in local settings, never paste cloud keys)</span>
               <div className="key-input">
                 <input
                   type={showKey ? 'text' : 'password'}

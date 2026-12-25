@@ -75,9 +75,18 @@ export function parseOpenRouterQuota(json: { data?: Record<string, unknown> } | 
 
   const isFreeTier = typeof d.is_free_tier === 'boolean' ? d.is_free_tier : undefined;
   const limitRemaining = typeof d.limit_remaining === 'number' ? d.limit_remaining : d.limit_remaining === null ? null : undefined;
-  const freeModelDailyLimit = isFreeTier !== undefined
-    ? (isFreeTier ? 50 : 1000)
-    : (typeof limitRemaining === 'number' ? (limitRemaining < 10 ? 50 : 1000) : undefined);
+  const fdr = d.free_model_daily_requests;
+  let freeModelDailyRequests: number | undefined;
+  let freeModelDailyLimit: number | undefined;
+  let freeModelDailyRemaining: number | undefined;
+  if (fdr && typeof fdr === 'object' && !Array.isArray(fdr)) {
+    const o = fdr as Record<string, unknown>;
+    if (typeof o.used === 'number') freeModelDailyRequests = o.used;
+    if (typeof o.limit === 'number') freeModelDailyLimit = o.limit;
+    if (typeof o.remaining === 'number') freeModelDailyRemaining = o.remaining;
+  } else if (typeof fdr === 'number') {
+    freeModelDailyRequests = fdr;
+  }
 
   return {
     label: typeof d.label === 'string' && d.label.trim() ? d.label.trim() : undefined,
@@ -85,8 +94,9 @@ export function parseOpenRouterQuota(json: { data?: Record<string, unknown> } | 
     limit: typeof d.limit === 'number' ? d.limit : d.limit === null ? null : undefined,
     limitRemaining,
     isFreeTier,
-    freeModelDailyRequests: typeof d.free_model_daily_requests === 'number' ? d.free_model_daily_requests : undefined,
+    freeModelDailyRequests,
     freeModelDailyLimit,
+    freeModelDailyRemaining,
     fetchedAt: Date.now(),
   };
 }

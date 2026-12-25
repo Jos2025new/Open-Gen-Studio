@@ -8,8 +8,10 @@ import '@fontsource/dm-sans/600.css';
 import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@xyflow/react/dist/style.css';
+import { loadCatalogs, loadLlmCatalog } from './engine/catalog';
 import { startKeySync } from './engine/providerKeys';
 import { completeOpenRouterPkceFromUrl } from './engine/providers/openrouterFree';
+import { toast } from './store/store';
 // Registers the load migration into the store; explicit so a saved v1 graph is upgraded whatever else loads first.
 import './engine/nodecore/migrate';
 // Registers Designer and Nodes hooks into storeBindings so src/store/store.ts never statically imports domain modules.
@@ -82,15 +84,22 @@ installOwnFonts();
 
 startKeySync();
 if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+  const stripOAuthCode = () => {
+    const clean = new URL(window.location.href);
+    clean.searchParams.delete('code');
+    window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+  };
   void completeOpenRouterPkceFromUrl(window.location.href)
     .then((done) => {
       if (!done) return;
-      const clean = new URL(window.location.href);
-      clean.searchParams.delete('code');
-      window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+      stripOAuthCode();
+      void loadCatalogs({ force: true });
+      void loadLlmCatalog('openrouter', { force: true });
+      toast('OpenRouter connected via OAuth', 'success');
     })
     .catch(() => {
-      /* Ignore stale or mismatched OAuth codes on boot. */
+      stripOAuthCode();
+      toast('OpenRouter OAuth did not complete. Start OAuth again in Settings → Models & Access.', 'error');
     });
 }
 createRoot(document.getElementById('root')!).render(

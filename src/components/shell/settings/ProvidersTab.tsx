@@ -3,10 +3,10 @@ import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, L
 import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
-import { loadCatalogs, loadLlmCatalog } from '../../../engine/catalog';
+import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
 import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
 import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
-import { openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
+import { isFreeLlmModel, openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
 import { PROVIDER_SITES, REMOTE_PROVIDERS } from '../../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../../engine/providers/types';
 import type { KeyProviderId, RemoteProviderId } from '../../../engine/types';
@@ -27,9 +27,9 @@ const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
 function providerMeta(id: KeyProviderId, openrouterFreeOnly: boolean) {
   if (id === 'nvidia') {
     return {
-      label: 'NVIDIA NIM (Free credits)',
+      label: 'NVIDIA NIM (Dev credits)',
       keysUrl: NVIDIA_KEYS_URL,
-      tip: 'Get free developer credits at build.nvidia.com',
+      tip: 'Free developer credits on build.nvidia.com (catalog does not report per-token USD price)',
       accessKind: 'free' as const,
     };
   }
@@ -173,13 +173,18 @@ export function ProvidersTab() {
             <div className="prov-sub-copy">
               <span className="prov-sub-label">
                 <Lock size={13} className="set-row-icon" aria-hidden />
-                Free models only (<code>:free</code>)
+                Free agent models only (<code>:free</code>)
               </span>
-              <span className="prov-sub-desc faint">Blocks silent fallback to paid models</span>
+              <span className="prov-sub-desc faint">Applies to Agent LLM calls (sends allow_fallbacks: false and blocks paid model selection; image/video billing unchanged)</span>
             </div>
             <Toggle
               checked={Boolean(settings.openrouterFreeOnly)}
-              onChange={(v) => setSettings({ openrouterFreeOnly: v })}
+              onChange={(v) => {
+                setSettings({ openrouterFreeOnly: v });
+                if (v && settings.agent.provider === 'openrouter' && settings.agent.model && !isFreeLlmModel('openrouter', { id: settings.agent.model })) {
+                  void repickAgentModel();
+                }
+              }}
               label="Free models only (:free)"
             />
           </div>
@@ -187,10 +192,11 @@ export function ProvidersTab() {
             <Button size="sm" variant="secondary" icon={Link2} onClick={startOpenRouterOAuth}>
               Connect OpenRouter (OAuth)
             </Button>
-            {orQuota && typeof orQuota.freeModelDailyRequests === 'number' ? (
+            {orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number') ? (
               <span className="faint" data-testid="or-free-quota">
-                Free daily requests: {orQuota.freeModelDailyRequests}
-                {orQuota.freeModelDailyLimit ? ` / ${orQuota.freeModelDailyLimit}` : ''}
+                Free daily requests: {orQuota.freeModelDailyRequests ?? 0}
+                {typeof orQuota.freeModelDailyLimit === 'number' ? ` / ${orQuota.freeModelDailyLimit}` : ''}
+                {typeof orQuota.freeModelDailyRemaining === 'number' ? ` (${orQuota.freeModelDailyRemaining} left)` : ''}
               </span>
             ) : null}
           </div>

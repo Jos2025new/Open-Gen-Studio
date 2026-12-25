@@ -14,7 +14,9 @@ import { SetGroup, SetRow } from './SettingsRows';
 
 function LlmModelPicker() {
   const agent = useStore((s) => s.settings.agent);
+  const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
   const provider = agent.provider === 'offline' ? null : agent.provider;
+  const lockedFree = provider === 'openrouter' && openrouterFreeOnly;
   const models = useStore((s) => (provider ? s.catalog.llm[provider] : undefined));
   const status = useStore((s) => (provider ? s.catalog.llmStatus[provider] : undefined));
   const pop = usePopover();
@@ -22,6 +24,7 @@ function LlmModelPicker() {
   const [browseAll, setBrowseAll] = useState(false);
   const [caps, setCaps] = useState<LlmCapability[]>([]);
   const [freeOnly, setFreeOnly] = useState(false);
+  const effectiveFreeOnly = lockedFree || freeOnly;
   const [sort, setSort] = useState<LlmSort>('recommended');
   const [maker, setMaker] = useState('');
   const [shown, setShown] = useState(100);
@@ -39,11 +42,11 @@ function LlmModelPicker() {
   );
   const needle = q.trim().toLowerCase();
   // Any filter or order shows the whole catalog through it; otherwise the recommended tiers first.
-  const full = browseAll || Boolean(needle) || caps.length > 0 || freeOnly || Boolean(maker) || sort !== 'recommended' || !groups.length;
-  const list = useMemo(() => (full ? filterLlmWithFree(models ?? [], { caps, q: needle, sort, maker, freeOnly }) : []), [full, models, caps, needle, sort, maker, freeOnly]);
+  const full = browseAll || Boolean(needle) || caps.length > 0 || effectiveFreeOnly || Boolean(maker) || sort !== 'recommended' || !groups.length;
+  const list = useMemo(() => (full ? filterLlmWithFree(models ?? [], { caps, q: needle, sort, maker, freeOnly: effectiveFreeOnly }) : []), [full, models, caps, needle, sort, maker, effectiveFreeOnly]);
   const makers = useMemo(() => llmMakers(models ?? []), [models]);
   // Long catalogs render in steps of 100; the button says how many remain, nothing is cut silently.
-  useEffect(() => setShown(100), [caps, freeOnly, needle, sort, maker, provider]);
+  useEffect(() => setShown(100), [caps, effectiveFreeOnly, needle, sort, maker, provider]);
   if (!provider) return null;
   const current = models?.find((m) => m.id === agent.model);
   const row = (m: LlmModel) => (
@@ -74,7 +77,7 @@ function LlmModelPicker() {
           <Search size={14} />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search agent models" />
         </div>
-        <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} freeOnly={freeOnly} onFreeOnly={setFreeOnly} />
+        <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} freeOnly={effectiveFreeOnly} onFreeOnly={(v) => { if (!lockedFree) setFreeOnly(v); }} />
         <div className="ml-scroll">
           {full && !list.length && status !== 'loading' ? <div className="ml-empty">No model matches these filters.</div> : null}
           {status === 'loading' ? (

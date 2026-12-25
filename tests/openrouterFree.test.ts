@@ -119,7 +119,7 @@ describe('assertNoPaidFallback', () => {
 });
 
 describe('fetchOpenRouterQuota', () => {
-  it('calls GET /api/v1/key via providerFetch and computes freeModelDailyLimit (50 vs 1000)', async () => {
+  it('parses the documented GET /api/v1/key free_model_daily_requests { used, limit, remaining } object', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({
       data: {
         label: 'My Free Key',
@@ -127,7 +127,7 @@ describe('fetchOpenRouterQuota', () => {
         limit: 10,
         limit_remaining: 4.5,
         is_free_tier: true,
-        free_model_daily_requests: 7,
+        free_model_daily_requests: { used: 12, limit: 50, remaining: 38 },
       },
     }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -139,8 +139,9 @@ describe('fetchOpenRouterQuota', () => {
       limit: 10,
       limitRemaining: 4.5,
       isFreeTier: true,
-      freeModelDailyRequests: 7,
+      freeModelDailyRequests: 12,
       freeModelDailyLimit: 50,
+      freeModelDailyRemaining: 38,
     });
     expect(typeof quota?.fetchedAt).toBe('number');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -148,11 +149,14 @@ describe('fetchOpenRouterQuota', () => {
     expect(url).toBe('/x/store/proxy');
     expect((init.headers as Headers).get('x-ogs-target')).toBe('https://openrouter.ai/api/v1/key');
 
+    // Does not fabricate freeModelDailyLimit when free_model_daily_requests is omitted
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
-      data: { label: 'Paid', limit: null, limit_remaining: null, is_free_tier: false, free_model_daily_requests: 42 },
+      data: { label: 'Paid', limit: null, limit_remaining: null, is_free_tier: false },
     }), { status: 200 }));
     const paidQuota = await fetchOpenRouterQuota('sk-or-v1-real');
-    expect(paidQuota).toMatchObject({ isFreeTier: false, limit: null, limitRemaining: null, freeModelDailyLimit: 1000 });
+    expect(paidQuota).toMatchObject({ isFreeTier: false, limit: null, limitRemaining: null });
+    expect(paidQuota?.freeModelDailyLimit).toBeUndefined();
+    expect(paidQuota?.freeModelDailyRequests).toBeUndefined();
   });
 
   it('never throws on HTTP error or network failure', async () => {
