@@ -174,11 +174,12 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
 
 describe('LocalGatewaysSection', () => {
   it('adds via presets, tests connection, activates local_gateway, toggles, and removes', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ data: [{ id: 'm1' }, { id: 'm2' }] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ data: [{ id: 'm1' }, { id: 'm2' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     );
 
     render(createElement(LocalGatewaysSection));
@@ -212,8 +213,8 @@ describe('LocalGatewaysSection', () => {
       await Promise.resolve();
     });
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [reqUrl, reqInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(fetchSpy).toHaveBeenCalled();
+    const [reqUrl, reqInit] = fetchSpy.mock.calls.at(-1) as [string, RequestInit];
     const reqHeaders = new Headers(reqInit.headers);
     expect(reqUrl).toBe('/x/store/local-gateway');
     expect(reqInit.method).toBe('POST');

@@ -40,11 +40,11 @@ export interface OpenRouterKeyQuota {
 }
 
 /** Built-in presets for local OpenAI-compatible gateways. */
-export const LOCAL_GATEWAY_PRESETS: Record<LocalGatewayPreset, { label: string; defaultUrl: string; hint: string }> = {
-  omniroute: { label: 'OmniRoute', defaultUrl: 'http://127.0.0.1:20128/v1', hint: 'Open-source local multi-provider router' },
-  freellm: { label: 'FreeLLMAPI', defaultUrl: 'http://127.0.0.1:3001/v1', hint: 'Self-hosted router aggregating free LLM tiers' },
-  ollama: { label: 'Ollama', defaultUrl: 'http://127.0.0.1:11434/v1', hint: 'Local open-weights models on this machine' },
-  lmstudio: { label: 'LM Studio', defaultUrl: 'http://127.0.0.1:1234/v1', hint: 'Local desktop inference server' },
+export const LOCAL_GATEWAY_PRESETS: Record<LocalGatewayPreset, { label: string; defaultUrl: string; hint: string; docsUrl?: string }> = {
+  omniroute: { label: 'OmniRoute', defaultUrl: 'http://127.0.0.1:20128/v1', hint: 'Open-source local multi-provider router', docsUrl: 'https://github.com/cheaper-inference/omniroute' },
+  freellm: { label: 'FreeLLMAPI', defaultUrl: 'http://127.0.0.1:3001/v1', hint: 'Self-hosted router aggregating free LLM tiers', docsUrl: 'https://github.com/tashfeenahmed/freellmapi' },
+  ollama: { label: 'Ollama', defaultUrl: 'http://127.0.0.1:11434/v1', hint: 'Local open-weights models on this machine', docsUrl: 'https://ollama.com' },
+  lmstudio: { label: 'LM Studio', defaultUrl: 'http://127.0.0.1:1234/v1', hint: 'Local desktop inference server', docsUrl: 'https://lmstudio.ai' },
   custom: { label: 'Compatible service', defaultUrl: 'http://127.0.0.1:8000/v1', hint: 'Any local OpenAI-compatible /v1 endpoint' },
 };
 

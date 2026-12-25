@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Lock, Users } from '../../ui/icons';
-import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
+import { WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
 import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
+import { activateOpenRouterFreeAgent } from '../../../engine/llmCatalog';
 import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
 import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
 import { isFreeLlmModel, openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
@@ -15,14 +16,6 @@ import { AccessBadge } from '../../ui/AccessBadge';
 import { Button, Toggle } from '../../ui/primitives';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { SetGroup, SetRow } from './SettingsRows';
-
-const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
-  available: 'Available',
-  connected: 'Connected',
-  expired: 'Expired',
-  not_detected: 'Not detected',
-  login_required: 'Login required',
-};
 
 function providerMeta(id: KeyProviderId, openrouterFreeOnly: boolean) {
   if (id === 'nvidia') {
@@ -158,8 +151,8 @@ export function ProvidersTab() {
               </div>
               <span className="acc-slot-detail faint">{slot.detail}</span>
             </div>
-            <span className={`acc-status is-${slot.status}`} data-status={slot.status}>
-              {ACCOUNT_STATUS_LABELS[slot.status]}
+            <span className="acc-status is-not_detected" data-status="coming_soon">
+              Coming in Wave 2
             </span>
           </div>
         ))}
@@ -192,6 +185,18 @@ export function ProvidersTab() {
             <Button size="sm" variant="secondary" icon={Link2} onClick={startOpenRouterOAuth}>
               Connect OpenRouter (OAuth)
             </Button>
+            {orKey && (settings.agent.provider !== 'openrouter' || !isFreeLlmModel('openrouter', { id: settings.agent.model })) ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  activateOpenRouterFreeAgent();
+                  toast('OpenRouter Free is active for your agent', 'success');
+                }}
+              >
+                Use OpenRouter Free for my agent
+              </Button>
+            ) : null}
             {orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number') ? (
               <span className="faint" data-testid="or-free-quota">
                 Free daily requests: {orQuota.freeModelDailyRequests ?? 0}

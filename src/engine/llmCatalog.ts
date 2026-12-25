@@ -82,3 +82,23 @@ export async function resetAgentModel(): Promise<void> {
   setSettings((s) => ({ agent: { ...s.agent, modelPinned: false } }));
   await repickAgentModel();
 }
+
+/** Switches the agent to OpenRouter Free (`openrouter/free`) with free-only protection enabled. */
+export function activateOpenRouterFreeAgent(): void {
+  setSettings((prev) => ({
+    openrouterFreeOnly: true,
+    agent: { ...prev.agent, provider: 'openrouter', model: OPENROUTER_FREE_ROUTER, modelPinned: false },
+  }));
+  void loadLlmCatalog('openrouter', { force: true });
+}
+
+/** Auto-activates OpenRouter Free after OAuth when the user started free or has no active LLM yet. */
+export function autoActivateOpenRouterAfterOAuth(): boolean {
+  const st = get().settings;
+  if (st.openrouterFreeOnly || st.agent.provider === 'offline') {
+    activateOpenRouterFreeAgent();
+    return true;
+  }
+  void loadLlmCatalog('openrouter', { force: true });
+  return false;
+}

@@ -8,7 +8,8 @@ import '@fontsource/dm-sans/600.css';
 import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@xyflow/react/dist/style.css';
-import { loadCatalogs, loadLlmCatalog } from './engine/catalog';
+import { loadCatalogs } from './engine/catalog';
+import { autoActivateOpenRouterAfterOAuth } from './engine/llmCatalog';
 import { startKeySync } from './engine/providerKeys';
 import { completeOpenRouterPkceFromUrl } from './engine/providers/openrouterFree';
 import { toast } from './store/store';
@@ -93,9 +94,14 @@ if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
     .then((done) => {
       if (!done) return;
       stripOAuthCode();
+      const autoActivateFree = autoActivateOpenRouterAfterOAuth();
       void loadCatalogs({ force: true });
-      void loadLlmCatalog('openrouter', { force: true });
-      toast('OpenRouter connected via OAuth', 'success');
+      toast(
+        autoActivateFree
+          ? 'OpenRouter Free is ready and active for your agent'
+          : 'OpenRouter connected via OAuth',
+        'success',
+      );
     })
     .catch(() => {
       stripOAuthCode();

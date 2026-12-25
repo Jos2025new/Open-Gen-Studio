@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Check, Eye, EyeOff, Network, Plus, RefreshCw, Trash2 } from '../../ui/icons';
+import { useRef, useState } from 'react';
+import { Check, ExternalLink, Eye, EyeOff, Network, Plus, RefreshCw, Trash2 } from '../../ui/icons';
 import {
   activeLocalGateway,
   LOCAL_GATEWAY_PRESETS,
@@ -32,24 +32,55 @@ export function LocalGatewaysSection() {
   const [showKey, setShowKey] = useState(false);
   const [formError, setFormError] = useState('');
   const [tests, setTests] = useState<Record<string, TestState>>({});
+  const [probe, setProbe] = useState<{ status: 'idle' | 'testing' | 'ok' | 'error'; count?: number; message?: string }>({ status: 'idle' });
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const probeSeq = useRef(0);
+
+  const probeCandidate = async (targetPreset: LocalGatewayPreset, targetUrl: string, targetKey = '') => {
+    const clean = normalizeGatewayBaseUrl(targetUrl);
+    if (!clean || !isLoopbackUrl(clean)) {
+      setProbe({ status: 'idle' });
+      return;
+    }
+    const seq = ++probeSeq.current;
+    const label = LOCAL_GATEWAY_PRESETS[targetPreset].label;
+    setProbe({ status: 'testing', message: `Checking ${label} on this computer…` });
+    const res = await testLocalGateway({ baseUrl: clean, apiKey: targetKey.trim() || undefined });
+    if (seq !== probeSeq.current) return;
+    if (res.ok) {
+      setProbe({
+        status: 'ok',
+        count: res.models.length,
+        message: `Found ${label} · ${res.models.length} ${res.models.length === 1 ? 'model' : 'models'} ready`,
+      });
+    } else {
+      setProbe({
+        status: 'error',
+        message: `Couldn't find ${label} on this computer. Open ${label} and click Retry.`,
+      });
+    }
+  };
 
   const selectPreset = (next: LocalGatewayPreset) => {
+    const info = LOCAL_GATEWAY_PRESETS[next];
     setPreset(next);
-    setName(LOCAL_GATEWAY_PRESETS[next].label);
-    setBaseUrl(LOCAL_GATEWAY_PRESETS[next].defaultUrl);
+    setName(info.label);
+    setBaseUrl(info.defaultUrl);
     setFormError('');
+    setShowAdvanced(next === 'custom');
+    if (next !== 'custom') void probeCandidate(next, info.defaultUrl, apiKey);
+    else setProbe({ status: 'idle' });
   };
 
   const openAdd = () => {
-    selectPreset('omniroute');
     setApiKey('');
     setShowKey(false);
     setFormError('');
     setAdding(true);
+    selectPreset('omniroute');
   };
 
-  const addGateway = (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveGateway = (activateImmediately: boolean) => {
     const cleanUrl = normalizeGatewayBaseUrl(baseUrl);
     if (!cleanUrl || !isLoopbackUrl(cleanUrl)) {
       setFormError('Use a loopback HTTP(S) URL such as http://127.0.0.1:3001/v1 or http://localhost:11434/v1.');
@@ -67,12 +98,25 @@ export function LocalGatewaysSection() {
     };
     setSettings((s) => ({
       localGateways: [...(s.localGateways ?? []), created],
-      activeLocalGatewayId: s.activeLocalGatewayId || created.id,
+      activeLocalGatewayId: activateImmediately ? created.id : (s.activeLocalGatewayId || created.id),
+      ...(activateImmediately
+        ? { agent: { ...s.agent, provider: 'local_gateway', model: '', modelPinned: false } }
+        : {}),
     }));
+    if (activateImmediately) {
+      invalidateLocalGatewayCatalog();
+      void loadLlmCatalog('local_gateway', { force: true });
+    }
     setAdding(false);
     setApiKey('');
     setFormError('');
-    toast(`${cleanName} added`, 'success');
+    setProbe({ status: 'idle' });
+    toast(activateImmediately ? `${cleanName} is active for your agent` : `${cleanName} added`, 'success');
+  };
+
+  const addGateway = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveGateway(false);
   };
 
   const invalidateLocalGatewayCatalog = () => {
@@ -252,53 +296,84 @@ export function LocalGatewaysSection() {
             ))}
           </div>
           <p className="gw-preset-hint faint">{LOCAL_GATEWAY_PRESETS[preset].hint}</p>
-          <div className="gw-fields">
-            <label className="field">
-              <span className="field-label">Name</span>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. FreeLLMAPI"
-                aria-label="Gateway name"
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">Base URL</span>
-              <input
-                type="url"
-                value={baseUrl}
-                onChange={(e) => { setBaseUrl(e.target.value); setFormError(''); }}
-                placeholder="http://127.0.0.1:3001/v1"
-                aria-label="Gateway base URL"
-              />
-            </label>
-            <div className="field">
-              <span className="field-label">Local token (optional · stored in local settings, never paste cloud keys)</span>
-              <div className="key-input">
+          {probe.status !== 'idle' ? (
+            <div className={`gw-test is-${probe.status}`} role="status">
+              <span>{probe.message}</span>
+              {probe.status === 'error' ? (
+                <div className="gw-actions">
+                  <Button size="sm" variant="secondary" icon={RefreshCw} onClick={() => void probeCandidate(preset, baseUrl, apiKey)}>
+                    Retry
+                  </Button>
+                  {LOCAL_GATEWAY_PRESETS[preset].docsUrl ? (
+                    <a
+                      className="prov-link"
+                      href={LOCAL_GATEWAY_PRESETS[preset].docsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Install / setup guide <ExternalLink size={12} />
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <details open={showAdvanced} onToggle={(e) => setShowAdvanced((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary className="faint">Advanced (custom URL &amp; local token)</summary>
+            <div className="gw-fields">
+              <label className="field">
+                <span className="field-label">Name</span>
                 <input
-                  type={showKey ? 'text' : 'password'}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Leave blank if not required"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="Gateway API key (optional)"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. FreeLLMAPI"
+                  aria-label="Gateway name"
                 />
-                <button type="button" aria-label={showKey ? 'Hide gateway key' : 'Show gateway key'} onClick={() => setShowKey((v) => !v)}>
-                  {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
+              </label>
+              <label className="field">
+                <span className="field-label">Base URL</span>
+                <input
+                  type="url"
+                  value={baseUrl}
+                  onChange={(e) => { setBaseUrl(e.target.value); setFormError(''); }}
+                  placeholder="http://127.0.0.1:3001/v1"
+                  aria-label="Gateway base URL"
+                />
+              </label>
+              <div className="field">
+                <span className="field-label">Local token (optional · stored in local settings, never paste cloud keys)</span>
+                <div className="key-input">
+                  <input
+                    type={showKey ? 'text' : 'password'}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="Leave blank if not required"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="Gateway API key (optional)"
+                  />
+                  <button type="button" aria-label={showKey ? 'Hide gateway key' : 'Show gateway key'} onClick={() => setShowKey((v) => !v)}>
+                    {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
           {formError ? <div className="prov-error" role="alert">{formError}</div> : null}
           <div className="gw-form-actions">
-            <Button size="sm" variant="ghost" onClick={() => { setAdding(false); setFormError(''); }}>
+            <Button size="sm" variant="ghost" onClick={() => { setAdding(false); setFormError(''); setProbe({ status: 'idle' }); }}>
               Cancel
             </Button>
-            <Button size="sm" variant="primary" type="submit">
-              Save service
-            </Button>
+            {probe.status === 'ok' ? (
+              <Button size="sm" variant="primary" onClick={() => saveGateway(true)}>
+                Use {name.trim() || LOCAL_GATEWAY_PRESETS[preset].label} for my agent
+              </Button>
+            ) : (
+              <Button size="sm" variant="primary" type="submit">
+                Save service
+              </Button>
+            )}
           </div>
         </form>
       ) : (
