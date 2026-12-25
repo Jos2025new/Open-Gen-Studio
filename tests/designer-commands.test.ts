@@ -52,7 +52,7 @@ const COLOR_COMMANDS = [
   'designer.doc.crop',
   'designer.export.pdfx4', 'designer.doc.export_artifact',
   'designer.shape.boolean', 'designer.shape.build', 'designer.knife.cut_shapes', 'designer.knife.cut_document', 'designer.palette.list', 'designer.palette.save', 'designer.palette.remove', 'designer.palette.extract', 'designer.palette.extract_asset', 'designer.palette.apply', 'designer.palette.apply_asset', 'designer.template.list', 'designer.template.save', 'designer.template.new_doc', 'designer.doc.duplicate', 'designer.doc.new_artboard', 'designer.guide.list', 'designer.guide.add', 'designer.guide.remove', 'designer.guide.clear', 'designer.guide.around_page', 'designer.guide.list_sets', 'designer.guide.save_set', 'designer.guide.apply_set', 'designer.guide.remove_set', 'designer.grid.set', 'designer.guide.move', 'designer.object.pick', 'designer.object.group', 'designer.object.ungroup', 'designer.object.restack', 'designer.palette.update', 'designer.palette.export',
-  'designer.page.list', 'designer.page.add', 'designer.page.duplicate', 'designer.page.delete', 'designer.page.rename', 'designer.page.move', 'designer.page.resize', 'designer.page.fit', 'designer.page.set_background', 'designer.page.select', 'designer.page.arrange', 'designer.page.apply_template', 'designer.workspace.set_background',
+  'designer.page.list', 'designer.page.add', 'designer.page.duplicate', 'designer.page.delete', 'designer.page.rename', 'designer.page.set_props', 'designer.page.move', 'designer.page.resize', 'designer.page.fit', 'designer.page.set_background', 'designer.page.select', 'designer.page.arrange', 'designer.page.apply_template', 'designer.workspace.set_background',
   'designer.page.export', 'designer.shape.invert_clip', 'designer.shape.divide_below', 'designer.shape.live_create', 'designer.shape.live_set_op', 'designer.shape.live_expand', 'designer.shape.live_release',
   'designer.palette.import', 'designer.palette.recolor_preview', 'designer.palette.recolor',
   'designer.grid.layout_list', 'designer.grid.layout_add', 'designer.grid.layout_update', 'designer.grid.layout_remove', 'designer.grid.doc_set', 'designer.guide.set_color', 'designer.guide.from_object',
@@ -73,7 +73,7 @@ describe('the Designer actions as commands', () => {
     for (const id of ids) expect(command(id), id).toBeDefined();
     const designer = allCommands().filter((c) => c.id.startsWith('designer.')).map((c) => c.id);
     expect(designer.sort()).toEqual([...ids, ...Object.values(FX_DO), ...GROUP_COMMANDS, ...COLOR_COMMANDS].sort());
-    expect(designer).toHaveLength(146);
+    expect(designer).toHaveLength(148);
   });
 
   it('are found by the automatic index, each with a target, a schema and a one-line signature', () => {
@@ -197,7 +197,7 @@ describe('the agent: find_commands and run_commands', () => {
     const all = findCommandsTool(sid, { area: 'designer' });
     const lines = all.text.split('\n');
     expect(lines[0]).toBe(`Commands run as the user's own actions in this session. Document on screen: ${doc.id} "Page", 800x600.`);
-    expect(lines).toHaveLength(147);
+    expect(lines).toHaveLength(149);
     expect(lines).toContain('designer.layer.move {layer: string, dir: 1|-1} — One place up (1) or down (-1) in the stack.');
     expect(lines.find((l) => l.startsWith('designer.doc.undo'))).toBe('designer.doc.undo {} — Takes back the last change of the document. [not now: Nothing to undo.]');
     expect(findCommandsTool(sid, { text: 'opacity' }).text.split('\n')).toHaveLength(2);

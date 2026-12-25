@@ -4,6 +4,17 @@ import type { Layer, LayerGroup } from '../types';
 import type { ElementCollection } from './elementPacks';
 import type { RememberedExport } from './exportSettings';
 
+/** Semantic role of a page (drives Outline hierarchy, numbering defaults, and PDF bookmarks). */
+export type PageRole = 'cover' | 'toc' | 'section' | 'body' | 'appendix' | 'back-cover';
+
+/** Structural document metadata propagated to Outline and PDF export. */
+export interface DocMeta {
+  subtitle?: string;
+  author?: string;
+  subject?: string;
+  language?: string;
+}
+
 /** A page on the infinite canvas (Inkscape page, Illustrator artboard): a named rectangle with an optional fill. */
 export interface Page {
   id: string;
@@ -13,6 +24,9 @@ export interface Page {
   width: number;
   height: number;
   background: string | null;
+  role?: PageRole;
+  excludeFromOutline?: boolean;
+  excludeFromNumbering?: boolean;
 }
 
 /** A Figma/Illustrator column or row layout grid overlay applied to pages. */
@@ -86,8 +100,17 @@ export interface DesignDoc {
   /** Document pixel density in pixels per inch (defaults to 72/96 when absent). */
   dpi?: number;
   lastExport?: RememberedExport;
-  /** Optional metadata for page 1 (name/origin when moved or renamed); absent = 'Page 1' at (0, 0). */
-  page1?: { name?: string; x?: number; y?: number };
+  /** Optional structural metadata (subtitle, author, subject, language) for Outline & PDF export. */
+  meta?: DocMeta;
+  /** Optional metadata for page 1 (name/origin/semantic props when customized); absent = 'Page 1' at (0, 0). */
+  page1?: {
+    name?: string;
+    x?: number;
+    y?: number;
+    role?: PageRole;
+    excludeFromOutline?: boolean;
+    excludeFromNumbering?: boolean;
+  };
   /** Extra pages after page 1. Absent = a single-page doc, identical to legacy documents. */
   pages?: Page[];
   /** Currently active page id (defaults to 'page-1'). */

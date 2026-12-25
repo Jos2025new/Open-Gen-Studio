@@ -1,7 +1,7 @@
 import type { DesignDoc, TextLayer } from '../types';
 import type { pagesOf } from '../design/pages';
 import { layerBox } from '../design/render';
-import { extractDocumentOutline, normalizeHref } from '../design/richText';
+import { extractDocumentOutlineTree, normalizeHref } from '../design/richText';
 import { PdfWriter, pdfEscape, pdfNum, pdfTextString } from './pdfx4Objects';
 
 type PageSpec = ReturnType<typeof pagesOf>[number];
@@ -146,7 +146,10 @@ function collectLayerHrefs(layer: TextLayer): HrefTarget[] {
   return targets;
 }
 
-/** Build a PDF /Outlines bookmark dictionary from semantic document headings (H1–H6) targeting exported pages. */
+/**
+ * Build a PDF /Outlines bookmark dictionary from pages (with semantic role/name, respecting `excludeFromOutline`)
+ * and their semantic headings (H1–H6) targeting exported pages.
+ */
 export function buildPdfOutlines(
   writer: PdfWriter,
   doc: DesignDoc,
@@ -155,29 +158,76 @@ export function buildPdfOutlines(
   const byPageId = new Map<string, PdfPageMeta>();
   for (const m of exportedPages) byPageId.set(m.page.id, m);
 
-  const headings = extractDocumentOutline(doc).filter((h) => byPageId.has(h.pageId));
-  if (headings.length === 0) return null;
+  const groups = extractDocumentOutlineTree(doc).filter((g) => byPageId.has(g.pageId));
+  if (groups.length === 0) return null;
+
+  const totalHeadings = groups.reduce((acc, g) => acc + g.headings.length, 0);
+  const usePageNodes = groups.length > 1 || groups.some((g) => Boolean(g.role));
+  if (!usePageNodes && totalHeadings === 0) return null;
 
   const rootId = writer.alloc();
-  const itemIds = headings.map(() => writer.alloc());
 
-  headings.forEach((h, i) => {
-    const meta = byPageId.get(h.pageId)!;
-    const xPt = meta.marginPt + (h.x - meta.page.x) * meta.scalePt;
-    const yPt = meta.marginPt + (meta.page.height - (h.y - meta.page.y)) * meta.scalePt;
-    const parts = [
-      `/Title ${pdfTextString(h.title)}`,
+  if (!usePageNodes) {
+    const headings = groups[0].headings;
+    const itemIds = headings.map(() => writer.alloc());
+    headings.forEach((h, i) => {
+      const meta = byPageId.get(h.pageId)!;
+      const xPt = meta.marginPt + (h.x - meta.page.x) * meta.scalePt;
+      const yPt = meta.marginPt + (meta.page.height - (h.y - meta.page.y)) * meta.scalePt;
+      const parts = [
+        `/Title ${pdfTextString(h.title)}`,
+        `/Parent ${rootId} 0 R`,
+        `/Dest [${meta.pageObjId} 0 R /XYZ ${pdfNum(xPt)} ${pdfNum(yPt)} null]`,
+      ];
+      if (i > 0) parts.push(`/Prev ${itemIds[i - 1]} 0 R`);
+      if (i < itemIds.length - 1) parts.push(`/Next ${itemIds[i + 1]} 0 R`);
+      writer.setObj(itemIds[i], `<< ${parts.join(' ')} >>`);
+    });
+    writer.setObj(
+      rootId,
+      `<< /Type /Outlines /First ${itemIds[0]} 0 R /Last ${itemIds[itemIds.length - 1]} 0 R /Count ${itemIds.length} >>`,
+    );
+    return rootId;
+  }
+
+  const pageItemIds = groups.map(() => writer.alloc());
+  let totalCount = groups.length;
+
+  groups.forEach((group, gi) => {
+    const meta = byPageId.get(group.pageId)!;
+    const pageItemId = pageItemIds[gi];
+    const childIds = group.headings.map(() => writer.alloc());
+    totalCount += childIds.length;
+
+    group.headings.forEach((h, hi) => {
+      const xPt = meta.marginPt + (h.x - meta.page.x) * meta.scalePt;
+      const yPt = meta.marginPt + (meta.page.height - (h.y - meta.page.y)) * meta.scalePt;
+      const cParts = [
+        `/Title ${pdfTextString(h.title)}`,
+        `/Parent ${pageItemId} 0 R`,
+        `/Dest [${meta.pageObjId} 0 R /XYZ ${pdfNum(xPt)} ${pdfNum(yPt)} null]`,
+      ];
+      if (hi > 0) cParts.push(`/Prev ${childIds[hi - 1]} 0 R`);
+      if (hi < childIds.length - 1) cParts.push(`/Next ${childIds[hi + 1]} 0 R`);
+      writer.setObj(childIds[hi], `<< ${cParts.join(' ')} >>`);
+    });
+
+    const pParts = [
+      `/Title ${pdfTextString(group.pageName)}`,
       `/Parent ${rootId} 0 R`,
-      `/Dest [${meta.pageObjId} 0 R /XYZ ${pdfNum(xPt)} ${pdfNum(yPt)} null]`,
+      `/Dest [${meta.pageObjId} 0 R /Fit]`,
     ];
-    if (i > 0) parts.push(`/Prev ${itemIds[i - 1]} 0 R`);
-    if (i < itemIds.length - 1) parts.push(`/Next ${itemIds[i + 1]} 0 R`);
-    writer.setObj(itemIds[i], `<< ${parts.join(' ')} >>`);
+    if (gi > 0) pParts.push(`/Prev ${pageItemIds[gi - 1]} 0 R`);
+    if (gi < pageItemIds.length - 1) pParts.push(`/Next ${pageItemIds[gi + 1]} 0 R`);
+    if (childIds.length > 0) {
+      pParts.push(`/First ${childIds[0]} 0 R`, `/Last ${childIds[childIds.length - 1]} 0 R`, `/Count ${childIds.length}`);
+    }
+    writer.setObj(pageItemId, `<< ${pParts.join(' ')} >>`);
   });
 
   writer.setObj(
     rootId,
-    `<< /Type /Outlines /First ${itemIds[0]} 0 R /Last ${itemIds[itemIds.length - 1]} 0 R /Count ${itemIds.length} >>`,
+    `<< /Type /Outlines /First ${pageItemIds[0]} 0 R /Last ${pageItemIds[pageItemIds.length - 1]} 0 R /Count ${totalCount} >>`,
   );
   return rootId;
 }

@@ -1,7 +1,7 @@
-import type { DesignDoc, TextLayer, TextStyle } from '../types';
+import type { DesignDoc, PageRole, TextLayer, TextStyle } from '../types';
 import type { HeadingLevel, TextListStyle } from '../shapeSpec';
 import type { TextRun } from '../color/paintTypes';
-import { pageAtPoint, pagesOf } from './pages';
+import { pageAtPoint, pageNumbersOf, pagesOf } from './pages';
 
 export interface HeadingPreset {
   level: HeadingLevel | null;
@@ -448,7 +448,20 @@ export interface OutlineEntry {
   y: number;
 }
 
-/** Extract all visible heading text layers across pages, ordered by page then top-to-bottom, left-to-right. */
+export interface OutlinePageGroup {
+  pageId: string;
+  pageName: string;
+  pageIndex: number;
+  pageNumber: number | null;
+  role?: PageRole;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  headings: OutlineEntry[];
+}
+
+/** Extract all visible heading text layers across pages (excluding pages with `excludeFromOutline`), ordered by page then top-to-bottom, left-to-right. */
 export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
   const pages = pagesOf(doc);
   const entries: OutlineEntry[] = [];
@@ -478,6 +491,7 @@ export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
       }
     }
     const pg = pages[pageIndex] ?? pages[0];
+    if (pg.excludeFromOutline) continue;
     entries.push({
       layerId: layer.id,
       pageId: pg.id,
@@ -491,4 +505,35 @@ export function extractDocumentOutline(doc: DesignDoc): OutlineEntry[] {
   }
   entries.sort((a, b) => a.pageIndex - b.pageIndex || a.y - b.y || a.x - b.x);
   return entries;
+}
+
+/** Structured Outline grouped by included pages (with role & logical page number) + their H1–H6 headings. */
+export function extractDocumentOutlineTree(doc: DesignDoc): OutlinePageGroup[] {
+  const pages = pagesOf(doc);
+  const numbers = pageNumbersOf(pages);
+  const headings = extractDocumentOutline(doc);
+  const byPage = new Map<string, OutlineEntry[]>();
+  for (const h of headings) {
+    const list = byPage.get(h.pageId);
+    if (list) list.push(h);
+    else byPage.set(h.pageId, [h]);
+  }
+  const groups: OutlinePageGroup[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    const pg = pages[i];
+    if (pg.excludeFromOutline) continue;
+    groups.push({
+      pageId: pg.id,
+      pageName: pg.name || `Page ${i + 1}`,
+      pageIndex: i,
+      pageNumber: numbers.get(pg.id) ?? null,
+      ...(pg.role ? { role: pg.role } : {}),
+      x: pg.x,
+      y: pg.y,
+      width: pg.width,
+      height: pg.height,
+      headings: byPage.get(pg.id) ?? [],
+    });
+  }
+  return groups;
 }

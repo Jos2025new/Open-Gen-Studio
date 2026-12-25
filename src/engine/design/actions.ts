@@ -21,7 +21,7 @@ import { unionBox, type Box } from './doc';
 export { canvasToAsset } from './designAssets';
 export { fxSummary } from '../fx/fxCommands';
 export {
-  sessionDocs, activeDoc, getDoc, mutateDoc, addDoc, selectDoc, newBlankDoc, ensureDoc, renameDoc, deleteDoc,
+  sessionDocs, activeDoc, getDoc, mutateDoc, addDoc, selectDoc, newBlankDoc, ensureDoc, renameDoc, setDocMeta, deleteDoc,
   trashedDocs, restoreTrashedDoc, purgeTrashedDoc, emptyDocTrash,
   undoDoc, redoDoc, prunePicks, exportDocFile, saveDocToGallery,
 } from './docActions';

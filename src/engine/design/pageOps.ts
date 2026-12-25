@@ -1,10 +1,10 @@
 import { uid } from '../../lib/id';
-import type { DesignDoc, Layer, Page, VectorShape } from '../types';
+import type { DesignDoc, Layer, Page, PageRole, VectorShape } from '../types';
 import { cloneLayer, scaleLayer, shapeBox, touch, translateLayer, unionBox, type Box } from './doc';
 import { getDoc, mutateDoc } from './docActions';
 import { copyLayerPixels } from './raster';
 import {
-  activePageOf, boxInsideBox, DEFAULT_PAGE_GAP, findPage, PAGE_1_ID, pageBox, pagesOf, withPages,
+  activePageOf, boxInsideBox, DEFAULT_PAGE_GAP, findPage, isPageRole, PAGE_1_ID, pageBox, pagesOf, withPages,
 } from './pages';
 import { layerBox } from './render';
 import { strokeBox } from './strokes';
@@ -16,6 +16,16 @@ export interface AddPageOptions {
   width?: number;
   height?: number;
   background?: string | null;
+  role?: PageRole;
+  excludeFromOutline?: boolean;
+  excludeFromNumbering?: boolean;
+}
+
+export interface PagePropsPatch {
+  name?: string;
+  role?: PageRole | null;
+  excludeFromOutline?: boolean;
+  excludeFromNumbering?: boolean;
 }
 
 function nextPagePosition(pages: Page[]): { x: number; y: number; width: number; height: number; background: string | null } {
@@ -52,6 +62,9 @@ export function addPage(doc: DesignDoc, opts: AddPageOptions = {}): { doc: Desig
     width: Math.max(1, Math.round(rw)),
     height: Math.max(1, Math.round(rh)),
     background: opts.background !== undefined ? opts.background : def.background,
+    ...(opts.role && isPageRole(opts.role) ? { role: opts.role } : {}),
+    ...(opts.excludeFromOutline ? { excludeFromOutline: true } : {}),
+    ...(opts.excludeFromNumbering ? { excludeFromNumbering: true } : {}),
   };
   return { doc: withPages(doc, [...pages, page], page.id), page };
 }
@@ -130,6 +143,9 @@ export function duplicatePage(doc: DesignDoc, pageId: string, withObjects = fals
     width: src.width,
     height: src.height,
     background: src.background,
+    ...(src.role ? { role: src.role } : {}),
+    ...(src.excludeFromOutline ? { excludeFromOutline: true } : {}),
+    ...(src.excludeFromNumbering ? { excludeFromNumbering: true } : {}),
   };
   let nextDoc = withPages(doc, [...pages, page], page.id);
   if (withObjects) {
@@ -167,6 +183,29 @@ const mapPage = (doc: DesignDoc, pageId: string, fn: (p: Page) => Page): DesignD
 export function renamePage(doc: DesignDoc, pageId: string, name: string): DesignDoc {
   const clean = name.trim();
   return clean ? mapPage(doc, pageId, (p) => ({ ...p, name: clean })) : doc;
+}
+
+export function setPageProps(doc: DesignDoc, pageId: string, patch: PagePropsPatch): DesignDoc {
+  return mapPage(doc, pageId, (p) => {
+    const next: Page = { ...p };
+    if (patch.name !== undefined) {
+      const clean = patch.name.trim();
+      if (clean) next.name = clean;
+    }
+    if (patch.role !== undefined) {
+      if (patch.role === null) delete next.role;
+      else if (isPageRole(patch.role)) next.role = patch.role;
+    }
+    if (patch.excludeFromOutline !== undefined) {
+      if (patch.excludeFromOutline) next.excludeFromOutline = true;
+      else delete next.excludeFromOutline;
+    }
+    if (patch.excludeFromNumbering !== undefined) {
+      if (patch.excludeFromNumbering) next.excludeFromNumbering = true;
+      else delete next.excludeFromNumbering;
+    }
+    return next;
+  });
 }
 
 export function reorderPage(doc: DesignDoc, pageId: string, toIndex: number): DesignDoc {
@@ -327,6 +366,10 @@ export function deletePageAction(sessionId: string, docId: string, pageId?: stri
 
 export function renamePageAction(sessionId: string, docId: string, pageId: string, name: string): void {
   mutateDoc(sessionId, docId, (doc) => renamePage(doc, pageId, name));
+}
+
+export function setPagePropsAction(sessionId: string, docId: string, pageId: string, patch: PagePropsPatch): void {
+  mutateDoc(sessionId, docId, (doc) => setPageProps(doc, pageId, patch));
 }
 
 export function reorderPageAction(sessionId: string, docId: string, pageId: string, toIndex: number): void {

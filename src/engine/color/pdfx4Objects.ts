@@ -79,10 +79,22 @@ export class PdfWriter {
   }
 
   /** Uncompressed XMP metadata packet declaring ISO 15930-7 PDF/X-4 conformance. */
-  addXmpMetadata(title: string, isoDate: string): number {
-    const safeTitle = title
+  addXmpMetadata(title: string, isoDate: string, meta?: { author?: string; subject?: string; language?: string }): number {
+    const escXml = (s: string) => s
       .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
       .replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
+    const safeTitle = escXml(title);
+    const lang = meta?.language?.trim() ? escXml(meta.language.trim()) : 'x-default';
+    const extra: string[] = [];
+    if (meta?.author?.trim()) {
+      extra.push(`      <dc:creator><rdf:Seq><rdf:li>${escXml(meta.author.trim())}</rdf:li></rdf:Seq></dc:creator>`);
+    }
+    if (meta?.subject?.trim()) {
+      extra.push(`      <dc:description><rdf:Alt><rdf:li xml:lang="${lang}">${escXml(meta.subject.trim())}</rdf:li></rdf:Alt></dc:description>`);
+    }
+    if (meta?.language?.trim()) {
+      extra.push(`      <dc:language><rdf:Bag><rdf:li>${lang}</rdf:li></rdf:Bag></dc:language>`);
+    }
     const xml = [
       '<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>',
       '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
@@ -92,7 +104,8 @@ export class PdfWriter {
       '      xmlns:xmp="http://ns.adobe.com/xap/1.0/"',
       '      xmlns:pdf="http://ns.adobe.com/pdf/1.3/"',
       '      xmlns:pdfxid="http://www.npes.org/pdfx/ns/id/">',
-      `      <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${safeTitle}</rdf:li></rdf:Alt></dc:title>`,
+      `      <dc:title><rdf:Alt><rdf:li xml:lang="${lang}">${safeTitle}</rdf:li></rdf:Alt></dc:title>`,
+      ...extra,
       `      <xmp:CreateDate>${isoDate}</xmp:CreateDate>`,
       `      <xmp:ModifyDate>${isoDate}</xmp:ModifyDate>`,
       '      <xmp:CreatorTool>Open Gen Studio</xmp:CreatorTool>',

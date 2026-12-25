@@ -1,5 +1,5 @@
 import { syncDevelopPreview } from '../color/developEngine';
-import type { Asset, DesignDoc } from '../types';
+import type { Asset, DesignDoc, DocMeta } from '../types';
 import { patchSession, setDoc, toast, useStore } from '../../store/store';
 import * as D from './doc';
 import { record, undo, redo, dropHistory } from './history';
@@ -84,6 +84,24 @@ export function ensureDoc(sessionId: string, size?: { width: number; height: num
 export function renameDoc(sessionId: string, docId: string, name: string): void {
   const n = name.trim();
   if (n) setDoc(sessionId, docId, (d) => D.touch({ ...d, name: n }));
+}
+
+export type DocMetaPatch = Partial<Record<keyof DocMeta, string | null>>;
+
+export function setDocMeta(sessionId: string, docId: string, patch: DocMetaPatch): void {
+  mutateDoc(sessionId, docId, (d) => {
+    const next: DocMeta = { ...(d.meta ?? {}) };
+    for (const key of ['subtitle', 'author', 'subject', 'language'] as const) {
+      if (!(key in patch)) continue;
+      const raw = patch[key];
+      const clean = typeof raw === 'string' ? raw.trim() : '';
+      if (clean) next[key] = clean;
+      else delete next[key];
+    }
+    const hasAny = Object.keys(next).length > 0;
+    const { meta: _prev, ...rest } = d;
+    return D.touch(hasAny ? { ...rest, meta: next } : rest);
+  });
 }
 
 export const isDesignerDoc = (d: Pick<DesignDoc, 'view' | 'library'>): boolean =>

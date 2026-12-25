@@ -1,9 +1,34 @@
-import type { DesignDoc, Page } from './docType';
+import type { DesignDoc, Page, PageRole } from './docType';
 import { unionBox, type Box } from './doc';
 import { uid } from '../../lib/id';
 
 export const PAGE_1_ID = 'page-1';
 export const DEFAULT_PAGE_GAP = 20;
+
+export const PAGE_ROLES: readonly PageRole[] = ['cover', 'toc', 'section', 'body', 'appendix', 'back-cover'] as const;
+export const PAGE_ROLE_LABELS: Record<PageRole, string> = {
+  cover: 'Cover',
+  toc: 'Contents',
+  section: 'Section',
+  body: 'Body',
+  appendix: 'Appendix',
+  'back-cover': 'Back cover',
+};
+
+export function isPageRole(v: unknown): v is PageRole {
+  return typeof v === 'string' && (PAGE_ROLES as readonly string[]).includes(v);
+}
+
+/** Logical page number (1-based) per page id, skipping pages marked `excludeFromNumbering`. */
+export function pageNumbersOf(pages: readonly Page[]): Map<string, number | null> {
+  const out = new Map<string, number | null>();
+  let num = 0;
+  for (const p of pages) {
+    if (p.excludeFromNumbering) out.set(p.id, null);
+    else out.set(p.id, ++num);
+  }
+  return out;
+}
 
 /** All pages in a document. Page 1 is always derived from top-level width/height/background (+ optional page1 meta). */
 export function pagesOf(doc: Pick<DesignDoc, 'width' | 'height' | 'background' | 'page1' | 'pages'>): Page[] {
@@ -15,6 +40,9 @@ export function pagesOf(doc: Pick<DesignDoc, 'width' | 'height' | 'background' |
     width: doc.width,
     height: doc.height,
     background: doc.background,
+    ...(doc.page1?.role ? { role: doc.page1.role } : {}),
+    ...(doc.page1?.excludeFromOutline ? { excludeFromOutline: true } : {}),
+    ...(doc.page1?.excludeFromNumbering ? { excludeFromNumbering: true } : {}),
   };
   return doc.pages?.length ? [first, ...doc.pages] : [first];
 }
@@ -87,11 +115,14 @@ export function withPages(doc: DesignDoc, pages: Page[], activePageId?: string):
   if (!pages.length) return doc;
   const [first, ...rest] = pages;
   const page1Meta =
-    first.name !== 'Page 1' || first.x !== 0 || first.y !== 0
+    first.name !== 'Page 1' || first.x !== 0 || first.y !== 0 || first.role || first.excludeFromOutline || first.excludeFromNumbering
       ? {
           ...(first.name !== 'Page 1' ? { name: first.name } : {}),
           ...(first.x !== 0 ? { x: first.x } : {}),
           ...(first.y !== 0 ? { y: first.y } : {}),
+          ...(first.role ? { role: first.role } : {}),
+          ...(first.excludeFromOutline ? { excludeFromOutline: true } : {}),
+          ...(first.excludeFromNumbering ? { excludeFromNumbering: true } : {}),
         }
       : undefined;
   const nextActive = activePageId ?? doc.activePageId;
@@ -144,7 +175,14 @@ export function sanitizePages<T extends DesignDoc>(doc: T, onRepaired?: (pages: 
   });
   const p1 = doc.page1;
   const page1 = p1 && (p1.x !== undefined && !finite(p1.x) || p1.y !== undefined && !finite(p1.y))
-    ? { ...(typeof p1.name === 'string' ? { name: p1.name } : {}), ...(finite(p1.x) ? { x: p1.x } : {}), ...(finite(p1.y) ? { y: p1.y } : {}) }
+    ? {
+        ...(typeof p1.name === 'string' ? { name: p1.name } : {}),
+        ...(finite(p1.x) ? { x: p1.x } : {}),
+        ...(finite(p1.y) ? { y: p1.y } : {}),
+        ...(isPageRole(p1.role) ? { role: p1.role } : {}),
+        ...(p1.excludeFromOutline ? { excludeFromOutline: true } : {}),
+        ...(p1.excludeFromNumbering ? { excludeFromNumbering: true } : {}),
+      }
     : p1;
   const pagesChanged = doc.pages !== undefined && (!raw || pages!.length !== raw.length || pages!.some((p, i) => p !== raw[i]));
   const ids = new Set([PAGE_1_ID, ...(pages ?? []).map((p) => p.id)]);

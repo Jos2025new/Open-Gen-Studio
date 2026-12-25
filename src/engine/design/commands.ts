@@ -71,6 +71,7 @@ export const commands = [
       const d = docOf(on);
       return {
         id: d.id, name: d.name, width: d.width, height: d.height, background: d.background,
+        ...(d.meta ? { meta: d.meta } : {}),
         color: inspectDocColor(d),
         active_layer: d.activeLayerId ?? null,
         groups: liveGroups(d).map((g) => ({ id: g.id, name: g.name, ...(g.from ? { from: g.from } : {}) })),
@@ -138,6 +139,22 @@ export const commands = [
     effect: 'write',
     undo: false,
     run: (on, args) => A.renameDoc(on.session, on.doc, args.name),
+  }),
+  docCommand({
+    id: 'designer.doc.set_meta',
+    title: 'Set document metadata',
+    description: 'Sets or clears structural document metadata (subtitle, author, subject, language) used by Outline and PDF export. Pass null or empty string to clear a field. One undo step.',
+    args: z.object({
+      subtitle: z.string().max(160).nullable().optional(),
+      author: z.string().max(120).nullable().optional(),
+      subject: z.string().max(240).nullable().optional(),
+      language: z.string().max(24).nullable().optional(),
+    }).strict(),
+    effect: 'write',
+    run: (on, args) => {
+      A.setDocMeta(on.session, on.doc, args);
+      return { meta: docOf(on).meta ?? null };
+    },
   }),
   docCommand({
     id: 'designer.doc.delete',
@@ -302,6 +319,7 @@ export const DESIGNER_ACTIONS: Record<string, string> = {
   newBlankDoc: 'designer.doc.new',
   ensureDoc: 'designer.doc.ensure',
   renameDoc: 'designer.doc.rename',
+  setDocMeta: 'designer.doc.set_meta',
   deleteDoc: 'designer.doc.delete',
   trashedDocs: 'designer.doc.trash_list',
   restoreTrashedDoc: 'designer.doc.restore',

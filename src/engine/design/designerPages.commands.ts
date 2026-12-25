@@ -3,7 +3,7 @@ import { docCommand, docOf, hasTarget } from './commandKit';
 import { activePageOf, findPage, pagesOf } from './pages';
 import {
   addPageAction, arrangePagesAction, deletePageAction, duplicatePageAction, fitPageAction,
-  movePageAction, renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction,
+  movePageAction, renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction, setPagePropsAction,
 } from './pageOps';
 import { applyTemplateToPage, templatesOf } from '../libraryTemplate';
 import { setUi, useStore } from '../../store/store';
@@ -16,6 +16,7 @@ import { setUi, useStore } from '../../store/store';
 const none = z.object({}).strict();
 const pageIdArg = z.string().min(1).max(80);
 const pageNameArg = z.string().trim().min(1).max(80);
+const pageRoleArg = z.enum(['cover', 'toc', 'section', 'body', 'appendix', 'back-cover']);
 
 function pageThere(doc: ReturnType<typeof docOf>, pageId?: string): true | string {
   if (!pageId) return true;
@@ -51,6 +52,9 @@ export const commands = [
       width: z.number().finite().positive().optional(),
       height: z.number().finite().positive().optional(),
       background: z.string().nullable().optional(),
+      role: pageRoleArg.optional(),
+      excludeFromOutline: z.boolean().optional(),
+      excludeFromNumbering: z.boolean().optional(),
     }).strict(),
     effect: 'write',
     run: (on, args) => {
@@ -106,6 +110,30 @@ export const commands = [
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
       renamePageAction(on.session, on.doc, id, args.name);
+      return findPage(docOf(on), id);
+    },
+  }),
+  docCommand({
+    id: 'designer.page.set_props',
+    title: 'Set page properties',
+    description: 'Updates semantic page properties (name, role: cover|toc|section|body|appendix|back-cover|null, excludeFromOutline, excludeFromNumbering) linked to Outline and PDF bookmarks. One undo step.',
+    args: z.object({
+      pageId: pageIdArg.optional(),
+      name: pageNameArg.optional(),
+      role: pageRoleArg.nullable().optional(),
+      excludeFromOutline: z.boolean().optional(),
+      excludeFromNumbering: z.boolean().optional(),
+    }).strict(),
+    effect: 'write',
+    available: pageAvailable,
+    run: (on, args) => {
+      const id = args.pageId ?? activePageOf(docOf(on)).id;
+      setPagePropsAction(on.session, on.doc, id, {
+        ...(args.name !== undefined ? { name: args.name } : {}),
+        ...(args.role !== undefined ? { role: args.role } : {}),
+        ...(args.excludeFromOutline !== undefined ? { excludeFromOutline: args.excludeFromOutline } : {}),
+        ...(args.excludeFromNumbering !== undefined ? { excludeFromNumbering: args.excludeFromNumbering } : {}),
+      });
       return findPage(docOf(on), id);
     },
   }),

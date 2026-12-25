@@ -535,13 +535,30 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
   );
 
   const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const metadataId = writer.addXmpMetadata(doc.name || 'Design', nowIso);
-  const infoId = writer.addObj(
-    `<< /Title ${pdfTextString(doc.name || 'Design')} /Creator (Open Gen Studio) /Trapped /False /GTS_PDFXVersion (PDF/X-4) >>`,
-  );
-  const catalogId = writer.addObj(
-    `<< /Type /Catalog /Pages ${pagesId} 0 R${outlinesId ? ` /Outlines ${outlinesId} 0 R` : ''} /Metadata ${metadataId} 0 R /OutputIntents [${outputIntentId} 0 R] >>`,
-  );
+  const pdfSubject = doc.meta?.subject || doc.meta?.subtitle;
+  const metadataId = writer.addXmpMetadata(doc.name || 'Design', nowIso, {
+    author: doc.meta?.author,
+    subject: pdfSubject,
+    language: doc.meta?.language,
+  });
+  const infoParts = [
+    `/Title ${pdfTextString(doc.name || 'Design')}`,
+    ...(doc.meta?.author ? [`/Author ${pdfTextString(doc.meta.author)}`] : []),
+    ...(pdfSubject ? [`/Subject ${pdfTextString(pdfSubject)}`] : []),
+    '/Creator (Open Gen Studio)',
+    '/Trapped /False',
+    '/GTS_PDFXVersion (PDF/X-4)',
+  ];
+  const infoId = writer.addObj(`<< ${infoParts.join(' ')} >>`);
+  const catalogParts = [
+    '/Type /Catalog',
+    `/Pages ${pagesId} 0 R`,
+    ...(outlinesId ? [`/Outlines ${outlinesId} 0 R`] : []),
+    ...(doc.meta?.language ? [`/Lang ${pdfTextString(doc.meta.language)}`] : []),
+    `/Metadata ${metadataId} 0 R`,
+    `/OutputIntents [${outputIntentId} 0 R]`,
+  ];
+  const catalogId = writer.addObj(`<< ${catalogParts.join(' ')} >>`);
 
   const idSeed = `${doc.id}:${doc.updatedAt}:${opts.colorMode}:${destCmykProfile}:${targetPages.map((p) => p.id).join(',')}`;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(idSeed));
