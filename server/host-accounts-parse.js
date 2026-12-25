@@ -152,11 +152,19 @@ export function extractOgsToolCalls(fullText, tools) {
       for (const item of items) {
         const name = typeof item?.name === 'string' ? item.name.trim() : '';
         if (!name || (allowed.size && !allowed.has(name))) continue;
-        const args = item.arguments && typeof item.arguments === 'object' ? JSON.stringify(item.arguments) : '{}';
+        let argsObj = {};
+        if (item.arguments && typeof item.arguments === 'object' && !Array.isArray(item.arguments)) {
+          argsObj = item.arguments;
+        } else if (typeof item.arguments === 'string' && item.arguments.trim()) {
+          try {
+            const parsedArgs = JSON.parse(item.arguments);
+            if (parsedArgs && typeof parsedArgs === 'object' && !Array.isArray(parsedArgs)) argsObj = parsedArgs;
+          } catch { /* fallback to {} */ }
+        }
         toolCalls.push({
           id: `call_host_${Date.now().toString(36)}_${toolCalls.length}`,
           name,
-          arguments: args,
+          arguments: JSON.stringify(argsObj),
         });
         matchedAny = true;
       }
@@ -168,17 +176,19 @@ export function extractOgsToolCalls(fullText, tools) {
   return { text: cleaned.trim(), toolCalls };
 }
 
-/** Stages data-URL image attachments from OpenAI-style messages into scratchDir and returns both file paths and base64 blocks. */
+/** Stages data-URL image attachments (newest-first priority, chronological output) into scratchDir. */
 export function extractImagesFromMessages(messages, scratchDir) {
   const files = [];
   const blocks = [];
   if (!Array.isArray(messages)) return { files, blocks };
   let totalBytes = 0;
+  const picked = [];
 
-  for (const m of messages) {
+  for (let mi = messages.length - 1; mi >= 0 && picked.length < MAX_IMAGES; mi -= 1) {
+    const m = messages[mi];
     if (!m || !Array.isArray(m.content)) continue;
-    for (const part of m.content) {
-      if (blocks.length >= MAX_IMAGES) break;
+    for (let pi = m.content.length - 1; pi >= 0 && picked.length < MAX_IMAGES; pi -= 1) {
+      const part = m.content[pi];
       if (!part || typeof part !== 'object' || part.type !== 'image_url') continue;
       const url = typeof part.image_url === 'string' ? part.image_url : part.image_url?.url;
       if (typeof url !== 'string') continue;
@@ -189,14 +199,83 @@ export function extractImagesFromMessages(messages, scratchDir) {
       const buf = Buffer.from(b64, 'base64');
       if (!buf.length || totalBytes + buf.length > MAX_IMAGE_BYTES) continue;
       totalBytes += buf.length;
-      blocks.push({ mimeType, data: b64 });
-      if (scratchDir) {
-        const ext = EXT_BY_MIME[mimeType] ?? 'png';
-        const filePath = join(scratchDir, `img-${files.length}.${ext}`);
-        writeFileSync(filePath, buf);
-        files.push(filePath);
-      }
+      picked.push({ mimeType, data: b64, buf });
+    }
+  }
+
+  picked.reverse();
+  for (const img of picked) {
+    blocks.push({ mimeType: img.mimeType, data: img.data });
+    if (scratchDir) {
+      const ext = EXT_BY_MIME[img.mimeType] ?? 'png';
+      const filePath = join(scratchDir, `img-${files.length}.${ext}`);
+      writeFileSync(filePath, img.buf);
+      files.push(filePath);
     }
   }
   return { files, blocks };
+}
+
+function extractMessageText(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  const parts = [];
+  for (const part of content) {
+    if (part && typeof part === 'object' && part.type === 'text' && typeof part.text === 'string') {
+      parts.push(part.text);
+    } else if (part && typeof part === 'object' && part.type === 'image_url') {
+      parts.push('[image]');
+    }
+  }
+  return parts.join('\n');
+}
+
+function parseCallArgs(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    try { return JSON.parse(raw); } catch { return raw; }
+  }
+  return {};
+}
+
+/** Builds a correlated multi-turn prompt for host CLIs preserving tool_call_id, tool names, and arguments. */
+export function buildChatPrompt(body) {
+  const system = typeof body.system === 'string' ? body.system.trim() : '';
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const toolsBlock = formatToolsPrompt(body.tools);
+
+  if (!system && !toolsBlock && messages.length === 0) return prompt;
+
+  const toolNameById = new Map();
+  const sections = [];
+  if (system) sections.push(`System:\n${system}`);
+  if (toolsBlock) sections.push(toolsBlock);
+  for (const msg of messages) {
+    if (!msg || typeof msg !== 'object') continue;
+    const text = extractMessageText(msg.content).trim();
+    const role = msg.role === 'assistant' ? 'Assistant' : msg.role === 'tool' ? 'Tool' : 'User';
+    let calls = '';
+    if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) {
+      const blocks = msg.tool_calls.map((c) => {
+        const id = typeof c?.id === 'string' && c.id ? c.id : undefined;
+        const name = typeof c?.function?.name === 'string' ? c.function.name : '';
+        if (id && name) toolNameById.set(id, name);
+        const payload = { ...(id ? { id } : {}), name, arguments: parseCallArgs(c?.function?.arguments) };
+        return `\`\`\`ogs-tool-call\n${JSON.stringify(payload)}\n\`\`\``;
+      });
+      calls = `\n${blocks.join('\n')}`;
+    }
+    let toolLabel = '';
+    if (msg.role === 'tool') {
+      const callId = typeof msg.tool_call_id === 'string' && msg.tool_call_id ? msg.tool_call_id : '';
+      const resolvedName = (typeof msg.name === 'string' && msg.name) || (callId ? toolNameById.get(callId) : '') || '';
+      const meta = [resolvedName, callId ? `id=${callId}` : ''].filter(Boolean).join(' | ');
+      toolLabel = meta ? ` (${meta})` : '';
+    }
+    if (!text && !calls) continue;
+    sections.push(`${role}${toolLabel}:\n${text}${calls}`.trim());
+  }
+  if (prompt) sections.push(`User:\n${prompt}`);
+  return sections.join('\n\n');
 }

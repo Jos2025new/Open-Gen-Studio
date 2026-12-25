@@ -201,4 +201,136 @@ describe('host subscription Director parity (OGS app tools + multimodal vision)'
     expect(chunks.find((c) => c.choices?.[0]?.delta?.tool_calls)).toBeUndefined();
     expect(chunks.at(-1)?.choices?.[0]?.finish_reason).toBe('stop');
   });
+
+  it('completes a 2-turn tool loop correlating two calls to the same tool by tool_call_id', async () => {
+    const readTool = {
+      type: 'function',
+      function: { name: 'read_doc', description: 'Read a document', parameters: { type: 'object', properties: { docId: { type: 'string' } } } },
+    };
+    const capturedPrompts: string[] = [];
+    let turn = 0;
+    const spawnFn = vi.fn(() => {
+      turn += 1;
+      const thisTurn = turn;
+      let stdinBuf = '';
+      const child = createFakeChild((line) => {
+        stdinBuf += (stdinBuf ? '\n' : '') + line;
+      });
+      child.stdin.on('finish', () => {
+        capturedPrompts[thisTurn - 1] = stdinBuf;
+        if (thisTurn === 1) {
+          const reply = [
+            '```ogs-tool-call',
+            '{"name":"read_doc","arguments":{"docId":"doc-A","page":1}}',
+            '```',
+            '```ogs-tool-call',
+            '{"name":"read_doc","arguments":"{\\"docId\\":\\"doc-B\\",\\"page\\":2}"}',
+            '```',
+          ].join('\n');
+          child.stdout.write(JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: reply } }) + '\n');
+          child.emit('close', 0);
+        } else {
+          child.stdout.write(JSON.stringify({ type: 'item.completed', item: { id: 'm2', type: 'agent_message', text: 'Combined Alpha + Beta.' } }) + '\n');
+          child.emit('close', 0);
+        }
+      });
+      return child;
+    });
+
+    const handler = createHostAccountsHandler({ execFileFn: vi.fn(), spawnFn });
+    const res1 = await callChat(handler, {
+      id: 'codex',
+      messages: [{ role: 'user', content: 'Compare doc-A and doc-B' }],
+      tools: [readTool],
+    });
+    expect(res1.status).toBe(200);
+    const tcChunk = parseSse(res1.text).find((c) => c.choices?.[0]?.delta?.tool_calls);
+    const calls = tcChunk.choices[0].delta.tool_calls;
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(calls[0].function.arguments)).toEqual({ docId: 'doc-A', page: 1 });
+    expect(JSON.parse(calls[1].function.arguments)).toEqual({ docId: 'doc-B', page: 2 });
+    expect(calls[0].id).not.toBe(calls[1].id);
+
+    // Turn 2: OGS sends assistant tool_calls + role:'tool' results (with tool_call_id only, matching LlmMessage)
+    const res2 = await callChat(handler, {
+      id: 'codex',
+      messages: [
+        { role: 'user', content: 'Compare doc-A and doc-B' },
+        { role: 'assistant', content: '', tool_calls: calls },
+        { role: 'tool', tool_call_id: calls[0].id, content: '{"summary":"Alpha"}' },
+        { role: 'tool', tool_call_id: calls[1].id, content: '{"summary":"Beta"}' },
+      ],
+      tools: [readTool],
+    });
+    expect(res2.status).toBe(200);
+    // Verify turn-2 CLI prompt preserved both IDs, args, and correlated tool results
+    expect(capturedPrompts[1]).toContain(`"id":"${calls[0].id}"`);
+    expect(capturedPrompts[1]).toContain(`"id":"${calls[1].id}"`);
+    expect(capturedPrompts[1]).toContain(`Tool (read_doc | id=${calls[0].id}):`);
+    expect(capturedPrompts[1]).toContain(`Tool (read_doc | id=${calls[1].id}):`);
+    expect(capturedPrompts[1]).toContain('{"summary":"Alpha"}');
+    expect(capturedPrompts[1]).toContain('{"summary":"Beta"}');
+
+    const chunks2 = parseSse(res2.text);
+    const textChunk = chunks2.find((c) => c.choices?.[0]?.delta?.content);
+    expect(textChunk.choices[0].delta.content).toBe('Combined Alpha + Beta.');
+    expect(chunks2.at(-1).choices[0].finish_reason).toBe('stop');
+  });
+
+  it('accepts a >2 MiB image attachment (~3.3 MiB base64) and rejects payloads over 16 MiB with 413', async () => {
+    const bigBuf = Buffer.alloc(2.5 * 1024 * 1024, 0x41);
+    const bigDataUrl = `data:image/png;base64,${bigBuf.toString('base64')}`;
+    let capturedArgs: string[] = [];
+    const spawnFn = vi.fn((_bin: string, args: string[]) => {
+      capturedArgs = args;
+      const child = createFakeChild();
+      queueMicrotask(() => {
+        child.stdout.write(JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: 'Saw large image.' } }) + '\n');
+        child.emit('close', 0);
+      });
+      return child;
+    });
+
+    const handler = createHostAccountsHandler({ execFileFn: vi.fn(), spawnFn });
+    const okRes = await callChat(handler, {
+      id: 'codex',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Describe' }, { type: 'image_url', image_url: { url: bigDataUrl } }] }],
+    });
+    expect(okRes.status).toBe(200);
+    expect(capturedArgs).toContain('-i');
+
+    // Payload exceeding 16 MiB HTTP cap must return 413 without spawning CLI
+    const huge = 'x'.repeat(17 * 1024 * 1024);
+    const tooBigRes = await callChat(handler, { id: 'codex', prompt: huge });
+    expect(tooBigRes.status).toBe(413);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('prioritizes the newest turn image when conversation history already exceeds 8 images', async () => {
+    let sentBlocks: Array<Record<string, unknown>> = [];
+    const spawnFn = vi.fn(() =>
+      createFakeChild((line, child) => {
+        const parsed = JSON.parse(line);
+        sentBlocks = parsed.message.content.filter((b: Record<string, unknown>) => b.type === 'image');
+        child.stdout.write(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'OK' }] } }) + '\n');
+        child.emit('close', 0);
+      }),
+    );
+
+    const oldImg = `data:image/png;base64,${Buffer.from('OLD').toString('base64')}`;
+    const newestImg = `data:image/png;base64,${Buffer.from('NEWEST_TURN').toString('base64')}`;
+    const messages = [
+      ...Array.from({ length: 8 }, (_, i) => ({
+        role: 'user',
+        content: [{ type: 'text', text: `old ${i}` }, { type: 'image_url', image_url: { url: oldImg } }],
+      })),
+      { role: 'user', content: [{ type: 'text', text: 'current' }, { type: 'image_url', image_url: { url: newestImg } }] },
+    ];
+
+    const handler = createHostAccountsHandler({ execFileFn: vi.fn(), spawnFn });
+    const res = await callChat(handler, { id: 'claude', messages });
+    expect(res.status).toBe(200);
+    expect(sentBlocks).toHaveLength(8);
+    expect((sentBlocks.at(-1)?.source as { data: string }).data).toBe(Buffer.from('NEWEST_TURN').toString('base64'));
+  });
 });

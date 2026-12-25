@@ -5,12 +5,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  buildChatPrompt,
   extractAcpUpdateText,
   extractClaudeText,
   extractCodexText,
   extractImagesFromMessages,
   extractOgsToolCalls,
-  formatToolsPrompt,
   textFromCodexContent,
 } from './host-accounts-parse.js';
 
@@ -21,7 +21,8 @@ const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
 const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
 const MAX_ACTIVE_CHATS = 2;
 const MAX_TURN_OUTPUT_BYTES = 2 * 1024 * 1024;
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_SMALL_BODY_BYTES = 64 * 1024;
+const MAX_CHAT_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_DIAG_BYTES = 16 * 1024;
 const MAX_LINE_BYTES = 256 * 1024;
 const SAFE_ENV_KEYS = new Set([
@@ -166,13 +167,13 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(req) {
+async function readJsonBody(req, maxBytes = MAX_SMALL_BODY_BYTES) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     const buf = Buffer.isBuffer(c) ? c : Buffer.from(c);
     size += buf.length;
-    if (size > MAX_BODY_BYTES) throw Object.assign(new Error('Request body too large.'), { statusCode: 413 });
+    if (size > maxBytes) throw Object.assign(new Error('Request body too large.'), { statusCode: 413 });
     chunks.push(buf);
   }
   const text = Buffer.concat(chunks).toString('utf8').trim();
@@ -183,46 +184,6 @@ async function readJsonBody(req) {
   } catch {
     return null;
   }
-}
-
-function extractMessageText(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  const parts = [];
-  for (const part of content) {
-    if (part && typeof part === 'object' && part.type === 'text' && typeof part.text === 'string') {
-      parts.push(part.text);
-    } else if (part && typeof part === 'object' && part.type === 'image_url') {
-      parts.push('[image]');
-    }
-  }
-  return parts.join('\n');
-}
-
-function buildChatPrompt(body) {
-  const system = typeof body.system === 'string' ? body.system.trim() : '';
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  const toolsBlock = formatToolsPrompt(body.tools);
-
-  if (!system && !toolsBlock && messages.length === 0) return prompt;
-
-  const sections = [];
-  if (system) sections.push(`System:\n${system}`);
-  if (toolsBlock) sections.push(toolsBlock);
-  for (const msg of messages) {
-    if (!msg || typeof msg !== 'object') continue;
-    const text = extractMessageText(msg.content).trim();
-    const role = msg.role === 'assistant' ? 'Assistant' : msg.role === 'tool' ? 'Tool' : 'User';
-    const toolName = msg.role === 'tool' && typeof msg.name === 'string' ? ` (${msg.name})` : '';
-    const calls = Array.isArray(msg.tool_calls) && msg.tool_calls.length
-      ? `\n${msg.tool_calls.map((c) => `\`\`\`ogs-tool-call\n${JSON.stringify({ name: c?.function?.name, arguments: (() => { try { return JSON.parse(c?.function?.arguments || '{}'); } catch { return {}; } })() })}\n\`\`\``).join('\n')}`
-      : '';
-    if (!text && !calls) continue;
-    sections.push(`${role}${toolName}:\n${text}${calls}`.trim());
-  }
-  if (prompt) sections.push(`User:\n${prompt}`);
-  return sections.join('\n\n');
 }
 
 function runExecFile(execFileFn, bin, args, timeoutMs) {
@@ -456,22 +417,28 @@ export function createHostAccountsHandler(opts = {}) {
     const scratch = makeScratchDir();
     const tools = Array.isArray(body.tools) ? body.tools : [];
     const hasTools = tools.length > 0;
-    const images = extractImagesFromMessages(body.messages, spec.id === 'codex' ? scratch : null);
-    const useClaudeStreamInput = spec.id === 'claude' && images.blocks.length > 0;
-
-    // CLI stays sandboxed from arbitrary OS mutations; OGS executes all app tools natively via tool_calls SSE.
+    let images;
+    let useClaudeStreamInput = false;
     let args;
-    if (spec.id === 'codex') {
-      args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check'];
-      for (const imgFile of images.files) args.push('-i', imgFile);
-      args.push('-');
-    } else if (spec.id === 'claude') {
-      const emptyMcp = join(scratch, 'empty-mcp.json');
-      writeFileSync(emptyMcp, '{"mcpServers":{}}\n', 'utf8');
-      args = ['-p', '--tools', '', '--strict-mcp-config', '--mcp-config', emptyMcp, '--output-format', 'stream-json', '--verbose'];
-      if (useClaudeStreamInput) args.push('--input-format', 'stream-json');
-    } else {
-      args = ['acp'];
+    try {
+      images = extractImagesFromMessages(body.messages, spec.id === 'codex' ? scratch : null);
+      useClaudeStreamInput = spec.id === 'claude' && images.blocks.length > 0;
+      // CLI stays sandboxed from arbitrary OS mutations; OGS executes all app tools natively via tool_calls SSE.
+      if (spec.id === 'codex') {
+        args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check'];
+        for (const imgFile of images.files) args.push('-i', imgFile);
+        args.push('-');
+      } else if (spec.id === 'claude') {
+        const emptyMcp = join(scratch, 'empty-mcp.json');
+        writeFileSync(emptyMcp, '{"mcpServers":{}}\n', 'utf8');
+        args = ['-p', '--tools', '', '--strict-mcp-config', '--mcp-config', emptyMcp, '--output-format', 'stream-json', '--verbose'];
+        if (useClaudeStreamInput) args.push('--input-format', 'stream-json');
+      } else {
+        args = ['acp'];
+      }
+    } catch (err) {
+      cleanScratchDir(scratch);
+      return sendJson(res, 500, { error: err?.message || 'Failed to prepare local turn.' });
     }
     let child;
     try {
@@ -497,6 +464,7 @@ export function createHostAccountsHandler(opts = {}) {
     let streamError = '';
     let emittedBytes = 0;
     let bufferedText = '';
+    let lastKeepaliveAt = 0;
     const codexStreamed = new Map();
     const claudeState = { deltaText: '', emittedAny: false };
     let acpPhase = 'init';
@@ -531,6 +499,12 @@ export function createHostAccountsHandler(opts = {}) {
       if (hasTools) {
         // Buffer when OGS app tools are active so fenced `ogs-tool-call` blocks convert cleanly into native tool_calls.
         bufferedText += content;
+        const now = Date.now();
+        if (now - lastKeepaliveAt >= 15_000) {
+          lastKeepaliveAt = now;
+          ensureSseHeaders();
+          res.write(': keepalive\n\n');
+        }
         return;
       }
       ensureSseHeaders();
@@ -728,7 +702,7 @@ export function createHostAccountsHandler(opts = {}) {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       let body;
       try {
-        body = await readJsonBody(req);
+        body = await readJsonBody(req, MAX_SMALL_BODY_BYTES);
       } catch (err) {
         return sendJson(res, err?.statusCode || 400, { error: err?.message || 'Invalid request body.' });
       }
@@ -743,7 +717,7 @@ export function createHostAccountsHandler(opts = {}) {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       let body;
       try {
-        body = await readJsonBody(req);
+        body = await readJsonBody(req, MAX_CHAT_BODY_BYTES);
       } catch (err) {
         return sendJson(res, err?.statusCode || 400, { error: err?.message || 'Invalid request body.' });
       }
