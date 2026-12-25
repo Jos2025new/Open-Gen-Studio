@@ -5,6 +5,7 @@ import { agentAccepts } from './agentUtils';
 import { beginJourney, journeyIdFor, recordJourneyEvent } from '../../lib/journeyTrace';
 import { adjustedNote } from '../planRevision';
 import { workflowById, refreshLoadedGuides } from '../skills';
+import { hasLlmAccess } from '../accessTypes';
 import { LLM_LABELS } from '../providers/llm';
 import { VIEWABLE_MEDIA_KINDS, type LlmMessage, type PlanFeedItem, type QuestionsFeedItem, type SettingsChoice, type SettingsFeedItem, type SettingsSection, type Workspace } from '../types';
 import { appendFeed, autoTitleSession, removeFeedItem, setComposer, updateFeedItem } from '../../store/store';
@@ -146,11 +147,11 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
   patchAgent(sessionId, { questionRound: 0, draftMode: carried(sessionId, to.id), draft: { request: clean, answers: {}, attachments }, settingsParts: undefined }, to.id);
   const engine = agentEngine(sessionId, to.id);
   if (engine.kind === 'offline') {
-    const { keys } = get().settings;
+    const st = get().settings;
     const choice = agentChoice(sessionId, to.id);
     if (choice.provider !== 'offline') {
-      const why = keys[choice.provider]?.trim() ? `No agent model is chosen for ${LLM_LABELS[choice.provider]}` : `There is no ${LLM_LABELS[choice.provider]} key`;
-      notice(sessionId, workspace, `${why}, so the local planner answers. Fix it in Settings → Agent.`, 'info', undefined, { runId });
+      const why = hasLlmAccess(st, choice.provider) ? `No agent model is chosen for ${LLM_LABELS[choice.provider]}` : `${LLM_LABELS[choice.provider]} is not connected`;
+      notice(sessionId, workspace, `${why}, so the local planner answers. Fix it in Settings → Models & Access.`, 'info', undefined, { runId });
     }
     await offlineTurn(sessionId, to.id, workspace, 'new', runId);
     return;

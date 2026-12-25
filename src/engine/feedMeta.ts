@@ -40,6 +40,8 @@ const PROVIDER_NAME: Record<LlmProviderId | 'offline', string> = {
   openrouter: 'OpenRouter',
   nanogpt: 'NanoGPT',
   atlas: 'Atlas Cloud',
+  nvidia: 'NVIDIA NIM',
+  local_gateway: 'Local Gateway',
   offline: 'Local',
 };
 

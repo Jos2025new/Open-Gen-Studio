@@ -60,12 +60,16 @@ const ENDPOINTS: Record<LlmProviderId, { chat: string; models: string }> = {
   openrouter: { chat: 'https://openrouter.ai/api/v1/chat/completions', models: 'https://openrouter.ai/api/v1/models' },
   nanogpt: { chat: `${NANO_BASE}/v1/chat/completions`, models: `${NANO_BASE}/v1/models?detailed=true` },
   atlas: { chat: 'https://api.atlascloud.ai/v1/chat/completions', models: 'https://api.atlascloud.ai/v1/models' },
+  nvidia: { chat: 'https://integrate.api.nvidia.com/v1/chat/completions', models: 'https://integrate.api.nvidia.com/v1/models' },
+  local_gateway: { chat: '', models: '' },
 };
 
 export const LLM_LABELS: Record<LlmProviderId, string> = {
   openrouter: 'OpenRouter',
   nanogpt: 'NanoGPT',
   atlas: 'Atlas Cloud',
+  nvidia: 'NVIDIA NIM',
+  local_gateway: 'Local Gateway',
 };
 
 export type AgentTier = 'normal' | 'top';

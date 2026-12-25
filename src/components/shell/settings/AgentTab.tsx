@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, Box, Brain, Eye, Check, ChevronDown, Cpu, Gauge, Lightbulb, ListChecks, MessagesSquare, Search } from '../../ui/icons';
+import { hasLlmAccess } from '../../../engine/accessTypes';
 import { loadLlmCatalog, pickAgentModel, repickAgentModel } from '../../../engine/catalog';
 import { LLM_LABELS, LLM_TIERS, filterLlm, limitedLlmFallback, llmMakers, type LlmCapability, type LlmModel, type LlmSort } from '../../../engine/providers/llm';
 import type { LlmProviderId } from '../../../engine/types';
@@ -148,8 +149,8 @@ export function AgentTab() {
     ...(['openrouter', 'nanogpt', 'atlas'] as const).map((p) => ({ value: p, label: LLM_LABELS[p], tip: settings.keys[p] ? `Agent via ${LLM_LABELS[p]}` : `Add a ${LLM_LABELS[p]} key first` })),
   ];
   const setEngine = (v: LlmProviderId | 'offline') => {
-    if (v !== 'offline' && !settings.keys[v]) {
-      toast(`Add your ${LLM_LABELS[v]} key in Providers first.`, 'error');
+    if (v !== 'offline' && !hasLlmAccess(settings, v)) {
+      toast(`Configure ${LLM_LABELS[v]} in Models & Access first.`, 'error');
       return;
     }
     const changed = v !== settings.agent.provider;

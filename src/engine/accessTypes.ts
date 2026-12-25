@@ -1,0 +1,89 @@
+/** Access classification shown in Settings -> Models & Access and model selectors. */
+export type AccessKind = 'subscription' | 'free' | 'api' | 'local';
+
+/** Connection status for local accounts/agents (Wave 2: Antigravity, Codex, Claude Code) and services. */
+export type AccountStatus = 'available' | 'connected' | 'expired' | 'not_detected' | 'login_required';
+
+export interface HostAccountSlot {
+  id: 'antigravity' | 'codex' | 'claude';
+  label: string;
+  runtime: string;
+  status: AccountStatus;
+  detail: string;
+}
+
+export type LocalGatewayPreset = 'omniroute' | 'freellm' | 'ollama' | 'lmstudio' | 'custom';
+
+/** User-configured loopback OpenAI-compatible gateway (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */
+export interface LocalGatewayConfig {
+  id: string;
+  name: string;
+  preset: LocalGatewayPreset;
+  /** Must be loopback http(s)://127.0.0.1:<port>/v1 or http(s)://localhost:<port>/v1 */
+  baseUrl: string;
+  /** Key marker (`ogs:****1234`) when a key is stored in the local keyring, or empty when no key is required. */
+  apiKey?: string;
+  enabled: boolean;
+}
+
+export interface OpenRouterKeyQuota {
+  label?: string;
+  usageDaily?: number;
+  limit?: number | null;
+  limitRemaining?: number | null;
+  isFreeTier?: boolean;
+  /** Daily requests used on free models when reported by GET /api/v1/key. */
+  freeModelDailyRequests?: number;
+  /** Daily request cap for free models (50 when <10 credits, 1000 when >=10 credits). */
+  freeModelDailyLimit?: number;
+  fetchedAt: number;
+}
+
+/** Built-in presets for local OpenAI-compatible gateways. */
+export const LOCAL_GATEWAY_PRESETS: Record<LocalGatewayPreset, { label: string; defaultUrl: string; hint: string }> = {
+  omniroute: { label: 'OmniRoute', defaultUrl: 'http://127.0.0.1:20128/v1', hint: 'Open-source local multi-provider router' },
+  freellm: { label: 'FreeLLMAPI', defaultUrl: 'http://127.0.0.1:3001/v1', hint: 'Self-hosted router aggregating free LLM tiers' },
+  ollama: { label: 'Ollama', defaultUrl: 'http://127.0.0.1:11434/v1', hint: 'Local open-weights models on this machine' },
+  lmstudio: { label: 'LM Studio', defaultUrl: 'http://127.0.0.1:1234/v1', hint: 'Local desktop inference server' },
+  custom: { label: 'Compatible service', defaultUrl: 'http://127.0.0.1:8000/v1', hint: 'Any local OpenAI-compatible /v1 endpoint' },
+};
+
+/** Reserved Wave-2 host subscription slots shown in Models & Access -> Accounts & agents. */
+export const WAVE2_ACCOUNT_SLOTS: HostAccountSlot[] = [
+  { id: 'antigravity', label: 'Antigravity', runtime: 'agy acp', status: 'not_detected', detail: 'Wave 2 · Local subscription runtime' },
+  { id: 'codex', label: 'Codex / ChatGPT', runtime: 'Codex SDK', status: 'not_detected', detail: 'Wave 2 · Local subscription runtime' },
+  { id: 'claude', label: 'Claude Code', runtime: 'Claude CLI', status: 'not_detected', detail: 'Wave 2 · Local subscription runtime' },
+];
+
+export interface LlmAccessSettingsView {
+  keys: Record<string, string | undefined>;
+  localGateways?: LocalGatewayConfig[];
+  activeLocalGatewayId?: string;
+}
+
+/** Returns the active enabled local gateway (falling back to the first enabled gateway). */
+export function activeLocalGateway(settings: LlmAccessSettingsView): LocalGatewayConfig | null {
+  const list = (settings.localGateways ?? []).filter((g) => g.enabled && g.baseUrl.trim());
+  if (!list.length) return null;
+  if (settings.activeLocalGatewayId) {
+    const found = list.find((g) => g.id === settings.activeLocalGatewayId);
+    if (found) return found;
+  }
+  return list[0] ?? null;
+}
+
+/** True when the given LLM provider has credentials (or an active local gateway) ready to call. */
+export function hasLlmAccess(settings: LlmAccessSettingsView, provider: string): boolean {
+  if (provider === 'offline') return true;
+  if (provider === 'local_gateway') return Boolean(activeLocalGateway(settings));
+  return Boolean(settings.keys[provider]?.trim());
+}
+
+/** Returns the API key/marker for a provider (or gateway id/key sentinel for local_gateway). */
+export function llmCredential(settings: LlmAccessSettingsView, provider: string): string {
+  if (provider === 'local_gateway') {
+    const gw = activeLocalGateway(settings);
+    return gw ? (gw.apiKey?.trim() || 'local-gateway') : '';
+  }
+  return settings.keys[provider]?.trim() ?? '';
+}

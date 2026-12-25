@@ -16,6 +16,7 @@ import { focusNodes } from '../flow/selection';
 import { autoLayout, graphBounds, planToGraph, nodeOutputAsset } from '../flow/graph';
 import { activeDoc } from '../design/actions';
 import { activeStyle } from '../activeStyle';
+import { llmCredential } from '../accessTypes';
 import { LLM_LABELS, type ChatResult } from '../providers/llm';
 import { composerChosen, defaultModelChoice, defaultModelFor, resolveModel, lineRoutes, sentModelRef } from '../catalog';
 import { VISUAL_MEDIA_KINDS, type AgentQuestion, type AgentState, type Estimate, type LlmProviderId, type MediaKind, type NoticeFeedItem, type Plan, type PlanFeedItem, type QuestionsFeedItem, type Session, type StepState, type Workspace } from '../types';
@@ -197,11 +198,11 @@ export function agentChoice(sessionId: string = get().activeSessionId, agentNode
   return st.settings.agent;
 }
 
-export function agentEngine(sessionId: string = get().activeSessionId, agentNodeId?: string): { kind: 'llm'; provider: 'openrouter' | 'nanogpt' | 'atlas'; model: string; key: string } | { kind: 'offline' } {
-  const { keys } = get().settings;
+export function agentEngine(sessionId: string = get().activeSessionId, agentNodeId?: string): { kind: 'llm'; provider: LlmProviderId; model: string; key: string } | { kind: 'offline' } {
+  const settings = get().settings;
   const agent = agentChoice(sessionId, agentNodeId);
   if (agent.provider === 'offline') return { kind: 'offline' };
-  const key = keys[agent.provider]?.trim();
+  const key = llmCredential(settings, agent.provider);
   if (!key || !agent.model) return { kind: 'offline' };
   return { kind: 'llm', provider: agent.provider, model: agent.model, key };
 }

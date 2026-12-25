@@ -212,7 +212,10 @@ export const DEFAULT_UI: Pick<UiState, 'tool' | 'brush' | 'lineart' | 'shape' | 
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  keys: { openrouter: '', fal: '', nanogpt: '', atlas: '' },
+  keys: { openrouter: '', fal: '', nanogpt: '', atlas: '', nvidia: '' },
+  localGateways: [],
+  activeLocalGatewayId: '',
+  openrouterFreeOnly: false,
   notifications: { tabTitle: true },
   agent: { provider: 'offline', model: '', tier: 'normal', effort: 'medium' },
   guidedRounds: 2,

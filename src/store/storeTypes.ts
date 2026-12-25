@@ -1,3 +1,4 @@
+import type { LocalGatewayConfig } from '../engine/accessTypes';
 import type { CustomExportPreset } from '../engine/design/exportSettings';
 import type { AgentTier, LlmModel } from '../engine/providers/llm';
 import type { AgentStyle, ComposerMode, GenSettings, LlmProviderId, MediaKind, ModelSchema, ModelSummary, ProviderId, RemoteProviderId, TranscriberSummary } from '../engine/types';
@@ -8,7 +9,13 @@ export interface Settings {
   designExportPresets?: CustomExportPreset[];
   /** Export options the user pinned to the main panel (by option key), for every document. */
   designExportPinned?: string[];
-  keys: Record<RemoteProviderId, string>;
+  keys: Record<RemoteProviderId, string> & { nvidia?: string };
+  /** User-configured loopback OpenAI-compatible gateways (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */
+  localGateways?: LocalGatewayConfig[];
+  /** Active local gateway id when agent.provider === 'local_gateway'. */
+  activeLocalGatewayId?: string;
+  /** When true on OpenRouter, restrict agent calls to :free / openrouter/free and never fall back to paid models. */
+  openrouterFreeOnly?: boolean;
   agent: { provider: LlmProviderId | 'offline'; model: string; /** True only when the user pinned this exact director model. */ modelPinned?: boolean; tier: AgentTier; effort: 'none' | 'low' | 'medium' | 'high'; showThinking?: boolean; updateComposerDefaults?: boolean };
   guidedRounds: number;
   budgetUsd: number;

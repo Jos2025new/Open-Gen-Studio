@@ -1,6 +1,7 @@
 import { profileInitials, type AvatarRingStyle, type ChatProfile } from '../../store/chatProfiles';
 import { AssetMedia } from '../ui/AssetMedia';
 import { ModelBrandIcon } from '../ui/ModelBrandIcon';
+import { hasLlmAccess } from '../../engine/accessTypes';
 import { useStore } from '../../store/store';
 
 export function ChatAvatar({
@@ -27,7 +28,7 @@ export function ChatAvatar({
     modelId = profile.model.model;
     modelName = profile.model.model;
     isLocal = false;
-  } else if (settings.agent.provider !== 'offline' && settings.agent.model && settings.keys[settings.agent.provider]?.trim()) {
+  } else if (settings.agent.provider !== 'offline' && settings.agent.model && hasLlmAccess(settings, settings.agent.provider)) {
     modelId = settings.agent.model;
     modelName = settings.agent.model;
     isLocal = false;
