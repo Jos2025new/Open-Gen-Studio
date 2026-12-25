@@ -197,6 +197,26 @@ describe('embedded Nodes history and keyboard scope', () => {
     expect(nodes()).toHaveLength(0);
     expect(hHost.querySelector('[role="alertdialog"]')).toBeNull();
 
+    // Empty group with Trash icon ({ confirm: true }): shows group name, never "Remove 0 links?"
+    act(() => {
+      useStore.setState((s) => ({
+        sessions: {
+          ...s.sessions,
+          [sid]: {
+            ...s.sessions[sid],
+            graph: { ...s.sessions[sid].graph, groups: [{ id: 'g-empty', title: 'Empty Frame', nodeIds: [] }] },
+          },
+        },
+      }));
+    });
+    act(() => api.request(['g-empty'], [], undefined, { confirm: true }));
+    const groupDialog = hHost.querySelector('[role="alertdialog"]');
+    expect(groupDialog?.textContent).toContain('Delete Empty Frame?');
+    expect(groupDialog?.textContent).not.toContain('0 links');
+    const confirmGroup = [...hHost.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Delete')!;
+    act(() => confirmGroup.click());
+    expect(useStore.getState().sessions[sid].graph.groups ?? []).toHaveLength(0);
+
     act(() => hRoot.unmount());
     hHost.remove();
   });

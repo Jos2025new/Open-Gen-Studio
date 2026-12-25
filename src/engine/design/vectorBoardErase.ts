@@ -152,6 +152,7 @@ export function eraseVectorAreas(
     let shapesChanged = false;
     const out: VectorShape[] = [];
     for (const s of layer.shapes) {
+      if (!pickable(layer, s)) { out.push(s); continue; }
       const segs = outlineOf(s);
       if (!isFilledClosed(s, segs)) { out.push(s); continue; }
       const res = eraseArea({ segs, fillRule: s.fillRule }, trail, radius);

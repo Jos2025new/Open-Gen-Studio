@@ -164,6 +164,34 @@ describe('embedded Designer heterogeneous selections', () => {
     expect(uLayer().shapes[0].type).toBe('rect');
   });
 
+  it('whiteboard vector eraser skips hidden/locked filled shapes and shapes inside hidden/locked object groups', () => {
+    const lid = addEmptyLayer(sid, doc().id, 'vector')!;
+    const visibleRect: VectorShape = { ...shape('vis-rect', null, 0), type: 'rect', x: 10, y: 10, w: 80, h: 80, fill: '#3366ff' };
+    const hiddenRect: VectorShape = { ...shape('hid-rect', null, 0), type: 'rect', x: 10, y: 10, w: 80, h: 80, fill: '#ff0000', hidden: true };
+    const lockedRect: VectorShape = { ...shape('lck-rect', null, 0), type: 'rect', x: 10, y: 10, w: 80, h: 80, fill: '#00ff00', locked: true };
+    const groupedRect: VectorShape = { ...shape('grp-rect', null, 0), type: 'rect', x: 10, y: 10, w: 80, h: 80, fill: '#ffff00', groupId: 'g-locked' };
+    setDoc(sid, doc().id, (d) => ({
+      ...d,
+      layers: d.layers.map((l) => l.id === lid && l.type === 'vector'
+        ? { ...l, objectGroups: [{ id: 'g-locked', name: 'Locked group', locked: true }], shapes: [visibleRect, hiddenRect, lockedRect, groupedRect] }
+        : l),
+    }));
+
+    const gesture = { recorded: false };
+    eraseVectorStep(sid, doc().id, { x: 40, y: 50 }, { x: 60, y: 50 }, 12, gesture);
+    eraseVectorAreas(sid, doc().id, [[40, 50], [60, 50]], 12, gesture);
+
+    const layer = doc().layers.find((l) => l.id === lid && l.type === 'vector');
+    expect(layer?.type).toBe('vector');
+    if (layer?.type === 'vector') {
+      const byId = new Map(layer.shapes.map((s) => [s.id, s]));
+      expect(byId.get('vis-rect')?.type).toBe('path');
+      expect(byId.get('hid-rect')?.type).toBe('rect');
+      expect(byId.get('lck-rect')?.type).toBe('rect');
+      expect(byId.get('grp-rect')?.type).toBe('rect');
+    }
+  });
+
   it('clickPick selects Lineart strokes on single click and topObjectLayer skips locked layers above', () => {
     const below = addEmptyLayer(sid, doc().id, 'vector')!;
     const above = addEmptyLayer(sid, doc().id, 'vector')!;

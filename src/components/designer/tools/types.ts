@@ -76,6 +76,7 @@ export interface ToolDescriptor {
   placeStrokeRuler?: boolean;
   showBlockReason?: boolean;
   cursor?: (blocked: string | null, alt?: boolean) => string;
+  roundCursor?: (board: boolean) => boolean;
   quick?: readonly QuickKind[];
   hideSelectionChip?: boolean;
   settings?: ComponentType<ToolSettingsProps>;

@@ -152,6 +152,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
             {renderNewItems(newPop.close)}
           </div>
         </Popover>
+        {doc ? <span className="studio-designer-name" title={doc.name}>{doc.name}</span> : null}
       </div>
 
       {doc ? (

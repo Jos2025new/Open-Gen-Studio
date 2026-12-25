@@ -113,16 +113,16 @@ describe('board views', () => {
     act(() => host.querySelectorAll<HTMLButtonElement>('.studio-view')[0].click());
     expect(q('[aria-label="Done"]')).not.toBeNull();
   });
-  it('the Nodes view is the embedded canvas: zoom and fit only, no Add node or Operations', () => {
+  it('the Nodes view is the embedded canvas: essential controls (Add node, Undo/Redo, Zoom/Fit) and empty state', () => {
     setData([]);
     setStudioBoard({ view: 'nodes' });
     render(createElement(StudioBoard));
     expect(q('.node-canvas.is-embedded')).not.toBeNull();
+    expect(q('.studio-node-controls')).not.toBeNull();
+    expect(q('[aria-label^="Add node"]')).not.toBeNull();
     expect(q('[aria-label="Fit view"]')).not.toBeNull();
     expect(q('[aria-label="Zoom in"]')).not.toBeNull();
-    expect(host.textContent).not.toContain('Add node');
-    expect(q('.node-ops, .operations')).toBeNull();
-    expect(host.textContent).toContain('No nodes yet');
+    expect(host.textContent).toContain('Build a flow');
   });
 });
 

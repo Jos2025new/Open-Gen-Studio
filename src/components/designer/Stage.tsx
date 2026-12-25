@@ -235,7 +235,7 @@ export function Stage(props: StageProps) {
         onPointerLeave={() => { cursor.leave(); setHoverHandle(null); }}
         onDoubleClick={onDoubleClick}
       />
-      <BrushCursor point={cursor.point} view={view} indicator={cursor.indicator} round={Boolean(state.board && tool === 'eraser')} />
+      <BrushCursor point={cursor.point} view={view} indicator={cursor.indicator} round={Boolean(descriptor.roundCursor?.(Boolean(state.board)))} />
       <SelectCursor tool={tool} point={cursor.point} view={view} mods={cursor.mods} />
       <SampleLoupe ref={loupe} />
       {overlays && <StrokeRulerOverlay view={view} docId={doc.id} placing={descriptor.placeStrokeRuler} />}

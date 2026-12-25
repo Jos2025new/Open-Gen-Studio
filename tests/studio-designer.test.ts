@@ -384,6 +384,42 @@ describe('top bar menus (Doc, New, Pages, Download, More)', () => {
       vi.unstubAllGlobals();
     }
   });
+  it('Simple export page selector exports the chosen second page with custom filename and syncs after preset switch', async () => {
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined });
+    try {
+      const p1 = doc().activePageId ?? 'page-1';
+      setDoc(sid, doc().id, (d) => ({
+        ...d,
+        activePageId: p1,
+        pages: [{ id: 'page_2', name: 'Page 2', x: d.width + 64, y: 0, width: 640, height: 480, background: '#112233' }],
+      }));
+      const panel = openExport();
+      const select = panel.querySelector<HTMLSelectElement>('select[aria-label="Page to export"]')!;
+      expect(select).not.toBeNull();
+      expect(select.value).toBe(p1);
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'page_2');
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(select.value).toBe('page_2');
+      typeInto(panel.querySelector<HTMLInputElement>('input[aria-label="Name"]')!, 'Second Page Shot');
+      download.prepare.mockClear();
+      await act(async () => button('Export', panel).click());
+      expect(download.prepare).toHaveBeenCalledWith(
+        expect.objectContaining({ activePageId: 'page_2' }),
+        expect.objectContaining({ format: 'png' }),
+        {},
+        expect.anything(),
+        expect.anything(),
+        'Second Page Shot',
+      );
+      tab('Share');
+      card('WhatsApp');
+      expect(select.value).toBe(p1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('recovers saved export settings and blocks a missing layer', () => {
     setDoc(sid, doc().id, (d) => ({ ...d, lastExport: { settings: { format: 'webp', size: 2, area: 'layer' }, target: 'missing' } }));
     const panel = openExport();
