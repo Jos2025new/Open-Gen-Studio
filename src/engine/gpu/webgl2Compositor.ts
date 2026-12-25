@@ -82,11 +82,15 @@ void main() {
 `;
 
 /** Attempts to initialize a WebGL2 float compositor; returns null if WebGL2 is unavailable. */
-export function tryCreateWebGl2Compositor(): GpuCompositor | null {
+export function tryCreateWebGl2Compositor(opts?: { powerPreference?: WebGLPowerPreference }): GpuCompositor | null {
   if (typeof document === 'undefined') return null;
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: false });
+    const gl = canvas.getContext('webgl2', {
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: false,
+      ...(opts?.powerPreference ? { powerPreference: opts.powerPreference } : {}),
+    });
     if (!gl) return null;
     const has32 = Boolean(gl.getExtension('EXT_color_buffer_float'));
     if (!has32) return null;

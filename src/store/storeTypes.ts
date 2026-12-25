@@ -32,6 +32,8 @@ export interface Settings {
   keepAttachments?: boolean;
   /** How brand kit changes (tokens, linked logos, components) propagate to open designs: automatic (default) or on demand. */
   brandSyncMode?: 'auto' | 'manual';
+  /** Hardware acceleration preference for heavy Designer compositing: auto (default), prefer GPU, or CPU-only fallback. */
+  gpuMode?: 'auto' | 'gpu' | 'cpu';
   /** Default starting space opened for new sessions (default: 'chat'). */
   defaultSpace?: 'chat' | 'node' | 'designer' | 'omni';
   /** Default global chat profile assigned to newly created sessions (default: 'default'). */

@@ -1,4 +1,5 @@
 import { normalizeAgentTitles } from '../engine/nodes/agentNames';
+import { setGpuMode } from '../engine/gpu/gpuMode';
 import { finishSpaceUi } from './spaceUi';
 import { MAIN_THREAD, freshAgent, migrateAgents } from '../engine/agent/threads';
 import { beginWipe, hasPendingWrite, idbStorage, MAX_GESTURE_WAIT_MS, saveNow } from './persistDriver';
@@ -298,12 +299,17 @@ export const useStore = create<AppState>()(
       ui: pickUi(s.ui),
     }),
     merge: (persisted, current) => mergePersistedState(persisted, current, DEFAULT_SETTINGS, loadedSession),
-    onRehydrateStorage: () => (_state, error) => {
+    onRehydrateStorage: () => (state, error) => {
       if (error) console.error('State restore failed', error);
+      setGpuMode(state?.settings?.gpuMode);
       useStore.setState({ hydrated: true });
     },
   }),
 );
+
+useStore.subscribe((st, prev) => {
+  if (st.settings.gpuMode !== prev.settings.gpuMode) setGpuMode(st.settings.gpuMode);
+});
 
 onWriterLockGranted(() => void useStore.persist.rehydrate());
 

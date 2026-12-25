@@ -5,7 +5,8 @@ import { resolveDocColor } from '../color/profiles';
 import { TiledBuffer } from '../color/tiledBuffer';
 import { mixFx } from '../fx/canvas';
 import { fxPlan } from '../fx/plan';
-import { createCompositor } from '../gpu/createCompositor';
+import { createCompositor, getGpuMode, resolveCompositorPreference } from '../gpu/createCompositor';
+import { supportsWebGlLayer } from '../gpu/webglNormal';
 import type { CompositorBackendKind, CompositorLayerInput } from '../gpu/backend';
 import type { Box } from './doc';
 import { drawDoc, drawLayer, layerBox } from './render';
@@ -350,8 +351,9 @@ export async function composePrecisionDocument(
   }
 
   signal?.throwIfAborted();
-  const supportsGpu = layers.every((layer) => layer.blend === 'normal' && !layer.fx);
-  let compositor = await createCompositor(supportsGpu ? 'webgl2' : 'cpu-float');
+  const supportsGpu = layers.every((layer) => supportsWebGlLayer(layer));
+  const { preferred, powerPreference } = resolveCompositorPreference(getGpuMode(), supportsGpu);
+  let compositor = await createCompositor(preferred, { powerPreference });
   try {
     const options = { width, height, precision: '32-bit-float' as const };
     let buffer: TiledBuffer;
