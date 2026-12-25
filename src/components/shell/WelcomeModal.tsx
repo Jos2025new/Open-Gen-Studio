@@ -192,10 +192,9 @@ export function WelcomeModal() {
                   <button type="button" className="welcome-ai-card" onClick={openProviders}>
                     <span className="welcome-ai-badges">
                       <AccessBadge kind="subscription" />
-                      <AccessBadge kind="api" />
                     </span>
-                    <strong>Accounts on this computer / API</strong>
-                    <span>Existing API keys or upcoming host accounts</span>
+                    <strong>Use an account on this computer</strong>
+                    <span>Antigravity, ChatGPT / Codex, or Claude — no API key needed</span>
                   </button>
                 </div>
               </div>

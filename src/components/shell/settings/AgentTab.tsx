@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, Box, Brain, Eye, Check, ChevronDown, Cpu, Gauge, Lightbulb, ListChecks, MessagesSquare, Search } from '../../ui/icons';
-import { hasLlmAccess } from '../../../engine/accessTypes';
+import { hasLlmAccess, WAVE2_ACCOUNT_SLOTS } from '../../../engine/accessTypes';
 import { loadLlmCatalog, pickAgentModel, repickAgentModel } from '../../../engine/catalog';
 import { LLM_LABELS, LLM_TIERS, limitedLlmFallback, llmMakers, type LlmCapability, type LlmModel, type LlmSort } from '../../../engine/providers/llm';
 import type { LlmProviderId } from '../../../engine/types';
@@ -148,8 +148,14 @@ function AgentVisionNotice() {
 /** Settings → Agent: the engine and its model, how it reasons, and how a conversation goes. */
 export function AgentTab() {
   const settings = useStore((s) => s.settings);
+  const activeHostSlot = WAVE2_ACCOUNT_SLOTS.find((a) => a.id === settings.activeHostAccountId);
   const engines: Array<{ value: LlmProviderId | 'offline'; label: string; tip: string }> = [
     { value: 'offline', label: 'Local', tip: 'Built-in planner, no LLM' },
+    {
+      value: 'host_account',
+      label: LLM_LABELS.host_account,
+      tip: activeHostSlot ? `Agent via ${activeHostSlot.label}` : 'Connect an account in Models & Access first',
+    },
     ...(['openrouter', 'nvidia', 'local_gateway', 'nanogpt', 'atlas'] as const).map((p) => ({
       value: p,
       label: LLM_LABELS[p],
@@ -157,6 +163,21 @@ export function AgentTab() {
     })),
   ];
   const setEngine = (v: LlmProviderId | 'offline') => {
+    if (v === 'host_account') {
+      if (!settings.activeHostAccountId) {
+        toast('Connect an account in Models & Access first.', 'error');
+        return;
+      }
+      setSettings((s) => ({
+        agent: {
+          ...s.agent,
+          provider: 'host_account',
+          model: `host:${s.activeHostAccountId}`,
+          modelPinned: false,
+        },
+      }));
+      return;
+    }
     if (v !== 'offline' && !hasLlmAccess(settings, v)) {
       toast(`Configure ${LLM_LABELS[v]} in Models & Access first.`, 'error');
       return;
@@ -171,7 +192,13 @@ export function AgentTab() {
       <SetRow icon={Cpu} label="Engine" col>
         <Segmented value={settings.agent.provider} options={engines} onChange={setEngine} size="sm" />
       </SetRow>
-      {settings.agent.provider !== 'offline' ? <>
+      {settings.agent.provider === 'offline' ? (
+        <p className="set-note">The local planner handles common requests without an LLM. Connect a provider for the full agent.</p>
+      ) : settings.agent.provider === 'host_account' ? (
+        <p className="set-note">
+          {activeHostSlot ? `${activeHostSlot.label} · ` : ''}Using your local subscription ($0 API cost · chat &amp; creative direction mode).
+        </p>
+      ) : <>
         <SetRow icon={Gauge} label="Tier" tip="Normal: GLM 5.3 Flash, GPT-6 Luna, DeepSeek V4.1 Flash. Top: GPT-6 Sol, GPT-5.6 Sol, Claude Opus 5.5, Qwen 3.8 Max. Picks the first one your provider offers with tool calling.">
           <Segmented
             value={settings.agent.tier}
@@ -185,7 +212,7 @@ export function AgentTab() {
         </SetRow>
         <SetRow icon={Box} label="Model"><LlmModelPicker /></SetRow>
         <AgentVisionNotice />
-      </> : <p className="set-note">The local planner handles common requests without an LLM. Connect a provider for the full agent.</p>}
+      </>}
     </SetGroup>
     {reasons ? <SetGroup icon={Lightbulb} title="Thinking">
       <SetRow icon={Brain} label="Reasoning" tip="How long the model thinks before answering. Lower answers sooner; None skips thinking on models that allow it">

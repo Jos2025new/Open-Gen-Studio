@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Sparkles, Users } from '../../ui/icons';
-import { WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
+import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Sparkles } from '../../ui/icons';
+import type { OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
 import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
@@ -15,6 +15,7 @@ import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button, Toggle } from '../../ui/primitives';
+import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { SetGroup, SetRow } from './SettingsRows';
 
@@ -211,22 +212,7 @@ export function ProvidersTab() {
         </div>
       </SetGroup>
 
-      <SetGroup icon={Users} title="Accounts on this computer">
-        {WAVE2_ACCOUNT_SLOTS.map((slot) => (
-          <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
-            <div className="acc-slot-lead">
-              <AccessBrandIcon id={slot.id} />
-              <div className="acc-slot-main">
-                <span className="prov-name">{slot.label}</span>
-                <span className="acc-slot-detail faint">Use your existing subscription</span>
-              </div>
-            </div>
-            <span className="acc-status is-not_detected" data-status="coming_soon">
-              Soon
-            </span>
-          </div>
-        ))}
-      </SetGroup>
+      <HostAccountsSection />
 
       <LocalGatewaysSection />
 

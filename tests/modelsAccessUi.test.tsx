@@ -316,7 +316,7 @@ describe('WelcomeModal', () => {
     expect(dialog?.textContent).toContain('How do you want to use AI?');
     expect(dialog?.textContent).toContain('Start free');
     expect(dialog?.textContent).toContain('Local or free router');
-    expect(dialog?.textContent).toContain('Accounts on this computer / API');
+    expect(dialog?.textContent).toContain('Use an account on this computer');
 
     const startFreeBtn = [...dialog!.querySelectorAll('.welcome-ai-card')].find((b) =>
       b.textContent?.includes('Start free'),
