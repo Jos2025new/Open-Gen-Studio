@@ -1,14 +1,14 @@
 import { isKeyMarker, KEY_MARKER } from '../lib/providerFetch';
 import { LOCAL_WRITE } from '../lib/disk';
 import { setSettings, useStore } from '../store/store';
-import type { RemoteProviderId } from './types';
+import type { KeyProviderId } from './types';
 import { useSyncExternalStore } from 'react';
 
 /**
  * API keys live outside the page (server/keys.js: system keyring, or data/keys.json with a warning). The store keeps a
  * marker (`ogs:****1234`) per provider: enough to know a key exists and show its last 4 characters.
  */
-const PROVIDERS: RemoteProviderId[] = ['openrouter', 'fal', 'nanogpt', 'atlas'];
+const PROVIDERS: KeyProviderId[] = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia'];
 let warning = '';
 const listeners = new Set<() => void>();
 const setWarning = (w: string) => { if (w !== warning) { warning = w; listeners.forEach((l) => l()); } };
@@ -17,10 +17,10 @@ export function useKeyWarning(): string {
   return useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => warning);
 }
 
-const setKey = (p: RemoteProviderId, v: string) => setSettings((s) => ({ keys: { ...s.keys, [p]: v } }));
+const setKey = (p: KeyProviderId, v: string) => setSettings((s) => ({ keys: { ...s.keys, [p]: v } }));
 
 /** Saves (or, empty, removes) a key. Without the local server the key stays in the page as before, with a warning. */
-export async function saveKey(p: RemoteProviderId, value: string): Promise<void> {
+export async function saveKey(p: KeyProviderId, value: string): Promise<void> {
   const v = value.trim();
   try {
     if (!v) {
