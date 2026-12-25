@@ -77,7 +77,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 611 |
 | `src/store` | 26 | 550 |
 
-343 de 1071 módulos no tienen ningún test que los importe directamente.
+341 de 1071 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -121,5 +121,3 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [designerBenchProfessionalRun.ts](../src/lib/designerBenchProfessionalRun.ts)
 - [save.worker.ts](../src/lib/save.worker.ts)
 - [main.tsx](../src/main.tsx)
-- [documents.commands.ts](../src/store/documents.commands.ts)
-- [projects.commands.ts](../src/store/projects.commands.ts)

@@ -5,7 +5,11 @@ import { argsSchema, command, findCommands, run, type Approver, type RunResult }
 import { activeDoc } from './design/actions';
 import { z } from 'zod';
 
-const hidden = (id: string) => Object.hasOwn(AGENT_HIDDEN, id);
+const EXTERNAL_HIDDEN: Record<string, string> = {
+  ...AGENT_HIDDEN,
+  'sessions.new': 'it would move the user to another session in the middle of the agent\'s turn',
+};
+const hidden = (id: string) => Object.hasOwn(EXTERNAL_HIDDEN, id);
 const findSchema = findCommandsSchema.extend({ schema: z.string().min(1).max(120).optional() });
 
 function activeContext() {
@@ -46,7 +50,7 @@ export async function runExternalCommands(input: unknown, approver: Approver, si
   for (const [index, call] of calls.entries()) {
     const spec = record(call) && typeof call.cmd === 'string' ? command(call.cmd) : undefined;
     if (spec && hidden(spec.id)) {
-      return { ok: false, error: { code: 'denied', message: `${spec.id} is unavailable externally: ${AGENT_HIDDEN[spec.id]}.`, step: index + 1 }, results: [], rolledBack: false };
+      return { ok: false, error: { code: 'denied', message: `${spec.id} is unavailable externally: ${EXTERNAL_HIDDEN[spec.id]}.`, step: index + 1 }, results: [], rolledBack: false };
     }
     if (!sequence || !record(call) || !target(call.on)) {
       seq.push(call);

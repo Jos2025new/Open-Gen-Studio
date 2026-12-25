@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineCommand } from '../engine/commands/types';
+import { readFullDocumentText, saveTextDocumentContent } from '../engine/documentFiles';
 import { assignDocumentsToProject, deleteDocument, updateDocument } from './documents';
 import { useStore } from './store';
 
@@ -7,8 +8,9 @@ import { useStore } from './store';
 
 const id = z.string().min(1).max(80);
 const format = z.enum(['md', 'txt', 'docx', 'pdf', 'svg']);
+const hasOwn = (obj: Record<string, unknown>, key: string) => Object.hasOwn(obj, key);
 const docExists = (docId: string | undefined) =>
-  docId && useStore.getState().documents[docId] ? true : `No document "${docId ?? ''}".`;
+  !docId ? true : hasOwn(useStore.getState().documents, docId) ? true : `No document "${docId}".`;
 
 export const commands = [
   defineCommand({
@@ -36,21 +38,22 @@ export const commands = [
   defineCommand({
     id: 'documents.read',
     title: 'Read document text',
-    description: 'Returns a document metadata and extracted text (truncated to maxChars, default 8000).',
+    description: 'Returns a document metadata and full extracted text (from blobDb when available, truncated to maxChars, default 8000).',
     args: z.object({ id, maxChars: z.number().int().min(100).max(50000).optional() }).strict(),
     effect: 'read',
     available: (_ctx, args) => docExists(args?.id),
-    run: (_ctx, args) => {
+    run: async (_ctx, args) => {
       const doc = useStore.getState().documents[args.id]!;
+      const fullText = await readFullDocumentText(doc);
       const limit = args.maxChars ?? 8000;
-      const truncated = doc.text.length > limit;
+      const truncated = fullText.length > limit;
       return {
         id: doc.id,
         name: doc.name,
         format: doc.format,
         pageCount: doc.pageCount,
         ...(doc.projectId ? { projectId: doc.projectId } : {}),
-        text: truncated ? doc.text.slice(0, limit) : doc.text,
+        text: truncated ? fullText.slice(0, limit) : fullText,
         truncated,
       };
     },
@@ -58,7 +61,7 @@ export const commands = [
   defineCommand({
     id: 'documents.update',
     title: 'Update document',
-    description: 'Renames a document, updates its text, or moves it to a project (projectId: null removes it from its project).',
+    description: 'Renames a document, edits text of a .md/.txt document (persisting its blob), or moves it to a project (projectId: null removes it).',
     args: z.object({
       id,
       name: z.string().trim().min(1).max(160).optional(),
@@ -69,16 +72,18 @@ export const commands = [
     available: (_ctx, args) => {
       const ok = docExists(args?.id);
       if (ok !== true) return ok;
-      if (args?.projectId && !useStore.getState().projects[args.projectId]) return `No project "${args.projectId}".`;
+      if (args?.id && args.text !== undefined) {
+        const doc = useStore.getState().documents[args.id];
+        if (doc && doc.format !== 'md' && doc.format !== 'txt') {
+          return `Only .md and .txt documents support text editing (this is .${doc.format}).`;
+        }
+      }
+      if (args?.projectId && !hasOwn(useStore.getState().projects, args.projectId)) return `No project "${args.projectId}".`;
       return true;
     },
-    run: (_ctx, args) => {
-      if (args.name !== undefined || args.text !== undefined) {
-        updateDocument(args.id, {
-          ...(args.name !== undefined ? { name: args.name } : {}),
-          ...(args.text !== undefined ? { text: args.text, size: args.text.length } : {}),
-        });
-      }
+    run: async (_ctx, args) => {
+      if (args.text !== undefined) await saveTextDocumentContent(args.id, args.text);
+      if (args.name !== undefined) updateDocument(args.id, { name: args.name });
       if (args.projectId !== undefined) assignDocumentsToProject([args.id], args.projectId);
       const next = useStore.getState().documents[args.id]!;
       return { id: next.id, name: next.name, ...(next.projectId ? { projectId: next.projectId } : {}) };

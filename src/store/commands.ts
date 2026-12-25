@@ -29,7 +29,7 @@ const none = z.object({}).strict();
 const title = z.string().trim().min(1).max(120);
 const spaceKind = z.enum(['chat', 'node', 'designer', 'omni']);
 const idStr = z.string().min(1).max(80);
-const there = (id: string | undefined) => Boolean(id && useStore.getState().sessions[id]);
+const there = (id: string | undefined) => Boolean(id && Object.hasOwn(useStore.getState().sessions, id));
 const noSession = (id: string) => `No session "${id}".`;
 
 export const commands = [
@@ -59,16 +59,17 @@ export const commands = [
   defineCommand({
     id: 'sessions.new',
     title: 'New session',
-    description: 'Creates a session starting with one space (chat, node, designer or omni) and optional projectId. When called by the agent, switch defaults to false so it does not leave the current session. Returns {session}.',
+    description: 'Creates a session starting with one space (chat, node, designer or omni) and optional projectId. When called by the agent it always creates in the background without leaving the current session. Returns {session}.',
     args: z.object({ title: title.optional(), space: spaceKind.optional(), projectId: idStr.optional(), switch: z.boolean().optional() }).strict(),
     effect: 'write',
-    available: (_ctx, args) => {
-      if (args?.projectId && !useStore.getState().projects[args.projectId]) return `No project "${args.projectId}".`;
+    available: (ctx, args) => {
+      if (ctx.caller === 'agent' && args?.switch) return 'The agent cannot switch the active session on screen.';
+      if (args?.projectId && !Object.hasOwn(useStore.getState().projects, args.projectId)) return `No project "${args.projectId}".`;
       return true;
     },
     debt: 'Changes the session on screen (newSession sets activeSessionId).',
     run: (ctx, args) => {
-      const switchTo = args.switch ?? (ctx.caller !== 'agent');
+      const switchTo = ctx.caller === 'agent' ? false : (args.switch ?? true);
       const id = newSession({ title: args.title, space: args.space, projectId: args.projectId, switchTo });
       if (args.title) renameSession(id, args.title);
       return { session: id };

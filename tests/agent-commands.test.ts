@@ -55,7 +55,7 @@ describe('find_commands', () => {
     expect(lines.find((l) => l.startsWith('nodes '))).toMatch(/^nodes \(37\) — /);
     expect(lines.find((l) => l.startsWith('models '))).toMatch(/^models \(3\) — /);
     expect(lines.find((l) => l.startsWith('sessions '))).toMatch(/^sessions \(5\) — /);
-    expect(lines.find((l) => l.startsWith('projects '))).toMatch(/^projects \(10\) — /);
+    expect(lines.find((l) => l.startsWith('projects '))).toMatch(/^projects \(9\) — /);
     expect(lines.find((l) => l.startsWith('documents '))).toMatch(/^documents \(4\) — /);
     expect(findCommandsTool(sid, { area: 'nope' })).toEqual(findCommandsTool(sid, {}));
   });

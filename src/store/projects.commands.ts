@@ -12,7 +12,7 @@ import {
   updateProject,
   type ProjectIconId,
 } from './projects';
-import { newSession, renameSession, useStore } from './store';
+import { useStore } from './store';
 
 /* Projects as commands (ADR 0030 parity): list, inspect, create, edit, delete and organize sessions/assets/library/docs. */
 
@@ -25,9 +25,9 @@ const icon = z.enum([
   'folder', 'sparkles', 'palette', 'camera', 'film', 'music', 'box', 'pen-tool',
   'layers', 'book-open', 'lightbulb', 'star', 'tag', 'flag', 'zap', 'layout-grid',
 ]);
-const spaceKind = z.enum(['chat', 'node', 'designer', 'omni']);
+const hasOwn = (obj: Record<string, unknown>, key: string) => Object.hasOwn(obj, key);
 const projectExists = (projectId: string | null | undefined) =>
-  projectId == null ? true : useStore.getState().projects[projectId] ? true : `No project "${projectId}".`;
+  projectId == null ? true : hasOwn(useStore.getState().projects, projectId) ? true : `No project "${projectId}".`;
 
 export const commands = [
   defineCommand({
@@ -139,19 +139,20 @@ export const commands = [
   defineCommand({
     id: 'projects.assign_sessions',
     title: 'Move sessions to project',
-    description: 'Assigns 1 to 200 sessions to a project (or pass projectId: null to remove them from their project).',
+    description: 'Assigns 1 to 200 visible sessions to a project (or pass projectId: null to remove them from their project).',
     args: z.object({ sessions: ids, projectId: id.nullable() }).strict(),
     effect: 'write',
     available: (_ctx, args) => {
       const p = projectExists(args?.projectId);
       if (p !== true) return p;
       const st = useStore.getState();
-      const missing = args?.sessions?.find((sid) => !st.sessions[sid]);
-      return missing ? `No session "${missing}".` : true;
+      const missing = args?.sessions?.find((sid) => !hasOwn(st.sessions, sid) || st.sessions[sid].hidden);
+      return missing ? `No visible session "${missing}".` : true;
     },
     run: (_ctx, args) => {
-      assignSessionsToProject(args.sessions, args.projectId);
-      return { count: args.sessions.length, projectId: args.projectId };
+      const unique = [...new Set(args.sessions)];
+      assignSessionsToProject(unique, args.projectId);
+      return { count: unique.length, projectId: args.projectId };
     },
   }),
   defineCommand({
@@ -164,12 +165,13 @@ export const commands = [
       const p = projectExists(args?.projectId);
       if (p !== true) return p;
       const st = useStore.getState();
-      const missing = args?.assets?.find((aid) => !st.assets[aid]);
+      const missing = args?.assets?.find((aid) => !hasOwn(st.assets, aid));
       return missing ? `No asset "${missing}".` : true;
     },
     run: (_ctx, args) => {
-      assignAssetsToProject(args.assets, args.projectId);
-      return { count: args.assets.length, projectId: args.projectId };
+      const unique = [...new Set(args.assets)];
+      assignAssetsToProject(unique, args.projectId);
+      return { count: unique.length, projectId: args.projectId };
     },
   }),
   defineCommand({
@@ -186,8 +188,9 @@ export const commands = [
       return missing ? `No library item "${missing}".` : true;
     },
     run: (_ctx, args) => {
-      assignLibraryItemsToProject(args.items, args.projectId);
-      return { count: args.items.length, projectId: args.projectId };
+      const unique = [...new Set(args.items)];
+      assignLibraryItemsToProject(unique, args.projectId);
+      return { count: unique.length, projectId: args.projectId };
     },
   }),
   defineCommand({
@@ -200,31 +203,13 @@ export const commands = [
       const p = projectExists(args?.projectId);
       if (p !== true) return p;
       const st = useStore.getState();
-      const missing = args?.documents?.find((did) => !st.documents[did]);
+      const missing = args?.documents?.find((did) => !hasOwn(st.documents, did));
       return missing ? `No document "${missing}".` : true;
     },
     run: (_ctx, args) => {
-      assignDocumentsToProject(args.documents, args.projectId);
-      return { count: args.documents.length, projectId: args.projectId };
-    },
-  }),
-  defineCommand({
-    id: 'projects.new_session',
-    title: 'New session in project',
-    description: 'Creates a new session linked to this project with one initial space (chat, node, designer or omni). When called by the agent, switch defaults to false. Returns {session, projectId}.',
-    args: z.object({
-      projectId: id,
-      title: z.string().trim().min(1).max(120).optional(),
-      space: spaceKind.optional(),
-      switch: z.boolean().optional(),
-    }).strict(),
-    effect: 'write',
-    available: (_ctx, args) => (args?.projectId ? projectExists(args.projectId) : true),
-    run: (ctx, args) => {
-      const switchTo = args.switch ?? (ctx.caller !== 'agent');
-      const sid = newSession({ projectId: args.projectId, title: args.title, space: args.space, switchTo });
-      if (args.title) renameSession(sid, args.title);
-      return { session: sid, projectId: args.projectId };
+      const unique = [...new Set(args.documents)];
+      assignDocumentsToProject(unique, args.projectId);
+      return { count: unique.length, projectId: args.projectId };
     },
   }),
 ];
