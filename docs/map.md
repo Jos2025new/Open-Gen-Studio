@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 14 |
 | `src/components/chat` | 28 | 30 |
 | `src/components/composer` | 20 | 27 |
-| `src/components/designer` | 188 | 122 |
+| `src/components/designer` | 188 | 123 |
 | `src/components/gallery` | 16 | 17 |
 | `src/components/node` | 35 | 50 |
 | `src/components/omni` | 6 | 6 |

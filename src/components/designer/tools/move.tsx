@@ -94,7 +94,9 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   if (!editLayers) {
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
     const owner = (l: Layer | null | undefined) => (l && l.visible && !l.locked ? l : null);
-    const top = clickCandidate(autoSelect, hitTestPixel(current, p.x, p.y), act ?? undefined, (l) => !!objectAt(l, p.x, p.y));
+    const topHit = hitTestPixel(current, p.x, p.y);
+    const autoTop = owner(topHit) && objectAt(topHit!, p.x, p.y) ? topHit : topObjectLayer(current, p.x, p.y);
+    const top = clickCandidate(autoSelect, autoTop, act ?? undefined, (l) => !!objectAt(l, p.x, p.y));
     let layer: Layer | null = null;
     const picks = objectPicks(doc.id);
     const pickedLayerIds = pickedLayers(doc.id, current.layers.map((l) => l.id));

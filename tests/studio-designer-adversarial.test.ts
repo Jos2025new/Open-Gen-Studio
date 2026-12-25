@@ -17,6 +17,8 @@ import { addEmptyLayer, newBlankDoc, redoDoc, undoDoc } from '../src/engine/desi
 import { setObjectPicks } from '../src/engine/design/objectSelection';
 import { newStroke } from '../src/engine/design/strokes';
 import { eraseVectorAreas, eraseVectorStep } from '../src/engine/design/vectorBoardErase';
+import { clickPick } from '../src/engine/design/objectGroupTree';
+import { topObjectLayer } from '../src/components/designer/stageObjMove';
 import type { VectorShape } from '../src/engine/types';
 import { setDoc, setUi, useStore } from '../src/store/store';
 
@@ -160,5 +162,27 @@ describe('embedded Designer heterogeneous selections', () => {
     act(() => undoDoc(sid, doc().id));
     expect(uLayer().strokes).toHaveLength(1);
     expect(uLayer().shapes[0].type).toBe('rect');
+  });
+
+  it('clickPick selects Lineart strokes on single click and topObjectLayer skips locked layers above', () => {
+    const below = addEmptyLayer(sid, doc().id, 'vector')!;
+    const above = addEmptyLayer(sid, doc().id, 'vector')!;
+    const st = { ...newStroke([[10, 50, 0.5], [90, 50, 0.5]], useStore.getState().ui.lineart, false), id: 'st-click' };
+    const cover: VectorShape = { ...shape('cover-1', null, 0), type: 'rect', x: 0, y: 0, w: 120, h: 120, fill: '#3366ff' };
+    setDoc(sid, doc().id, (d) => ({
+      ...d,
+      layers: d.layers.map((l) => l.id === below && l.type === 'vector'
+        ? { ...l, strokes: [st] }
+        : l.id === above && l.type === 'vector'
+          ? { ...l, locked: true, shapes: [cover] }
+          : l),
+    }));
+
+    const belowLayer = doc().layers.find((l) => l.id === below && l.type === 'vector');
+    expect(belowLayer?.type).toBe('vector');
+    if (belowLayer?.type === 'vector') {
+      expect(clickPick(belowLayer, 'st-click')).toEqual(['st-click']);
+    }
+    expect(topObjectLayer(doc(), 50, 50)?.id).toBe(below);
   });
 });
