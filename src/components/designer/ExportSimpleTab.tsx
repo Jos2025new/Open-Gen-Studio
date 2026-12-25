@@ -7,6 +7,7 @@ import {
   type CustomExportPreset,
   type ExportSettings,
 } from '../../engine/design/exportSettings';
+import type { ExportPageScope } from './ExportAdvanceTab';
 import { Button } from '../ui/primitives';
 import {
   ExportBgSwatch,
@@ -23,6 +24,10 @@ export interface ExportSimpleTabProps {
   docName: string;
   docWidth: number;
   docHeight: number;
+  pages: readonly { id: string; name: string }[];
+  pageScope: ExportPageScope;
+  selectedPageId: string;
+  onPickPage: (value: string) => void;
   filename: string;
   setFilename: (v: string) => void;
   choice: string;
@@ -176,6 +181,25 @@ export function ExportSimpleTab(p: ExportSimpleTabProps) {
             />
           </div>
           <div className="export-simple-preview-side">
+            {p.pages.length > 1 && p.settings.format !== 'pdfx4' && (
+              <label className="export-simple-page-row">
+                <span className="export-simple-page-label">Page</span>
+                <select
+                  className="new-doc-input export-simple-page-select"
+                  aria-label="Page to export"
+                  value={p.pageScope === 'all' ? 'all' : p.selectedPageId}
+                  disabled={!!p.progress}
+                  onChange={(e) => p.onPickPage(e.target.value)}
+                >
+                  {p.pages.map((pg, idx) => (
+                    <option key={pg.id} value={pg.id}>{`${idx + 1} · ${pg.name}`}</option>
+                  ))}
+                  {p.settings.format !== 'pdf' && (
+                    <option value="all">{`All pages (${p.pages.length})`}</option>
+                  )}
+                </select>
+              </label>
+            )}
             <span className="export-simple-summary num">
               {activeSummary}{p.deliveredKb ? ` · ${p.deliveredKb} KB` : ''}
             </span>

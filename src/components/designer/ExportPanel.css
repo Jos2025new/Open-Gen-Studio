@@ -195,6 +195,21 @@
   border-left: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
 }
 
+.export-simple-page-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.export-simple-page-select {
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  font-size: var(--fs-xs);
+  max-width: 8.5rem;
+}
+
 .export-fit-check {
   display: inline-flex;
   align-items: center;
