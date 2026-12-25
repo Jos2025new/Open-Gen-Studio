@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, Ellipsis, FilePlus2, FileText, Frame, ImagePlus, Library } from '../ui/icons';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Download, Ellipsis, FileText, Frame, Hand, ImagePlus, Library, Plus, Redo2, Undo2 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { IconButton, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
@@ -7,20 +7,24 @@ import { AspectGlyph } from '../composer/MediaControls';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { pagesOf } from '../../engine/design/pages';
 import { DocBackgroundChoice } from '../designer/DocBackgroundChoice';
-import { newBlankDoc } from '../../engine/design/actions';
+import { newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
+import { canRedo, canUndo, subscribeHistory } from '../../engine/design/history';
 import { ExportPanel } from '../designer/ExportPanel';
 import { DocumentChoices } from '../designer/DocumentPicker';
 import { PagesModule } from '../designer/PagesModule';
+import { ZoomPill } from '../designer/ZoomPill';
 import { IMPORT_ACCEPT, importDesignFiles } from '../designer/designerFile';
 import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
+import { setUi, useStore } from '../../store/store';
 
 /**
- * Minimalist top bar for the embedded Designer:
- * Left: Doc switcher | New Doc
- * Right: Pages | Download (Export) | Others (Import, Save to Library)
+ * Compact icon-only top bar for the embedded Designer (following Full Designer's top bar logic):
+ * Left: File/Docs | + (New)
+ * Right: Pan | Undo | Redo | ZoomPill (topbar) | Pages | Download | More (Import, Save to Library)
  */
 export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; docs: DesignDoc[]; doc?: DesignDoc }) {
+  const tool = useStore((s) => s.ui.tool);
   const docsPop = usePopover();
   const newPop = usePopover();
   const pagesPop = usePopover();
@@ -29,6 +33,8 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
   const [moreView, setMoreView] = useState<'menu' | 'library'>('menu');
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const undoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canUndo(doc.id));
+  const redoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canRedo(doc.id));
   const pageCount = doc ? pagesOf(doc).length : 0;
 
   const setExportOpen = exportPop.setOpen;
@@ -57,41 +63,34 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
       <div className="studio-designer-head-left">
         {doc ? (
           <>
-            <button
+            <IconButton
               ref={docsPop.ref}
-              type="button"
-              className={`studio-doc-trigger ${docsPop.open ? 'is-open' : ''}`}
+              icon={FileText}
+              label={`Documents (${doc.name})`}
+              size="sm"
+              active={docsPop.open}
               aria-haspopup="menu"
               aria-expanded={docsPop.open}
-              title={doc.name}
               onClick={docsPop.toggle}
-            >
-              <FileText size={14} aria-hidden="true" />
-              <span className="studio-designer-name">{doc.name}</span>
-              {docs.length > 1 ? <ChevronDown size={12} aria-hidden="true" /> : null}
-            </button>
+            />
             <Popover open={docsPop.open} anchor={docsPop.ref} onClose={docsPop.close} placement="bottom-start" width={220} label="Documents">
               <div className="menu" role="menu">
                 <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />
               </div>
             </Popover>
           </>
-        ) : (
-          <span className="studio-designer-name muted">Designer</span>
-        )}
+        ) : null}
 
-        <button
+        <IconButton
           ref={newPop.ref}
-          type="button"
-          className={`studio-head-pill ${newPop.open ? 'is-active' : ''}`}
-          aria-label="New design"
+          icon={Plus}
+          label="New design"
+          size="sm"
+          active={newPop.open}
           aria-haspopup="menu"
           aria-expanded={newPop.open}
           onClick={newPop.toggle}
-        >
-          <FilePlus2 size={13} aria-hidden="true" />
-          <span>New</span>
-        </button>
+        />
         <Popover open={newPop.open} anchor={newPop.ref} onClose={newPop.close} placement="bottom-start" width={250} label="New design">
           <div className="menu" role="menu">
             <DocBackgroundChoice />
@@ -115,18 +114,28 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
 
       {doc ? (
         <div className="studio-designer-head-right">
-          <button
+          <IconButton
+            icon={Hand}
+            label="Pan (or hold Space and drag)"
+            size="sm"
+            active={tool === 'hand'}
+            aria-pressed={tool === 'hand'}
+            onClick={() => setUi({ tool: tool === 'hand' ? 'move' : 'hand' })}
+          />
+          <IconButton icon={Undo2} label="Undo" size="sm" disabled={!undoReady} onClick={() => undoDoc(sessionId, doc.id)} />
+          <IconButton icon={Redo2} label="Redo" size="sm" disabled={!redoReady} onClick={() => redoDoc(sessionId, doc.id)} />
+          <ZoomPill docId={doc.id} variant="topbar" />
+          <span className="studio-dock-sep" aria-hidden="true" />
+          <IconButton
             ref={pagesPop.ref}
-            type="button"
-            className={`studio-head-pill ${pagesPop.open ? 'is-active' : ''}`}
+            icon={Frame}
+            label={pageCount > 1 ? `Pages (${pageCount})` : 'Pages'}
+            size="sm"
+            active={pagesPop.open}
             aria-haspopup="dialog"
             aria-expanded={pagesPop.open}
-            title="Pages"
             onClick={pagesPop.toggle}
-          >
-            <Frame size={13} aria-hidden="true" />
-            <span>{pageCount > 1 ? `${pageCount} pages` : 'Pages'}</span>
-          </button>
+          />
           <Popover open={pagesPop.open} anchor={pagesPop.ref} onClose={pagesPop.close} align="end" width={290} label="Pages">
             <PagesModule sessionId={sessionId} doc={doc} />
           </Popover>

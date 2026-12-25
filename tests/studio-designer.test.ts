@@ -80,13 +80,13 @@ describe('the Designer view of the Studio board', () => {
     expect(getStudioBoard().view).toBe('designer');
     expect(useStore.getState().ui.workspace).toBe(ws);
     expect(q('.studio-designer .stage')).not.toBeNull();
-    for (const label of ['New design', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Zoom in', 'Zoom out', 'Fit canvas', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Transparency', 'Layers']) {
+    for (const label of ['New design', 'Pages', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Transparency', 'Layers']) {
       expect(q(`[aria-label="${label}"]`), label).not.toBeNull();
     }
+    expect(q('[aria-label^="Documents ("]')).not.toBeNull();
     expect(q('[aria-label^="Pan"]')).not.toBeNull();
-    expect(q('button[title="Pages"]')).not.toBeNull();
-    // Floating canvas tools: pan · undo · redo · zoom − · % · zoom + · fit.
-    expect([...document.querySelectorAll('.studio-canvas-tools [aria-label]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Pan (or hold Space and drag)', 'Undo', 'Redo', 'Zoom out', 'Zoom in', 'Fit canvas']);
+    expect(q('.studio-designer-bar .zoom-pill-wrap')).not.toBeNull();
+    expect(q('.studio-canvas-tools')).toBeNull();
     expect(q('.studio-palette .studio-dock-row')).not.toBeNull();
     for (const sel of ['.designer-view', '.layers-panel', '.document-picker', '.studio-layers']) expect(q(sel), sel).toBeNull();
     expect([...EMBEDDED_TOOLS]).toEqual(expect.arrayContaining(['move', 'hand', 'lineart', 'eraser', 'text', 'rect', 'ellipse', 'line']));
@@ -236,7 +236,7 @@ describe('top bar menus (Doc, New, Pages, Download, More)', () => {
     act(() => item('Landscape')!.click());
     expect(useStore.getState().sessions[sid].docs.length).toBe(before + 1);
     const first = useStore.getState().sessions[sid].docs[0].id;
-    act(() => q('.studio-doc-trigger')!.click());
+    act(() => q('[aria-label^="Documents ("]')!.click());
     const choices = document.querySelectorAll<HTMLElement>('.popover .document-choice');
     expect(choices.length).toBe(before + 1);
     act(() => choices[0].click());

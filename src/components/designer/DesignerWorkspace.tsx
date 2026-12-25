@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { ArrowUpFromLine, Redo2, Undo2 } from '../ui/icons';
+import { Download, Redo2, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
 import { isDesignerDoc } from '../../engine/design/docActions';
@@ -225,7 +225,7 @@ export function DesignerWorkspace() {
             disabled={busy}
             onClick={() => setExportOpen((o) => !o)}
           >
-            <ArrowUpFromLine size={15} aria-hidden="true" />
+            <Download size={15} aria-hidden="true" />
           </button>
           <span className="topbar-group-sep" aria-hidden="true" />
         </>
