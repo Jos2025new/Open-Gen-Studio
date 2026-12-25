@@ -54,7 +54,8 @@ async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
     const blockedPaid = provider === 'openrouter' && openrouterFreeOnly && agent.model && !isFreeLlmModel('openrouter', { id: agent.model });
     if (agent.provider === provider && (!agent.model || blockedPaid || !models.some((m) => m.id === agent.model))) {
       const pick = pickAgentLlm(provider, models, agent.tier, openrouterFreeOnly);
-      setSettings((s) => ({ agent: { ...s.agent, model: pick ?? '', modelPinned: false } }));
+      if (pick) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
+      else if (blockedPaid) setSettings((s) => ({ agent: { ...s.agent, model: '', modelPinned: false } }));
     }
   } catch {
     setCatalog((c) => ({ llmStatus: { ...c.llmStatus, [provider]: 'error' } }));
