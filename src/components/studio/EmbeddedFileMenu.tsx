@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Download, Ellipsis, FileText, Frame, Hand, ImagePlus, Library, Plus, Redo2, Undo2 } from '../ui/icons';
+import { ArrowUpFromLine, ChevronLeft, Download, Ellipsis, FilePlus2, FileText, FolderOpen, Frame, Hand, ImagePlus, Library, Plus, Redo2, Undo2 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { IconButton, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
@@ -18,14 +18,18 @@ import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
 import { setUi, useStore } from '../../store/store';
 
+type FileView = 'menu' | 'new' | 'open' | 'export' | 'library';
+const FILE_TITLES: Record<FileView, string> = { menu: 'File', new: 'New design', open: 'Open design', export: 'Export', library: 'Save to Library' };
+
 /**
  * Compact icon-only top bar for the embedded Designer (following Full Designer's top bar logic):
- * Left: File/Docs | + (New)
+ * Left: File (New, Open, Import, Save to Library, Export) | + (New design)
  * Right: Pan | Undo | Redo | ZoomPill (topbar) | Pages | Download | More (Import, Save to Library)
  */
 export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; docs: DesignDoc[]; doc?: DesignDoc }) {
   const tool = useStore((s) => s.ui.tool);
-  const docsPop = usePopover();
+  const filePop = usePopover();
+  const [fileView, setFileView] = useState<FileView>('menu');
   const newPop = usePopover();
   const pagesPop = usePopover();
   const exportPop = usePopover();
@@ -36,6 +40,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
   const undoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canUndo(doc.id));
   const redoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canRedo(doc.id));
   const pageCount = doc ? pagesOf(doc).length : 0;
+  const closeFile = () => { filePop.close(); setFileView('menu'); };
 
   const setExportOpen = exportPop.setOpen;
   useEffect(() => {
@@ -61,23 +66,71 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
       />
 
       <div className="studio-designer-head-left">
-        {doc ? (
-          <>
-            <IconButton
-              ref={docsPop.ref}
-              icon={FileText}
-              label={`Documents (${doc.name})`}
-              size="sm"
-              active={docsPop.open}
-              aria-haspopup="menu"
-              aria-expanded={docsPop.open}
-              onClick={docsPop.toggle}
-            />
-            <Popover open={docsPop.open} anchor={docsPop.ref} onClose={docsPop.close} placement="bottom-start" width={260} label="Documents">
-              <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />
-            </Popover>
-          </>
-        ) : null}
+        <IconButton
+          ref={filePop.ref}
+          icon={FileText}
+          label="File"
+          size="sm"
+          active={filePop.open}
+          aria-haspopup="menu"
+          aria-expanded={filePop.open}
+          onClick={() => { setFileView('menu'); filePop.toggle(); }}
+        />
+        <Popover
+          open={filePop.open}
+          anchor={filePop.ref}
+          onClose={closeFile}
+          placement="bottom-start"
+          edge={fileView === 'export' ? 'slide' : 'narrow'}
+          align={fileView === 'export' ? 'start' : 'end'}
+          width={fileView === 'export' ? 350 : fileView === 'library' ? 300 : fileView === 'open' ? 220 : 240}
+          label={FILE_TITLES[fileView]}
+        >
+          {fileView === 'export' && doc ? (
+            <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} onBack={() => setFileView('menu')} onClose={closeFile} />
+          ) : (
+            <div className="menu" role="menu">
+              {fileView !== 'menu' && <MenuItem icon={ChevronLeft} label={FILE_TITLES[fileView]} onClick={() => setFileView('menu')} />}
+              {fileView === 'menu' && (
+                <>
+                  <MenuItem icon={FilePlus2} label="New…" onClick={() => setFileView('new')} />
+                  {docs.length > 0 && doc && <MenuItem icon={FolderOpen} label="Open…" detail={doc.name} onClick={() => setFileView('open')} />}
+                  <MenuItem icon={ImagePlus} label="Import image / SVG" onClick={() => { closeFile(); input.current?.click(); }} />
+                  {doc && <MenuItem icon={Library} label="Save to Library…" onClick={() => setFileView('library')} />}
+                  {doc && <MenuItem icon={ArrowUpFromLine} label="Export…" onClick={() => setFileView('export')} />}
+                </>
+              )}
+              {fileView === 'new' && <DocBackgroundChoice />}
+              {fileView === 'new' && DOC_PRESETS.map((p) => (
+                <MenuItem
+                  key={p.id}
+                  label={
+                    <span className="preset-menu-label">
+                      <span className="preset-menu-glyph"><AspectGlyph value={`${p.width}:${p.height}`} size={16} /></span>
+                      {p.label}
+                    </span>
+                  }
+                  detail={`${p.width} × ${p.height}`}
+                  onClick={() => { newBlankDoc(sessionId, p); closeFile(); }}
+                />
+              ))}
+              {fileView === 'new' && <NewKitItems sessionId={sessionId} space="studio" onDone={closeFile} />}
+              {fileView === 'open' && doc && <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />}
+              {fileView === 'library' && doc && (
+                <SaveDesignToLibrary
+                  key={doc.id}
+                  space="studio"
+                  sessionId={sessionId}
+                  doc={doc}
+                  busy={busy}
+                  setBusy={setBusy}
+                  onDone={closeFile}
+                  onCancel={() => setFileView('menu')}
+                />
+              )}
+            </div>
+          )}
+        </Popover>
 
         <IconButton
           ref={newPop.ref}

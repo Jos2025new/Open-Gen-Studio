@@ -80,10 +80,9 @@ describe('the Designer view of the Studio board', () => {
     expect(getStudioBoard().view).toBe('designer');
     expect(useStore.getState().ui.workspace).toBe(ws);
     expect(q('.studio-designer .stage')).not.toBeNull();
-    for (const label of ['New design', 'Pages', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Opacity', 'Layers']) {
+    for (const label of ['File', 'New design', 'Pages', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Opacity', 'Layers']) {
       expect(q(`[aria-label="${label}"]`), label).not.toBeNull();
     }
-    expect(q('[aria-label^="Documents ("]')).not.toBeNull();
     expect(q('[aria-label^="Pan"]')).not.toBeNull();
     expect(q('.studio-designer-bar .zoom-pill-wrap')).not.toBeNull();
     expect(q('.studio-canvas-tools')).toBeNull();
@@ -284,7 +283,9 @@ describe('top bar menus (Doc, New, Pages, Download, More)', () => {
     act(() => item('Landscape')!.click());
     expect(useStore.getState().sessions[sid].docs.length).toBe(before + 1);
     const first = useStore.getState().sessions[sid].docs[0].id;
-    act(() => q('[aria-label^="Documents ("]')!.click());
+    act(() => q('[aria-label="File"]')!.click());
+    for (const t of ['New', 'Open', 'Import image', 'Save to Library', 'Export']) expect(item(t), t).toBeDefined();
+    act(() => item('Open')!.click());
     const choices = document.querySelectorAll<HTMLElement>('.popover .document-choice');
     expect(choices.length).toBe(before + 1);
     act(() => choices[0].click());
