@@ -32,10 +32,11 @@ async function sha256(value: unknown): Promise<string> {
 // and task/visual-styles-rescue (`library.style.{save,use,list}` and `Subject.styleSpec`).
 // and task/b4-export (multi-page options on `pdfx4.commands.ts`, D76),
 // and task/new-doc-presets (five more `BUILTIN_EXPORTS` ids in the `export_design` preset enum),
-// and Hito 107 (agent commands parity `projects.*`/`documents.*`/`sessions.new` + `designer.compositor.set_mode`).
+// and Hito 107 (agent commands parity `projects.*`/`documents.*`/`sessions.new` + `designer.compositor.set_mode`),
+// and task/doc-pages-props-outline (`designer.doc.set_meta`, `designer.page.set_props`, semantic props on `designer.page.add`).
 const BEFORE_HASHES = {
   tools: '6175676671ce23b46383fa1277b51775f771a0a2a1a13ccdcafcd87b7cdd7e93',
-  commands: 'bbb42bd06108c0c17a5c9878b5335ed2cc4adfe1ed2694d1e207e7c31d381696',
+  commands: 'b05041d4eb981ab4252cd662b0c6f9f121009099a66be177147c81776b4ff88f',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
