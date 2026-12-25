@@ -130,6 +130,7 @@ export async function sendLlmViaPaidGate(opts: LlmPaidSendOpts): Promise<LlmPaid
     ...baseChatOptions,
     openrouterFreeOnly: Boolean(st.openrouterFreeOnly),
     localGateway: opts.provider === 'local_gateway' ? activeLocalGateway(st) : undefined,
+    hostAccountId: opts.provider === 'host_account' ? st.activeHostAccountId : undefined,
   };
   if (storeTickets.get(ticketId)?.sends.some((s) => s.status === 'uncertain' || s.status === 'in_flight')) {
     throw new PaidSendBlockedError('ALREADY_SENT', 'This model request may already have been charged.', { ticketId });

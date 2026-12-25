@@ -1,7 +1,8 @@
 import { providerFetch } from '../../lib/providerFetch';
 import { AbortedError, HttpError, NetworkError, extractErrorMessage, isAbort, readSse, requestJson } from '../../lib/http';
-import type { LocalGatewayConfig, OpenRouterKeyQuota } from '../accessTypes';
+import type { HostAccountId, LocalGatewayConfig, OpenRouterKeyQuota } from '../accessTypes';
 import type { LlmMessage, LlmProviderId } from '../types';
+import { chatHostAccount, listHostAccountModels } from './hostAccount';
 import { chatLocalGateway, listLocalGatewayModels } from './localGateway';
 import { NANO_BASE } from './nanogpt';
 import { nvidiaHeaders, parseNvidiaModels } from './nvidia';
@@ -124,10 +125,14 @@ export async function fetchOpenRouterQuota(apiKey: string): Promise<OpenRouterKe
   }
 }
 
-export async function listLlmModels(provider: LlmProviderId, opts?: { gateway?: LocalGatewayConfig | null; apiKey?: string }): Promise<LlmModel[]> {
+export async function listLlmModels(provider: LlmProviderId, opts?: { gateway?: LocalGatewayConfig | null; apiKey?: string; hostAccountId?: HostAccountId | '' }): Promise<LlmModel[]> {
   if (provider === 'local_gateway') {
     if (!opts?.gateway) return [];
     return listLocalGatewayModels(opts.gateway);
+  }
+  if (provider === 'host_account') {
+    if (!opts?.hostAccountId) return [];
+    return listHostAccountModels(opts.hostAccountId);
   }
   return (await cachedJson(`llm:v4:${provider}`, 12 * 3600 * 1000, () => fetchLlmModels(provider, opts?.apiKey)))!;
 }
@@ -361,6 +366,8 @@ export async function chat(opts: {
   openrouterFreeOnly?: boolean;
   /** Active local gateway config when provider === 'local_gateway'. */
   localGateway?: LocalGatewayConfig | null;
+  /** Active host subscription account id when provider === 'host_account'. */
+  hostAccountId?: HostAccountId | '';
   signal: AbortSignal;
   onText?: (delta: string, full: string) => void;
   /** Reasoning fragments, when the provider streams them. */
@@ -395,7 +402,7 @@ export async function chat(opts: {
     body.usage = { include: true };
     if (opts.model.endsWith(':free')) body.provider = { allow_fallbacks: false };
   }
-  if (opts.provider !== 'openrouter' && opts.provider !== 'local_gateway') body.stream_options = { include_usage: true };
+  if (opts.provider !== 'openrouter' && opts.provider !== 'local_gateway' && opts.provider !== 'host_account') body.stream_options = { include_usage: true };
   const reasoning = reasoningBody(opts.provider, opts.effort, opts.showReasoning === true);
 
   // A provider that goes silent (no headers, or no chunk mid-stream) would hang the turn forever: after STALL_MS of
@@ -431,6 +438,10 @@ export async function chat(opts: {
       if (opts.provider === 'local_gateway') {
         if (!opts.localGateway) throw new NetworkError('No active local gateway configured.');
         return await chatLocalGateway(opts.localGateway, payload, watch.signal);
+      }
+      if (opts.provider === 'host_account') {
+        if (!opts.hostAccountId) throw new NetworkError('No local subscription account selected.');
+        return await chatHostAccount(opts.hostAccountId, { system: opts.system, messages: history }, watch.signal);
       }
       return await providerFetch(ENDPOINTS[opts.provider].chat, {
         method: 'POST',

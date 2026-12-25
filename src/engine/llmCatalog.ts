@@ -19,7 +19,7 @@ function pickAgentLlm(provider: LlmProviderId, models: LlmModel[], tier: AgentTi
   }
   const picked = pickDefaultLlm(models, tier);
   if (picked) return picked;
-  if (provider === 'local_gateway' || provider === 'nvidia') {
+  if (provider === 'local_gateway' || provider === 'nvidia' || provider === 'host_account') {
     return models.find((m) => m.tools)?.id ?? models[0]?.id;
   }
   return undefined;
@@ -46,7 +46,11 @@ async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
     const settings = get().settings;
     const gw = provider === 'local_gateway' ? activeLocalGateway(settings) : undefined;
     const key = gw ? `${gw.id}|${gw.baseUrl}` : '';
-    const models = await listLlmModels(provider, { gateway: gw, apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined });
+    const models = await listLlmModels(provider, {
+      gateway: gw,
+      apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined,
+      hostAccountId: provider === 'host_account' ? settings.activeHostAccountId : undefined,
+    });
     if (provider === 'local_gateway' && key !== gwKey()) return;
     if (provider === 'local_gateway') loadedGwKey = key;
     setCatalog((c) => ({ llm: { ...c.llm, [provider]: models }, llmStatus: { ...c.llmStatus, [provider]: 'ready' } }));

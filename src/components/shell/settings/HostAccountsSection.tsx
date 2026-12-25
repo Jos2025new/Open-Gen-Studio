@@ -1,38 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ExternalLink, RefreshCw, Users } from '../../ui/icons';
-import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type HostAccountId } from '../../../engine/accessTypes';
-import { LOCAL_WRITE } from '../../../lib/disk';
+import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type HostAccountId, type HostAccountSlot } from '../../../engine/accessTypes';
+import { fetchHostAccounts, testHostAccount } from '../../../engine/providers/hostAccount';
 import { setSettings, toast, useStore } from '../../../store/store';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
-
-interface ServerAccountInfo {
-  id: HostAccountId;
-  status: AccountStatus;
-  detail?: string;
-  version?: string;
-}
-
-const VALID_IDS = new Set<HostAccountId>(['antigravity', 'codex', 'claude']);
-const VALID_STATUSES = new Set<AccountStatus>(['available', 'connected', 'expired', 'not_detected', 'login_required']);
-
-function isHostAccountId(v: unknown): v is HostAccountId {
-  return typeof v === 'string' && VALID_IDS.has(v as HostAccountId);
-}
-
-function isAccountStatus(v: unknown): v is AccountStatus {
-  return typeof v === 'string' && VALID_STATUSES.has(v as AccountStatus);
-}
-
-async function readJsonSafe<T>(res: Response): Promise<T | null> {
-  try {
-    const target = typeof res.clone === 'function' ? res.clone() : res;
-    return (await target.json()) as T;
-  } catch {
-    return null;
-  }
-}
 
 function statusPill(status: AccountStatus, isActive: boolean): { className: string; dataStatus: string; text: string } {
   if (isActive) return { className: 'acc-status is-connected', dataStatus: 'active', text: 'Active' };
@@ -49,7 +22,7 @@ function statusPill(status: AccountStatus, isActive: boolean): { className: stri
 /** Settings -> Models & Access -> Accounts on this computer: detect and 1-click activate local subscriptions. */
 export function HostAccountsSection() {
   const settings = useStore((s) => s.settings);
-  const [accountsMap, setAccountsMap] = useState<Partial<Record<HostAccountId, ServerAccountInfo>>>({});
+  const [accountsMap, setAccountsMap] = useState<Partial<Record<HostAccountId, HostAccountSlot>>>({});
   const [loading, setLoading] = useState(false);
   const [testingId, setTestingId] = useState<HostAccountId | null>(null);
   const [testNotes, setTestNotes] = useState<Partial<Record<HostAccountId, { ok: boolean; message: string }>>>({});
@@ -65,25 +38,11 @@ export function HostAccountsSection() {
   const probeAccounts = useCallback(async () => {
     if (mounted.current) setLoading(true);
     try {
-      const res = await fetch('/x/store/accounts', { cache: 'no-store' });
-      if (!res?.ok) return;
-      const body = await readJsonSafe<{ accounts?: unknown }>(res);
-      if (!mounted.current || !Array.isArray(body?.accounts)) return;
-      const next: Partial<Record<HostAccountId, ServerAccountInfo>> = {};
-      for (const item of body.accounts) {
-        if (!item || typeof item !== 'object') continue;
-        const raw = item as Record<string, unknown>;
-        if (!isHostAccountId(raw.id) || !isAccountStatus(raw.status)) continue;
-        next[raw.id] = {
-          id: raw.id,
-          status: raw.status,
-          ...(typeof raw.detail === 'string' ? { detail: raw.detail } : {}),
-          ...(typeof raw.version === 'string' ? { version: raw.version } : {}),
-        };
-      }
+      const list = await fetchHostAccounts();
+      if (!mounted.current) return;
+      const next: Partial<Record<HostAccountId, HostAccountSlot>> = {};
+      for (const item of list) next[item.id] = item;
       setAccountsMap(next);
-    } catch {
-      // Server unavailable or offline preview; keep default slots safely.
     } finally {
       if (mounted.current) setLoading(false);
     }
@@ -124,30 +83,16 @@ export function HostAccountsSection() {
       return next;
     });
     try {
-      const res = await fetch('/x/store/accounts/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
-        body: JSON.stringify({ id }),
-      });
-      const body = await readJsonSafe<{ ok?: boolean; account?: Record<string, unknown>; error?: string }>(res);
+      const { ok, account } = await testHostAccount(id);
       if (!mounted.current) return;
-      const acct = body?.account;
-      if (acct && isHostAccountId(acct.id) && acct.id === id && isAccountStatus(acct.status)) {
-        const updated: ServerAccountInfo = {
-          id: acct.id,
-          status: acct.status,
-          ...(typeof acct.detail === 'string' ? { detail: acct.detail } : {}),
-        };
-        setAccountsMap((prev) => ({ ...prev, [id]: updated }));
-      }
-      const ok = Boolean(res.ok && body?.ok);
+      setAccountsMap((prev) => ({ ...prev, [id]: account }));
       const slot = WAVE2_ACCOUNT_SLOTS.find((s) => s.id === id);
-      const nextStatus = acct && isAccountStatus(acct.status) ? acct.status : undefined;
+      const nextStatus = account.status;
       const message = ok
         ? `${label} connection works`
         : nextStatus === 'login_required' || nextStatus === 'expired'
           ? (slot?.loginHint ?? 'Sign in to this app and check again.')
-          : (body?.error || `Could not reach ${label}.`);
+          : (account.detail || `Could not reach ${label}.`);
       setTestNotes((prev) => ({ ...prev, [id]: { ok, message } }));
       toast(message, ok ? 'success' : 'error');
     } catch {
