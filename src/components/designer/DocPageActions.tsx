@@ -27,7 +27,19 @@ const BTN = 24, GAP = 4;
  * page label ("Page 1") on the left, quick "+", Duplicate and "…" Page menu on the active page.
  * Deleting here deletes the active page (1 undo step), never the whole document.
  */
-export function DocPageActions({ sessionId, doc, view, size }: { sessionId: string; doc: DesignDoc; view: View; size: { w: number; h: number } }) {
+export function DocPageActions({
+  sessionId,
+  doc,
+  view,
+  size,
+  compact = false,
+}: {
+  sessionId: string;
+  doc: DesignDoc;
+  view: View;
+  size: { w: number; h: number };
+  compact?: boolean;
+}) {
   const pop = usePopover();
   const [sub, setSub] = useState<Sub>('menu');
   const [name, setName] = useState('');
@@ -40,6 +52,7 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
   const canDelete = pages.length > 1;
   if (hidePages) return null;
 
+  const maxTop = Math.max(2, size.h - (compact ? 96 : BTN + 8));
   const boxOf = (pg: typeof active, isActive: boolean) => {
     const rawLeft = view.x + pg.x * view.zoom;
     const rawRight = view.x + (pg.x + pg.width) * view.zoom;
@@ -51,13 +64,13 @@ export function DocPageActions({ sessionId, doc, view, size }: { sessionId: stri
     const visLeft = Math.max(4, rawLeft);
     const visRight = Math.min(size.w - 4, rawRight);
     const visWidth = Math.max(0, visRight - visLeft);
+    const top = Math.min(maxTop, Math.max(2, topY - BTN - 4));
     if (pages.length > 1) {
       if (visWidth < 24) return null;
-      return { left: visLeft, top: Math.max(2, topY - BTN - 4), width: visWidth };
+      return { left: visLeft, top, width: visWidth };
     }
     const left = Math.min(visLeft, Math.max(4, size.w - minW - 4));
     const width = Math.max(minW, Math.min(visRight - left, size.w - left - 4));
-    const top = Math.max(2, topY - BTN - 4);
     return { left, top, width };
   };
   const activeBox = boxOf(active, true);

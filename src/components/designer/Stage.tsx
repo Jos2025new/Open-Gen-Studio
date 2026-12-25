@@ -190,8 +190,8 @@ export function Stage(props: StageProps) {
       style={{ cursor: cursorStyle, ...(stageBg ? { background: stageBg } : {}) }}
       onWheel={onWheel}
       onContextMenu={(e) => {
-        if (props.board || editingText || cropActive) return;
-        const g = guidesShown && !cameraActive ? guideAt(doc.guides, toDoc(e.clientX, e.clientY), view.zoom) : null;
+        if (editingText || cropActive) return;
+        const g = !props.board && guidesShown && !cameraActive ? guideAt(doc.guides, toDoc(e.clientX, e.clientY), view.zoom) : null;
         if (g) { e.preventDefault(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: g }); return; }
         if (!active) return;
         e.preventDefault();
@@ -273,15 +273,15 @@ export function Stage(props: StageProps) {
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: null }); }}
         />
       ))}
-      {!props.board && !cameraActive && !editingPages && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} />}
-      {!props.board && !cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
+      {!cameraActive && !editingPages && <DocPageActions sessionId={sessionId} doc={doc} view={view} size={size} compact={Boolean(props.board)} />}
+      {!cameraActive && editingPages && <PageEditOverlay sessionId={sessionId} doc={doc} view={view} />}
       {objectEditing && getSelection(doc.id) ? <StageHint id="move-region">Drag inside the pixel selection to extract and move it · vectors stay editable</StageHint> : objectEditing && selectedCurve ? <StageHint id="curve-points">Drag points to edit · Click away to move again</StageHint> : descriptor.curveHandles === 'edit' && lineartMode === 'edit' ? <StageHint id="lineart-edit">Select a stroke · Drag its points · Influence controls the bend</StageHint> : null}
       {objectEditing ? <StageEditHint doc={doc} shapeEditing={shapeEditing} marquee={Boolean(editMarquee)}
         layersEmpty={editLayers && !tBox} canShowHandles={!getSelection(doc.id) && !selectedCurve && Boolean(tBox) && drag.current?.kind !== 'xform'}
         handleMode={handleMode} canShowObjects={!getSelection(doc.id) && drag.current?.kind !== 'xform' && !editLayers} active={active} /> : null}
       {blocked && descriptor.showBlockReason ? <div className="stage-hint">{blocked}</div> : null}
       {guideMenu && !props.board && <GuideContextMenu sessionId={sessionId} doc={doc} at={guideMenu} guide={guideMenu.guide} onClose={() => setGuideMenu(null)} />}
-      {ctxMenu && active && !props.board && (
+      {ctxMenu && active && (
         <StageContextMenu
           sessionId={sessionId}
           doc={doc}

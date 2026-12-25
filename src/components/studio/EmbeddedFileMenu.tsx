@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowUpFromLine, ChevronLeft, Download, Ellipsis, FilePlus2, FileText, FolderOpen, Frame, Hand, ImagePlus, Library, Plus, Redo2, Undo2 } from '../ui/icons';
+import { ArrowUpFromLine, ChevronLeft, Download, Ellipsis, FilePlus2, FileText, FolderOpen, Frame, Hand, ImagePlus, Library, Pencil, Plus, Redo2, Undo2 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
-import { IconButton, MenuItem } from '../ui/primitives';
+import { Button, IconButton, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { AspectGlyph } from '../composer/MediaControls';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { pagesOf } from '../../engine/design/pages';
 import { DocBackgroundChoice } from '../designer/DocBackgroundChoice';
-import { newBlankDoc, redoDoc, undoDoc } from '../../engine/design/actions';
+import { newBlankDoc, redoDoc, renameDoc, undoDoc } from '../../engine/design/actions';
 import { canRedo, canUndo, subscribeHistory } from '../../engine/design/history';
 import { ExportPanel } from '../designer/ExportPanel';
 import { DocumentChoices } from '../designer/DocumentPicker';
@@ -18,8 +18,8 @@ import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
 import { setUi, useStore } from '../../store/store';
 
-type FileView = 'menu' | 'new' | 'open' | 'export' | 'library';
-const FILE_TITLES: Record<FileView, string> = { menu: 'File', new: 'New design', open: 'Open design', export: 'Export', library: 'Save to Library' };
+type FileView = 'menu' | 'new' | 'open' | 'rename' | 'export' | 'library';
+const FILE_TITLES: Record<FileView, string> = { menu: 'File', new: 'New design', open: 'Open design', rename: 'Rename design', export: 'Export', library: 'Save to Library' };
 
 /**
  * Compact icon-only top bar for the embedded Designer (following Full Designer's top bar logic):
@@ -36,11 +36,18 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
   const morePop = usePopover();
   const [moreView, setMoreView] = useState<'menu' | 'library'>('menu');
   const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const undoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canUndo(doc.id));
   const redoReady = useSyncExternalStore(subscribeHistory, () => !!doc && canRedo(doc.id));
   const pageCount = doc ? pagesOf(doc).length : 0;
   const closeFile = () => { filePop.close(); setFileView('menu'); };
+  const commitInlineRename = () => {
+    const clean = draftName.trim();
+    if (doc && clean && clean !== doc.name) renameDoc(sessionId, doc.id, clean);
+    setRenaming(false);
+  };
   const renderNewItems = (onDone: () => void) => (
     <>
       <DocBackgroundChoice />
@@ -60,6 +67,8 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
       <NewKitItems sessionId={sessionId} space="studio" onDone={onDone} />
     </>
   );
+
+  useEffect(() => { setRenaming(false); }, [doc?.id]);
 
   const setExportOpen = exportPop.setOpen;
   useEffect(() => {
@@ -114,6 +123,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
                 <>
                   <MenuItem icon={FilePlus2} label="New…" onClick={() => setFileView('new')} />
                   {docs.length > 0 && doc && <MenuItem icon={FolderOpen} label="Open…" detail={doc.name} onClick={() => setFileView('open')} />}
+                  {doc && <MenuItem icon={Pencil} label="Rename…" onClick={() => { setDraftName(doc.name); setFileView('rename'); }} />}
                   <MenuItem icon={ImagePlus} label="Import image / SVG" onClick={() => { closeFile(); input.current?.click(); }} />
                   {doc && <MenuItem icon={Library} label="Save to Library…" onClick={() => setFileView('library')} />}
                   {doc && <MenuItem icon={ArrowUpFromLine} label="Export…" onClick={() => setFileView('export')} />}
@@ -121,6 +131,20 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
               )}
               {fileView === 'new' && renderNewItems(closeFile)}
               {fileView === 'open' && doc && <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />}
+              {fileView === 'rename' && doc && (
+                <form
+                  className="subject-new"
+                  style={{ padding: '0.5rem' }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const clean = draftName.trim();
+                    if (clean) { renameDoc(sessionId, doc.id, clean); closeFile(); }
+                  }}
+                >
+                  <input autoFocus aria-label="Design name" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
+                  <Button size="sm" variant="primary" type="submit" disabled={!draftName.trim()}>Rename</Button>
+                </form>
+              )}
               {fileView === 'library' && doc && (
                 <SaveDesignToLibrary
                   key={doc.id}
@@ -152,7 +176,33 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
             {renderNewItems(newPop.close)}
           </div>
         </Popover>
-        {doc ? <span className="studio-designer-name" title={doc.name}>{doc.name}</span> : null}
+        {doc ? (
+          renaming ? (
+            <input
+              autoFocus
+              className="studio-designer-name-input"
+              aria-label="Design name"
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              onBlur={commitInlineRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') setRenaming(false);
+                e.stopPropagation();
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="studio-designer-name"
+              title={`${doc.name} — Click to rename`}
+              aria-label={`Rename ${doc.name}`}
+              onClick={() => { setDraftName(doc.name); setRenaming(true); }}
+            >
+              {doc.name}
+            </button>
+          )
+        ) : null}
       </div>
 
       {doc ? (
