@@ -31,10 +31,11 @@ async function sha256(value: unknown): Promise<string> {
 // and task/dm-ui5 (designer.workspace.set_background, plus replace/addExtraPages on designer.page.apply_template).
 // and task/visual-styles-rescue (`library.style.{save,use,list}` and `Subject.styleSpec`).
 // and task/b4-export (multi-page options on `pdfx4.commands.ts`, D76),
-// and task/new-doc-presets (five more `BUILTIN_EXPORTS` ids in the `export_design` preset enum).
+// and task/new-doc-presets (five more `BUILTIN_EXPORTS` ids in the `export_design` preset enum),
+// and Hito 107 (agent commands parity `projects.*`/`documents.*`/`sessions.new` + `designer.compositor.set_mode`).
 const BEFORE_HASHES = {
-  tools: 'b1ea65ae4d4fadce950c88314f0adfd5c77536f67f8534f6541d2232bf00325f',
-  commands: '4ceb0dfad880fb2ef98967632c9c21dd99918999707904f3eff6c16902f8c7a4',
+  tools: '6175676671ce23b46383fa1277b51775f771a0a2a1a13ccdcafcd87b7cdd7e93',
+  commands: 'bbb42bd06108c0c17a5c9878b5335ed2cc4adfe1ed2694d1e207e7c31d381696',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
