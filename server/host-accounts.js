@@ -4,7 +4,15 @@ import { execFile as nodeExecFile, spawn as nodeSpawn } from 'node:child_process
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { extractAcpUpdateText, extractClaudeText, extractCodexText, textFromCodexContent } from './host-accounts-parse.js';
+import {
+  extractAcpUpdateText,
+  extractClaudeText,
+  extractCodexText,
+  extractImagesFromMessages,
+  extractOgsToolCalls,
+  formatToolsPrompt,
+  textFromCodexContent,
+} from './host-accounts-parse.js';
 
 export const ALLOWED_ACCOUNTS = Object.freeze(['antigravity', 'codex', 'claude']);
 
@@ -195,17 +203,23 @@ function buildChatPrompt(body) {
   const system = typeof body.system === 'string' ? body.system.trim() : '';
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   const messages = Array.isArray(body.messages) ? body.messages : [];
+  const toolsBlock = formatToolsPrompt(body.tools);
 
-  if (!system && messages.length === 0) return prompt;
+  if (!system && !toolsBlock && messages.length === 0) return prompt;
 
   const sections = [];
   if (system) sections.push(`System:\n${system}`);
+  if (toolsBlock) sections.push(toolsBlock);
   for (const msg of messages) {
     if (!msg || typeof msg !== 'object') continue;
     const text = extractMessageText(msg.content).trim();
-    if (!text) continue;
     const role = msg.role === 'assistant' ? 'Assistant' : msg.role === 'tool' ? 'Tool' : 'User';
-    sections.push(`${role}:\n${text}`);
+    const toolName = msg.role === 'tool' && typeof msg.name === 'string' ? ` (${msg.name})` : '';
+    const calls = Array.isArray(msg.tool_calls) && msg.tool_calls.length
+      ? `\n${msg.tool_calls.map((c) => `\`\`\`ogs-tool-call\n${JSON.stringify({ name: c?.function?.name, arguments: (() => { try { return JSON.parse(c?.function?.arguments || '{}'); } catch { return {}; } })() })}\n\`\`\``).join('\n')}`
+      : '';
+    if (!text && !calls) continue;
+    sections.push(`${role}${toolName}:\n${text}${calls}`.trim());
   }
   if (prompt) sections.push(`User:\n${prompt}`);
   return sections.join('\n\n');
@@ -435,19 +449,30 @@ export function createHostAccountsHandler(opts = {}) {
     };
   }
 
-  function streamChat(req, res, spec, promptText) {
+  function streamChat(req, res, spec, promptText, body = {}) {
     if (activeChats >= MAX_ACTIVE_CHATS) {
       return sendJson(res, 429, { error: 'Too many active local account chats. Wait for a turn to finish.' });
     }
     const scratch = makeScratchDir();
-    // Explicit chat-only mode: Codex read-only sandbox; Claude disables built-in tools AND global MCPs; ACP empty capabilities.
+    const tools = Array.isArray(body.tools) ? body.tools : [];
+    const hasTools = tools.length > 0;
+    const images = extractImagesFromMessages(body.messages, spec.id === 'codex' ? scratch : null);
+    const useClaudeStreamInput = spec.id === 'claude' && images.blocks.length > 0;
+
+    // CLI stays sandboxed from arbitrary OS mutations; OGS executes all app tools natively via tool_calls SSE.
     let args;
-    if (spec.id === 'codex') args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check', '-'];
-    else if (spec.id === 'claude') {
+    if (spec.id === 'codex') {
+      args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check'];
+      for (const imgFile of images.files) args.push('-i', imgFile);
+      args.push('-');
+    } else if (spec.id === 'claude') {
       const emptyMcp = join(scratch, 'empty-mcp.json');
       writeFileSync(emptyMcp, '{"mcpServers":{}}\n', 'utf8');
       args = ['-p', '--tools', '', '--strict-mcp-config', '--mcp-config', emptyMcp, '--output-format', 'stream-json', '--verbose'];
-    } else args = ['acp'];
+      if (useClaudeStreamInput) args.push('--input-format', 'stream-json');
+    } else {
+      args = ['acp'];
+    }
     let child;
     try {
       child = spawnFn(spec.bin, args, {
@@ -471,6 +496,7 @@ export function createHostAccountsHandler(opts = {}) {
     let stderr = '';
     let streamError = '';
     let emittedBytes = 0;
+    let bufferedText = '';
     const codexStreamed = new Map();
     const claudeState = { deltaText: '', emittedAny: false };
     let acpPhase = 'init';
@@ -502,6 +528,11 @@ export function createHostAccountsHandler(opts = {}) {
         return;
       }
       armIdle();
+      if (hasTools) {
+        // Buffer when OGS app tools are active so fenced `ogs-tool-call` blocks convert cleanly into native tool_calls.
+        bufferedText += content;
+        return;
+      }
       ensureSseHeaders();
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
     };
@@ -511,6 +542,21 @@ export function createHostAccountsHandler(opts = {}) {
       cleanup();
       if (!clientClosed && !res.writableEnded) {
         ensureSseHeaders();
+        if (hasTools) {
+          const { text, toolCalls } = extractOgsToolCalls(bufferedText, tools);
+          if (text) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
+          if (toolCalls.length) {
+            const wireCalls = toolCalls.map((tc, index) => ({
+              index,
+              id: tc.id,
+              type: 'function',
+              function: { name: tc.name, arguments: tc.arguments },
+            }));
+            res.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: wireCalls }, finish_reason: 'tool_calls' }] })}\n\ndata: [DONE]\n\n`);
+            res.end();
+            return;
+          }
+        }
         res.write('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
         res.end();
       }
@@ -602,11 +648,12 @@ export function createHostAccountsHandler(opts = {}) {
           : (typeof msg.result?.id === 'string' && msg.result.id.trim() ? msg.result.id.trim() : '');
         if (!sessionId) return finishError(502, 'Antigravity did not return a valid session ID.');
         acpPhase = 'prompt';
+        const acpPrompt = [{ type: 'text', text: promptText }, ...images.blocks.map((img) => ({ type: 'image', mimeType: img.mimeType, data: img.data }))];
         child.stdin?.write(`${JSON.stringify({
           jsonrpc: '2.0',
           id: 3,
           method: 'session/prompt',
-          params: { sessionId, prompt: [{ type: 'text', text: promptText }] },
+          params: { sessionId, prompt: acpPrompt },
         })}\n`);
         return;
       }
@@ -657,6 +704,13 @@ export function createHostAccountsHandler(opts = {}) {
     child.stdin?.on('error', () => undefined);
     if (spec.id === 'antigravity') {
       child.stdin?.write(ACP_INIT_MSG);
+    } else if (useClaudeStreamInput) {
+      const contentBlocks = [
+        { type: 'text', text: promptText },
+        ...images.blocks.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.data } })),
+      ];
+      child.stdin?.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: contentBlocks } })}\n`);
+      child.stdin?.end();
     } else {
       child.stdin?.write(promptText);
       child.stdin?.end();
@@ -698,7 +752,7 @@ export function createHostAccountsHandler(opts = {}) {
       if (!spec) return sendJson(res, 400, { error: 'Unknown or unsupported account id.' });
       const promptText = buildChatPrompt(body);
       if (!promptText) return sendJson(res, 400, { error: 'Missing prompt or messages.' });
-      return streamChat(req, res, spec, promptText);
+      return streamChat(req, res, spec, promptText, body);
     }
 
     return sendJson(res, 404, { error: 'Not found' });

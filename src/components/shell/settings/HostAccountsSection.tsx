@@ -131,7 +131,7 @@ export function HostAccountsSection() {
         const testNote = testNotes[slot.id];
         const subtitle = needsLogin
           ? (slot.loginHint ?? slot.detail)
-          : `${slot.detail} · Chat only (no app tools or image analysis)`;
+          : `${slot.detail} · Full agent (app tools & image analysis)`;
 
         return (
           <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
@@ -209,7 +209,7 @@ export function HostAccountsSection() {
       })}
       <div className="acc-slot-row">
         <span className="acc-slot-detail faint">
-          {loading ? 'Checking accounts on this computer…' : "Uses your external CLI's active sign-in (chat-only)."}
+          {loading ? 'Checking accounts on this computer…' : "Full Director agent (app tools & image analysis) using your CLI's active sign-in."}
         </span>
         <Button size="sm" variant="ghost" icon={RefreshCw} loading={loading} onClick={() => void probeAccounts()}>
           Refresh

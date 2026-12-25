@@ -1,4 +1,11 @@
-/** Pure JSONL / ACP event text extractors for server/host-accounts.js. */
+/** Pure JSONL / ACP event extractors, OGS tool-call protocol, and multimodal image helpers for server/host-accounts.js. */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const MAX_IMAGES = 8;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const DATA_IMG_RE = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i;
+const EXT_BY_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 export function textFromCodexContent(content) {
   if (typeof content === 'string') return content;
@@ -94,9 +101,102 @@ export function extractAcpUpdateText(params) {
     if (typeof upd.content === 'string') return upd.content;
     if (upd.content && typeof upd.content === 'object' && typeof upd.content.text === 'string') return upd.content.text;
   }
-  if (typeof params.text === 'string') return params.text;
   if (typeof params.delta === 'string') return params.delta;
+  if (params.delta && typeof params.delta === 'object' && typeof params.delta.text === 'string') return params.delta.text;
+  if (typeof params.text === 'string') return params.text;
+  if (typeof params.content === 'string') return params.content;
   if (params.content && typeof params.content === 'object' && typeof params.content.text === 'string') return params.content.text;
   if (Array.isArray(params.content)) return textFromCodexContent(params.content);
   return '';
+}
+
+/** Formats Open Gen Studio ToolSpec[] into a strict fenced tool-call protocol block for host CLIs. */
+export function formatToolsPrompt(tools) {
+  if (!Array.isArray(tools) || !tools.length) return '';
+  const specs = tools
+    .map((t) => {
+      const fn = t?.function;
+      if (!fn?.name) return null;
+      return { name: fn.name, description: fn.description ?? '', parameters: fn.parameters ?? {} };
+    })
+    .filter(Boolean);
+  if (!specs.length) return '';
+  return [
+    'Open Gen Studio App Tools (you have FULL access to these app tools):',
+    'To invoke one or more tools, output a fenced block with language `ogs-tool-call` containing valid JSON:',
+    '```ogs-tool-call',
+    '{"name":"<tool_name>","arguments":{...}}',
+    '```',
+    'You may emit multiple `ogs-tool-call` blocks in one turn. Do not invent tool results; stop after emitting tool calls so Open Gen Studio executes them and returns the results on the next turn.',
+    `Available tools JSON:\n${JSON.stringify(specs)}`,
+  ].join('\n');
+}
+
+/** Extracts validated `ogs-tool-call` blocks from assistant output and returns remaining prose + structured toolCalls. */
+export function extractOgsToolCalls(fullText, tools) {
+  if (typeof fullText !== 'string' || !fullText.includes('ogs-tool-call')) {
+    return { text: fullText ?? '', toolCalls: [] };
+  }
+  const allowed = new Set(
+    (Array.isArray(tools) ? tools : [])
+      .map((t) => t?.function?.name)
+      .filter((n) => typeof n === 'string' && n),
+  );
+  const toolCalls = [];
+  const re = /```ogs-tool-call\s*\r?\n([\s\S]*?)```/g;
+  const cleaned = fullText.replace(re, (match, rawJson) => {
+    try {
+      const parsed = JSON.parse(String(rawJson).trim());
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      let matchedAny = false;
+      for (const item of items) {
+        const name = typeof item?.name === 'string' ? item.name.trim() : '';
+        if (!name || (allowed.size && !allowed.has(name))) continue;
+        const args = item.arguments && typeof item.arguments === 'object' ? JSON.stringify(item.arguments) : '{}';
+        toolCalls.push({
+          id: `call_host_${Date.now().toString(36)}_${toolCalls.length}`,
+          name,
+          arguments: args,
+        });
+        matchedAny = true;
+      }
+      return matchedAny ? '' : match;
+    } catch {
+      return match;
+    }
+  });
+  return { text: cleaned.trim(), toolCalls };
+}
+
+/** Stages data-URL image attachments from OpenAI-style messages into scratchDir and returns both file paths and base64 blocks. */
+export function extractImagesFromMessages(messages, scratchDir) {
+  const files = [];
+  const blocks = [];
+  if (!Array.isArray(messages)) return { files, blocks };
+  let totalBytes = 0;
+
+  for (const m of messages) {
+    if (!m || !Array.isArray(m.content)) continue;
+    for (const part of m.content) {
+      if (blocks.length >= MAX_IMAGES) break;
+      if (!part || typeof part !== 'object' || part.type !== 'image_url') continue;
+      const url = typeof part.image_url === 'string' ? part.image_url : part.image_url?.url;
+      if (typeof url !== 'string') continue;
+      const match = DATA_IMG_RE.exec(url.trim());
+      if (!match) continue;
+      const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+      const b64 = match[2].replace(/\s+/g, '');
+      const buf = Buffer.from(b64, 'base64');
+      if (!buf.length || totalBytes + buf.length > MAX_IMAGE_BYTES) continue;
+      totalBytes += buf.length;
+      blocks.push({ mimeType, data: b64 });
+      if (scratchDir) {
+        const ext = EXT_BY_MIME[mimeType] ?? 'png';
+        const filePath = join(scratchDir, `img-${files.length}.${ext}`);
+        writeFileSync(filePath, buf);
+        files.push(filePath);
+      }
+    }
+  }
+  return { files, blocks };
 }

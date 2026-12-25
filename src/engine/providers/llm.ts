@@ -441,7 +441,7 @@ export async function chat(opts: {
       }
       if (opts.provider === 'host_account') {
         if (!opts.hostAccountId) throw new NetworkError('No local subscription account selected.');
-        return await chatHostAccount(opts.hostAccountId, { system: opts.system, messages: history }, watch.signal);
+        return await chatHostAccount(opts.hostAccountId, { system: opts.system, messages: history, tools: opts.tools }, watch.signal);
       }
       return await providerFetch(ENDPOINTS[opts.provider].chat, {
         method: 'POST',

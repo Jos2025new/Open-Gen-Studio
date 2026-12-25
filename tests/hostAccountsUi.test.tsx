@@ -205,7 +205,7 @@ describe('AgentTab & WelcomeModal host_account integration', () => {
     render(createElement(AgentTab));
     const radios = [...host.querySelectorAll('[role="radio"]')].map((r) => r.textContent);
     expect(radios).toContain('Account');
-    expect(host.textContent).toContain('Chat & creative direction only — no app tools or image analysis.');
+    expect(host.textContent).toContain('Full Director agent with Open Gen Studio tools and image analysis');
   });
 
   it('WelcomeModal 3rd onboarding card opens Settings -> Models & Access', () => {

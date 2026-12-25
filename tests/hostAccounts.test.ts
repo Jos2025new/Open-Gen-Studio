@@ -587,9 +587,9 @@ describe('client hostAccount helpers', () => {
       {
         id: 'host:antigravity',
         name: 'Antigravity (Local account)',
-        tools: false,
-        vision: false,
-        description: "Chat & creative direction via Antigravity — chat-only mode (no app tools, MCP, or image analysis); uses your CLI's active sign-in.",
+        tools: true,
+        vision: true,
+        description: "Full Director agent via Antigravity (OGS app tools + image analysis; uses your CLI's active sign-in).",
       },
     ]);
 

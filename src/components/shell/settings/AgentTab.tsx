@@ -196,7 +196,7 @@ export function AgentTab() {
         <p className="set-note">The local planner handles common requests without an LLM. Connect a provider for the full agent.</p>
       ) : settings.agent.provider === 'host_account' ? (
         <p className="set-note">
-          {activeHostSlot ? `${activeHostSlot.label} · ` : ''}Chat &amp; creative direction only — no app tools or image analysis. Uses your external CLI&apos;s active sign-in.
+          {activeHostSlot ? `${activeHostSlot.label} · ` : ''}Full Director agent with Open Gen Studio tools and image analysis, using your external CLI&apos;s active sign-in.
         </p>
       ) : <>
         <SetRow icon={Gauge} label="Tier" tip="Normal: GLM 5.3 Flash, GPT-6 Luna, DeepSeek V4.1 Flash. Top: GPT-6 Sol, GPT-5.6 Sol, Claude Opus 5.5, Qwen 3.8 Max. Picks the first one your provider offers with tool calling.">

@@ -98,21 +98,17 @@ export async function testHostAccount(
   }
 }
 
-/** Returns the chat-only model entry for a local host account (tools: false, vision: false, unpriced). */
+/** Returns the full Director model entry for a local host account (app tools + image analysis). */
 export function listHostAccountModels(id: HostAccountId): LlmModel[] {
   const slot = findSlot(id);
   if (!slot) return [];
-  const modeNote =
-    slot.id === 'codex'
-      ? 'read-only file sandbox (no writes, no app tools or image analysis)'
-      : 'chat-only mode (no app tools, MCP, or image analysis)';
   return [
     {
       id: `host:${slot.id}`,
       name: `${slot.label} (Local account)`,
-      tools: false,
-      vision: false,
-      description: `Chat & creative direction via ${slot.label} — ${modeNote}; uses your CLI's active sign-in.`,
+      tools: true,
+      vision: true,
+      description: `Full Director agent via ${slot.label} (OGS app tools + image analysis; uses your CLI's active sign-in).`,
     },
   ];
 }
@@ -120,7 +116,7 @@ export function listHostAccountModels(id: HostAccountId): LlmModel[] {
 /** Streams a chat turn through the local host account bridge, returning an OpenAI-compatible SSE Response. */
 export async function chatHostAccount(
   id: HostAccountId,
-  payload: { system?: string; messages: LlmMessage[] },
+  payload: { system?: string; messages: LlmMessage[]; tools?: unknown[] },
   signal?: AbortSignal,
 ): Promise<Response> {
   if (!findSlot(id)) {
@@ -133,6 +129,7 @@ export async function chatHostAccount(
       id,
       ...(payload.system !== undefined ? { system: payload.system } : {}),
       messages: payload.messages,
+      ...(payload.tools?.length ? { tools: payload.tools } : {}),
     }),
     signal,
   });
