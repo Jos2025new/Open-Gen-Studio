@@ -53,7 +53,7 @@ export function StudioBoard() {
           const Icon = v.icon;
           return (
             <button key={v.id} type="button" role="tab" aria-selected={view === v.id} aria-label={v.label} title={v.label} className={`studio-view ${view === v.id ? 'is-active' : ''}`} onClick={() => setStudioBoard({ view: v.id })}>
-              <Icon className="studio-view-icon" size={16} aria-hidden="true" />
+              <Icon className="studio-view-icon" size={14} aria-hidden="true" />
               <span className="studio-view-label">{v.label}</span>
             </button>
           );

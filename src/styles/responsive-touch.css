@@ -310,12 +310,13 @@
   }
 
   .studio-board .studio-views {
-    padding: var(--sp-1) var(--sp-2);
+    min-height: var(--m-topbar-h);
+    padding: 0 var(--sp-2) 0 3.25rem;
   }
 
   .studio-board .studio-view {
-    width: 2.25rem;
-    height: 2rem;
+    width: 1.75rem;
+    height: 1.75rem;
     padding: 0;
   }
 
