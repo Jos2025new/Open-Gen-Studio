@@ -20,7 +20,6 @@ import { canChooseFolder, chooseFolder, writeFilesToFolder, type FolderHandle } 
 import { useObjectSelection } from '../../engine/design/objectSelection';
 import {
   BUILTIN_EXPORTS,
-  DEFAULT_EXPORT,
   exportExtension,
   exportRows,
   isHighPrecisionRasterFormat,
@@ -28,10 +27,14 @@ import {
   pageLayout,
   PDF_PAPERS,
   pdfPage,
-  type ExportFormat,
   type ExportSettings,
-  type RememberedExport,
 } from '../../engine/design/exportSettings';
+import {
+  EXT_TO_FORMAT,
+  initialExport,
+  prepareSimplePagesExport,
+  sameSettings,
+} from './exportPanelHelpers';
 import { getSelection, useSelectionVersion } from '../../engine/design/pixelSelection';
 import { rasterVersion, subscribeRaster } from '../../engine/design/raster';
 import { setSettings, useStore } from '../../store/store';
@@ -56,49 +59,10 @@ import './ExportPanel.css';
 
 type ExportMode = 'simple' | 'advance';
 
-const stable = (value: unknown): string =>
-  JSON.stringify(value, (_k, v) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(
-        Object.entries(v)
-          .filter(([, x]) => x !== undefined)
-          .sort(([a], [b]) => (a < b ? -1 : 1)),
-      )
-      : v,
-  );
-
-const sameSettings = (a: ExportSettings, b: ExportSettings) => {
-  const strip = ({ preset: _p, base: _b, fitInstagram: _f, ...rest }: ExportSettings) => rest;
-  return (
-    stable(strip(initialExport({ lastExport: { settings: a } } as DesignDoc).settings))
-    === stable(strip(initialExport({ lastExport: { settings: b } } as DesignDoc).settings))
-  );
-};
-
 const cm = (mm: number) => (Math.round((mm / 10) * 10) / 10).toFixed(1);
-const EXT_TO_FORMAT: Record<string, ExportFormat> = {
-  png: 'png',
-  jpg: 'jpg',
-  jpeg: 'jpg',
-  webp: 'webp',
-  svg: 'svg',
-  pdf: 'pdf',
-  tif: 'tiff16',
-  tiff: 'tiff16',
-  exr: 'exr-half',
-  avif: 'avif-lossless',
-};
-
 const noPresets = [] as const;
 const message = (error: unknown) =>
   exportError(error, 'The export could not be prepared, so try a smaller size or another format.').message;
-
-function initialExport(doc: DesignDoc): RememberedExport {
-  const saved = doc.lastExport ?? { settings: DEFAULT_EXPORT };
-  return saved.settings.pdf === 'a4'
-    ? { ...saved, settings: { ...saved.settings, pdf: pdfPage('a4') } }
-    : saved;
-}
 
 function computeExportGeometry(doc: DesignDoc, settings: ExportSettings, target: ExportTarget) {
   validateExport(doc, settings, target);
@@ -308,7 +272,12 @@ export function ExportPanel({
         if (pageScope === 'all') {
           const validIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
           if (validIds.length === 0) throw new Error('Select at least one page to export.');
-          if (validIds.length === pages.length) {
+          if (mode === 'simple') {
+            files = await prepareSimplePagesExport({
+              doc, pages, activePageId: activePage.id, validIds, settings: evalSettings, target: evalTarget,
+              baseName, signal: controller.signal, onProgress: setProgress, onNotice: (m) => batchNotices.add(m),
+            });
+          } else if (validIds.length === pages.length) {
             files = await exportAllPages(doc, pageOpts);
           } else {
             files = [];

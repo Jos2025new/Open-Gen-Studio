@@ -20,11 +20,11 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 604 | 494 |
-| [store.ts](../src/store/store.ts) | 440 | 547 |
+| [types.ts](../src/engine/types.ts) | 605 | 494 |
+| [store.ts](../src/store/store.ts) | 440 | 548 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 230 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 170 | 1 |
-| [actions.ts](../src/engine/design/actions.ts) | 117 | 133 |
+| [actions.ts](../src/engine/design/actions.ts) | 117 | 134 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 106 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 182 |
 | [id.ts](../src/lib/id.ts) | 86 | 0 |
@@ -49,7 +49,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/assets` | 18 | 14 |
 | `src/components/chat` | 28 | 30 |
 | `src/components/composer` | 20 | 27 |
-| `src/components/designer` | 188 | 123 |
+| `src/components/designer` | 189 | 124 |
 | `src/components/gallery` | 16 | 17 |
 | `src/components/node` | 35 | 50 |
 | `src/components/omni` | 6 | 6 |
@@ -62,7 +62,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/agent` | 69 | 194 |
 | `src/engine/color` | 24 | 31 |
 | `src/engine/commands` | 7 | 80 |
-| `src/engine/design` | 235 | 382 |
+| `src/engine/design` | 235 | 383 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 17 |
 | `src/engine/gpu` | 7 | 2 |
@@ -74,10 +74,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 15 | 103 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 51 | 614 |
-| `src/store` | 26 | 553 |
+| `src/lib` | 51 | 615 |
+| `src/store` | 26 | 554 |
 
-341 de 1074 módulos no tienen ningún test que los importe directamente.
+342 de 1075 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
