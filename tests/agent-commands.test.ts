@@ -50,11 +50,13 @@ describe('find_commands', () => {
     const answer = findCommandsTool(sid, {});
     const lines = answer.text.split('\n');
     expect(answer.done).toBe(true);
-    expect(lines).toHaveLength(2 + 8);
+    expect(lines).toHaveLength(2 + 10);
     expect(lines[0]).not.toContain('Document on screen');
     expect(lines.find((l) => l.startsWith('nodes '))).toMatch(/^nodes \(37\) — /);
     expect(lines.find((l) => l.startsWith('models '))).toMatch(/^models \(3\) — /);
-    expect(lines.find((l) => l.startsWith('sessions '))).toMatch(/^sessions \(4\) — /);
+    expect(lines.find((l) => l.startsWith('sessions '))).toMatch(/^sessions \(5\) — /);
+    expect(lines.find((l) => l.startsWith('projects '))).toMatch(/^projects \(9\) — /);
+    expect(lines.find((l) => l.startsWith('documents '))).toMatch(/^documents \(4\) — /);
     expect(findCommandsTool(sid, { area: 'nope' })).toEqual(findCommandsTool(sid, {}));
   });
 
@@ -110,7 +112,7 @@ describe('run_commands', () => {
     const before = useStore.getState();
     const answer = await runCommandsTool(sid, { seq: [...chain.slice(0, 1), { cmd: 'models.composer.pick', args: {} }] });
     expect(answer).toEqual({ text: 'Step 2: "models.composer.pick" is not available to the agent: the model is the user\'s choice. Nothing ran.', done: false });
-    expect((await runCommandsTool(sid, { seq: [{ cmd: 'sessions.new' }] })).text).toMatch(/^Step 1: "sessions\.new" is not available to the agent: it would move the user/);
+    expect((await runCommandsTool(sid, { seq: [{ cmd: 'sessions.select' }] })).text).toMatch(/^Step 1: "sessions\.select" is not available to the agent: it would move the user/);
     expect(useStore.getState()).toBe(before);
   });
 

@@ -27,33 +27,50 @@ registerStateSnapshot(() => {
 
 const none = z.object({}).strict();
 const title = z.string().trim().min(1).max(120);
-const there = (id: string | undefined) => Boolean(id && useStore.getState().sessions[id]);
+const spaceKind = z.enum(['chat', 'node', 'designer', 'omni']);
+const idStr = z.string().min(1).max(80);
+const there = (id: string | undefined) => Boolean(id && Object.hasOwn(useStore.getState().sessions, id));
 const noSession = (id: string) => `No session "${id}".`;
 
 export const commands = [
   defineCommand({
     id: 'sessions.list',
     title: 'List sessions',
-    description: 'The sessions, with which one is on screen (active). Only the ones not archived, unless archived is true.',
-    args: z.object({ archived: z.boolean().optional() }).strict(),
+    description: 'The sessions, with which one is on screen (active), its projectId and openSpaces. Only the ones not archived, unless archived is true.',
+    args: z.object({ archived: z.boolean().optional(), projectId: idStr.optional() }).strict(),
     effect: 'read',
     run: (_ctx, args) => {
       // check-commands: reads-active marks the session currently on screen.
       const st = useStore.getState();
       return visibleSessions(st.sessions)
         .filter((s) => (args.archived ? Boolean(s.archived) : !s.archived))
-        .map((s) => ({ id: s.id, title: s.title, pinned: Boolean(s.pinned), archived: Boolean(s.archived), active: s.id === st.activeSessionId }));
+        .filter((s) => (!args.projectId || s.projectId === args.projectId))
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          pinned: Boolean(s.pinned),
+          archived: Boolean(s.archived),
+          active: s.id === st.activeSessionId,
+          ...(s.projectId ? { projectId: s.projectId } : {}),
+          ...(s.openSpaces?.length ? { openSpaces: s.openSpaces } : {}),
+        }));
     },
   }),
   defineCommand({
     id: 'sessions.new',
     title: 'New session',
-    description: 'An empty session; it becomes the one on screen. Returns {session}.',
-    args: z.object({ title: title.optional() }).strict(),
+    description: 'Creates a session starting with one space (chat, node, designer or omni) and optional projectId. When called by the agent it always creates in the background without leaving the current session. Returns {session}.',
+    args: z.object({ title: title.optional(), space: spaceKind.optional(), projectId: idStr.optional(), switch: z.boolean().optional() }).strict(),
     effect: 'write',
+    available: (ctx, args) => {
+      if (ctx.caller === 'agent' && args?.switch) return 'The agent cannot switch the active session on screen.';
+      if (args?.projectId && !Object.hasOwn(useStore.getState().projects, args.projectId)) return `No project "${args.projectId}".`;
+      return true;
+    },
     debt: 'Changes the session on screen (newSession sets activeSessionId).',
-    run: (_ctx, args) => {
-      const id = newSession();
+    run: (ctx, args) => {
+      const switchTo = ctx.caller === 'agent' ? false : (args.switch ?? true);
+      const id = newSession({ title: args.title, space: args.space, projectId: args.projectId, switchTo });
       if (args.title) renameSession(id, args.title);
       return { session: id };
     },

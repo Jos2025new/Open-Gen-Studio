@@ -16,7 +16,7 @@ export const COMMAND_TOOLS: ToolSpec[] = [
       parameters: {
         type: 'object',
         properties: {
-          area: { type: 'string', enum: ['designer', 'nodes', 'studio', 'library', 'skills', 'models', 'sessions'], description: 'Only the commands of this area.' },
+          area: { type: 'string', enum: ['designer', 'nodes', 'studio', 'library', 'skills', 'models', 'sessions', 'projects', 'documents'], description: 'Only the commands of this area.' },
           text: { type: 'string', description: 'Words to look for, e.g. "layer opacity".' },
         },
       },

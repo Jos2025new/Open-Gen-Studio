@@ -467,11 +467,11 @@ export { toast, dismissToast } from './toasts';
 // ------------------
 // Sessions
 
-export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni'; projectId?: string; title?: string }): string {
+export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni'; projectId?: string; title?: string; switchTo?: boolean }): string {
   const st0 = get();
   const targetSpace = opts?.space ?? st0.settings.defaultSpace ?? 'chat';
   const defaultProfileId = st0.settings.defaultProfileId;
-  const validProjectId = opts?.projectId && st0.projects[opts.projectId] ? opts.projectId : undefined;
+  const validProjectId = opts?.projectId && Object.hasOwn(st0.projects, opts.projectId) ? opts.projectId : undefined;
   const s = createSession(opts?.title);
   s.openSpaces = [targetSpace];
   if (validProjectId) s.projectId = validProjectId;
@@ -480,8 +480,17 @@ export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni
   } else if (validProjectId && !st0.projects[validProjectId]?.defaultProfileId && defaultProfileId && defaultProfileId !== 'default' && st0.chatProfiles[defaultProfileId]) {
     s.profileId = defaultProfileId;
   }
+  const touchProject = (projects: typeof st0.projects) =>
+    validProjectId && Object.hasOwn(projects, validProjectId)
+      ? { ...projects, [validProjectId]: { ...projects[validProjectId], updatedAt: Date.now() } }
+      : projects;
+  if (opts?.switchTo === false) {
+    set((st) => ({ sessions: { ...st.sessions, [s.id]: s }, projects: touchProject(st.projects) }));
+    return s.id;
+  }
   set((st) => ({
     sessions: { ...st.sessions, [s.id]: s },
+    projects: touchProject(st.projects),
     activeSessionId: s.id,
     composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null },
     ui: {

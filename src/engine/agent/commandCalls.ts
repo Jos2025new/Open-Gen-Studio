@@ -30,7 +30,6 @@ export const AGENT_HIDDEN: Record<string, string> = {
   'skills.skill.select': 'the skill is the user\'s choice',
   'skills.workflow.select': 'the workflow is the user\'s choice',
   'sessions.select': 'it would move the user to another session in the middle of the agent\'s turn',
-  'sessions.new': 'it would move the user to another session in the middle of the agent\'s turn',
   'sessions.archive': 'it hides sessions from the user\'s list',
 };
 
@@ -42,7 +41,9 @@ const AREAS: Record<string, string> = {
   library: 'saved subjects, styles, voices and kits',
   skills: 'read skills, workflows and guides',
   models: 'the model catalog (read only)',
-  sessions: 'list, rename, pin and title sessions',
+  sessions: 'list, create, rename, pin and title sessions',
+  projects: 'create, list, update, delete and organize projects (sessions, assets, library, documents)',
+  documents: 'list, read, update and delete project documents (md, txt, docx, pdf, svg)',
 };
 const NEEDS_APPROVAL = 'needs the user\'s approval';
 const DOC_CREATORS = new Set(['designer.doc.new', 'designer.doc.ensure', 'designer.doc.from_asset']);
