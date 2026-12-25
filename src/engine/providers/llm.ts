@@ -66,6 +66,7 @@ const ENDPOINTS: Record<LlmProviderId, { chat: string; models: string }> = {
   atlas: { chat: 'https://api.atlascloud.ai/v1/chat/completions', models: 'https://api.atlascloud.ai/v1/models' },
   nvidia: { chat: 'https://integrate.api.nvidia.com/v1/chat/completions', models: 'https://integrate.api.nvidia.com/v1/models' },
   local_gateway: { chat: '', models: '' },
+  host_account: { chat: '', models: '' },
 };
 
 export const LLM_LABELS: Record<LlmProviderId, string> = {
@@ -74,6 +75,7 @@ export const LLM_LABELS: Record<LlmProviderId, string> = {
   atlas: 'Atlas Cloud',
   nvidia: 'NVIDIA NIM',
   local_gateway: 'Local Gateway',
+  host_account: 'Account',
 };
 
 export type AgentTier = 'normal' | 'top';

@@ -15,7 +15,7 @@ export function isFreeLlmModel(
   provider: LlmProviderId,
   model: { id: string; inputPrice?: number; outputPrice?: number },
 ): boolean {
-  if (provider === 'local_gateway') return true;
+  if (provider === 'local_gateway' || provider === 'host_account') return true;
   if (model.id === OPENROUTER_FREE_ROUTER || model.id.endsWith(':free')) return true;
   return provider === 'openrouter' && model.inputPrice === 0 && model.outputPrice === 0;
 }

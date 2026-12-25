@@ -29,6 +29,7 @@ export function accessKindForLlm(
   model?: { id: string; inputPrice?: number; outputPrice?: number },
 ): AccessKind {
   if (provider === 'offline' || provider === 'local_gateway') return 'local';
+  if (provider === 'host_account') return 'subscription';
   if (provider === 'nvidia') return 'free';
   if (provider === 'openrouter' && isFreeLlmModel(model)) return 'free';
   return 'api';

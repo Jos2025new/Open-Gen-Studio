@@ -42,6 +42,7 @@ const PROVIDER_NAME: Record<LlmProviderId | 'offline', string> = {
   atlas: 'Atlas Cloud',
   nvidia: 'NVIDIA NIM',
   local_gateway: 'Local Gateway',
+  host_account: 'Account',
   offline: 'Local',
 };
 

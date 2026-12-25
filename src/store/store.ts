@@ -215,6 +215,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keys: { openrouter: '', fal: '', nanogpt: '', atlas: '', nvidia: '' },
   localGateways: [],
   activeLocalGatewayId: '',
+  activeHostAccountId: '',
   openrouterFreeOnly: false,
   notifications: { tabTitle: true },
   agent: { provider: 'offline', model: '', tier: 'normal', effort: 'medium' },

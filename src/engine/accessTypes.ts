@@ -4,12 +4,16 @@ export type AccessKind = 'subscription' | 'free' | 'api' | 'local';
 /** Connection status for local accounts/agents (Wave 2: Antigravity, Codex, Claude Code) and services. */
 export type AccountStatus = 'available' | 'connected' | 'expired' | 'not_detected' | 'login_required';
 
+export type HostAccountId = 'antigravity' | 'codex' | 'claude';
+
 export interface HostAccountSlot {
-  id: 'antigravity' | 'codex' | 'claude';
+  id: HostAccountId;
   label: string;
   runtime: string;
   status: AccountStatus;
   detail: string;
+  installUrl?: string;
+  loginHint?: string;
 }
 
 export type LocalGatewayPreset = 'omniroute' | 'freellm' | 'ollama' | 'lmstudio' | 'custom';
@@ -48,17 +52,18 @@ export const LOCAL_GATEWAY_PRESETS: Record<LocalGatewayPreset, { label: string; 
   custom: { label: 'Compatible service', defaultUrl: 'http://127.0.0.1:8000/v1', hint: 'Any local OpenAI-compatible /v1 endpoint' },
 };
 
-/** Reserved Wave-2 host subscription slots shown in Models & Access -> Accounts & agents. */
+/** Built-in host subscription accounts shown in Models & Access -> Accounts on this computer. */
 export const WAVE2_ACCOUNT_SLOTS: HostAccountSlot[] = [
-  { id: 'antigravity', label: 'Antigravity', runtime: 'agy acp', status: 'not_detected', detail: 'Wave 2 · Local subscription runtime' },
-  { id: 'codex', label: 'Codex / ChatGPT', runtime: 'Codex SDK', status: 'not_detected', detail: 'Wave 2 · Local subscription runtime' },
-  { id: 'claude', label: 'Claude Code', runtime: 'Claude CLI', status: 'not_detected', detail: 'Wave 2 · Local subscription runtime' },
+  { id: 'antigravity', label: 'Antigravity', runtime: 'agy acp', status: 'not_detected', detail: 'Use your Google Antigravity subscription', installUrl: 'https://antigravity.google', loginHint: 'Open Antigravity and sign in, then click Check again.' },
+  { id: 'codex', label: 'Codex / ChatGPT', runtime: 'codex exec', status: 'not_detected', detail: 'Use your ChatGPT / Codex subscription', installUrl: 'https://chatgpt.com/codex', loginHint: 'Run "codex login" or sign in to Codex, then click Check again.' },
+  { id: 'claude', label: 'Claude Code', runtime: 'claude -p', status: 'not_detected', detail: 'Use your Claude subscription', installUrl: 'https://claude.com/product/claude-code', loginHint: 'Run "claude login" or open Claude Code, then click Check again.' },
 ];
 
 export interface LlmAccessSettingsView {
   keys: Record<string, string | undefined>;
   localGateways?: LocalGatewayConfig[];
   activeLocalGatewayId?: string;
+  activeHostAccountId?: HostAccountId | '';
 }
 
 /** Returns the active enabled local gateway (falling back to the first enabled gateway). */
@@ -72,18 +77,22 @@ export function activeLocalGateway(settings: LlmAccessSettingsView): LocalGatewa
   return list[0] ?? null;
 }
 
-/** True when the given LLM provider has credentials (or an active local gateway) ready to call. */
+/** True when the given LLM provider has credentials (or an active local gateway / host account) ready to call. */
 export function hasLlmAccess(settings: LlmAccessSettingsView, provider: string): boolean {
   if (provider === 'offline') return true;
   if (provider === 'local_gateway') return Boolean(activeLocalGateway(settings));
+  if (provider === 'host_account') return Boolean(settings.activeHostAccountId);
   return Boolean(settings.keys[provider]?.trim());
 }
 
-/** Returns the API key/marker for a provider (or gateway id/key sentinel for local_gateway). */
+/** Returns the API key/marker for a provider (or sentinel for local_gateway / host_account). */
 export function llmCredential(settings: LlmAccessSettingsView, provider: string): string {
   if (provider === 'local_gateway') {
     const gw = activeLocalGateway(settings);
     return gw ? (gw.apiKey?.trim() || 'local-gateway') : '';
+  }
+  if (provider === 'host_account') {
+    return settings.activeHostAccountId ? `host:${settings.activeHostAccountId}` : '';
   }
   return settings.keys[provider]?.trim() ?? '';
 }
