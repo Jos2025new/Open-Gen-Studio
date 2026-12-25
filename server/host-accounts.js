@@ -1,9 +1,10 @@
 // Local subscription runtime bridge for Antigravity (agy acp), Codex (codex exec), and Claude Code (claude -p).
 // Uses ONLY allowlisted official CLIs with shell:false, minimal env, and empty temp cwd; never reads credential files.
 import { execFile as nodeExecFile, spawn as nodeSpawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { extractAcpUpdateText, extractClaudeText, extractCodexText, textFromCodexContent } from './host-accounts-parse.js';
 
 export const ALLOWED_ACCOUNTS = Object.freeze(['antigravity', 'codex', 'claude']);
 
@@ -87,21 +88,32 @@ function appendDiag(buf, chunk) {
   return (buf + text).slice(0, MAX_DIAG_BYTES);
 }
 
-function killChild(child) {
-  if (!child) return;
+function killChild(child, scratch) {
+  const removeScratch = () => cleanScratchDir(scratch);
+  if (!child) return void removeScratch();
   try { child.stdin?.end?.(); } catch { /* ignore */ }
+  const alive = () => child.exitCode == null && child.signalCode == null;
   const sendSig = (sig) => {
+    if (process.platform === 'win32' && typeof child.pid === 'number' && child.pid > 0) {
+      try { nodeExecFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, shell: false }, () => undefined); return; } catch { /* fallback */ }
+    }
     if (process.platform !== 'win32' && typeof child.pid === 'number' && child.pid > 0) {
       try { process.kill(-child.pid, sig); return; } catch { /* fallback to direct child */ }
     }
     try { child.kill?.(sig); } catch { /* ignore */ }
   };
-  if (!child.killed && child.exitCode == null) {
+  if (!child.killed && alive()) {
     sendSig('SIGTERM');
     const forceKill = setTimeout(() => {
-      if (child.exitCode == null) sendSig('SIGKILL');
+      if (alive()) sendSig('SIGKILL');
+      removeScratch();
     }, 1500);
     forceKill.unref?.();
+    const onDone = () => { clearTimeout(forceKill); removeScratch(); };
+    child.once?.('exit', onDone);
+    child.once?.('close', onDone);
+  } else {
+    removeScratch();
   }
 }
 
@@ -244,8 +256,7 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      killChild(child);
-      cleanScratchDir(scratch);
+      killChild(child, scratch);
       resolve({
         id: spec.id,
         label: spec.label,
@@ -317,109 +328,6 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
     child.stdin?.on('error', () => undefined);
     child.stdin?.write(ACP_INIT_MSG);
   });
-}
-
-function textFromCodexContent(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .map((p) => (typeof p === 'string' ? p : p && typeof p === 'object' && typeof p.text === 'string' ? p.text : ''))
-    .join('');
-}
-
-function extractCodexText(event, streamedByItem) {
-  if (!event || typeof event !== 'object') return '';
-  if (event.type === 'error' || event.error) return '';
-
-  const deltaVal = typeof event.delta === 'string'
-    ? event.delta
-    : event.delta && typeof event.delta === 'object'
-      ? (typeof event.delta.text === 'string' ? event.delta.text : typeof event.delta.content === 'string' ? event.delta.content : '')
-      : '';
-  if (deltaVal) {
-    const itemKey = typeof event.item_id === 'string' ? event.item_id : '__default__';
-    streamedByItem.set(itemKey, (streamedByItem.get(itemKey) ?? '') + deltaVal);
-    return deltaVal;
-  }
-
-  if (event.type === 'item.completed' && event.item && typeof event.item === 'object') {
-    const item = event.item;
-    const itemType = item.type;
-    if (itemType && itemType !== 'agent_message' && itemType !== 'message') return '';
-    const full = typeof item.text === 'string' ? item.text : textFromCodexContent(item.content);
-    if (!full) return '';
-    const itemKey = typeof item.id === 'string' ? item.id : '__default__';
-    const prior = streamedByItem.get(itemKey) ?? '';
-    if (prior && full.startsWith(prior)) return full.slice(prior.length);
-    return prior === full ? '' : full;
-  }
-
-  if (event.type === 'agent_message' || event.type === 'message' || event.role === 'assistant') {
-    return typeof event.text === 'string' ? event.text : textFromCodexContent(event.content);
-  }
-  return '';
-}
-
-function extractClaudeText(event, state) {
-  if (!event || typeof event !== 'object') return '';
-  const inner = event.type === 'stream_event' && event.event && typeof event.event === 'object' ? event.event : event;
-
-  if (inner.type === 'message_start') {
-    state.deltaText = '';
-    return '';
-  }
-  if (inner.type === 'content_block_delta') {
-    const text = typeof inner.delta === 'string'
-      ? inner.delta
-      : inner.delta && typeof inner.delta === 'object' && typeof inner.delta.text === 'string'
-        ? inner.delta.text
-        : '';
-    if (text) {
-      state.deltaText += text;
-      state.emittedAny = true;
-    }
-    return text;
-  }
-  if (event.type === 'assistant') {
-    const rawContent = event.message?.content ?? event.content;
-    const text = typeof event.text === 'string' ? event.text : textFromCodexContent(rawContent);
-    if (!text) return '';
-    if (state.deltaText && text.startsWith(state.deltaText)) {
-      const rest = text.slice(state.deltaText.length);
-      state.deltaText = '';
-      if (rest) state.emittedAny = true;
-      return rest;
-    }
-    state.deltaText = '';
-    state.emittedAny = true;
-    return text;
-  }
-  if (event.type === 'result' && !event.is_error && typeof event.result === 'string') {
-    if (state.emittedAny) return '';
-    state.emittedAny = true;
-    return event.result;
-  }
-  return '';
-}
-
-function extractAcpUpdateText(params) {
-  if (!params || typeof params !== 'object') return '';
-  const upd = params.update && typeof params.update === 'object' ? params.update : null;
-  if (upd) {
-    const kind = upd.sessionUpdate;
-    if (kind && kind !== 'agent_message_chunk' && kind !== 'message') return '';
-    if (typeof upd.text === 'string') return upd.text;
-    if (typeof upd.delta === 'string') return upd.delta;
-    if (typeof upd.content === 'string') return upd.content;
-    if (upd.content && typeof upd.content === 'object' && typeof upd.content.text === 'string') return upd.content.text;
-  }
-  if (typeof params.delta === 'string') return params.delta;
-  if (params.delta && typeof params.delta === 'object' && typeof params.delta.text === 'string') return params.delta.text;
-  if (typeof params.text === 'string') return params.text;
-  if (typeof params.content === 'string') return params.content;
-  if (params.content && typeof params.content === 'object' && typeof params.content.text === 'string') return params.content.text;
-  if (Array.isArray(params.content)) return textFromCodexContent(params.content);
-  return '';
 }
 
 export function createHostAccountsHandler(opts = {}) {
@@ -531,13 +439,15 @@ export function createHostAccountsHandler(opts = {}) {
     if (activeChats >= MAX_ACTIVE_CHATS) {
       return sendJson(res, 429, { error: 'Too many active local account chats. Wait for a turn to finish.' });
     }
-    // Explicit read-only / no-tools chat-only mode for every host CLI.
+    const scratch = makeScratchDir();
+    // Explicit chat-only mode: Codex read-only sandbox; Claude disables built-in tools AND global MCPs; ACP empty capabilities.
     let args;
     if (spec.id === 'codex') args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check', '-'];
-    else if (spec.id === 'claude') args = ['-p', '--tools', '', '--output-format', 'stream-json', '--verbose'];
-    else args = ['acp'];
-
-    const scratch = makeScratchDir();
+    else if (spec.id === 'claude') {
+      const emptyMcp = join(scratch, 'empty-mcp.json');
+      writeFileSync(emptyMcp, '{"mcpServers":{}}\n', 'utf8');
+      args = ['-p', '--tools', '', '--strict-mcp-config', '--mcp-config', emptyMcp, '--output-format', 'stream-json', '--verbose'];
+    } else args = ['acp'];
     let child;
     try {
       child = spawnFn(spec.bin, args, {
@@ -581,8 +491,7 @@ export function createHostAccountsHandler(opts = {}) {
       clearTimeout(timer);
       clearTimeout(idleTimer);
       res.off?.('close', onClientClose);
-      killChild(child);
-      cleanScratchDir(scratch);
+      killChild(child, scratch);
     };
 
     const sendDelta = (content) => {

@@ -102,13 +102,17 @@ export async function testHostAccount(
 export function listHostAccountModels(id: HostAccountId): LlmModel[] {
   const slot = findSlot(id);
   if (!slot) return [];
+  const modeNote =
+    slot.id === 'codex'
+      ? 'read-only file sandbox (no writes, no app tools or image analysis)'
+      : 'chat-only mode (no app tools, MCP, or image analysis)';
   return [
     {
       id: `host:${slot.id}`,
       name: `${slot.label} (Local account)`,
       tools: false,
       vision: false,
-      description: `Chat & creative direction via ${slot.label} (no app tools or image analysis; uses your CLI's active sign-in).`,
+      description: `Chat & creative direction via ${slot.label} — ${modeNote}; uses your CLI's active sign-in.`,
     },
   ];
 }

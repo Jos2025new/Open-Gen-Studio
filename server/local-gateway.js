@@ -75,8 +75,20 @@ export async function handleLocalGatewayProxy(req, res) {
   const hasBody = method === 'POST';
   const abort = new AbortController();
   res.on('close', () => { if (!res.writableEnded) abort.abort(); });
-  const timer = method === 'GET' ? setTimeout(() => abort.abort(), 15_000) : null;
-  timer?.unref?.();
+  let timer = null;
+  let stream = null;
+  const idleMs = method === 'GET' ? 15_000 : 120_000;
+  const armTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      abort.abort();
+      if (stream && !stream.destroyed) stream.destroy(new Error('Gateway body timed out'));
+      if (!res.headersSent) fail(504, `Local gateway at ${check.url.host} timed out.`);
+      else if (!res.writableEnded) res.destroy();
+    }, idleMs);
+    timer.unref?.();
+  };
+  armTimer();
 
   let upstream;
   try {
@@ -91,9 +103,9 @@ export async function handleLocalGatewayProxy(req, res) {
     clearTimeout(timer);
     return fail(502, `Could not reach local gateway at ${check.url.host}${err?.name === 'AbortError' ? ' (timed out or cancelled)' : ''}`);
   }
-  clearTimeout(timer);
 
   if (upstream.status >= 300 && upstream.status < 400) {
+    clearTimeout(timer);
     await upstream.body?.cancel?.().catch(() => undefined);
     return fail(502, 'Redirects are not allowed for local gateways.');
   }
@@ -103,8 +115,15 @@ export async function handleLocalGatewayProxy(req, res) {
     if (!DROP_RESPONSE.test(k)) res.setHeader(k, v);
   });
   res.setHeader('Cache-Control', 'no-store');
-  if (!upstream.body) return void res.end();
-  const stream = Readable.fromWeb(upstream.body);
-  stream.on('error', () => res.destroy());
+  if (!upstream.body) {
+    clearTimeout(timer);
+    return void res.end();
+  }
+  stream = Readable.fromWeb(upstream.body);
+  stream.on('data', armTimer);
+  stream.on('end', () => clearTimeout(timer));
+  stream.on('close', () => clearTimeout(timer));
+  stream.on('error', () => { clearTimeout(timer); res.destroy(); });
+  res.on('close', () => clearTimeout(timer));
   stream.pipe(res);
 }

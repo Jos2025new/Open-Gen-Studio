@@ -353,7 +353,10 @@ describe('POST /accounts/chat streaming conversion', () => {
     let capturedChild: ReturnType<typeof createFakeChild> | null = null;
     const spawnFn = vi.fn((bin: string, args: string[], opts: Record<string, unknown>) => {
       expect(bin).toBe('claude');
-      expect(args).toEqual(['-p', '--tools', '', '--output-format', 'stream-json', '--verbose']);
+      expect(args.slice(0, 4)).toEqual(['-p', '--tools', '', '--strict-mcp-config']);
+      expect(args[4]).toBe('--mcp-config');
+      expect(args[5]).toMatch(/empty-mcp\.json$/);
+      expect(args.slice(6)).toEqual(['--output-format', 'stream-json', '--verbose']);
       expect(opts.shell).toBe(false);
       const child = createFakeChild();
       capturedChild = child;
@@ -586,7 +589,7 @@ describe('client hostAccount helpers', () => {
         name: 'Antigravity (Local account)',
         tools: false,
         vision: false,
-        description: "Chat & creative direction via Antigravity (no app tools or image analysis; uses your CLI's active sign-in).",
+        description: "Chat & creative direction via Antigravity — chat-only mode (no app tools, MCP, or image analysis); uses your CLI's active sign-in.",
       },
     ]);
 
