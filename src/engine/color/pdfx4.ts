@@ -535,15 +535,17 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
   );
 
   const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const pdfSubject = doc.meta?.subject || doc.meta?.subtitle;
+  const pdfAuthor = doc.meta?.author?.trim() || undefined;
+  const pdfSubject = doc.meta?.subject?.trim() || doc.meta?.subtitle?.trim() || undefined;
+  const pdfLang = doc.meta?.language?.trim() || undefined;
   const metadataId = writer.addXmpMetadata(doc.name || 'Design', nowIso, {
-    author: doc.meta?.author,
+    author: pdfAuthor,
     subject: pdfSubject,
-    language: doc.meta?.language,
+    language: pdfLang,
   });
   const infoParts = [
     `/Title ${pdfTextString(doc.name || 'Design')}`,
-    ...(doc.meta?.author ? [`/Author ${pdfTextString(doc.meta.author)}`] : []),
+    ...(pdfAuthor ? [`/Author ${pdfTextString(pdfAuthor)}`] : []),
     ...(pdfSubject ? [`/Subject ${pdfTextString(pdfSubject)}`] : []),
     '/Creator (Open Gen Studio)',
     '/Trapped /False',
@@ -554,7 +556,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
     '/Type /Catalog',
     `/Pages ${pagesId} 0 R`,
     ...(outlinesId ? [`/Outlines ${outlinesId} 0 R`] : []),
-    ...(doc.meta?.language ? [`/Lang ${pdfTextString(doc.meta.language)}`] : []),
+    ...(pdfLang ? [`/Lang ${pdfTextString(pdfLang)}`] : []),
     `/Metadata ${metadataId} 0 R`,
     `/OutputIntents [${outputIntentId} 0 R]`,
   ];

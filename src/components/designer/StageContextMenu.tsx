@@ -31,6 +31,7 @@ export function StageContextMenu({
   layer,
   at,
   object = false,
+  board = false,
   onClose,
 }: {
   sessionId: string;
@@ -39,6 +40,8 @@ export function StageContextMenu({
   at: { x: number; y: number };
   /** The right-click landed on a picked object: show the object menu instead of the layer one. */
   object?: boolean;
+  /** Embedded Studio board mode: hides full-Designer inspector shortcuts. */
+  board?: boolean;
   onClose: () => void;
 }) {
   const idx = doc.layers.findIndex((l) => l.id === layer.id);
@@ -79,7 +82,7 @@ export function StageContextMenu({
           <MenuItem icon={ArrowDown} label="Send backward" disabled={!canBackward} onClick={() => run(() => moveLayer(sessionId, doc.id, layer.id, -1))} />
           <MenuItem icon={ArrowDown} label="Send to back" disabled={!canBackward} onClick={() => run(() => reorderLayer(sessionId, doc.id, layer.id, 0))} />
         </MenuSub>
-        {layer.type === 'raster' && (
+        {layer.type === 'raster' && !board && (
           <>
             <hr className="pc-menu-sep" />
             <MenuItem

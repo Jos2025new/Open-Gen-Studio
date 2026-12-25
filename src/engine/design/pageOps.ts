@@ -185,7 +185,7 @@ export function renamePage(doc: DesignDoc, pageId: string, name: string): Design
   return clean ? mapPage(doc, pageId, (p) => ({ ...p, name: clean })) : doc;
 }
 
-export function setPageProps(doc: DesignDoc, pageId: string, patch: PagePropsPatch): DesignDoc {
+function setPageProps(doc: DesignDoc, pageId: string, patch: PagePropsPatch): DesignDoc {
   return mapPage(doc, pageId, (p) => {
     const next: Page = { ...p };
     if (patch.name !== undefined) {

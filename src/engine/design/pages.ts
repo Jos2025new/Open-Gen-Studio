@@ -170,18 +170,30 @@ export function sanitizePages<T extends DesignDoc>(doc: T, onRepaired?: (pages: 
     if (w !== q.width || h !== q.height) fix({ width: w, height: h });
     if (!finite(q.x) || !finite(q.y)) { fix({ x: right + 20, y: 0 }); right += 20 + w; }
     if (typeof q.name !== 'string') fix({ name: 'Page' });
+    if (q.role !== undefined && !isPageRole(q.role)) { const { role: _r, ...rest } = q; q = rest; }
+    if (q.excludeFromOutline !== undefined && q.excludeFromOutline !== true) { const { excludeFromOutline: _o, ...rest } = q; q = rest; }
+    if (q.excludeFromNumbering !== undefined && q.excludeFromNumbering !== true) { const { excludeFromNumbering: _n, ...rest } = q; q = rest; }
     if (q !== p) repaired++;
     return q;
   });
   const p1 = doc.page1;
-  const page1 = p1 && (p1.x !== undefined && !finite(p1.x) || p1.y !== undefined && !finite(p1.y))
+  const p1NeedsFix = Boolean(
+    p1 && (
+      (p1.x !== undefined && !finite(p1.x))
+      || (p1.y !== undefined && !finite(p1.y))
+      || (p1.role !== undefined && !isPageRole(p1.role))
+      || (p1.excludeFromOutline !== undefined && p1.excludeFromOutline !== true)
+      || (p1.excludeFromNumbering !== undefined && p1.excludeFromNumbering !== true)
+    ),
+  );
+  const page1 = p1NeedsFix && p1
     ? {
         ...(typeof p1.name === 'string' ? { name: p1.name } : {}),
         ...(finite(p1.x) ? { x: p1.x } : {}),
         ...(finite(p1.y) ? { y: p1.y } : {}),
         ...(isPageRole(p1.role) ? { role: p1.role } : {}),
-        ...(p1.excludeFromOutline ? { excludeFromOutline: true } : {}),
-        ...(p1.excludeFromNumbering ? { excludeFromNumbering: true } : {}),
+        ...(p1.excludeFromOutline === true ? { excludeFromOutline: true } : {}),
+        ...(p1.excludeFromNumbering === true ? { excludeFromNumbering: true } : {}),
       }
     : p1;
   const pagesChanged = doc.pages !== undefined && (!raw || pages!.length !== raw.length || pages!.some((p, i) => p !== raw[i]));

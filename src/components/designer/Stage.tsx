@@ -190,7 +190,7 @@ export function Stage(props: StageProps) {
       style={{ cursor: cursorStyle, ...(stageBg ? { background: stageBg } : {}) }}
       onWheel={onWheel}
       onContextMenu={(e) => {
-        if (editingText || cropActive) return;
+        if (editingText || (cropActive && !props.board)) return;
         const g = !props.board && guidesShown && !cameraActive ? guideAt(doc.guides, toDoc(e.clientX, e.clientY), view.zoom) : null;
         if (g) { e.preventDefault(); setGuideMenu({ x: e.clientX, y: e.clientY, guide: g }); return; }
         if (!active) return;
@@ -288,6 +288,7 @@ export function Stage(props: StageProps) {
           layer={active}
           at={ctxMenu}
           object={ctxMenu.object}
+          board={Boolean(props.board)}
           onClose={() => setCtxMenu(null)}
         />
       )}

@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { createDoc, newTextLayer } from '../src/engine/design/doc';
 import { addDoc, getDoc, setDocMeta, undoDoc } from '../src/engine/design/actions';
 import { addPageAction, setPagePropsAction } from '../src/engine/design/pageOps';
-import { pageNumbersOf, pagesOf } from '../src/engine/design/pages';
+import { pageNumbersOf, pagesOf, sanitizePages } from '../src/engine/design/pages';
 import { extractDocumentOutline, extractDocumentOutlineTree } from '../src/engine/design/richText';
 import { buildPdfOutlines } from '../src/engine/color/pdfInteractive';
 import { PdfWriter } from '../src/engine/color/pdfx4Objects';
@@ -131,8 +131,39 @@ describe('Doc/page semantic properties, Outline hierarchy, PDF bookmarks/meta & 
     expect(pdfText).toContain('/Title (Getting Started)');
     expect(pdfText).not.toContain('/Title (Cover Heading)');
     expect(pdfText).toContain('<dc:creator><rdf:Seq><rdf:li>Ada</rdf:li></rdf:Seq></dc:creator>');
-    expect(pdfText).toContain('<dc:description><rdf:Alt><rdf:li xml:lang="en">Guide</rdf:li></rdf:Alt></dc:description>');
+    expect(pdfText).toContain('<dc:description><rdf:Alt><rdf:li xml:lang="x-default">Guide</rdf:li><rdf:li xml:lang="en">Guide</rdf:li></rdf:Alt></dc:description>');
     expect(pdfText).toContain('<dc:language><rdf:Bag><rdf:li>en</rdf:li></rdf:Bag></dc:language>');
+  });
+
+  it('sanitizes invalid page roles/booleans and prevents XMP XML attribute injection', () => {
+    const doc = createDoc('Adversarial', 800, 600);
+    const dirty = {
+      ...doc,
+      page1: { name: 'P1', role: 'invalid-role' as never, excludeFromOutline: 'yes' as never },
+      pages: [
+        { id: 'pg_2', name: 'P2', x: 820, y: 0, width: 800, height: 600, background: null, role: 'bogus' as never, excludeFromNumbering: 1 as never },
+      ],
+    };
+    const cleaned = sanitizePages(dirty);
+    expect(cleaned.page1?.role).toBeUndefined();
+    expect(cleaned.page1?.excludeFromOutline).toBeUndefined();
+    expect(cleaned.pages?.[0].role).toBeUndefined();
+    expect(cleaned.pages?.[0].excludeFromNumbering).toBeUndefined();
+
+    const writer = new PdfWriter();
+    const xmpId = writer.addXmpMetadata('Title "quoted"', '2026-12-25T00:00:00Z', {
+      author: 'A & "B"',
+      subject: "Sub'ject",
+      language: 'en" foo="bar',
+    });
+    const catalogId = writer.addObj(`<< /Type /Catalog /Metadata ${xmpId} 0 R >>`);
+    const infoId = writer.addObj('<< /Title (T) >>');
+    const text = new TextDecoder('latin1').decode(writer.finish(catalogId, infoId, '0'.repeat(64)));
+    expect(text).toContain('Title &quot;quoted&quot;');
+    expect(text).toContain('A &amp; &quot;B&quot;');
+    expect(text).toContain('Sub&apos;ject');
+    expect(text).not.toContain('foo="bar');
+    expect(text).not.toContain('<dc:language>');
   });
 
   it('renders OutlinePanel with document metadata, page roles, and headings; edits page props via PagePropsForm', () => {

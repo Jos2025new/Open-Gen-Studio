@@ -204,26 +204,28 @@ function PageTile({
           <Ellipsis size={12} aria-hidden="true" />
         </button>
         <Popover open={pop.open} anchor={pop.ref} onClose={closePop} width={menuView === 'props' ? 240 : 210} align="end" placement="bottom-start" label={`${page.name} actions`}>
-          {menuView === 'props' ? (
-            <>
-              <PopoverHeader title="Page properties" sub={page.name} onBack={() => setMenuView('menu')} />
-              <PagePropsForm sessionId={sessionId} doc={doc} page={page} />
-            </>
-          ) : (
-            <>
-              <PopoverHeader title={page.name} />
-              <PageTileMenu
-                sessionId={sessionId}
-                doc={doc}
-                page={page}
-                index={index}
-                total={total}
-                onStartRename={() => { setDraft(page.name); setRenaming(true); }}
-                onOpenProps={() => setMenuView('props')}
-                onClose={closePop}
-              />
-            </>
-          )}
+          <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+            {menuView === 'props' ? (
+              <>
+                <PopoverHeader title="Page properties" sub={page.name} onBack={() => setMenuView('menu')} />
+                <PagePropsForm sessionId={sessionId} doc={doc} page={page} />
+              </>
+            ) : (
+              <>
+                <PopoverHeader title={page.name} />
+                <PageTileMenu
+                  sessionId={sessionId}
+                  doc={doc}
+                  page={page}
+                  index={index}
+                  total={total}
+                  onStartRename={() => { setDraft(page.name); setRenaming(true); }}
+                  onOpenProps={() => setMenuView('props')}
+                  onClose={closePop}
+                />
+              </>
+            )}
+          </div>
         </Popover>
       </div>
       {renaming ? (

@@ -29,12 +29,15 @@ export function OutlinePanel({ sessionId, doc }: { sessionId: string; doc: Desig
   };
 
   if (groups.length === 0 || (!showPages && totalHeadings === 0)) {
+    const allExcluded = groups.length === 0;
     return (
       <div className="outline-empty">
         {metaLine && <p className="outline-doc-meta">{metaLine}</p>}
-        <p className="outline-empty-title">No headings yet</p>
+        <p className="outline-empty-title">{allExcluded ? 'All pages excluded from outline' : 'No headings yet'}</p>
         <p className="outline-empty-hint">
-          Select a text layer and pick <strong>H1–H4</strong> in the Text bar, type <code># </code> at the start of a text box, or assign semantic page roles. Pages and headings export as PDF bookmarks.
+          {allExcluded
+            ? 'Uncheck “Exclude from outline” in a page’s properties to show it here and in PDF bookmarks.'
+            : <>Select a text layer and pick <strong>H1–H4</strong> in the Text bar, type <code># </code> at the start of a text box, or assign semantic page roles. Pages and headings export as PDF bookmarks.</>}
         </p>
       </div>
     );

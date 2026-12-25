@@ -117,6 +117,31 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
         >
           {fileView === 'export' && doc ? (
             <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} onBack={() => setFileView('menu')} onClose={closeFile} />
+          ) : fileView === 'rename' && doc ? (
+            <div>
+              <div className="menu" role="menu">
+                <MenuItem icon={ChevronLeft} label={FILE_TITLES[fileView]} onClick={() => setFileView('menu')} />
+              </div>
+              <form
+                className="subject-new"
+                style={{ padding: '0.5rem' }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const clean = draftName.trim();
+                  if (clean) { renameDoc(sessionId, doc.id, clean); closeFile(); }
+                }}
+              >
+                <input autoFocus aria-label="Design name" maxLength={80} value={draftName} onChange={(e) => setDraftName(e.target.value)} />
+                <Button size="sm" variant="primary" type="submit" disabled={!draftName.trim()}>Rename</Button>
+              </form>
+            </div>
+          ) : fileView === 'meta' && doc ? (
+            <div>
+              <div className="menu" role="menu">
+                <MenuItem icon={ChevronLeft} label={FILE_TITLES[fileView]} onClick={() => setFileView('menu')} />
+              </div>
+              <DocMetaForm key={doc.id} sessionId={sessionId} doc={doc} onDone={closeFile} />
+            </div>
           ) : (
             <div className="menu" role="menu">
               {fileView !== 'menu' && <MenuItem icon={ChevronLeft} label={FILE_TITLES[fileView]} onClick={() => setFileView('menu')} />}
@@ -133,23 +158,6 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
               )}
               {fileView === 'new' && renderNewItems(closeFile)}
               {fileView === 'open' && doc && <DocumentChoices sessionId={sessionId} docs={docs} active={doc} />}
-              {fileView === 'rename' && doc && (
-                <form
-                  className="subject-new"
-                  style={{ padding: '0.5rem' }}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const clean = draftName.trim();
-                    if (clean) { renameDoc(sessionId, doc.id, clean); closeFile(); }
-                  }}
-                >
-                  <input autoFocus aria-label="Design name" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
-                  <Button size="sm" variant="primary" type="submit" disabled={!draftName.trim()}>Rename</Button>
-                </form>
-              )}
-              {fileView === 'meta' && doc && (
-                <DocMetaForm key={doc.id} sessionId={sessionId} doc={doc} onDone={closeFile} />
-              )}
               {fileView === 'library' && doc && (
                 <SaveDesignToLibrary
                   key={doc.id}
@@ -187,6 +195,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
               autoFocus
               className="studio-designer-name-input"
               aria-label="Design name"
+              maxLength={80}
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               onBlur={commitInlineRename}

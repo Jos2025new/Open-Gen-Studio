@@ -35,6 +35,7 @@
 - [Propuesta: puerta externa de comandos](propuesta-puerta-externa.md) (2026-11-14, sin implementar): seguridad para CLI externo y MCP.
 - [Propuesta: conocimiento del agente en archivos y vistas guardadas](propuesta-conocimiento-y-vistas.md): vistas de filtros, reglas del agente en `.md` al estilo OKF y carga por partes (2026-10-27, sin implementar).
 - [Edición de formas](plan-edicion-formas.md): un clic transforma, doble clic edita; qué pidió el usuario, qué se aceptó y con qué fuentes.
+- [Propiedades de documentos/páginas, Outline y controles contextuales](plan-doc-pages-props-outline.md) (2026-12-25): diagnóstico y plan para renombrado/controles en embebido, metadatos de documento, roles de página, Outline jerárquico y marcadores PDF.
 - [Importar SVG](inkscape-importacion.md): qué queda editable (capas, grupos, formas, opacidades, blur) y qué se rasteriza, y cómo se sanea.
 - [Intercambio SVG](intercambio-svg.md): contrato de ida y vuelta, otros programas, efectos y sus equivalentes; test `svg-round-trip`, `svg-import-apps`.
 - [Formas al estilo de Inkscape](inkscape-formas.md): fórmulas de esquinas, trazo y desenfoque, con la línea exacta del código de Inkscape y las diferencias deliberadas.

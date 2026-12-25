@@ -23,12 +23,18 @@ export function DocMetaForm({
     e.preventDefault();
     const cleanTitle = title.trim();
     if (cleanTitle && cleanTitle !== doc.name) renameDoc(sessionId, doc.id, cleanTitle);
-    setDocMeta(sessionId, doc.id, {
+    const nextMeta = {
       subtitle: subtitle.trim() || null,
       author: author.trim() || null,
       subject: subject.trim() || null,
       language: language.trim() || null,
-    });
+    };
+    const metaChanged =
+      (nextMeta.subtitle ?? undefined) !== doc.meta?.subtitle
+      || (nextMeta.author ?? undefined) !== doc.meta?.author
+      || (nextMeta.subject ?? undefined) !== doc.meta?.subject
+      || (nextMeta.language ?? undefined) !== doc.meta?.language;
+    if (metaChanged) setDocMeta(sessionId, doc.id, nextMeta);
     onDone?.();
   };
 

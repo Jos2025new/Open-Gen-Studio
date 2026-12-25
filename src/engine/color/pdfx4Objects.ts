@@ -82,17 +82,23 @@ export class PdfWriter {
   addXmpMetadata(title: string, isoDate: string, meta?: { author?: string; subject?: string; language?: string }): number {
     const escXml = (s: string) => s
       .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
-      .replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
+      .replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]!));
     const safeTitle = escXml(title);
-    const lang = meta?.language?.trim() ? escXml(meta.language.trim()) : 'x-default';
+    const rawLang = meta?.language?.trim() ?? '';
+    const lang = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(rawLang) ? rawLang : '';
+    const altItems = (val: string) => (
+      lang
+        ? `<rdf:li xml:lang="x-default">${val}</rdf:li><rdf:li xml:lang="${lang}">${val}</rdf:li>`
+        : `<rdf:li xml:lang="x-default">${val}</rdf:li>`
+    );
     const extra: string[] = [];
     if (meta?.author?.trim()) {
       extra.push(`      <dc:creator><rdf:Seq><rdf:li>${escXml(meta.author.trim())}</rdf:li></rdf:Seq></dc:creator>`);
     }
     if (meta?.subject?.trim()) {
-      extra.push(`      <dc:description><rdf:Alt><rdf:li xml:lang="${lang}">${escXml(meta.subject.trim())}</rdf:li></rdf:Alt></dc:description>`);
+      extra.push(`      <dc:description><rdf:Alt>${altItems(escXml(meta.subject.trim()))}</rdf:Alt></dc:description>`);
     }
-    if (meta?.language?.trim()) {
+    if (lang) {
       extra.push(`      <dc:language><rdf:Bag><rdf:li>${lang}</rdf:li></rdf:Bag></dc:language>`);
     }
     const xml = [
@@ -104,7 +110,7 @@ export class PdfWriter {
       '      xmlns:xmp="http://ns.adobe.com/xap/1.0/"',
       '      xmlns:pdf="http://ns.adobe.com/pdf/1.3/"',
       '      xmlns:pdfxid="http://www.npes.org/pdfx/ns/id/">',
-      `      <dc:title><rdf:Alt><rdf:li xml:lang="${lang}">${safeTitle}</rdf:li></rdf:Alt></dc:title>`,
+      `      <dc:title><rdf:Alt>${altItems(safeTitle)}</rdf:Alt></dc:title>`,
       ...extra,
       `      <xmp:CreateDate>${isoDate}</xmp:CreateDate>`,
       `      <xmp:ModifyDate>${isoDate}</xmp:ModifyDate>`,

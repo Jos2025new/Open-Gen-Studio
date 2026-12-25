@@ -166,23 +166,29 @@ export function buildPdfOutlines(
   if (!usePageNodes && totalHeadings === 0) return null;
 
   const rootId = writer.alloc();
-
-  if (!usePageNodes) {
-    const headings = groups[0].headings;
-    const itemIds = headings.map(() => writer.alloc());
+  const emitHeadingItems = (
+    headings: ReturnType<typeof extractDocumentOutlineTree>[number]['headings'],
+    parentId: number,
+  ): number[] => {
+    const ids = headings.map(() => writer.alloc());
     headings.forEach((h, i) => {
       const meta = byPageId.get(h.pageId)!;
       const xPt = meta.marginPt + (h.x - meta.page.x) * meta.scalePt;
       const yPt = meta.marginPt + (meta.page.height - (h.y - meta.page.y)) * meta.scalePt;
       const parts = [
         `/Title ${pdfTextString(h.title)}`,
-        `/Parent ${rootId} 0 R`,
+        `/Parent ${parentId} 0 R`,
         `/Dest [${meta.pageObjId} 0 R /XYZ ${pdfNum(xPt)} ${pdfNum(yPt)} null]`,
       ];
-      if (i > 0) parts.push(`/Prev ${itemIds[i - 1]} 0 R`);
-      if (i < itemIds.length - 1) parts.push(`/Next ${itemIds[i + 1]} 0 R`);
-      writer.setObj(itemIds[i], `<< ${parts.join(' ')} >>`);
+      if (i > 0) parts.push(`/Prev ${ids[i - 1]} 0 R`);
+      if (i < ids.length - 1) parts.push(`/Next ${ids[i + 1]} 0 R`);
+      writer.setObj(ids[i], `<< ${parts.join(' ')} >>`);
     });
+    return ids;
+  };
+
+  if (!usePageNodes) {
+    const itemIds = emitHeadingItems(groups[0].headings, rootId);
     writer.setObj(
       rootId,
       `<< /Type /Outlines /First ${itemIds[0]} 0 R /Last ${itemIds[itemIds.length - 1]} 0 R /Count ${itemIds.length} >>`,
@@ -196,21 +202,8 @@ export function buildPdfOutlines(
   groups.forEach((group, gi) => {
     const meta = byPageId.get(group.pageId)!;
     const pageItemId = pageItemIds[gi];
-    const childIds = group.headings.map(() => writer.alloc());
+    const childIds = emitHeadingItems(group.headings, pageItemId);
     totalCount += childIds.length;
-
-    group.headings.forEach((h, hi) => {
-      const xPt = meta.marginPt + (h.x - meta.page.x) * meta.scalePt;
-      const yPt = meta.marginPt + (meta.page.height - (h.y - meta.page.y)) * meta.scalePt;
-      const cParts = [
-        `/Title ${pdfTextString(h.title)}`,
-        `/Parent ${pageItemId} 0 R`,
-        `/Dest [${meta.pageObjId} 0 R /XYZ ${pdfNum(xPt)} ${pdfNum(yPt)} null]`,
-      ];
-      if (hi > 0) cParts.push(`/Prev ${childIds[hi - 1]} 0 R`);
-      if (hi < childIds.length - 1) cParts.push(`/Next ${childIds[hi + 1]} 0 R`);
-      writer.setObj(childIds[hi], `<< ${cParts.join(' ')} >>`);
-    });
 
     const pParts = [
       `/Title ${pdfTextString(group.pageName)}`,
