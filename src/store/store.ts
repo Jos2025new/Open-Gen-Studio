@@ -299,12 +299,17 @@ export const useStore = create<AppState>()(
       ui: pickUi(s.ui),
     }),
     merge: (persisted, current) => mergePersistedState(persisted, current, DEFAULT_SETTINGS, loadedSession),
-    onRehydrateStorage: () => (_state, error) => {
+    onRehydrateStorage: () => (state, error) => {
       if (error) console.error('State restore failed', error);
+      setGpuMode(state?.settings?.gpuMode);
       useStore.setState({ hydrated: true });
     },
   }),
 );
+
+useStore.subscribe((st, prev) => {
+  if (st.settings.gpuMode !== prev.settings.gpuMode) setGpuMode(st.settings.gpuMode);
+});
 
 onWriterLockGranted(() => void useStore.persist.rehydrate());
 
@@ -454,11 +459,7 @@ export function setUi(patch: Partial<UiState> | ((u: UiState) => Partial<UiState
 }
 
 export function setSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): void {
-  set((st) => {
-    const settings = { ...st.settings, ...(typeof patch === 'function' ? patch(st.settings) : patch) };
-    if ('gpuMode' in settings) setGpuMode(settings.gpuMode);
-    return { settings };
-  });
+  set((st) => ({ settings: { ...st.settings, ...(typeof patch === 'function' ? patch(st.settings) : patch) } }));
 }
 
 export function setCatalog(patch: Partial<CatalogState> | ((c: CatalogState) => Partial<CatalogState>)): void {

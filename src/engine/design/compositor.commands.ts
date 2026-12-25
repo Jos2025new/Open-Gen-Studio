@@ -4,7 +4,7 @@ import { ALPHA_CONVENTION, BLEND_POLICY, WORKING_PRIMARIES } from '../color/line
 import { highPrecisionStoreBytes } from '../color/highPrecisionStore';
 import { editorCacheBudget } from '../design/cacheBudget';
 import { probeCompositorCapabilities } from '../gpu/backend';
-import { getGpuMode, setGpuMode } from '../gpu/createCompositor';
+import { getGpuMode } from '../gpu/createCompositor';
 import { setSettings } from '../../store/store';
 import { precisionRenderInfo } from './precisionCompositionStage';
 
@@ -50,7 +50,6 @@ export const commands = [
     effect: 'write',
     needs: [],
     run: (_ctx, { mode }) => {
-      setGpuMode(mode);
       setSettings({ gpuMode: mode });
       return { gpu_mode: mode };
     },

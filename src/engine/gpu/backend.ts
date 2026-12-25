@@ -83,10 +83,12 @@ export function probeCompositorCapabilities(): CompositorCapabilities {
         const has16 = Boolean(gl.getExtension('EXT_color_buffer_half_float'));
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         const hw = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'WebGL2';
+        const float32Blendable = has32 && Boolean(gl.getExtension('EXT_float_blend'));
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
         return {
           backend: 'webgl2',
           maxPrecision: has32 ? '32-bit-float' : has16 ? '16-bit' : '8-bit',
-          float32Blendable: has32 && Boolean(gl.getExtension('EXT_float_blend')),
+          float32Blendable,
           textureFormat: has32 ? 'RGBA32F' : 'RGBA16F',
           hardware: hw,
           alphaConvention: ALPHA_CONVENTION,

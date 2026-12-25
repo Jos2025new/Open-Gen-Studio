@@ -10,6 +10,7 @@ vi.mock('../src/lib/idb', () => ({
 
 import { run } from '../src/engine/commands';
 import { createCompositor, getGpuMode, resolveCompositorPreference, setGpuMode } from '../src/engine/gpu/createCompositor';
+import { supportsWebGlLayer } from '../src/engine/gpu/webglNormal';
 import { setSettings, useStore } from '../src/store/store';
 
 beforeEach(() => {
@@ -19,7 +20,9 @@ beforeEach(() => {
 
 describe('GPU acceleration preference (auto / gpu / cpu)', () => {
   it('resolves backend and WebGL powerPreference safely across modes', () => {
+    expect(resolveCompositorPreference(undefined, true)).toEqual({ preferred: 'webgl2', powerPreference: 'default' });
     expect(resolveCompositorPreference('auto', true)).toEqual({ preferred: 'webgl2', powerPreference: 'default' });
+    expect(resolveCompositorPreference('auto', false)).toEqual({ preferred: 'cpu-float', powerPreference: 'default' });
     expect(resolveCompositorPreference('gpu', true)).toEqual({ preferred: 'webgl2', powerPreference: 'high-performance' });
     expect(resolveCompositorPreference('cpu', true)).toEqual({ preferred: 'cpu-float', powerPreference: 'default' });
     expect(resolveCompositorPreference('gpu', false)).toEqual({ preferred: 'cpu-float', powerPreference: 'default' });
@@ -31,9 +34,13 @@ describe('GPU acceleration preference (auto / gpu / cpu)', () => {
     comp.dispose();
   });
 
-  it('updates gpuMode via setSettings and via designer.compositor.set_mode command', async () => {
+  it('syncs gpuMode on setSettings, direct store rollback/rehydrate, and designer.compositor.set_mode', async () => {
     setSettings({ gpuMode: 'cpu' });
     expect(getGpuMode()).toBe('cpu');
+
+    // Simulate store rehydration / command snapshot rollback bypassing setSettings
+    useStore.setState((st) => ({ settings: { ...st.settings, gpuMode: 'auto' } }));
+    expect(getGpuMode()).toBe('auto');
 
     const res = await run({ cmd: 'designer.compositor.set_mode', args: { mode: 'gpu' } }, { caller: 'agent' });
     expect(res.ok).toBe(true);
@@ -43,5 +50,14 @@ describe('GPU acceleration preference (auto / gpu / cpu)', () => {
     const info = await run({ cmd: 'designer.compositor.info', args: {} }, { caller: 'agent' });
     expect(info.ok).toBe(true);
     expect(info.results[0]).toMatchObject({ gpu_mode: 'gpu' });
+  });
+
+  it('supports separable blend modes and exposure/saturation FX on WebGL2 while keeping blur/offset on CPU', () => {
+    expect(supportsWebGlLayer({ visible: true, blend: 'multiply', x: 0, y: 0 })).toBe(true);
+    expect(supportsWebGlLayer({ visible: true, blend: 'overlay', x: 0, y: 0, fx: { exposureEv: 0.5, saturation: 1.2 } })).toBe(true);
+    expect(supportsWebGlLayer({ visible: true, blend: 'normal', x: 0, y: 0, fx: { blurRadius: 2 } })).toBe(false);
+    expect(supportsWebGlLayer({ visible: true, blend: 'normal', x: 10, y: 0 })).toBe(false);
+    expect(supportsWebGlLayer({ visible: true, blend: 'hue', x: 0, y: 0 })).toBe(false);
+    expect(supportsWebGlLayer({ visible: false, blend: 'hue', x: 10, y: 0 })).toBe(true);
   });
 });

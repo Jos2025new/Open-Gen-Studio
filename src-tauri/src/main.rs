@@ -139,9 +139,6 @@ fn configure_platform_gpu_env(mode: &str) {
             if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
                 std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
             }
-            if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
-                std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
-            }
         }
     }
     #[cfg(not(target_os = "linux"))]
@@ -175,12 +172,16 @@ fn main() {
 
             #[cfg(target_os = "windows")]
             {
-                let args = match gpu_mode.as_str() {
-                    "cpu" => "--disable-gpu --disable-gpu-compositing",
-                    "gpu" => "--ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy --enable-unsafe-webgpu",
-                    _ => "--enable-gpu-rasterization --enable-unsafe-webgpu",
-                };
-                builder = builder.additional_browser_args(args);
+                const WRY_DEFAULTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+                if gpu_mode == "cpu" {
+                    builder = builder.additional_browser_args(&format!(
+                        "{WRY_DEFAULTS} --disable-gpu --disable-gpu-compositing"
+                    ));
+                } else if gpu_mode == "gpu" {
+                    builder = builder.additional_browser_args(&format!(
+                        "{WRY_DEFAULTS} --ignore-gpu-blocklist --enable-gpu-rasterization"
+                    ));
+                }
             }
 
             builder.build()?;

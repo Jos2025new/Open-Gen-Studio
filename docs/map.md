@@ -20,7 +20,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 601 | 492 |
+| [types.ts](../src/engine/types.ts) | 602 | 492 |
 | [store.ts](../src/store/store.ts) | 435 | 544 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 231 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 171 | 1 |
@@ -77,7 +77,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 611 |
 | `src/store` | 24 | 550 |
 
-342 de 1070 módulos no tienen ningún test que los importe directamente.
+341 de 1070 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
