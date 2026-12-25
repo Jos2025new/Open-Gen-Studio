@@ -10,6 +10,7 @@ import { BROTLI_MAX_BYTES, handleUnbrotli } from './brotli.js';
 import { EPS_MAX_BYTES, handleEps } from './eps.js';
 import { PROVIDERS, createKeyStore, maskOf, sanitizeKeysInText } from './keys.js';
 import { handleJoin, joinArgs } from './media-join.js';
+import { handleHostAccounts } from './host-accounts.js';
 import { handleLocalGatewayProxy } from './local-gateway.js';
 import { handleProxy } from './provider-proxy.js';
 import { recordLosses, recordsBody } from './save-guard.js';
@@ -193,6 +194,10 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
       if (path === '/proxy' && req.method === 'POST') return handleProxy(req, res, keys);
       if (path === '/local-gateway' && req.method === 'POST') return handleLocalGatewayProxy(req, res);
       return send(405, 'method not allowed');
+    }
+
+    if (path === '/accounts' || path === '/accounts/test' || path === '/accounts/chat') {
+      return handleHostAccounts(req, res, path);
     }
 
     // Format 2 commit: the app sends the global record and only the sessions that changed (ADR 0014).
