@@ -57,7 +57,7 @@
 
 .settings.set-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container: settings / inline-size; }
 .settings-modal .pop-head { padding: 0.75rem 1rem; }
-.set-body { display: grid; grid-template-columns: clamp(8.75rem, 24%, 12.5rem) minmax(0, 1fr); flex: 1; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--border) 28%, transparent); }
+.set-body { display: grid; grid-template-columns: clamp(9.75rem, 26%, 13rem) minmax(0, 1fr); flex: 1; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--border) 28%, transparent); }
 
 .set-nav { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem 0.5rem; border-right: 1px solid color-mix(in srgb, var(--border) 28%, transparent); overflow-y: auto; }
 .set-nav > button { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0.25rem 0.5625rem; border-radius: 0.4375rem; color: var(--text-2); font-size: var(--fs-s); text-align: left; white-space: nowrap; }
@@ -68,6 +68,7 @@
 .set-nav-label { overflow: hidden; text-overflow: ellipsis; }
 
 .set-pane { overflow-y: auto; overflow-x: hidden; padding: 0.75rem 0.875rem 1rem; min-width: 0; }
+.set-pane [role="radiogroup"] { flex-wrap: wrap; max-width: 100%; }
 .set-pane > .set-note { margin: 0.125rem 0.25rem 0; }
 
 .set-group + .set-group { margin-top: 0.875rem; }

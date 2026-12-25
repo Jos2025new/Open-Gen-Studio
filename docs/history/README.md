@@ -110,6 +110,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [107: Paridad de comandos del agente (`projects.*`, `documents.*`, `sessions.new`) y aceleración GPU opcional Desktop/Designer con datos duros en integrada Intel (2026-12-24)](107-agent-commands-desktop-gpu.md).
 - [108: Studio Board (Designer pizarra vectorial + Nodes esencial), borrador vectorial, confirmación de borrado en iconos, Export Simple multipágina y móvil (2026-12-25)](108-studio-board-whiteboard-nodes.md).
 - [109: Propiedades semánticas de documento/páginas, Outline jerárquico, PDF bookmarks/meta y controles contextuales en embebido (2026-12-25)](109-doc-pages-props-outline.md).
+- [110: Models & Access — cuotas gratuitas (OpenRouter `:free`/OAuth PKCE, NVIDIA NIM), gateways locales loopback-only (OmniRoute/FreeLLMAPI/Ollama/LM Studio) y onboarding guiado (2026-12-25)](110-models-access-free-gateways.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

@@ -82,12 +82,16 @@ installOwnFonts();
 
 startKeySync();
 if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
-  void completeOpenRouterPkceFromUrl(window.location.href).then((done) => {
-    if (!done) return;
-    const clean = new URL(window.location.href);
-    clean.searchParams.delete('code');
-    window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
-  });
+  void completeOpenRouterPkceFromUrl(window.location.href)
+    .then((done) => {
+      if (!done) return;
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('code');
+      window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+    })
+    .catch(() => {
+      /* Ignore stale or mismatched OAuth codes on boot. */
+    });
 }
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

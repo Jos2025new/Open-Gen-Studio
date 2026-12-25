@@ -212,17 +212,14 @@ describe('LocalGatewaysSection', () => {
       await Promise.resolve();
     });
 
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/x/store/local-gateway',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          'X-OGS-Target': 'http://127.0.0.1:3001/v1/models',
-          'X-OGS-Method': 'GET',
-          'X-OGS': '1',
-        }),
-      }),
-    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [reqUrl, reqInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const reqHeaders = new Headers(reqInit.headers);
+    expect(reqUrl).toBe('/x/store/local-gateway');
+    expect(reqInit.method).toBe('POST');
+    expect(reqHeaders.get('X-OGS-Target')).toBe('http://127.0.0.1:3001/v1/models');
+    expect(reqHeaders.get('X-OGS-Method')).toBe('GET');
+    expect(reqHeaders.get('X-OGS')).toBe('1');
     expect(host.textContent).toContain('Connected · 2 models');
 
     // Use as active

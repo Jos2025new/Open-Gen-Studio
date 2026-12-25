@@ -21,7 +21,7 @@ export interface LocalGatewayConfig {
   preset: LocalGatewayPreset;
   /** Must be loopback http(s)://127.0.0.1:<port>/v1 or http(s)://localhost:<port>/v1 */
   baseUrl: string;
-  /** Key marker (`ogs:****1234`) when a key is stored in the local keyring, or empty when no key is required. */
+  /** Optional local token sent only to this loopback service (empty when no auth is required). */
   apiKey?: string;
   enabled: boolean;
 }

@@ -6,7 +6,7 @@ import {
   type LocalGatewayConfig,
   type LocalGatewayPreset,
 } from '../../../engine/accessTypes';
-import { LOCAL_WRITE } from '../../../lib/disk';
+import { isLoopbackUrl, normalizeGatewayBaseUrl, testLocalGateway } from '../../../engine/providers/localGateway';
 import { setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
 import { Button, Toggle } from '../../ui/primitives';
@@ -15,34 +15,6 @@ import { SetGroup } from './SettingsRows';
 type TestState = { status: 'testing' | 'ok' | 'error'; message: string };
 
 const PRESET_ORDER: LocalGatewayPreset[] = ['omniroute', 'freellm', 'ollama', 'lmstudio', 'custom'];
-
-function isLoopbackUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    return u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '[::1]';
-  } catch {
-    return false;
-  }
-}
-
-function normalizeBaseUrl(raw: string): string {
-  return raw.trim().replace(/\/+$/, '');
-}
-
-async function readGatewayError(res: Response): Promise<string> {
-  const text = await res.text().catch(() => '');
-  if (!text) return `Gateway returned HTTP ${res.status}`;
-  try {
-    const parsed = JSON.parse(text) as { error?: string | { message?: string }; message?: string };
-    if (typeof parsed.error === 'string' && parsed.error) return parsed.error;
-    if (parsed.error && typeof parsed.error === 'object' && parsed.error.message) return parsed.error.message;
-    if (parsed.message) return parsed.message;
-  } catch {
-    /* plain text response */
-  }
-  return text.slice(0, 180);
-}
 
 /** Settings -> Models & Access -> Local gateways: manage loopback OpenAI-compatible gateways. */
 export function LocalGatewaysSection() {
@@ -77,7 +49,7 @@ export function LocalGatewaysSection() {
 
   const addGateway = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUrl = normalizeBaseUrl(baseUrl);
+    const cleanUrl = normalizeGatewayBaseUrl(baseUrl);
     if (!cleanUrl || !isLoopbackUrl(cleanUrl)) {
       setFormError('Use a loopback HTTP(S) URL such as http://127.0.0.1:3001/v1 or http://localhost:11434/v1.');
       return;
@@ -157,33 +129,17 @@ export function LocalGatewaysSection() {
   };
 
   const testConnection = async (gw: LocalGatewayConfig) => {
-    const base = normalizeBaseUrl(gw.baseUrl);
     setTests((prev) => ({ ...prev, [gw.id]: { status: 'testing', message: 'Testing…' } }));
-    try {
-      const headers: Record<string, string> = {
-        'X-OGS-Target': `${base}/models`,
-        'X-OGS-Method': 'GET',
-        ...LOCAL_WRITE,
-      };
-      if (gw.apiKey?.trim()) headers.Authorization = `Bearer ${gw.apiKey.trim()}`;
-      const res = await fetch('/x/store/local-gateway', { method: 'POST', headers });
-      if (!res.ok) {
-        const msg = await readGatewayError(res);
-        setTests((prev) => ({ ...prev, [gw.id]: { status: 'error', message: msg } }));
-        return;
-      }
-      const data = (await res.json()) as { data?: unknown[]; models?: unknown[] };
-      const count = Array.isArray(data.data) ? data.data.length : Array.isArray(data.models) ? data.models.length : 0;
-      setTests((prev) => ({
-        ...prev,
-        [gw.id]: { status: 'ok', message: `Connected · ${count} ${count === 1 ? 'model' : 'models'}` },
-      }));
-    } catch (err) {
-      setTests((prev) => ({
-        ...prev,
-        [gw.id]: { status: 'error', message: err instanceof Error && err.message ? err.message : `Could not reach ${base}` },
-      }));
+    const res = await testLocalGateway(gw);
+    if (!res.ok) {
+      setTests((prev) => ({ ...prev, [gw.id]: { status: 'error', message: res.error || `Could not reach ${gw.baseUrl}` } }));
+      return;
     }
+    const count = res.models.length;
+    setTests((prev) => ({
+      ...prev,
+      [gw.id]: { status: 'ok', message: `Connected · ${count} ${count === 1 ? 'model' : 'models'}` },
+    }));
   };
 
   return (

@@ -1,4 +1,5 @@
 import type { AccessKind } from '../../engine/accessTypes';
+import { isFreeLlmModel as isFreeProviderLlmModel } from '../../engine/providers/openrouterFree';
 import type { LlmProviderId } from '../../engine/types';
 import './AccessBadge.css';
 
@@ -19,7 +20,7 @@ const ACCESS_TIPS: Record<AccessKind, string> = {
 /** True when a model is explicitly marked or priced as free ($0/$0, :free, or openrouter/free). */
 export function isFreeLlmModel(model?: { id: string; inputPrice?: number; outputPrice?: number }): boolean {
   if (!model) return false;
-  return model.id === 'openrouter/free' || model.id.endsWith(':free') || (model.inputPrice === 0 && model.outputPrice === 0);
+  return isFreeProviderLlmModel('openrouter', model);
 }
 
 /** Maps an LLM provider and optional model metadata to its user-facing access pill kind. */
