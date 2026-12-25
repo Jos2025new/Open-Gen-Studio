@@ -309,9 +309,14 @@
     border-left: 0;
   }
 
+  .app:has(.workspace.ws-chat.has-studio-board.studio-mobile-board) .sidebar.is-folded,
+  .app:has(.workspace.ws-chat.has-studio-board.studio-mobile-board) .sidebar.is-folded .brand {
+    height: 2.5rem;
+  }
+
   .studio-board .studio-views {
-    min-height: var(--m-topbar-h);
-    padding: 0 var(--sp-2) 0 3.25rem;
+    min-height: 2.5rem;
+    padding: 0 var(--sp-2) 0 3.125rem;
   }
 
   .studio-board .studio-view {
