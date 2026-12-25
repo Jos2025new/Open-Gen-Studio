@@ -123,6 +123,12 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         return;
       }
       if (precision.frame && !wireframe && fxEnabled) {
+        if (useInfinite && !clipViewToPages) {
+          // Paint off-page infinite pasteboard content first, then overlay the linear high-precision page frame on (0,0,W,H).
+          target.save();
+          drawDoc(target, doc, { hideLayerId: editingText ?? undefined, unclipped: true, viewport });
+          target.restore();
+        }
         target.drawImage(precision.frame.canvas, 0, 0);
         recordPrecisionRender(doc.id, precision.frame.backend);
       } else {

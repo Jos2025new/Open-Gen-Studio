@@ -3,13 +3,13 @@ import type { DesignDoc, VectorShape } from '../../engine/types';
 import type { Stroke } from '../../engine/strokeTypes';
 import type { DesignTool } from '../../engine/design/rules';
 import { patchLayer } from '../../engine/design/actions';
-import { patchPickedShapes } from '../../engine/design/multiObjectOps';
+import { patchPickedShapes, patchPickedStrokes } from '../../engine/design/multiObjectOps';
 import { objectPicks, useObjectSelection } from '../../engine/design/objectSelection';
 import { paintOpacity, paintOpacityPatch } from '../../engine/design/shapeLook';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ElementsCard } from '../designer/ElementsCard';
-import { restyleStrokes, strokePageScale } from '../designer/StrokeEditBar';
+import { strokePageScale } from '../designer/StrokeEditBar';
 import type { TokenRef } from '../../engine/libraryTypes';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { InlineColor, InlineSlider, useHistoryDrag } from '../designer/InlineControls';
@@ -153,10 +153,10 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
       size: {
         label: 'Stroke', unit: 'px', min: 0, max: 40, value: refShape.strokeWidth,
         set: (strokeWidth: number) => {
-          const patch = strokeWidth > 0 && !refShape.stroke
-            ? { strokeWidth, stroke: uiShape.stroke ?? '#ffffff' }
-            : { strokeWidth };
-          patchPickedShapes(sessionId, doc.id, doc, picks, patch);
+          const fallbackColor = useStore.getState().ui.shape.stroke ?? '#ffffff';
+          patchPickedShapes(sessionId, doc.id, doc, picks, (s) => (
+            strokeWidth > 0 && !s.stroke ? { strokeWidth, stroke: fallbackColor } : { strokeWidth }
+          ));
         },
         disabled: false,
       },
@@ -164,8 +164,11 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
         color: refShape.stroke,
         token: tokenOf(refShape, 'stroke'),
         onColor: (c: string, t?: TokenRef, p?: TokenRef) => {
-          const widthPatch = refShape.strokeWidth > 0 ? {} : { strokeWidth: 2 };
-          patchPickedShapes(sessionId, doc.id, doc, picks, { ...tokenPatch('stroke', c, t, p), ...widthPatch });
+          const colorPatch = tokenPatch('stroke', c, t, p);
+          patchPickedShapes(sessionId, doc.id, doc, picks, (s) => ({
+            ...colorPatch,
+            ...(s.strokeWidth > 0 ? {} : { strokeWidth: 2 }),
+          }));
         },
         onClear: () => patchPickedShapes(sessionId, doc.id, doc, picks, { stroke: null, strokeToken: undefined, strokeWidth: 0 }),
       } as StrokeControl,
@@ -183,7 +186,10 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
   const refStroke = pickedStrokeGroups[0]?.strokes[0];
   if (refStroke) {
     const applyStrokes = (patch: Partial<Stroke>) => {
-      for (const g of pickedStrokeGroups) restyleStrokes(sessionId, doc, g.layerId, g.strokes.map((s) => s.id), patch);
+      patchPickedStrokes(sessionId, doc.id, doc, picks, (s) => ({
+        ...patch,
+        ...(patch.size !== undefined ? { size: patch.size / strokePageScale(s) } : {}),
+      }));
     };
     return {
       color: refStroke.color,

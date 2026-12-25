@@ -3,6 +3,10 @@ import { reconcileDeletionNotices, toast, useStore } from '../../store/store';
 import { applyEdit } from '../../engine/nodecore/edit';
 import { graphEditProblem, lockedNodes } from '../../engine/flow/locks';
 import { graphHistory, historyRevision, subscribeGraphHistory, travelGraph } from '../../engine/flow/history';
+import type { Generation, GraphNode } from '../../engine/types';
+
+const hasRunningGraphNode = (nodes: readonly GraphNode[] | undefined, generations: Record<string, Generation>): boolean =>
+  Boolean(nodes?.some((n) => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(generations[n.data.generationId!]?.status)));
 
 /** Shared Undo/Redo state, travel action and optional scoped Ctrl+Z/Y shortcuts for Full Nodes and Embedded Nodes. */
 export function useGraphHistory(
@@ -10,11 +14,7 @@ export function useGraphHistory(
   opts: { keyboard?: boolean; insideRef?: RefObject<boolean>; onTravel?: () => void } = {},
 ) {
   const { keyboard = true, insideRef, onTravel } = opts;
-  const hasRunning = useStore(
-    (s) => s.sessions[sessionId]?.graph.nodes.some(
-      (n) => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(s.generations[n.data.generationId!]?.status),
-    ) ?? false,
-  );
+  const hasRunning = useStore((s) => hasRunningGraphNode(s.sessions[sessionId]?.graph.nodes, s.generations));
   useSyncExternalStore(subscribeGraphHistory, historyRevision);
   const past = graphHistory(sessionId, 'undo');
   const future = graphHistory(sessionId, 'redo');
@@ -24,9 +24,7 @@ export function useGraphHistory(
     const st = useStore.getState();
     const current = st.sessions[sessionId]?.graph;
     if (!current) return;
-    const busy = lockedNodes(sessionId).size > 0 || current.nodes.some(
-      (n) => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(st.generations[n.data.generationId!]?.status),
-    );
+    const busy = lockedNodes(sessionId).size > 0 || hasRunningGraphNode(current.nodes, st.generations);
     if (busy) return;
     travelGraph(sessionId, current, dir, count, (next) => {
       const problem = graphEditProblem(sessionId, current, next);

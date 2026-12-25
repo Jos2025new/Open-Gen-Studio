@@ -13,7 +13,7 @@ export const STROKE_MODES = ['move', 'bend', 'cut', 'erase'] as const;
 
 export const strokePageScale = (s: Stroke) => (s.size ? bakeStroke(s).size / s.size : 1);
 
-export function restyleStrokes(sessionId: string, doc: DesignDoc, layerId: string, ids: string[], patch: Partial<Stroke>): void {
+function restyleStrokes(sessionId: string, doc: DesignDoc, layerId: string, ids: string[], patch: Partial<Stroke>): void {
   const l = (getDoc(sessionId, doc.id) ?? doc).layers.find((x) => x.id === layerId);
   if (l?.type !== 'vector' || l.locked) return;
   // Size is shown and set as drawn on the page: a stroke scaled by its matrix keeps that scale.

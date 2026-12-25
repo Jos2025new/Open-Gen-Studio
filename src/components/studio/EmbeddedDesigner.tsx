@@ -16,7 +16,7 @@ export const EMBEDDED_FIT_BOTTOM = 68;
  * The Designer inside Studio's board (whiteboard-first):
  * Top bar: File | + --- Pan | Undo | Redo | ZoomPill | Pages | Download | More
  * Stage: infinite Inkscape-style pasteboard + forced auto-select
- * Bottom bar: Select | Elements | Lineart | Eraser | Text --- Size · Transparency · Color · Layers
+ * Bottom bar: Select | Elements | Lineart | Eraser | Text --- Size/Stroke · Opacity · Color · Layers
  */
 export function EmbeddedDesigner() {
   const session = useStore((s) => s.sessions[s.activeSessionId]);
