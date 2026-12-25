@@ -236,7 +236,6 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
 
     child.stdin?.on('error', () => undefined);
     child.stdin?.write('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"open-gen-studio","version":"0.6.0"}}}\n');
-    child.stdin?.end();
   });
 }
 
@@ -406,6 +405,16 @@ export function createHostAccountsHandler(opts = {}) {
           }
         } catch { /* plain text output */ }
       }
+      if (AUTH_ERR_RE.test(combined)) {
+        return {
+          id: spec.id,
+          label: spec.label,
+          runtime: spec.runtime,
+          status: EXPIRED_RE.test(combined) ? 'expired' : 'login_required',
+          detail: firstLine(combined) || spec.loginHint,
+          ...(version ? { version } : {}),
+        };
+      }
       return {
         id: spec.id,
         label: spec.label,
@@ -514,7 +523,8 @@ export function createHostAccountsHandler(opts = {}) {
       try {
         parsed = JSON.parse(line);
       } catch {
-        sendDelta(line);
+        // Ignore non-JSON startup banners/warnings on stdout; preserve for auth/error diagnostics.
+        stderr += `${line}\n`;
         return;
       }
       if (!parsed || typeof parsed !== 'object') return;
@@ -566,7 +576,6 @@ export function createHostAccountsHandler(opts = {}) {
           method: 'session/prompt',
           params: { sessionId, prompt: [{ type: 'text', text: promptText }] },
         })}\n`);
-        child.stdin?.end();
         return;
       }
 

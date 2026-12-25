@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ExternalLink, RefreshCw, Users } from '../../ui/icons';
 import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type HostAccountId, type HostAccountSlot } from '../../../engine/accessTypes';
+import { loadLlmCatalog } from '../../../engine/catalog';
 import { fetchHostAccounts, testHostAccount } from '../../../engine/providers/hostAccount';
 import { setSettings, toast, useStore } from '../../../store/store';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
 
-function statusPill(status: AccountStatus, isActive: boolean): { className: string; dataStatus: string; text: string } {
+function statusPill(status: AccountStatus, isActive: boolean, hasServerStatus: boolean): { className: string; dataStatus: string; text: string } {
+  if (hasServerStatus && (status === 'expired' || status === 'login_required' || status === 'not_detected')) {
+    if (status === 'expired') return { className: 'acc-status is-expired', dataStatus: 'expired', text: 'Expired' };
+    if (status === 'login_required') return { className: 'acc-status is-login_required', dataStatus: 'login_required', text: 'Sign in needed' };
+    return { className: 'acc-status is-not_detected', dataStatus: 'not_detected', text: 'Not installed' };
+  }
   if (isActive) return { className: 'acc-status is-connected', dataStatus: 'active', text: 'Active' };
   if (status === 'available' || status === 'connected') {
     return { className: 'acc-status is-available', dataStatus: status, text: 'Ready' };
@@ -62,6 +68,7 @@ export function HostAccountsSection() {
         modelPinned: false,
       },
     }));
+    void loadLlmCatalog('host_account', { force: true });
     toast(`${label} is active for your agent`, 'success');
   };
 
@@ -92,7 +99,9 @@ export function HostAccountsSection() {
         ? `${label} connection works`
         : nextStatus === 'login_required' || nextStatus === 'expired'
           ? (slot?.loginHint ?? 'Sign in to this app and check again.')
-          : (account.detail || `Could not reach ${label}.`);
+          : nextStatus === 'not_detected'
+            ? `${label} is not installed on this computer.`
+            : (account.detail || `Could not reach ${label}.`);
       setTestNotes((prev) => ({ ...prev, [id]: { ok, message } }));
       toast(message, ok ? 'success' : 'error');
     } catch {
@@ -113,7 +122,7 @@ export function HostAccountsSection() {
         const isActive = settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id;
         const isReady = status === 'available' || status === 'connected';
         const needsLogin = status === 'login_required' || status === 'expired';
-        const pill = statusPill(status, isActive);
+        const pill = statusPill(status, isActive, Boolean(server));
         const testNote = testNotes[slot.id];
         const subtitle = needsLogin ? (slot.loginHint ?? slot.detail) : slot.detail;
 

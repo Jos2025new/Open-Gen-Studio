@@ -223,7 +223,8 @@ describe('probeHostAccount (codex, claude, antigravity)', () => {
       expect(opts.shell).toBe(false);
       const child = createFakeChild();
       queueMicrotask(() => {
-        expect(child.stdin.ended).toBe(true);
+        // ACP is a bidirectional JSON-RPC server: stdin stays open while awaiting initialize response.
+        expect(child.stdin.ended).toBe(false);
         const req = JSON.parse(child.stdin.written.trim());
         expect(req).toMatchObject({ jsonrpc: '2.0', id: 1, method: 'initialize' });
         if (mode.state === 'available') {
@@ -317,7 +318,8 @@ describe('POST /accounts/chat streaming conversion', () => {
     expect(capturedChild?.stdin.written).toContain('User:\nSay hi');
 
     const sse = parseSseContents(res.text);
-    expect(sse.deltas).toEqual(['Hello ', 'world', '!', 'raw fallback line']);
+    // Non-JSON stdout banners/lines are kept for diagnostics, never leaked into assistant SSE deltas.
+    expect(sse.deltas).toEqual(['Hello ', 'world', '!']);
     expect(sse.finishReason).toBe('stop');
     expect(sse.done).toBe(true);
   });
@@ -415,7 +417,7 @@ describe('POST /accounts/chat streaming conversion', () => {
 
     expect(res.status).toBe(200);
     expect(sentMethods).toEqual(['initialize', 'session/new', 'session/prompt']);
-    expect(capturedChild?.stdin.ended).toBe(true);
+    expect(capturedChild?.killed).toBe(true);
     const sse = parseSseContents(res.text);
     expect(sse.deltas).toEqual(['Shot 1: ', 'Wide angle']);
     expect(sse.finishReason).toBe('stop');

@@ -7,10 +7,12 @@ import type { LlmProviderId } from './types';
 const get = () => useStore.getState();
 const llmInflight = new Map<LlmProviderId, Promise<void>>();
 let loadedGwKey = '';
+let loadedHostId = '';
 const gwKey = () => {
   const g = activeLocalGateway(get().settings);
   return g ? `${g.id}|${g.baseUrl}` : '';
 };
+const hostKey = () => get().settings.activeHostAccountId || '';
 
 function pickAgentLlm(provider: LlmProviderId, models: LlmModel[], tier: AgentTier, freeOnly?: boolean): string | undefined {
   if (provider === 'openrouter' && freeOnly) {
@@ -28,7 +30,8 @@ function pickAgentLlm(provider: LlmProviderId, models: LlmModel[], tier: AgentTi
 /** All callers can await the same catalog load, including one started by the app at startup. */
 export function loadLlmCatalog(provider: LlmProviderId, opts?: { force?: boolean }): Promise<void> {
   const staleGw = provider === 'local_gateway' && loadedGwKey !== gwKey();
-  if (!opts?.force && !staleGw) {
+  const staleHost = provider === 'host_account' && loadedHostId !== hostKey();
+  if (!opts?.force && !staleGw && !staleHost) {
     const existing = llmInflight.get(provider);
     if (existing) return existing;
     if (get().catalog.llmStatus[provider] === 'ready') return Promise.resolve();
@@ -46,13 +49,16 @@ async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
     const settings = get().settings;
     const gw = provider === 'local_gateway' ? activeLocalGateway(settings) : undefined;
     const key = gw ? `${gw.id}|${gw.baseUrl}` : '';
+    const hostId = provider === 'host_account' ? (settings.activeHostAccountId || '') : '';
     const models = await listLlmModels(provider, {
       gateway: gw,
       apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined,
       hostAccountId: provider === 'host_account' ? settings.activeHostAccountId : undefined,
     });
     if (provider === 'local_gateway' && key !== gwKey()) return;
+    if (provider === 'host_account' && hostId !== hostKey()) return;
     if (provider === 'local_gateway') loadedGwKey = key;
+    if (provider === 'host_account') loadedHostId = hostId;
     setCatalog((c) => ({ llm: { ...c.llm, [provider]: models }, llmStatus: { ...c.llmStatus, [provider]: 'ready' } }));
     const { agent, openrouterFreeOnly } = get().settings;
     const blockedPaid = provider === 'openrouter' && openrouterFreeOnly && agent.model && !isFreeLlmModel('openrouter', { id: agent.model });
