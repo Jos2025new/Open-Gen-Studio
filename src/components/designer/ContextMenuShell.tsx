@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { moveMenuFocus } from '../../lib/menuNav';
 
 /**
@@ -34,11 +35,12 @@ export function ContextMenuShell({ at, label, onClose, reclamp, children }: {
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); };
   }, [onClose]);
 
-  return (
+  const menu = (
     <div ref={ref} className="stage-ctx-menu" role="menu" aria-label={label} style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}
       // Every key pressed in the menu stays in it (arrows, Delete, Ctrl+Z never nudge, delete or undo on the board).
       onKeyDown={(e) => { e.stopPropagation(); if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ref.current) { e.preventDefault(); moveMenuFocus(ref.current, e.key === 'ArrowDown' ? 1 : -1); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.preventDefault(); }}>
       <div className="menu">{children({ subLeft, run: (fn) => { fn(); onClose(); } })}</div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(menu, document.body) : menu;
 }
