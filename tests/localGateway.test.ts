@@ -293,15 +293,19 @@ describe('client localGateway helpers', () => {
     expect(isLoopbackUrl('file:///etc/passwd')).toBe(false);
   });
 
-  it('parseOpenAiModels converts /v1/models items with tools=true and zero prices', () => {
-    const models = parseOpenAiModels([
+  it('parseOpenAiModels leaves router prices unpriced by default and sets $0 only for localOnly runtimes', () => {
+    const raw = [
       { id: 'qwen2.5:14b', context_window: 32768 },
       { id: 'qwen2.5:14b' }, // duplicate skipped
       { id: 'omni/claude-sonnet', name: 'Claude Sonnet', context_length: 200000, vision: true, reasoning: true, description: 'Routed locally' },
       { owned_by: 'nobody' }, // missing id skipped
       null,
+    ];
+    expect(parseOpenAiModels(raw)).toEqual([
+      { id: 'qwen2.5:14b', name: 'qwen2.5:14b', tools: true, contextLength: 32768 },
+      { id: 'omni/claude-sonnet', name: 'Claude Sonnet', tools: true, vision: true, reasoning: true, description: 'Routed locally', contextLength: 200000 },
     ]);
-    expect(models).toEqual([
+    expect(parseOpenAiModels(raw, { localOnly: true })).toEqual([
       { id: 'qwen2.5:14b', name: 'qwen2.5:14b', tools: true, contextLength: 32768, inputPrice: 0, outputPrice: 0 },
       { id: 'omni/claude-sonnet', name: 'Claude Sonnet', tools: true, vision: true, reasoning: true, description: 'Routed locally', contextLength: 200000, inputPrice: 0, outputPrice: 0 },
     ]);

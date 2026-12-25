@@ -202,7 +202,6 @@ export const ignoreExcess = (sessionId: string, itemId: string): void => { updat
 export const rerunNote = (e: Estimate, sessionId?: string): string => budgetVerdict(e, { sessionId }).text ?? 'The execution changed. Review and approve again.';
 
 export function llmCallEstimate(provider: LlmProviderId, model: string): Estimate {
-  if (provider === 'host_account' || provider === 'local_gateway') return { usd: 0, approximate: false };
   const m = get().catalog.llm[provider]?.find((x) => x.id === model);
   if (m?.inputPrice == null || m.outputPrice == null || !Number.isFinite(m.inputPrice) || !Number.isFinite(m.outputPrice)) return { usd: null, approximate: true };
   if (m.inputPrice === 0 && m.outputPrice === 0) return { usd: 0, approximate: false };

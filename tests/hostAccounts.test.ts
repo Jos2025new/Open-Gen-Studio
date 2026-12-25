@@ -222,19 +222,37 @@ describe('probeHostAccount (codex, claude, antigravity)', () => {
       expect(args).toEqual(['acp']);
       expect(opts.shell).toBe(false);
       const child = createFakeChild();
-      queueMicrotask(() => {
-        // ACP is a bidirectional JSON-RPC server: stdin stays open while awaiting initialize response.
-        expect(child.stdin.ended).toBe(false);
-        const req = JSON.parse(child.stdin.written.trim());
-        expect(req).toMatchObject({ jsonrpc: '2.0', id: 1, method: 'initialize' });
-        if (mode.state === 'available') {
-          child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { protocolVersion: 1 } }) + '\n');
-        } else if (mode.state === 'expired') {
-          child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32001, message: 'Session expired' } }) + '\n');
-        } else {
-          child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Authentication required' } }) + '\n');
+      const origWrite = child.stdin.write.bind(child.stdin);
+      let buf = '';
+      child.stdin.write = ((chunk: unknown, ...rest: unknown[]) => {
+        const ret = origWrite(chunk as string, ...(rest as []));
+        buf += String(chunk);
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          const req = JSON.parse(line);
+          queueMicrotask(() => {
+            if (req.method === 'initialize') {
+              expect(child.stdin.ended).toBe(false);
+              expect(req.params).toMatchObject({ protocolVersion: 1, clientCapabilities: {} });
+              if (mode.state === 'expired') {
+                child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, error: { code: -32001, message: 'Session expired' } }) + '\n');
+              } else {
+                child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { protocolVersion: 1 } }) + '\n');
+              }
+            } else if (req.method === 'session/new') {
+              if (mode.state === 'available') {
+                child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { sessionId: 'ses_probe' } }) + '\n');
+              } else {
+                child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, error: { code: -32000, message: 'Authentication required' } }) + '\n');
+              }
+            }
+          });
         }
-      });
+        return ret;
+      }) as typeof child.stdin.write;
       return child;
     });
 
@@ -255,21 +273,28 @@ describe('probeHostAccount (codex, claude, antigravity)', () => {
     expect((await handler.probeHostAccount('antigravity')).status).toBe('not_detected');
   });
 
-  it('GET /accounts probes all 3 accounts and POST /accounts/test tests one account', async () => {
+  it('POST /accounts/probe probes all 3 accounts and POST /accounts/test tests one account', async () => {
     const execFileFn = vi.fn((bin: string, args: string[], _opts: unknown, cb: (err: unknown, out?: string) => void) => {
       if (args[0] === '--version') return cb(null, `${bin} 1.0.0`);
       return cb(null, 'ok');
     });
     const spawnFn = vi.fn(() => {
       const child = createFakeChild();
-      queueMicrotask(() => {
-        child.stdout.write('{"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n');
-      });
+      const origWrite = child.stdin.write.bind(child.stdin);
+      child.stdin.write = ((chunk: unknown, ...rest: unknown[]) => {
+        const ret = origWrite(chunk as string, ...(rest as []));
+        const msg = JSON.parse(String(chunk).trim());
+        queueMicrotask(() => {
+          if (msg.method === 'initialize') child.stdout.write('{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}\n');
+          if (msg.method === 'session/new') child.stdout.write('{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}\n');
+        });
+        return ret;
+      }) as typeof child.stdin.write;
       return child;
     });
     const handler = createHostAccountsHandler({ execFileFn, spawnFn });
 
-    const listRes = await callHandler(handler, 'GET', '/accounts');
+    const listRes = await callHandler(handler, 'POST', '/accounts/probe', {});
     expect(listRes.status).toBe(200);
     expect(listRes.headers['cache-control']).toBe('no-store');
     const { accounts } = JSON.parse(listRes.text);
@@ -287,7 +312,7 @@ describe('POST /accounts/chat streaming conversion', () => {
     let capturedChild: ReturnType<typeof createFakeChild> | null = null;
     const spawnFn = vi.fn((bin: string, args: string[], opts: Record<string, unknown>) => {
       expect(bin).toBe('codex');
-      expect(args).toEqual(['exec', '--json', '--skip-git-repo-check', '-']);
+      expect(args).toEqual(['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check', '-']);
       expect(opts.shell).toBe(false);
       const child = createFakeChild();
       capturedChild = child;
@@ -328,7 +353,7 @@ describe('POST /accounts/chat streaming conversion', () => {
     let capturedChild: ReturnType<typeof createFakeChild> | null = null;
     const spawnFn = vi.fn((bin: string, args: string[], opts: Record<string, unknown>) => {
       expect(bin).toBe('claude');
-      expect(args).toEqual(['-p', '--output-format', 'stream-json', '--verbose']);
+      expect(args).toEqual(['-p', '--tools', '', '--output-format', 'stream-json', '--verbose']);
       expect(opts.shell).toBe(false);
       const child = createFakeChild();
       capturedChild = child;
@@ -380,15 +405,24 @@ describe('POST /accounts/chat streaming conversion', () => {
           buf = buf.slice(nl + 1);
           if (!line) continue;
           const msg = JSON.parse(line);
-          sentMethods.push(msg.method);
+          if (msg.method) sentMethods.push(msg.method);
           queueMicrotask(() => {
             if (msg.method === 'initialize') {
+              expect(msg.params).toMatchObject({ protocolVersion: 1, clientCapabilities: {} });
               child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: 1 } }) + '\n');
             } else if (msg.method === 'session/new') {
               child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 'ses_acp_1' } }) + '\n');
             } else if (msg.method === 'session/prompt') {
               expect(msg.params.sessionId).toBe('ses_acp_1');
               expect(msg.params.prompt).toEqual([{ type: 'text', text: 'Create a shot list' }]);
+              // Simulate a bidirectional permission request from the ACP server: bridge must cancel it, not deadlock!
+              child.stdout.write(JSON.stringify({
+                jsonrpc: '2.0',
+                id: 99,
+                method: 'session/request_permission',
+                params: { sessionId: 'ses_acp_1', toolCall: { title: 'Write file' } },
+              }) + '\n');
+            } else if (msg.id === 99 && msg.result?.outcome?.outcome === 'cancelled') {
               child.stdout.write(JSON.stringify({
                 jsonrpc: '2.0',
                 method: 'session/update',
@@ -399,7 +433,7 @@ describe('POST /accounts/chat streaming conversion', () => {
                 method: 'session/update',
                 params: { sessionId: 'ses_acp_1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Wide angle' } } },
               }) + '\n');
-              child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } }) + '\n');
+              child.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 3, result: { stopReason: 'end_turn' } }) + '\n');
             }
           });
         }
@@ -465,15 +499,18 @@ describe('security, adversarial inputs, and abort handling', () => {
     expect(r401.status).toBe(401);
   });
 
-  it('enforces local-store loopback, X-OGS, Origin, and HTTP method checks (403/405)', async () => {
+  it('enforces local-store loopback, X-OGS, Origin, and HTTP method checks (403/405) without spawning processes', async () => {
     const mw = setupMiddleware();
 
-    expect((await callMw(mw(), 'GET', '/x/store/accounts', {}, undefined, '192.168.1.10')).status).toBe(403);
+    expect((await callMw(mw(), 'POST', '/x/store/accounts/probe', {}, '{}', '192.168.1.10')).status).toBe(403);
+    expect((await callMw(mw(), 'POST', '/x/store/accounts/probe', { 'x-ogs': '0' }, '{}')).status).toBe(403);
+    expect((await callMw(mw(), 'POST', '/x/store/accounts/probe', { origin: 'https://evil.example' }, '{}')).status).toBe(403);
     expect((await callMw(mw(), 'POST', '/x/store/accounts/test', { 'x-ogs': '0' }, JSON.stringify({ id: 'codex' }))).status).toBe(403);
     expect((await callMw(mw(), 'POST', '/x/store/accounts/chat', { origin: 'https://evil.example' }, JSON.stringify({ id: 'codex', prompt: 'hi' }))).status).toBe(403);
     expect((await callMw(mw(), 'POST', '/x/store/accounts/chat', {}, JSON.stringify({ id: 'codex', prompt: 'hi' }), '10.0.0.5')).status).toBe(403);
 
-    expect((await callMw(mw(), 'POST', '/x/store/accounts')).status).toBe(405);
+    // GET on any /accounts/* route is rejected (404/405), preventing cross-origin GET process spawning
+    expect((await callMw(mw(), 'GET', '/x/store/accounts/probe')).status).toBe(405);
     expect((await callMw(mw(), 'GET', '/x/store/accounts/test')).status).toBe(405);
     expect((await callMw(mw(), 'GET', '/x/store/accounts/chat')).status).toBe(405);
   });
@@ -510,16 +547,18 @@ describe('client hostAccount helpers', () => {
       accounts: [{ id: 'codex', status: 'available', detail: 'Signed in via ChatGPT' }],
     }), { status: 200 })));
 
-    const list = await fetchHostAccounts();
-    expect(list).toHaveLength(3);
-    const codex = list.find((a) => a.id === 'codex');
+    const res = await fetchHostAccounts();
+    expect(res.ok).toBe(true);
+    expect(res.accounts).toHaveLength(3);
+    const codex = res.accounts.find((a) => a.id === 'codex');
     expect(codex?.status).toBe('available');
     expect(codex?.detail).toBe('Signed in via ChatGPT');
     expect(codex?.loginHint).toContain('codex login');
 
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     const fallback = await fetchHostAccounts();
-    expect(fallback).toEqual(WAVE2_ACCOUNT_SLOTS);
+    expect(fallback.ok).toBe(false);
+    expect(fallback.accounts).toEqual(WAVE2_ACCOUNT_SLOTS);
   });
 
   it('testHostAccount, listHostAccountModels, and chatHostAccount call the right endpoints and headers', async () => {
@@ -544,11 +583,10 @@ describe('client hostAccount helpers', () => {
     expect(listHostAccountModels('antigravity')).toEqual([
       {
         id: 'host:antigravity',
-        name: 'Antigravity (Subscription)',
+        name: 'Antigravity (Local account)',
         tools: false,
-        inputPrice: 0,
-        outputPrice: 0,
-        description: 'Chat & creative direction via your local Antigravity subscription ($0 API cost).',
+        vision: false,
+        description: "Chat & creative direction via Antigravity (no app tools or image analysis; uses your CLI's active sign-in).",
       },
     ]);
 
@@ -561,5 +599,40 @@ describe('client hostAccount helpers', () => {
       system: 'Sys',
       messages: [{ role: 'user', content: 'Hi' }],
     });
+  });
+
+  it('isolates spawned CLIs with allowlisted env (strips canary secrets), empty temp cwd, and enforces max concurrency (429)', async () => {
+    const prevCanary = process.env.OGS_CANARY_SECRET_KEY;
+    const prevOpenAi = process.env.OPENAI_API_KEY;
+    process.env.OGS_CANARY_SECRET_KEY = 'canary-do-not-leak';
+    process.env.OPENAI_API_KEY = 'sk-do-not-leak';
+    const spawned: Array<{ opts: Record<string, unknown>; child: ReturnType<typeof createFakeChild> }> = [];
+    const spawnFn = vi.fn((_bin: string, _args: string[], opts: Record<string, unknown>) => {
+      const child = createFakeChild();
+      spawned.push({ opts, child });
+      return child;
+    });
+    try {
+      const handler = createHostAccountsHandler({ execFileFn: vi.fn(), spawnFn });
+      const p1 = callHandler(handler, 'POST', '/accounts/chat', { id: 'codex', prompt: 'turn 1' });
+      const p2 = callHandler(handler, 'POST', '/accounts/chat', { id: 'claude', prompt: 'turn 2' });
+      await new Promise((r) => setTimeout(r, 15));
+      expect(spawned).toHaveLength(2);
+      for (const s of spawned) {
+        const env = s.opts.env as Record<string, string>;
+        expect(env.OGS_CANARY_SECRET_KEY).toBeUndefined();
+        expect(env.OPENAI_API_KEY).toBeUndefined();
+        expect(String(s.opts.cwd)).not.toBe(process.cwd());
+        expect(String(s.opts.cwd)).toContain('ogs-host-');
+      }
+      // 3rd concurrent chat must be rejected with 429 Too Many Requests
+      const r429 = await callHandler(handler, 'POST', '/accounts/chat', { id: 'codex', prompt: 'turn 3' });
+      expect(r429.status).toBe(429);
+      for (const s of spawned) { s.child.emit('close', 0); }
+      await Promise.all([p1, p2]);
+    } finally {
+      if (prevCanary === undefined) delete process.env.OGS_CANARY_SECRET_KEY; else process.env.OGS_CANARY_SECRET_KEY = prevCanary;
+      if (prevOpenAi === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prevOpenAi;
+    }
   });
 });

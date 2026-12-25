@@ -40,19 +40,24 @@ function mergeSlot(base: HostAccountSlot, incoming?: Partial<HostAccountSlot> | 
 }
 
 /** Fetches probe statuses for local subscription runtimes (Antigravity, Codex, Claude Code). */
-export async function fetchHostAccounts(): Promise<HostAccountSlot[]> {
+export async function fetchHostAccounts(): Promise<{ ok: boolean; accounts: HostAccountSlot[] }> {
   try {
-    const res = await fetch('/x/store/accounts', { method: 'GET', cache: 'no-store' });
-    if (!res.ok) return cloneDefaultSlots();
+    const res = await fetch('/x/store/accounts/probe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
+      body: '{}',
+      cache: 'no-store',
+    });
+    if (!res.ok) return { ok: false, accounts: cloneDefaultSlots() };
     const data = (await res.json()) as { accounts?: Array<Partial<HostAccountSlot>> } | null;
-    if (!data || !Array.isArray(data.accounts)) return cloneDefaultSlots();
+    if (!data || !Array.isArray(data.accounts)) return { ok: false, accounts: cloneDefaultSlots() };
     const byId = new Map<string, Partial<HostAccountSlot>>();
     for (const item of data.accounts) {
       if (item && typeof item.id === 'string') byId.set(item.id, item);
     }
-    return WAVE2_ACCOUNT_SLOTS.map((base) => mergeSlot(base, byId.get(base.id)));
+    return { ok: true, accounts: WAVE2_ACCOUNT_SLOTS.map((base) => mergeSlot(base, byId.get(base.id))) };
   } catch {
-    return cloneDefaultSlots();
+    return { ok: false, accounts: cloneDefaultSlots() };
   }
 }
 
@@ -93,18 +98,17 @@ export async function testHostAccount(
   }
 }
 
-/** Returns the single zero-API-cost subscription model entry for a host account. */
+/** Returns the chat-only model entry for a local host account (tools: false, vision: false, unpriced). */
 export function listHostAccountModels(id: HostAccountId): LlmModel[] {
   const slot = findSlot(id);
   if (!slot) return [];
   return [
     {
       id: `host:${slot.id}`,
-      name: `${slot.label} (Subscription)`,
+      name: `${slot.label} (Local account)`,
       tools: false,
-      inputPrice: 0,
-      outputPrice: 0,
-      description: `Chat & creative direction via your local ${slot.label} subscription ($0 API cost).`,
+      vision: false,
+      description: `Chat & creative direction via ${slot.label} (no app tools or image analysis; uses your CLI's active sign-in).`,
     },
   ];
 }

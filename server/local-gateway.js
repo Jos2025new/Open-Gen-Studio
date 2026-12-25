@@ -75,6 +75,8 @@ export async function handleLocalGatewayProxy(req, res) {
   const hasBody = method === 'POST';
   const abort = new AbortController();
   res.on('close', () => { if (!res.writableEnded) abort.abort(); });
+  const timer = method === 'GET' ? setTimeout(() => abort.abort(), 15_000) : null;
+  timer?.unref?.();
 
   let upstream;
   try {
@@ -86,8 +88,10 @@ export async function handleLocalGatewayProxy(req, res) {
       ...(hasBody ? { body: Readable.toWeb(req), duplex: 'half' } : {}),
     });
   } catch (err) {
-    return fail(502, `Could not reach local gateway at ${check.url.host}${err?.name === 'AbortError' ? ' (cancelled)' : ''}`);
+    clearTimeout(timer);
+    return fail(502, `Could not reach local gateway at ${check.url.host}${err?.name === 'AbortError' ? ' (timed out or cancelled)' : ''}`);
   }
+  clearTimeout(timer);
 
   if (upstream.status >= 300 && upstream.status < 400) {
     await upstream.body?.cancel?.().catch(() => undefined);

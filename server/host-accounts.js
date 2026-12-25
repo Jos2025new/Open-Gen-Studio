@@ -1,12 +1,42 @@
 // Local subscription runtime bridge for Antigravity (agy acp), Codex (codex exec), and Claude Code (claude -p).
-// Uses ONLY allowlisted official CLIs with shell:false; never reads credential files from disk.
+// Uses ONLY allowlisted official CLIs with shell:false, minimal env, and empty temp cwd; never reads credential files.
 import { execFile as nodeExecFile, spawn as nodeSpawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export const ALLOWED_ACCOUNTS = Object.freeze(['antigravity', 'codex', 'claude']);
 
 const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
 const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
+const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
+const MAX_ACTIVE_CHATS = 2;
+const MAX_TURN_OUTPUT_BYTES = 2 * 1024 * 1024;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_DIAG_BYTES = 16 * 1024;
+const MAX_LINE_BYTES = 256 * 1024;
+const SAFE_ENV_KEYS = new Set([
+  'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'NO_COLOR',
+  'TMPDIR', 'TEMP', 'TMP', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME',
+  'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'SYSTEMROOT', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE',
+]);
+const buildSafeEnv = () => {
+  const out = {};
+  for (const k of SAFE_ENV_KEYS) if (typeof process.env[k] === 'string') out[k] = process.env[k];
+  return out;
+};
+const makeScratchDir = () => mkdtempSync(join(tmpdir(), 'ogs-host-'));
+const cleanScratchDir = (dir) => { try { if (dir) rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } };
+const ACP_INIT_MSG = JSON.stringify({
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: 1,
+    clientCapabilities: {},
+    clientInfo: { name: 'open-gen-studio', version: '0.6.0' },
+  },
+}) + '\n';
 const AUTH_ERR_RE = /not logged in|not authenticated|login required|please sign in|sign in|unauthenticated|unauthorized|auth(?:entication)? (?:failed|required|error)|invalid (?:token|credentials|session|api key)|expired|\/login|run ["']?(?:codex|claude) login/i;
 const EXPIRED_RE = /\bexpired\b|session.*expired|token.*expired|re-?authenticate/i;
 
@@ -51,12 +81,27 @@ function firstLine(text) {
   return '';
 }
 
+function appendDiag(buf, chunk) {
+  if (buf.length >= MAX_DIAG_BYTES) return buf;
+  const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+  return (buf + text).slice(0, MAX_DIAG_BYTES);
+}
+
 function killChild(child) {
   if (!child) return;
-  try {
-    if (!child.killed && child.exitCode == null) child.kill('SIGTERM');
-  } catch {
-    try { child.kill?.(); } catch { /* ignore */ }
+  try { child.stdin?.end?.(); } catch { /* ignore */ }
+  const sendSig = (sig) => {
+    if (process.platform !== 'win32' && typeof child.pid === 'number' && child.pid > 0) {
+      try { process.kill(-child.pid, sig); return; } catch { /* fallback to direct child */ }
+    }
+    try { child.kill?.(sig); } catch { /* ignore */ }
+  };
+  if (!child.killed && child.exitCode == null) {
+    sendSig('SIGTERM');
+    const forceKill = setTimeout(() => {
+      if (child.exitCode == null) sendSig('SIGKILL');
+    }, 1500);
+    forceKill.unref?.();
   }
 }
 
@@ -65,6 +110,7 @@ function createLineReader(onLine) {
   return {
     push(chunk) {
       buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+      if (buf.length > MAX_LINE_BYTES) buf = buf.slice(-MAX_LINE_BYTES);
       let idx;
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx).replace(/\r$/, '');
@@ -78,6 +124,18 @@ function createLineReader(onLine) {
       if (tail.trim()) onLine(tail);
     },
   };
+}
+
+function replyAcpServerRequest(child, msg) {
+  if (msg.id == null || typeof msg.method !== 'string') return false;
+  try {
+    if (msg.method === 'session/request_permission') {
+      child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { outcome: { outcome: 'cancelled' } } })}\n`);
+      return true;
+    }
+    child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Client capabilities disabled in chat-only mode.' } })}\n`);
+  } catch { /* stdin closed */ }
+  return true;
 }
 
 function sendJson(res, status, payload) {
@@ -144,9 +202,11 @@ function buildChatPrompt(body) {
 function runExecFile(execFileFn, bin, args, timeoutMs) {
   return new Promise((resolve) => {
     let settled = false;
+    const scratch = makeScratchDir();
     const finish = (err, stdout = '', stderr = '') => {
       if (settled) return;
       settled = true;
+      cleanScratchDir(scratch);
       resolve({
         ok: !err,
         enoent: isEnoent(err),
@@ -159,7 +219,7 @@ function runExecFile(execFileFn, bin, args, timeoutMs) {
       const ret = execFileFn(
         bin,
         args,
-        { timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024, shell: false },
+        { timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024, shell: false, cwd: scratch, env: buildSafeEnv() },
         (err, stdout, stderr) => finish(err, stdout, stderr),
       );
       if (ret && typeof ret.then === 'function') {
@@ -179,11 +239,13 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
     let settled = false;
     let stderr = '';
     let child;
+    const scratch = makeScratchDir();
     const finish = (status, detail) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       killChild(child);
+      cleanScratchDir(scratch);
       resolve({
         id: spec.id,
         label: spec.label,
@@ -204,29 +266,47 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
         shell: false,
+        detached: process.platform !== 'win32',
+        cwd: scratch,
+        env: buildSafeEnv(),
       });
     } catch (err) {
-      if (isEnoent(err)) return finish('not_detected', 'Antigravity CLI (agy) was not found.');
+      if (isEnoent(err)) return finish('not_detected', 'Antigravity is not installed on this computer.');
       return finish('login_required', firstLine(err?.message) || spec.loginHint);
     }
 
+    let probePhase = 'init';
     const reader = createLineReader((line) => {
       let msg;
       try { msg = JSON.parse(line); } catch { return; }
-      if (!msg || typeof msg !== 'object' || msg.id !== 1) return;
-      if (msg.error) {
-        const errMsg = String(msg.error?.message ?? msg.error ?? '');
-        return finish(EXPIRED_RE.test(errMsg) ? 'expired' : 'login_required', firstLine(errMsg) || spec.loginHint);
+      if (!msg || typeof msg !== 'object') return;
+      if (replyAcpServerRequest(child, msg)) return;
+      if (msg.id === 1 && probePhase === 'init') {
+        if (msg.error) {
+          const errMsg = String(msg.error?.message ?? msg.error ?? '');
+          return finish(EXPIRED_RE.test(errMsg) ? 'expired' : 'login_required', firstLine(errMsg) || spec.loginHint);
+        }
+        if (Object.hasOwn(msg, 'result')) {
+          probePhase = 'session_new';
+          child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'session/new', params: { cwd: scratch, mcpServers: [] } })}\n`);
+        }
+        return;
       }
-      if (Object.hasOwn(msg, 'result')) {
-        return finish('available', 'Signed in to Antigravity.');
+      if (msg.id === 2 && probePhase === 'session_new') {
+        if (msg.error) {
+          const errMsg = String(msg.error?.message ?? msg.error ?? '');
+          return finish(EXPIRED_RE.test(errMsg) ? 'expired' : 'login_required', firstLine(errMsg) || spec.loginHint);
+        }
+        if (Object.hasOwn(msg, 'result')) {
+          return finish('available', 'Antigravity session ready.');
+        }
       }
     });
 
     child.stdout?.on('data', (chunk) => reader.push(chunk));
-    child.stderr?.on('data', (chunk) => { stderr += typeof chunk === 'string' ? chunk : chunk.toString('utf8'); });
+    child.stderr?.on('data', (chunk) => { stderr = appendDiag(stderr, chunk); });
     child.on('error', (err) => {
-      if (isEnoent(err)) return finish('not_detected', 'Antigravity CLI (agy) was not found.');
+      if (isEnoent(err)) return finish('not_detected', 'Antigravity is not installed on this computer.');
       return finish(EXPIRED_RE.test(stderr) ? 'expired' : 'login_required', firstLine(err?.message || stderr) || spec.loginHint);
     });
     child.on('close', () => {
@@ -235,7 +315,7 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
     });
 
     child.stdin?.on('error', () => undefined);
-    child.stdin?.write('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"open-gen-studio","version":"0.6.0"}}}\n');
+    child.stdin?.write(ACP_INIT_MSG);
   });
 }
 
@@ -348,6 +428,9 @@ export function createHostAccountsHandler(opts = {}) {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
   const probeTimeoutMs = opts.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
 
+  const probeInflight = new Map();
+  let activeChats = 0;
+
   async function probeHostAccount(id) {
     const spec = specFor(id);
     if (!spec) {
@@ -359,6 +442,14 @@ export function createHostAccountsHandler(opts = {}) {
         detail: 'Unknown account id.',
       };
     }
+    const existing = probeInflight.get(spec.id);
+    if (existing) return existing;
+    const run = probeHostAccountInner(spec).finally(() => probeInflight.delete(spec.id));
+    probeInflight.set(spec.id, run);
+    return run;
+  }
+
+  async function probeHostAccountInner(spec) {
 
     const ver = await runExecFile(execFileFn, spec.bin, ['--version'], probeTimeoutMs);
     if (ver.enoent) {
@@ -437,28 +528,39 @@ export function createHostAccountsHandler(opts = {}) {
   }
 
   function streamChat(req, res, spec, promptText) {
+    if (activeChats >= MAX_ACTIVE_CHATS) {
+      return sendJson(res, 429, { error: 'Too many active local account chats. Wait for a turn to finish.' });
+    }
+    // Explicit read-only / no-tools chat-only mode for every host CLI.
     let args;
-    if (spec.id === 'codex') args = ['exec', '--json', '--skip-git-repo-check', '-'];
-    else if (spec.id === 'claude') args = ['-p', '--output-format', 'stream-json', '--verbose'];
+    if (spec.id === 'codex') args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check', '-'];
+    else if (spec.id === 'claude') args = ['-p', '--tools', '', '--output-format', 'stream-json', '--verbose'];
     else args = ['acp'];
 
+    const scratch = makeScratchDir();
     let child;
     try {
       child = spawnFn(spec.bin, args, {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
         shell: false,
+        detached: process.platform !== 'win32',
+        cwd: scratch,
+        env: buildSafeEnv(),
       });
     } catch (err) {
-      if (isEnoent(err)) return sendJson(res, 503, { error: `${spec.label} CLI (${spec.bin}) is not installed.` });
+      cleanScratchDir(scratch);
+      if (isEnoent(err)) return sendJson(res, 503, { error: `${spec.label} is not installed.` });
       return sendJson(res, 502, { error: err?.message || `Failed to start ${spec.label}.` });
     }
 
+    activeChats += 1;
     let settled = false;
     let headersSent = false;
     let clientClosed = false;
     let stderr = '';
     let streamError = '';
+    let emittedBytes = 0;
     const codexStreamed = new Map();
     const claudeState = { deltaText: '', emittedAny: false };
     let acpPhase = 'init';
@@ -472,18 +574,32 @@ export function createHostAccountsHandler(opts = {}) {
       res.setHeader('Cache-Control', 'no-store');
     };
 
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      activeChats = Math.max(0, activeChats - 1);
+      clearTimeout(timer);
+      clearTimeout(idleTimer);
+      res.off?.('close', onClientClose);
+      killChild(child);
+      cleanScratchDir(scratch);
+    };
+
     const sendDelta = (content) => {
-      if (!content || clientClosed || res.writableEnded) return;
+      if (!content || settled || clientClosed || res.writableEnded) return;
+      emittedBytes += content.length;
+      if (emittedBytes > MAX_TURN_OUTPUT_BYTES) {
+        finishError(502, `${spec.label} output exceeded the safety limit.`);
+        return;
+      }
+      armIdle();
       ensureSseHeaders();
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
     };
 
     const finishSuccess = () => {
       if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      res.off?.('close', onClientClose);
-      killChild(child);
+      cleanup();
       if (!clientClosed && !res.writableEnded) {
         ensureSseHeaders();
         res.write('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
@@ -493,10 +609,7 @@ export function createHostAccountsHandler(opts = {}) {
 
     const finishError = (status, message) => {
       if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      res.off?.('close', onClientClose);
-      killChild(child);
+      cleanup();
       if (clientClosed || res.writableEnded) return;
       if (!headersSent) return sendJson(res, status, { error: message });
       res.write(`data: ${JSON.stringify({ error: { message } })}\n\ndata: [DONE]\n\n`);
@@ -506,9 +619,7 @@ export function createHostAccountsHandler(opts = {}) {
     const onClientClose = () => {
       if (!res.writableEnded) {
         clientClosed = true;
-        settled = true;
-        clearTimeout(timer);
-        killChild(child);
+        cleanup();
       }
     };
     res.on('close', onClientClose);
@@ -518,13 +629,21 @@ export function createHostAccountsHandler(opts = {}) {
     }, timeoutMs);
     timer.unref?.();
 
+    let idleTimer;
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => finishError(504, `${spec.label} stopped responding.`), Math.min(timeoutMs, DEFAULT_IDLE_TIMEOUT_MS));
+      idleTimer.unref?.();
+    };
+    armIdle();
+
     const handleCodexOrClaudeLine = (line) => {
       let parsed;
       try {
         parsed = JSON.parse(line);
       } catch {
-        // Ignore non-JSON startup banners/warnings on stdout; preserve for auth/error diagnostics.
-        stderr += `${line}\n`;
+        // Ignore non-JSON startup banners/warnings on stdout; preserve bounded diagnostic text.
+        stderr = appendDiag(stderr, `${line}\n`);
         return;
       }
       if (!parsed || typeof parsed !== 'object') return;
@@ -543,6 +662,7 @@ export function createHostAccountsHandler(opts = {}) {
       let msg;
       try { msg = JSON.parse(line); } catch { return; }
       if (!msg || typeof msg !== 'object') return;
+      if (replyAcpServerRequest(child, msg)) return;
 
       if (msg.method === 'session/update' && msg.params) {
         const chunk = extractAcpUpdateText(msg.params);
@@ -554,22 +674,25 @@ export function createHostAccountsHandler(opts = {}) {
       }
 
       if (msg.id === 1 && acpPhase === 'init') {
-        if (msg.error) {
+        if (msg.error || !Object.hasOwn(msg, 'result')) {
           const errMsg = String(msg.error?.message ?? msg.error ?? spec.loginHint);
           return finishError(AUTH_ERR_RE.test(errMsg) ? 401 : 502, errMsg);
         }
         acpPhase = 'session_new';
-        child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'session/new', params: { cwd: process.cwd(), mcpServers: [] } })}\n`);
+        child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'session/new', params: { cwd: scratch, mcpServers: [] } })}\n`);
         return;
       }
 
       if (msg.id === 2 && acpPhase === 'session_new') {
-        if (msg.error) {
+        if (msg.error || !Object.hasOwn(msg, 'result')) {
           const errMsg = String(msg.error?.message ?? msg.error ?? 'Failed to start ACP session.');
           return finishError(AUTH_ERR_RE.test(errMsg) ? 401 : 502, errMsg);
         }
+        const sessionId = typeof msg.result?.sessionId === 'string' && msg.result.sessionId.trim()
+          ? msg.result.sessionId.trim()
+          : (typeof msg.result?.id === 'string' && msg.result.id.trim() ? msg.result.id.trim() : '');
+        if (!sessionId) return finishError(502, 'Antigravity did not return a valid session ID.');
         acpPhase = 'prompt';
-        const sessionId = msg.result?.sessionId ?? msg.result?.id ?? 'default';
         child.stdin?.write(`${JSON.stringify({
           jsonrpc: '2.0',
           id: 3,
@@ -597,7 +720,7 @@ export function createHostAccountsHandler(opts = {}) {
     const reader = createLineReader(spec.id === 'antigravity' ? handleAcpLine : handleCodexOrClaudeLine);
 
     child.stdout?.on('data', (chunk) => reader.push(chunk));
-    child.stderr?.on('data', (chunk) => { stderr += typeof chunk === 'string' ? chunk : chunk.toString('utf8'); });
+    child.stderr?.on('data', (chunk) => { stderr = appendDiag(stderr, chunk); });
     child.on('error', (err) => {
       if (isEnoent(err)) return finishError(503, `${spec.label} CLI (${spec.bin}) is not installed.`);
       return finishError(502, err?.message || `Failed to run ${spec.label}.`);
@@ -624,7 +747,7 @@ export function createHostAccountsHandler(opts = {}) {
 
     child.stdin?.on('error', () => undefined);
     if (spec.id === 'antigravity') {
-      child.stdin?.write('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"open-gen-studio","version":"0.6.0"}}}\n');
+      child.stdin?.write(ACP_INIT_MSG);
     } else {
       child.stdin?.write(promptText);
       child.stdin?.end();
@@ -632,8 +755,8 @@ export function createHostAccountsHandler(opts = {}) {
   }
 
   async function handle(req, res, path) {
-    if (path === '/accounts') {
-      if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+    if (path === '/accounts/probe') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       const accounts = await Promise.all(ALLOWED_ACCOUNTS.map((id) => probeHostAccount(id)));
       return sendJson(res, 200, { accounts });
     }

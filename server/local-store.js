@@ -196,7 +196,8 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
       return send(405, 'method not allowed');
     }
 
-    if (path === '/accounts' || path === '/accounts/test' || path === '/accounts/chat') {
+    if (path === '/accounts/probe' || path === '/accounts/test' || path === '/accounts/chat') {
+      if (req.method !== 'POST') return send(405, 'method not allowed');
       return handleHostAccounts(req, res, path);
     }
 

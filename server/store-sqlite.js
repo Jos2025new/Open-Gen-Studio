@@ -55,10 +55,16 @@ export function stripSqliteKeys(file) {
     if (row?.json) {
       const small = JSON.parse(row.json);
       const keys = small?.settings?.keys;
+      const gws = small?.settings?.localGateways;
+      let changed = false;
       if (keys && typeof keys === 'object') {
         for (const k of Object.keys(keys)) keys[k] = '';
-        db.prepare('UPDATE small SET json = ? WHERE id = 1').run(JSON.stringify(small));
+        changed = true;
       }
+      if (Array.isArray(gws)) {
+        for (const g of gws) if (g && typeof g === 'object' && 'apiKey' in g) { g.apiKey = ''; changed = true; }
+      }
+      if (changed) db.prepare('UPDATE small SET json = ? WHERE id = 1').run(JSON.stringify(small));
     }
     db.exec('VACUUM');
   } finally {

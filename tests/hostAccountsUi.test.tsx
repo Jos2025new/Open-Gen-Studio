@@ -66,7 +66,7 @@ describe('HostAccountsSection', () => {
   it('renders live available, login_required, and not_detected states without dev jargon', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url === '/x/store/accounts') {
+      if (url === '/x/store/accounts/probe') {
         return new Response(
           JSON.stringify({
             accounts: [
@@ -84,7 +84,7 @@ describe('HostAccountsSection', () => {
     render(createElement(HostAccountsSection));
     await flush();
 
-    expect(fetchSpy).toHaveBeenCalledWith('/x/store/accounts', expect.objectContaining({ cache: 'no-store' }));
+    expect(fetchSpy).toHaveBeenCalledWith('/x/store/accounts/probe', expect.objectContaining({ method: 'POST', cache: 'no-store' }));
 
     const agRow = host.querySelector('[data-account-slot="antigravity"]')!;
     const codexRow = host.querySelector('[data-account-slot="codex"]')!;
@@ -110,7 +110,7 @@ describe('HostAccountsSection', () => {
   it('activates host_account on 1-click Use for my agent, tests with LOCAL_WRITE headers, and disconnects cleanly', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url === '/x/store/accounts') {
+      if (url === '/x/store/accounts/probe') {
         return new Response(
           JSON.stringify({
             accounts: [
@@ -149,14 +149,14 @@ describe('HostAccountsSection', () => {
     expect(afterActivate.agent.model).toBe('host:antigravity');
     expect(afterActivate.agent.modelPinned).toBe(false);
 
-    // Active state shows Active pill + Test + Disconnect
+    // Active state shows Active pill + Check sign-in + Stop using
     expect(agRow.querySelector('.acc-status')?.textContent).toBe('Active');
-    const testBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Test')!;
-    const disconnectBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Disconnect')!;
+    const testBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Check sign-in')!;
+    const disconnectBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stop using')!;
     expect(testBtn).toBeDefined();
     expect(disconnectBtn).toBeDefined();
 
-    // Test calls POST /x/store/accounts/test with LOCAL_WRITE headers
+    // Check sign-in calls POST /x/store/accounts/test with LOCAL_WRITE headers
     act(() => testBtn.click());
     await flush();
 
@@ -168,7 +168,7 @@ describe('HostAccountsSection', () => {
     expect(headers.get('X-OGS')).toBe('1');
     expect(headers.get('X-OGS-Automated')).toMatch(/^[01]$/);
     expect(JSON.parse(String(testInit.body))).toEqual({ id: 'antigravity' });
-    expect(agRow.textContent).toContain('Antigravity connection works');
+    expect(agRow.textContent).toContain('Antigravity sign-in verified');
 
     // Disconnect resets agent back to offline and clears activeHostAccountId
     act(() => disconnectBtn.click());
@@ -185,6 +185,7 @@ describe('HostAccountsSection', () => {
     await flush();
 
     expect(host.querySelectorAll('[data-account-slot]')).toHaveLength(3);
+    expect(host.textContent).toContain('Could not check');
     const refreshBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Refresh'))!;
     expect(refreshBtn).toBeDefined();
 
@@ -204,7 +205,7 @@ describe('AgentTab & WelcomeModal host_account integration', () => {
     render(createElement(AgentTab));
     const radios = [...host.querySelectorAll('[role="radio"]')].map((r) => r.textContent);
     expect(radios).toContain('Account');
-    expect(host.textContent).toContain('Using your local subscription ($0 API cost · chat & creative direction mode)');
+    expect(host.textContent).toContain('Chat & creative direction only — no app tools or image analysis.');
   });
 
   it('WelcomeModal 3rd onboarding card opens Settings -> Models & Access', () => {

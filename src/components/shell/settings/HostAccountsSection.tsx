@@ -29,6 +29,7 @@ function statusPill(status: AccountStatus, isActive: boolean, hasServerStatus: b
 export function HostAccountsSection() {
   const settings = useStore((s) => s.settings);
   const [accountsMap, setAccountsMap] = useState<Partial<Record<HostAccountId, HostAccountSlot>>>({});
+  const [checkFailed, setCheckFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [testingId, setTestingId] = useState<HostAccountId | null>(null);
   const [testNotes, setTestNotes] = useState<Partial<Record<HostAccountId, { ok: boolean; message: string }>>>({});
@@ -44,10 +45,12 @@ export function HostAccountsSection() {
   const probeAccounts = useCallback(async () => {
     if (mounted.current) setLoading(true);
     try {
-      const list = await fetchHostAccounts();
+      const { ok, accounts } = await fetchHostAccounts();
       if (!mounted.current) return;
+      setCheckFailed(!ok);
+      if (!ok) return;
       const next: Partial<Record<HostAccountId, HostAccountSlot>> = {};
-      for (const item of list) next[item.id] = item;
+      for (const item of accounts) next[item.id] = item;
       setAccountsMap(next);
     } finally {
       if (mounted.current) setLoading(false);
@@ -96,7 +99,7 @@ export function HostAccountsSection() {
       const slot = WAVE2_ACCOUNT_SLOTS.find((s) => s.id === id);
       const nextStatus = account.status;
       const message = ok
-        ? `${label} connection works`
+        ? `${label} sign-in verified`
         : nextStatus === 'login_required' || nextStatus === 'expired'
           ? (slot?.loginHint ?? 'Sign in to this app and check again.')
           : nextStatus === 'not_detected'
@@ -122,9 +125,13 @@ export function HostAccountsSection() {
         const isActive = settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id;
         const isReady = status === 'available' || status === 'connected';
         const needsLogin = status === 'login_required' || status === 'expired';
-        const pill = statusPill(status, isActive, Boolean(server));
+        const pill = checkFailed && !server
+          ? { className: 'acc-status is-not_detected', dataStatus: 'unknown', text: 'Could not check' }
+          : statusPill(status, isActive, Boolean(server));
         const testNote = testNotes[slot.id];
-        const subtitle = needsLogin ? (slot.loginHint ?? slot.detail) : slot.detail;
+        const subtitle = needsLogin
+          ? (slot.loginHint ?? slot.detail)
+          : `${slot.detail} · Chat only (no app tools or image analysis)`;
 
         return (
           <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
@@ -156,14 +163,14 @@ export function HostAccountsSection() {
                     loading={testingId === slot.id}
                     onClick={() => void testAccount(slot.id, slot.label)}
                   >
-                    Test
+                    Check sign-in
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => disconnectAccount(slot.label)}
                   >
-                    Disconnect
+                    Stop using
                   </Button>
                 </>
               ) : isReady ? (
@@ -202,7 +209,7 @@ export function HostAccountsSection() {
       })}
       <div className="acc-slot-row">
         <span className="acc-slot-detail faint">
-          {loading ? 'Checking accounts on this computer…' : 'Uses your existing sign-in ($0 API cost).'}
+          {loading ? 'Checking accounts on this computer…' : "Uses your external CLI's active sign-in (chat-only)."}
         </span>
         <Button size="sm" variant="ghost" icon={RefreshCw} loading={loading} onClick={() => void probeAccounts()}>
           Refresh

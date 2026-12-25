@@ -60,7 +60,7 @@ function readPositiveNumber(...candidates: unknown[]): number | undefined {
 }
 
 /** Converts an OpenAI `/v1/models` `data` array into normalized local `LlmModel[]` entries. */
-export function parseOpenAiModels(data: unknown[]): LlmModel[] {
+export function parseOpenAiModels(data: unknown[], opts?: { localOnly?: boolean }): LlmModel[] {
   if (!Array.isArray(data)) return [];
   const seen = new Set<string>();
   const out: LlmModel[] = [];
@@ -88,8 +88,7 @@ export function parseOpenAiModels(data: unknown[]): LlmModel[] {
       ...(reasoning !== undefined ? { reasoning } : {}),
       ...(description !== undefined ? { description } : {}),
       ...(contextLength !== undefined ? { contextLength } : {}),
-      inputPrice: 0,
-      outputPrice: 0,
+      ...(opts?.localOnly ? { inputPrice: 0, outputPrice: 0 } : {}),
     });
   }
   return out;
@@ -107,7 +106,7 @@ async function readSafeBody(res: Response): Promise<unknown> {
 
 /** Tests connectivity to a local OpenAI-compatible gateway by fetching `${baseUrl}/models`. */
 export async function testLocalGateway(
-  gw: Pick<LocalGatewayConfig, 'baseUrl' | 'apiKey'>,
+  gw: Pick<LocalGatewayConfig, 'baseUrl' | 'apiKey'> & { preset?: LocalGatewayConfig['preset'] },
   signal?: AbortSignal,
 ): Promise<{ ok: boolean; models: LlmModel[]; latencyMs: number; error?: string }> {
   const base = normalizeGatewayBaseUrl(gw.baseUrl);
@@ -142,7 +141,8 @@ export async function testLocalGateway(
     if (!rawList) {
       return { ok: false, models: [], latencyMs, error: 'Invalid /models response format from local gateway.' };
     }
-    return { ok: true, models: parseOpenAiModels(rawList), latencyMs };
+    const localOnly = gw.preset === 'ollama' || gw.preset === 'lmstudio';
+    return { ok: true, models: parseOpenAiModels(rawList, { localOnly }), latencyMs };
   } catch (err) {
     const latencyMs = Math.max(0, Math.round(performance.now() - startedAt));
     const error = err instanceof Error ? err.message : String(err);
