@@ -7,7 +7,7 @@ import {
 } from '../ui/icons';
 import { alignNodes, copyNodes, cutNodes, DEFAULT_GROUP_BOUNDS, groupNodes, renameGroup, resizeGroup, setGroupColor, ungroup, wholeGroup, type AlignMode, type AlignTo, type Sizes } from '../../engine/flow/arrange';
 import { deleteNodes } from '../../engine/flow/actions';
-import { useDeleteRequestContext } from './LinkBar';
+import { useDeleteRequestContext, type DeleteRequestOptions } from './LinkBar';
 import type { Graph, GraphGroup } from '../../engine/types';
 import { toast } from '../../store/store';
 import { Popover, usePopover } from '../ui/Popover';
@@ -39,7 +39,7 @@ function SaveNodesBtn({ sessionId, group, nodeIds, cls = '', onSaved }: { sessio
  * Several nodes selected: "Operations ▾" over them, in the same bar as a node's tools; it opens only on click into
  * Group (or Ungroup) · Align › (its options show on hover, with what to align to) · copy · cut · delete.
  */
-export function Operations({ sessionId, graph, ids, sizes, onSelect, onDelete }: { sessionId: string; graph: Graph; ids: string[]; sizes: Sizes; onSelect: (ids: string[]) => void; onDelete?: (ids: string[], edgeIds?: string[], beforeDelete?: () => void) => void }) {
+export function Operations({ sessionId, graph, ids, sizes, onSelect, onDelete }: { sessionId: string; graph: Graph; ids: string[]; sizes: Sizes; onSelect: (ids: string[]) => void; onDelete?: (ids: string[], edgeIds?: string[], beforeDelete?: () => void, options?: DeleteRequestOptions) => void }) {
   const [open, setOpen] = useState(false);
   const [align, setAlign] = useState(false);
   const [to, setTo] = useState<AlignTo>('selection');
@@ -94,7 +94,7 @@ export function Operations({ sessionId, graph, ids, sizes, onSelect, onDelete }:
             <button type="button" className="nt-btn nt-icon" aria-label="Cut" data-tip="Cut (Ctrl+X)" onClick={() => { if (requestDelete) requestDelete(ids, [], () => { copyNodes(sessionId, ids); onSelect([]); }); else { cutNodes(sessionId, ids); onSelect([]); } }}>
               <Scissors size={14} />
             </button>
-            <button type="button" className="nt-btn nt-icon nt-danger" aria-label="Delete" data-tip="Delete" onClick={() => { if (requestDelete) requestDelete(ids, [], () => { onSelect([]); }); else { deleteNodes(sessionId, ids); onSelect([]); } }}>
+            <button type="button" className="nt-btn nt-icon nt-danger" aria-label="Delete" data-tip="Delete" onClick={() => { if (requestDelete) requestDelete(ids, [], () => { onSelect([]); }, { confirm: true }); else { deleteNodes(sessionId, ids); onSelect([]); } }}>
               <Trash size={14} />
             </button>
             <span className="nt-sep" />

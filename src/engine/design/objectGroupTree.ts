@@ -76,7 +76,8 @@ export function shownLayer(layer: VectorLayer): VectorLayer {
  */
 export function clickPick(layer: VectorLayer, id: string): string[] {
   const ix = indexOf(layer), shape = ix.shapes.get(id);
-  if (!shape || !pickable(layer, shape)) return [];
+  if (!shape) return layer.strokes?.some((s) => s.id === id) ? [id] : [];
+  if (!pickable(layer, shape)) return [];
   const top = chainOf(ix, shape.groupId).at(-1);
   return top ? ix.members.get(top.id)!.map((s) => s.id) : [id];
 }

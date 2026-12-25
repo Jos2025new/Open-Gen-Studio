@@ -215,15 +215,32 @@ describe('Attack 4: delete confirmation across entry points', () => {
       expect(m).toBeDefined(); act(() => m!.click());
     }, null);
   });
-  it('non-model nodes delete without dialog across Operations, Trash, DeleteButton', () => {
-    const run = (fn: (el: HTMLElement) => void, gone: string[]) => {
-      const { sid, el } = mountCanvas(mGraph(), 'node'); fn(el); expect(dlg(el)).toBeNull();
+  it('non-model nodes ask contextual confirmation on Trash/Operations icons while keyboard Delete stays immediate', async () => {
+    const runIcon = (fn: (el: HTMLElement) => void, gone: string[]) => {
+      const { sid, el } = mountCanvas(mGraph(), 'node');
+      fn(el);
+      expect(el.querySelector('[role="alertdialog"][aria-label="Delete selected"]')).not.toBeNull();
+      clickTxt(el, '[role="alertdialog"] button', 'Delete');
       for (const id of gone) expect(has(sid, id)).toBe(false);
       unmountAll();
     };
-    run((el) => { onCh(sCh('t1', 't2')); clickTxt(el, 'button', 'Operations'); act(() => btn(el, '.ops-bar button[aria-label="Delete"]').click()); }, ['t1', 't2']);
-    run((el) => { onCh(sCh('t1')); act(() => btn(el, 'button[aria-label="Delete 1 selected (Del)"]').click()); }, ['t1']);
-    run((el) => { onCh(sCh('t1')); act(() => btn(el, 'button[aria-label="Delete node"]').click()); clickTxt(document.body, '.confirm button', 'Delete'); }, ['t1']);
+    runIcon((el) => { onCh(sCh('t1', 't2')); clickTxt(el, 'button', 'Operations'); act(() => btn(el, '.ops-bar button[aria-label="Delete"]').click()); }, ['t1', 't2']);
+    runIcon((el) => { onCh(sCh('t1')); act(() => btn(el, 'button[aria-label="Delete 1 selected (Del)"]').click()); }, ['t1']);
+    // DeleteButton has its own contextual Popover confirm.
+    {
+      const { sid, el } = mountCanvas(mGraph(), 'node');
+      onCh(sCh('t1')); act(() => btn(el, 'button[aria-label="Delete node"]').click()); clickTxt(document.body, '.confirm button', 'Delete');
+      expect(has(sid, 't1')).toBe(false);
+      unmountAll();
+    }
+    // Keyboard Delete (onBeforeDelete) deletes immediately without dialog.
+    {
+      const { sid, el } = mountCanvas(mGraph(), 'node');
+      await act(async () => { await flow.props!.onBeforeDelete!({ nodes: [rNode('t1')!], edges: [] }); });
+      expect(dlg(el)).toBeNull();
+      expect(has(sid, 't1')).toBe(false);
+      unmountAll();
+    }
   });
   it('Operations Cut and Ctrl+X do not bypass model-link confirmation', () => {
     const { sid, el } = mountCanvas(mGraph(), 'omni');

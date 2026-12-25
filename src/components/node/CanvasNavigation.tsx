@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MiniMap, Panel, useReactFlow, useViewport } from '@xyflow/react';
 import { Hand, LayoutDashboard, Scissors, Map, Minus, MousePointer2, Plus, Redo2, Search, Trash, Undo2, X, Maximize } from '../ui/icons';
-import { reconcileDeletionNotices, toast, useStore } from '../../store/store';
-import { applyEdit } from '../../engine/nodecore/edit';
-import { graphEditProblem, lockedNodes } from '../../engine/flow/locks';
-import { graphHistory, historyRevision, subscribeGraphHistory, travelGraph } from '../../engine/flow/history';
+import { useStore } from '../../store/store';
 import { nodeOutputAsset } from '../../engine/flow/graph';
+import { useGraphHistory } from './useGraphHistory';
 import { generationTitle } from '../assets/GenerationInfo';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { IconButton, MenuItem } from '../ui/primitives';
@@ -74,8 +72,6 @@ export function CanvasNavigation({ sessionId, add, onAutoLayout, onSelect, tool,
     return Boolean(ns && (omni ? ns.length : ns.some(n => !omniOnly(n))));
   });
   const hasEdges = useStore(s => Boolean(s.sessions[sessionId]?.graph.edges.length));
-  const hasRunning = useStore(s => s.sessions[sessionId]?.graph.nodes.some(n => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(s.generations[n.data.generationId!]?.status)) ?? false);
-  useSyncExternalStore(subscribeGraphHistory, historyRevision);
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const [mapOpen, setMapOpen] = useState(false);
@@ -87,36 +83,7 @@ export function CanvasNavigation({ sessionId, add, onAutoLayout, onSelect, tool,
   const searchPop = usePopover();
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
-  const past = graphHistory(sessionId, 'undo');
-  const future = graphHistory(sessionId, 'redo');
-  const blocked = lockedNodes(sessionId).size > 0 || hasRunning;
-  const travel = (dir: 'undo' | 'redo', count = 1) => {
-    const st = useStore.getState();
-    const current = st.sessions[sessionId]?.graph;
-    if (!current) return;
-    const busy = lockedNodes(sessionId).size > 0 || current.nodes.some(n => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(st.generations[n.data.generationId!]?.status));
-    if (busy) return;
-    travelGraph(sessionId, current, dir, count, next => {
-      const problem = graphEditProblem(sessionId, current, next);
-      if (problem) { toast(problem, 'error'); return false; }
-      applyEdit({ session: sessionId, op: { op: 'travel', graph: next } });
-      reconcileDeletionNotices(sessionId);
-      return true;
-    });
-    history.close();
-  };
-  const travelRef = useRef(travel);
-  travelRef.current = travel;
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
-      if (!(e.ctrlKey || e.metaKey) || !['z', 'y'].includes(e.key.toLowerCase())) return;
-      e.preventDefault();
-      travelRef.current(e.key.toLowerCase() === 'y' || e.shiftKey ? 'redo' : 'undo');
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
+  const { past, future, blocked, travel } = useGraphHistory(sessionId, { keyboard: true, onTravel: () => history.close() });
   // Shift+1 fits everything (system cards left out), Shift+2 the selection, as in Figma. By key position, so a Spanish
   // keyboard (! and " there) works too; never while typing, never with another modifier.
   const selectedRef = useRef(selectedIds);

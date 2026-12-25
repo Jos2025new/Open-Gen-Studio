@@ -150,7 +150,9 @@ export function ExportPanel({
   const pages = pagesOf(doc);
   const multiPage = pages.length > 1;
   const activePage = activePageOf(doc);
-  const activeBg = activePage.background;
+  const currentSelectedPageId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
+  const chosenPage = pageScope === 'single' ? (pages.find((pg) => pg.id === currentSelectedPageId) ?? activePage) : activePage;
+  const activeBg = chosenPage.background;
   const rows = exportRows(settings);
   const pageColor =
     settings.background !== undefined
@@ -165,7 +167,11 @@ export function ExportPanel({
   }, [pageScope, isPdfx, doc, objectPicks, pageColor]);
 
   const target = useMemo(() => resolveExportTarget(doc, draft), [doc.id, draft, selectionVersion, objectPicks]);
-  const evalDoc = wholeBuilt ? wholeBuilt.doc : doc;
+  const pageDoc = useMemo(
+    () => (pageScope === 'single' && currentSelectedPageId !== activePage.id ? { ...doc, activePageId: currentSelectedPageId } : doc),
+    [doc, pageScope, currentSelectedPageId, activePage.id],
+  );
+  const evalDoc = wholeBuilt ? wholeBuilt.doc : pageDoc;
   const evalSettings = useMemo(
     () => (wholeBuilt ? { ...settings, area: 'canvas' as const } : settings),
     [wholeBuilt, settings],
@@ -175,7 +181,7 @@ export function ExportPanel({
   // Keep the thumbnail when only export metadata changes.
   const request = useMemo(
     () => ({}),
-    [doc.id, doc.name, doc.width, doc.height, doc.dpi, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion, pageScope, wholeBuilt],
+    [doc.id, doc.name, doc.width, doc.height, doc.dpi, doc.background, doc.layers, doc.activePageId, doc.pages, doc.page1, settings, target, pixelVersion, pageScope, currentSelectedPageId, wholeBuilt],
   );
   const { geometry, invalid } = useMemo(() => {
     if (pageScope === 'objects' && !isPdfx && !wholeBuilt) {
@@ -247,7 +253,7 @@ export function ExportPanel({
         Object.assign(next, { area: 'canvas', size: 1, outputs: undefined, background: undefined, fitInstagram: undefined });
         setPageScope('active-export');
       } else if (options.format === 'pdf') {
-        if (pageScope === 'all' || pageScope === 'single') setPageScope('active-export');
+        if (pageScope === 'all') setPageScope('active-export');
       } else if (isHighPrecisionRasterFormat(options.format)) {
         next.outputs = undefined;
         if (options.format === 'tiff16' && next.tiffCompression === 'jpeg') {
@@ -282,7 +288,7 @@ export function ExportPanel({
       const batchFmt = settings.format !== 'pdf' && settings.format !== 'pdfx4' ? settings.format : undefined;
       const baseName = filename.trim() || doc.name;
       const wholeSingleBatch = pageScope === 'objects' && !!batchFmt && !settings.outputs?.length && !(settings.preset === 'instagram' && settings.fitInstagram);
-      if (!isPdfx && (pageScope === 'all' || pageScope === 'single' || wholeSingleBatch)) {
+      if (!isPdfx && (pageScope === 'all' || (pageScope === 'single' && !!batchFmt && mode !== 'simple') || wholeSingleBatch)) {
         const batchFormat = batchFmt ?? 'png';
         const withBg = pageColor !== null;
         const scale = typeof settings.size === 'number' ? settings.size : (geometry?.scale ?? 1);
@@ -419,17 +425,18 @@ export function ExportPanel({
   const paperName = paper ? `${PDF_PAPERS[paper.paper].label} ${paper.orientation}` : '';
   const info = pdfxAll
     ? `${pages.length} pages · native sizes`
-    : paper
-      ? `${paperName}${settings.print ? ' trim' : ''} · ${cm(trimMm[0])} × ${cm(trimMm[1])} cm${settings.print ? ` + ${settings.print.bleedMm} mm bleed` : ''}`
-      : geometry
-        ? `${multiPage && settings.area === 'canvas' ? `${activePage.name} · ` : ''}${geometry.width} × ${geometry.height} px${rows.length > 1 ? ` · ${rows.length} files` : ''}`
-        : '';
+    : !isPdfx && pageScope === 'all'
+      ? `${pages.length} pages · ZIP`
+      : paper
+        ? `${paperName}${settings.print ? ' trim' : ''} · ${cm(trimMm[0])} × ${cm(trimMm[1])} cm${settings.print ? ` + ${settings.print.bleedMm} mm bleed` : ''}`
+        : geometry
+          ? `${multiPage && settings.area === 'canvas' ? `${chosenPage.name} · ` : ''}${geometry.width} × ${geometry.height} px${rows.length > 1 ? ` · ${rows.length} files` : ''}`
+          : '';
 
   const hasText = doc.layers.some((l) => l.type === 'text' && l.visible);
   const files = exportFileNames(settings, !isPdfx && pageScope === 'objects' ? `${filename.trim() || doc.name}-objects` : filename);
   const batchFmt = settings.format !== 'pdf' && !isPdfx ? settings.format : 'png';
   const batchExt = exportExtension(batchFmt);
-  const currentSelectedPageId = pages.some((pg) => pg.id === selectedPageId) ? selectedPageId : activePage.id;
   const currentSelectedPage = pages.find((pg) => pg.id === currentSelectedPageId) ?? activePage;
   const validSelectedPageIds = pages.map((pg) => pg.id).filter((id) => selectedPageIds.includes(id));
   const namesLine = !isPdfx && pageScope === 'all'
@@ -496,8 +503,22 @@ export function ExportPanel({
       {mode === 'simple' ? (
         <ExportSimpleTab
           docName={doc.name}
-          docWidth={activePage.width}
-          docHeight={activePage.height}
+          docWidth={chosenPage.width}
+          docHeight={chosenPage.height}
+          pages={pages}
+          pageScope={pageScope}
+          selectedPageId={chosenPage.id}
+          onPickPage={(value) => {
+            if (value === 'all') {
+              setPageScope('all');
+              setSelectedPageIds(pages.map((pg) => pg.id));
+            } else {
+              setSelectedPageId(value);
+              setPageScope('single');
+            }
+            setError(undefined);
+            setStatus(undefined);
+          }}
           filename={filename}
           setFilename={handleFilenameChange}
           choice={choice}

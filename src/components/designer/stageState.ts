@@ -84,8 +84,8 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
   // Shape edit mode (ShapeKnots): the shape's own knots instead of the transform handles.
   const shapeEditing = !!useShapeEdit((st) => st.byDoc[doc.id]);
   const selectMode = useStore((s) => s.ui.selectMode ?? 'objects');
-  /** Edit acts on whole layers (Layer mode) instead of the objects inside them. */
-  const editLayers = selectMode === 'layers';
+  /** Edit acts on whole layers (Layer mode) instead of the objects inside them. Embedded board stays in auto-select objects mode. */
+  const editLayers = !board && selectMode === 'layers';
   // Transform handles (Inkscape): scale by default; clicking the selection again toggles rotate/skew.
   const [handleMode, setHandleMode] = useState<'scale' | 'rotate'>('scale');
   const [pivot, setPivot] = useState<{ x: number; y: number } | null>(null);
@@ -269,7 +269,7 @@ export function useStageState({ sessionId, doc, selectedCurve, setSelectedCurve,
     return screenToDocument({ x: clientX, y: clientY }, view, r);
   }, [view]);
 
-  const blocked = toolBlockReason(tool, active);
+  const blocked = board && tool === 'eraser' ? null : toolBlockReason(tool, active);
 
   const rasterMoveAt = useRef<{ d: Extract<Drag, { kind: 'objMove' }>; x: number; y: number } | null>(null);
   const rasterMoveFrame = useRef<number | null>(null);

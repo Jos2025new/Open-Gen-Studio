@@ -113,11 +113,11 @@ describe('Proposal 3: MobileHubBar 3-pillar navigation', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders Full Canvas / Full Designer pill in StudioBoard for nodes and designer views', () => {
+  it('renders Full Nodes / Full Designer pill in StudioBoard for nodes and designer views', () => {
     setStudioBoard({ open: true, view: 'nodes' });
     act(() => root.render(createElement(StudioBoard)));
     const openCanvas = host.querySelector<HTMLButtonElement>('.studio-view-open');
-    expect(openCanvas?.textContent).toContain('Full Canvas');
+    expect(openCanvas?.textContent).toContain('Full Nodes');
     act(() => openCanvas!.click());
     expect(useStore.getState().ui.workspace).toBe('node');
 

@@ -108,6 +108,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [105: Export Pro (`512 MiB`, `pHYs`, TIFF/PDF/X-4, `Pages`/`FX`), reorganización `Transform & Page` y verificación sandbox `C0`/`D43`/`D61`/`New Document` (2026-12-24)](105-export-pro-designer-sandbox.md).
 - [106: Studio (`Recents` + `Browse`), poda de `Sparkles`, icono propio `DesignerIcon` / `Nodes` y `SidebarNav` configurable (2026-12-24)](106-studio-icons-sidebar.md).
 - [107: Paridad de comandos del agente (`projects.*`, `documents.*`, `sessions.new`) y aceleración GPU opcional Desktop/Designer con datos duros en integrada Intel (2026-12-24)](107-agent-commands-desktop-gpu.md).
+- [108: Studio Board (Designer pizarra vectorial + Nodes esencial), borrador vectorial, confirmación de borrado en iconos, Export Simple multipágina y móvil (2026-12-25)](108-studio-board-whiteboard-nodes.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

@@ -16,6 +16,7 @@ import { PaintModeToggle } from '../PaintModeToggle';
 import type { GestureMap, PointerPress, ToolDescriptor } from './types';
 import type { StageState } from '../stageState';
 import { isProtectedImage } from '../../../engine/design/rules';
+import { eraseVectorAreas, eraseVectorStep } from '../../../engine/design/vectorBoardErase';
 
 function paintSegment({ drag, brush, doc }: StageState, layer: Layer, a: { x: number; y: number }, b: { x: number; y: number }, pressure: number) {
   const d = drag.current, buf = layer.type === 'raster' && getRasterSurface(layer.id)?.canvas;
@@ -23,7 +24,14 @@ function paintSegment({ drag, brush, doc }: StageState, layer: Layer, a: { x: nu
 }
 
 function beginPaint(erase: boolean, { state, current, act, p, e }: PointerPress) {
-  const { sessionId, doc, blocked, drag, brush } = state;
+  const { sessionId, doc, board, blocked, drag, brush } = state;
+  if (erase && board) {
+    const radius = Math.max(1, brush.size / 2);
+    const d = { kind: 'vectorErase' as const, last: p, trail: [[p.x, p.y] as [number, number]], radius, recorded: false };
+    drag.current = d;
+    eraseVectorStep(sessionId, doc.id, p, p, radius, d);
+    return;
+  }
   const eraseTarget = erase ? resolvePaintTarget(current, true, p) : null;
   if (erase && !eraseTarget) {
     const hitPg = pageAtPoint(current, p.x, p.y);
@@ -88,6 +96,17 @@ const gestures = {
       commitStagePaintGesture({ sessionId, docId: doc.id, gesture: d, brush, clipped: !!d.live.clip, flushFrame: flushPaintFrame });
     },
   },
+  vectorErase: {
+    move({ state: { sessionId, doc }, d, p }) {
+      eraseVectorStep(sessionId, doc.id, d.last, p, d.radius, d);
+      d.last = p;
+      const prev = d.trail[d.trail.length - 1];
+      if (!prev || Math.hypot(p.x - prev[0], p.y - prev[1]) >= 1) d.trail.push([p.x, p.y]);
+    },
+    up({ state: { sessionId, doc }, d }) {
+      eraseVectorAreas(sessionId, doc.id, d.trail, d.radius, d);
+    },
+  },
 } satisfies Partial<GestureMap>;
 
 function FollowStrokeRuler({ docId }: { docId: string }) {
@@ -102,6 +121,7 @@ function paintTool(erase: boolean) {
     gestures,
     showBlockReason: true,
     cursor: (blocked) => blocked ? 'not-allowed' : 'none',
+    roundCursor: (board) => erase && board,
     quick: erase ? ['size', 'opacity'] : ['size', 'opacity', 'colorPair'],
     settings: ({ card, modeToggle, sessionId, doc, compact }) => card
       ? <BrushSettings erase={erase} card head={modeToggle ? <PaintModeToggle sessionId={sessionId} doc={doc} /> : null} />

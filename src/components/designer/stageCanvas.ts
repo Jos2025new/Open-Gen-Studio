@@ -53,7 +53,7 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     ? (doc.grid.visible === false ? 0 : doc.grid.size ?? DEFAULT_GRID)
     : uiGrid;
   const beforeAfter = useStore((s) => Boolean(s.ui.designerBeforeAfter)) && !state.board;
-  const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages));
+  const clipViewToPages = useStore((s) => Boolean(s.ui.clipViewToPages)) && !state.board;
   const hidePages = useStore((s) => Boolean(s.ui.hidePages));
   const stageBg = useStore((s) => s.ui.stageBg ?? null);
   const developVersion = useSyncExternalStore(subscribeDevelop, getDevelopVersion, getDevelopVersion);
@@ -95,8 +95,8 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
     const pageOpts = { hidePages, dpr, off, stageBg };
     const viewport = viewportWorldBox(view, size, pad);
     drawPagePapers(ctx, doc, view, { ...pageOpts, viewport });
-    // Retained page for legacy single-page docs; retained tiles on the infinite path otherwise (see stageNeedsInfinite).
-    const useInfinite = stageNeedsInfinite(doc);
+    // Embedded whiteboard always uses the infinite Inkscape-style pasteboard; full Designer uses stageNeedsInfinite(doc).
+    const useInfinite = Boolean(state.board) || stageNeedsInfinite(doc);
     const drawPage = (target: CanvasRenderingContext2D) => {
       if (beforeAfter) {
         // Render-only Before comparison: draw non-FX layers directly, substituting developed raster layers
@@ -123,6 +123,12 @@ export function useStageCanvas(state: StageState, { objectEditing, curveHandles 
         return;
       }
       if (precision.frame && !wireframe && fxEnabled) {
+        if (useInfinite && !clipViewToPages) {
+          // Paint off-page infinite pasteboard content first, then overlay the linear high-precision page frame on (0,0,W,H).
+          target.save();
+          drawDoc(target, doc, { hideLayerId: editingText ?? undefined, unclipped: true, viewport });
+          target.restore();
+        }
         target.drawImage(precision.frame.canvas, 0, 0);
         recordPrecisionRender(doc.id, precision.frame.backend);
       } else {

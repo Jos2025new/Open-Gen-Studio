@@ -228,6 +228,9 @@ describe('NodeWorkspace delete confirmation', () => {
     const openOps = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Operations'));
     if (openOps) act(() => openOps.click());
     act(() => container.querySelector<HTMLButtonElement>('.ops-bar button[aria-label="Delete"]')!.click());
+    const confirmDelete = [...container.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Delete');
+    expect(confirmDelete).toBeDefined();
+    act(() => confirmDelete!.click());
     expect(flow.props!.nodes.some((n) => n.selected)).toBe(false);
     expect(flow.props!.edges.find((e) => e.id === 'e_other')?.selected).toBe(false);
   });

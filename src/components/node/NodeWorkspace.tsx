@@ -52,7 +52,7 @@ import { useCanvasShortcuts } from './useCanvasShortcuts';
 
 const nodeTypes = { studio: StudioNode, group: GroupNode };
 
-/** `embedded`: Studio's board. A smaller canvas: no Add node, Operations, import from chat or top bar; shortcuts only while focus is inside it. */
+/** `embedded`: Studio's board. Essential controls (Add node, Undo/Redo, Delete, Zoom/Fit, Operations); shortcuts only while focus is inside it. */
 function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?: boolean }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const insideRef = useBoardFocus(embedded ? canvasRef : undefined);
@@ -318,8 +318,8 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
         onNodeDragStop={endDrag}
         onSelectionDragStop={endSelection}
         onEdgesChange={onEdgesChange}
-        onPaneContextMenu={embedded ? undefined : (e) => openMenu(e)}
-        onNodeContextMenu={embedded ? undefined : (e, n) => {
+        onPaneContextMenu={(e) => openMenu(e)}
+        onNodeContextMenu={(e, n) => {
           selectNodes([n.id]);
           openMenu(e, n.id);
         }}
@@ -355,7 +355,16 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
         {cut.overlay}
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--text-4)" />
         {embedded ? null : <CanvasPanels sessionId={sessionId} nodes={selectedNodes} />}
-        {embedded ? <EmbeddedControls /> : <><Operations sessionId={sessionId} graph={revision} ids={liveSelected} sizes={measured} onSelect={selectNodes} onDelete={del.request} />
+        <Operations sessionId={sessionId} graph={revision} ids={liveSelected} sizes={measured} onSelect={selectNodes} onDelete={del.request} />
+        {embedded ? (
+          <EmbeddedControls
+            sessionId={sessionId}
+            insideRef={insideRef}
+            add={<AddNodeMenu placement="top-start" onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} />}
+            selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
+            onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet], undefined, { confirm: true })}
+          />
+        ) : (
         <CanvasNavigation
           sessionId={sessionId}
           add={<AddNodeMenu onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} omni={omniEntries} />}
@@ -368,9 +377,9 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
           onTool={pickTool}
           selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
           selectedIds={liveSelected}
-          onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}
+          onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet], undefined, { confirm: true })}
           omni={omni}
-        /></>}
+        />)}
         <CanvasProblems notices={notices} onJump={jumpToNode} />
         <LinkBar sessionId={sessionId} graph={graph} selected={liveSelectedEdgeSet} />
         {del.card}
@@ -403,7 +412,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
       </Popover>
       {menuOpen && menu?.from ? <ConnectionPreview from={menu.from} menu={connectionMenu} /> : null}
       {embedded || omni ? null : <CanvasChatImport sessionId={sessionId} content={fullRevision.nodes} />}
-      {emptyCanvas && omni ? null : emptyCanvas && embedded ? <p className="node-empty faint">No nodes yet. Ask the agent to build a flow.</p> : emptyCanvas ? (
+      {emptyCanvas && omni ? null : emptyCanvas ? (
         <NodeEmptyState onAdd={(kind) => addAtCenter(newNodeData(kind))} />
       ) : null}
     </div>

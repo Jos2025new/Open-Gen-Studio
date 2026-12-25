@@ -110,15 +110,48 @@ export function lockedPickLayer(doc: DesignDoc, picks: readonly ObjectPick[]): L
  * Change the look of every picked vector shape (colour, stroke width, cap, join…) in its own layer, one undo step.
  * Locked and hidden layers are left alone. Returns how many shapes changed.
  */
-export function patchPickedShapes(sessionId: string, docId: string, doc: DesignDoc, picks: readonly ObjectPick[], patch: Partial<ShapeSpec>, opts: { record?: boolean } = {}): number {
+export function patchPickedShapes(
+  sessionId: string,
+  docId: string,
+  doc: DesignDoc,
+  picks: readonly ObjectPick[],
+  patch: Partial<ShapeSpec> | ((s: import('../types').VectorShape) => Partial<ShapeSpec>),
+  opts: { record?: boolean } = {},
+): number {
   const ids = new Map(picks.map((p) => [p.layerId, new Set(p.ids)] as const));
   let count = 0;
   for (const l of doc.layers) if (l.type === 'vector' && !l.locked && l.visible) count += l.shapes.filter((s) => ids.get(l.id)?.has(s.id)).length;
   if (!count) return 0;
+  const resolve = typeof patch === 'function' ? patch : () => patch;
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), layers: d.layers.map((l) => {
     const set = ids.get(l.id);
     if (!set || l.type !== 'vector' || l.locked || !l.visible) return l;
-    return { ...l, shapes: l.shapes.map((s) => (set.has(s.id) ? { ...s, ...patch } : s)) };
+    return { ...l, shapes: l.shapes.map((s) => (set.has(s.id) ? { ...s, ...resolve(s) } : s)) };
+  }) }), opts);
+  return count;
+}
+
+/**
+ * Change the look of every picked Lineart stroke across one or more unlocked visible vector layers in a single undo step.
+ * Returns how many strokes changed.
+ */
+export function patchPickedStrokes(
+  sessionId: string,
+  docId: string,
+  doc: DesignDoc,
+  picks: readonly ObjectPick[],
+  patch: Partial<import('../strokeTypes').Stroke> | ((s: import('../strokeTypes').Stroke) => Partial<import('../strokeTypes').Stroke>),
+  opts: { record?: boolean } = {},
+): number {
+  const ids = new Map(picks.map((p) => [p.layerId, new Set(p.ids)] as const));
+  let count = 0;
+  for (const l of doc.layers) if (l.type === 'vector' && !l.locked && l.visible) count += (l.strokes ?? []).filter((s) => ids.get(l.id)?.has(s.id)).length;
+  if (!count) return 0;
+  const resolve = typeof patch === 'function' ? patch : () => patch;
+  mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), layers: d.layers.map((l) => {
+    const set = ids.get(l.id);
+    if (!set || l.type !== 'vector' || l.locked || !l.visible || !l.strokes?.length) return l;
+    return { ...l, strokes: l.strokes.map((s) => (set.has(s.id) ? { ...s, ...resolve(s) } : s)) };
   }) }), opts);
   return count;
 }

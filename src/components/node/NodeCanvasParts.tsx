@@ -47,12 +47,12 @@ export const CanvasChatImport = memo(function CanvasChatImport({ sessionId, cont
 });
 
 /** Add node: the first tool of the canvas toolbox; its list opens to the right. */
-export function AddNodeMenu({ onAdd, onImport, onGroup, omni }: { onAdd: (data: GraphNodeData) => void; onImport: () => void; onGroup?: () => void; omni?: OmniEntries }) {
+export function AddNodeMenu({ onAdd, onImport, onGroup, omni, placement = 'right-start' }: { onAdd: (data: GraphNodeData) => void; onImport: () => void; onGroup?: () => void; omni?: OmniEntries; placement?: 'right-start' | 'top-start' }) {
   const pop = usePopover();
   return (
     <>
       <IconButton ref={pop.ref} icon={Plus} label="Add node…" aria-haspopup="menu" aria-expanded={pop.open} active={pop.open} onClick={pop.toggle} />
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement="right-start" width={340} label="Add node" className="node-lib-pop">
+      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} placement={placement} width={340} label="Add node" className="node-lib-pop">
         <NodeLibrary
           // The omnicanvas entries add a node too: the same one click (or Enter) closes the menu.
           omni={omni && { spaces: omni.spaces, has: omni.has, onSpace: (space) => { omni.onSpace(space); pop.close(); }, onSystem: (type) => { omni.onSystem(type); pop.close(); } }}

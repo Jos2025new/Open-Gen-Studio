@@ -4,13 +4,13 @@ import { resolveOwner } from '../../engine/agent/lanes';
 import { feedOwner, firstAgentId } from '../../engine/agent/threads';
 import { useThread, useWorkingPhase } from '../../engine/agent/useThread';
 import { ignoreExcess, openBudgetSettings } from '../../engine/budget';
-import { ChevronDown, CircleAlert, Copy, Info, LoaderCircle, Pencil, RotateCw, Star, Trash } from '../ui/icons';
+import { ChevronDown, CircleAlert, Copy, Info, LoaderCircle, Pencil, RotateCw, Star, Trash, X } from '../ui/icons';
 import { buildMessageMetaSummary, formatMessageTimeShort } from '../../engine/feedMeta';
 import type { FeedItem, NoticeFeedItem } from '../../engine/types';
 import { deleteGarbled, deleteUserMessage, editUserMessage, retryAgentTurn, undoNodeDeletion } from '../../engine/agent/runtime';
 import { copyText } from '../../engine/actions';
 import { splitProfileMentions, toggleStarredMessage } from '../../store/chatProfiles';
-import { useStore } from '../../store/store';
+import { removeFeedItem, useStore } from '../../store/store';
 import { IconButton } from '../ui/primitives';
 import { AssetMedia } from '../ui/AssetMedia';
 import { fontById } from '../../engine/fontFiles';
@@ -233,6 +233,9 @@ export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionI
           <RotateCw size={13} />
           Retry
         </button>
+      ) : null}
+      {!uncertain && !(item.overLimitFor && !item.overLimitFor.ignored) ? (
+        <IconButton icon={X} label="Dismiss notice" size="sm" onClick={() => removeFeedItem(sessionId, item.id)} />
       ) : null}
       <MessageMeta item={item} className="notice-meta faint" />
     </div>
