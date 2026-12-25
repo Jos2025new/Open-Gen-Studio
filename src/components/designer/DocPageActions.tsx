@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { ClipboardCopy, CopyPlus, Ellipsis, Frame, LayoutTemplate, Maximize, Pencil, Plus, Trash } from '../ui/icons';
+import { ClipboardCopy, CopyPlus, Ellipsis, Frame, LayoutTemplate, Maximize, Pencil, Plus, Settings, Trash } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { DOC_PRESETS, presetSizeIn } from '../../engine/design/doc';
 import { resizeCanvas } from '../../engine/design/canvasSize';
 import { copyDocImage } from '../../engine/design/docPages';
+import { PagePropsForm } from './PagePropsForm';
 import { PageSizeForm } from './PageSizeForm';
 import {
   addPageAction, countPageObjects, deletePageAction, duplicatePageAction, fitPageAction,
   renamePageAction, resizePageAction, selectPageAction, setPageBackgroundAction,
 } from '../../engine/design/pageOps';
-import { activePageOf, hasMultiplePages, pagesOf } from '../../engine/design/pages';
+import { activePageOf, hasMultiplePages, PAGE_ROLE_LABELS, pagesOf } from '../../engine/design/pages';
 import { applyTemplateToPage, inspectTemplatePages, templatesOf, type ApplyTemplateOptions } from '../../engine/libraryTemplate';
 import type { View } from '../../engine/design/viewCoordinates';
 import { setUi, toast, useStore } from '../../store/store';
@@ -19,7 +20,7 @@ import { MenuConfirm } from '../ui/PanelControls';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button, MenuItem } from '../ui/primitives';
 
-type Sub = 'menu' | 'rename' | 'size' | 'tpl-confirm';
+type Sub = 'menu' | 'rename' | 'props' | 'size' | 'tpl-confirm';
 const BTN = 24, GAP = 4;
 
 /**
@@ -163,6 +164,12 @@ export function DocPageActions({
       <Popover open={pop.open} anchor={pop.ref} onClose={close} width={sub === 'size' ? 284 : 240} align="end" placement="bottom-start" label="Page actions">
         {sub === 'menu' && <div className="menu" role="menu">
           <MenuItem icon={Pencil} label="Rename page" onClick={() => { setName(active.name); setSub('rename'); }} />
+          <MenuItem
+            icon={Settings}
+            label="Page properties…"
+            detail={active.role ? PAGE_ROLE_LABELS[active.role] : undefined}
+            onClick={() => setSub('props')}
+          />
           <MenuItem icon={LayoutTemplate} label="Size, preset & template…" detail={`${active.width}×${active.height}`} onClick={openSize} />
           <MenuItem icon={CopyPlus} label="Duplicate page" onClick={() => run(() => { duplicatePageAction(sessionId, doc.id, active.id, false); })} />
           <MenuItem icon={CopyPlus} label="Duplicate with objects" onClick={() => run(() => { duplicatePageAction(sessionId, doc.id, active.id, true); })} />
@@ -193,6 +200,10 @@ export function DocPageActions({
             <input autoFocus aria-label="Page name" value={name} onChange={(e) => setName(e.target.value)} />
             <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>Rename</Button>
           </form>
+        </>}
+        {sub === 'props' && <>
+          <PopoverHeader title="Page properties" sub={active.name} onBack={back} />
+          <PagePropsForm sessionId={sessionId} doc={doc} page={active} />
         </>}
         {sub === 'size' && <>
           <PopoverHeader title={`Customize ${active.name}`} sub={`${active.width} × ${active.height} px`} onBack={back} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowUpFromLine, ChevronLeft, Download, Ellipsis, FilePlus2, FileText, FolderOpen, Frame, Hand, ImagePlus, Library, Pencil, Plus, Redo2, Undo2 } from '../ui/icons';
+import { ArrowUpFromLine, ChevronLeft, Download, Ellipsis, FilePlus2, FileText, FolderOpen, Frame, Hand, ImagePlus, Library, Pencil, Plus, Redo2, Settings, Undo2 } from '../ui/icons';
 import type { DesignDoc } from '../../engine/types';
 import { Button, IconButton, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
@@ -7,6 +7,7 @@ import { AspectGlyph } from '../composer/MediaControls';
 import { DOC_PRESETS } from '../../engine/design/doc';
 import { pagesOf } from '../../engine/design/pages';
 import { DocBackgroundChoice } from '../designer/DocBackgroundChoice';
+import { DocMetaForm } from '../designer/DocMetaForm';
 import { newBlankDoc, redoDoc, renameDoc, undoDoc } from '../../engine/design/actions';
 import { canRedo, canUndo, subscribeHistory } from '../../engine/design/history';
 import { ExportPanel } from '../designer/ExportPanel';
@@ -18,8 +19,8 @@ import { NewKitItems } from '../gallery/newKit';
 import { SaveDesignToLibrary } from '../gallery/SaveDesignToLibrary';
 import { setUi, useStore } from '../../store/store';
 
-type FileView = 'menu' | 'new' | 'open' | 'rename' | 'export' | 'library';
-const FILE_TITLES: Record<FileView, string> = { menu: 'File', new: 'New design', open: 'Open design', rename: 'Rename design', export: 'Export', library: 'Save to Library' };
+type FileView = 'menu' | 'new' | 'open' | 'rename' | 'meta' | 'export' | 'library';
+const FILE_TITLES: Record<FileView, string> = { menu: 'File', new: 'New design', open: 'Open design', rename: 'Rename design', meta: 'Document info', export: 'Export', library: 'Save to Library' };
 
 /**
  * Compact icon-only top bar for the embedded Designer (following Full Designer's top bar logic):
@@ -111,7 +112,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
           placement="bottom-start"
           edge={fileView === 'export' ? 'slide' : 'narrow'}
           align={fileView === 'export' ? 'start' : 'end'}
-          width={fileView === 'export' ? 350 : fileView === 'library' ? 300 : fileView === 'open' ? 220 : 240}
+          width={fileView === 'export' ? 350 : fileView === 'library' || fileView === 'meta' ? 290 : fileView === 'open' ? 220 : 240}
           label={FILE_TITLES[fileView]}
         >
           {fileView === 'export' && doc ? (
@@ -124,6 +125,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
                   <MenuItem icon={FilePlus2} label="New…" onClick={() => setFileView('new')} />
                   {docs.length > 0 && doc && <MenuItem icon={FolderOpen} label="Open…" detail={doc.name} onClick={() => setFileView('open')} />}
                   {doc && <MenuItem icon={Pencil} label="Rename…" onClick={() => { setDraftName(doc.name); setFileView('rename'); }} />}
+                  {doc && <MenuItem icon={Settings} label="Document info…" onClick={() => setFileView('meta')} />}
                   <MenuItem icon={ImagePlus} label="Import image / SVG" onClick={() => { closeFile(); input.current?.click(); }} />
                   {doc && <MenuItem icon={Library} label="Save to Library…" onClick={() => setFileView('library')} />}
                   {doc && <MenuItem icon={ArrowUpFromLine} label="Export…" onClick={() => setFileView('export')} />}
@@ -144,6 +146,9 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
                   <input autoFocus aria-label="Design name" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
                   <Button size="sm" variant="primary" type="submit" disabled={!draftName.trim()}>Rename</Button>
                 </form>
+              )}
+              {fileView === 'meta' && doc && (
+                <DocMetaForm key={doc.id} sessionId={sessionId} doc={doc} onDone={closeFile} />
               )}
               {fileView === 'library' && doc && (
                 <SaveDesignToLibrary

@@ -11,10 +11,11 @@ import {
   Maximize,
   Pencil,
   Plus,
+  Settings,
   Trash,
 } from '../ui/icons';
 import type { DesignDoc, Page } from '../../engine/types';
-import { activePageOf, pagesOf } from '../../engine/design/pages';
+import { activePageOf, PAGE_ROLE_LABELS, pageNumbersOf, pagesOf } from '../../engine/design/pages';
 import {
   addPageAction,
   arrangePagesAction,
@@ -34,6 +35,7 @@ import { IconButton, MenuItem } from '../ui/primitives';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
 import { paintDocPreview, type SlicedPaint } from './thumbSlices';
 import { dispatchStageCommand } from './stageViewBus';
+import { PagePropsForm } from './PagePropsForm';
 import './PagesModule.css';
 
 export function PageThumb({ doc, page }: { doc: DesignDoc; page: Page }) {
@@ -79,6 +81,7 @@ function PageTileMenu({
   index,
   total,
   onStartRename,
+  onOpenProps,
   onClose,
 }: {
   sessionId: string;
@@ -87,12 +90,19 @@ function PageTileMenu({
   index: number;
   total: number;
   onStartRename: () => void;
+  onOpenProps: () => void;
   onClose: () => void;
 }) {
   const run = (fn: () => void) => { fn(); onClose(); };
   return (
     <div className="menu" role="menu">
       <MenuItem icon={Pencil} label="Rename" onClick={() => { onClose(); onStartRename(); }} />
+      <MenuItem
+        icon={Settings}
+        label="Properties…"
+        detail={page.role ? PAGE_ROLE_LABELS[page.role] : undefined}
+        onClick={onOpenProps}
+      />
       {total > 1 && (
         <>
           <MenuItem icon={ArrowLeft} label="Move earlier" disabled={index === 0} onClick={() => run(() => reorderPageAction(sessionId, doc.id, page.id, index - 1))} />
@@ -119,6 +129,7 @@ function PageTile({
   doc,
   page,
   index,
+  pageNumber,
   total,
   active,
   dragState,
@@ -133,6 +144,7 @@ function PageTile({
   doc: DesignDoc;
   page: Page;
   index: number;
+  pageNumber: number | null;
   total: number;
   active: boolean;
   dragState: { id: string; active: boolean; slot: number } | null;
@@ -144,8 +156,10 @@ function PageTile({
   onPointerCancel: () => void;
 }) {
   const pop = usePopover();
+  const [menuView, setMenuView] = useState<'menu' | 'props'>('menu');
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(page.name);
+  const closePop = () => { pop.close(); setMenuView('menu'); };
 
   const commitRename = () => {
     const clean = draft.trim();
@@ -185,21 +199,31 @@ function PageTile({
           aria-haspopup="menu"
           aria-expanded={pop.open}
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); pop.toggle(); }}
+          onClick={(e) => { e.stopPropagation(); setMenuView('menu'); pop.toggle(); }}
         >
           <Ellipsis size={12} aria-hidden="true" />
         </button>
-        <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={210} align="end" placement="bottom-start" label={`${page.name} actions`}>
-          <PopoverHeader title={page.name} />
-          <PageTileMenu
-            sessionId={sessionId}
-            doc={doc}
-            page={page}
-            index={index}
-            total={total}
-            onStartRename={() => { setDraft(page.name); setRenaming(true); }}
-            onClose={pop.close}
-          />
+        <Popover open={pop.open} anchor={pop.ref} onClose={closePop} width={menuView === 'props' ? 240 : 210} align="end" placement="bottom-start" label={`${page.name} actions`}>
+          {menuView === 'props' ? (
+            <>
+              <PopoverHeader title="Page properties" sub={page.name} onBack={() => setMenuView('menu')} />
+              <PagePropsForm sessionId={sessionId} doc={doc} page={page} />
+            </>
+          ) : (
+            <>
+              <PopoverHeader title={page.name} />
+              <PageTileMenu
+                sessionId={sessionId}
+                doc={doc}
+                page={page}
+                index={index}
+                total={total}
+                onStartRename={() => { setDraft(page.name); setRenaming(true); }}
+                onOpenProps={() => setMenuView('props')}
+                onClose={closePop}
+              />
+            </>
+          )}
         </Popover>
       </div>
       {renaming ? (
@@ -224,8 +248,9 @@ function PageTile({
           title="Click to focus · Double-click to rename"
           onDoubleClick={(e) => { e.stopPropagation(); setDraft(page.name); setRenaming(true); }}
         >
-          <span className="pages-mod-num num">{index + 1}</span>
+          <span className="pages-mod-num num">{pageNumber ?? '—'}</span>
           <span className="pages-mod-name">{page.name}</span>
+          {page.role && <span className="pages-mod-role">{PAGE_ROLE_LABELS[page.role]}</span>}
         </span>
       )}
     </div>
@@ -238,6 +263,7 @@ function PageTile({
  */
 export function PagesModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
   const pages = pagesOf(doc);
+  const pageNumbers = pageNumbersOf(pages);
   const active = activePageOf(doc);
   const arrangePop = usePopover();
   const [moveContent, setMoveContent] = useState(true);
@@ -295,6 +321,7 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
             doc={doc}
             page={pg}
             index={i}
+            pageNumber={pageNumbers.get(pg.id) ?? null}
             total={pages.length}
             active={pg.id === active.id}
             dragState={drag}

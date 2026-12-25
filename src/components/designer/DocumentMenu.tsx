@@ -21,11 +21,12 @@ import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { Button } from '../ui/primitives';
 import { CanvasSize } from './CanvasSize';
 import { ColorSetupPanel, shortProfileLabel } from './ColorSetupControl';
+import { DocMetaForm } from './DocMetaForm';
 import { SaveTemplateForm } from './DocTemplates';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { NewDocumentDialog } from './NewDocumentDialog';
 
-type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | 'delete' | null;
+type DocSubPanel = 'new' | 'library' | 'template' | 'page' | 'color' | 'rename' | 'meta' | 'delete' | null;
 
 const SHORT_PREC: Record<ColorPrecision, string> = {
   '8-bit': '8b',
@@ -292,6 +293,10 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
                 <Pencil size={15} aria-hidden="true" />
                 <span>Rename document…</span>
               </button>
+              <button type="button" role="menuitem" className="pc-menu-item topbar-menu-status" onClick={() => openSub('meta')}>
+                <Settings size={15} aria-hidden="true" />
+                <span>Document info…</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -356,6 +361,13 @@ export function DocumentMenu({ sessionId, doc, busy, setBusy, triggerRef, export
             <input autoFocus aria-label="Document name" value={docName} onChange={(e) => setDocName(e.target.value)} />
             <Button size="sm" variant="primary" type="submit" disabled={!docName.trim()}>Rename</Button>
           </form>
+        </Popover>
+      )}
+
+      {doc && (
+        <Popover open={sub === 'meta'} anchor={triggerBtnRef} onClose={closeAll} width={290} align="start" placement="bottom-start" label="Document info">
+          <PopoverHeader title="Document info" sub="Outline & PDF metadata" onBack={backToMenu} backLabel="Back to Document menu" />
+          <DocMetaForm key={doc.id} sessionId={sessionId} doc={doc} onDone={closeAll} />
         </Popover>
       )}
 
