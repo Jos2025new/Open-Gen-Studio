@@ -355,17 +355,15 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
         {cut.overlay}
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--text-4)" />
         {embedded ? null : <CanvasPanels sessionId={sessionId} nodes={selectedNodes} />}
+        <Operations sessionId={sessionId} graph={revision} ids={liveSelected} sizes={measured} onSelect={selectNodes} onDelete={del.request} />
         {embedded ? (
-          <>
-            <Operations sessionId={sessionId} graph={revision} ids={liveSelected} sizes={measured} onSelect={selectNodes} onDelete={del.request} />
-            <EmbeddedControls
-              sessionId={sessionId}
-              add={<AddNodeMenu onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} />}
-              selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
-              onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}
-            />
-          </>
-        ) : <><Operations sessionId={sessionId} graph={revision} ids={liveSelected} sizes={measured} onSelect={selectNodes} onDelete={del.request} />
+          <EmbeddedControls
+            sessionId={sessionId}
+            add={<AddNodeMenu placement="top-start" onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} />}
+            selectedCount={liveSelected.length + selectedGroups.length + liveSelectedEdgeSet.size}
+            onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}
+          />
+        ) : (
         <CanvasNavigation
           sessionId={sessionId}
           add={<AddNodeMenu onAdd={addAtCenter} onImport={importAtCenter} onGroup={() => addGroup()} omni={omniEntries} />}
@@ -380,7 +378,7 @@ function Canvas({ embedded = false, omni = false }: { embedded?: boolean; omni?:
           selectedIds={liveSelected}
           onDelete={() => del.request([...selectedGroups, ...liveSelected], [...liveSelectedEdgeSet])}
           omni={omni}
-        /></>}
+        />)}
         <CanvasProblems notices={notices} onJump={jumpToNode} />
         <LinkBar sessionId={sessionId} graph={graph} selected={liveSelectedEdgeSet} />
         {del.card}

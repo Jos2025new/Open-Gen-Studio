@@ -1,13 +1,15 @@
 import { Brush as BrushIcon, Circle, Contrast, Eraser, Layers as LayersIcon, MousePointer2, PenTool, Shapes, Type } from '../ui/icons';
-import type { DesignDoc } from '../../engine/types';
+import type { DesignDoc, VectorShape } from '../../engine/types';
 import type { DesignTool } from '../../engine/design/rules';
 import { patchLayer } from '../../engine/design/actions';
+import { patchPickedShapes } from '../../engine/design/multiObjectOps';
+import { objectPicks, useObjectSelection } from '../../engine/design/objectSelection';
 import { IconButton } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
 import { ElementsCard } from '../designer/ElementsCard';
 import type { TokenRef } from '../../engine/libraryTypes';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
-import { InlineColor, InlineSlider } from '../designer/InlineControls';
+import { InlineColor, InlineSlider, useHistoryDrag } from '../designer/InlineControls';
 import { setUi, useStore } from '../../store/store';
 import { EmbeddedLayers } from './EmbeddedLayers';
 
@@ -19,42 +21,50 @@ export const EMBEDDED_TOOLS: ReadonlySet<DesignTool> = new Set<DesignTool>([
 
 const SHAPE_TOOLS: DesignTool[] = ['rect', 'ellipse', 'line', 'curve', 'arrow', 'polygon', 'star', 'sector', 'arc', 'chord'];
 
-/** Contextual color, size and opacity: edits the active layer when in Select mode, or the active drawing tool otherwise. */
+/** Contextual color, size and opacity: edits picked objects / active unlocked layer in Select mode, or the active tool otherwise. */
 function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool) {
-  const ui = useStore((s) => s.ui);
+  const uiText = useStore((s) => s.ui.text);
+  const uiShape = useStore((s) => s.ui.shape);
+  const uiLineart = useStore((s) => s.ui.lineart);
+  const uiBrushSize = useStore((s) => s.ui.brush.size);
+  useObjectSelection((st) => st.byDoc[doc.id]);
+
   const activeLayer = doc.layers.find((l) => l.id === doc.activeLayerId);
+  const editableLayer = activeLayer && !activeLayer.locked ? activeLayer : undefined;
+  const picks = objectPicks(doc.id);
 
   if (tool === 'text') {
     return {
-      color: ui.text.color,
-      token: tokenOf(ui.text, 'color'),
+      color: uiText.color,
+      token: tokenOf(uiText, 'color'),
       onColor: (c: string, t?: TokenRef, p?: TokenRef) =>
         setUi({ text: { ...useStore.getState().ui.text, ...tokenPatch('color', c, t, p) }, textColorCustom: true }),
       size: {
-        label: 'Text size', unit: 'px', min: 8, max: 500, value: ui.text.fontSize,
+        label: 'Text size', unit: 'px', min: 8, max: 500, value: uiText.fontSize,
         set: (fontSize: number) => setUi({ text: { ...useStore.getState().ui.text, fontSize } }),
       },
       opacity: {
-        value: Math.round((activeLayer?.opacity ?? 1) * 100),
-        set: (pct: number) => { if (activeLayer) patchLayer(sessionId, doc.id, activeLayer.id, { opacity: pct / 100 }); },
-        disabled: !activeLayer,
+        value: Math.round((editableLayer?.opacity ?? 1) * 100),
+        set: (pct: number) => { if (editableLayer) patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }, { record: false }); },
+        disabled: !editableLayer,
       },
     };
   }
 
   if (SHAPE_TOOLS.includes(tool)) {
     return {
-      color: ui.shape.fill ?? '#d4f25a',
-      token: tokenOf(ui.shape, 'fill'),
-      onColor: (c: string, t?: TokenRef, p?: TokenRef) => setUi({ shape: { ...ui.shape, ...tokenPatch('fill', c, t, p) } }),
+      color: uiShape.fill ?? '#d4f25a',
+      token: tokenOf(uiShape, 'fill'),
+      onColor: (c: string, t?: TokenRef, p?: TokenRef) =>
+        setUi({ shape: { ...useStore.getState().ui.shape, ...tokenPatch('fill', c, t, p) } }),
       size: {
-        label: 'Stroke', unit: 'px', min: 1, max: 40, value: ui.shape.strokeWidth,
-        set: (strokeWidth: number) => setUi({ shape: { ...ui.shape, strokeWidth } }),
+        label: 'Stroke', unit: 'px', min: 1, max: 40, value: uiShape.strokeWidth,
+        set: (strokeWidth: number) => setUi({ shape: { ...useStore.getState().ui.shape, strokeWidth } }),
       },
       opacity: {
-        value: Math.round((activeLayer?.opacity ?? 1) * 100),
-        set: (pct: number) => { if (activeLayer) patchLayer(sessionId, doc.id, activeLayer.id, { opacity: pct / 100 }); },
-        disabled: !activeLayer,
+        value: Math.round((editableLayer?.opacity ?? 1) * 100),
+        set: (pct: number) => { if (editableLayer) patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }, { record: false }); },
+        disabled: !editableLayer,
       },
     };
   }
@@ -65,8 +75,8 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
       token: undefined,
       onColor: () => undefined,
       size: {
-        label: 'Eraser', unit: 'px', min: 1, max: 240, value: ui.brush.size,
-        set: (size: number) => setUi({ brush: { ...ui.brush, size } }),
+        label: 'Eraser', unit: 'px', min: 1, max: 240, value: uiBrushSize,
+        set: (size: number) => setUi({ brush: { ...useStore.getState().ui.brush, size } }),
       },
       opacity: { value: 100, set: () => undefined, disabled: true },
     };
@@ -74,70 +84,72 @@ function useEmbeddedControls(sessionId: string, doc: DesignDoc, tool: DesignTool
 
   if (tool === 'lineart') {
     return {
-      color: ui.lineart.color,
-      token: tokenOf(ui.lineart, 'color'),
+      color: uiLineart.color,
+      token: tokenOf(uiLineart, 'color'),
       onColor: (c: string, t?: TokenRef, p?: TokenRef) =>
-        setUi({ lineart: { ...ui.lineart, ...tokenPatch('color', c, t, p, 'opacity') } }),
+        setUi({ lineart: { ...useStore.getState().ui.lineart, ...tokenPatch('color', c, t, p, 'opacity') } }),
       size: {
-        label: 'Line size', unit: 'px', min: 1, max: 120, value: ui.lineart.size,
-        set: (size: number) => setUi({ lineart: { ...ui.lineart, size } }),
+        label: 'Line size', unit: 'px', min: 1, max: 120, value: uiLineart.size,
+        set: (size: number) => setUi({ lineart: { ...useStore.getState().ui.lineart, size } }),
       },
       opacity: {
-        value: Math.round((ui.lineart.opacity ?? 1) * 100),
+        value: Math.round((uiLineart.opacity ?? 1) * 100),
         set: (pct: number) => setUi({ lineart: { ...useStore.getState().ui.lineart, opacity: pct / 100 } }),
         disabled: false,
       },
     };
   }
 
-  // Select / Hand: edit selected layer's opacity, text color/size or vector fill/stroke when available.
-  if (activeLayer?.type === 'text') {
+  // Select / Hand: edit picked vector shapes, active unlocked text layer, or active unlocked layer opacity.
+  if (editableLayer?.type === 'text') {
     return {
-      color: activeLayer.color,
-      token: tokenOf(activeLayer, 'color'),
+      color: editableLayer.color,
+      token: tokenOf(editableLayer, 'color'),
       onColor: (c: string, t?: TokenRef, p?: TokenRef) =>
-        patchLayer(sessionId, doc.id, activeLayer.id, tokenPatch('color', c, t, p)),
+        patchLayer(sessionId, doc.id, editableLayer.id, tokenPatch('color', c, t, p)),
       size: {
-        label: 'Text size', unit: 'px', min: 8, max: 500, value: activeLayer.fontSize,
-        set: (fontSize: number) => patchLayer(sessionId, doc.id, activeLayer.id, { fontSize }),
+        label: 'Text size', unit: 'px', min: 8, max: 500, value: editableLayer.fontSize,
+        set: (fontSize: number) => patchLayer(sessionId, doc.id, editableLayer.id, { fontSize }, { record: false }),
       },
       opacity: {
-        value: Math.round(activeLayer.opacity * 100),
-        set: (pct: number) => patchLayer(sessionId, doc.id, activeLayer.id, { opacity: pct / 100 }),
+        value: Math.round(editableLayer.opacity * 100),
+        set: (pct: number) => patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }, { record: false }),
         disabled: false,
       },
     };
   }
 
-  const firstShape = activeLayer?.type === 'vector' ? activeLayer.shapes?.[0] : undefined;
+  // Gather picked vector shapes across unlocked visible layers.
+  const pickedShapes: VectorShape[] = [];
+  for (const pk of picks) {
+    const l = doc.layers.find((x) => x.id === pk.layerId && x.type === 'vector' && !x.locked && x.visible);
+    if (l?.type === 'vector') {
+      const idSet = new Set(pk.ids);
+      for (const s of l.shapes) if (idSet.has(s.id)) pickedShapes.push(s);
+    }
+  }
+  const refShape = pickedShapes[0];
+  const colorKey = refShape && !refShape.fill && refShape.stroke ? 'stroke' : 'fill';
+
   return {
-    color: firstShape?.fill ?? ui.shape.fill ?? '#d4f25a',
-    token: undefined,
-    onColor: (c: string) => {
-      if (activeLayer?.type === 'vector' && activeLayer.shapes?.length) {
-        patchLayer(sessionId, doc.id, activeLayer.id, {
-          shapes: activeLayer.shapes.map((s) => ({ ...s, fill: c })),
-        });
-      } else {
-        setUi({ shape: { ...ui.shape, fill: c } });
-      }
+    color: refShape ? ((colorKey === 'stroke' ? refShape.stroke : refShape.fill) ?? '#d4f25a') : null,
+    token: refShape ? tokenOf(refShape, colorKey) : undefined,
+    onColor: (c: string, t?: TokenRef, p?: TokenRef) => {
+      if (!pickedShapes.length) return;
+      patchPickedShapes(sessionId, doc.id, doc, picks, tokenPatch(colorKey, c, t, p));
     },
     size: {
-      label: 'Stroke', unit: 'px', min: 1, max: 40, value: firstShape?.strokeWidth ?? ui.shape.strokeWidth,
+      label: 'Stroke', unit: 'px', min: 1, max: 40, value: refShape?.strokeWidth ?? uiShape.strokeWidth,
       set: (strokeWidth: number) => {
-        if (activeLayer?.type === 'vector' && activeLayer.shapes?.length) {
-          patchLayer(sessionId, doc.id, activeLayer.id, {
-            shapes: activeLayer.shapes.map((s) => ({ ...s, strokeWidth })),
-          });
-        } else {
-          setUi({ shape: { ...ui.shape, strokeWidth } });
-        }
+        if (!pickedShapes.length) return;
+        patchPickedShapes(sessionId, doc.id, doc, picks, { strokeWidth }, { record: false });
       },
+      disabled: !pickedShapes.length,
     },
     opacity: {
-      value: Math.round((activeLayer?.opacity ?? 1) * 100),
-      set: (pct: number) => { if (activeLayer) patchLayer(sessionId, doc.id, activeLayer.id, { opacity: pct / 100 }); },
-      disabled: !activeLayer,
+      value: Math.round((editableLayer?.opacity ?? 1) * 100),
+      set: (pct: number) => { if (editableLayer) patchLayer(sessionId, doc.id, editableLayer.id, { opacity: pct / 100 }, { record: false }); },
+      disabled: !editableLayer,
     },
   };
 }
@@ -152,8 +164,10 @@ export function EmbeddedDesignerBar({ sessionId, doc }: { sessionId: string; doc
   const sizePop = usePopover();
   const opacityPop = usePopover();
   const layersPop = usePopover();
+  const historyDrag = useHistoryDrag(doc.id);
   const ctrl = useEmbeddedControls(sessionId, doc, tool);
   const isShapeTool = SHAPE_TOOLS.includes(tool);
+  const sizeDisabled = Boolean('disabled' in ctrl.size && ctrl.size.disabled);
 
   return (
     <div className="designer-palette is-docked studio-palette" role="toolbar" aria-label="Whiteboard tools">
@@ -215,6 +229,7 @@ export function EmbeddedDesignerBar({ sessionId, doc }: { sessionId: string; doc
           icon={Circle}
           label={ctrl.size.label}
           size="md"
+          disabled={sizeDisabled}
           active={sizePop.open}
           aria-haspopup="dialog"
           aria-expanded={sizePop.open}
@@ -229,6 +244,7 @@ export function EmbeddedDesignerBar({ sessionId, doc }: { sessionId: string; doc
               max={ctrl.size.max}
               value={ctrl.size.value}
               onChange={ctrl.size.set}
+              {...historyDrag}
             />
           </div>
         </Popover>
@@ -253,12 +269,13 @@ export function EmbeddedDesignerBar({ sessionId, doc }: { sessionId: string; doc
               max={100}
               value={ctrl.opacity.value}
               onChange={ctrl.opacity.set}
+              {...historyDrag}
             />
           </div>
         </Popover>
 
         {ctrl.color === null ? (
-          <IconButton icon={BrushIcon} label="Color" size="md" disabled data-tip="The eraser has no color" />
+          <IconButton icon={BrushIcon} label="Color" size="md" disabled data-tip={tool === 'eraser' ? 'The eraser has no color' : 'Select a shape or text to edit its color'} />
         ) : (
           <InlineColor label="Color" iconOnly value={ctrl.color} token={ctrl.token} onChange={ctrl.onColor} />
         )}

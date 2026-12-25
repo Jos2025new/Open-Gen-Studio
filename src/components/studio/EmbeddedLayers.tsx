@@ -1,6 +1,6 @@
 import { CopyPlus, Eye, EyeOff, Lock, Plus, Trash, Unlock } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
-import { addEmptyLayer, deleteLayer, duplicateLayer, patchLayer, setActiveLayer } from '../../engine/design/actions';
+import { addEmptyLayer, deleteLayers, duplicateLayer, patchLayer, setActiveLayer } from '../../engine/design/actions';
 import { layerSelection, pickLayer, pickLayerRange, useLayerSelection } from '../../engine/design/selection';
 import type { DesignDoc } from '../../engine/types';
 
@@ -51,7 +51,7 @@ export function EmbeddedLayers({ sessionId, doc }: { sessionId: string; doc: Des
                   active={Boolean(l.locked)}
                   onClick={() => patchLayer(sessionId, doc.id, l.id, { locked: !l.locked })}
                 />
-                <IconButton icon={Trash} label={`Delete ${l.name}`} size="sm" onClick={() => deleteLayer(sessionId, doc.id, l.id)} />
+                <IconButton icon={Trash} label={`Delete ${l.name}`} size="sm" disabled={Boolean(l.locked)} onClick={() => deleteLayers(sessionId, doc.id, [l.id])} />
               </span>
             </li>
           ))}

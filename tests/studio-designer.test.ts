@@ -80,17 +80,19 @@ describe('the Designer view of the Studio board', () => {
     expect(getStudioBoard().view).toBe('designer');
     expect(useStore.getState().ui.workspace).toBe(ws);
     expect(q('.studio-designer .stage')).not.toBeNull();
-    for (const label of ['File', 'Undo', 'Redo', 'Zoom in', 'Zoom out', 'Fit canvas', 'Select and move', 'Pen', 'Shapes', 'Eraser', 'Text', 'Layers']) expect(q(`[aria-label="${label}"]`), label).not.toBeNull();
+    for (const label of ['New design', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Zoom in', 'Zoom out', 'Fit canvas', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Transparency', 'Layers']) {
+      expect(q(`[aria-label="${label}"]`), label).not.toBeNull();
+    }
     expect(q('[aria-label^="Pan"]')).not.toBeNull();
-    // Top bar keeps: select · hand · undo · redo · zoom − · % · zoom + · fit; the bottom bar has no select/hand.
-    expect([...document.querySelectorAll('.studio-designer-tools [aria-label]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Select and move', 'Pan (or hold Space and drag)', 'Undo', 'Redo', 'Zoom out', 'Zoom in', 'Fit canvas']);
-    expect(q('.studio-palette .tool-dock')).not.toBeNull();
+    expect(q('button[title="Pages"]')).not.toBeNull();
+    // Floating canvas tools: pan · undo · redo · zoom − · % · zoom + · fit.
+    expect([...document.querySelectorAll('.studio-canvas-tools [aria-label]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Pan (or hold Space and drag)', 'Undo', 'Redo', 'Zoom out', 'Zoom in', 'Fit canvas']);
+    expect(q('.studio-palette .studio-dock-row')).not.toBeNull();
     for (const sel of ['.designer-view', '.layers-panel', '.document-picker', '.studio-layers']) expect(q(sel), sel).toBeNull();
-    expect(host.textContent).not.toContain('Export');
     expect([...EMBEDDED_TOOLS]).toEqual(expect.arrayContaining(['move', 'hand', 'lineart', 'eraser', 'text', 'rect', 'ellipse', 'line']));
     for (const no of ['brush', 'fill', 'select', 'ruler', 'eyedropper', 'gradient']) expect(EMBEDDED_TOOLS.has(no as never), no).toBe(false);
   });
-  it('the Layers popover lists the layers: the eye hides one, a click makes it the active layer', () => {
+  it('the Layers popover lists layers: eye hides, click selects, and Delete is disabled on locked layers', () => {
     addEmptyLayer(sid, doc().id, 'raster');
     const second = addEmptyLayer(sid, doc().id, 'raster')!;
     setStudioBoard({ view: 'designer' });
@@ -102,36 +104,32 @@ describe('the Designer view of the Studio board', () => {
     expect(rows.length).toBeGreaterThanOrEqual(2);
     act(() => document.querySelector<HTMLElement>('.studio-layer [aria-label^="Hide"]')!.click());
     expect(doc().layers.filter((l) => !l.visible).length).toBe(1);
+    act(() => document.querySelector<HTMLElement>('.studio-layer [aria-label^="Lock"]')!.click());
+    expect(document.querySelector<HTMLButtonElement>('.studio-layer [aria-label^="Delete"]')?.disabled).toBe(true);
     act(() => document.querySelectorAll<HTMLElement>('.studio-layer-name')[rows.length - 1].click());
     expect(doc().activeLayerId).not.toBe(second);
   });
-  it('the bottom bar is the ToolDock limited to the board\'s tools: families open variants and set the tool', () => {
+  it('the compact whiteboard bottom bar switches tools, opens Elements and Transparency, and disables Color on Eraser', () => {
     addEmptyLayer(sid, doc().id, 'raster');
     setStudioBoard({ view: 'designer' });
     render(createElement(StudioBoard));
     const tool = () => useStore.getState().ui.tool;
-    const dock = () => q('.studio-palette .tool-dock')!;
-    const pick = (label: string) => act(() => [...dock().querySelectorAll<HTMLElement>(`button[aria-label="${label}"]`)].at(-1)!.click());
-    expect([...dock().querySelectorAll('[aria-label="Tools"] > span > button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Shapes', 'Pen', 'Eraser', 'Text']);
-    pick('Pen'); pick('Lineart');
-    expect(tool()).toBe('lineart');
-    expect(dock().querySelector('[aria-label="Pen variants"] button[aria-label="Bezier pen"]')).toBeNull();
     const bar = q('.studio-palette')!;
-    expect(bar.querySelector('button[aria-haspopup][aria-label="Size"]')).toBeTruthy();
+    const pick = (label: string) => act(() => (bar.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!).click());
+    pick('Lineart');
+    expect(tool()).toBe('lineart');
+    expect(bar.querySelector('button[aria-haspopup][aria-label="Line size"]')).toBeTruthy();
     expect(bar.querySelector('button[aria-label^="Color · "]')).toBeTruthy();
-    act(() => (bar.querySelector('button[aria-haspopup][aria-label="Size"]') as HTMLElement).click());
-    expect(bar.querySelector('button[aria-haspopup][aria-label="Size"]')!.getAttribute('aria-expanded')).toBe('true');
+    act(() => (bar.querySelector('button[aria-haspopup][aria-label="Line size"]') as HTMLElement).click());
+    expect(bar.querySelector('button[aria-haspopup][aria-label="Line size"]')!.getAttribute('aria-expanded')).toBe('true');
     pick('Eraser');
     expect(tool()).toBe('eraser');
     expect((bar.querySelector('button[aria-label="Color"]') as HTMLButtonElement | null)?.disabled).toBe(true);
     pick('Text');
     expect(tool()).toBe('text');
-    pick('Shapes'); pick('Rectangle');
-    expect(tool()).toBe('rect');
-    expect(dock().querySelector('[aria-label="Shapes variants"] button[aria-label="Polygon / Star"]')).not.toBeNull();
-    expect(dock().querySelector('[aria-label="Shapes variants"] button[aria-label="Arrow"]'), 'Arrow is an option of Line').toBeNull();
-    for (const no of ['Brush', 'Ruler', 'Frames']) expect(dock().querySelector(`[aria-label="Tools"] button[aria-label="${no}"]`), no).toBeNull();
-    act(() => q('[aria-label="Select and move"]')!.click());
+    pick('Elements & shapes');
+    expect(document.querySelector('.elements-card')).not.toBeNull();
+    pick('Select (Auto-select)');
     expect(tool()).toBe('move');
     act(() => q('[aria-label^="Pan"]')!.click());
     expect(tool()).toBe('hand');
@@ -221,26 +219,24 @@ describe('image paste, copy and cut', () => {
   });
 });
 
-describe('file menu', () => {
+describe('top bar menus (Doc, New, Pages, Download, More)', () => {
   const menu = () => [...document.querySelectorAll<HTMLElement>('.popover [role="menuitem"], .popover button')];
   const item = (text: string) => menu().find((b) => b.textContent?.startsWith(text))!;
   beforeEach(() => { file.importDesignFiles.mockClear(); file.runDesignOutput.mockClear(); setStudioBoard({ view: 'designer' }); });
-  it('is one icon with New, Open, Import image and Export', () => {
+  it('exposes Doc switcher, New design, Pages, Download and More actions', () => {
     render(createElement(StudioBoard));
     expect(menu().length).toBe(0);
-    act(() => q('[aria-label="File"]')!.click());
-    for (const t of ['New', 'Open', 'Import image', 'Export']) expect(item(t), t).toBeDefined();
+    act(() => q('[aria-label="More actions"]')!.click());
+    for (const t of ['Import image', 'Save to Library']) expect(item(t), t).toBeDefined();
   });
-  it('New uses the presets and creates a design; Open lists the designs and selects one', () => {
+  it('New uses the presets and creates a design; Doc trigger lists designs and selects one', () => {
     render(createElement(StudioBoard));
-    act(() => q('[aria-label="File"]')!.click());
-    act(() => item('New')!.click());
+    act(() => q('[aria-label="New design"]')!.click());
     const before = useStore.getState().sessions[sid].docs.length;
     act(() => item('Landscape')!.click());
     expect(useStore.getState().sessions[sid].docs.length).toBe(before + 1);
     const first = useStore.getState().sessions[sid].docs[0].id;
-    act(() => q('[aria-label="File"]')!.click());
-    act(() => item('Open')!.click());
+    act(() => q('.studio-doc-trigger')!.click());
     const choices = document.querySelectorAll<HTMLElement>('.popover .document-choice');
     expect(choices.length).toBe(before + 1);
     act(() => choices[0].click());
@@ -248,8 +244,7 @@ describe('file menu', () => {
   });
   const openExport = () => {
     render(createElement(StudioBoard));
-    act(() => q('[aria-label="File"]')!.click());
-    act(() => item('Export')!.click());
+    act(() => q('[aria-label="Download / Export"]')!.click());
     return document.querySelector<HTMLElement>('.export-panel')!;
   };
   const button = (text: string, within: ParentNode = document) => [...within.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text)!;
@@ -298,7 +293,7 @@ describe('file menu', () => {
       await act(async () => button('Export', panel).click());
       expect(download.prepare).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ size: 'width', pixels: 360 }), {}, expect.anything(), expect.anything(), 'Named export');
       expect(panel.textContent).toContain('KB');
-      act(() => button('Back to File').click());
+      act(() => q('[aria-label="Download / Export"]')!.click());
       expect(document.querySelector('.export-panel')).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -331,11 +326,11 @@ describe('file menu', () => {
       expect(useStore.getState().settings.designExportPresets).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: 'Small JPG', settings: expect.objectContaining({ format: 'jpg', pixels: 1600 }) }),
       ]));
-      act(() => button('Back to File').click());
-      act(() => item('Export')!.click());
+      act(() => q('[aria-label="Download / Export"]')!.click());
+      act(() => q('[aria-label="Download / Export"]')!.click());
       tab('Advance');
       expect(document.querySelector('[aria-label="Export preset"]')!.textContent).toContain('WhatsApp');
-      act(() => button('Back to File').click());
+      act(() => q('[aria-label="Download / Export"]')!.click());
     } finally {
       vi.unstubAllGlobals();
     }
@@ -349,7 +344,7 @@ describe('file menu', () => {
   });
   it('Save to Library and Import still call their existing actions', async () => {
     render(createElement(StudioBoard));
-    act(() => q('[aria-label="File"]')!.click());
+    act(() => q('[aria-label="More actions"]')!.click());
     act(() => item('Save to Library')!.click());
     expect(file.runDesignOutput).not.toHaveBeenCalled();
     await act(async () => { [...document.querySelectorAll<HTMLElement>('.popover button')].find((b) => b.textContent === 'Save')!.click(); });

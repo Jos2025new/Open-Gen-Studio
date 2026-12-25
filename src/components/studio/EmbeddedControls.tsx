@@ -17,9 +17,11 @@ export interface EmbeddedControlsProps {
 /** Essential embedded Nodes bar: Add node, Undo/Redo, Delete selection, and Zoom/Fit in one compact horizontal row. */
 export function EmbeddedControls({ sessionId, add, selectedCount, onDelete }: EmbeddedControlsProps) {
   const rf = useReactFlow();
+  const hasRunning = useStore((s) => s.sessions[sessionId]?.graph.nodes.some((n) => 'generationId' in n.data && Boolean(n.data.generationId) && ['running', 'queued'].includes(s.generations[n.data.generationId!]?.status)) ?? false);
   useSyncExternalStore(subscribeGraphHistory, historyRevision);
-  const canUndo = graphHistory(sessionId, 'undo').length > 0;
-  const canRedo = graphHistory(sessionId, 'redo').length > 0;
+  const blocked = lockedNodes(sessionId).size > 0 || hasRunning;
+  const canUndo = !blocked && graphHistory(sessionId, 'undo').length > 0;
+  const canRedo = !blocked && graphHistory(sessionId, 'redo').length > 0;
 
   const travel = (dir: 'undo' | 'redo') => {
     const st = useStore.getState();
@@ -42,7 +44,7 @@ export function EmbeddedControls({ sessionId, add, selectedCount, onDelete }: Em
       <span className="studio-node-sep" aria-hidden="true" />
       <IconButton icon={Undo2} label="Undo" size="sm" disabled={!canUndo} onClick={() => travel('undo')} />
       <IconButton icon={Redo2} label="Redo" size="sm" disabled={!canRedo} onClick={() => travel('redo')} />
-      {selectedCount > 0 ? <IconButton icon={Trash} label="Delete selected" size="sm" onClick={onDelete} /> : null}
+      {selectedCount > 0 ? <IconButton icon={Trash} label="Delete selected" size="sm" tone="danger" onClick={onDelete} /> : null}
       <span className="studio-node-sep" aria-hidden="true" />
       <IconButton icon={Minus} label="Zoom out" size="sm" onClick={() => void rf.zoomOut({ duration: 150 })} />
       <IconButton icon={Plus} label="Zoom in" size="sm" onClick={() => void rf.zoomIn({ duration: 150 })} />

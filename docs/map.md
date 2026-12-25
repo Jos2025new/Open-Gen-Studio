@@ -28,7 +28,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 106 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 182 |
 | [id.ts](../src/lib/id.ts) | 85 | 0 |
-| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 78 | 49 |
+| [objectSelection.ts](../src/engine/design/objectSelection.ts) | 79 | 49 |
 | [media.ts](../src/lib/media.ts) | 72 | 101 |
 | [raster.ts](../src/engine/design/raster.ts) | 67 | 52 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 61 | 3 |

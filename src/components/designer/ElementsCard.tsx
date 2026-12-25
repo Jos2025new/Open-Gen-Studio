@@ -250,7 +250,7 @@ export function ElementsCard({ sessionId, doc, onDone }: { sessionId: string; do
       const dropY = ev.clientY - (isTouch ? 28 : 0);
       cleanup();
       if (!wasActive) return;
-      const stageEl = document.querySelector<HTMLElement>('.ws-designer .stage');
+      const stageEl = document.querySelector<HTMLElement>('.ws-designer .stage, .studio-designer .stage');
       if (!stageEl) {
         onInsert(item);
         return;

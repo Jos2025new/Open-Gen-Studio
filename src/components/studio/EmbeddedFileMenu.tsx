@@ -80,16 +80,18 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
           <span className="studio-designer-name muted">Designer</span>
         )}
 
-        <IconButton
+        <button
           ref={newPop.ref}
-          icon={FilePlus2}
-          label="New design"
-          size="sm"
-          active={newPop.open}
+          type="button"
+          className={`studio-head-pill ${newPop.open ? 'is-active' : ''}`}
+          aria-label="New design"
           aria-haspopup="menu"
           aria-expanded={newPop.open}
           onClick={newPop.toggle}
-        />
+        >
+          <FilePlus2 size={13} aria-hidden="true" />
+          <span>New</span>
+        </button>
         <Popover open={newPop.open} anchor={newPop.ref} onClose={newPop.close} placement="bottom-start" width={250} label="New design">
           <div className="menu" role="menu">
             <DocBackgroundChoice />
@@ -148,7 +150,7 @@ export function EmbeddedFileMenu({ sessionId, docs, doc }: { sessionId: string; 
             width={350}
             label="Export"
           >
-            <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} onBack={exportPop.close} />
+            <ExportPanel key={doc.id} sessionId={sessionId} doc={doc} />
           </Popover>
 
           <IconButton
