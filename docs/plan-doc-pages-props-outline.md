@@ -1,7 +1,8 @@
 # Diagnóstico y plan de ataque — Propiedades de documentos/páginas, Outline y controles contextuales del lienzo
 
 **Fecha:** 2026-12-25  
-**Base verificada:** `main` (`16dbfa5c`)
+**Base verificada:** `main` (`16dbfa5c`)  
+**Estado:** Implementado y verificado en Hito 109 ([docs/history/109-doc-pages-props-outline.md](history/109-doc-pages-props-outline.md)).
 
 ## 1. Diagnóstico (estado real verificado en código)
 
