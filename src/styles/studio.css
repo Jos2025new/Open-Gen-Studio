@@ -100,4 +100,7 @@ p.studio-layers { margin: 0; padding: var(--sp-2); font-size: var(--fs-s); }
 .space-board.is-studio .space-tile.is-pending .studio-pending-text { gap: 0.25rem; }
 .space-board.is-studio .space-tile.is-pending .studio-spinner { width: 1.5rem; height: 1.5rem; margin-bottom: 0.25rem; }
 .space-board.is-studio .space-tile.is-pending .studio-pending-label { color: var(--text); font-size: var(--fs-l); font-weight: 600; }
-.studio-size-pop { padding: var(--sp-2); }
+.studio-size-pop { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); }
+.studio-stroke-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.studio-stroke-clear { padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: var(--r-s); background: transparent; color: var(--text-2); font-size: var(--fs-xs); }
+.studio-stroke-clear:hover { color: var(--text); border-color: var(--border-strong); }

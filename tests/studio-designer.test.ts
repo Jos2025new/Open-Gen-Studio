@@ -80,7 +80,7 @@ describe('the Designer view of the Studio board', () => {
     expect(getStudioBoard().view).toBe('designer');
     expect(useStore.getState().ui.workspace).toBe(ws);
     expect(q('.studio-designer .stage')).not.toBeNull();
-    for (const label of ['New design', 'Pages', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Transparency', 'Layers']) {
+    for (const label of ['New design', 'Pages', 'Download / Export', 'More actions', 'Undo', 'Redo', 'Select (Auto-select)', 'Elements & shapes', 'Lineart', 'Eraser', 'Text', 'Opacity', 'Layers']) {
       expect(q(`[aria-label="${label}"]`), label).not.toBeNull();
     }
     expect(q('[aria-label^="Documents ("]')).not.toBeNull();
