@@ -139,22 +139,22 @@ export function listHostAccountModels(id: HostAccountId): LlmModel[] {
     ? discovered.map((m) => ({ slug: m.slug, name: `${slot.label.split(' ')[0]} · ${m.name}` }))
     : (id === 'claude' ? CLAUDE_CLI_ALIASES : []);
   const baseDesc = `Full Director agent via ${slot.label} (OGS app tools + image analysis; uses your CLI's active sign-in).`;
-  return [
-    {
-      id: `host:${slot.id}`,
-      name: `${slot.label} (Default)`,
-      tools: true,
-      vision: true,
-      description: baseDesc,
-    },
-    ...extras.map((m) => ({
-      id: `host:${slot.id}/${m.slug}`,
-      name: m.name,
-      tools: true,
-      vision: true,
-      description: baseDesc,
-    })),
-  ];
+  const defaultEntry: LlmModel = {
+    id: `host:${slot.id}`,
+    name: `${slot.label} (Default)`,
+    tools: true,
+    vision: true,
+    description: baseDesc,
+  };
+  const extraEntries: LlmModel[] = extras.map((m) => ({
+    id: `host:${slot.id}/${m.slug}`,
+    name: m.name,
+    tools: true,
+    vision: true,
+    description: baseDesc,
+  }));
+  // When live plan models were discovered (e.g. Codex models_cache.json), list them first so Auto picks a supported model.
+  return discovered.length ? [...extraEntries, defaultEntry] : [defaultEntry, ...extraEntries];
 }
 
 export type HostAccountHealth = 'unknown' | 'ok' | 'error';

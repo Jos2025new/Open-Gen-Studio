@@ -1,6 +1,6 @@
 import { setCatalog, setSettings, useStore } from '../store/store';
 import { activeLocalGateway, type HostAccountId } from './accessTypes';
-import { fetchHostAccounts } from './providers/hostAccount';
+import { fetchHostAccounts, getCachedHostAccounts } from './providers/hostAccount';
 import { listLlmModels, pickDefaultLlm, type AgentTier, type LlmModel } from './providers/llm';
 import { isFreeLlmModel, OPENROUTER_FREE_ROUTER } from './providers/openrouterFree';
 import type { LlmProviderId } from './types';
@@ -51,6 +51,9 @@ async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
     const gw = provider === 'local_gateway' ? activeLocalGateway(settings) : undefined;
     const key = gw ? `${gw.id}|${gw.baseUrl}` : '';
     const hostId = provider === 'host_account' ? (settings.activeHostAccountId || '') : '';
+    if (provider === 'host_account' && !getCachedHostAccounts()) {
+      await fetchHostAccounts({ preferCache: true }).catch(() => undefined);
+    }
     const models = await listLlmModels(provider, {
       gateway: gw,
       apiKey: provider === 'nvidia' ? settings.keys.nvidia : undefined,
@@ -63,7 +66,8 @@ async function refreshLlmCatalog(provider: LlmProviderId): Promise<void> {
     setCatalog((c) => ({ llm: { ...c.llm, [provider]: models }, llmStatus: { ...c.llmStatus, [provider]: 'ready' } }));
     const { agent, openrouterFreeOnly } = get().settings;
     const blockedPaid = provider === 'openrouter' && openrouterFreeOnly && agent.model && !isFreeLlmModel('openrouter', { id: agent.model });
-    if (agent.provider === provider && (!agent.model || blockedPaid || !models.some((m) => m.id === agent.model))) {
+    const hostUpgrade = provider === 'host_account' && !agent.modelPinned && models.length > 0 && agent.model === `host:${hostId}` && models[0].id !== agent.model;
+    if (agent.provider === provider && (!agent.model || blockedPaid || hostUpgrade || !models.some((m) => m.id === agent.model))) {
       const pick = pickAgentLlm(provider, models, agent.tier, openrouterFreeOnly);
       if (pick) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
       else if (blockedPaid) setSettings((s) => ({ agent: { ...s.agent, model: '', modelPinned: false } }));
