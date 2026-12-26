@@ -12,7 +12,7 @@ import { loadCatalogs } from './engine/catalog';
 import { autoActivateOpenRouterAfterOAuth } from './engine/llmCatalog';
 import { startKeySync } from './engine/providerKeys';
 import { completeOpenRouterPkceFromUrl } from './engine/providers/openrouterFree';
-import { toast } from './store/store';
+import { toast, useStore } from './store/store';
 // Registers the load migration into the store; explicit so a saved v1 graph is upgraded whatever else loads first.
 import './engine/nodecore/migrate';
 // Registers Designer and Nodes hooks into storeBindings so src/store/store.ts never statically imports domain modules.
@@ -85,29 +85,43 @@ installOwnFonts();
 
 startKeySync();
 if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+  const oauthHref = window.location.href;
   const stripOAuthCode = () => {
     const clean = new URL(window.location.href);
     clean.searchParams.delete('code');
     window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
   };
-  void completeOpenRouterPkceFromUrl(window.location.href)
-    .then((done) => {
-      if (!done) return;
-      stripOAuthCode();
-      const autoActivateFree = autoActivateOpenRouterAfterOAuth();
-      void loadCatalogs({ force: true });
-      toast(
-        autoActivateFree
-          ? 'OpenRouter Free is ready and active for your agent'
-          : 'OpenRouter connected via OAuth',
-        'success',
-      );
-    })
-    .catch((err) => {
-      stripOAuthCode();
-      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
-      toast(`OpenRouter OAuth did not complete${detail}. Start OAuth again in Settings → Models & Access.`, 'error');
+  const runOAuthCallback = () => {
+    void completeOpenRouterPkceFromUrl(oauthHref)
+      .then((done) => {
+        if (!done) return;
+        stripOAuthCode();
+        const autoActivateFree = autoActivateOpenRouterAfterOAuth();
+        void loadCatalogs({ force: true });
+        toast(
+          autoActivateFree
+            ? 'OpenRouter Free is ready and active for your agent'
+            : 'OpenRouter connected via OAuth',
+          'success',
+        );
+      })
+      .catch((err) => {
+        stripOAuthCode();
+        const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+        console.error('[OGS OpenRouter OAuth]', err);
+        toast(`OpenRouter OAuth did not complete${detail}. Start OAuth again in Settings → Models & Access.`, 'error');
+      });
+  };
+  if (useStore.getState().hydrated) {
+    runOAuthCallback();
+  } else {
+    const unsub = useStore.subscribe((s) => {
+      if (s.hydrated) {
+        unsub();
+        runOAuthCallback();
+      }
     });
+  }
 }
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
