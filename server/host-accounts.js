@@ -19,6 +19,7 @@ export const ALLOWED_ACCOUNTS = Object.freeze(['antigravity', 'codex', 'claude']
 const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
 const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
 const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
+const DEFAULT_KEEPALIVE_MS = 15_000;
 const MAX_ACTIVE_CHATS = 2;
 const MAX_TURN_OUTPUT_BYTES = 2 * 1024 * 1024;
 const MAX_SMALL_BODY_BYTES = 64 * 1024;
@@ -310,6 +311,7 @@ export function createHostAccountsHandler(opts = {}) {
   const spawnFn = opts.spawnFn ?? nodeSpawn;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
   const probeTimeoutMs = opts.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+  const keepaliveMs = opts.keepaliveMs ?? DEFAULT_KEEPALIVE_MS;
 
   const probeInflight = new Map();
   let activeChats = 0;
@@ -464,7 +466,6 @@ export function createHostAccountsHandler(opts = {}) {
     let streamError = '';
     let emittedBytes = 0;
     let bufferedText = '';
-    let lastKeepaliveAt = 0;
     const codexStreamed = new Map();
     const claudeState = { deltaText: '', emittedAny: false };
     let acpPhase = 'init';
@@ -478,12 +479,22 @@ export function createHostAccountsHandler(opts = {}) {
       res.setHeader('Cache-Control', 'no-store');
     };
 
+    const keepaliveTimer = hasTools && keepaliveMs > 0
+      ? setInterval(() => {
+          if (settled || clientClosed || res.writableEnded) return;
+          ensureSseHeaders();
+          res.write('data: {"choices":[]}\n\n');
+        }, keepaliveMs)
+      : null;
+    keepaliveTimer?.unref?.();
+
     const cleanup = () => {
       if (settled) return;
       settled = true;
       activeChats = Math.max(0, activeChats - 1);
       clearTimeout(timer);
       clearTimeout(idleTimer);
+      if (keepaliveTimer) clearInterval(keepaliveTimer);
       res.off?.('close', onClientClose);
       killChild(child, scratch);
     };
@@ -499,12 +510,6 @@ export function createHostAccountsHandler(opts = {}) {
       if (hasTools) {
         // Buffer when OGS app tools are active so fenced `ogs-tool-call` blocks convert cleanly into native tool_calls.
         bufferedText += content;
-        const now = Date.now();
-        if (now - lastKeepaliveAt >= 15_000) {
-          lastKeepaliveAt = now;
-          ensureSseHeaders();
-          res.write(': keepalive\n\n');
-        }
         return;
       }
       ensureSseHeaders();

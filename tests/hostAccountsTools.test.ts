@@ -3,6 +3,8 @@ import { EventEmitter } from 'node:events';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { createHostAccountsHandler } from '../server/host-accounts.js';
+import { extractOgsToolCalls } from '../server/host-accounts-parse.js';
+import { readSse } from '../src/lib/http';
 
 const PNG_1X1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -332,5 +334,90 @@ describe('host subscription Director parity (OGS app tools + multimodal vision)'
     expect(res.status).toBe(200);
     expect(sentBlocks).toHaveLength(8);
     expect((sentBlocks.at(-1)?.source as { data: string }).data).toBe(Buffer.from('NEWEST_TURN').toString('base64'));
+  });
+
+  it('rejects array, null, and invalid JSON string arguments instead of coercing them to {}', () => {
+    const tools = [PLAN_TOOL];
+    const invalidPayloads = [
+      '{"name":"propose_plan","arguments":[]}',
+      '{"name":"propose_plan","arguments":["x"]}',
+      '{"name":"propose_plan","arguments":"{invalid-json"}',
+      '{"name":"propose_plan","arguments":null}',
+    ];
+    for (const json of invalidPayloads) {
+      const out = extractOgsToolCalls(`\`\`\`ogs-tool-call\n${json}\n\`\`\``, tools);
+      expect(out.toolCalls).toEqual([]);
+    }
+
+    const validObj = extractOgsToolCalls('```ogs-tool-call\n{"name":"propose_plan","arguments":{"title":"Valid"}}\n```', tools);
+    expect(validObj.toolCalls).toHaveLength(1);
+    expect(JSON.parse(validObj.toolCalls[0].arguments)).toEqual({ title: 'Valid' });
+
+    const validStr = extractOgsToolCalls('```ogs-tool-call\n{"name":"propose_plan","arguments":"{\\"title\\":\\"FromStr\\"}"}\n```', tools);
+    expect(validStr.toolCalls).toHaveLength(1);
+    expect(JSON.parse(validStr.toolCalls[0].arguments)).toEqual({ title: 'FromStr' });
+  });
+
+  it('emits periodic data: {"choices":[]} keepalives delivered by readSse() to reset STALL_MS while thinking', async () => {
+    const spawnFn = vi.fn(() => {
+      const child = createFakeChild();
+      setTimeout(() => {
+        const reply = '```ogs-tool-call\n{"name":"propose_plan","arguments":{"title":"Slow Plan"}}\n```';
+        child.stdout.write(JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: reply } }) + '\n');
+        child.emit('close', 0);
+      }, 130);
+      return child;
+    });
+
+    const handler = createHostAccountsHandler({ execFileFn: vi.fn(), spawnFn, keepaliveMs: 25 });
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({
+      id: 'codex',
+      messages: [{ role: 'user', content: 'Think hard and plan' }],
+      tools: [PLAN_TOOL],
+    }))]), {
+      method: 'POST',
+      url: '/x/store/accounts/chat',
+      headers: { host: 'localhost:5173', 'x-ogs': '1' },
+      socket: { remoteAddress: '127.0.0.1' },
+    });
+
+    // Pipe the Node PassThrough directly into a Web ReadableStream so readSse() consumes live chunks
+    const { res } = createMockRes();
+    const webStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        res.on('data', (chunk) => controller.enqueue(new Uint8Array(chunk)));
+        res.on('end', () => controller.close());
+        res.on('error', (err) => controller.error(err));
+      },
+    });
+    void handler(req, res, '/accounts/chat');
+
+    // Watchdog shorter than the 130ms CLI thinking delay (75ms) — must NOT stall thanks to 25ms data keepalives
+    const ac = new AbortController();
+    let stalled = false;
+    let watchdog: ReturnType<typeof setTimeout> | null = null;
+    const arm = () => {
+      if (watchdog) clearTimeout(watchdog);
+      watchdog = setTimeout(() => { stalled = true; ac.abort(); }, 75);
+    };
+    arm();
+
+    let keepaliveCount = 0;
+    let gotToolCall = false;
+    try {
+      for await (const raw of readSse(webStream, ac.signal)) {
+        arm();
+        if (raw === '[DONE]') break;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.choices) && parsed.choices.length === 0) keepaliveCount += 1;
+        if (parsed.choices?.[0]?.delta?.tool_calls?.[0]?.function?.name === 'propose_plan') gotToolCall = true;
+      }
+    } finally {
+      if (watchdog) clearTimeout(watchdog);
+    }
+
+    expect(stalled).toBe(false);
+    expect(keepaliveCount).toBeGreaterThanOrEqual(2);
+    expect(gotToolCall).toBe(true);
   });
 });

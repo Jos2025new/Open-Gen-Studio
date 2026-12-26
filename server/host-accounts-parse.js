@@ -152,15 +152,20 @@ export function extractOgsToolCalls(fullText, tools) {
       for (const item of items) {
         const name = typeof item?.name === 'string' ? item.name.trim() : '';
         if (!name || (allowed.size && !allowed.has(name))) continue;
-        let argsObj = {};
-        if (item.arguments && typeof item.arguments === 'object' && !Array.isArray(item.arguments)) {
+        let argsObj;
+        if (item.arguments === undefined) {
+          argsObj = {};
+        } else if (item.arguments !== null && typeof item.arguments === 'object' && !Array.isArray(item.arguments)) {
           argsObj = item.arguments;
         } else if (typeof item.arguments === 'string' && item.arguments.trim()) {
           try {
             const parsedArgs = JSON.parse(item.arguments);
-            if (parsedArgs && typeof parsedArgs === 'object' && !Array.isArray(parsedArgs)) argsObj = parsedArgs;
-          } catch { /* fallback to {} */ }
+            if (parsedArgs !== null && typeof parsedArgs === 'object' && !Array.isArray(parsedArgs)) {
+              argsObj = parsedArgs;
+            }
+          } catch { /* invalid JSON string -> reject call */ }
         }
+        if (argsObj === undefined) continue;
         toolCalls.push({
           id: `call_host_${Date.now().toString(36)}_${toolCalls.length}`,
           name,
