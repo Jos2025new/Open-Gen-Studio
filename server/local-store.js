@@ -8,7 +8,7 @@ import { createStoreV2 } from './store-v2.js';
 import { createSqliteStore, sqliteHead, validateSqliteCommit } from './store-sqlite.js';
 import { BROTLI_MAX_BYTES, handleUnbrotli } from './brotli.js';
 import { EPS_MAX_BYTES, handleEps } from './eps.js';
-import { PROVIDERS, createKeyStore, maskOf, sanitizeKeysInText } from './keys.js';
+import { PROVIDERS, createKeyStore, importEnvKeys, maskOf, probeEnvKeys, sanitizeKeysInText } from './keys.js';
 import { handleJoin, joinArgs } from './media-join.js';
 import { handleHostAccounts } from './host-accounts.js';
 import { handleLocalGatewayProxy } from './local-gateway.js';
@@ -179,6 +179,23 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
     // Keys and provider calls (docs/seguridad.md): the page never holds a key. Same loopback and X-OGS checks as every write.
     if (path === '/keys' || path.startsWith('/keys/') || path === '/proxy' || path === '/local-gateway') {
       if (path === '/keys' && req.method === 'GET') return send(200, JSON.stringify({ ...(await keys.status()), migrated: m.migrated, failed: m.failed }), 'application/json');
+      if (path === '/keys/env/probe') {
+        if (req.method !== 'POST') return send(405, 'method not allowed');
+        return send(200, JSON.stringify(await probeEnvKeys(process.env, keys)), 'application/json');
+      }
+      if (path === '/keys/env/import') {
+        if (req.method !== 'POST') return send(405, 'method not allowed');
+        let requested = null;
+        const raw = (await body(req)).toString('utf8').trim();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed?.providers)) requested = parsed.providers;
+            else if (typeof parsed?.provider === 'string') requested = [parsed.provider];
+          } catch { return send(400, 'invalid json'); }
+        }
+        return send(200, JSON.stringify(await importEnvKeys(process.env, keys, requested)), 'application/json');
+      }
       if (path.startsWith('/keys/')) {
         const p = path.slice('/keys/'.length);
         if (!PROVIDERS.includes(p)) return send(404, 'unknown provider');

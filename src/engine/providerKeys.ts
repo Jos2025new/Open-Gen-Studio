@@ -69,3 +69,60 @@ export function startKeySync(): void {
   if (useStore.getState().hydrated) return void syncKeys();
   const off = useStore.subscribe((s) => { if (s.hydrated) { off(); void syncKeys(); } });
 }
+
+export interface EnvKeyCandidate {
+  provider: KeyProviderId;
+  envVar: string;
+  last4: string;
+  alreadySaved: boolean;
+  sameAsSaved: boolean;
+}
+
+/** Probes allow-listed local environment variables without ever receiving secret values. */
+export async function probeEnvKeys(): Promise<{ ok: boolean; detected: EnvKeyCandidate[] }> {
+  try {
+    const r = await fetch('/x/store/keys/env/probe', { method: 'POST', headers: LOCAL_WRITE, cache: 'no-store' });
+    if (!r.ok) return { ok: false, detected: [] };
+    const data = (await r.json()) as { detected?: EnvKeyCandidate[] };
+    const detected = Array.isArray(data.detected)
+      ? data.detected.filter((d) => PROVIDERS.includes(d.provider))
+      : [];
+    return { ok: true, detected };
+  } catch {
+    return { ok: false, detected: [] };
+  }
+}
+
+/** Imports selected (or all new) environment keys into the server keyring and updates local masked markers. */
+export async function importEnvKeys(providers?: KeyProviderId[]): Promise<{
+  ok: boolean;
+  imported: Array<{ provider: KeyProviderId; envVar: string; mask: string }>;
+}> {
+  try {
+    const r = await fetch('/x/store/keys/env/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
+      body: JSON.stringify(providers ? { providers } : {}),
+    });
+    if (!r.ok) return { ok: false, imported: [] };
+    const data = (await r.json()) as {
+      imported?: Array<{ provider: KeyProviderId; envVar: string; mask: string }>;
+      warning?: string;
+    };
+    setWarning(data.warning ?? '');
+    const imported = Array.isArray(data.imported)
+      ? data.imported.filter((item) => PROVIDERS.includes(item.provider))
+      : [];
+    if (imported.length > 0) {
+      setSettings((s) => ({
+        keys: {
+          ...s.keys,
+          ...Object.fromEntries(imported.map((item) => [item.provider, item.mask])),
+        },
+      }));
+    }
+    return { ok: true, imported };
+  } catch {
+    return { ok: false, imported: [] };
+  }
+}

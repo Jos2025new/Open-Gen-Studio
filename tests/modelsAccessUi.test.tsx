@@ -422,4 +422,51 @@ describe('LlmFilters', () => {
     expect(text).toContain('Zero Price');
     expect(text).not.toContain('GPT Paid');
   });
+
+  it('ProvidersTab detects environment keys on click and imports them as masked markers', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/x/store/accounts/probe') {
+        return new Response(JSON.stringify({ accounts: [] }), { status: 200 });
+      }
+      if (url === '/x/store/keys/env/probe') {
+        return new Response(
+          JSON.stringify({
+            detected: [
+              { provider: 'nvidia', envVar: 'NVIDIA_API_KEY', last4: '9a2f', alreadySaved: false, sameAsSaved: false },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/x/store/keys/env/import') {
+        return new Response(
+          JSON.stringify({
+            imported: [{ provider: 'nvidia', envVar: 'NVIDIA_API_KEY', mask: 'ogs:****9a2f' }],
+            warning: '',
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }));
+
+    await act(async () => {
+      render(createElement(ProvidersTab));
+    });
+    const detectBtn = [...host.querySelectorAll('button')].find((b) => /detect from environment/i.test(b.textContent ?? ''));
+    expect(detectBtn).toBeTruthy();
+
+    await act(async () => {
+      detectBtn!.click();
+    });
+    expect(host.textContent).toContain('NVIDIA_API_KEY · ••••9a2f');
+
+    const importBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import');
+    expect(importBtn).toBeTruthy();
+
+    await act(async () => {
+      importBtn!.click();
+    });
+    expect(useStore.getState().settings.keys.nvidia).toBe('ogs:****9a2f');
+  });
 });

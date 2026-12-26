@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
+import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, Search, WandSparkles } from '../../ui/icons';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
-import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
+import { importEnvKeys, probeEnvKeys, saveKey, useKeyWarning, type EnvKeyCandidate } from '../../../engine/providerKeys';
 import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
 import { activateLlmProvider, activateOpenRouterFreeAgent, stopActiveAgent } from '../../../engine/llmCatalog';
 import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
@@ -117,6 +117,56 @@ export function ProvidersTab() {
   const [manageOr, setManageOr] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editingKey, setEditingKey] = useState<KeyProviderId | null>(null);
+  const [envState, setEnvState] = useState<'idle' | 'scanning' | 'done' | 'error'>('idle');
+  const [envFound, setEnvFound] = useState<EnvKeyCandidate[]>([]);
+  const [importingEnv, setImportingEnv] = useState<string | null>(null);
+
+  const scanEnvKeys = async () => {
+    setEnvState('scanning');
+    const res = await probeEnvKeys();
+    if (!res.ok) {
+      setEnvState('error');
+      setEnvFound([]);
+      return;
+    }
+    setEnvFound(res.detected);
+    setEnvState('done');
+  };
+
+  const runImportEnv = async (targets: KeyProviderId[]) => {
+    if (!targets.length) return;
+    setImportingEnv(targets.length === 1 ? targets[0] : 'all');
+    try {
+      const res = await importEnvKeys(targets);
+      if (!res.ok || !res.imported.length) {
+        toast('Could not import environment key.', 'error');
+        return;
+      }
+      const importedIds = new Set(res.imported.map((item) => item.provider));
+      for (const item of res.imported) {
+        if (item.provider === 'nvidia') {
+          void loadLlmCatalog('nvidia');
+        } else {
+          setCatalog((c) => ({ schemas: Object.fromEntries(Object.entries(c.schemas).filter(([ref]) => !ref.startsWith(`${item.provider}::`))) }));
+          if (item.provider === 'openrouter' || item.provider === 'nanogpt' || item.provider === 'atlas') {
+            void loadLlmCatalog(item.provider);
+          }
+        }
+      }
+      if (res.imported.some((item) => item.provider !== 'nvidia')) {
+        void loadCatalogs({ force: true, preferRemote: true });
+      }
+      setEnvFound((prev) => prev.map((c) => (importedIds.has(c.provider) ? { ...c, alreadySaved: true, sameAsSaved: true } : c)));
+      toast(
+        res.imported.length === 1
+          ? `Imported ${res.imported[0].envVar} into keyring`
+          : `Imported ${res.imported.length} keys into keyring`,
+        'success',
+      );
+    } finally {
+      setImportingEnv(null);
+    }
+  };
 
   useEffect(() => {
     if (!orKey) {
@@ -387,30 +437,96 @@ export function ProvidersTab() {
           </div>
         ) : null}
 
-        {unconnectedExtra.length > 0 ? (
-          <div className="acc-keys-list">
-            <Button size="sm" variant="secondary" icon={Plus} onClick={() => setPickerOpen((v) => !v)}>
-              Add API provider
-            </Button>
-            {pickerOpen ? (
-              <div className="gw-actions" role="group" aria-label="Choose API provider">
-                {unconnectedExtra.map((p) => (
-                  <Button
-                    key={p}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditingKey(p);
-                      setPickerOpen(false);
-                    }}
-                  >
-                    {providerMeta(p).label.replace(' (Dev credits)', '')}
-                  </Button>
-                ))}
-              </div>
+        <div className="acc-keys-list">
+          <div className="gw-actions">
+            {unconnectedExtra.length > 0 ? (
+              <Button size="sm" variant="secondary" icon={Plus} onClick={() => setPickerOpen((v) => !v)}>
+                Add API provider
+              </Button>
             ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Search}
+              disabled={envState === 'scanning'}
+              onClick={() => void scanEnvKeys()}
+            >
+              {envState === 'scanning' ? 'Scanning…' : 'Detect from environment'}
+            </Button>
           </div>
-        ) : null}
+          {pickerOpen && unconnectedExtra.length > 0 ? (
+            <div className="gw-actions" role="group" aria-label="Choose API provider">
+              {unconnectedExtra.map((p) => (
+                <Button
+                  key={p}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditingKey(p);
+                    setPickerOpen(false);
+                  }}
+                >
+                  {providerMeta(p).label.replace(' (Dev credits)', '')}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          {envState === 'error' ? (
+            <div className="prov-error" role="status">Could not check local environment variables.</div>
+          ) : null}
+          {envState === 'done' && envFound.length === 0 ? (
+            <div className="acc-slot-detail faint" role="status">No supported API keys found in your environment.</div>
+          ) : null}
+          {envState === 'done' && envFound.length > 0 ? (
+            <div className="acc-keys-list" data-testid="env-keys-detected">
+              {envFound.map((c) => {
+                const label = providerMeta(c.provider).label.replace(' (Dev credits)', '');
+                const busy = importingEnv === c.provider || importingEnv === 'all';
+                return (
+                  <div key={c.provider} className="acc-slot-row" data-env-provider={c.provider}>
+                    <div className="acc-slot-lead">
+                      <div className="acc-slot-main">
+                        <div className="acc-slot-title">
+                          <span className="prov-name">{label}</span>
+                          <span className="acc-slot-detail faint">{c.envVar} · ••••{c.last4}</span>
+                        </div>
+                        <span className="acc-slot-detail faint">
+                          {c.sameAsSaved ? 'Already in keyring' : c.alreadySaved ? 'Different key saved' : 'Ready to import into keyring'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="gw-actions">
+                      {c.sameAsSaved ? (
+                        <span className="acc-active-note">Saved</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => void runImportEnv([c.provider])}
+                        >
+                          {c.alreadySaved ? 'Replace' : 'Import'}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {envFound.filter((c) => !c.alreadySaved).length > 1 ? (
+                <div className="gw-actions">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={importingEnv !== null}
+                    onClick={() => void runImportEnv(envFound.filter((c) => !c.alreadySaved).map((c) => c.provider))}
+                  >
+                    Import all new
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </SetGroup>
 
       <SetGroup icon={Bell} title="Notifications">

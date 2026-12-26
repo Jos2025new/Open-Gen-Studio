@@ -10,10 +10,77 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 
 export const PROVIDERS = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia'];
+/** Closed allow-list of environment variable names checked by `Detect from environment`. */
+export const ENV_KEY_VARS = {
+  openrouter: ['OPENROUTER_API_KEY'],
+  nvidia: ['NVIDIA_API_KEY', 'NVIDIA_NIM_API_KEY'],
+  fal: ['FAL_KEY', 'FAL_API_KEY'],
+  nanogpt: ['NANOGPT_API_KEY'],
+  atlas: ['ATLAS_API_KEY', 'ATLASCLOUD_API_KEY'],
+};
 /** What the page keeps instead of a key: ASCII (it can travel in a header), never a secret. */
 export const KEY_MARKER = 'ogs:';
 export const maskOf = (key) => `${KEY_MARKER}****${String(key).slice(-4)}`;
 export const isMarker = (v) => typeof v === 'string' && v.startsWith(KEY_MARKER);
+
+function findEnvKey(env, provider) {
+  const vars = ENV_KEY_VARS[provider] ?? [];
+  for (const envVar of vars) {
+    const raw = env?.[envVar];
+    if (typeof raw !== 'string') continue;
+    const val = raw.trim();
+    if (val.length >= 4 && !isMarker(val)) return { envVar, value: val };
+  }
+  return null;
+}
+
+/**
+ * Inspects allow-listed environment variables without ever returning secret values.
+ * Returns only `{ provider, envVar, last4, alreadySaved, sameAsSaved }`.
+ */
+export async function probeEnvKeys(env = process.env, keyStore = null) {
+  const detected = [];
+  for (const provider of PROVIDERS) {
+    const found = findEnvKey(env, provider);
+    if (!found) continue;
+    const saved = keyStore ? await keyStore.get(provider) : null;
+    detected.push({
+      provider,
+      envVar: found.envVar,
+      last4: found.value.slice(-4),
+      alreadySaved: Boolean(saved),
+      sameAsSaved: Boolean(saved && saved === found.value),
+    });
+  }
+  return { detected };
+}
+
+/**
+ * Imports allow-listed environment keys directly into the server key store (keyring or keys.json).
+ * Never returns raw secrets: only masked markers (`ogs:****1234`).
+ */
+export async function importEnvKeys(env = process.env, keyStore, requestedProviders = null) {
+  const allow = Array.isArray(requestedProviders)
+    ? requestedProviders.filter((p) => typeof p === 'string' && PROVIDERS.includes(p))
+    : PROVIDERS;
+  const imported = [];
+  const skipped = [];
+  for (const provider of allow) {
+    const found = findEnvKey(env, provider);
+    if (!found) {
+      skipped.push(provider);
+      continue;
+    }
+    const where = await keyStore.set(provider, found.value);
+    if (!where) {
+      skipped.push(provider);
+      continue;
+    }
+    imported.push({ provider, envVar: found.envVar, mask: maskOf(found.value), where });
+  }
+  const status = await keyStore.status();
+  return { imported, skipped, ...status };
+}
 
 /** Strips real (non-marker) API keys from a parsed object's `settings.keys` in place. */
 export function sanitizeSettingsKeys(obj) {
