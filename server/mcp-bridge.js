@@ -1,6 +1,9 @@
-// Server-side MCP bridge with explicit consent, passive discovery, Streamable HTTP + stdio transports, and strict bounds.
+// Server-side MCP bridge with explicit consent, passive discovery, DNS-pinned Streamable HTTP + stdio transports, and strict bounds.
 import { spawn, execFile } from 'node:child_process';
-import { lookup as dnsLookup } from 'node:dns/promises';
+import { lookup as defaultDnsLookup } from 'node:dns/promises';
+import http from 'node:http';
+import https from 'node:https';
+import { isIPv4, isIPv6 } from 'node:net';
 import { discoverLocalMcpServers, resolveDiscoveredMcpConfig } from './mcp-discover.js';
 
 const MAX_ACTIVE_SERVERS = 4;
@@ -11,28 +14,42 @@ const RPC_TIMEOUT_MS = 30_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const BASE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'TERM', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC'];
 
-function isPrivateOrReservedIp(ip) {
+/** Full IANA non-global IPv4/IPv6 check (loopback, private, CGNAT, link-local, benchmarking, multicast, docs, reserved). */
+export function isPrivateOrReservedIp(ip) {
   const h = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
-  if (!h || h === '0.0.0.0' || h === '::' || h === '::1') return true;
-  if (h.startsWith('::ffff:')) return true;
-  if (/^127\./.test(h)) return true;
-  if (/^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
-  const m100 = /^100\.(\d+)\./.exec(h);
-  if (m100 && Number(m100[1]) >= 64 && Number(m100[1]) <= 127) return true;
-  const m172 = /^172\.(\d+)\./.exec(h);
-  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
-  if (/^(fc|fd|fe8|fe9|fea|feb)/i.test(h)) return true;
+  if (!h) return true;
+  if (isIPv4(h)) {
+    const [a, b, c] = h.split('.').map(Number);
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a === 198 && b === 51 && c === 100) return true;
+    if (a === 203 && b === 0 && c === 113) return true;
+    return false;
+  }
+  if (isIPv6(h)) {
+    const clean = h.split('%')[0];
+    if (clean === '::' || clean === '::1') return true;
+    if (clean.startsWith('::ffff:') || clean.startsWith('64:ff9b:') || clean.startsWith('100::')) return true;
+    if (clean.startsWith('2001:db8:')) return true;
+    if (/^(fc|fd|fe8|fe9|fea|feb|ff)/i.test(clean)) return true;
+    return false;
+  }
   return false;
 }
 
 function isPrivateOrReservedHost(hostname) {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (!h || h.endsWith('.local')) return true;
+  if (!h || h.endsWith('.local') || h.endsWith('.internal')) return true;
   return isPrivateOrReservedIp(h);
 }
 
-/** Validates an MCP HTTP(S) URL: loopback allows http(s), remote requires https and rejects private/LAN/metadata hosts. */
-export function validateMcpUrl(raw) {
+/** Validates an MCP HTTP(S) URL: loopback allows http(s), remote requires https, rejects private/reserved hosts and manual query strings. */
+export function validateMcpUrl(raw, { allowQuery = false } = {}) {
   if (typeof raw !== 'string' || !raw.trim()) return { ok: false, error: 'MCP server URL is required.' };
   let u;
   try { u = new URL(raw.trim()); } catch { return { ok: false, error: 'Invalid MCP server URL.' }; }
@@ -42,54 +59,125 @@ export function validateMcpUrl(raw) {
   if (u.username || u.password) {
     return { ok: false, error: 'MCP URL must not contain embedded credentials.' };
   }
+  if (!allowQuery && (u.search || u.hash)) {
+    return { ok: false, error: 'MCP URL must not include query parameters or fragments (use the Bearer token field for auth).' };
+  }
   const host = u.hostname.toLowerCase();
   if (LOOPBACK_HOSTS.has(host)) return { ok: true, url: u.href, loopback: true };
   if (u.protocol !== 'https:') {
     return { ok: false, error: 'Remote MCP servers must use https:// (http:// is allowed only on localhost/127.0.0.1).' };
   }
   if (isPrivateOrReservedHost(host)) {
-    return { ok: false, error: 'Private, link-local, or reserved host addresses are not allowed.' };
+    return { ok: false, error: 'Private, link-local, multicast, or reserved host addresses are not allowed.' };
   }
   return { ok: true, url: u.href, loopback: false };
 }
 
-async function assertRemoteDnsSafe(urlStr) {
+/** Resolves DNS once for remote hosts, validates every IP, and pins the socket directly to the validated IP (prevents DNS rebinding). */
+async function pinnedHttpPost(urlStr, headers, bodyStr, { signal, timeoutMs = RPC_TIMEOUT_MS, maxBytes = MAX_LINE_BYTES, dnsLookupFn = defaultDnsLookup } = {}) {
   const u = new URL(urlStr);
   const host = u.hostname.toLowerCase();
-  if (LOOPBACK_HOSTS.has(host)) return;
-  const records = await dnsLookup(host, { all: true }).catch(() => null);
-  if (!records || !records.length) throw new Error(`Could not resolve MCP host "${host}".`);
-  for (const rec of records) {
-    if (isPrivateOrReservedIp(rec.address)) {
-      throw new Error('MCP host resolves to a private, loopback, or reserved address.');
-    }
-  }
-}
+  const isLoopback = LOOPBACK_HOSTS.has(host);
 
-async function readBoundedText(res, maxBytes = MAX_LINE_BYTES) {
-  if (!res.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error('MCP HTTP response exceeded size limit.');
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error('MCP HTTP response exceeded size limit.');
+  let pinned = null;
+  if (!isLoopback) {
+    const bare = host.replace(/^\[|\]$/g, '');
+    if (isIPv4(bare) || isIPv6(bare)) {
+      if (isPrivateOrReservedIp(bare)) {
+        throw new Error('MCP host resolves to a private, loopback, or reserved address.');
       }
-      chunks.push(Buffer.from(value));
+      pinned = { address: bare, family: isIPv6(bare) ? 6 : 4 };
+    } else {
+      const records = await dnsLookupFn(bare, { all: true }).catch(() => null);
+      if (!records || !records.length) throw new Error(`Could not resolve MCP host "${bare}".`);
+      for (const rec of records) {
+        if (isPrivateOrReservedIp(rec.address)) {
+          throw new Error('MCP host resolves to a private, loopback, or reserved address.');
+        }
+      }
+      pinned = { address: records[0].address, family: records[0].family || (isIPv6(records[0].address) ? 6 : 4) };
     }
-  } finally {
-    reader.releaseLock();
   }
-  return Buffer.concat(chunks).toString('utf8');
+
+  const transport = u.protocol === 'https:' ? https : http;
+  const bodyBuf = Buffer.from(bodyStr, 'utf8');
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      fn(val);
+    };
+
+    const req = transport.request(
+      {
+        protocol: u.protocol,
+        hostname: u.hostname.replace(/^\[|\]$/g, ''),
+        port: u.port || (u.protocol === 'https:' ? 443 : 80),
+        path: `${u.pathname}${u.search}`,
+        method: 'POST',
+        headers: {
+          ...headers,
+          Host: u.host,
+          'Content-Length': String(bodyBuf.byteLength),
+        },
+        ...(u.protocol === 'https:' ? { servername: u.hostname.replace(/^\[|\]$/g, '') } : {}),
+        ...(pinned
+          ? {
+              lookup: (_h, opts, cb) => {
+                if (typeof opts === 'function') return opts(null, pinned.address, pinned.family);
+                if (opts && opts.all) return cb(null, [{ address: pinned.address, family: pinned.family }]);
+                return cb(null, pinned.address, pinned.family);
+              },
+            }
+          : {}),
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          return done(reject, new Error('MCP server returned a redirect, which is blocked for security.'));
+        }
+        const chunks = [];
+        let total = 0;
+        res.on('data', (chunk) => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            req.destroy();
+            return done(reject, new Error('MCP HTTP response exceeded size limit.'));
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          done(resolve, {
+            status,
+            statusText: res.statusMessage ?? '',
+            headers: res.headers,
+            text: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+        res.on('error', (err) => done(reject, err));
+      },
+    );
+
+    const onAbort = () => {
+      req.destroy();
+      done(reject, new Error('MCP request aborted.'));
+    };
+    if (signal?.aborted) return onAbort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    const timer = setTimeout(() => {
+      req.destroy();
+      done(reject, new Error(`MCP HTTP request timed out after ${timeoutMs / 1000}s.`));
+    }, timeoutMs);
+
+    req.on('error', (err) => done(reject, err));
+    req.end(bodyBuf);
+  });
 }
 
 function safeChildEnv(extraEnv = {}) {
@@ -190,13 +278,12 @@ function parseSseJsonRpc(bodyText, expectId) {
   return fallback;
 }
 
-function createHttpSession(url, headers = {}) {
+function createHttpSession(url, headers = {}, opts = {}) {
   let nextId = 1;
   let sessionId = null;
   const inflight = new Set();
 
   async function request(method, params, isNotification = false) {
-    await assertRemoteDnsSafe(url);
     const id = isNotification ? undefined : nextId++;
     const payload = isNotification
       ? { jsonrpc: '2.0', method, ...(params !== undefined ? { params } : {}) }
@@ -209,32 +296,24 @@ function createHttpSession(url, headers = {}) {
     };
     const ctrl = new AbortController();
     inflight.add(ctrl);
-    const timer = setTimeout(() => ctrl.abort(), RPC_TIMEOUT_MS);
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: reqHeaders,
-        body: JSON.stringify(payload),
-        redirect: 'manual',
+      const res = await pinnedHttpPost(url, reqHeaders, JSON.stringify(payload), {
         signal: ctrl.signal,
+        maxBytes: opts.maxResponseBytes ?? MAX_LINE_BYTES,
+        dnsLookupFn: opts.dnsLookup ?? defaultDnsLookup,
       });
-      if (res.status >= 300 && res.status < 400) {
-        throw new Error('MCP server returned a redirect, which is blocked for security.');
-      }
-      const sid = res.headers.get('mcp-session-id');
-      if (sid) sessionId = sid;
+      const sid = res.headers['mcp-session-id'];
+      if (typeof sid === 'string' && sid) sessionId = sid;
       if (isNotification) return null;
-      const text = await readBoundedText(res);
-      if (!res.ok) {
-        throw new Error(`MCP HTTP ${res.status}: ${text.slice(0, 240) || res.statusText}`);
+      if (res.status < 200 || res.status >= 300) {
+        throw new Error(`MCP HTTP ${res.status}: ${res.text.slice(0, 240) || res.statusText}`);
       }
-      const ct = (res.headers.get('content-type') ?? '').toLowerCase();
-      const msg = ct.includes('text/event-stream') ? parseSseJsonRpc(text, id) : JSON.parse(text);
+      const ct = String(res.headers['content-type'] ?? '').toLowerCase();
+      const msg = ct.includes('text/event-stream') ? parseSseJsonRpc(res.text, id) : JSON.parse(res.text);
       if (!msg || typeof msg !== 'object') throw new Error('Invalid JSON-RPC response from MCP server.');
       if (msg.error) throw new Error(msg.error.message || `MCP error ${msg.error.code ?? ''}`.trim());
       return msg.result;
     } finally {
-      clearTimeout(timer);
       inflight.delete(ctrl);
     }
   }
@@ -330,6 +409,7 @@ function createStdioSession(command, args = [], extraEnv = {}, onExit = undefine
   }
 
   return {
+    pid: child.pid,
     request,
     close() {
       rejectAll(new Error('MCP server disconnected.'));
@@ -339,8 +419,8 @@ function createStdioSession(command, args = [], extraEnv = {}, onExit = undefine
 }
 
 /** Creates an in-memory MCP bridge bound to a workspace root. */
-export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}) {
-  /** @type {Map<string, { id: string, name: string, transport: 'http' | 'stdio', session: { request: Function, close: Function }, tools: Array<{ name: string, description: string, inputSchema: object }>, serverInfo: object | null }>} */
+export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLookup = defaultDnsLookup, maxResponseBytes = MAX_LINE_BYTES } = {}) {
+  /** @type {Map<string, { id: string, name: string, transport: 'http' | 'stdio', session: { request: Function, close: Function, pid?: number }, tools: Array<{ name: string, description: string, inputSchema: object }>, serverInfo: object | null }>} */
   const active = new Map();
   /** @type {Map<string, { session: { close: Function }, aborted: boolean }>} */
   const connecting = new Map();
@@ -370,7 +450,6 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}
       throw new Error(`Maximum of ${MAX_ACTIVE_SERVERS} active MCP servers reached. Disconnect one first.`);
     }
 
-    // Stop any previous active or in-flight session for this id.
     disconnect(id);
 
     const discovered = id.startsWith('mcp_') ? await resolveDiscoveredMcpConfig(id, discoverOpts) : null;
@@ -382,22 +461,25 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}
     let session;
     if (transport === 'http') {
       const targetUrl = discovered ? (discovered.secrets.url || discovered.publicInfo.url) : payload.url;
-      const check = validateMcpUrl(targetUrl);
+      const check = validateMcpUrl(targetUrl, { allowQuery: Boolean(discovered) });
       if (!check.ok) throw new Error(check.error);
       const headers = { ...(discovered?.secrets.headers ?? {}) };
       if (typeof payload.authHeader === 'string' && payload.authHeader.trim()) {
         const rawAuth = payload.authHeader.trim();
         headers.Authorization = rawAuth.startsWith('Bearer ') || rawAuth.startsWith('Basic ') ? rawAuth : `Bearer ${rawAuth}`;
       }
-      session = createHttpSession(check.url, headers);
+      session = createHttpSession(check.url, headers, { dnsLookup, maxResponseBytes });
     } else if (transport === 'stdio') {
-      // Security: stdio commands can ONLY come from a passively discovered local MCP config file, never arbitrary HTTP bodies.
+      // Security: stdio commands can ONLY come from a passively discovered local MCP config file AND must match the approved configHash (prevents TOCTOU substitution).
       if (!discovered || discovered.publicInfo.transport !== 'stdio') {
         throw new Error('Local stdio MCP servers must be discovered from a local MCP config file before connecting.');
       }
+      if (typeof payload.expectedConfigHash !== 'string' || payload.expectedConfigHash !== discovered.publicInfo.configHash) {
+        throw new Error('MCP server configuration changed on disk since discovery. Re-detect and confirm again.');
+      }
       session = createStdioSession(
         discovered.publicInfo.command,
-        discovered.publicInfo.args,
+        discovered.secrets.args,
         discovered.secrets.env ?? {},
         () => {
           if (active.get(id)?.session === session) active.delete(id);

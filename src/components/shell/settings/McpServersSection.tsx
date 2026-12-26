@@ -25,7 +25,7 @@ const SOURCE_LABELS: Record<McpServerSource, string> = {
 function isValidClientMcpUrl(raw: string): boolean {
   try {
     const u = new URL(raw.trim());
-    if (u.username || u.password) return false;
+    if (u.username || u.password || u.search || u.hash) return false;
     const host = u.hostname.toLowerCase();
     if (host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1') {
       return u.protocol === 'http:' || u.protocol === 'https:';
@@ -97,7 +97,7 @@ export function McpServersSection() {
     e.preventDefault();
     const cleanUrl = url.trim();
     if (!isValidClientMcpUrl(cleanUrl)) {
-      setFormError('Use an https:// URL (or http://localhost / 127.0.0.1) without embedded credentials.');
+      setFormError('Use an https:// URL (or http://localhost / 127.0.0.1) without credentials or query parameters.');
       return;
     }
     let fallbackName = 'MCP Server';
@@ -135,7 +135,29 @@ export function McpServersSection() {
         setDiscoverNote('No local MCP servers found in Claude, Cursor, Antigravity, Codex, or workspace configs.');
         return;
       }
+      const byId = new Map(res.servers.map((item) => [item.id, item]));
       const existingIds = new Set(servers.map((s) => s.id));
+      let updatedCount = 0;
+      const refreshed = servers.map((existing) => {
+        const fresh = byId.get(existing.id);
+        if (!fresh) return existing;
+        const hashChanged = existing.configHash !== fresh.configHash;
+        if (hashChanged || existing.url !== fresh.url || existing.command !== fresh.command) {
+          updatedCount++;
+          return {
+            ...existing,
+            name: fresh.name,
+            ...(fresh.url ? { url: fresh.url } : {}),
+            ...(fresh.command ? { command: fresh.command } : {}),
+            ...(fresh.args ? { args: fresh.args } : {}),
+            ...(fresh.configHash ? { configHash: fresh.configHash } : {}),
+            ...(fresh.envKeys ? { envKeys: fresh.envKeys } : {}),
+            ...(fresh.headerNames ? { headerNames: fresh.headerNames } : {}),
+            ...(hashChanged ? { consented: false } : {}),
+          };
+        }
+        return existing;
+      });
       const added: McpServerConfig[] = [];
       for (const item of res.servers) {
         if (existingIds.has(item.id)) continue;
@@ -148,15 +170,20 @@ export function McpServersSection() {
           ...(item.url ? { url: item.url } : {}),
           ...(item.command ? { command: item.command } : {}),
           ...(item.args ? { args: item.args } : {}),
+          ...(item.configHash ? { configHash: item.configHash } : {}),
           ...(item.envKeys ? { envKeys: item.envKeys } : {}),
           ...(item.headerNames ? { headerNames: item.headerNames } : {}),
           consented: false,
           allowedTools: '*',
         });
       }
-      if (added.length > 0) {
-        setSettings((s) => ({ mcpServers: [...(s.mcpServers ?? []), ...added] }));
-        setDiscoverNote(`Found ${added.length} local MCP ${added.length === 1 ? 'server' : 'servers'}. Nothing runs until you allow it.`);
+      if (added.length > 0 || updatedCount > 0) {
+        setSettings({ mcpServers: [...refreshed, ...added] });
+        setDiscoverNote(
+          added.length > 0
+            ? `Found ${added.length} local MCP ${added.length === 1 ? 'server' : 'servers'}. Nothing runs until you allow it.`
+            : `Updated ${updatedCount} local MCP ${updatedCount === 1 ? 'config' : 'configs'} from disk.`,
+        );
       } else {
         setDiscoverNote('All detected local MCP servers are already listed below.');
       }

@@ -40,6 +40,8 @@ export interface McpServerConfig {
   hasAuth?: boolean;
   command?: string;
   args?: string[];
+  /** SHA-256 fingerprint of discovered stdio config; verified server-side on connect to prevent TOCTOU tampering. */
+  configHash?: string;
   envKeys?: string[];
   headerNames?: string[];
   /** True only after explicit user consent to allow connecting this server. */

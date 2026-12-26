@@ -1,10 +1,17 @@
 // Passive discovery of local MCP server configurations (Claude, Cursor, Antigravity, Codex, Workspace).
-// Strictly read-only: NEVER spawns processes, NEVER opens network connections, and NEVER returns env/header/query secret values to the browser.
+// Strictly read-only: NEVER spawns processes, NEVER opens network connections, and NEVER returns env/header/query/arg secret values to the browser.
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const MAX_CONFIG_BYTES = 512 * 1024;
+const SENSITIVE_FLAG_RE = /(?:key|token|secret|pass|pwd|auth|cred|bearer|cookie|session)/i;
+const SENSITIVE_NEXT_FLAG = new Set([
+  '-k', '-H', '-e', '--header', '--env', '--api-key', '--apikey', '--token',
+  '--access-token', '--auth-token', '--secret', '--password', '--pass', '--auth', '--bearer',
+]);
+const SECRET_VALUE_RE = /^(?:sk-|ghp_|gho_|github_pat_|nvapi-|xox[baprs]-|AIza|ya29\.|eyJ[A-Za-z0-9_-]{16,}|Bearer\s+)/;
 
 function slugify(raw) {
   return String(raw || '')
@@ -28,6 +35,50 @@ function parseCleanUrls(raw) {
   } catch {
     return null;
   }
+}
+
+/** Redacts likely secret values from CLI arguments before exposing them to the browser/UI. */
+export function redactArgs(args) {
+  if (!Array.isArray(args)) return [];
+  const out = [];
+  let redactNext = false;
+  for (const raw of args) {
+    const arg = String(raw);
+    if (redactNext) {
+      redactNext = false;
+      const eq = /^([A-Za-z_][A-Za-z0-9_]*)=(.+)$/.exec(arg);
+      out.push(eq ? `${eq[1]}=[REDACTED]` : '[REDACTED]');
+      continue;
+    }
+    if (SENSITIVE_NEXT_FLAG.has(arg) || (/^--?[A-Za-z0-9_-]+$/.test(arg) && SENSITIVE_FLAG_RE.test(arg))) {
+      out.push(arg);
+      redactNext = true;
+      continue;
+    }
+    const kv = /^(--?[A-Za-z0-9_-]+)=(.+)$/.exec(arg);
+    if (kv && SENSITIVE_FLAG_RE.test(kv[1])) {
+      out.push(`${kv[1]}=[REDACTED]`);
+      continue;
+    }
+    const envKv = /^([A-Za-z_][A-Za-z0-9_]*)=(.+)$/.exec(arg);
+    if (envKv && SENSITIVE_FLAG_RE.test(envKv[1])) {
+      out.push(`${envKv[1]}=[REDACTED]`);
+      continue;
+    }
+    if (SECRET_VALUE_RE.test(arg) || /^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i.test(arg)) {
+      out.push('[REDACTED]');
+      continue;
+    }
+    out.push(arg);
+  }
+  return out;
+}
+
+function hashStdioConfig(command, args, env) {
+  const sortedEnv = Object.entries(env ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  return createHash('sha256')
+    .update(JSON.stringify({ command, args, env: sortedEnv }))
+    .digest('hex');
 }
 
 /** Minimal safe parser for `[mcp_servers.<name>]`, `.env`, and `.http_headers` sections in `~/.codex/config.toml`. */
@@ -105,6 +156,7 @@ function normalizeEntry(name, raw, source, sourceLabel) {
       },
       secrets: {
         url: urls.fullUrl,
+        args: [],
         headers: rawHeaders ? Object.fromEntries(Object.entries(rawHeaders).filter(([, v]) => typeof v === 'string')) : {},
         env: {},
       },
@@ -112,9 +164,11 @@ function normalizeEntry(name, raw, source, sourceLabel) {
   }
 
   if (typeof raw.command === 'string' && raw.command.trim()) {
+    const command = raw.command.trim();
     const args = Array.isArray(raw.args) ? raw.args.filter((a) => typeof a === 'string').slice(0, 64) : [];
     const rawEnv = raw.env && typeof raw.env === 'object' && !Array.isArray(raw.env) ? raw.env : null;
-    const envKeys = rawEnv ? Object.keys(rawEnv).filter((k) => typeof k === 'string') : [];
+    const env = rawEnv ? Object.fromEntries(Object.entries(rawEnv).filter(([, v]) => typeof v === 'string')) : {};
+    const envKeys = Object.keys(env);
     return {
       publicInfo: {
         id,
@@ -122,14 +176,16 @@ function normalizeEntry(name, raw, source, sourceLabel) {
         transport: 'stdio',
         source,
         sourceLabel,
-        command: raw.command.trim(),
-        args,
+        command,
+        args: redactArgs(args),
+        configHash: hashStdioConfig(command, args, env),
         ...(envKeys.length ? { envKeys } : {}),
       },
       secrets: {
         url: '',
+        args,
         headers: {},
-        env: rawEnv ? Object.fromEntries(Object.entries(rawEnv).filter(([, v]) => typeof v === 'string')) : {},
+        env,
       },
     };
   }
@@ -189,7 +245,7 @@ async function scanAll({ homeDir = homedir(), workspaceRoot = '' } = {}) {
 
 /**
  * Passively discovers local MCP servers from known config files.
- * Never executes any command and never returns env/header/query secret values.
+ * Never executes any command and never returns env/header/query/arg secret values.
  */
 export async function discoverLocalMcpServers(opts = {}) {
   const map = await scanAll(opts);
@@ -197,7 +253,7 @@ export async function discoverLocalMcpServers(opts = {}) {
 }
 
 /**
- * Server-side only: resolves the original config + secret env/headers/url for a discovered server id
+ * Server-side only: resolves the original config + secret env/headers/args/url for a discovered server id
  * after the user explicitly consents to connect it.
  */
 export async function resolveDiscoveredMcpConfig(serverId, opts = {}) {

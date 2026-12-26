@@ -59,7 +59,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/studio` | 9 | 12 |
 | `src/components/ui` | 34 | 42 |
 | `src/engine` | 118 | 598 |
-| `src/engine/agent` | 69 | 194 |
+| `src/engine/agent` | 69 | 195 |
 | `src/engine/color` | 24 | 32 |
 | `src/engine/commands` | 7 | 81 |
 | `src/engine/design` | 235 | 384 |
@@ -78,7 +78,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 622 |
 | `src/store` | 26 | 562 |
 
-337 de 1089 módulos no tienen ningún test que los importe directamente.
+336 de 1089 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

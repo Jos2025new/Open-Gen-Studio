@@ -66,7 +66,14 @@ export function stripSqliteKeys(file) {
         for (const g of gws) if (g && typeof g === 'object' && 'apiKey' in g) { g.apiKey = ''; changed = true; }
       }
       if (Array.isArray(mcps)) {
-        for (const m of mcps) if (m && typeof m === 'object' && 'authHeader' in m) { m.authHeader = ''; changed = true; }
+        for (const m of mcps) {
+          if (!m || typeof m !== 'object') continue;
+          if ('authHeader' in m) { m.authHeader = ''; changed = true; }
+          if (typeof m.url === 'string' && (m.url.includes('?') || m.url.includes('#'))) {
+            m.url = m.url.split(/[?#]/)[0];
+            changed = true;
+          }
+        }
       }
       if (changed) db.prepare('UPDATE small SET json = ? WHERE id = 1').run(JSON.stringify(small));
     }

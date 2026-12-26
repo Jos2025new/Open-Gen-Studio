@@ -45,6 +45,17 @@ function toolsFor(style: AgentStyle, functions: { nodes: boolean; designer: bool
   });
 }
 
+/** Computes the exact tool list sent to the model, returning [] whenever the active model declares `tools: false`. */
+export function resolveTurnTools(
+  style: AgentStyle,
+  functions: { nodes: boolean; designer: boolean },
+  modelSupportsTools: boolean,
+  mcpServers: ReturnType<typeof get>['settings']['mcpServers'],
+) {
+  if (!modelSupportsTools) return [];
+  return [...toolsFor(style, functions), ...getActiveMcpToolSpecs(mcpServers)];
+}
+
 let systemCache: string | undefined;
 export const agentSystem = () => (systemCache ??= `${MUST}\n\n${CAPABILITIES}\n\n${commandCatalog()}\n\n${SYSTEM_PROMPT}\n\n${MUST}`);
 
@@ -110,6 +121,8 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
     for (let iteration = 0; iteration < 5; iteration++) {
       if (guard.checkOverCap()) return;
       if (iteration > 0 && !guardBudget()) { guard.setOutcome('canceled'); return; }
+      const activeModel = get().catalog.llm[engine.provider]?.find((m) => m.id === engine.model);
+      const supportsTools = activeModel?.tools !== false;
       const callOutcome = await runTurnModelCall({
         sessionId,
         owner,
@@ -120,10 +133,12 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         budgetPass: opts.budgetPass,
         engine,
         system: agentSystem(),
-        tools: [
-          ...toolsFor(turnStyle(sessionId, owner), turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions),
-          ...getActiveMcpToolSpecs(get().settings.mcpServers),
-        ],
+        tools: resolveTurnTools(
+          turnStyle(sessionId, owner),
+          turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions,
+          supportsTools,
+          get().settings.mcpServers,
+        ),
         showThinking,
         signal,
         until,

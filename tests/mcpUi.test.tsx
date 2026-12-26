@@ -9,6 +9,8 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { McpServersSection } from '../src/components/shell/settings/McpServersSection';
+import { resolveTurnTools } from '../src/engine/agent/llmTurn';
+import { runTurnToolLoop } from '../src/engine/agent/turnToolLoop';
 import {
   connectMcpServer,
   executeMcpToolCall,
@@ -42,7 +44,7 @@ afterEach(async () => {
 });
 
 describe('McpServersSection & mcpClient consent flow', () => {
-  it('discovers local stdio servers without executing, requires inline confirmation, supports per-tool consent, and stops cleanly', async () => {
+  it('discovers local stdio servers with configHash, requires inline confirmation, supports per-tool consent, and stops cleanly', async () => {
     const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -60,6 +62,7 @@ describe('McpServersSection & mcpClient consent flow', () => {
             sourceLabel: '~/.codex/config.toml',
             command: 'npx',
             args: ['-y', '@upstash/context7-mcp'],
+            configHash: 'a'.repeat(64),
           }],
         }), { status: 200 });
       }
@@ -89,7 +92,6 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(host.textContent).toContain('context7');
     expect(calls.some((c) => c.url === '/x/store/mcp/connect')).toBe(false);
 
-    // Click Allow & Connect -> opens contextual inline confirmation without connecting yet
     const allowBtn = [...host.querySelectorAll('button')].find((b) => /allow & connect/i.test(b.textContent ?? ''));
     expect(allowBtn).toBeTruthy();
     await act(async () => { allowBtn!.click(); });
@@ -97,17 +99,16 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(host.textContent).toContain('npx -y @upstash/context7-mcp');
     expect(calls.some((c) => c.url === '/x/store/mcp/connect')).toBe(false);
 
-    // Confirm & Run -> connects with consent: true
     const confirmBtn = [...host.querySelectorAll('button')].find((b) => /confirm & run/i.test(b.textContent ?? ''));
     expect(confirmBtn).toBeTruthy();
     await act(async () => { confirmBtn!.click(); });
 
     const connectCall = calls.find((c) => c.url === '/x/store/mcp/connect');
     expect(connectCall?.body.consent).toBe(true);
+    expect(connectCall?.body.expectedConfigHash).toBe('a'.repeat(64));
     expect(host.textContent).toContain('Connected');
     expect(host.textContent).toContain('Tools (2/2)');
 
-    // Open Tools capability panel and uncheck the second tool
     const toolsBtn = [...host.querySelectorAll('button')].find((b) => /tools \(2\/2\)/i.test(b.textContent ?? ''));
     await act(async () => { toolsBtn!.click(); });
     const checkboxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
@@ -118,7 +119,6 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(specs).toHaveLength(1);
     expect(specs[0].function.name).toContain('resolve_library');
 
-    // Stop / Disconnect revokes consent and clears active tools
     const stopBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stop');
     expect(stopBtn).toBeTruthy();
     await act(async () => { stopBtn!.click(); });
@@ -128,7 +128,29 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(getActiveMcpToolSpecs(useStore.getState().settings.mcpServers)).toHaveLength(0);
   });
 
-  it('executeMcpToolCall blocks calls when tool permission is revoked without hitting /x/store/mcp/call', async () => {
+  it('rejects manual MCP URLs containing query parameters inline without persisting them', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ servers: [] }), { status: 200 })));
+    await act(async () => { renderEl(createElement(McpServersSection)); });
+
+    const addBtn = [...host.querySelectorAll('button')].find((b) => /add mcp url/i.test(b.textContent ?? ''));
+    await act(async () => { addBtn!.click(); });
+
+    const urlInput = host.querySelector('input[type="url"]') as HTMLInputElement;
+    const form = host.querySelector('form') as HTMLFormElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(urlInput, 'https://docs.example.com/mcp?api_key=SECRET_QUERY');
+      urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(host.textContent).toMatch(/query parameters/i);
+    expect(useStore.getState().settings.mcpServers ?? []).toHaveLength(0);
+  });
+
+  it('dispatches MCP tool calls through runTurnToolLoop and blocks calls when permission is revoked', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url === '/x/store/mcp/connect') {
         return new Response(JSON.stringify({
@@ -138,7 +160,7 @@ describe('McpServersSection & mcpClient consent flow', () => {
         }), { status: 200 });
       }
       if (url === '/x/store/mcp/call') {
-        return new Response(JSON.stringify({ ok: true, isError: false, text: 'doc body' }), { status: 200 });
+        return new Response(JSON.stringify({ ok: true, isError: false, text: 'doc body from mcp' }), { status: 200 });
       }
       return new Response(JSON.stringify({}), { status: 200 });
     });
@@ -153,19 +175,59 @@ describe('McpServersSection & mcpClient consent flow', () => {
       consented: true,
       allowedTools: ['read_doc'],
     };
+    setSettings({ mcpServers: [server] });
     await connectMcpServer(server);
     const specs = getActiveMcpToolSpecs([server]);
     expect(specs).toHaveLength(1);
     const fullName = specs[0].function.name;
 
-    // Allowed call succeeds
-    const ok = await executeMcpToolCall(fullName, { id: '1' }, [server]);
-    expect(ok.text).toBe('doc body');
+    // Full Director tool-loop dispatch -> /x/store/mcp/call -> flushed tool result
+    const flushed: Array<{ role: string; tool_call_id?: string; content: string }> = [];
+    const logged: Array<{ label: string; detail?: string }> = [];
+    const loopRes = await runTurnToolLoop({
+      sessionId: 's1',
+      owner: 'agent-1',
+      workspace: 'chat',
+      onWorkspace: () => undefined,
+      result: {
+        text: '',
+        finishReason: 'tool_calls',
+        toolCalls: [{ id: 'tc_1', name: fullName, arguments: '{"id":"1"}' }],
+        timing: { ttfbMs: 1, totalMs: 1 },
+      },
+      textItemId: null,
+      hasTextBubble: () => false,
+      until: (p) => p,
+      signal: new AbortController().signal,
+      log: { action: (a: { label: string; detail?: string }) => logged.push(a) } as never,
+      clockElapsed: () => 0,
+      turnMeta: () => ({}),
+      guard: { setOutcome: () => undefined } as never,
+      usage: { takePendingMeta: () => ({}), pendingMeta: () => ({}) } as never,
+      planState: { planFailures: 0, brokenPlan: undefined, settled: false },
+      deps: {
+        get: () => useStore.getState(),
+        flushToolResults: (_sid: string, msgs: Array<{ role: string; tool_call_id?: string; content: string }>) => flushed.push(...msgs),
+        pushHistory: () => undefined,
+        runCanvasCall: async () => ({ handled: false, workspace: 'chat' }),
+        getLastBlock: () => undefined,
+        setLastBlock: () => undefined,
+      } as never,
+    });
+    expect(loopRes.stop).toBe(false);
+    expect(flushed).toEqual([{ role: 'tool', tool_call_id: 'tc_1', content: 'doc body from mcp' }]);
+    expect(logged).toEqual([{ icon: 'search', label: 'MCP: Docs', detail: 'read_doc' }]);
 
     // Revoked tool is blocked locally before fetch
     const callsBefore = fetchMock.mock.calls.length;
     const revoked = await executeMcpToolCall(fullName, { id: '1' }, [{ ...server, allowedTools: [] }]);
     expect(revoked.text).toMatch(/permission revoked/i);
     expect(fetchMock.mock.calls.length).toBe(callsBefore);
+
+    // Model declaring tools: false receives NO tools (neither native nor MCP)
+    const noTools = resolveTurnTools('guided', { nodes: true, designer: true }, false, [server]);
+    expect(noTools).toEqual([]);
+    const withTools = resolveTurnTools('guided', { nodes: true, designer: true }, true, [server]);
+    expect(withTools.some((t) => t.function.name === fullName)).toBe(true);
   });
 });

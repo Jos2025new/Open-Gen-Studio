@@ -12,6 +12,7 @@ export interface DiscoveredMcpServer {
   url?: string;
   command?: string;
   args?: string[];
+  configHash?: string;
   envKeys?: string[];
   headerNames?: string[];
 }
@@ -164,6 +165,7 @@ export async function connectMcpServer(server: McpServerConfig, authHeader?: str
     name: server.name,
     transport: server.transport,
     url: server.url,
+    ...(server.configHash ? { expectedConfigHash: server.configHash } : {}),
     ...(authHeader?.trim() ? { authHeader: authHeader.trim() } : {}),
     consent: true,
   });

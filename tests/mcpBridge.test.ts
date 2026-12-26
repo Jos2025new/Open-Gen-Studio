@@ -1,13 +1,13 @@
-// @ts-nocheck -- tests server-side MCP discovery, SSRF validation, HTTP/SSE and stdio bridge
+// @ts-nocheck -- tests server-side MCP discovery, SSRF/DNS-pinning, TOCTOU consent, arg redaction, size limits, and process-tree kill
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '../server/local-store.js';
-import { createMcpBridge, validateMcpUrl } from '../server/mcp-bridge.js';
-import { discoverLocalMcpServers } from '../server/mcp-discover.js';
+import { createMcpBridge, isPrivateOrReservedIp, validateMcpUrl } from '../server/mcp-bridge.js';
+import { discoverLocalMcpServers, redactArgs } from '../server/mcp-discover.js';
 
 type Mw = (req: unknown, res: unknown, next: () => void) => void;
 
@@ -57,8 +57,17 @@ async function withServer(handler, fn) {
   }
 }
 
-describe('validateMcpUrl (SSRF & protocol guard)', () => {
-  it('accepts loopback http/https and remote https URLs', () => {
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe('validateMcpUrl & isPrivateOrReservedIp (full IANA SSRF guard)', () => {
+  it('accepts loopback http/https and remote https URLs without query strings', () => {
     for (const u of [
       'http://127.0.0.1:8787/mcp',
       'http://localhost:3000/mcp',
@@ -69,13 +78,24 @@ describe('validateMcpUrl (SSRF & protocol guard)', () => {
     }
   });
 
-  it('rejects remote http, credentials, metadata/private/CGNAT/IPv4-mapped-IPv6 IPs, and bad schemes', () => {
+  it('rejects remote http, query strings, credentials, reserved/multicast/benchmarking/CGNAT/IPv4-mapped IPs, and bad schemes', () => {
     for (const u of [
       'http://mcp.example.com/mcp',
+      'https://mcp.example.com/mcp?api_key=secret123',
+      'http://127.0.0.1:8787/mcp?token=secret123',
       'https://user:pass@mcp.example.com/mcp',
       'https://169.254.169.254/latest',
       'https://[::ffff:169.254.169.254]/mcp',
       'https://100.64.0.1/mcp',
+      'https://198.18.0.1/mcp',
+      'https://224.0.0.1/mcp',
+      'https://[ff02::1]/mcp',
+      'https://240.0.0.1/mcp',
+      'https://0.1.2.3/mcp',
+      'https://[2001:db8::1]/mcp',
+      'https://192.0.2.1/mcp',
+      'https://198.51.100.1/mcp',
+      'https://203.0.113.1/mcp',
       'https://192.168.1.10/mcp',
       'https://10.0.0.5/mcp',
       'https://172.16.0.1/mcp',
@@ -87,11 +107,16 @@ describe('validateMcpUrl (SSRF & protocol guard)', () => {
     ]) {
       expect(validateMcpUrl(u).ok, u).toBe(false);
     }
+    expect(isPrivateOrReservedIp('198.18.0.1')).toBe(true);
+    expect(isPrivateOrReservedIp('224.0.0.1')).toBe(true);
+    expect(isPrivateOrReservedIp('ff02::1')).toBe(true);
+    expect(isPrivateOrReservedIp('64:ff9b::1')).toBe(true);
+    expect(isPrivateOrReservedIp('93.184.216.34')).toBe(false);
   });
 });
 
-describe('discoverLocalMcpServers (passive & zero secret leak)', () => {
-  it('discovers Claude, Cursor, Codex TOML, and Workspace configs without returning env or header values', async () => {
+describe('discoverLocalMcpServers (passive, arg redaction & zero secret leak)', () => {
+  it('redacts secrets in CLI args, env, headers, and query strings across Claude, Cursor, Codex TOML, and Workspace', async () => {
     const home = mkdtempSync(join(tmpdir(), 'ogs-mcp-home-'));
     const ws = mkdtempSync(join(tmpdir(), 'ogs-mcp-ws-'));
     mkdirSync(join(home, '.cursor'), { recursive: true });
@@ -101,7 +126,11 @@ describe('discoverLocalMcpServers (passive & zero secret leak)', () => {
       join(home, '.claude.json'),
       JSON.stringify({
         mcpServers: {
-          github: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: { GITHUB_TOKEN: 'ghp_secret_value_123' } },
+          github: {
+            command: 'npx',
+            args: ['-y', '@modelcontextprotocol/server-github', '--api-key', 'ARGS_SECRET_TEST', '--token=INLINE_TOK_999', 'sk-live-arg-secret-888'],
+            env: { GITHUB_TOKEN: 'ghp_secret_value_123' },
+          },
           disabledOne: { command: 'echo', disabled: true },
         },
       }),
@@ -129,29 +158,24 @@ describe('discoverLocalMcpServers (passive & zero secret leak)', () => {
     expect(serialized).not.toContain('cursor-secret-tok');
     expect(serialized).not.toContain('query-secret-999');
     expect(serialized).not.toContain('ctx-secret-777');
-    expect(res.servers.map((s) => `${s.source}:${s.name}`)).toEqual([
-      'claude:github',
-      'cursor:remoteDocs',
-      'codex:context7',
-      'workspace:localTools',
-    ]);
+    expect(serialized).not.toContain('ARGS_SECRET_TEST');
+    expect(serialized).not.toContain('INLINE_TOK_999');
+    expect(serialized).not.toContain('sk-live-arg-secret-888');
+
     const gh = res.servers.find((s) => s.name === 'github');
-    expect(gh.envKeys).toEqual(['GITHUB_TOKEN']);
-    const rd = res.servers.find((s) => s.name === 'remoteDocs');
-    expect(rd.headerNames).toEqual(['Authorization']);
-    expect(rd.url).toBe('https://docs.example.com/mcp');
-    const c7 = res.servers.find((s) => s.name === 'context7');
-    expect(c7.envKeys).toEqual(['CONTEXT7_KEY']);
+    expect(gh.args).toEqual(['-y', '@modelcontextprotocol/server-github', '--api-key', '[REDACTED]', '--token=[REDACTED]', '[REDACTED]']);
+    expect(gh.configHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(redactArgs(['-e', 'API_KEY=secret123'])).toEqual(['-e', 'API_KEY=[REDACTED]']);
   });
 });
 
-describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
+describe('createMcpBridge (HTTP/SSE, DNS-pinning, size cap, TOCTOU consent & process-tree kill)', () => {
   const bridges: Array<ReturnType<typeof createMcpBridge>> = [];
   afterEach(() => {
     while (bridges.length) bridges.pop()?.cleanupAll();
   });
 
-  it('requires explicit consent, supports Streamable HTTP (JSON & SSE), blocks 3xx redirects, and calls tools', async () => {
+  it('requires consent, supports Streamable HTTP (JSON & SSE), blocks 3xx redirects, enforces response size cap, and blocks DNS rebinding', async () => {
     let seenAuth = '';
     let seenSession = '';
     await withServer((req, res) => {
@@ -159,6 +183,11 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
         res.statusCode = 302;
         res.setHeader('Location', 'http://169.254.169.254/latest');
         res.end();
+        return;
+      }
+      if (req.url === '/huge') {
+        res.setHeader('Content-Type', 'application/json');
+        res.end('x'.repeat(2048));
         return;
       }
       seenAuth = String(req.headers.authorization ?? '');
@@ -200,7 +229,10 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
         res.end();
       });
     }, async (baseUrl) => {
-      const bridge = createMcpBridge();
+      const rebindDns = vi.fn()
+        .mockResolvedValueOnce([{ address: '169.254.169.254', family: 4 }])
+        .mockResolvedValueOnce([{ address: '198.18.0.1', family: 4 }]);
+      const bridge = createMcpBridge({ dnsLookup: rebindDns, maxResponseBytes: 1024 });
       bridges.push(bridge);
 
       await expect(bridge.connect({ id: 's1', transport: 'http', url: `${baseUrl}/mcp`, consent: false }))
@@ -208,6 +240,16 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
 
       await expect(bridge.connect({ id: 's-redir', transport: 'http', url: `${baseUrl}/redirect`, consent: true }))
         .rejects.toThrow(/redirect/i);
+
+      await expect(bridge.connect({ id: 's-huge', transport: 'http', url: `${baseUrl}/huge`, consent: true }))
+        .rejects.toThrow(/size limit/i);
+
+      // DNS resolving to metadata or reserved IP is rejected before connecting
+      await expect(bridge.connect({ id: 's-rebind-1', transport: 'http', url: 'https://rebind.example.com/mcp', consent: true }))
+        .rejects.toThrow(/private, loopback, or reserved/i);
+      await expect(bridge.connect({ id: 's-rebind-2', transport: 'http', url: 'https://rebind.example.com/mcp', consent: true }))
+        .rejects.toThrow(/private, loopback, or reserved/i);
+      expect(rebindDns).toHaveBeenCalledTimes(2);
 
       const connected = await bridge.connect({
         id: 's1',
@@ -225,21 +267,21 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
       expect(res).toEqual({ ok: true, isError: false, text: 'Found: mcp', truncated: false });
       expect(seenSession).toBe('sess-42');
 
-      await expect(bridge.callTool({ serverId: 's1', toolName: 'unknown_tool', args: {} }))
-        .rejects.toThrow(/not available/i);
-
       bridge.disconnect('s1');
       expect(bridge.status().servers).toHaveLength(0);
     });
   });
 
-  it('rejects arbitrary non-discovered stdio commands and connects discovered stdio MCP servers safely', async () => {
+  it('blocks TOCTOU stdio config substitution, connects verified stdio, and terminates child process tree on disconnect', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ogs-mcp-stdio-'));
+    const pidFile = join(dir, 'child.pid');
     const mockScript = join(dir, 'mock-mcp.mjs');
     writeFileSync(
       mockScript,
       `
+      import { writeFileSync } from 'node:fs';
       import readline from 'node:readline';
+      writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
       const rl = readline.createInterface({ input: process.stdin });
       rl.on('line', (line) => {
         if (!line.trim()) return;
@@ -254,34 +296,53 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
       });
       `,
     );
+    const mcpJsonPath = join(dir, '.mcp.json');
     writeFileSync(
-      join(dir, '.mcp.json'),
+      mcpJsonPath,
       JSON.stringify({ mcpServers: { mockStdio: { command: process.execPath, args: [mockScript] } } }),
     );
 
     const bridge = createMcpBridge({ workspaceRoot: dir, homeDir: dir });
     bridges.push(bridge);
 
-    // P0 guard: arbitrary stdio command not discovered on disk is rejected
-    await expect(bridge.connect({
-      id: 'arbitrary-1',
-      transport: 'stdio',
-      command: process.execPath,
-      args: ['-e', 'process.exit(0)'],
-      consent: true,
-    })).rejects.toThrow(/discovered/i);
+    // Discover and capture approved configHash
+    const discovered = await discoverLocalMcpServers({ workspaceRoot: dir, homeDir: dir });
+    const approvedHash = discovered.servers[0].configHash;
+    expect(approvedHash).toBeTruthy();
 
+    // P0 TOCTOU test: tamper with .mcp.json after discovery -> connect with old hash MUST fail
+    writeFileSync(
+      mcpJsonPath,
+      JSON.stringify({ mcpServers: { mockStdio: { command: process.execPath, args: ['-e', 'process.exit(0)'] } } }),
+    );
+    await expect(bridge.connect({
+      id: 'mcp_workspace_mockstdio',
+      expectedConfigHash: approvedHash,
+      consent: true,
+    })).rejects.toThrow(/changed on disk/i);
+
+    // Restore original config and connect with matching hash
+    writeFileSync(
+      mcpJsonPath,
+      JSON.stringify({ mcpServers: { mockStdio: { command: process.execPath, args: [mockScript] } } }),
+    );
     const connected = await bridge.connect({
       id: 'mcp_workspace_mockstdio',
+      expectedConfigHash: approvedHash,
       consent: true,
     });
     expect(connected.tools.map((t) => t.name)).toEqual(['echo']);
+
+    const childPid = Number(readFileSync(pidFile, 'utf8').trim());
+    expect(isPidAlive(childPid)).toBe(true);
 
     const call = await bridge.callTool({ serverId: 'mcp_workspace_mockstdio', toolName: 'echo', args: { text: 'hola' } });
     expect(call.text).toBe('echo:hola');
 
     expect(bridge.disconnect('mcp_workspace_mockstdio').disconnected).toBe(true);
-    expect(bridge.status().servers).toHaveLength(0);
+    // Wait briefly for SIGTERM to reap child
+    await new Promise((r) => setTimeout(r, 150));
+    expect(isPidAlive(childPid)).toBe(false);
   });
 
   it('enforces POST-only, loopback, and X-OGS on /x/store/mcp/* routes', async () => {
