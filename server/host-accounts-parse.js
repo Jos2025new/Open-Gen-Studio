@@ -133,6 +133,8 @@ export function formatToolsPrompt(tools) {
 }
 
 /** Extracts validated `ogs-tool-call` blocks from assistant output and returns remaining prose + structured toolCalls. */
+let hostToolCallSequence = 0;
+
 export function extractOgsToolCalls(fullText, tools) {
   if (typeof fullText !== 'string' || !fullText.includes('ogs-tool-call')) {
     return { text: fullText ?? '', toolCalls: [] };
@@ -151,7 +153,7 @@ export function extractOgsToolCalls(fullText, tools) {
       let matchedAny = false;
       for (const item of items) {
         const name = typeof item?.name === 'string' ? item.name.trim() : '';
-        if (!name || (allowed.size && !allowed.has(name))) continue;
+        if (!name || !allowed.has(name)) continue;
         let argsObj;
         if (item.arguments === undefined) {
           argsObj = {};
@@ -167,7 +169,7 @@ export function extractOgsToolCalls(fullText, tools) {
         }
         if (argsObj === undefined) continue;
         toolCalls.push({
-          id: `call_host_${Date.now().toString(36)}_${toolCalls.length}`,
+          id: `call_host_${Date.now().toString(36)}_${hostToolCallSequence++}`,
           name,
           arguments: JSON.stringify(argsObj),
         });

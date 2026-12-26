@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Sparkles } from '../../ui/icons';
+import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, WandSparkles } from '../../ui/icons';
 import type { OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
@@ -141,7 +141,7 @@ export function ProvidersTab() {
 
   return (
     <>
-      <SetGroup icon={Sparkles} title="Start free">
+      <SetGroup icon={WandSparkles} title="Start free">
         <div className="acc-hero">
           <div className="acc-hero-head">
             <AccessBrandIcon id="openrouter" />

@@ -81,6 +81,9 @@ export async function repickAgentModel(opts?: { force?: boolean }): Promise<void
   const models = get().catalog.llm[provider];
   const pick = agent.provider === provider && models ? pickAgentLlm(provider, models, agent.tier, openrouterFreeOnly) : undefined;
   if (pick !== undefined) setSettings((s) => ({ agent: { ...s.agent, model: pick, modelPinned: false } }));
+  else if (models && provider === 'openrouter' && openrouterFreeOnly && agent.model) {
+    setSettings((s) => ({ agent: { ...s.agent, model: '', modelPinned: false } }));
+  }
 }
 
 /** Pin one director model, or return to the tier's automatic pick. */

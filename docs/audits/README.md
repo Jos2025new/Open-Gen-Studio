@@ -1,5 +1,9 @@
 # Auditorías
 
+## Models & Access
+
+- [Revisión adversarial de las oleadas 1 y 2, con límites de la prueba live](models-access-adversarial-2026-12-26.md).
+
 ## Designer UI y UX — 2026-12-01
 
 - [Informe consolidado](designer-ui-ux-2026-12-01/informe.md) y [resolución y verificación](designer-ui-ux-2026-12-01/resolucion.md).
