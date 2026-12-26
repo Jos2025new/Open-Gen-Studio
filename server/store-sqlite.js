@@ -56,6 +56,7 @@ export function stripSqliteKeys(file) {
       const small = JSON.parse(row.json);
       const keys = small?.settings?.keys;
       const gws = small?.settings?.localGateways;
+      const mcps = small?.settings?.mcpServers;
       let changed = false;
       if (keys && typeof keys === 'object') {
         for (const k of Object.keys(keys)) keys[k] = '';
@@ -63,6 +64,9 @@ export function stripSqliteKeys(file) {
       }
       if (Array.isArray(gws)) {
         for (const g of gws) if (g && typeof g === 'object' && 'apiKey' in g) { g.apiKey = ''; changed = true; }
+      }
+      if (Array.isArray(mcps)) {
+        for (const m of mcps) if (m && typeof m === 'object' && 'authHeader' in m) { m.authHeader = ''; changed = true; }
       }
       if (changed) db.prepare('UPDATE small SET json = ? WHERE id = 1').run(JSON.stringify(small));
     }

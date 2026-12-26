@@ -12,6 +12,7 @@ import { PROVIDERS, createKeyStore, importEnvKeys, maskOf, probeEnvKeys, sanitiz
 import { handleJoin, joinArgs } from './media-join.js';
 import { handleHostAccounts } from './host-accounts.js';
 import { handleLocalGatewayProxy } from './local-gateway.js';
+import { createMcpBridge } from './mcp-bridge.js';
 import { handleProxy } from './provider-proxy.js';
 import { recordLosses, recordsBody } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
@@ -97,6 +98,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
   }
   // API keys (keys.js): keyring or keys.json, never in the saved state. Keys still in the state files move out once, at start.
   const keys = createKeyStore(dir);
+  const mcp = createMcpBridge({ workspaceRoot: root });
   let migration = null;
   const migrateKeys = () => (migration ??= serialState(() => keys.migrate()).catch(() => ({ migrated: [], backups: [], failed: ['error'] })));
 
@@ -216,6 +218,11 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
     if (path === '/accounts/probe' || path === '/accounts/test' || path === '/accounts/chat') {
       if (req.method !== 'POST') return send(405, 'method not allowed');
       return handleHostAccounts(req, res, path);
+    }
+
+    if (path.startsWith('/mcp/')) {
+      if (req.method !== 'POST') return send(405, 'method not allowed');
+      return mcp.handle(req, res, path);
     }
 
     // Format 2 commit: the app sends the global record and only the sessions that changed (ADR 0014).

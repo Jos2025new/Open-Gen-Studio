@@ -76,6 +76,8 @@ export async function handleExport({ dir, res, send, serialState, sqliteStore, v
       if (keys) for (const k of Object.keys(keys)) keys[k] = '';
       const gws = saved?.state?.settings?.localGateways;
       if (Array.isArray(gws)) for (const g of gws) if (g && typeof g === 'object' && 'apiKey' in g) g.apiKey = '';
+      const mcps = saved?.state?.settings?.mcpServers;
+      if (Array.isArray(mcps)) for (const m of mcps) if (m && typeof m === 'object' && 'authHeader' in m) m.authHeader = '';
       entries['state.json'] = [strToU8(JSON.stringify(saved, null, 1)), { level: 0 }];
     }
     for (const ns of await readdir(dir).catch(() => [])) {
