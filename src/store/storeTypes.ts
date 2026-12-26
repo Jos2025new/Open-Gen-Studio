@@ -1,4 +1,4 @@
-import type { HostAccountId, LocalGatewayConfig } from '../engine/accessTypes';
+import type { HostAccountId, LocalGatewayConfig, McpServerConfig } from '../engine/accessTypes';
 import type { CustomExportPreset } from '../engine/design/exportSettings';
 import type { AgentTier, LlmModel } from '../engine/providers/llm';
 import type { AgentStyle, ComposerMode, GenSettings, LlmProviderId, MediaKind, ModelSchema, ModelSummary, ProviderId, RemoteProviderId, TranscriberSummary } from '../engine/types';
@@ -16,6 +16,8 @@ export interface Settings {
   activeLocalGatewayId?: string;
   /** Active host subscription account when agent.provider === 'host_account'. */
   activeHostAccountId?: HostAccountId | '';
+  /** User-consented or passively discovered MCP servers (URL or local stdio). */
+  mcpServers?: McpServerConfig[];
   /** When true on OpenRouter, restrict agent calls to :free / openrouter/free and never fall back to paid models. */
   openrouterFreeOnly?: boolean;
   agent: { provider: LlmProviderId | 'offline'; model: string; /** True only when the user pinned this exact director model. */ modelPinned?: boolean; tier: AgentTier; effort: 'none' | 'low' | 'medium' | 'high'; showThinking?: boolean; updateComposerDefaults?: boolean };

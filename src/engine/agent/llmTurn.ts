@@ -17,6 +17,7 @@ import { untilStopped } from './turnStop';
 import { activityLog } from './activityLog';
 import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
+import { getActiveMcpToolSpecs } from '../mcp/mcpClient';
 import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, turnStyle } from './runtimeShared';
 import { turnProfile } from '../../store/chatProfiles';
 import { agentOf } from './lanes';
@@ -119,7 +120,10 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         budgetPass: opts.budgetPass,
         engine,
         system: agentSystem(),
-        tools: toolsFor(turnStyle(sessionId, owner), turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions),
+        tools: [
+          ...toolsFor(turnStyle(sessionId, owner), turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions),
+          ...getActiveMcpToolSpecs(get().settings.mcpServers),
+        ],
         showThinking,
         signal,
         until,

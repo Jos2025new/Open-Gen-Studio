@@ -17,6 +17,7 @@ import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button, Toggle } from '../../ui/primitives';
 import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
+import { McpServersSection } from './McpServersSection';
 import { SetGroup, SetRow } from './SettingsRows';
 
 function providerMeta(id: KeyProviderId) {
@@ -382,6 +383,8 @@ export function ProvidersTab() {
       <HostAccountsSection />
 
       <LocalGatewaysSection />
+
+      <McpServersSection />
 
       <SetGroup icon={KeyRound} title="API keys">
         {warning ? <div className="prov-error" role="status">{warning}</div> : null}

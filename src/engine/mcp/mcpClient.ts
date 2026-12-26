@@ -1,0 +1,226 @@
+import { useSyncExternalStore } from 'react';
+import { LOCAL_WRITE } from '../../lib/disk';
+import type { McpServerConfig, McpServerSource, McpToolInfo, McpTransport } from '../accessTypes';
+import type { ToolSpec } from '../providers/llm';
+
+export interface DiscoveredMcpServer {
+  id: string;
+  name: string;
+  transport: McpTransport;
+  source: McpServerSource;
+  sourceLabel: string;
+  url?: string;
+  command?: string;
+  args?: string[];
+  envKeys?: string[];
+  headerNames?: string[];
+}
+
+export interface McpRuntimeEntry {
+  id: string;
+  status: 'connecting' | 'connected' | 'error';
+  tools: McpToolInfo[];
+  error?: string;
+}
+
+type RuntimeMap = Record<string, McpRuntimeEntry>;
+
+let runtimeState: RuntimeMap = {};
+const listeners = new Set<() => void>();
+const toolLookup = new Map<string, { serverId: string; serverName: string; toolName: string }>();
+
+function emit() {
+  for (const fn of listeners) fn();
+}
+
+function setRuntime(id: string, entry: McpRuntimeEntry | null) {
+  if (entry === null) {
+    if (!(id in runtimeState)) return;
+    const next = { ...runtimeState };
+    delete next[id];
+    runtimeState = next;
+  } else {
+    runtimeState = { ...runtimeState, [id]: entry };
+  }
+  emit();
+}
+
+/** Reactive hook returning live server connection status and discovered tools per MCP server id. */
+export function useMcpRuntime(): RuntimeMap {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    () => runtimeState,
+  );
+}
+
+/** Snapshot of current runtime MCP state (for non-React callers & tests). */
+export function getMcpRuntime(): RuntimeMap {
+  return runtimeState;
+}
+
+/** Resets in-memory MCP runtime state (intended for tests). */
+export function resetMcpRuntime(): void {
+  runtimeState = {};
+  toolLookup.clear();
+  emit();
+}
+
+function sanitizeSegment(raw: string, maxLen: number): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen) || 'x';
+}
+
+export function mcpToolFullName(serverId: string, toolName: string): string {
+  const s = sanitizeSegment(serverId.replace(/^mcp_/, ''), 20);
+  const t = sanitizeSegment(toolName, 36);
+  return `mcp__${s}__${t}`.slice(0, 64);
+}
+
+export function isMcpToolName(name: string): boolean {
+  return name.startsWith('mcp__');
+}
+
+export function isMcpToolAllowed(server: McpServerConfig, toolName: string): boolean {
+  if (!server.consented) return false;
+  if (server.allowedTools === '*') return true;
+  return Array.isArray(server.allowedTools) && server.allowedTools.includes(toolName);
+}
+
+/** Builds OpenAI-compatible ToolSpec[] for all currently connected & consented MCP servers/tools. */
+export function getActiveMcpToolSpecs(servers: McpServerConfig[] | undefined): ToolSpec[] {
+  toolLookup.clear();
+  if (!Array.isArray(servers) || !servers.length) return [];
+  const specs: ToolSpec[] = [];
+  const usedNames = new Set<string>();
+  for (const server of servers) {
+    if (!server.consented) continue;
+    const rt = runtimeState[server.id];
+    if (!rt || rt.status !== 'connected') continue;
+    for (const tool of rt.tools) {
+      if (!isMcpToolAllowed(server, tool.name)) continue;
+      let fullName = mcpToolFullName(server.id, tool.name);
+      if (usedNames.has(fullName)) {
+        let n = 2;
+        while (usedNames.has(`${fullName.slice(0, 60)}_${n}`)) n++;
+        fullName = `${fullName.slice(0, 60)}_${n}`;
+      }
+      usedNames.add(fullName);
+      toolLookup.set(fullName, { serverId: server.id, serverName: server.name, toolName: tool.name });
+      specs.push({
+        type: 'function',
+        function: {
+          name: fullName,
+          description: `[MCP: ${server.name}] ${tool.description || tool.name}`.slice(0, 500),
+          parameters: tool.inputSchema && typeof tool.inputSchema === 'object' ? tool.inputSchema : { type: 'object', properties: {} },
+        },
+      });
+    }
+  }
+  return specs;
+}
+
+async function postMcp<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<{ ok: boolean; data?: T; error?: string }> {
+  try {
+    const res = await fetch(`/x/store/mcp/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
+      body: JSON.stringify(body ?? {}),
+      cache: 'no-store',
+      signal,
+    });
+    const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) return { ok: false, error: json.error || `MCP request failed (${res.status})` };
+    return { ok: true, data: json };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** Passively discovers local MCP configs on disk without executing any server. */
+export async function discoverLocalMcp(): Promise<{ ok: boolean; servers: DiscoveredMcpServer[]; error?: string }> {
+  const res = await postMcp<{ servers?: DiscoveredMcpServer[] }>('discover');
+  if (!res.ok) return { ok: false, servers: [], error: res.error };
+  return { ok: true, servers: Array.isArray(res.data?.servers) ? res.data.servers : [] };
+}
+
+/** Syncs currently active server sessions from the backend bridge without launching anything. */
+export async function syncMcpStatus(): Promise<void> {
+  const res = await postMcp<{ servers?: Array<{ id: string; tools?: McpToolInfo[] }> }>('status');
+  if (!res.ok || !Array.isArray(res.data?.servers)) return;
+  const next: RuntimeMap = {};
+  for (const s of res.data.servers) {
+    next[s.id] = { id: s.id, status: 'connected', tools: Array.isArray(s.tools) ? s.tools : [] };
+  }
+  runtimeState = next;
+  emit();
+}
+
+/** Connects an MCP server after explicit user consent. */
+export async function connectMcpServer(server: McpServerConfig): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
+  setRuntime(server.id, { id: server.id, status: 'connecting', tools: runtimeState[server.id]?.tools ?? [] });
+  const res = await postMcp<{ tools?: McpToolInfo[] }>('connect', {
+    id: server.id,
+    name: server.name,
+    transport: server.transport,
+    url: server.url,
+    authHeader: server.authHeader,
+    command: server.command,
+    args: server.args,
+    consent: true,
+  });
+  if (!res.ok) {
+    setRuntime(server.id, { id: server.id, status: 'error', tools: [], error: res.error || 'Could not connect.' });
+    return { ok: false, tools: [], error: res.error };
+  }
+  const tools = Array.isArray(res.data?.tools) ? res.data.tools : [];
+  setRuntime(server.id, { id: server.id, status: 'connected', tools });
+  return { ok: true, tools };
+}
+
+/** Stops and disconnects an active MCP server (kills stdio child or clears HTTP session). */
+export async function disconnectMcpServer(serverId: string): Promise<boolean> {
+  const res = await postMcp('disconnect', { id: serverId });
+  setRuntime(serverId, null);
+  return res.ok;
+}
+
+/** Executes a single MCP tool call after verifying live connection and capability-level consent. */
+export async function executeMcpToolCall(
+  fullName: string,
+  args: unknown,
+  servers: McpServerConfig[] | undefined,
+  signal?: AbortSignal,
+): Promise<{ serverName: string; toolName: string; text: string }> {
+  const ref = toolLookup.get(fullName);
+  if (!ref) {
+    return { serverName: 'MCP', toolName: fullName, text: `MCP tool "${fullName}" is not connected or no longer allowed.` };
+  }
+  const server = (servers ?? []).find((s) => s.id === ref.serverId);
+  if (!server || !isMcpToolAllowed(server, ref.toolName)) {
+    return { serverName: ref.serverName, toolName: ref.toolName, text: `Permission revoked for MCP tool "${ref.toolName}" on "${ref.serverName}".` };
+  }
+  const rt = runtimeState[ref.serverId];
+  if (!rt || rt.status !== 'connected') {
+    return { serverName: ref.serverName, toolName: ref.toolName, text: `MCP server "${ref.serverName}" is disconnected.` };
+  }
+  const res = await postMcp<{ ok: boolean; isError: boolean; text: string }>('call', {
+    serverId: ref.serverId,
+    toolName: ref.toolName,
+    args: args && typeof args === 'object' ? args : {},
+  }, signal);
+  if (!res.ok) {
+    return { serverName: ref.serverName, toolName: ref.toolName, text: `MCP error (${ref.serverName}/${ref.toolName}): ${res.error || 'call failed'}` };
+  }
+  const text = res.data?.text || '(empty MCP tool response)';
+  return {
+    serverName: ref.serverName,
+    toolName: ref.toolName,
+    text: res.data?.isError ? `MCP tool error (${ref.serverName}/${ref.toolName}): ${text}` : text,
+  };
+}

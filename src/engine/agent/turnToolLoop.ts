@@ -15,6 +15,7 @@ import type { SettingsPart } from './settingsParts';
 import { rejectionOf } from './stopNotice';
 import { keepConfirmed, switchSection } from './switchModel';
 import { askQuestionsSchema, confirmSettingsSchema, formatZodError, parseToolArgs } from './tools';
+import { executeMcpToolCall, isMcpToolName } from '../mcp/mcpClient';
 import type { TurnGuard } from './turnGuard';
 import type { TurnUsageTracker } from './turnUsage';
 
@@ -161,6 +162,13 @@ export async function runTurnToolLoop(opts: {
       );
       guard.setOutcome('questions');
       return { stop: true, workspace };
+    }
+
+    if (isMcpToolName(call.name)) {
+      const mcpRes = await until(executeMcpToolCall(call.name, parsed.value, deps.get().settings.mcpServers, signal));
+      log.action({ icon: 'search', label: `MCP: ${mcpRes.serverName}`, detail: mcpRes.toolName });
+      respond(mcpRes.text);
+      continue;
     }
 
     const canvas = await deps.runCanvasCall({

@@ -19,6 +19,35 @@ export interface HostAccountSlot {
 
 export type LocalGatewayPreset = 'omniroute' | 'freellm' | 'ollama' | 'lmstudio' | 'custom';
 
+export type McpTransport = 'http' | 'stdio';
+export type McpServerSource = 'manual' | 'claude' | 'cursor' | 'antigravity' | 'codex' | 'workspace';
+
+export interface McpToolInfo {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+/** User-configured or locally discovered MCP server stored in Settings (never executes until consented). */
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  transport: McpTransport;
+  source: McpServerSource;
+  sourceLabel?: string;
+  url?: string;
+  /** Optional Bearer/Authorization header for manual URL servers (stripped on ZIP export). */
+  authHeader?: string;
+  command?: string;
+  args?: string[];
+  envKeys?: string[];
+  headerNames?: string[];
+  /** True only after explicit user consent to allow connecting this server. */
+  consented: boolean;
+  /** Capability-level consent: list of allowed tool names, or '*' for all tools of this server. */
+  allowedTools: string[] | '*';
+}
+
 /** User-configured loopback OpenAI-compatible gateway (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */
 export interface LocalGatewayConfig {
   id: string;
