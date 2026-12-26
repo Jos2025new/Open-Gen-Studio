@@ -34,7 +34,7 @@ it('the sections sit in a side rail, each with its icon, and the chosen one is r
 });
 
 it('each section groups its rows under titled cards, and rows lead with an icon', () => {
-  expect(groups()).toEqual(['Start free', 'Accounts on this computer', 'Local apps', 'API keys', 'Notifications']);
+  expect(groups()).toEqual(['AI access', 'Accounts on this computer', 'Local apps', 'API keys', 'Notifications']);
   tab('Operations');
   expect(groups()).toEqual(['Image', 'Video', 'Audio']);
   const rows = [...host.querySelectorAll('.set-group-body > .set-row')];
