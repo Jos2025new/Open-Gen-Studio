@@ -14,6 +14,22 @@ const RPC_TIMEOUT_MS = 30_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const BASE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'TERM', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC'];
 
+/** Single process-level exit hook shared across all bridge instances (prevents MaxListenersExceededWarning). */
+const liveBridges = new Set();
+let exitHookRegistered = false;
+function registerBridge(cleanup) {
+  liveBridges.add(cleanup);
+  if (!exitHookRegistered) {
+    exitHookRegistered = true;
+    process.once('exit', () => {
+      for (const fn of liveBridges) {
+        try { fn(); } catch { /* ignore */ }
+      }
+      liveBridges.clear();
+    });
+  }
+}
+
 /** Full IANA non-global IPv4/IPv6 check (loopback, private, CGNAT, link-local, benchmarking, multicast, docs, reserved). */
 export function isPrivateOrReservedIp(ip) {
   const h = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
@@ -74,7 +90,7 @@ export function validateMcpUrl(raw, { allowQuery = false } = {}) {
 }
 
 /** Resolves DNS once for remote hosts, validates every IP, and pins the socket directly to the validated IP (prevents DNS rebinding). */
-async function pinnedHttpPost(urlStr, headers, bodyStr, { signal, timeoutMs = RPC_TIMEOUT_MS, maxBytes = MAX_LINE_BYTES, dnsLookupFn = defaultDnsLookup } = {}) {
+export async function pinnedHttpPost(urlStr, headers, bodyStr, { signal, timeoutMs = RPC_TIMEOUT_MS, maxBytes = MAX_LINE_BYTES, dnsLookupFn = defaultDnsLookup, skipIpCheck = false } = {}) {
   const u = new URL(urlStr);
   const host = u.hostname.toLowerCase();
   const isLoopback = LOOPBACK_HOSTS.has(host);
@@ -83,7 +99,7 @@ async function pinnedHttpPost(urlStr, headers, bodyStr, { signal, timeoutMs = RP
   if (!isLoopback) {
     const bare = host.replace(/^\[|\]$/g, '');
     if (isIPv4(bare) || isIPv6(bare)) {
-      if (isPrivateOrReservedIp(bare)) {
+      if (!skipIpCheck && isPrivateOrReservedIp(bare)) {
         throw new Error('MCP host resolves to a private, loopback, or reserved address.');
       }
       pinned = { address: bare, family: isIPv6(bare) ? 6 : 4 };
@@ -91,7 +107,7 @@ async function pinnedHttpPost(urlStr, headers, bodyStr, { signal, timeoutMs = RP
       const records = await dnsLookupFn(bare, { all: true }).catch(() => null);
       if (!records || !records.length) throw new Error(`Could not resolve MCP host "${bare}".`);
       for (const rec of records) {
-        if (isPrivateOrReservedIp(rec.address)) {
+        if (!skipIpCheck && isPrivateOrReservedIp(rec.address)) {
           throw new Error('MCP host resolves to a private, loopback, or reserved address.');
         }
       }
@@ -426,6 +442,7 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
   const connecting = new Map();
 
   const cleanupAll = () => {
+    liveBridges.delete(cleanupAll);
     for (const entry of connecting.values()) {
       entry.aborted = true;
       try { entry.session.close(); } catch { /* ignore */ }
@@ -436,7 +453,7 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
     }
     active.clear();
   };
-  process.once('exit', cleanupAll);
+  registerBridge(cleanupAll);
 
   const discoverOpts = { workspaceRoot, ...(homeDir ? { homeDir } : {}) };
 

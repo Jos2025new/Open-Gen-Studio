@@ -2,6 +2,18 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export function isPrivateOrReservedIp(ip: string): boolean;
 export function validateMcpUrl(raw: string, opts?: { allowQuery?: boolean }): { ok: true; url: string; loopback: boolean } | { ok: false; error: string };
+export function pinnedHttpPost(
+  urlStr: string,
+  headers: Record<string, string>,
+  bodyStr: string,
+  opts?: {
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    maxBytes?: number;
+    dnsLookupFn?: (host: string, opts: { all: true }) => Promise<Array<{ address: string; family: number }>>;
+    skipIpCheck?: boolean;
+  },
+): Promise<{ status: number; statusText: string; headers: Record<string, string | string[] | undefined>; text: string }>;
 
 export function createMcpBridge(opts?: {
   workspaceRoot?: string;

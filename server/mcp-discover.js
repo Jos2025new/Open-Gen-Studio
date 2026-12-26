@@ -69,6 +69,17 @@ export function redactArgs(args) {
       out.push('[REDACTED]');
       continue;
     }
+    if (/^https?:\/\/\S+\?\S+/i.test(arg)) {
+      try {
+        const u = new URL(arg);
+        u.username = '';
+        u.password = '';
+        u.search = '';
+        u.hash = '';
+        out.push(`${u.href}?[REDACTED]`);
+        continue;
+      } catch { /* fall through */ }
+    }
     out.push(arg);
   }
   return out;

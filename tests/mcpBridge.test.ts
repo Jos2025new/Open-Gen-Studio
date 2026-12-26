@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '../server/local-store.js';
-import { createMcpBridge, isPrivateOrReservedIp, validateMcpUrl } from '../server/mcp-bridge.js';
+import { createMcpBridge, isPrivateOrReservedIp, pinnedHttpPost, validateMcpUrl } from '../server/mcp-bridge.js';
 import { discoverLocalMcpServers, redactArgs } from '../server/mcp-discover.js';
 
 type Mw = (req: unknown, res: unknown, next: () => void) => void;
@@ -166,6 +166,7 @@ describe('discoverLocalMcpServers (passive, arg redaction & zero secret leak)', 
     expect(gh.args).toEqual(['-y', '@modelcontextprotocol/server-github', '--api-key', '[REDACTED]', '--token=[REDACTED]', '[REDACTED]']);
     expect(gh.configHash).toMatch(/^[0-9a-f]{64}$/);
     expect(redactArgs(['-e', 'API_KEY=secret123'])).toEqual(['-e', 'API_KEY=[REDACTED]']);
+    expect(redactArgs(['https://api.example.com/mcp?api_key=ARG_URL_SECRET'])).toEqual(['https://api.example.com/mcp?[REDACTED]']);
   });
 });
 
@@ -354,5 +355,33 @@ describe('createMcpBridge (HTTP/SSE, DNS-pinning, size cap, TOCTOU consent & pro
     const st = await callMw(mw(), 'POST', '/x/store/mcp/status', { 'x-ogs': '1' });
     expect(st.status).toBe(200);
     expect(JSON.parse(st.text)).toEqual({ servers: [] });
+  });
+
+  it('pins the socket directly to the single resolved IP (no second DNS lookup) and avoids process exit listener leaks', async () => {
+    let seenHost = '';
+    await withServer((req, res) => {
+      seenHost = String(req.headers.host ?? '');
+      res.setHeader('Content-Type', 'application/json');
+      res.end('{"ok":true}');
+    }, async (baseUrl) => {
+      const port = new URL(baseUrl).port;
+      const singleLookup = vi.fn(async () => [{ address: '127.0.0.1', family: 4 }]);
+      // Domain "pinned-mcp.invalid" does not exist in real DNS; succeeding proves the socket used the pinned IP from singleLookup.
+      const res = await pinnedHttpPost(
+        `http://pinned-mcp.invalid:${port}/mcp`,
+        { 'Content-Type': 'application/json' },
+        '{}',
+        { dnsLookupFn: singleLookup, skipIpCheck: true },
+      );
+      expect(res.status).toBe(200);
+      expect(seenHost).toBe(`pinned-mcp.invalid:${port}`);
+      expect(singleLookup).toHaveBeenCalledTimes(1);
+    });
+
+    const before = process.listenerCount('exit');
+    const created = Array.from({ length: 15 }, () => createMcpBridge());
+    const during = process.listenerCount('exit');
+    for (const b of created) b.cleanupAll();
+    expect(during - before).toBeLessThanOrEqual(1);
   });
 });
