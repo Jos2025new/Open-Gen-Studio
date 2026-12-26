@@ -42,9 +42,10 @@ function parseCleanUrls(raw) {
 }
 
 function redactInlineUrls(text) {
-  // Redact scheme://user:pass@host... or http(s)://host/path?query...
-  let out = text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, '$1[REDACTED]@');
+  // Redact scheme://user[:pass]@host..., http(s)://host/path?query..., and http(s)://host/path#fragment...
+  let out = text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, '$1[REDACTED]@');
   out = out.replace(/(https?:\/\/[^\s?#]+)\?[^\s#]*/gi, '$1?[REDACTED]');
+  out = out.replace(/(https?:\/\/[^\s#]+)#[^\s]*/gi, '$1#[REDACTED]');
   return out;
 }
 

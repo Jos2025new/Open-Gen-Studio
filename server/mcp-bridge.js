@@ -24,8 +24,10 @@ const MAX_SCHEMA_BYTES = 8 * 1024;
 const BASE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'TERM', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC'];
 const BLOCKED_EXTRA_ENV = new Set([
   'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'IFS', 'ENV', 'BASH_ENV', 'SHELLOPTS', 'PS4', 'CDPATH',
+  'TMPDIR', 'TMP', 'TEMP', 'HOSTALIASES', 'LOCALDOMAIN',
   'NODE_OPTIONS', 'NODE_PATH', 'NODE_EXTRA_CA_CERTS', 'UV_USE_IO_URING',
-  'PYTHONSTARTUP', 'PYTHONPATH', 'PYTHONHOME', 'RUBYOPT', 'RUBYLIB', 'PERL5OPT', 'PERL5LIB',
+  'RUBYOPT', 'RUBYLIB', 'PERL5OPT', 'PERL5LIB',
+  'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'GCONV_PATH', 'GLIBC_TUNABLES',
   'GIT_SSH_COMMAND', 'GIT_EXEC_PATH', 'GIT_EXTERNAL_DIFF',
   'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC', 'PATHEXT',
 ]);
@@ -33,7 +35,17 @@ const BLOCKED_EXTRA_ENV = new Set([
 function isBlockedEnvKey(key) {
   const upper = String(key || '').toUpperCase();
   if (BLOCKED_EXTRA_ENV.has(upper)) return true;
-  if (upper.startsWith('LD_') || upper.startsWith('DYLD_') || upper.startsWith('BASH_FUNC_')) return true;
+  if (
+    upper.startsWith('LD_')
+    || upper.startsWith('DYLD_')
+    || upper.startsWith('BASH_FUNC_')
+    || upper.startsWith('NPM_CONFIG_')
+    || upper.startsWith('OPENSSL_')
+    || upper.startsWith('GIT_CONFIG_')
+    || upper.startsWith('PYTHON')
+  ) {
+    return true;
+  }
   return false;
 }
 

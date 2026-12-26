@@ -3,6 +3,7 @@ import { lookup as defaultDnsLookup } from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { isIPv4, isIPv6 } from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
 
 export const MCP_MAX_LINE_BYTES = 2 * 1024 * 1024;
 export const MCP_RPC_TIMEOUT_MS = 30_000;
@@ -61,34 +62,24 @@ export function parseIpv6ToBigInt(raw) {
   return out;
 }
 
-const IPV6_NON_GLOBAL_CIDRS = [
-  ['::', 128],          // Unspecified
-  ['::1', 128],         // Loopback
-  ['::', 96],           // IPv4-compatible deprecated
-  ['::ffff:0:0', 96],   // IPv4-mapped (also checked below)
-  ['::ffff:0:0:0', 96], // IPv4-translated
-  ['64:ff9b::', 96],    // NAT64 well-known
-  ['64:ff9b:1::', 48],  // NAT64 local-use
-  ['100::', 64],        // Discard-only
+const IPV6_GLOBAL_EXCEPTIONS = [
   ['2001::', 32],       // Teredo / IETF protocol assignments
   ['2001:2::', 48],     // Benchmarking
+  ['2001:3::', 32],     // AMT
+  ['2001:4:112::', 48], // AS112-v6
   ['2001:10::', 28],    // ORCHID
   ['2001:20::', 28],    // ORCHIDv2
+  ['2001:30::', 28],    // Drone Remote ID
   ['2001:db8::', 32],   // Documentation
   ['2002::', 16],       // 6to4 (can embed private IPv4)
   ['3fff::', 20],       // Documentation (RFC 9637)
-  ['5f00::', 16],       // SRv6 SIDs
-  ['fc00::', 7],        // Unique local
-  ['fe80::', 10],       // Link-local
-  ['fec0::', 10],       // Site-local deprecated
-  ['ff00::', 8],        // Multicast
 ].map(([addr, prefix]) => {
   const base = parseIpv6ToBigInt(addr);
   const shift = BigInt(128 - prefix);
   return { net: base >> shift, shift };
 });
 
-/** Full 128-bit IANA non-global IPv4/IPv6 check. */
+/** Full 128-bit IANA non-global IPv4/IPv6 check (IPv6 requires Global Unicast 2000::/3 minus special-purpose sub-blocks). */
 export function isPrivateOrReservedIp(ip) {
   const bare = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
   if (!bare) return true;
@@ -96,7 +87,9 @@ export function isPrivateOrReservedIp(ip) {
   if (v4 !== null) return isPrivateOrReservedIpv4Num(v4);
   const v6 = parseIpv6ToBigInt(bare);
   if (v6 !== null) {
-    for (const { net, shift } of IPV6_NON_GLOBAL_CIDRS) {
+    // Allowlist: only Global Unicast 2000::/3 (top 3 bits === 001) can be public.
+    if ((v6 >> 125n) !== 1n) return true;
+    for (const { net, shift } of IPV6_GLOBAL_EXCEPTIONS) {
       if ((v6 >> shift) === net) return true;
     }
     return false;
@@ -139,16 +132,21 @@ export function validateMcpUrl(raw, { allowQuery = false } = {}) {
   return { ok: true, url: u.href, loopback: false };
 }
 
-/** Filters forbidden hop-by-hop/control headers and rejects CRLF/NUL injection. */
+/** Filters forbidden hop-by-hop/control headers, deduplicates case-insensitively (last wins), and rejects CRLF/NUL injection. */
 export function sanitizeOutgoingHeaders(rawHeaders = {}) {
   const out = {};
+  const seenLower = new Map();
   for (const [k, v] of Object.entries(rawHeaders)) {
     if (typeof k !== 'string' || typeof v !== 'string') continue;
     const key = k.trim();
-    if (!key || FORBIDDEN_REQ_HEADERS.has(key.toLowerCase())) continue;
+    const lower = key.toLowerCase();
+    if (!key || FORBIDDEN_REQ_HEADERS.has(lower)) continue;
     if (/[\r\n\0]/.test(key) || /[\r\n\0]/.test(v)) {
       throw new Error(`Invalid control characters in HTTP header "${key}".`);
     }
+    const prevKey = seenLower.get(lower);
+    if (prevKey && prevKey !== key) delete out[prevKey];
+    seenLower.set(lower, key);
     out[key] = v;
   }
   return out;
@@ -208,7 +206,7 @@ export async function pinnedHttpPost(
       const records = await dnsLookupFn(bare, { all: true }).catch(() => null);
       if (!records || !records.length) throw new Error(`Could not resolve MCP host "${bare}".`);
       for (const rec of records) {
-        if (!skipIpCheck && isPrivateOrReservedIp(rec.address)) {
+        if ((!isIPv4(rec.address) && !isIPv6(rec.address)) || (!skipIpCheck && isPrivateOrReservedIp(rec.address))) {
           throw new Error('MCP host resolves to a private, loopback, or reserved address.');
         }
       }
@@ -262,6 +260,7 @@ export async function pinnedHttpPost(
         const ct = String(res.headers['content-type'] ?? '').toLowerCase();
         const isSse = expectJsonRpcId !== undefined && status >= 200 && status < 300 && ct.includes('text/event-stream');
         const chunks = [];
+        const sseDecoder = isSse ? new StringDecoder('utf8') : null;
         let sseBuf = '';
         let total = 0;
 
@@ -271,8 +270,8 @@ export async function pinnedHttpPost(
             req.destroy();
             return done(reject, new Error('MCP HTTP response exceeded size limit.'));
           }
-          if (isSse) {
-            sseBuf += chunk.toString('utf8');
+          if (isSse && sseDecoder) {
+            sseBuf += sseDecoder.write(chunk);
             let sep;
             while ((sep = sseBuf.search(/\r?\n\r?\n/)) !== -1) {
               const block = sseBuf.slice(0, sep);
@@ -294,7 +293,8 @@ export async function pinnedHttpPost(
           }
         });
         res.on('end', () => {
-          if (isSse) {
+          if (isSse && sseDecoder) {
+            sseBuf += sseDecoder.end();
             const trailing = sseBuf.trim() ? tryExtractSseEvent(sseBuf, expectJsonRpcId) : null;
             return done(resolve, {
               status,

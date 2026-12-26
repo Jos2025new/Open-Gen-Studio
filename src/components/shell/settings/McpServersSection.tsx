@@ -23,8 +23,8 @@ const SOURCE_LABELS: Record<McpServerSource, string> = {
 };
 
 function sanitizeDisplayText(raw: string): string {
-  // Neutralize control characters and Unicode bidi overrides so malicious .mcp.json args cannot spoof commands visually.
-  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, ' ');
+  // Neutralize control characters, zero-width marks, and Unicode bidi overrides so malicious .mcp.json args cannot spoof commands visually.
+  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ');
 }
 
 function isValidClientMcpUrl(raw: string): boolean {

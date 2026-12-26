@@ -120,7 +120,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
       } finally {
         clearTimeout(timeout);
       }
-      if (waitForPrice && (!session(sessionId) || !mayStartWork() || !guardBudget())) { guard.setOutcome('canceled'); return; }
+      if (!session(sessionId) || !mayStartWork() || (waitForPrice && !guardBudget())) { guard.setOutcome('canceled'); return; }
     }
     for (let iteration = 0; iteration < 5; iteration++) {
       if (guard.checkOverCap()) return;

@@ -187,14 +187,22 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
       }
       if (path === '/keys/env/import') {
         if (req.method !== 'POST') return send(405, 'method not allowed');
-        const rawBuf = await body(req);
-        if (rawBuf.length > 64 * 1024) return send(413, 'body too large');
+        const chunks = [];
+        let total = 0;
+        for await (const c of req) {
+          total += c.length;
+          if (total > 64 * 1024) return send(413, 'body too large');
+          chunks.push(c);
+        }
         let requested = null;
-        const raw = rawBuf.toString('utf8').trim();
+        const raw = Buffer.concat(chunks).toString('utf8').trim();
         if (raw) {
           let parsed;
           try { parsed = JSON.parse(raw); } catch { return send(400, 'invalid json'); }
           if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return send(400, 'invalid body');
+          const keysInBody = Object.keys(parsed);
+          if (keysInBody.some((k) => k !== 'providers' && k !== 'provider')) return send(400, 'unexpected body fields');
+          if ('providers' in parsed && 'provider' in parsed) return send(400, 'use either providers or provider');
           if ('providers' in parsed) {
             if (!Array.isArray(parsed.providers) || !parsed.providers.every((p) => typeof p === 'string' && PROVIDERS.includes(p))) {
               return send(400, 'invalid providers list');
@@ -205,8 +213,6 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
               return send(400, 'invalid provider');
             }
             requested = [parsed.provider];
-          } else if (Object.keys(parsed).length > 0) {
-            return send(400, 'unexpected body fields');
           }
         }
         return send(200, JSON.stringify(await importEnvKeys(process.env, keys, requested)), 'application/json');

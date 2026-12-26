@@ -195,6 +195,7 @@ export async function syncMcpStatus(): Promise<void> {
 /** Connects an MCP server after explicit user consent. Optional authHeader is kept server-side in memory only. */
 export async function connectMcpServer(server: McpServerConfig, authHeader?: string): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
   setRuntime(server.id, { id: server.id, status: 'connecting', tools: getEntry(server.id)?.tools ?? [] });
+  const startGen = runtimeGen;
   const res = await postMcp<{ tools?: McpToolInfo[] }>('connect', {
     id: server.id,
     name: server.name,
@@ -204,6 +205,10 @@ export async function connectMcpServer(server: McpServerConfig, authHeader?: str
     ...(authHeader?.trim() ? { authHeader: authHeader.trim() } : {}),
     consent: true,
   });
+  // If disconnect/reset happened while connecting, don't flash a spurious "Error" state.
+  if (startGen !== runtimeGen && !getEntry(server.id)) {
+    return { ok: false, tools: [], error: res.error };
+  }
   if (!res.ok) {
     setRuntime(server.id, { id: server.id, status: 'error', tools: [], error: res.error || 'Could not connect.' });
     return { ok: false, tools: [], error: res.error };
