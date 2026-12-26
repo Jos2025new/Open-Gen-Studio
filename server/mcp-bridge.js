@@ -249,20 +249,17 @@ function createStdioSession(command, args = [], extraEnv = {}, onExit = undefine
     pending.clear();
   };
 
-  child.stdin?.on('error', () => undefined);
-  child.on('error', (err) => {
-    rejectAll(new Error(`Failed to start MCP server: ${err.message}`));
-    killProcessGroup(pid, child, false);
-    cleanupDir();
-    onExit?.();
-  });
-  child.on('exit', (code, signal) => {
-    rejectAll(new Error(`MCP server exited (${signal ?? code ?? 'closed'})`));
+  const terminate = (msg) => {
+    rejectAll(new Error(msg));
     // Ensure any detached grandchildren in the process group are also terminated when parent dies alone.
     killProcessGroup(pid, child, false);
     cleanupDir();
     onExit?.();
-  });
+  };
+
+  child.stdin?.on('error', () => undefined);
+  child.on('error', (err) => terminate(`Failed to start MCP server: ${err.message}`));
+  child.on('exit', (code, signal) => terminate(`MCP server exited (${signal ?? code ?? 'closed'})`));
 
   child.stdout?.setEncoding('utf8');
   child.stdout?.on('data', (chunk) => {
@@ -279,12 +276,13 @@ function createStdioSession(command, args = [], extraEnv = {}, onExit = undefine
       if (!line) continue;
       let rawMsg;
       try { rawMsg = JSON.parse(line); } catch { continue; }
-      if (rawMsg && typeof rawMsg === 'object' && !Array.isArray(rawMsg) && rawMsg.jsonrpc === '2.0' && rawMsg.id !== undefined && pending.has(rawMsg.id)) {
-        const entry = pending.get(rawMsg.id);
-        pending.delete(rawMsg.id);
+      const msg = validateJsonRpcResponse(rawMsg);
+      if (msg && msg.id !== undefined && pending.has(msg.id)) {
+        const entry = pending.get(msg.id);
+        pending.delete(msg.id);
         clearTimeout(entry.timer);
-        if (rawMsg.error) entry.reject(new Error(rawMsg.error.message || `MCP error ${rawMsg.error.code ?? ''}`.trim()));
-        else entry.resolve(rawMsg.result);
+        if (msg.error) entry.reject(new Error(msg.error.message || `MCP error ${msg.error.code ?? ''}`.trim()));
+        else entry.resolve(msg.result);
       }
     }
   });
@@ -370,12 +368,13 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
         ? payload.name.trim().slice(0, 80)
         : (discovered?.publicInfo.name ?? id);
 
-      if (transport === 'http') {
-        if (discovered) {
-          if (typeof payload.expectedConfigHash !== 'string' || payload.expectedConfigHash !== discovered.publicInfo.configHash) {
-            throw new Error('MCP server configuration changed on disk since discovery. Re-detect and confirm again.');
-          }
+      if (discovered) {
+        if (typeof payload.expectedConfigHash !== 'string' || payload.expectedConfigHash !== discovered.publicInfo.configHash) {
+          throw new Error('MCP server configuration changed on disk since discovery. Re-detect and confirm again.');
         }
+      }
+
+      if (transport === 'http') {
         const targetUrl = discovered ? (discovered.secrets.url || discovered.publicInfo.url) : payload.url;
         const check = validateMcpUrl(targetUrl, { allowQuery: Boolean(discovered) });
         if (!check.ok) throw new Error(check.error);
@@ -389,9 +388,6 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
       } else if (transport === 'stdio') {
         if (!discovered || discovered.publicInfo.transport !== 'stdio') {
           throw new Error('Local stdio MCP servers must be discovered from a local MCP config file before connecting.');
-        }
-        if (typeof payload.expectedConfigHash !== 'string' || payload.expectedConfigHash !== discovered.publicInfo.configHash) {
-          throw new Error('MCP server configuration changed on disk since discovery. Re-detect and confirm again.');
         }
         session = createStdioSession(
           discovered.publicInfo.command,

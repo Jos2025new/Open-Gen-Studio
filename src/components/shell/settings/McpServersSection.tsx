@@ -8,6 +8,7 @@ import {
   isMcpToolAllowed,
   syncMcpStatus,
   useMcpRuntime,
+  type DiscoveredMcpServer,
 } from '../../../engine/mcp/mcpClient';
 import { setSettings, toast, useStore } from '../../../store/store';
 import { Button } from '../../ui/primitives';
@@ -42,6 +43,28 @@ function isValidClientMcpUrl(raw: string): boolean {
 }
 
 const EMPTY_SERVERS: McpServerConfig[] = [];
+
+function toServerConfig(
+  item: DiscoveredMcpServer,
+  consented: boolean,
+  allowedTools: McpServerConfig['allowedTools'],
+): McpServerConfig {
+  return {
+    id: item.id,
+    name: item.name,
+    transport: item.transport,
+    source: item.source,
+    sourceLabel: item.sourceLabel,
+    ...(item.url ? { url: item.url } : {}),
+    ...(item.command ? { command: item.command } : {}),
+    ...(item.args ? { args: item.args } : {}),
+    ...(item.configHash ? { configHash: item.configHash } : {}),
+    ...(item.envKeys ? { envKeys: item.envKeys } : {}),
+    ...(item.headerNames ? { headerNames: item.headerNames } : {}),
+    consented,
+    allowedTools,
+  };
+}
 
 /** Settings -> Models & Access -> MCP servers: connect by URL or passively detect local configs with explicit consent. */
 export function McpServersSection() {
@@ -121,23 +144,17 @@ export function McpServersSection() {
     };
     setSettings((s) => ({ mcpServers: [...(s.mcpServers ?? []), created] }));
     const ok = await handleConnect(created, token || undefined);
-    if (ok) {
-      setAddingUrl(false);
-      setName('');
-      setUrl('');
-      setAuthHeader('');
-      setFormError('');
-    } else if (token) {
+    if (!ok && token) {
       // Avoid leaving a broken entry with hasAuth: true that cannot supply the ephemeral token on retry.
       setSettings((s) => ({ mcpServers: (s.mcpServers ?? []).filter((item) => item.id !== created.id) }));
       setFormError('Could not connect with the supplied URL/token. Check them and try again.');
-    } else {
-      setAddingUrl(false);
-      setName('');
-      setUrl('');
-      setAuthHeader('');
-      setFormError('');
+      return;
     }
+    setAddingUrl(false);
+    setName('');
+    setUrl('');
+    setAuthHeader('');
+    setFormError('');
   };
 
   const handleDiscover = async () => {
@@ -167,44 +184,13 @@ export function McpServersSection() {
           if (hashChanged || existing.url !== fresh.url || existing.command !== fresh.command || existing.name !== fresh.name) {
             updatedCount++;
             if (hashChanged) toDisconnect.push(existing.id);
-            const clean: McpServerConfig = {
-              id: existing.id,
-              name: fresh.name,
-              transport: fresh.transport,
-              source: fresh.source,
-              sourceLabel: fresh.sourceLabel,
-              ...(fresh.url ? { url: fresh.url } : {}),
-              ...(fresh.command ? { command: fresh.command } : {}),
-              ...(fresh.args ? { args: fresh.args } : {}),
-              ...(fresh.configHash ? { configHash: fresh.configHash } : {}),
-              ...(fresh.envKeys ? { envKeys: fresh.envKeys } : {}),
-              ...(fresh.headerNames ? { headerNames: fresh.headerNames } : {}),
-              consented: hashChanged ? false : existing.consented,
-              allowedTools: existing.allowedTools,
-            };
-            return clean;
+            return toServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools);
           }
           return existing;
         });
-        const added: McpServerConfig[] = [];
-        for (const item of res.servers) {
-          if (existingIds.has(item.id)) continue;
-          added.push({
-            id: item.id,
-            name: item.name,
-            transport: item.transport,
-            source: item.source,
-            sourceLabel: item.sourceLabel,
-            ...(item.url ? { url: item.url } : {}),
-            ...(item.command ? { command: item.command } : {}),
-            ...(item.args ? { args: item.args } : {}),
-            ...(item.configHash ? { configHash: item.configHash } : {}),
-            ...(item.envKeys ? { envKeys: item.envKeys } : {}),
-            ...(item.headerNames ? { headerNames: item.headerNames } : {}),
-            consented: false,
-            allowedTools: '*',
-          });
-        }
+        const added = res.servers
+          .filter((item) => !existingIds.has(item.id))
+          .map((item) => toServerConfig(item, false, '*'));
         addedCount = added.length;
         return added.length > 0 || updatedCount > 0 ? { mcpServers: [...refreshed, ...added] } : {};
       });
@@ -289,6 +275,7 @@ export function McpServersSection() {
           const isConnected = rt?.status === 'connected';
           const isConnecting = rt?.status === 'connecting';
           const tools = rt?.tools ?? [];
+          const allToolNames = tools.map((t) => t.name);
           const allowedCount = isConnected
             ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
             : 0;
@@ -406,7 +393,6 @@ export function McpServersSection() {
                   </div>
                   {tools.map((tool) => {
                     const checked = isMcpToolAllowed(server, tool.name);
-                    const allNames = tools.map((t) => t.name);
                     return (
                       <label key={tool.name} className="prov-sub-toggle">
                         <div className="prov-sub-copy">
@@ -416,7 +402,7 @@ export function McpServersSection() {
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleTool(server, allNames, tool.name)}
+                          onChange={() => toggleTool(server, allToolNames, tool.name)}
                         />
                       </label>
                     );

@@ -37,6 +37,24 @@ function providerMeta(id: KeyProviderId) {
   };
 }
 
+function refreshCatalogsForProviders(providers: KeyProviderId[], opts: { connected: boolean; preferRemote: boolean }) {
+  const remoteIds = providers.filter((p): p is RemoteProviderId => p !== 'nvidia');
+  if (remoteIds.length > 0) {
+    setCatalog((c) => ({
+      schemas: Object.fromEntries(
+        Object.entries(c.schemas).filter(([ref]) => !remoteIds.some((id) => ref.startsWith(`${id}::`))),
+      ),
+    }));
+    void loadCatalogs({ force: true, preferRemote: opts.preferRemote });
+  }
+  if (!opts.connected) return;
+  for (const id of providers) {
+    if (id === 'nvidia' || id === 'openrouter' || id === 'nanogpt' || id === 'atlas') {
+      void loadLlmCatalog(id);
+    }
+  }
+}
+
 export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; autoFocus?: boolean }) {
   const saved = useStore((s) => s.settings.keys[id] ?? '');
   const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
@@ -56,18 +74,10 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
     const v = value.trim();
     if (v === saved) return;
     const wasConnected = Boolean(saved);
-    if (id === 'nvidia') {
-      await saveKey('nvidia', v);
-      if (v) void loadLlmCatalog('nvidia');
-      toast(v ? 'NVIDIA NIM key saved' : 'NVIDIA NIM disconnected', 'success');
-      return;
-    }
-    const remoteId: RemoteProviderId = id;
-    await saveKey(remoteId, v);
-    setCatalog((c) => ({ schemas: Object.fromEntries(Object.entries(c.schemas).filter(([ref]) => !ref.startsWith(`${remoteId}::`))) }));
-    void loadCatalogs({ force: true, preferRemote: Boolean(v) && !wasConnected });
-    if (v && (remoteId === 'openrouter' || remoteId === 'nanogpt' || remoteId === 'atlas')) void loadLlmCatalog(remoteId);
-    toast(v ? `${PROVIDER_LABELS[remoteId]} key saved` : `${PROVIDER_LABELS[remoteId]} disconnected`, 'success');
+    await saveKey(id, v);
+    refreshCatalogsForProviders([id], { connected: Boolean(v), preferRemote: Boolean(v) && !wasConnected });
+    const label = id === 'nvidia' ? 'NVIDIA NIM' : PROVIDER_LABELS[id];
+    toast(v ? `${label} key saved` : `${label} disconnected`, 'success');
   };
 
   const dot = !saved ? 'off' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'busy';
@@ -143,20 +153,9 @@ export function ProvidersTab() {
         toast('Could not import environment key.', 'error');
         return;
       }
-      const importedIds = new Set(res.imported.map((item) => item.provider));
-      for (const item of res.imported) {
-        if (item.provider === 'nvidia') {
-          void loadLlmCatalog('nvidia');
-        } else {
-          setCatalog((c) => ({ schemas: Object.fromEntries(Object.entries(c.schemas).filter(([ref]) => !ref.startsWith(`${item.provider}::`))) }));
-          if (item.provider === 'openrouter' || item.provider === 'nanogpt' || item.provider === 'atlas') {
-            void loadLlmCatalog(item.provider);
-          }
-        }
-      }
-      if (res.imported.some((item) => item.provider !== 'nvidia')) {
-        void loadCatalogs({ force: true, preferRemote: true });
-      }
+      const importedList = res.imported.map((item) => item.provider);
+      const importedIds = new Set(importedList);
+      refreshCatalogsForProviders(importedList, { connected: true, preferRemote: true });
       setEnvFound((prev) => prev.map((c) => (importedIds.has(c.provider) ? { ...c, alreadySaved: true, sameAsSaved: true } : c)));
       const dest = res.imported.some((item) => item.where === 'file') ? 'local keys.json' : 'keyring';
       toast(
@@ -230,6 +229,8 @@ export function ProvidersTab() {
       detail: settings.agent.model || 'API agent',
     };
   })();
+
+  const newEnvProviders = envFound.filter((c) => !c.alreadySaved).map((c) => c.provider);
 
   const orQuotaText = orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number')
     ? typeof orQuota.freeModelDailyRemaining === 'number'
@@ -516,13 +517,13 @@ export function ProvidersTab() {
                   </div>
                 );
               })}
-              {envFound.filter((c) => !c.alreadySaved).length > 1 ? (
+              {newEnvProviders.length > 1 ? (
                 <div className="gw-actions">
                   <Button
                     size="sm"
                     variant="primary"
                     disabled={importingEnv !== null}
-                    onClick={() => void runImportEnv(envFound.filter((c) => !c.alreadySaved).map((c) => c.provider))}
+                    onClick={() => void runImportEnv(newEnvProviders)}
                   >
                     Import all new
                   </Button>

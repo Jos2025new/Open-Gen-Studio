@@ -5,7 +5,7 @@ import { chmod, copyFile, lstat, mkdir, rename, rm, stat, writeFile } from 'node
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { crc32, inflateRawSync } from 'node:zlib';
-import { isMarker, PROVIDERS, sanitizeKeysInText, sanitizeMcpServers } from './keys.js';
+import { isMarker, PROVIDERS, sanitizeMcpServers, sanitizeSettingsKeys } from './keys.js';
 import { createSqliteStore, sqliteHead, stripSqliteKeys } from './store-sqlite.js';
 
 export const IMPORT_MAX_ZIP_BYTES = 512 * 1024 * 1024;
@@ -202,15 +202,9 @@ function validateStatePayload(stateBuf) {
   if (!parsed.state.sessions || typeof parsed.state.sessions !== 'object') {
     throw new ImportError(400, 'state.json is missing sessions');
   }
-  let mutated = false;
-  if (hasRealKey(parsed.state?.settings?.keys)) {
-    parsed = JSON.parse(sanitizeKeysInText(text, true));
-    mutated = true;
-  }
-  if (sanitizeMcpServers(parsed.state, { revokeConsent: true })) {
-    mutated = true;
-  }
-  return mutated ? Buffer.from(JSON.stringify(parsed), 'utf8') : stateBuf;
+  const keyMutated = hasRealKey(parsed.state?.settings?.keys) && sanitizeSettingsKeys(parsed.state);
+  const mcpMutated = sanitizeMcpServers(parsed.state, { revokeConsent: true });
+  return keyMutated || mcpMutated ? Buffer.from(JSON.stringify(parsed), 'utf8') : stateBuf;
 }
 
 function validateStagedSqlite(stageDir, sqlitePath) {
