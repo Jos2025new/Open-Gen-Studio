@@ -315,6 +315,15 @@ export function createHostAccountsHandler(opts = {}) {
 
   const probeInflight = new Map();
   let activeChats = 0;
+  let codexNoDaemon = null;
+
+  async function supportsCodexNoDaemon() {
+    if (execFileFn !== nodeExecFile) return false;
+    if (codexNoDaemon !== null) return codexNoDaemon;
+    const h = await runExecFile(execFileFn, 'codex', ['--help'], probeTimeoutMs);
+    codexNoDaemon = Boolean(h.ok && /--no-daemon\b/.test(`${h.stdout}\n${h.stderr}`));
+    return codexNoDaemon;
+  }
 
   async function probeHostAccount(id) {
     const spec = specFor(id);
@@ -412,7 +421,7 @@ export function createHostAccountsHandler(opts = {}) {
     };
   }
 
-  function streamChat(req, res, spec, promptText, body = {}) {
+  function streamChat(req, res, spec, promptText, body = {}, useNoDaemon = false) {
     if (activeChats >= MAX_ACTIVE_CHATS) {
       return sendJson(res, 429, { error: 'Too many active local account chats. Wait for a turn to finish.' });
     }
@@ -431,7 +440,7 @@ export function createHostAccountsHandler(opts = {}) {
       const subModel = /^[A-Za-z0-9._:-]{1,80}$/.test(cand) ? cand : '';
       // CLI stays sandboxed from arbitrary OS mutations; OGS executes all app tools natively via tool_calls SSE.
       if (spec.id === 'codex') {
-        args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check'];
+        args = [...(useNoDaemon ? ['--no-daemon'] : []), 'exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check'];
         if (subModel) args.push('-m', subModel);
         for (const imgFile of images.files) args.push('-i', imgFile);
         args.push('-');
@@ -741,7 +750,8 @@ export function createHostAccountsHandler(opts = {}) {
       if (!spec) return sendJson(res, 400, { error: 'Unknown or unsupported account id.' });
       const promptText = buildChatPrompt(body);
       if (!promptText) return sendJson(res, 400, { error: 'Missing prompt or messages.' });
-      return streamChat(req, res, spec, promptText, body);
+      const useNoDaemon = spec.id === 'codex' ? await supportsCodexNoDaemon() : false;
+      return streamChat(req, res, spec, promptText, body, useNoDaemon);
     }
 
     return sendJson(res, 404, { error: 'Not found' });
