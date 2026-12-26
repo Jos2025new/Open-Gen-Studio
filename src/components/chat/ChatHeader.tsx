@@ -9,6 +9,14 @@ import { TopbarActions } from '../shell/TopBar';
 import { useStudioHub } from '../../lib/studioHub';
 import { ChatAvatar } from './ChatAvatar';
 
+function formatHostModelLabel(model: string): string {
+  if (!model.startsWith('host:')) return shortModelName(model);
+  const rest = model.slice(5);
+  const [acct, sub] = rest.split('/');
+  const label = acct === 'antigravity' ? 'Antigravity' : acct === 'codex' ? 'Codex' : acct === 'claude' ? 'Claude' : acct;
+  return sub ? `${label} · ${sub}` : label;
+}
+
 export function resolveProfileModelSubtitle(
   profile: ChatProfile,
   settingsAgent: { provider: string; model: string },
@@ -17,14 +25,14 @@ export function resolveProfileModelSubtitle(
   if (profile.modelMode === 'offline') return 'Local · Offline';
   if (profile.modelMode === 'custom') {
     if (!profile.model || profile.model.provider === 'offline' || !profile.model.model?.trim()) return 'No model selected (Offline)';
-    const short = shortModelName(profile.model.model);
+    const short = formatHostModelLabel(profile.model.model);
     const prov = LLM_LABELS[profile.model.provider as keyof typeof LLM_LABELS] ?? profile.model.provider;
     return hasKey(profile.model.provider) ? `${short} · ${prov}` : `${short} (Offline)`;
   }
   if (settingsAgent.provider === 'offline' || !settingsAgent.model || !hasKey(settingsAgent.provider)) {
     return 'Composer · Local offline';
   }
-  const short = shortModelName(settingsAgent.model);
+  const short = formatHostModelLabel(settingsAgent.model);
   return `${short} · Composer`;
 }
 

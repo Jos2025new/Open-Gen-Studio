@@ -2,7 +2,7 @@ import { providerFetch } from '../../lib/providerFetch';
 import { AbortedError, HttpError, NetworkError, extractErrorMessage, isAbort, readSse, requestJson } from '../../lib/http';
 import type { HostAccountId, LocalGatewayConfig, OpenRouterKeyQuota } from '../accessTypes';
 import type { LlmMessage, LlmProviderId } from '../types';
-import { chatHostAccount, listHostAccountModels } from './hostAccount';
+import { chatHostAccount, listHostAccountModels, setHostAccountHealth } from './hostAccount';
 import { chatLocalGateway, listLocalGatewayModels } from './localGateway';
 import { NANO_BASE } from './nanogpt';
 import { nvidiaHeaders, parseNvidiaModels } from './nvidia';
@@ -495,7 +495,11 @@ export async function chat(opts: {
     } catch {
       continue;
     }
-    if (chunk.error) throw new HttpError(500, extractErrorMessage(chunk, 'Model error'), chunk);
+    if (chunk.error) {
+      const errMsg = extractErrorMessage(chunk, 'Model error');
+      if (opts.provider === 'host_account' && opts.hostAccountId) setHostAccountHealth(opts.hostAccountId, 'error', errMsg);
+      throw new HttpError(500, errMsg, chunk);
+    }
     if (opts.provider === 'openrouter' && typeof chunk.model === 'string') {
       assertNoPaidFallback({
         provider: opts.provider,

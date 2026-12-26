@@ -91,6 +91,7 @@ export async function testHostAccount(
       account?: Partial<HostAccountSlot>;
     };
     const account = mergeSlot(base, body.account);
+    setHostAccountHealth(id, Boolean(body.ok) ? 'ok' : 'error', Boolean(body.ok) ? undefined : account.detail);
     return { ok: Boolean(body.ok), account };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -135,6 +136,26 @@ export function listHostAccountModels(id: HostAccountId): LlmModel[] {
   ];
 }
 
+export type HostAccountHealth = 'unknown' | 'ok' | 'error';
+
+let lastHostHealth: { id?: HostAccountId; state: HostAccountHealth; detail?: string } = { state: 'unknown' };
+const healthListeners = new Set<() => void>();
+
+export function getHostAccountHealth(id?: HostAccountId): { state: HostAccountHealth; detail?: string } {
+  if (!id || lastHostHealth.id !== id) return { state: 'unknown' };
+  return { state: lastHostHealth.state, detail: lastHostHealth.detail };
+}
+
+export function setHostAccountHealth(id: HostAccountId | undefined, state: HostAccountHealth, detail?: string): void {
+  lastHostHealth = id ? { id, state, detail } : { state: 'unknown' };
+  for (const fn of healthListeners) fn();
+}
+
+export function subscribeHostAccountHealth(fn: () => void): () => void {
+  healthListeners.add(fn);
+  return () => { healthListeners.delete(fn); };
+}
+
 /** Streams a chat turn through the local host account bridge, returning an OpenAI-compatible SSE Response. */
 export async function chatHostAccount(
   id: HostAccountId,
@@ -144,7 +165,7 @@ export async function chatHostAccount(
   if (!findSlot(id)) {
     throw new Error(`Unknown host account: ${String(id)}`);
   }
-  return fetch('/x/store/accounts/chat', {
+  const res = await fetch('/x/store/accounts/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
     body: JSON.stringify({
@@ -156,4 +177,6 @@ export async function chatHostAccount(
     }),
     signal,
   });
+  setHostAccountHealth(id, res.ok ? 'ok' : 'error', res.ok ? undefined : `${res.status}`);
+  return res;
 }

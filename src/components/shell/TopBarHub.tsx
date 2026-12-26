@@ -201,13 +201,13 @@ export function TopBarRightMenu({
         open={subPanel === 'connected'}
         anchor={anchorRef}
         onClose={closeAll}
-        width={shownProviders.length ? 340 : 240}
+        width={shownProviders.length ? 340 : 256}
         label="Connected providers"
         className="provider-connections-popover"
       >
         <PopoverHeader title="Connection" onBack={backToMenu} backSide="right" backLabel="Back to Studio menu" />
         <div className="hub-connected-body">
-          <ConnectedProviders providers={shownProviders} onAdd={onAddProvider} />
+          <ConnectedProviders providers={shownProviders} onAdd={onAddProvider} onDone={closeAll} />
           {import.meta.env.VITE_OGS_SANDBOX === '1' && <ExternalCliLink />}
         </div>
       </Popover>

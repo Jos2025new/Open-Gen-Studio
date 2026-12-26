@@ -6,6 +6,7 @@ import { usePopover } from '../ui/Popover';
 import { SessionSwitcher } from './SessionSwitcher';
 import { SpaceTabsButton, useTrackActiveSpace } from './SpaceTabsButton';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
+import { getHostAccountHealth, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
 import type { RemoteProviderId, Workspace } from '../../engine/types';
 import { StudioReopen } from '../studio/StudioReopen';
 import { getLeftSlot, subscribeLeftSlot } from './topbarSlot';
@@ -107,10 +108,14 @@ export function TopBar({
   const [subPanel, setSubPanel] = useState<RightSubPanel>(null);
   const [addedProviders, setAddedProviders] = useState<RemoteProviderId[]>([]);
   const connected = REMOTE_PROVIDERS.filter((p) => keys[p]?.trim());
-  const hasHost = Boolean(activeHostAccountId);
+  const hostHealth = useSyncExternalStore(subscribeHostAccountHealth, () => getHostAccountHealth(activeHostAccountId || undefined).state);
+  const hasHost = Boolean(activeHostAccountId) && hostHealth !== 'error';
   const hasGateway = Boolean(activeLocalGatewayId && localGateways?.some((g) => g.id === activeLocalGatewayId && g.enabled));
   const connectedTotal = connected.length + (hasHost ? 1 : 0) + (hasGateway ? 1 : 0);
-  const link = connectedState(connectedTotal, useSyncExternalStore(saveStatus.subscribe, () => saveStatus.getState().reason));
+  const baseLink = connectedState(connectedTotal, useSyncExternalStore(saveStatus.subscribe, () => saveStatus.getState().reason));
+  const link = activeHostAccountId && hostHealth === 'error'
+    ? { on: false, title: 'Subscription needs attention — check sign-in or account status.' }
+    : baseLink;
   const shownProviders = [...new Set([...addedProviders, ...connected])];
 
   useEffect(() => {

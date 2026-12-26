@@ -1,7 +1,9 @@
-import { Check, ChevronDown, KeyRound, Plus, Settings } from '../ui/icons';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Check, ChevronDown, KeyRound, Plus, Settings, Users, X } from '../ui/icons';
 import type { RemoteProviderId } from '../../engine/types';
-import { WAVE2_ACCOUNT_SLOTS, type HostAccountId } from '../../engine/accessTypes';
+import { WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
 import { activateHostAccount, deactivateHostAccount } from '../../engine/llmCatalog';
+import { fetchHostAccounts, getHostAccountHealth, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../engine/providers/types';
 import { setUi, useStore } from '../../store/store';
@@ -10,34 +12,84 @@ import { Popover, usePopover } from '../ui/Popover';
 import { ProviderRow } from './settings/ProvidersTab';
 import './ConnectedProviders.css';
 
+const SUB_BADGE: Record<HostAccountSlot['status'], string> = {
+  available: 'Ready',
+  connected: 'Active',
+  login_required: 'Sign in',
+  expired: 'Expired',
+  not_detected: 'Not installed',
+};
+
 /** Connect subscriptions or API providers directly from the Connection popover without leaving the workspace. */
-export function ConnectedProviders({ providers, onAdd }: { providers: RemoteProviderId[]; onAdd: (provider: RemoteProviderId) => void }) {
+export function ConnectedProviders({
+  providers,
+  onAdd,
+  onDone,
+}: {
+  providers: RemoteProviderId[];
+  onAdd: (provider: RemoteProviderId) => void;
+  onDone?: () => void;
+}) {
   const chooser = usePopover();
+  const subChooser = usePopover();
   const activeHostId = useStore((s) => s.settings.activeHostAccountId);
   const agentProvider = useStore((s) => s.settings.agent.provider);
-  const toggleSub = (id: HostAccountId) => {
-    if (agentProvider === 'host_account' && activeHostId === id) deactivateHostAccount();
-    else activateHostAccount(id);
-  };
+  const [slots, setSlots] = useState<HostAccountSlot[]>(WAVE2_ACCOUNT_SLOTS);
+  const health = useSyncExternalStore(
+    subscribeHostAccountHealth,
+    () => getHostAccountHealth(activeHostId || undefined).state,
+  );
+
+  useEffect(() => {
+    if (!subChooser.open) return;
+    let alive = true;
+    void fetchHostAccounts().then((res) => { if (alive) setSlots(res.accounts); });
+    return () => { alive = false; };
+  }, [subChooser.open]);
+
+  const activeSlot = agentProvider === 'host_account' && activeHostId
+    ? slots.find((s) => s.id === activeHostId) ?? WAVE2_ACCOUNT_SLOTS.find((s) => s.id === activeHostId)
+    : undefined;
+
   const openModelsAccess = () => {
+    onDone?.();
     try { localStorage.setItem('ogs:settings-tab', 'providers'); } catch { /* ignore */ }
     setUi({ settingsOpen: true });
   };
 
   return <div className="pool-details provider-connections">
-      <div className="menu" role="menu" aria-label="Host subscriptions">
-        {WAVE2_ACCOUNT_SLOTS.map((slot) => {
-          const active = agentProvider === 'host_account' && activeHostId === slot.id;
-          return (
-            <MenuItem
-              key={slot.id}
-              label={slot.label}
-              right={active ? <Check size={13} /> : <span className="faint">Sub</span>}
-              onClick={() => toggleSub(slot.id)}
-            />
-          );
-        })}
-      </div>
+      {activeSlot && (
+        <div className="provider-sub-active" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.35rem 0.5rem', borderRadius: '0.5rem', background: 'var(--bg-2, rgba(255,255,255,0.04))' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
+            <span className={`pool-dot ${health === 'error' ? '' : 'is-on'}`} style={health === 'error' ? { background: 'var(--warn, #e5993e)' } : undefined} aria-hidden="true" />
+            <span>{activeSlot.label}</span>
+            <span className="faint" style={{ fontSize: '0.72rem' }}>{health === 'error' ? 'Needs attention' : health === 'ok' ? 'Active' : 'Selected'}</span>
+          </span>
+          <Button size="sm" variant="ghost" onClick={deactivateHostAccount} aria-label={`Stop using ${activeSlot.label}`}>
+            <X size={12} />
+          </Button>
+        </div>
+      )}
+      <Button ref={subChooser.ref} size="sm" variant="ghost" className="provider-add" aria-haspopup="menu" aria-expanded={subChooser.open} onClick={subChooser.toggle}>
+        <span className="provider-add-mark"><Plus size={12} /></span> Add subscription <Users size={13} /><ChevronDown size={12} />
+      </Button>
+      <Popover open={subChooser.open} anchor={subChooser.ref} onClose={subChooser.close} width={210} label="Choose subscription" placement="bottom-start" className="provider-chooser-popover">
+        <div className="menu" role="menu">
+          {slots.map((slot) => {
+            const active = activeSlot?.id === slot.id;
+            const ready = slot.status === 'available' || slot.status === 'connected';
+            return (
+              <MenuItem
+                key={slot.id}
+                label={slot.label}
+                disabled={active || !ready}
+                right={active ? <Check size={13} /> : <span className="faint">{SUB_BADGE[slot.status]}</span>}
+                onClick={() => { activateHostAccount(slot.id); subChooser.close(); }}
+              />
+            );
+          })}
+        </div>
+      </Popover>
       <Button ref={chooser.ref} size="sm" variant="ghost" className="provider-add" aria-haspopup="menu" aria-expanded={chooser.open} onClick={chooser.toggle}>
         <span className="provider-add-mark"><Plus size={12} /></span> Add provider <KeyRound size={13} /><ChevronDown size={12} />
       </Button>
