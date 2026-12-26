@@ -39,26 +39,47 @@ function mergeSlot(base: HostAccountSlot, incoming?: Partial<HostAccountSlot> | 
   };
 }
 
+const PROBE_CACHE_TTL_MS = 60_000;
+let cachedProbe: { at: number; ok: boolean; accounts: HostAccountSlot[] } | null = null;
+let inflightProbe: Promise<{ ok: boolean; accounts: HostAccountSlot[] }> | null = null;
+
+/** Returns the last successful host-account probe if fresh, or null before the first probe. */
+export function getCachedHostAccounts(): HostAccountSlot[] | null {
+  return cachedProbe && Date.now() - cachedProbe.at < PROBE_CACHE_TTL_MS ? cachedProbe.accounts : null;
+}
+
 /** Fetches probe statuses for local subscription runtimes (Antigravity, Codex, Claude Code). */
-export async function fetchHostAccounts(): Promise<{ ok: boolean; accounts: HostAccountSlot[] }> {
-  try {
-    const res = await fetch('/x/store/accounts/probe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
-      body: '{}',
-      cache: 'no-store',
-    });
-    if (!res.ok) return { ok: false, accounts: cloneDefaultSlots() };
-    const data = (await res.json()) as { accounts?: Array<Partial<HostAccountSlot>> } | null;
-    if (!data || !Array.isArray(data.accounts)) return { ok: false, accounts: cloneDefaultSlots() };
-    const byId = new Map<string, Partial<HostAccountSlot>>();
-    for (const item of data.accounts) {
-      if (item && typeof item.id === 'string') byId.set(item.id, item);
-    }
-    return { ok: true, accounts: WAVE2_ACCOUNT_SLOTS.map((base) => mergeSlot(base, byId.get(base.id))) };
-  } catch {
-    return { ok: false, accounts: cloneDefaultSlots() };
+export async function fetchHostAccounts(opts?: { preferCache?: boolean }): Promise<{ ok: boolean; accounts: HostAccountSlot[] }> {
+  if (opts?.preferCache && cachedProbe && Date.now() - cachedProbe.at < PROBE_CACHE_TTL_MS) {
+    return { ok: cachedProbe.ok, accounts: cachedProbe.accounts };
   }
+  if (opts?.preferCache && inflightProbe) return inflightProbe;
+  const run = (async () => {
+    try {
+      const res = await fetch('/x/store/accounts/probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
+        body: '{}',
+        cache: 'no-store',
+      });
+      if (!res.ok) return { ok: false, accounts: cloneDefaultSlots() };
+      const data = (await res.json()) as { accounts?: Array<Partial<HostAccountSlot>> } | null;
+      if (!data || !Array.isArray(data.accounts)) return { ok: false, accounts: cloneDefaultSlots() };
+      const byId = new Map<string, Partial<HostAccountSlot>>();
+      for (const item of data.accounts) {
+        if (item && typeof item.id === 'string') byId.set(item.id, item);
+      }
+      const accounts = WAVE2_ACCOUNT_SLOTS.map((base) => mergeSlot(base, byId.get(base.id)));
+      cachedProbe = { at: Date.now(), ok: true, accounts };
+      return { ok: true, accounts };
+    } catch {
+      return { ok: false, accounts: cloneDefaultSlots() };
+    } finally {
+      inflightProbe = null;
+    }
+  })();
+  inflightProbe = run;
+  return run;
 }
 
 /** Runs an on-demand runtime check for a single local subscription account. */

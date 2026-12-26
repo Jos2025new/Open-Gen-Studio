@@ -3,7 +3,7 @@ import { Check, ChevronDown, KeyRound, Plus, Settings, Users, X } from '../ui/ic
 import type { RemoteProviderId } from '../../engine/types';
 import { WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
 import { activateHostAccount, deactivateHostAccount } from '../../engine/llmCatalog';
-import { fetchHostAccounts, getHostAccountHealth, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
+import { fetchHostAccounts, getCachedHostAccounts, getHostAccountHealth, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../engine/providers/types';
 import { setUi, useStore } from '../../store/store';
@@ -34,7 +34,8 @@ export function ConnectedProviders({
   const subChooser = usePopover();
   const activeHostId = useStore((s) => s.settings.activeHostAccountId);
   const agentProvider = useStore((s) => s.settings.agent.provider);
-  const [slots, setSlots] = useState<HostAccountSlot[]>(WAVE2_ACCOUNT_SLOTS);
+  const [slots, setSlots] = useState<HostAccountSlot[]>(() => getCachedHostAccounts() ?? WAVE2_ACCOUNT_SLOTS);
+  const [probing, setProbing] = useState(() => !getCachedHostAccounts());
   const health = useSyncExternalStore(
     subscribeHostAccountHealth,
     () => getHostAccountHealth(activeHostId || undefined).state,
@@ -42,8 +43,19 @@ export function ConnectedProviders({
 
   useEffect(() => {
     if (!subChooser.open) return;
+    const cached = getCachedHostAccounts();
+    if (cached) {
+      setSlots(cached);
+      setProbing(false);
+      return;
+    }
     let alive = true;
-    void fetchHostAccounts().then((res) => { if (alive) setSlots(res.accounts); });
+    setProbing(true);
+    void fetchHostAccounts({ preferCache: true }).then((res) => {
+      if (!alive) return;
+      setSlots(res.accounts);
+      setProbing(false);
+    });
     return () => { alive = false; };
   }, [subChooser.open]);
 
@@ -82,8 +94,8 @@ export function ConnectedProviders({
               <MenuItem
                 key={slot.id}
                 label={slot.label}
-                disabled={active || !ready}
-                right={active ? <Check size={13} /> : <span className="faint">{SUB_BADGE[slot.status]}</span>}
+                disabled={active || probing || !ready}
+                right={active ? <Check size={13} /> : <span className="faint">{probing ? 'Checking…' : SUB_BADGE[slot.status]}</span>}
                 onClick={() => { activateHostAccount(slot.id); subChooser.close(); }}
               />
             );
