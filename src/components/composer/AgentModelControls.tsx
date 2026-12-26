@@ -4,6 +4,7 @@ import { useRecipientThread } from '../../engine/agent/useThread';
 import { VisionTag } from '../ui/VisionTag';
 import { LlmFilterBar, LlmRowBody } from '../ui/LlmFilters';
 import { filterLlm, llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
+import { isFreeLlmModel } from '../../engine/providers/openrouterFree';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Info, RotateCcw, Search } from '../ui/icons';
 import { useState } from 'react';
 import { WAVE2_ACCOUNT_SLOTS } from '../../engine/accessTypes';
@@ -45,7 +46,11 @@ export function directorFamily(id: string, name: string): string {
 function DirectorList({ done }: { done: () => void }) {
   const agent = useStore((s) => s.settings.agent);
   const activeHostId = useStore((s) => s.settings.activeHostAccountId);
-  const models = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
+  const openrouterFreeOnly = useStore((s) => s.settings.openrouterFreeOnly);
+  const rawModels = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
+  const models = agent.provider === 'openrouter' && openrouterFreeOnly
+    ? rawModels?.filter((m) => isFreeLlmModel('openrouter', m))
+    : rawModels;
   const [q, setQ] = useState('');
   const [openFamilies, setOpenFamilies] = useState<string[]>([]);
   const [caps, setCaps] = useState<LlmCapability[]>([]);
