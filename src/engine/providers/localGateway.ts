@@ -76,6 +76,14 @@ export function parseOpenAiModels(data: unknown[], opts?: { localOnly?: boolean 
     const caps = m.capabilities && typeof m.capabilities === 'object' ? (m.capabilities as Record<string, unknown>) : undefined;
     const arch = m.architecture && typeof m.architecture === 'object' ? (m.architecture as Record<string, unknown>) : undefined;
     const inputMods = Array.isArray(arch?.input_modalities) ? arch.input_modalities : undefined;
+    const supportedParams = Array.isArray(m.supported_parameters) ? m.supported_parameters : undefined;
+    const tools =
+      m.tools === false
+      || caps?.tools === false
+      || caps?.function_calling === false
+      || (supportedParams !== undefined && !supportedParams.includes('tools') && !supportedParams.includes('tool_choice'))
+        ? false
+        : true;
     const vision = m.vision === true || caps?.vision === true || inputMods?.includes('image') ? true : undefined;
     const reasoning = m.reasoning === true || caps?.reasoning === true ? true : undefined;
     const description = typeof m.description === 'string' && m.description.trim() ? m.description.trim().slice(0, 240) : undefined;
@@ -83,7 +91,7 @@ export function parseOpenAiModels(data: unknown[], opts?: { localOnly?: boolean 
     out.push({
       id,
       name,
-      tools: true,
+      tools,
       ...(vision !== undefined ? { vision } : {}),
       ...(reasoning !== undefined ? { reasoning } : {}),
       ...(description !== undefined ? { description } : {}),

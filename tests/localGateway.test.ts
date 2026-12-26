@@ -311,6 +311,26 @@ describe('client localGateway helpers', () => {
     ]);
   });
 
+  it('parseOpenAiModels respects declared tools=false, capabilities.tools/function_calling=false, and supported_parameters', () => {
+    const raw = [
+      { id: 'no-tools-flag', tools: false },
+      { id: 'no-caps-tools', capabilities: { tools: false } },
+      { id: 'no-caps-fc', capabilities: { function_calling: false } },
+      { id: 'no-supported-tools', supported_parameters: ['temperature', 'max_tokens'] },
+      { id: 'has-supported-tools', supported_parameters: ['temperature', 'tools'] },
+      { id: 'undeclared-model' },
+    ];
+    const parsed = parseOpenAiModels(raw);
+    expect(parsed.map((m) => [m.id, m.tools])).toEqual([
+      ['no-tools-flag', false],
+      ['no-caps-tools', false],
+      ['no-caps-fc', false],
+      ['no-supported-tools', false],
+      ['has-supported-tools', true],
+      ['undeclared-model', true],
+    ]);
+  });
+
   it('localGatewayFetch, testLocalGateway, listLocalGatewayModels, and chatLocalGateway call /x/store/local-gateway', async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
