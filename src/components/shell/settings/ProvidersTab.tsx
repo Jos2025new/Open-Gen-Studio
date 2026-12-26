@@ -139,7 +139,8 @@ export function ProvidersTab() {
       .catch(() => toast('Could not start OpenRouter sign-in.', 'error'));
   };
 
-  const isOrFreeActive = settings.agent.provider === 'openrouter' && isFreeLlmModel('openrouter', { id: settings.agent.model });
+  const isOrActive = settings.agent.provider === 'openrouter';
+  const isOrFreeActive = isOrActive && isFreeLlmModel('openrouter', { id: settings.agent.model });
   const hasActiveAgent = settings.agent.provider !== 'offline';
   const nvidiaKey = settings.keys.nvidia?.trim() ?? '';
   const isNvidiaActive = settings.agent.provider === 'nvidia';
@@ -227,13 +228,18 @@ export function ProvidersTab() {
               <Button size="sm" variant={hasActiveAgent ? 'secondary' : 'primary'} icon={Link2} onClick={startOpenRouterOAuth}>
                 Continue with OpenRouter
               </Button>
-            ) : !isOrFreeActive ? (
+            ) : !isOrActive ? (
               <Button
                 size="sm"
                 variant={hasActiveAgent ? 'secondary' : 'primary'}
                 onClick={() => {
-                  activateOpenRouterFreeAgent();
-                  toast('OpenRouter Free is active for your agent', 'success');
+                  if (settings.openrouterFreeOnly) {
+                    activateOpenRouterFreeAgent();
+                    toast('OpenRouter Free is active for your agent', 'success');
+                  } else {
+                    activateLlmProvider('openrouter');
+                    toast('OpenRouter is active for your agent', 'success');
+                  }
                 }}
               >
                 Use
@@ -361,6 +367,7 @@ export function ProvidersTab() {
                   variant="ghost"
                   onClick={() => {
                     void saveKey(p, '');
+                    if (settings.agent.provider === p) stopActiveAgent();
                     toast(`${meta.label} disconnected`, 'info');
                   }}
                 >

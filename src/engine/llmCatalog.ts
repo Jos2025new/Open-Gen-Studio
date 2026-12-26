@@ -128,7 +128,6 @@ export function activateHostAccount(id: HostAccountId): void {
     agent: { ...s.agent, provider: 'host_account', model: `host:${id}`, modelPinned: false },
   }));
   void loadLlmCatalog('host_account', { force: true });
-  void fetchHostAccounts({ preferCache: true }).then(() => loadLlmCatalog('host_account', { force: true }));
 }
 
 /** Disconnects the active local subscription account and falls back to offline if it was the active Director. */

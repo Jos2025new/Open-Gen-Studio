@@ -101,6 +101,7 @@ export function TopBar({
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
   const keys = useStore((s) => s.settings.keys);
+  const agentProvider = useStore((s) => s.settings.agent.provider);
   const activeHostAccountId = useStore((s) => s.settings.activeHostAccountId);
   const activeLocalGatewayId = useStore((s) => s.settings.activeLocalGatewayId);
   const localGateways = useStore((s) => s.settings.localGateways);
@@ -108,12 +109,14 @@ export function TopBar({
   const [subPanel, setSubPanel] = useState<RightSubPanel>(null);
   const [addedProviders, setAddedProviders] = useState<RemoteProviderId[]>([]);
   const connected = REMOTE_PROVIDERS.filter((p) => keys[p]?.trim());
+  const hasNvidia = Boolean(keys.nvidia?.trim());
+  const isUsingHost = agentProvider === 'host_account' && Boolean(activeHostAccountId);
   const hostHealth = useSyncExternalStore(subscribeHostAccountHealth, () => getHostAccountHealth(activeHostAccountId || undefined).state);
-  const hasHost = Boolean(activeHostAccountId) && hostHealth !== 'error';
+  const hasHost = isUsingHost && hostHealth !== 'error';
   const hasGateway = Boolean(activeLocalGatewayId && localGateways?.some((g) => g.id === activeLocalGatewayId && g.enabled));
-  const connectedTotal = connected.length + (hasHost ? 1 : 0) + (hasGateway ? 1 : 0);
+  const connectedTotal = connected.length + (hasNvidia ? 1 : 0) + (hasHost ? 1 : 0) + (hasGateway ? 1 : 0);
   const baseLink = connectedState(connectedTotal, useSyncExternalStore(saveStatus.subscribe, () => saveStatus.getState().reason));
-  const link = activeHostAccountId && hostHealth === 'error'
+  const link = isUsingHost && hostHealth === 'error'
     ? { on: false, title: 'Subscription needs attention — check sign-in or account status.' }
     : baseLink;
   const shownProviders = [...new Set([...addedProviders, ...connected])];
