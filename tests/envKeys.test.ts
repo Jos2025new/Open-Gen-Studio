@@ -125,5 +125,27 @@ describe('server env keys probe & import (zero secret leak)', () => {
     expect(importJson.imported).toEqual([
       { provider: 'nvidia', envVar: 'NVIDIA_API_KEY', mask: 'ogs:****7788', where: 'file' },
     ]);
+
+    // Malformed body types must return 400 and never fall back to importing all providers
+    for (const badBody of ['{"providers":"not-an-array"}', 'null', '42', '{"provider":"unknown"}', '{"extra":1}']) {
+      const bad = await callMw(mw(), 'POST', '/x/store/keys/env/import', { 'x-ogs': '1', 'content-type': 'application/json' }, badBody);
+      expect(bad.status, badBody).toBe(400);
+    }
+  });
+
+  it('serializes concurrent keys.json writes without lost updates and omits last4 for short values', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ogs-ks-race-'));
+    const ks = createKeyStore(dir, { tool: '__nonexistent_secret_tool__' });
+    await Promise.all([
+      ks.set('openrouter', 'sk-or-concurrent-key-1111'),
+      ks.set('nvidia', 'nvapi-concurrent-key-2222'),
+    ]);
+    expect(await ks.get('openrouter')).toBe('sk-or-concurrent-key-1111');
+    expect(await ks.get('nvidia')).toBe('nvapi-concurrent-key-2222');
+
+    const shortProbe = await probeEnvKeys({ FAL_KEY: 'abcd' }, ks);
+    expect(shortProbe.detected).toEqual([
+      { provider: 'fal', envVar: 'FAL_KEY', last4: '', alreadySaved: false, sameAsSaved: false },
+    ]);
   });
 });

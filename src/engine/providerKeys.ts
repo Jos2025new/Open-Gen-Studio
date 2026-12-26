@@ -10,6 +10,7 @@ import { useSyncExternalStore } from 'react';
  */
 const PROVIDERS: KeyProviderId[] = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia'];
 let warning = '';
+let keyOpGen = 0;
 const listeners = new Set<() => void>();
 const setWarning = (w: string) => { if (w !== warning) { warning = w; listeners.forEach((l) => l()); } };
 /** The notice to show in Settings (empty when the keys are in the system keyring). */
@@ -41,12 +42,14 @@ export async function saveKey(p: KeyProviderId, value: string): Promise<void> {
 
 /** At start: real keys still in the page go to the server, and the page shows the server's truth (marker or nothing). */
 export async function syncKeys(): Promise<void> {
+  const startGen = keyOpGen;
   let server: { providers: Record<string, { set: boolean; last4?: string }>; warning?: string };
   try {
     const r = await fetch('/x/store/keys', { cache: 'no-store' });
     if (!r.ok) return;
     server = await r.json();
   } catch { return; }
+  if (startGen !== keyOpGen) return;
   setWarning(server.warning ?? '');
   const next = { ...useStore.getState().settings.keys };
   for (const p of PROVIDERS) {
@@ -96,8 +99,9 @@ export async function probeEnvKeys(): Promise<{ ok: boolean; detected: EnvKeyCan
 /** Imports selected (or all new) environment keys into the server keyring and updates local masked markers. */
 export async function importEnvKeys(providers?: KeyProviderId[]): Promise<{
   ok: boolean;
-  imported: Array<{ provider: KeyProviderId; envVar: string; mask: string }>;
+  imported: Array<{ provider: KeyProviderId; envVar: string; mask: string; where?: 'keyring' | 'file' }>;
 }> {
+  keyOpGen++;
   try {
     const r = await fetch('/x/store/keys/env/import', {
       method: 'POST',
@@ -106,7 +110,7 @@ export async function importEnvKeys(providers?: KeyProviderId[]): Promise<{
     });
     if (!r.ok) return { ok: false, imported: [] };
     const data = (await r.json()) as {
-      imported?: Array<{ provider: KeyProviderId; envVar: string; mask: string }>;
+      imported?: Array<{ provider: KeyProviderId; envVar: string; mask: string; where?: 'keyring' | 'file' }>;
       warning?: string;
     };
     setWarning(data.warning ?? '');
@@ -114,6 +118,7 @@ export async function importEnvKeys(providers?: KeyProviderId[]): Promise<{
       ? data.imported.filter((item) => PROVIDERS.includes(item.provider))
       : [];
     if (imported.length > 0) {
+      keyOpGen++;
       setSettings((s) => ({
         keys: {
           ...s.keys,

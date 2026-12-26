@@ -47,7 +47,7 @@ export async function probeEnvKeys(env = process.env, keyStore = null) {
     detected.push({
       provider,
       envVar: found.envVar,
-      last4: found.value.slice(-4),
+      last4: found.value.length >= 12 ? found.value.slice(-4) : '',
       alreadySaved: Boolean(saved),
       sameAsSaved: Boolean(saved && saved === found.value),
     });
@@ -82,11 +82,48 @@ export async function importEnvKeys(env = process.env, keyStore, requestedProvid
   return { imported, skipped, ...status };
 }
 
-/** Strips real (non-marker) API keys from a parsed object's `settings.keys` in place. */
-export function sanitizeSettingsKeys(obj) {
-  const keys = obj?.settings?.keys;
-  if (!keys || typeof keys !== 'object' || Array.isArray(keys)) return false;
+/** Strips secrets (authHeader, headers, env, URL credentials/query/hash) from `settings.mcpServers` in place. */
+export function sanitizeMcpServers(obj, { revokeConsent = false } = {}) {
+  const mcps = obj?.settings?.mcpServers;
+  if (!Array.isArray(mcps)) return false;
   let changed = false;
+  for (const m of mcps) {
+    if (!m || typeof m !== 'object') continue;
+    for (const secretField of ['authHeader', 'headers', 'env']) {
+      if (secretField in m) {
+        delete m[secretField];
+        changed = true;
+      }
+    }
+    if (typeof m.url === 'string' && m.url.trim()) {
+      try {
+        const u = new URL(m.url.trim());
+        if (u.username || u.password || u.search || u.hash) {
+          u.username = '';
+          u.password = '';
+          u.search = '';
+          u.hash = '';
+          m.url = u.href;
+          changed = true;
+        }
+      } catch {
+        m.url = '';
+        changed = true;
+      }
+    }
+    if (revokeConsent && m.consented !== false) {
+      m.consented = false;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** Strips real (non-marker) API keys and MCP secrets from a parsed object's `settings` in place. */
+export function sanitizeSettingsKeys(obj) {
+  let changed = sanitizeMcpServers(obj);
+  const keys = obj?.settings?.keys;
+  if (!keys || typeof keys !== 'object' || Array.isArray(keys)) return changed;
   for (const [k, v] of Object.entries(keys)) {
     if (typeof v === 'string') {
       if (v.trim() && !isMarker(v)) { keys[k] = ''; changed = true; }
@@ -97,9 +134,9 @@ export function sanitizeSettingsKeys(obj) {
   return changed;
 }
 
-/** Strips real API keys from JSON text (`nestedState: true` for format-1 `{ state: { settings: { keys } } }`). */
+/** Strips real API keys and MCP secrets from JSON text (`nestedState: true` for format-1 `{ state: { settings } }`). */
 export function sanitizeKeysInText(text, nestedState = false) {
-  if (typeof text !== 'string' || (!text.includes('"keys"') && !text.includes('\\u'))) return text;
+  if (typeof text !== 'string' || (!text.includes('"keys"') && !text.includes('"mcpServers"') && !text.includes('\\u'))) return text;
   let obj;
   try { obj = JSON.parse(text); } catch { return text; }
   return sanitizeSettingsKeys(nestedState ? obj?.state : obj) ? JSON.stringify(obj) : text;
@@ -128,6 +165,13 @@ export function createKeyStore(dir, opts = {}) {
   const scope = createHash('sha256').update(dir).digest('hex').slice(0, 16);
   const fileKeys = join(dir, 'keys.json');
   const cache = new Map();
+  let cacheEpoch = 0;
+  let fileQueue = Promise.resolve();
+  const serialFile = (fn) => {
+    const run = fileQueue.then(fn, fn);
+    fileQueue = run.catch(() => undefined);
+    return run;
+  };
   /** Set when the keyring could not be used: the text the app shows. */
   let warning = '';
   const attrs = (p) => ['service', 'open-gen-studio', 'provider', p, 'store', scope];
@@ -164,34 +208,41 @@ export function createKeyStore(dir, opts = {}) {
   async function get(p) {
     if (!PROVIDERS.includes(p)) return null;
     if (cache.has(p)) return cache.get(p);
+    const epoch = cacheEpoch;
     const key = (await keyringGet(p)) || (await readFileKeys())[p] || null;
-    if (key) cache.set(p, key);
+    if (key && epoch === cacheEpoch) cache.set(p, key);
     return key;
   }
 
-  /** Stores a key: keyring, else keys.json with a warning. Returns where it went; never loses it. */
-  async function set(p, key) {
-    if (!PROVIDERS.includes(p) || typeof key !== 'string' || !key.trim()) return null;
-    key = key.trim();
-    cache.delete(p);
-    let where = 'keyring';
-    if (await keyringPut(p, key)) {
-      const f = await readFileKeys();
-      if (f[p]) { delete f[p]; await writeFileKeys(f); }
-    } else {
-      where = 'file';
-      warning = `The system keyring is not available (secret-tool): API keys are kept in ${fileKeys} (only your user can read it).`;
-      await writeFileKeys({ ...(await readFileKeys()), [p]: key });
-    }
-    cache.set(p, key);
-    return where;
+  /** Stores a key: keyring, else keys.json with a warning. Serialized to prevent concurrent lost updates. */
+  function set(p, key) {
+    if (!PROVIDERS.includes(p) || typeof key !== 'string' || !key.trim()) return Promise.resolve(null);
+    const clean = key.trim();
+    return serialFile(async () => {
+      cacheEpoch++;
+      cache.delete(p);
+      let where = 'keyring';
+      if (await keyringPut(p, clean)) {
+        const f = await readFileKeys();
+        if (f[p]) { delete f[p]; await writeFileKeys(f); }
+      } else {
+        where = 'file';
+        warning = `The system keyring is not available (secret-tool): API keys are kept in ${fileKeys} (only your user can read it).`;
+        await writeFileKeys({ ...(await readFileKeys()), [p]: clean });
+      }
+      cache.set(p, clean);
+      return where;
+    });
   }
 
-  async function remove(p) {
-    cache.delete(p);
-    await keyringClear(p);
-    const f = await readFileKeys();
-    if (f[p]) { delete f[p]; await writeFileKeys(f); }
+  function remove(p) {
+    return serialFile(async () => {
+      cacheEpoch++;
+      cache.delete(p);
+      await keyringClear(p);
+      const f = await readFileKeys();
+      if (f[p]) { delete f[p]; await writeFileKeys(f); }
+    });
   }
 
   /** { provider: { set, last4, where } } and the warning to show (non-empty when a key sits in a file). */

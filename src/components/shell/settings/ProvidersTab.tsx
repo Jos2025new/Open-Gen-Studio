@@ -158,10 +158,11 @@ export function ProvidersTab() {
         void loadCatalogs({ force: true, preferRemote: true });
       }
       setEnvFound((prev) => prev.map((c) => (importedIds.has(c.provider) ? { ...c, alreadySaved: true, sameAsSaved: true } : c)));
+      const dest = res.imported.some((item) => item.where === 'file') ? 'local keys.json' : 'keyring';
       toast(
         res.imported.length === 1
-          ? `Imported ${res.imported[0].envVar} into keyring`
-          : `Imported ${res.imported.length} keys into keyring`,
+          ? `Imported ${res.imported[0].envVar} into ${dest}`
+          : `Imported ${res.imported.length} keys into ${dest}`,
         'success',
       );
     } finally {
@@ -491,7 +492,7 @@ export function ProvidersTab() {
                       <div className="acc-slot-main">
                         <div className="acc-slot-title">
                           <span className="prov-name">{label}</span>
-                          <span className="acc-slot-detail faint">{c.envVar} · ••••{c.last4}</span>
+                          <span className="acc-slot-detail faint">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</span>
                         </div>
                         <span className="acc-slot-detail faint">
                           {c.sameAsSaved ? 'Already in keyring' : c.alreadySaved ? 'Different key saved' : 'Ready to import into keyring'}

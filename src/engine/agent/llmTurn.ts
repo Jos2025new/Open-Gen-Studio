@@ -17,7 +17,7 @@ import { untilStopped } from './turnStop';
 import { activityLog } from './activityLog';
 import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
-import { getActiveMcpToolSpecs } from '../mcp/mcpClient';
+import { getActiveMcpTools, type McpToolLookup } from '../mcp/mcpClient';
 import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, turnStyle } from './runtimeShared';
 import { turnProfile } from '../../store/chatProfiles';
 import { agentOf } from './lanes';
@@ -45,15 +45,17 @@ function toolsFor(style: AgentStyle, functions: { nodes: boolean; designer: bool
   });
 }
 
-/** Computes the exact tool list sent to the model, returning [] whenever the active model declares `tools: false`. */
+/** Computes the exact tool list and immutable MCP lookup for one LLM call, failing closed when the model does not support tools. */
 export function resolveTurnTools(
   style: AgentStyle,
   functions: { nodes: boolean; designer: boolean },
   modelSupportsTools: boolean,
   mcpServers: ReturnType<typeof get>['settings']['mcpServers'],
-) {
-  if (!modelSupportsTools) return [];
-  return [...toolsFor(style, functions), ...getActiveMcpToolSpecs(mcpServers)];
+  allowMcp = modelSupportsTools,
+): { tools: typeof TOOLS; mcpLookup: McpToolLookup } {
+  if (!modelSupportsTools) return { tools: [], mcpLookup: new Map() };
+  const mcp = allowMcp ? getActiveMcpTools(mcpServers) : { specs: [], lookup: new Map() };
+  return { tools: [...toolsFor(style, functions), ...mcp.specs], mcpLookup: mcp.lookup };
 }
 
 let systemCache: string | undefined;
@@ -108,7 +110,9 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
   guard.armSilence();
   try {
     const catalog = loadLlmCatalog(engine.provider);
-    if (waitForPrice) {
+    const hasConsentedMcp = Boolean(get().settings.mcpServers?.some((s) => s.consented));
+    const waitForCatalog = waitForPrice || (get().catalog.llmStatus[engine.provider] !== 'ready' && (engine.provider === 'local_gateway' || hasConsentedMcp));
+    if (waitForCatalog) {
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         const deadline = new Promise<void>(resolve => { timeout = setTimeout(resolve, PRICE_CATALOG_WAIT_MS); });
@@ -116,13 +120,22 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
       } finally {
         clearTimeout(timeout);
       }
-      if (!session(sessionId) || !mayStartWork() || !guardBudget()) { guard.setOutcome('canceled'); return; }
+      if (waitForPrice && (!session(sessionId) || !mayStartWork() || !guardBudget())) { guard.setOutcome('canceled'); return; }
     }
     for (let iteration = 0; iteration < 5; iteration++) {
       if (guard.checkOverCap()) return;
       if (iteration > 0 && !guardBudget()) { guard.setOutcome('canceled'); return; }
       const activeModel = get().catalog.llm[engine.provider]?.find((m) => m.id === engine.model);
       const supportsTools = activeModel?.tools !== false;
+      // Fail-closed for MCP tools on local_gateway if the model metadata hasn't confirmed tool support yet.
+      const allowMcp = supportsTools && (engine.provider !== 'local_gateway' || activeModel?.tools === true);
+      const { tools: turnTools, mcpLookup } = resolveTurnTools(
+        turnStyle(sessionId, owner),
+        turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions,
+        supportsTools,
+        get().settings.mcpServers,
+        allowMcp,
+      );
       const callOutcome = await runTurnModelCall({
         sessionId,
         owner,
@@ -133,12 +146,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         budgetPass: opts.budgetPass,
         engine,
         system: agentSystem(),
-        tools: resolveTurnTools(
-          turnStyle(sessionId, owner),
-          turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions,
-          supportsTools,
-          get().settings.mcpServers,
-        ),
+        tools: turnTools,
         showThinking,
         signal,
         until,
@@ -180,6 +188,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         result: callOutcome.result,
         textItemId: callOutcome.textItemId,
         hasTextBubble: callOutcome.hasTextBubble,
+        mcpLookup,
         until,
         signal,
         log,

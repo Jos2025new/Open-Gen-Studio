@@ -3,6 +3,7 @@ export const ENV_KEY_VARS: Record<string, string[]>;
 export const KEY_MARKER: string;
 export function maskOf(key: string): string;
 export function isMarker(v: unknown): boolean;
+export function sanitizeMcpServers(obj: unknown, opts?: { revokeConsent?: boolean }): boolean;
 export function sanitizeSettingsKeys(obj: unknown): boolean;
 export function sanitizeKeysInText(text: string, nestedState?: boolean): string;
 export interface EnvKeyCandidate {

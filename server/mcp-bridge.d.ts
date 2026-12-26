@@ -20,6 +20,7 @@ export function createMcpBridge(opts?: {
   homeDir?: string;
   dnsLookup?: (host: string, opts: { all: true }) => Promise<Array<{ address: string; family: number }>>;
   maxResponseBytes?: number;
+  timeoutMs?: number;
 }): {
   connect(payload: Record<string, unknown>): Promise<unknown>;
   disconnect(serverId: string): { ok: boolean; id: string; disconnected: boolean };

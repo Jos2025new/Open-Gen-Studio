@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { sanitizeKeysInText } from './keys.js';
+import { sanitizeKeysInText, sanitizeMcpServers } from './keys.js';
 import { handleImport } from './store-import.js';
 import { sqliteHead, stripSqliteKeys } from './store-sqlite.js';
 
@@ -76,16 +76,7 @@ export async function handleExport({ dir, res, send, serialState, sqliteStore, v
       if (keys) for (const k of Object.keys(keys)) keys[k] = '';
       const gws = saved?.state?.settings?.localGateways;
       if (Array.isArray(gws)) for (const g of gws) if (g && typeof g === 'object' && 'apiKey' in g) g.apiKey = '';
-      const mcps = saved?.state?.settings?.mcpServers;
-      if (Array.isArray(mcps)) {
-        for (const m of mcps) {
-          if (!m || typeof m !== 'object') continue;
-          if ('authHeader' in m) m.authHeader = '';
-          if (typeof m.url === 'string' && (m.url.includes('?') || m.url.includes('#'))) {
-            m.url = m.url.split(/[?#]/)[0];
-          }
-        }
-      }
+      sanitizeMcpServers(saved?.state);
       entries['state.json'] = [strToU8(JSON.stringify(saved, null, 1)), { level: 0 }];
     }
     for (const ns of await readdir(dir).catch(() => [])) {

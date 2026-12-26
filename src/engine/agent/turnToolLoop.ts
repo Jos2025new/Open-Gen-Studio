@@ -15,7 +15,7 @@ import type { SettingsPart } from './settingsParts';
 import { rejectionOf } from './stopNotice';
 import { keepConfirmed, switchSection } from './switchModel';
 import { askQuestionsSchema, confirmSettingsSchema, formatZodError, parseToolArgs } from './tools';
-import { executeMcpToolCall, isMcpToolName } from '../mcp/mcpClient';
+import { executeMcpToolCall, isMcpToolName, type McpToolLookup } from '../mcp/mcpClient';
 import type { TurnGuard } from './turnGuard';
 import type { TurnUsageTracker } from './turnUsage';
 
@@ -59,6 +59,7 @@ export async function runTurnToolLoop(opts: {
   result: ChatResult;
   textItemId: string | null;
   hasTextBubble: () => boolean;
+  mcpLookup?: McpToolLookup;
   until: <T>(work: Promise<T>) => Promise<T>;
   signal: AbortSignal;
   log: ReturnType<typeof activityLog>;
@@ -69,7 +70,7 @@ export async function runTurnToolLoop(opts: {
   planState: ProposePlanState;
   deps: TurnToolLoopDeps;
 }): Promise<{ stop: boolean; workspace: Workspace; roundBack?: boolean }> {
-  const { sessionId, owner, onWorkspace, textOnly, result, textItemId, hasTextBubble, until, signal, log, clockElapsed, turnMeta, guard, usage, planState, deps } = opts;
+  const { sessionId, owner, onWorkspace, textOnly, result, textItemId, hasTextBubble, mcpLookup, until, signal, log, clockElapsed, turnMeta, guard, usage, planState, deps } = opts;
   let workspace = opts.workspace;
 
   // The wrap-up after a plan (S4) is text only: a tool call there is answered as ignored and nothing runs.
@@ -165,7 +166,7 @@ export async function runTurnToolLoop(opts: {
     }
 
     if (isMcpToolName(call.name)) {
-      const mcpRes = await until(executeMcpToolCall(call.name, parsed.value, deps.get().settings.mcpServers, signal));
+      const mcpRes = await until(executeMcpToolCall(call.name, parsed.value, deps.get().settings.mcpServers, mcpLookup, signal));
       log.action({ icon: 'search', label: `MCP: ${mcpRes.serverName}`, detail: mcpRes.toolName });
       respond(mcpRes.text);
       continue;

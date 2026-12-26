@@ -4,7 +4,7 @@ export class DatabaseSync {
   close(): void;
 }
 export function sqliteHead(dir: string): { savedAt: number; version: number; order: string[] } | null;
-export function stripSqliteKeys(file: string): void;
+export function stripSqliteKeys(file: string, opts?: { revokeMcpConsent?: boolean }): void;
 export function canonicalStateText(text: string): string;
 export function stateSha(text: string): string;
 export function migrateFromV2(

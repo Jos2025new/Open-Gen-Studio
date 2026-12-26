@@ -187,14 +187,27 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
       }
       if (path === '/keys/env/import') {
         if (req.method !== 'POST') return send(405, 'method not allowed');
+        const rawBuf = await body(req);
+        if (rawBuf.length > 64 * 1024) return send(413, 'body too large');
         let requested = null;
-        const raw = (await body(req)).toString('utf8').trim();
+        const raw = rawBuf.toString('utf8').trim();
         if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed?.providers)) requested = parsed.providers;
-            else if (typeof parsed?.provider === 'string') requested = [parsed.provider];
-          } catch { return send(400, 'invalid json'); }
+          let parsed;
+          try { parsed = JSON.parse(raw); } catch { return send(400, 'invalid json'); }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return send(400, 'invalid body');
+          if ('providers' in parsed) {
+            if (!Array.isArray(parsed.providers) || !parsed.providers.every((p) => typeof p === 'string' && PROVIDERS.includes(p))) {
+              return send(400, 'invalid providers list');
+            }
+            requested = parsed.providers;
+          } else if ('provider' in parsed) {
+            if (typeof parsed.provider !== 'string' || !PROVIDERS.includes(parsed.provider)) {
+              return send(400, 'invalid provider');
+            }
+            requested = [parsed.provider];
+          } else if (Object.keys(parsed).length > 0) {
+            return send(400, 'unexpected body fields');
+          }
         }
         return send(200, JSON.stringify(await importEnvKeys(process.env, keys, requested)), 'application/json');
       }

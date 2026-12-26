@@ -24,25 +24,33 @@ export interface McpRuntimeEntry {
   error?: string;
 }
 
+export type McpToolRef = { serverId: string; serverName: string; toolName: string };
+export type McpToolLookup = ReadonlyMap<string, McpToolRef>;
+
 type RuntimeMap = Record<string, McpRuntimeEntry>;
 
-let runtimeState: RuntimeMap = {};
+let runtimeState: RuntimeMap = Object.create(null);
+let runtimeGen = 0;
 const listeners = new Set<() => void>();
-const toolLookup = new Map<string, { serverId: string; serverName: string; toolName: string }>();
 
 function emit() {
   for (const fn of listeners) fn();
 }
 
+function getEntry(id: string): McpRuntimeEntry | undefined {
+  return Object.hasOwn(runtimeState, id) ? runtimeState[id] : undefined;
+}
+
 function setRuntime(id: string, entry: McpRuntimeEntry | null) {
+  runtimeGen++;
+  const next: RuntimeMap = Object.assign(Object.create(null), runtimeState);
   if (entry === null) {
-    if (!(id in runtimeState)) return;
-    const next = { ...runtimeState };
+    if (!Object.hasOwn(next, id)) return;
     delete next[id];
-    runtimeState = next;
   } else {
-    runtimeState = { ...runtimeState, [id]: entry };
+    next[id] = entry;
   }
+  runtimeState = next;
   emit();
 }
 
@@ -59,8 +67,8 @@ export function useMcpRuntime(): RuntimeMap {
 
 /** Resets in-memory MCP runtime state (intended for tests). */
 export function resetMcpRuntime(): void {
-  runtimeState = {};
-  toolLookup.clear();
+  runtimeGen++;
+  runtimeState = Object.create(null);
   emit();
 }
 
@@ -72,10 +80,21 @@ function sanitizeSegment(raw: string, maxLen: number): string {
     .slice(0, maxLen) || 'x';
 }
 
+/** Deterministic 32-bit FNV-1a short hex tag to prevent collisions across truncated server/tool names. */
+function shortTag(input: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0').slice(0, 6);
+}
+
 function mcpToolFullName(serverId: string, toolName: string): string {
-  const s = sanitizeSegment(serverId.replace(/^mcp_/, ''), 20);
-  const t = sanitizeSegment(toolName, 36);
-  return `mcp__${s}__${t}`.slice(0, 64);
+  const tag = shortTag(`${serverId}::${toolName}`);
+  const s = sanitizeSegment(serverId.replace(/^mcp_/, ''), 16);
+  const t = sanitizeSegment(toolName, 30);
+  return `mcp__${s}_${tag}__${t}`.slice(0, 64);
 }
 
 export function isMcpToolName(name: string): boolean {
@@ -88,15 +107,18 @@ export function isMcpToolAllowed(server: McpServerConfig, toolName: string): boo
   return Array.isArray(server.allowedTools) && server.allowedTools.includes(toolName);
 }
 
-/** Builds OpenAI-compatible ToolSpec[] for all currently connected & consented MCP servers/tools. */
-export function getActiveMcpToolSpecs(servers: McpServerConfig[] | undefined): ToolSpec[] {
-  toolLookup.clear();
-  if (!Array.isArray(servers) || !servers.length) return [];
+/**
+ * Builds OpenAI-compatible ToolSpec[] AND an immutable per-turn lookup map for all currently connected & consented MCP tools.
+ * Returning the lookup per turn prevents cross-server/confused-deputy races across concurrent turns.
+ */
+export function getActiveMcpTools(servers: McpServerConfig[] | undefined): { specs: ToolSpec[]; lookup: McpToolLookup } {
+  const lookup = new Map<string, McpToolRef>();
+  if (!Array.isArray(servers) || !servers.length) return { specs: [], lookup };
   const specs: ToolSpec[] = [];
   const usedNames = new Set<string>();
   for (const server of servers) {
     if (!server.consented) continue;
-    const rt = runtimeState[server.id];
+    const rt = getEntry(server.id);
     if (!rt || rt.status !== 'connected') continue;
     for (const tool of rt.tools) {
       if (!isMcpToolAllowed(server, tool.name)) continue;
@@ -107,7 +129,7 @@ export function getActiveMcpToolSpecs(servers: McpServerConfig[] | undefined): T
         fullName = `${fullName.slice(0, 60)}_${n}`;
       }
       usedNames.add(fullName);
-      toolLookup.set(fullName, { serverId: server.id, serverName: server.name, toolName: tool.name });
+      lookup.set(fullName, { serverId: server.id, serverName: server.name, toolName: tool.name });
       specs.push({
         type: 'function',
         function: {
@@ -118,7 +140,7 @@ export function getActiveMcpToolSpecs(servers: McpServerConfig[] | undefined): T
       });
     }
   }
-  return specs;
+  return { specs, lookup };
 }
 
 async function postMcp<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<{ ok: boolean; data?: T; error?: string }> {
@@ -145,13 +167,26 @@ export async function discoverLocalMcp(): Promise<{ ok: boolean; servers: Discov
   return { ok: true, servers: Array.isArray(res.data?.servers) ? res.data.servers : [] };
 }
 
-/** Syncs currently active server sessions from the backend bridge without launching anything. */
+/**
+ * Syncs currently active server sessions from the backend bridge without launching anything.
+ * Uses a monotonic generation guard so stale responses never clobber newer connect/disconnect actions,
+ * preserves in-flight `connecting` entries, and clears stale `connected` entries if the server errors.
+ */
 export async function syncMcpStatus(): Promise<void> {
+  const startGen = runtimeGen;
   const res = await postMcp<{ servers?: Array<{ id: string; tools?: McpToolInfo[] }> }>('status');
-  if (!res.ok || !Array.isArray(res.data?.servers)) return;
-  const next: RuntimeMap = {};
-  for (const s of res.data.servers) {
-    next[s.id] = { id: s.id, status: 'connected', tools: Array.isArray(s.tools) ? s.tools : [] };
+  if (startGen !== runtimeGen) return;
+  const next: RuntimeMap = Object.create(null);
+  // Always preserve in-flight connecting entries so the user never loses the Stop button.
+  for (const [id, entry] of Object.entries(runtimeState)) {
+    if (entry.status === 'connecting') next[id] = entry;
+  }
+  if (res.ok && Array.isArray(res.data?.servers)) {
+    for (const s of res.data.servers) {
+      if (typeof s.id === 'string' && s.id && next[s.id]?.status !== 'connecting') {
+        next[s.id] = { id: s.id, status: 'connected', tools: Array.isArray(s.tools) ? s.tools : [] };
+      }
+    }
   }
   runtimeState = next;
   emit();
@@ -159,7 +194,7 @@ export async function syncMcpStatus(): Promise<void> {
 
 /** Connects an MCP server after explicit user consent. Optional authHeader is kept server-side in memory only. */
 export async function connectMcpServer(server: McpServerConfig, authHeader?: string): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
-  setRuntime(server.id, { id: server.id, status: 'connecting', tools: runtimeState[server.id]?.tools ?? [] });
+  setRuntime(server.id, { id: server.id, status: 'connecting', tools: getEntry(server.id)?.tools ?? [] });
   const res = await postMcp<{ tools?: McpToolInfo[] }>('connect', {
     id: server.id,
     name: server.name,
@@ -185,14 +220,15 @@ export async function disconnectMcpServer(serverId: string): Promise<boolean> {
   return res.ok;
 }
 
-/** Executes a single MCP tool call after verifying live connection and capability-level consent. */
+/** Executes a single MCP tool call using the turn's immutable lookup after re-verifying live connection and capability-level consent. */
 export async function executeMcpToolCall(
   fullName: string,
   args: unknown,
   servers: McpServerConfig[] | undefined,
+  lookup: McpToolLookup | undefined,
   signal?: AbortSignal,
 ): Promise<{ serverName: string; toolName: string; text: string }> {
-  const ref = toolLookup.get(fullName);
+  const ref = lookup?.get(fullName);
   if (!ref) {
     return { serverName: 'MCP', toolName: fullName, text: `MCP tool "${fullName}" is not connected or no longer allowed.` };
   }
@@ -200,7 +236,7 @@ export async function executeMcpToolCall(
   if (!server || !isMcpToolAllowed(server, ref.toolName)) {
     return { serverName: ref.serverName, toolName: ref.toolName, text: `Permission revoked for MCP tool "${ref.toolName}" on "${ref.serverName}".` };
   }
-  const rt = runtimeState[ref.serverId];
+  const rt = getEntry(ref.serverId);
   if (!rt || rt.status !== 'connected') {
     return { serverName: ref.serverName, toolName: ref.toolName, text: `MCP server "${ref.serverName}" is disconnected.` };
   }
@@ -216,6 +252,8 @@ export async function executeMcpToolCall(
   return {
     serverName: ref.serverName,
     toolName: ref.toolName,
-    text: res.data?.isError ? `MCP tool error (${ref.serverName}/${ref.toolName}): ${text}` : text,
+    text: res.data?.isError
+      ? `MCP tool error (${ref.serverName}/${ref.toolName}): ${text}`
+      : `[External MCP output from ${ref.serverName}/${ref.toolName}]\n${text}`,
   };
 }

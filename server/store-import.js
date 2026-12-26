@@ -5,7 +5,7 @@ import { chmod, copyFile, lstat, mkdir, rename, rm, stat, writeFile } from 'node
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { crc32, inflateRawSync } from 'node:zlib';
-import { isMarker, PROVIDERS, sanitizeKeysInText } from './keys.js';
+import { isMarker, PROVIDERS, sanitizeKeysInText, sanitizeMcpServers } from './keys.js';
 import { createSqliteStore, sqliteHead, stripSqliteKeys } from './store-sqlite.js';
 
 export const IMPORT_MAX_ZIP_BYTES = 512 * 1024 * 1024;
@@ -202,10 +202,15 @@ function validateStatePayload(stateBuf) {
   if (!parsed.state.sessions || typeof parsed.state.sessions !== 'object') {
     throw new ImportError(400, 'state.json is missing sessions');
   }
+  let mutated = false;
   if (hasRealKey(parsed.state?.settings?.keys)) {
-    return Buffer.from(sanitizeKeysInText(text, true), 'utf8');
+    parsed = JSON.parse(sanitizeKeysInText(text, true));
+    mutated = true;
   }
-  return stateBuf;
+  if (sanitizeMcpServers(parsed.state, { revokeConsent: true })) {
+    mutated = true;
+  }
+  return mutated ? Buffer.from(JSON.stringify(parsed), 'utf8') : stateBuf;
 }
 
 function validateStagedSqlite(stageDir, sqlitePath) {
@@ -220,7 +225,7 @@ function validateStagedSqlite(stageDir, sqlitePath) {
     const row = db.prepare('SELECT json FROM small WHERE id = 1').get();
     if (row?.json) {
       const small = JSON.parse(row.json);
-      if (hasRealKey(small?.settings?.keys)) needsStrip = true;
+      if (hasRealKey(small?.settings?.keys) || sanitizeMcpServers(small, { revokeConsent: true })) needsStrip = true;
     }
   } catch (err) {
     if (err instanceof ImportError) throw err;
@@ -234,7 +239,7 @@ function validateStagedSqlite(stageDir, sqlitePath) {
   } finally {
     store.close();
   }
-  if (needsStrip) stripSqliteKeys(sqlitePath);
+  if (needsStrip) stripSqliteKeys(sqlitePath, { revokeMcpConsent: true });
 }
 
 async function readZipBody(req, maxZipBytes) {
