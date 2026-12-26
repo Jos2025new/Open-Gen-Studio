@@ -15,6 +15,7 @@ vi.mock('../src/engine/catalog', async (orig) => ({
 
 import { AccessBadge, accessKindForLlm } from '../src/components/ui/AccessBadge';
 import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../src/components/ui/LlmFilters';
+import { AgentModelControls } from '../src/components/composer/AgentModelControls';
 import { SettingsPanel } from '../src/components/shell/SettingsPanel';
 import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import { LocalGatewaysSection } from '../src/components/shell/settings/LocalGatewaysSection';
@@ -377,5 +378,33 @@ describe('LlmFilters', () => {
     );
     const badges = [...host.querySelectorAll('.access-badge')].map((el) => el.textContent);
     expect(badges).toEqual(['Free', 'API', 'Local', 'Subscription']);
+  });
+
+  it('composer Director picker shows only :free, openrouter/free, and 0/0 models when openrouterFreeOnly is locked on', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    setCatalog({
+      llm: { openrouter: models },
+      llmStatus: { openrouter: 'ready' },
+    });
+    setSettings({
+      openrouterFreeOnly: true,
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'openrouter', model: 'openrouter/free' },
+    });
+
+    render(createElement(AgentModelControls));
+    const chip = host.querySelector('button.models-chip') as HTMLButtonElement;
+    act(() => chip.click());
+    const dirBtn = [...document.querySelectorAll('button.agent-model-role')].find((b) => b.textContent?.trim() === 'Director') as HTMLButtonElement;
+    act(() => dirBtn.click());
+
+    // Expand any family groups to inspect visible model rows
+    for (const fam of [...document.querySelectorAll('button.ml-family')]) {
+      if (fam.getAttribute('aria-expanded') === 'false') act(() => (fam as HTMLButtonElement).click());
+    }
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Free Router');
+    expect(text).toContain('Llama 3.3 Free');
+    expect(text).toContain('Zero Price');
+    expect(text).not.toContain('GPT Paid');
   });
 });

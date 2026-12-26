@@ -48,7 +48,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src` | 2 | 0 |
 | `src/components/assets` | 18 | 14 |
 | `src/components/chat` | 28 | 30 |
-| `src/components/composer` | 20 | 27 |
+| `src/components/composer` | 20 | 28 |
 | `src/components/designer` | 191 | 125 |
 | `src/components/gallery` | 16 | 17 |
 | `src/components/node` | 35 | 50 |

@@ -2,9 +2,8 @@ import { ModelBrandIcon } from '../ui/ModelBrandIcon';
 import { recipientOf } from '../../engine/agent/recipient';
 import { useRecipientThread } from '../../engine/agent/useThread';
 import { VisionTag } from '../ui/VisionTag';
-import { LlmFilterBar, LlmRowBody } from '../ui/LlmFilters';
-import { filterLlm, llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
-import { isFreeLlmModel } from '../../engine/providers/openrouterFree';
+import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../ui/LlmFilters';
+import { llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Info, RotateCcw, Search } from '../ui/icons';
 import { useState } from 'react';
 import { WAVE2_ACCOUNT_SLOTS } from '../../engine/accessTypes';
@@ -46,16 +45,16 @@ export function directorFamily(id: string, name: string): string {
 function DirectorList({ done }: { done: () => void }) {
   const agent = useStore((s) => s.settings.agent);
   const activeHostId = useStore((s) => s.settings.activeHostAccountId);
-  const openrouterFreeOnly = useStore((s) => s.settings.openrouterFreeOnly);
-  const rawModels = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
-  const models = agent.provider === 'openrouter' && openrouterFreeOnly
-    ? rawModels?.filter((m) => isFreeLlmModel('openrouter', m))
-    : rawModels;
+  const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
+  const models = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
   const [q, setQ] = useState('');
   const [openFamilies, setOpenFamilies] = useState<string[]>([]);
   const [caps, setCaps] = useState<LlmCapability[]>([]);
   const [sort, setSort] = useState<LlmSort>('recommended');
   const [maker, setMaker] = useState('');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const lockedFree = agent.provider === 'openrouter' && openrouterFreeOnly;
+  const effectiveFreeOnly = lockedFree || freeOnly;
   const subSwitcher = (
     <div className="ml-sub-bar" role="group" aria-label="Host subscriptions" style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', padding: '0 0.75rem 0.5rem' }}>
       {WAVE2_ACCOUNT_SLOTS.map((slot) => {
@@ -77,9 +76,10 @@ function DirectorList({ done }: { done: () => void }) {
     );
   }
   const needle = q.trim().toLowerCase();
-  const makers = llmMakers(models ?? []);
+  const visibleBase = effectiveFreeOnly ? filterLlmWithFree(models ?? [], { freeOnly: true }) : (models ?? []);
+  const makers = llmMakers(visibleBase);
   // The maker filter applies before grouping, so a family never lists models of another maker.
-  const list = filterLlm(models ?? [], { caps, q: needle, sort, maker: makers.some(([n]) => n === maker) ? maker : '' });
+  const list = filterLlmWithFree(models ?? [], { caps, q: needle, sort, maker: makers.some(([n]) => n === maker) ? maker : '', freeOnly: effectiveFreeOnly });
   // Host subscription models and custom sorts show flat for 1-click selection without collapsing into "Other".
   const flat = sort !== 'recommended' || agent.provider === 'host_account';
   const pick = (id: string) => {
@@ -95,7 +95,7 @@ function DirectorList({ done }: { done: () => void }) {
     <>
       {subSwitcher}
       <div className="ml-search"><Search size={14} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Director models" aria-label="Search Director models" /></div>
-      <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} />
+      <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} freeOnly={effectiveFreeOnly} onFreeOnly={(v) => { if (!lockedFree) setFreeOnly(v); }} />
       <div className="ml-scroll agent-director-list">
         <button type="button" className={`ml-row ${agent.modelPinned ? '' : 'is-selected'}`} onClick={() => { void resetAgentModel(); done(); }}>
           <span className="ml-main"><span className="ml-name">Auto</span><span className="ml-sub">{agent.tier === 'top' ? 'Top tier' : 'Normal tier'} · {agent.model || 'No model resolved'} <VisionTag vision={models?.find((m) => m.id === agent.model)?.vision} /></span></span>

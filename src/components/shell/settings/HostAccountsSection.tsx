@@ -131,7 +131,7 @@ export function HostAccountsSection() {
         const testNote = testNotes[slot.id];
         const subtitle = needsLogin
           ? (slot.loginHint ?? slot.detail)
-          : `${slot.detail} · Full agent (app tools & image analysis)`;
+          : slot.detail;
 
         return (
           <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
