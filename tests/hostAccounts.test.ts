@@ -586,7 +586,7 @@ describe('client hostAccount helpers', () => {
     expect(listHostAccountModels('antigravity')).toEqual([
       {
         id: 'host:antigravity',
-        name: 'Antigravity (Local account)',
+        name: 'Antigravity (Default)',
         tools: true,
         vision: true,
         description: "Full Director agent via Antigravity (OGS app tools + image analysis; uses your CLI's active sign-in).",

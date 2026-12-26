@@ -6,7 +6,9 @@ import { LlmFilterBar, LlmRowBody } from '../ui/LlmFilters';
 import { filterLlm, llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Info, RotateCcw, Search } from '../ui/icons';
 import { useState } from 'react';
+import { WAVE2_ACCOUNT_SLOTS } from '../../engine/accessTypes';
 import { modelSummary, pickComposerModel, preferredModel, resetAgentModel, resetComposerModel } from '../../engine/catalog';
+import { activateHostAccount } from '../../engine/llmCatalog';
 import { MEDIA_KINDS, type MediaKind, type ModelSummary } from '../../engine/types';
 import { setComposer, setSettings, useStore } from '../../store/store';
 import { Chip } from '../ui/primitives';
@@ -42,19 +44,39 @@ export function directorFamily(id: string, name: string): string {
 
 function DirectorList({ done }: { done: () => void }) {
   const agent = useStore((s) => s.settings.agent);
+  const activeHostId = useStore((s) => s.settings.activeHostAccountId);
   const models = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
   const [q, setQ] = useState('');
   const [openFamilies, setOpenFamilies] = useState<string[]>([]);
   const [caps, setCaps] = useState<LlmCapability[]>([]);
   const [sort, setSort] = useState<LlmSort>('recommended');
   const [maker, setMaker] = useState('');
-  if (agent.provider === 'offline') return <div className="ml-empty">The local planner is active. Choose an agent provider in Settings to use another Director.</div>;
+  const subSwitcher = (
+    <div className="ml-sub-bar" role="group" aria-label="Host subscriptions" style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', padding: '0 0.75rem 0.5rem' }}>
+      {WAVE2_ACCOUNT_SLOTS.map((slot) => {
+        const active = agent.provider === 'host_account' && activeHostId === slot.id;
+        return (
+          <Chip key={slot.id} active={active} onClick={() => activateHostAccount(slot.id)}>
+            {slot.label.split(' ')[0]}
+          </Chip>
+        );
+      })}
+    </div>
+  );
+  if (agent.provider === 'offline') {
+    return (
+      <>
+        {subSwitcher}
+        <div className="ml-empty">The local planner is active. Pick a subscription above or connect a provider in Settings.</div>
+      </>
+    );
+  }
   const needle = q.trim().toLowerCase();
   const makers = llmMakers(models ?? []);
   // The maker filter applies before grouping, so a family never lists models of another maker.
   const list = filterLlm(models ?? [], { caps, q: needle, sort, maker: makers.some(([n]) => n === maker) ? maker : '' });
-  // An order puts every model in one list; otherwise by family.
-  const flat = sort !== 'recommended';
+  // Host subscription models and custom sorts show flat for 1-click selection without collapsing into "Other".
+  const flat = sort !== 'recommended' || agent.provider === 'host_account';
   const pick = (id: string) => {
     setSettings((s) => ({ agent: { ...s.agent, model: id, modelPinned: true } }));
     done();
@@ -66,6 +88,7 @@ function DirectorList({ done }: { done: () => void }) {
   }
   return (
     <>
+      {subSwitcher}
       <div className="ml-search"><Search size={14} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Director models" aria-label="Search Director models" /></div>
       <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} />
       <div className="ml-scroll agent-director-list">
@@ -110,6 +133,7 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
   const ops = useStore((s) => s.settings.ops);
   const activeSessionId = useStore((s) => s.activeSessionId);
   const sessionChoices = useRecipientThread(activeSessionId, chatNodeId, (a) => a.settings, undefined);
+  const directorModels = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
   useStore((s) => s.catalog.models);
 
   // Saved route overrides remain visible as a category choice until the user replaces or releases it.
@@ -120,8 +144,11 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
     model3d: Boolean(composer.userPicked?.model3d),
   };
   const manualCount = Number(Boolean(agent.modelPinned)) + MEDIA_KINDS.filter(kind => manual[kind]).length;
+  const directorLabel = agent.provider === 'offline'
+    ? 'Local planner'
+    : (directorModels?.find((m) => m.id === agent.model)?.name ?? agent.model) || 'No model resolved';
   const rows = [
-    { id: 'director' as const, modelId: agent.model, name: agent.provider === 'offline' ? 'Local planner' : agent.model || 'No model resolved', state: agent.modelPinned ? 'manual' as const : 'auto' as const },
+    { id: 'director' as const, modelId: agent.model, name: directorLabel, state: agent.modelPinned ? 'manual' as const : 'auto' as const },
     ...MEDIA_KINDS.map(kind => ({ id: kind, modelId: composer[kind].modelRef, name: modelName(composer[kind].modelRef), state: manual[kind] ? 'manual' as const : 'auto' as const })),
   ];
   const close = () => { setPicker(null); setShowInfo(false); pop.close(); };

@@ -425,15 +425,21 @@ export function createHostAccountsHandler(opts = {}) {
     try {
       images = extractImagesFromMessages(body.messages, spec.id === 'codex' ? scratch : null);
       useClaudeStreamInput = spec.id === 'claude' && images.blocks.length > 0;
+      const rawModel = typeof body.model === 'string' ? body.model.trim() : '';
+      const prefix = `host:${spec.id}/`;
+      const cand = rawModel.startsWith(prefix) ? rawModel.slice(prefix.length) : '';
+      const subModel = /^[A-Za-z0-9._:-]{1,80}$/.test(cand) ? cand : '';
       // CLI stays sandboxed from arbitrary OS mutations; OGS executes all app tools natively via tool_calls SSE.
       if (spec.id === 'codex') {
         args = ['exec', '--sandbox', 'read-only', '--json', '--skip-git-repo-check'];
+        if (subModel) args.push('-m', subModel);
         for (const imgFile of images.files) args.push('-i', imgFile);
         args.push('-');
       } else if (spec.id === 'claude') {
         const emptyMcp = join(scratch, 'empty-mcp.json');
         writeFileSync(emptyMcp, '{"mcpServers":{}}\n', 'utf8');
         args = ['-p', '--tools', '', '--strict-mcp-config', '--mcp-config', emptyMcp, '--output-format', 'stream-json', '--verbose'];
+        if (subModel) args.push('--model', subModel);
         if (useClaudeStreamInput) args.push('--input-format', 'stream-json');
       } else {
         args = ['acp'];
@@ -583,13 +589,17 @@ export function createHostAccountsHandler(opts = {}) {
       if (!parsed || typeof parsed !== 'object') return;
       if (parsed.type === 'error' || parsed.error || (parsed.type === 'result' && parsed.is_error)) {
         const msg = parsed.error?.message ?? parsed.error ?? parsed.message ?? parsed.result ?? '';
-        if (typeof msg === 'string' && msg.trim()) streamError = msg.trim();
+        const clean = typeof msg === 'string' ? msg.trim() : '';
+        if (clean && parsed.severity !== 'warning' && !/^reconnecting\b/i.test(clean)) streamError = clean;
         return;
       }
       const chunk = spec.id === 'codex'
         ? extractCodexText(parsed, codexStreamed)
         : extractClaudeText(parsed, claudeState);
-      if (chunk) sendDelta(chunk);
+      if (chunk) {
+        streamError = '';
+        sendDelta(chunk);
+      }
     };
 
     const handleAcpLine = (line) => {

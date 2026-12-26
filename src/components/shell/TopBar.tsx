@@ -100,11 +100,17 @@ export function TopBar({
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
   const keys = useStore((s) => s.settings.keys);
+  const activeHostAccountId = useStore((s) => s.settings.activeHostAccountId);
+  const activeLocalGatewayId = useStore((s) => s.settings.activeLocalGatewayId);
+  const localGateways = useStore((s) => s.settings.localGateways);
   const menuPop = usePopover();
   const [subPanel, setSubPanel] = useState<RightSubPanel>(null);
   const [addedProviders, setAddedProviders] = useState<RemoteProviderId[]>([]);
   const connected = REMOTE_PROVIDERS.filter((p) => keys[p]?.trim());
-  const link = connectedState(connected.length, useSyncExternalStore(saveStatus.subscribe, () => saveStatus.getState().reason));
+  const hasHost = Boolean(activeHostAccountId);
+  const hasGateway = Boolean(activeLocalGatewayId && localGateways?.some((g) => g.id === activeLocalGatewayId && g.enabled));
+  const connectedTotal = connected.length + (hasHost ? 1 : 0) + (hasGateway ? 1 : 0);
+  const link = connectedState(connectedTotal, useSyncExternalStore(saveStatus.subscribe, () => saveStatus.getState().reason));
   const shownProviders = [...new Set([...addedProviders, ...connected])];
 
   useEffect(() => {
@@ -188,7 +194,7 @@ export function TopBar({
           onBackToHub={onBackToHub}
           onRename={() => setEditing(true)}
           link={link}
-          connectedCount={connected.length}
+          connectedCount={connectedTotal}
           shownProviders={shownProviders}
           onAddProvider={(p) => setAddedProviders((prev) => prev.includes(p) ? prev : [...prev, p])}
         />

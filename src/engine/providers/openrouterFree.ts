@@ -129,9 +129,11 @@ function defaultCallbackUrl(): string {
   return typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : 'http://localhost:5173/';
 }
 
-/** Opens an external URL in the browser when available. */
+/** Opens an external URL in the current browser window when available. */
 export function openUrl(url: string): void {
-  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+  if (typeof window !== 'undefined' && window.location && typeof window.location.assign === 'function') {
+    window.location.assign(url);
+  } else if (typeof window !== 'undefined' && typeof window.open === 'function') {
     window.open(url, '_self');
   }
 }

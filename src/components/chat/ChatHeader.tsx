@@ -61,7 +61,13 @@ export function ChatHeader({
   const subtitle = resolveProfileModelSubtitle(
     profile,
     settings.agent,
-    (p) => Boolean(settings.keys[p as keyof typeof settings.keys]?.trim()),
+    (p) => {
+      if (p === 'host_account') return Boolean(settings.activeHostAccountId);
+      if (p === 'local_gateway') {
+        return Boolean(settings.activeLocalGatewayId && settings.localGateways?.some((g) => g.id === settings.activeLocalGatewayId && g.enabled));
+      }
+      return Boolean(settings.keys[p as keyof typeof settings.keys]?.trim());
+    },
   );
 
   const inChatBar = !home && !space && !omni && !studioHubOpen;

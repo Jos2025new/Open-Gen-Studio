@@ -420,4 +420,32 @@ describe('host subscription Director parity (OGS app tools + multimodal vision)'
     expect(keepaliveCount).toBeGreaterThanOrEqual(2);
     expect(gotToolCall).toBe(true);
   });
+
+  it('ignores transient Codex Reconnecting... events when a reply arrives and forwards -m for submodels', async () => {
+    let capturedArgs: string[] = [];
+    const spawnFn = vi.fn((_bin: string, args: string[]) => {
+      capturedArgs = args;
+      const child = createFakeChild();
+      queueMicrotask(() => {
+        child.stdout.write(JSON.stringify({ type: 'error', message: 'Reconnecting... 1/5 (transient)' }) + '\n');
+        child.stdout.write(JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: 'Recovered reply.' } }) + '\n');
+        child.emit('close', 0);
+      });
+      return child;
+    });
+
+    const handler = createHostAccountsHandler({ execFileFn: vi.fn(), spawnFn });
+    const res = await callChat(handler, {
+      id: 'codex',
+      model: 'host:codex/gpt-5.4',
+      messages: [{ role: 'user', content: 'Hello' }],
+    });
+
+    expect(res.status).toBe(200);
+    const mIdx = capturedArgs.indexOf('-m');
+    expect(mIdx).toBeGreaterThan(-1);
+    expect(capturedArgs[mIdx + 1]).toBe('gpt-5.4');
+    const chunks = parseSse(res.text);
+    expect(chunks.find((c) => c.choices?.[0]?.delta?.content)?.choices?.[0]?.delta?.content).toBe('Recovered reply.');
+  });
 });

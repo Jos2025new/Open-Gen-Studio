@@ -98,25 +98,47 @@ export async function testHostAccount(
   }
 }
 
-/** Returns the full Director model entry for a local host account (app tools + image analysis). */
+const HOST_SUB_MODELS: Record<HostAccountId, Array<{ slug: string; name: string }>> = {
+  antigravity: [],
+  codex: [
+    { slug: 'gpt-5.4', name: 'Codex · GPT-5.4' },
+    { slug: 'gpt-5.3-codex', name: 'Codex · GPT-5.3 Codex' },
+    { slug: 'o3', name: 'Codex · o3' },
+  ],
+  claude: [
+    { slug: 'sonnet', name: 'Claude Code · Sonnet' },
+    { slug: 'opus', name: 'Claude Code · Opus' },
+    { slug: 'haiku', name: 'Claude Code · Haiku' },
+  ],
+};
+
+/** Returns the full Director model entries for a local host account (default + selectable CLI models). */
 export function listHostAccountModels(id: HostAccountId): LlmModel[] {
   const slot = findSlot(id);
   if (!slot) return [];
+  const baseDesc = `Full Director agent via ${slot.label} (OGS app tools + image analysis; uses your CLI's active sign-in).`;
   return [
     {
       id: `host:${slot.id}`,
-      name: `${slot.label} (Local account)`,
+      name: `${slot.label} (Default)`,
       tools: true,
       vision: true,
-      description: `Full Director agent via ${slot.label} (OGS app tools + image analysis; uses your CLI's active sign-in).`,
+      description: baseDesc,
     },
+    ...(HOST_SUB_MODELS[slot.id] ?? []).map((m) => ({
+      id: `host:${slot.id}/${m.slug}`,
+      name: m.name,
+      tools: true,
+      vision: true,
+      description: baseDesc,
+    })),
   ];
 }
 
 /** Streams a chat turn through the local host account bridge, returning an OpenAI-compatible SSE Response. */
 export async function chatHostAccount(
   id: HostAccountId,
-  payload: { system?: string; messages: LlmMessage[]; tools?: unknown[] },
+  payload: { model?: string; system?: string; messages: LlmMessage[]; tools?: unknown[] },
   signal?: AbortSignal,
 ): Promise<Response> {
   if (!findSlot(id)) {
@@ -127,6 +149,7 @@ export async function chatHostAccount(
     headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
     body: JSON.stringify({
       id,
+      ...(payload.model ? { model: payload.model } : {}),
       ...(payload.system !== undefined ? { system: payload.system } : {}),
       messages: payload.messages,
       ...(payload.tools?.length ? { tools: payload.tools } : {}),
