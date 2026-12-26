@@ -140,3 +140,19 @@ export function deactivateHostAccount(): void {
       : {}),
   }));
 }
+
+/** Switches the Director agent to offline (local planner) and clears any active host account link. */
+export function stopActiveAgent(): void {
+  setSettings((s) => {
+    const nextAgent = { ...s.agent, provider: 'offline' as const, model: '', modelPinned: false };
+    return s.agent.provider === 'host_account'
+      ? { activeHostAccountId: '', agent: nextAgent }
+      : { agent: nextAgent };
+  });
+}
+
+/** Switches the Director agent to a key-backed LLM provider (e.g. NVIDIA NIM) and loads its catalog. */
+export function activateLlmProvider(provider: LlmProviderId): void {
+  setSettings((s) => ({ agent: { ...s.agent, provider, model: '', modelPinned: false } }));
+  void loadLlmCatalog(provider, { force: true });
+}

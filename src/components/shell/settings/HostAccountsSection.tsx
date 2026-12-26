@@ -117,99 +117,119 @@ export function HostAccountsSection() {
     }
   };
 
+  const hasActiveAgent = settings.agent.provider !== 'offline';
+  const primarySlots = WAVE2_ACCOUNT_SLOTS.filter((slot) => {
+    const status: AccountStatus = accountsMap[slot.id]?.status ?? slot.status;
+    return status !== 'not_detected' || (settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id);
+  });
+  const hiddenSlots = WAVE2_ACCOUNT_SLOTS.filter((slot) => !primarySlots.some((p) => p.id === slot.id));
+  const visibleSlots = primarySlots.length > 0 ? primarySlots : WAVE2_ACCOUNT_SLOTS;
+  const collapsedSlots = primarySlots.length > 0 ? hiddenSlots : [];
+
+  const renderSlot = (slot: (typeof WAVE2_ACCOUNT_SLOTS)[number]) => {
+    const server = accountsMap[slot.id];
+    const status: AccountStatus = server?.status ?? slot.status;
+    const isActive = settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id;
+    const isReady = status === 'available' || status === 'connected';
+    const needsLogin = status === 'login_required' || status === 'expired';
+    const pill = checkFailed && !server
+      ? { className: 'acc-status is-not_detected', dataStatus: 'unknown', text: 'Could not check' }
+      : statusPill(status, isActive, Boolean(server));
+    const testNote = testNotes[slot.id];
+    const subtitle = needsLogin ? (slot.loginHint ?? slot.detail) : slot.detail;
+
+    return (
+      <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
+        <div className="acc-slot-lead">
+          <AccessBrandIcon id={slot.id} />
+          <div className="acc-slot-main">
+            <div className="acc-slot-title">
+              <span className="prov-name">{slot.label}</span>
+              <span className={pill.className} data-status={pill.dataStatus}>
+                {pill.text}
+              </span>
+            </div>
+            <span className="acc-slot-detail faint">{subtitle}</span>
+            {testNote ? (
+              <span className={`gw-test-status is-${testNote.ok ? 'ok' : 'error'}`} role="status">
+                {testNote.message}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="gw-actions">
+          {isActive ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={RefreshCw}
+                loading={testingId === slot.id}
+                onClick={() => void testAccount(slot.id, slot.label)}
+              >
+                Check sign-in
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => disconnectAccount(slot.label)}
+              >
+                Stop using
+              </Button>
+            </>
+          ) : isReady ? (
+            <Button
+              size="sm"
+              variant={hasActiveAgent ? 'secondary' : 'primary'}
+              icon={Check}
+              onClick={() => activateAccount(slot.id, slot.label)}
+            >
+              Use
+            </Button>
+          ) : needsLogin ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={RefreshCw}
+              loading={loading}
+              onClick={() => void probeAccounts()}
+            >
+              Check again
+            </Button>
+          ) : slot.installUrl ? (
+            <a
+              className="prov-link"
+              href={slot.installUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Get ${slot.label}`}
+            >
+              Get <ExternalLink size={12} />
+            </a>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <SetGroup icon={Users} title="Accounts on this computer">
-      {WAVE2_ACCOUNT_SLOTS.map((slot) => {
-        const server = accountsMap[slot.id];
-        const status: AccountStatus = server?.status ?? slot.status;
-        const isActive = settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id;
-        const isReady = status === 'available' || status === 'connected';
-        const needsLogin = status === 'login_required' || status === 'expired';
-        const pill = checkFailed && !server
-          ? { className: 'acc-status is-not_detected', dataStatus: 'unknown', text: 'Could not check' }
-          : statusPill(status, isActive, Boolean(server));
-        const testNote = testNotes[slot.id];
-        const subtitle = needsLogin
-          ? (slot.loginHint ?? slot.detail)
-          : slot.detail;
-
-        return (
-          <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
-            <div className="acc-slot-lead">
-              <AccessBrandIcon id={slot.id} />
-              <div className="acc-slot-main">
-                <div className="acc-slot-title">
-                  <span className="prov-name">{slot.label}</span>
-                  <span className={pill.className} data-status={pill.dataStatus}>
-                    {pill.text}
-                  </span>
-                </div>
-                <span className="acc-slot-detail faint">{subtitle}</span>
-                {testNote ? (
-                  <span className={`gw-test-status is-${testNote.ok ? 'ok' : 'error'}`} role="status">
-                    {testNote.message}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="gw-actions">
-              {isActive ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={RefreshCw}
-                    loading={testingId === slot.id}
-                    onClick={() => void testAccount(slot.id, slot.label)}
-                  >
-                    Check sign-in
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => disconnectAccount(slot.label)}
-                  >
-                    Stop using
-                  </Button>
-                </>
-              ) : isReady ? (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  icon={Check}
-                  onClick={() => activateAccount(slot.id, slot.label)}
-                >
-                  Use for my agent
-                </Button>
-              ) : needsLogin ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={RefreshCw}
-                  loading={loading}
-                  onClick={() => void probeAccounts()}
-                >
-                  Check again
-                </Button>
-              ) : slot.installUrl ? (
-                <a
-                  className="prov-link"
-                  href={slot.installUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Get ${slot.label}`}
-                >
-                  Get <ExternalLink size={12} />
-                </a>
-              ) : null}
-            </div>
+      {visibleSlots.map(renderSlot)}
+      {collapsedSlots.length > 0 ? (
+        <details className="acc-keys-fold">
+          <summary className="acc-keys-summary">
+            <span>Add subscription</span>
+            <span className="faint">{collapsedSlots.map((s) => s.label).join(', ')}</span>
+          </summary>
+          <div className="acc-keys-list">
+            {collapsedSlots.map(renderSlot)}
           </div>
-        );
-      })}
+        </details>
+      ) : null}
       <div className="acc-slot-row">
         <span className="acc-slot-detail faint">
-          {loading ? 'Checking accounts on this computer…' : "Full Director agent (app tools & image analysis) using your CLI's active sign-in."}
+          {loading ? 'Checking accounts on this computer…' : 'Full agent with tools and images via your local CLI sign-in.'}
         </span>
         <Button size="sm" variant="ghost" icon={RefreshCw} loading={loading} onClick={() => void probeAccounts()}>
           Refresh

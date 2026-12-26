@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, WandSparkles } from '../../ui/icons';
-import type { OpenRouterKeyQuota } from '../../../engine/accessTypes';
+import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, WandSparkles } from '../../ui/icons';
+import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
 import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
-import { activateOpenRouterFreeAgent } from '../../../engine/llmCatalog';
+import { activateLlmProvider, activateOpenRouterFreeAgent, stopActiveAgent } from '../../../engine/llmCatalog';
 import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
 import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
 import { isFreeLlmModel, openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
@@ -138,10 +138,73 @@ export function ProvidersTab() {
   };
 
   const isOrFreeActive = settings.agent.provider === 'openrouter' && isFreeLlmModel('openrouter', { id: settings.agent.model });
+  const hasActiveAgent = settings.agent.provider !== 'offline';
+  const nvidiaKey = settings.keys.nvidia?.trim() ?? '';
+  const isNvidiaActive = settings.agent.provider === 'nvidia';
+
+  const activeAgentSummary = (() => {
+    const p = settings.agent.provider;
+    if (p === 'offline') return null;
+    if (p === 'host_account') {
+      const slot = WAVE2_ACCOUNT_SLOTS.find((s) => s.id === settings.activeHostAccountId);
+      const subModel = settings.agent.model?.includes('/') ? settings.agent.model.split('/')[1] : '';
+      return {
+        brand: (slot?.id ?? 'antigravity') as 'antigravity' | 'codex' | 'claude',
+        title: slot?.label ?? 'Local account',
+        detail: subModel ? `${subModel} · Full agent with tools and images` : 'Full agent with tools and images',
+      };
+    }
+    if (p === 'local_gateway') {
+      const gw = activeLocalGateway(settings);
+      return {
+        brand: 'local' as const,
+        title: gw?.name ?? 'Local service',
+        detail: settings.agent.model || 'Local OpenAI-compatible gateway',
+      };
+    }
+    if (p === 'openrouter') {
+      return {
+        brand: 'openrouter' as const,
+        title: isOrFreeActive ? 'OpenRouter Free' : 'OpenRouter',
+        detail: settings.agent.model || 'OpenRouter agent',
+      };
+    }
+    return {
+      brand: (p === 'nvidia' ? 'nvidia' : 'openrouter') as 'nvidia' | 'openrouter',
+      title: p === 'nvidia' ? 'NVIDIA NIM' : (PROVIDER_LABELS[p as RemoteProviderId] ?? p),
+      detail: settings.agent.model || 'API agent',
+    };
+  })();
+
+  const orQuotaText = orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number')
+    ? typeof orQuota.freeModelDailyRemaining === 'number'
+      ? `${orQuota.freeModelDailyRemaining} free requests left today (${orQuota.freeModelDailyRequests ?? 0}/${orQuota.freeModelDailyLimit ?? ''})`
+      : `Free daily requests: ${orQuota.freeModelDailyRequests ?? 0}${typeof orQuota.freeModelDailyLimit === 'number' ? ` / ${orQuota.freeModelDailyLimit}` : ''}`
+    : '';
 
   return (
     <>
-      <SetGroup icon={WandSparkles} title="Start free">
+      {activeAgentSummary ? (
+        <SetGroup icon={Bot} title="Your agent">
+          <div className="acc-slot-row" data-testid="active-agent-summary">
+            <div className="acc-slot-lead">
+              <AccessBrandIcon id={activeAgentSummary.brand} />
+              <div className="acc-slot-main">
+                <div className="acc-slot-title">
+                  <span className="prov-name">{activeAgentSummary.title}</span>
+                  <span className="acc-status is-connected">Active</span>
+                </div>
+                <span className="acc-slot-detail faint">{activeAgentSummary.detail}</span>
+              </div>
+            </div>
+            <Button size="sm" variant="ghost" onClick={stopActiveAgent}>
+              Stop
+            </Button>
+          </div>
+        </SetGroup>
+      ) : null}
+
+      <SetGroup icon={WandSparkles} title="AI access">
         <div className="acc-hero">
           <div className="acc-hero-head">
             <AccessBrandIcon id="openrouter" />
@@ -151,32 +214,30 @@ export function ProvidersTab() {
                 <AccessBadge kind="free" />
                 {orKey ? <span className="acc-status is-connected">Connected</span> : null}
               </div>
-              <span className="acc-slot-detail faint">
-                {orKey
-                  ? 'Ready to chat with free models.'
-                  : 'Free AI models, no credit card required.'}
+              <span className="acc-slot-detail faint" data-testid={orQuotaText ? 'or-free-quota' : undefined}>
+                {orQuotaText || (orKey ? 'Ready to chat with free models.' : 'Free AI models, no credit card required.')}
               </span>
             </div>
           </div>
 
           <div className="acc-hero-actions">
             {!orKey ? (
-              <Button size="sm" variant="primary" icon={Link2} onClick={startOpenRouterOAuth}>
+              <Button size="sm" variant={hasActiveAgent ? 'secondary' : 'primary'} icon={Link2} onClick={startOpenRouterOAuth}>
                 Continue with OpenRouter
               </Button>
             ) : !isOrFreeActive ? (
               <Button
                 size="sm"
-                variant="primary"
+                variant={hasActiveAgent ? 'secondary' : 'primary'}
                 onClick={() => {
                   activateOpenRouterFreeAgent();
                   toast('OpenRouter Free is active for your agent', 'success');
                 }}
               >
-                Use OpenRouter Free for my agent
+                Use
               </Button>
             ) : (
-              <span className="acc-active-note">Active for your agent</span>
+              <span className="acc-active-note">Active</span>
             )}
             {orKey ? (
               <Button size="sm" variant="ghost" icon={Link2} onClick={startOpenRouterOAuth}>
@@ -185,10 +246,9 @@ export function ProvidersTab() {
             ) : null}
           </div>
 
-          <div className="prov-sub-toggle">
+          <div className="prov-sub-toggle" title="Keeps your agent on $0 models (image/video billing unchanged)">
             <div className="prov-sub-copy">
               <span className="prov-sub-label">Free agent models only</span>
-              <span className="prov-sub-desc faint">Keeps your agent on $0 models (image/video billing unchanged)</span>
             </div>
             <Toggle
               checked={Boolean(settings.openrouterFreeOnly)}
@@ -201,14 +261,40 @@ export function ProvidersTab() {
               label="Free models only (:free)"
             />
           </div>
+        </div>
 
-          {orQuota && (typeof orQuota.freeModelDailyRequests === 'number' || typeof orQuota.freeModelDailyLimit === 'number') ? (
-            <span className="faint acc-quota" data-testid="or-free-quota">
-              Free daily requests: {orQuota.freeModelDailyRequests ?? 0}
-              {typeof orQuota.freeModelDailyLimit === 'number' ? ` / ${orQuota.freeModelDailyLimit}` : ''}
-              {typeof orQuota.freeModelDailyRemaining === 'number' ? ` (${orQuota.freeModelDailyRemaining} left)` : ''}
-            </span>
-          ) : null}
+        <div className="acc-slot-row">
+          <div className="acc-slot-lead">
+            <AccessBrandIcon id="nvidia" />
+            <div className="acc-slot-main">
+              <div className="acc-slot-title">
+                <span className="prov-name">NVIDIA NIM</span>
+                <AccessBadge kind="free" />
+                {nvidiaKey ? <span className="acc-status is-connected">Connected</span> : null}
+              </div>
+              <span className="acc-slot-detail faint">Free developer credits with an NVIDIA key.</span>
+            </div>
+          </div>
+          <div className="gw-actions">
+            {nvidiaKey && !isNvidiaActive ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  activateLlmProvider('nvidia');
+                  toast('NVIDIA NIM is active for your agent', 'success');
+                }}
+              >
+                Use
+              </Button>
+            ) : !nvidiaKey ? (
+              <Button size="sm" variant="secondary" onClick={() => setKeysOpen(true)}>
+                Add key
+              </Button>
+            ) : (
+              <span className="acc-active-note">Active</span>
+            )}
+          </div>
         </div>
       </SetGroup>
 

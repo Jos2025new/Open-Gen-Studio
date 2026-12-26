@@ -127,7 +127,7 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     render(createElement(ProvidersTab));
 
     const groups = [...host.querySelectorAll('.set-group-head')].map((h) => h.textContent);
-    expect(groups).toEqual(['Start free', 'Accounts on this computer', 'Local apps', 'API keys', 'Notifications']);
+    expect(groups).toEqual(['AI access', 'Accounts on this computer', 'Local apps', 'API keys', 'Notifications']);
 
     // Wave 2 account slots (friendly labels, no dev jargon)
     const slots = [...host.querySelectorAll('[data-account-slot]')].map((el) => el.textContent);
@@ -138,7 +138,7 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     // OpenRouter free-only toggle & friendly Continue button
     const freeToggle = host.querySelector('[role="switch"][aria-label="Free models only (:free)"]') as HTMLButtonElement;
     expect(freeToggle).not.toBeNull();
-    expect(host.textContent).toContain('Keeps your agent on $0 models');
+    expect(host.querySelector('.prov-sub-toggle')?.getAttribute('title')).toContain('Keeps your agent on $0 models');
     act(() => freeToggle.click());
     expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
 

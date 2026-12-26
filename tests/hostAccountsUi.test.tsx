@@ -91,7 +91,7 @@ describe('HostAccountsSection', () => {
     const claudeRow = host.querySelector('[data-account-slot="claude"]')!;
 
     expect(agRow.querySelector('.acc-status')?.textContent).toBe('Ready');
-    expect(agRow.textContent).toContain('Use for my agent');
+    expect(agRow.textContent).toContain('Use');
 
     expect(codexRow.querySelector('.acc-status')?.textContent).toBe('Sign in needed');
     expect(codexRow.textContent).toContain('Check again');
@@ -138,7 +138,7 @@ describe('HostAccountsSection', () => {
     await flush();
 
     const agRow = host.querySelector('[data-account-slot="antigravity"]')!;
-    const useBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.includes('Use for my agent'))!;
+    const useBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Use')!;
     expect(useBtn).toBeDefined();
 
     act(() => useBtn.click());
