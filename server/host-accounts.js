@@ -5,17 +5,25 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  ALLOWED_ACCOUNTS,
+  appendDiag,
   buildChatPrompt,
+  createLineReader,
+  extractAcpReasoning,
   extractAcpUpdateText,
+  extractClaudeReasoning,
   extractClaudeText,
+  extractCodexReasoning,
   extractCodexText,
   extractImagesFromMessages,
   extractOgsToolCalls,
+  firstLine,
   readCodexCachedModels,
+  specFor,
   textFromCodexContent,
 } from './host-accounts-parse.js';
 
-export const ALLOWED_ACCOUNTS = Object.freeze(['antigravity', 'codex', 'claude']);
+export { ALLOWED_ACCOUNTS };
 
 const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
 const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
@@ -25,8 +33,6 @@ const MAX_ACTIVE_CHATS = 2;
 const MAX_TURN_OUTPUT_BYTES = 2 * 1024 * 1024;
 const MAX_SMALL_BODY_BYTES = 64 * 1024;
 const MAX_CHAT_BODY_BYTES = 16 * 1024 * 1024;
-const MAX_DIAG_BYTES = 16 * 1024;
-const MAX_LINE_BYTES = 256 * 1024;
 const SAFE_ENV_KEYS = new Set([
   'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'NO_COLOR',
   'TMPDIR', 'TEMP', 'TMP', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME',
@@ -52,51 +58,8 @@ const ACP_INIT_MSG = JSON.stringify({
 const AUTH_ERR_RE = /not logged in|not authenticated|login required|please sign in|sign in|unauthenticated|unauthorized|auth(?:entication)? (?:failed|required|error)|invalid (?:token|credentials|session|api key)|expired|\/login|run ["']?(?:codex|claude) login/i;
 const EXPIRED_RE = /\bexpired\b|session.*expired|token.*expired|re-?authenticate/i;
 
-const ACCOUNT_SPECS = Object.freeze({
-  antigravity: Object.freeze({
-    id: 'antigravity',
-    label: 'Antigravity',
-    runtime: 'agy acp',
-    bin: 'agy',
-    loginHint: 'Open Antigravity and sign in, then click Check again.',
-  }),
-  codex: Object.freeze({
-    id: 'codex',
-    label: 'Codex / ChatGPT',
-    runtime: 'codex exec',
-    bin: 'codex',
-    loginHint: 'Run "codex login" or sign in to Codex, then click Check again.',
-  }),
-  claude: Object.freeze({
-    id: 'claude',
-    label: 'Claude Code',
-    runtime: 'claude -p',
-    bin: 'claude',
-    loginHint: 'Run "claude login" or open Claude Code, then click Check again.',
-  }),
-});
-
-function specFor(id) {
-  if (typeof id !== 'string' || !ALLOWED_ACCOUNTS.includes(id)) return null;
-  return ACCOUNT_SPECS[id] ?? null;
-}
-
 function isEnoent(err) {
   return Boolean(err && (err.code === 'ENOENT' || err.errno === 'ENOENT' || /\bENOENT\b/.test(String(err.message ?? ''))));
-}
-
-function firstLine(text) {
-  for (const raw of String(text ?? '').split(/\r?\n/)) {
-    const line = raw.trim();
-    if (line) return line.slice(0, 240);
-  }
-  return '';
-}
-
-function appendDiag(buf, chunk) {
-  if (buf.length >= MAX_DIAG_BYTES) return buf;
-  const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
-  return (buf + text).slice(0, MAX_DIAG_BYTES);
 }
 
 function killChild(child, scratch) {
@@ -126,27 +89,6 @@ function killChild(child, scratch) {
   } else {
     removeScratch();
   }
-}
-
-function createLineReader(onLine) {
-  let buf = '';
-  return {
-    push(chunk) {
-      buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
-      if (buf.length > MAX_LINE_BYTES) buf = buf.slice(-MAX_LINE_BYTES);
-      let idx;
-      while ((idx = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, idx).replace(/\r$/, '');
-        buf = buf.slice(idx + 1);
-        if (line.trim()) onLine(line);
-      }
-    },
-    flush() {
-      const tail = buf.replace(/\r$/, '');
-      buf = '';
-      if (tail.trim()) onLine(tail);
-    },
-  };
 }
 
 function replyAcpServerRequest(child, msg) {
@@ -517,6 +459,15 @@ export function createHostAccountsHandler(opts = {}) {
       killChild(child, scratch);
     };
 
+    const sendReasoning = (thought) => {
+      if (!thought || settled || clientClosed || res.writableEnded) return;
+      emittedBytes += thought.length;
+      if (emittedBytes > MAX_TURN_OUTPUT_BYTES) return;
+      armIdle();
+      ensureSseHeaders();
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: thought } }] })}\n\n`);
+    };
+
     const sendDelta = (content) => {
       if (!content || settled || clientClosed || res.writableEnded) return;
       emittedBytes += content.length;
@@ -526,8 +477,23 @@ export function createHostAccountsHandler(opts = {}) {
       }
       armIdle();
       if (hasTools) {
-        // Buffer when OGS app tools are active so fenced `ogs-tool-call` blocks convert cleanly into native tool_calls.
+        // Stream normal prose immediately; only buffer once a triple-backtick fence starts (potential `ogs-tool-call`).
         bufferedText += content;
+        const fenceIdx = bufferedText.indexOf('```');
+        if (fenceIdx === -1) {
+          const keep = bufferedText.endsWith('``') ? 2 : bufferedText.endsWith('`') ? 1 : 0;
+          const flushable = keep ? bufferedText.slice(0, -keep) : bufferedText;
+          if (flushable) {
+            bufferedText = keep ? bufferedText.slice(-keep) : '';
+            ensureSseHeaders();
+            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: flushable } }] })}\n\n`);
+          }
+        } else if (fenceIdx > 0) {
+          const prefix = bufferedText.slice(0, fenceIdx);
+          bufferedText = bufferedText.slice(fenceIdx);
+          ensureSseHeaders();
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: prefix } }] })}\n\n`);
+        }
         return;
       }
       ensureSseHeaders();
@@ -605,6 +571,8 @@ export function createHostAccountsHandler(opts = {}) {
         if (clean && parsed.severity !== 'warning' && !/^reconnecting\b/i.test(clean)) streamError = clean;
         return;
       }
+      const thought = spec.id === 'codex' ? extractCodexReasoning(parsed) : extractClaudeReasoning(parsed);
+      if (thought) sendReasoning(thought);
       const chunk = spec.id === 'codex'
         ? extractCodexText(parsed, codexStreamed)
         : extractClaudeText(parsed, claudeState);
@@ -621,6 +589,8 @@ export function createHostAccountsHandler(opts = {}) {
       if (replyAcpServerRequest(child, msg)) return;
 
       if (msg.method === 'session/update' && msg.params) {
+        const thought = extractAcpReasoning(msg.params);
+        if (thought) sendReasoning(thought);
         const chunk = extractAcpUpdateText(msg.params);
         if (chunk) {
           acpHasUpdate = true;

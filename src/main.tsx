@@ -103,9 +103,10 @@ if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
         'success',
       );
     })
-    .catch(() => {
+    .catch((err) => {
       stripOAuthCode();
-      toast('OpenRouter OAuth did not complete. Start OAuth again in Settings → Models & Access.', 'error');
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      toast(`OpenRouter OAuth did not complete${detail}. Start OAuth again in Settings → Models & Access.`, 'error');
     });
 }
 createRoot(document.getElementById('root')!).render(

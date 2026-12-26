@@ -138,20 +138,42 @@ export function openUrl(url: string): void {
   }
 }
 
-/** Creates a PKCE pair, saves the verifier in `sessionStorage`, and returns the OpenRouter auth URL. */
+/** Creates a PKCE pair, saves the verifier in localStorage + sessionStorage (survives new-tab Open App), and returns the OpenRouter auth URL. */
 export async function startOpenRouterPkce(callbackUrl?: string): Promise<string> {
   const { verifier, challenge } = await createPkcePair();
-  if (typeof sessionStorage !== 'undefined') {
-    sessionStorage.setItem(OR_PKCE_VERIFIER_KEY, verifier);
-  }
+  try { sessionStorage.setItem(OR_PKCE_VERIFIER_KEY, verifier); } catch { /* ignore */ }
+  try { localStorage.setItem(OR_PKCE_VERIFIER_KEY, JSON.stringify({ v: verifier, t: Date.now() })); } catch { /* ignore */ }
   return buildOpenRouterAuthUrl(callbackUrl ?? defaultCallbackUrl(), challenge);
+}
+
+function readStoredPkceVerifier(): string {
+  try {
+    const s = sessionStorage.getItem(OR_PKCE_VERIFIER_KEY)?.trim();
+    if (s) return s;
+  } catch { /* ignore */ }
+  try {
+    const raw = localStorage.getItem(OR_PKCE_VERIFIER_KEY);
+    if (!raw) return '';
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw) as { v?: unknown; t?: unknown };
+      const fresh = typeof parsed.t !== 'number' || Date.now() - parsed.t < 15 * 60_000;
+      return fresh && typeof parsed.v === 'string' ? parsed.v.trim() : '';
+    }
+    return raw.trim();
+  } catch {
+    return '';
+  }
+}
+
+function clearStoredPkceVerifier(): void {
+  try { sessionStorage.removeItem(OR_PKCE_VERIFIER_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(OR_PKCE_VERIFIER_KEY); } catch { /* ignore */ }
 }
 
 /** Exchanges an OpenRouter PKCE callback `code` for an API key and clears the stored verifier. */
 export async function exchangeOpenRouterPkceCode(code: string, verifier?: string): Promise<string> {
   const cleanCode = code.trim();
-  const storage = typeof sessionStorage !== 'undefined' ? sessionStorage : undefined;
-  const resolvedVerifier = (verifier ?? storage?.getItem(OR_PKCE_VERIFIER_KEY) ?? '').trim();
+  const resolvedVerifier = (verifier ?? readStoredPkceVerifier()).trim();
   if (!cleanCode) throw new Error('Missing OpenRouter OAuth authorization code.');
   if (!resolvedVerifier) throw new Error('Missing OpenRouter PKCE verifier.');
 
@@ -173,7 +195,7 @@ export async function exchangeOpenRouterPkceCode(code: string, verifier?: string
     if (!key) throw new Error('OpenRouter OAuth response did not include an API key.');
     return key;
   } finally {
-    storage?.removeItem(OR_PKCE_VERIFIER_KEY);
+    clearStoredPkceVerifier();
   }
 }
 

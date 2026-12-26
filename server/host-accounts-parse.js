@@ -111,6 +111,33 @@ export function extractAcpUpdateText(params) {
   return '';
 }
 
+export function extractAcpReasoning(params) {
+  const upd = params?.update && typeof params.update === 'object' ? params.update : null;
+  if (!upd || upd.sessionUpdate !== 'agent_thought_chunk') return '';
+  if (typeof upd.text === 'string') return upd.text;
+  if (typeof upd.content === 'string') return upd.content;
+  if (upd.content && typeof upd.content === 'object' && typeof upd.content.text === 'string') return upd.content.text;
+  return '';
+}
+
+export function extractCodexReasoning(event) {
+  if (!event || typeof event !== 'object') return '';
+  if (event.type === 'item.completed' && event.item?.type === 'reasoning') {
+    const t = typeof event.item.text === 'string' ? event.item.text : textFromCodexContent(event.item.content);
+    return t || '';
+  }
+  return '';
+}
+
+export function extractClaudeReasoning(event) {
+  if (!event || typeof event !== 'object') return '';
+  const inner = event.type === 'stream_event' && event.event && typeof event.event === 'object' ? event.event : event;
+  if (inner.type === 'content_block_delta' && inner.delta?.type === 'thinking_delta' && typeof inner.delta.thinking === 'string') {
+    return inner.delta.thinking;
+  }
+  return '';
+}
+
 /** Formats Open Gen Studio ToolSpec[] into a strict fenced tool-call protocol block for host CLIs. */
 export function formatToolsPrompt(tools) {
   if (!Array.isArray(tools) || !tools.length) return '';
@@ -306,4 +333,70 @@ export function readCodexCachedModels() {
   } catch {
     return [];
   }
+}
+
+export const ALLOWED_ACCOUNTS = Object.freeze(['antigravity', 'codex', 'claude']);
+
+const ACCOUNT_SPECS = Object.freeze({
+  antigravity: Object.freeze({
+    id: 'antigravity',
+    label: 'Antigravity',
+    runtime: 'agy acp',
+    bin: 'agy',
+    loginHint: 'Open Antigravity and sign in, then click Check again.',
+  }),
+  codex: Object.freeze({
+    id: 'codex',
+    label: 'Codex / ChatGPT',
+    runtime: 'codex exec',
+    bin: 'codex',
+    loginHint: 'Run "codex login" or sign in to Codex, then click Check again.',
+  }),
+  claude: Object.freeze({
+    id: 'claude',
+    label: 'Claude Code',
+    runtime: 'claude -p',
+    bin: 'claude',
+    loginHint: 'Run "claude login" or open Claude Code, then click Check again.',
+  }),
+});
+
+export function specFor(id) {
+  if (typeof id !== 'string' || !ALLOWED_ACCOUNTS.includes(id)) return null;
+  return ACCOUNT_SPECS[id] ?? null;
+}
+
+export function firstLine(text) {
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line) return line.slice(0, 240);
+  }
+  return '';
+}
+
+export function appendDiag(buf, chunk, maxBytes = 16 * 1024) {
+  if (buf.length >= maxBytes) return buf;
+  const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+  return (buf + text).slice(0, maxBytes);
+}
+
+export function createLineReader(onLine, maxLineBytes = 256 * 1024) {
+  let buf = '';
+  return {
+    push(chunk) {
+      buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+      if (buf.length > maxLineBytes) buf = buf.slice(-maxLineBytes);
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).replace(/\r$/, '');
+        buf = buf.slice(idx + 1);
+        if (line.trim()) onLine(line);
+      }
+    },
+    flush() {
+      const tail = buf.replace(/\r$/, '');
+      buf = '';
+      if (tail.trim()) onLine(tail);
+    },
+  };
 }
