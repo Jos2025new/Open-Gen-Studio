@@ -148,7 +148,11 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     expect(oauthSpy).toHaveBeenCalledTimes(1);
     window.removeEventListener('ogs:openrouter-oauth', oauthSpy);
 
-    // NVIDIA NIM row + build.nvidia.com link
+    // On-demand NVIDIA NIM key field opens only when requested (no 4 empty forms by default)
+    expect(host.querySelector('[data-provider="nvidia"]')).toBeNull();
+    const addNvidiaBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Add key') as HTMLButtonElement;
+    expect(addNvidiaBtn).toBeDefined();
+    act(() => addNvidiaBtn.click());
     const nvidiaRow = host.querySelector('[data-provider="nvidia"]')!;
     expect(nvidiaRow).not.toBeNull();
     expect(nvidiaRow.querySelector('a')?.getAttribute('href')).toBe('https://build.nvidia.com');

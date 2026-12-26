@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, WandSparkles } from '../../ui/icons';
+import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { saveKey, useKeyWarning } from '../../../engine/providerKeys';
@@ -19,7 +19,7 @@ import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { SetGroup, SetRow } from './SettingsRows';
 
-function providerMeta(id: KeyProviderId, openrouterFreeOnly: boolean) {
+function providerMeta(id: KeyProviderId) {
   if (id === 'nvidia') {
     return {
       label: 'NVIDIA NIM (Dev credits)',
@@ -32,13 +32,12 @@ function providerMeta(id: KeyProviderId, openrouterFreeOnly: boolean) {
     label: PROVIDER_LABELS[id],
     keysUrl: PROVIDER_SITES[id].keys,
     tip: 'Get an API key',
-    accessKind: id === 'openrouter' && openrouterFreeOnly ? ('free' as const) : ('api' as const),
+    accessKind: 'api' as const,
   };
 }
 
 export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; autoFocus?: boolean }) {
   const saved = useStore((s) => s.settings.keys[id] ?? '');
-  const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
   const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
   const error = useStore((s) => (id === 'nvidia' ? undefined : s.catalog.errors[id]));
   const count = useStore((s) =>
@@ -50,7 +49,7 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
   const [show, setShow] = useState(false);
   useEffect(() => setValue(saved), [saved]);
 
-  const meta = providerMeta(id, openrouterFreeOnly);
+  const meta = providerMeta(id);
 
   const commit = async () => {
     const v = value.trim();
@@ -112,9 +111,12 @@ export function ProvidersTab() {
   const warning = useKeyWarning();
   const [orQuota, setOrQuota] = useState<OpenRouterKeyQuota | null>(null);
   const orKey = settings.keys.openrouter?.trim() ?? '';
-  const allKeyProviders: KeyProviderId[] = ['openrouter', 'nvidia', ...REMOTE_PROVIDERS.filter((p) => p !== 'openrouter')];
-  const connectedApiCount = allKeyProviders.filter((p) => Boolean(settings.keys[p]?.trim())).length;
-  const [keysOpen, setKeysOpen] = useState(connectedApiCount > 0);
+  const extraKeyProviders: KeyProviderId[] = ['nvidia', ...REMOTE_PROVIDERS.filter((p) => p !== 'openrouter')];
+  const connectedExtra = extraKeyProviders.filter((p) => Boolean(settings.keys[p]?.trim()));
+  const unconnectedExtra = extraKeyProviders.filter((p) => !settings.keys[p]?.trim());
+  const [manageOr, setManageOr] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editingKey, setEditingKey] = useState<KeyProviderId | null>(null);
 
   useEffect(() => {
     if (!orKey) {
@@ -210,12 +212,12 @@ export function ProvidersTab() {
             <AccessBrandIcon id="openrouter" />
             <div className="acc-hero-copy">
               <div className="acc-slot-title">
-                <span className="prov-name">OpenRouter Free</span>
-                <AccessBadge kind="free" />
+                <span className="prov-name">OpenRouter</span>
+                <AccessBadge kind={settings.openrouterFreeOnly ? 'free' : 'api'} />
                 {orKey ? <span className="acc-status is-connected">Connected</span> : null}
               </div>
               <span className="acc-slot-detail faint" data-testid={orQuotaText ? 'or-free-quota' : undefined}>
-                {orQuotaText || (orKey ? 'Ready to chat with free models.' : 'Free AI models, no credit card required.')}
+                {orQuotaText || (orKey ? 'Connected · free & paid models available.' : 'Free AI models via OAuth, no credit card required.')}
               </span>
             </div>
           </div>
@@ -239,11 +241,9 @@ export function ProvidersTab() {
             ) : (
               <span className="acc-active-note">Active</span>
             )}
-            {orKey ? (
-              <Button size="sm" variant="ghost" icon={Link2} onClick={startOpenRouterOAuth}>
-                Reconnect
-              </Button>
-            ) : null}
+            <Button size="sm" variant="ghost" onClick={() => setManageOr((v) => !v)}>
+              {manageOr ? 'Done' : orKey ? 'Manage' : 'Use API key'}
+            </Button>
           </div>
 
           <div className="prov-sub-toggle" title="Keeps your agent on $0 models (image/video billing unchanged)">
@@ -261,6 +261,31 @@ export function ProvidersTab() {
               label="Free models only (:free)"
             />
           </div>
+
+          {manageOr ? (
+            <div className="acc-keys-list">
+              <ProviderRow id="openrouter" autoFocus={!orKey} />
+              {orKey ? (
+                <div className="gw-actions">
+                  <Button size="sm" variant="ghost" icon={Link2} onClick={startOpenRouterOAuth}>
+                    Reconnect OAuth
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      void saveKey('openrouter', '');
+                      if (settings.agent.provider === 'openrouter') stopActiveAgent();
+                      setManageOr(false);
+                      toast('OpenRouter disconnected', 'info');
+                    }}
+                  >
+                    Disconnect
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="acc-slot-row">
@@ -288,7 +313,7 @@ export function ProvidersTab() {
                 Use
               </Button>
             ) : !nvidiaKey ? (
-              <Button size="sm" variant="secondary" onClick={() => setKeysOpen(true)}>
+              <Button size="sm" variant="secondary" onClick={() => setEditingKey('nvidia')}>
                 Add key
               </Button>
             ) : (
@@ -303,20 +328,82 @@ export function ProvidersTab() {
       <LocalGatewaysSection />
 
       <SetGroup icon={KeyRound} title="API keys">
-        <details className="acc-keys-fold" open={keysOpen} onToggle={(e) => setKeysOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary className="acc-keys-summary">
-            <span>Have your own API key?</span>
-            <span className="faint">
-              {connectedApiCount > 0 ? `${connectedApiCount} connected` : 'NVIDIA NIM, OpenRouter, fal.ai, NanoGPT, Atlas'}
-            </span>
-          </summary>
+        {warning ? <div className="prov-error" role="status">{warning}</div> : null}
+        {connectedExtra.map((p) => {
+          const meta = providerMeta(p);
+          const isEditing = editingKey === p;
+          if (isEditing) {
+            return (
+              <div key={p} className="acc-keys-list">
+                <ProviderRow key={p} id={p} />
+                <div className="gw-actions">
+                  <Button size="sm" variant="ghost" onClick={() => setEditingKey(null)}>Done</Button>
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div key={p} className="acc-slot-row" data-provider-status={p}>
+              <div className="acc-slot-lead">
+                <div className="acc-slot-main">
+                  <div className="acc-slot-title">
+                    <span className="prov-name">{meta.label}</span>
+                    <AccessBadge kind={meta.accessKind} />
+                    <span className="acc-status is-connected">Connected</span>
+                  </div>
+                  <span className="acc-slot-detail faint">API key saved</span>
+                </div>
+              </div>
+              <div className="gw-actions">
+                <Button size="sm" variant="ghost" onClick={() => setEditingKey(p)}>Replace</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    void saveKey(p, '');
+                    toast(`${meta.label} disconnected`, 'info');
+                  }}
+                >
+                  Disconnect
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+
+        {editingKey && !connectedExtra.includes(editingKey) ? (
           <div className="acc-keys-list">
-            {warning ? <div className="prov-error" role="status">{warning}</div> : null}
-            {allKeyProviders.map((p) => (
-              <ProviderRow key={p} id={p} />
-            ))}
+            <ProviderRow id={editingKey} autoFocus />
+            <div className="gw-actions">
+              <Button size="sm" variant="ghost" onClick={() => setEditingKey(null)}>Cancel</Button>
+            </div>
           </div>
-        </details>
+        ) : null}
+
+        {unconnectedExtra.length > 0 ? (
+          <div className="acc-keys-list">
+            <Button size="sm" variant="secondary" icon={Plus} onClick={() => setPickerOpen((v) => !v)}>
+              Add API provider
+            </Button>
+            {pickerOpen ? (
+              <div className="gw-actions" role="group" aria-label="Choose API provider">
+                {unconnectedExtra.map((p) => (
+                  <Button
+                    key={p}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingKey(p);
+                      setPickerOpen(false);
+                    }}
+                  >
+                    {providerMeta(p).label.replace(' (Dev credits)', '')}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </SetGroup>
 
       <SetGroup icon={Bell} title="Notifications">
