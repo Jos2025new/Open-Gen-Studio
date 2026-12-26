@@ -11,6 +11,7 @@ import {
   extractCodexText,
   extractImagesFromMessages,
   extractOgsToolCalls,
+  readCodexCachedModels,
   textFromCodexContent,
 } from './host-accounts-parse.js';
 
@@ -400,6 +401,7 @@ export function createHostAccountsHandler(opts = {}) {
           ...(version ? { version } : {}),
         };
       }
+      const models = spec.id === 'codex' && execFileFn === nodeExecFile ? readCodexCachedModels() : [];
       return {
         id: spec.id,
         label: spec.label,
@@ -407,6 +409,7 @@ export function createHostAccountsHandler(opts = {}) {
         status: 'available',
         detail: firstLine(combined) || `Signed in to ${spec.label}.`,
         ...(version ? { version } : {}),
+        ...(models.length ? { models } : {}),
       };
     }
 

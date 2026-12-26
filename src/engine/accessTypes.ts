@@ -14,6 +14,7 @@ export interface HostAccountSlot {
   detail: string;
   installUrl?: string;
   loginHint?: string;
+  models?: Array<{ slug: string; name: string }>;
 }
 
 export type LocalGatewayPreset = 'omniroute' | 'freellm' | 'ollama' | 'lmstudio' | 'custom';

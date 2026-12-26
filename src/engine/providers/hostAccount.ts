@@ -30,12 +30,16 @@ function mergeSlot(base: HostAccountSlot, incoming?: Partial<HostAccountSlot> | 
   const status = typeof incoming.status === 'string' && VALID_STATUSES.has(incoming.status as AccountStatus)
     ? (incoming.status as AccountStatus)
     : base.status;
+  const models = Array.isArray(incoming.models)
+    ? incoming.models.filter((m): m is { slug: string; name: string } => Boolean(m && typeof m.slug === 'string' && typeof m.name === 'string'))
+    : undefined;
   return {
     ...base,
     label: typeof incoming.label === 'string' && incoming.label.trim() ? incoming.label.trim() : base.label,
     runtime: typeof incoming.runtime === 'string' && incoming.runtime.trim() ? incoming.runtime.trim() : base.runtime,
     status,
     detail: typeof incoming.detail === 'string' && incoming.detail.trim() ? incoming.detail.trim() : base.detail,
+    ...(models?.length ? { models } : {}),
   };
 }
 
@@ -120,24 +124,20 @@ export async function testHostAccount(
   }
 }
 
-const HOST_SUB_MODELS: Record<HostAccountId, Array<{ slug: string; name: string }>> = {
-  antigravity: [],
-  codex: [
-    { slug: 'gpt-5.4', name: 'Codex · GPT-5.4' },
-    { slug: 'gpt-5.3-codex', name: 'Codex · GPT-5.3 Codex' },
-    { slug: 'o3', name: 'Codex · o3' },
-  ],
-  claude: [
-    { slug: 'sonnet', name: 'Claude Code · Sonnet' },
-    { slug: 'opus', name: 'Claude Code · Opus' },
-    { slug: 'haiku', name: 'Claude Code · Haiku' },
-  ],
-};
+const CLAUDE_CLI_ALIASES: Array<{ slug: string; name: string }> = [
+  { slug: 'sonnet', name: 'Claude Code · Sonnet' },
+  { slug: 'opus', name: 'Claude Code · Opus' },
+  { slug: 'haiku', name: 'Claude Code · Haiku' },
+];
 
-/** Returns the full Director model entries for a local host account (default + selectable CLI models). */
+/** Returns the full Director model entries for a local host account (default + live discovered CLI models). */
 export function listHostAccountModels(id: HostAccountId): LlmModel[] {
   const slot = findSlot(id);
   if (!slot) return [];
+  const discovered = cachedProbe?.accounts.find((a) => a.id === id)?.models ?? [];
+  const extras = discovered.length
+    ? discovered.map((m) => ({ slug: m.slug, name: `${slot.label.split(' ')[0]} · ${m.name}` }))
+    : (id === 'claude' ? CLAUDE_CLI_ALIASES : []);
   const baseDesc = `Full Director agent via ${slot.label} (OGS app tools + image analysis; uses your CLI's active sign-in).`;
   return [
     {
@@ -147,7 +147,7 @@ export function listHostAccountModels(id: HostAccountId): LlmModel[] {
       vision: true,
       description: baseDesc,
     },
-    ...(HOST_SUB_MODELS[slot.id] ?? []).map((m) => ({
+    ...extras.map((m) => ({
       id: `host:${slot.id}/${m.slug}`,
       name: m.name,
       tools: true,

@@ -1,5 +1,6 @@
 import { setCatalog, setSettings, useStore } from '../store/store';
 import { activeLocalGateway, type HostAccountId } from './accessTypes';
+import { fetchHostAccounts } from './providers/hostAccount';
 import { listLlmModels, pickDefaultLlm, type AgentTier, type LlmModel } from './providers/llm';
 import { isFreeLlmModel, OPENROUTER_FREE_ROUTER } from './providers/openrouterFree';
 import type { LlmProviderId } from './types';
@@ -116,13 +117,14 @@ export function autoActivateOpenRouterAfterOAuth(): boolean {
   return false;
 }
 
-/** Switches the Director agent to a local subscription account and reloads its selectable models. */
+/** Switches the Director agent to a local subscription account and reloads its live discovered models. */
 export function activateHostAccount(id: HostAccountId): void {
   setSettings((s) => ({
     activeHostAccountId: id,
     agent: { ...s.agent, provider: 'host_account', model: `host:${id}`, modelPinned: false },
   }));
   void loadLlmCatalog('host_account', { force: true });
+  void fetchHostAccounts({ preferCache: true }).then(() => loadLlmCatalog('host_account', { force: true }));
 }
 
 /** Disconnects the active local subscription account and falls back to offline if it was the active Director. */

@@ -1,5 +1,6 @@
 /** Pure JSONL / ACP event extractors, OGS tool-call protocol, and multimodal image helpers for server/host-accounts.js. */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const MAX_IMAGES = 8;
@@ -285,4 +286,24 @@ export function buildChatPrompt(body) {
   }
   if (prompt) sections.push(`User:\n${prompt}`);
   return sections.join('\n\n');
+}
+
+/** Reads public listed model slugs from Codex CLI's local models_cache.json (never reads auth/credentials). */
+export function readCodexCachedModels() {
+  try {
+    const raw = readFileSync(join(homedir(), '.codex', 'models_cache.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.models)) return [];
+    const out = [];
+    for (const m of parsed.models) {
+      if (!m || typeof m !== 'object' || m.visibility !== 'list') continue;
+      const slug = typeof m.slug === 'string' ? m.slug.trim() : '';
+      if (!/^[A-Za-z0-9._:-]{1,80}$/.test(slug)) continue;
+      const name = typeof m.display_name === 'string' && m.display_name.trim() ? m.display_name.trim() : slug;
+      out.push({ slug, name });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
