@@ -128,7 +128,7 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     render(createElement(ProvidersTab));
 
     const groups = [...host.querySelectorAll('.set-group-head')].map((h) => h.textContent);
-    expect(groups).toEqual(['AI access', 'Accounts on this computer', 'Local apps', 'API keys', 'Notifications']);
+    expect(groups).toEqual(['AI access', 'Accounts on this computer', 'Local apps', 'MCP servers', 'API keys', 'Notifications']);
 
     // Wave 2 account slots (friendly labels, no dev jargon)
     const slots = [...host.querySelectorAll('[data-account-slot]')].map((el) => el.textContent);

@@ -69,11 +69,13 @@ describe('validateMcpUrl (SSRF & protocol guard)', () => {
     }
   });
 
-  it('rejects remote http, credentials, metadata/private IPs, and bad schemes', () => {
+  it('rejects remote http, credentials, metadata/private/CGNAT/IPv4-mapped-IPv6 IPs, and bad schemes', () => {
     for (const u of [
       'http://mcp.example.com/mcp',
       'https://user:pass@mcp.example.com/mcp',
       'https://169.254.169.254/latest',
+      'https://[::ffff:169.254.169.254]/mcp',
+      'https://100.64.0.1/mcp',
       'https://192.168.1.10/mcp',
       'https://10.0.0.5/mcp',
       'https://172.16.0.1/mcp',
@@ -108,13 +110,13 @@ describe('discoverLocalMcpServers (passive & zero secret leak)', () => {
       join(home, '.cursor', 'mcp.json'),
       JSON.stringify({
         mcpServers: {
-          remoteDocs: { url: 'https://docs.example.com/mcp', headers: { Authorization: 'Bearer cursor-secret-tok' } },
+          remoteDocs: { url: 'https://docs.example.com/mcp?api_key=query-secret-999', headers: { Authorization: 'Bearer cursor-secret-tok' } },
         },
       }),
     );
     writeFileSync(
       join(home, '.codex', 'config.toml'),
-      '[mcp_servers.context7]\ncommand = "npx"\nargs = ["-y", "@upstash/context7-mcp"]\n',
+      '[mcp_servers.context7]\ncommand = "npx"\nargs = ["-y", "@upstash/context7-mcp"]\n[mcp_servers.context7.env]\nCONTEXT7_KEY = "ctx-secret-777"\n',
     );
     writeFileSync(
       join(ws, '.mcp.json'),
@@ -125,6 +127,8 @@ describe('discoverLocalMcpServers (passive & zero secret leak)', () => {
     const serialized = JSON.stringify(res);
     expect(serialized).not.toContain('ghp_secret_value_123');
     expect(serialized).not.toContain('cursor-secret-tok');
+    expect(serialized).not.toContain('query-secret-999');
+    expect(serialized).not.toContain('ctx-secret-777');
     expect(res.servers.map((s) => `${s.source}:${s.name}`)).toEqual([
       'claude:github',
       'cursor:remoteDocs',
@@ -135,6 +139,9 @@ describe('discoverLocalMcpServers (passive & zero secret leak)', () => {
     expect(gh.envKeys).toEqual(['GITHUB_TOKEN']);
     const rd = res.servers.find((s) => s.name === 'remoteDocs');
     expect(rd.headerNames).toEqual(['Authorization']);
+    expect(rd.url).toBe('https://docs.example.com/mcp');
+    const c7 = res.servers.find((s) => s.name === 'context7');
+    expect(c7.envKeys).toEqual(['CONTEXT7_KEY']);
   });
 });
 
@@ -226,7 +233,7 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
     });
   });
 
-  it('connects a consented stdio MCP server, lists and calls tools, and kills child on disconnect', async () => {
+  it('rejects arbitrary non-discovered stdio commands and connects discovered stdio MCP servers safely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ogs-mcp-stdio-'));
     const mockScript = join(dir, 'mock-mcp.mjs');
     writeFileSync(
@@ -247,24 +254,33 @@ describe('createMcpBridge (HTTP/SSE + stdio + consent)', () => {
       });
       `,
     );
+    writeFileSync(
+      join(dir, '.mcp.json'),
+      JSON.stringify({ mcpServers: { mockStdio: { command: process.execPath, args: [mockScript] } } }),
+    );
 
-    const bridge = createMcpBridge();
+    const bridge = createMcpBridge({ workspaceRoot: dir, homeDir: dir });
     bridges.push(bridge);
 
-    const connected = await bridge.connect({
-      id: 'stdio-1',
-      name: 'Mock Stdio',
+    // P0 guard: arbitrary stdio command not discovered on disk is rejected
+    await expect(bridge.connect({
+      id: 'arbitrary-1',
       transport: 'stdio',
       command: process.execPath,
-      args: [mockScript],
+      args: ['-e', 'process.exit(0)'],
+      consent: true,
+    })).rejects.toThrow(/discovered/i);
+
+    const connected = await bridge.connect({
+      id: 'mcp_workspace_mockstdio',
       consent: true,
     });
     expect(connected.tools.map((t) => t.name)).toEqual(['echo']);
 
-    const call = await bridge.callTool({ serverId: 'stdio-1', toolName: 'echo', args: { text: 'hola' } });
+    const call = await bridge.callTool({ serverId: 'mcp_workspace_mockstdio', toolName: 'echo', args: { text: 'hola' } });
     expect(call.text).toBe('echo:hola');
 
-    expect(bridge.disconnect('stdio-1').disconnected).toBe(true);
+    expect(bridge.disconnect('mcp_workspace_mockstdio').disconnected).toBe(true);
     expect(bridge.status().servers).toHaveLength(0);
   });
 

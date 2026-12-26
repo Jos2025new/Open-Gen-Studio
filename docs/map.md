@@ -21,9 +21,9 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 612 | 494 |
-| [store.ts](../src/store/store.ts) | 446 | 555 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 232 | 2 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 173 | 1 |
+| [store.ts](../src/store/store.ts) | 447 | 556 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 233 | 2 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 174 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 118 | 135 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 106 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 183 |
@@ -54,7 +54,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/node` | 35 | 50 |
 | `src/components/omni` | 6 | 6 |
 | `src/components/projects` | 9 | 1 |
-| `src/components/shell` | 50 | 52 |
+| `src/components/shell` | 51 | 53 |
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 9 | 12 |
 | `src/components/ui` | 34 | 42 |
@@ -67,6 +67,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/fx` | 8 | 17 |
 | `src/engine/gpu` | 7 | 2 |
 | `src/engine/guides` | 1 | 1 |
+| `src/engine/mcp` | 1 | 1 |
 | `src/engine/money` | 4 | 12 |
 | `src/engine/nodecore` | 23 | 59 |
 | `src/engine/nodes` | 8 | 38 |
@@ -74,10 +75,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 19 | 109 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 51 | 621 |
-| `src/store` | 26 | 561 |
+| `src/lib` | 51 | 622 |
+| `src/store` | 26 | 562 |
 
-337 de 1087 módulos no tienen ningún test que los importe directamente.
+337 de 1089 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

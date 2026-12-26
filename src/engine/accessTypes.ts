@@ -36,8 +36,8 @@ export interface McpServerConfig {
   source: McpServerSource;
   sourceLabel?: string;
   url?: string;
-  /** Optional Bearer/Authorization header for manual URL servers (stripped on ZIP export). */
-  authHeader?: string;
+  /** True when the user supplied an ephemeral Bearer token on connect (never persisted in settings). */
+  hasAuth?: boolean;
   command?: string;
   args?: string[];
   envKeys?: string[];

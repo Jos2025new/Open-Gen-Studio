@@ -1,5 +1,6 @@
 // Server-side MCP bridge with explicit consent, passive discovery, Streamable HTTP + stdio transports, and strict bounds.
 import { spawn, execFile } from 'node:child_process';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { discoverLocalMcpServers, resolveDiscoveredMcpConfig } from './mcp-discover.js';
 
 const MAX_ACTIVE_SERVERS = 4;
@@ -10,15 +11,24 @@ const RPC_TIMEOUT_MS = 30_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const BASE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'TERM', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC'];
 
-function isPrivateOrReservedHost(hostname) {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (!h || h === '0.0.0.0' || h === '::' || h.endsWith('.local')) return true;
-  if (/^127\./.test(h) && h !== '127.0.0.1') return true;
+function isPrivateOrReservedIp(ip) {
+  const h = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h || h === '0.0.0.0' || h === '::' || h === '::1') return true;
+  if (h.startsWith('::ffff:')) return true;
+  if (/^127\./.test(h)) return true;
   if (/^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+  const m100 = /^100\.(\d+)\./.exec(h);
+  if (m100 && Number(m100[1]) >= 64 && Number(m100[1]) <= 127) return true;
   const m172 = /^172\.(\d+)\./.exec(h);
   if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
   if (/^(fc|fd|fe8|fe9|fea|feb)/i.test(h)) return true;
   return false;
+}
+
+function isPrivateOrReservedHost(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h || h.endsWith('.local')) return true;
+  return isPrivateOrReservedIp(h);
 }
 
 /** Validates an MCP HTTP(S) URL: loopback allows http(s), remote requires https and rejects private/LAN/metadata hosts. */
@@ -33,14 +43,53 @@ export function validateMcpUrl(raw) {
     return { ok: false, error: 'MCP URL must not contain embedded credentials.' };
   }
   const host = u.hostname.toLowerCase();
-  if (LOOPBACK_HOSTS.has(host)) return { ok: true, url: u.href };
+  if (LOOPBACK_HOSTS.has(host)) return { ok: true, url: u.href, loopback: true };
   if (u.protocol !== 'https:') {
     return { ok: false, error: 'Remote MCP servers must use https:// (http:// is allowed only on localhost/127.0.0.1).' };
   }
   if (isPrivateOrReservedHost(host)) {
     return { ok: false, error: 'Private, link-local, or reserved host addresses are not allowed.' };
   }
-  return { ok: true, url: u.href };
+  return { ok: true, url: u.href, loopback: false };
+}
+
+async function assertRemoteDnsSafe(urlStr) {
+  const u = new URL(urlStr);
+  const host = u.hostname.toLowerCase();
+  if (LOOPBACK_HOSTS.has(host)) return;
+  const records = await dnsLookup(host, { all: true }).catch(() => null);
+  if (!records || !records.length) throw new Error(`Could not resolve MCP host "${host}".`);
+  for (const rec of records) {
+    if (isPrivateOrReservedIp(rec.address)) {
+      throw new Error('MCP host resolves to a private, loopback, or reserved address.');
+    }
+  }
+}
+
+async function readBoundedText(res, maxBytes = MAX_LINE_BYTES) {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error('MCP HTTP response exceeded size limit.');
+    return text;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('MCP HTTP response exceeded size limit.');
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function safeChildEnv(extraEnv = {}) {
@@ -144,8 +193,10 @@ function parseSseJsonRpc(bodyText, expectId) {
 function createHttpSession(url, headers = {}) {
   let nextId = 1;
   let sessionId = null;
+  const inflight = new Set();
 
   async function request(method, params, isNotification = false) {
+    await assertRemoteDnsSafe(url);
     const id = isNotification ? undefined : nextId++;
     const payload = isNotification
       ? { jsonrpc: '2.0', method, ...(params !== undefined ? { params } : {}) }
@@ -157,6 +208,7 @@ function createHttpSession(url, headers = {}) {
       ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
     };
     const ctrl = new AbortController();
+    inflight.add(ctrl);
     const timer = setTimeout(() => ctrl.abort(), RPC_TIMEOUT_MS);
     try {
       const res = await fetch(url, {
@@ -172,7 +224,7 @@ function createHttpSession(url, headers = {}) {
       const sid = res.headers.get('mcp-session-id');
       if (sid) sessionId = sid;
       if (isNotification) return null;
-      const text = await res.text();
+      const text = await readBoundedText(res);
       if (!res.ok) {
         throw new Error(`MCP HTTP ${res.status}: ${text.slice(0, 240) || res.statusText}`);
       }
@@ -183,6 +235,7 @@ function createHttpSession(url, headers = {}) {
       return msg.result;
     } finally {
       clearTimeout(timer);
+      inflight.delete(ctrl);
     }
   }
 
@@ -190,17 +243,18 @@ function createHttpSession(url, headers = {}) {
     request,
     close() {
       sessionId = null;
+      for (const ctrl of inflight) ctrl.abort();
+      inflight.clear();
     },
   };
 }
 
-function createStdioSession(command, args = [], extraEnv = {}, cwd = undefined) {
+function createStdioSession(command, args = [], extraEnv = {}, onExit = undefined) {
   const child = spawn(command, args, {
     shell: false,
     stdio: ['pipe', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
     env: safeChildEnv(extraEnv),
-    ...(cwd ? { cwd } : {}),
   });
 
   let nextId = 1;
@@ -217,8 +271,15 @@ function createStdioSession(command, args = [], extraEnv = {}, cwd = undefined) 
     pending.clear();
   };
 
-  child.on('error', (err) => rejectAll(new Error(`Failed to start MCP server: ${err.message}`)));
-  child.on('exit', (code, signal) => rejectAll(new Error(`MCP server exited (${signal ?? code ?? 'closed'})`)));
+  child.stdin?.on('error', () => undefined);
+  child.on('error', (err) => {
+    rejectAll(new Error(`Failed to start MCP server: ${err.message}`));
+    onExit?.();
+  });
+  child.on('exit', (code, signal) => {
+    rejectAll(new Error(`MCP server exited (${signal ?? code ?? 'closed'})`));
+    onExit?.();
+  });
 
   child.stdout?.setEncoding('utf8');
   child.stdout?.on('data', (chunk) => {
@@ -281,8 +342,15 @@ function createStdioSession(command, args = [], extraEnv = {}, cwd = undefined) 
 export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}) {
   /** @type {Map<string, { id: string, name: string, transport: 'http' | 'stdio', session: { request: Function, close: Function }, tools: Array<{ name: string, description: string, inputSchema: object }>, serverInfo: object | null }>} */
   const active = new Map();
+  /** @type {Map<string, { session: { close: Function }, aborted: boolean }>} */
+  const connecting = new Map();
 
   const cleanupAll = () => {
+    for (const entry of connecting.values()) {
+      entry.aborted = true;
+      try { entry.session.close(); } catch { /* ignore */ }
+    }
+    connecting.clear();
     for (const entry of active.values()) {
       try { entry.session.close(); } catch { /* ignore */ }
     }
@@ -298,15 +366,12 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}
     const id = typeof payload.id === 'string' && payload.id.trim() ? payload.id.trim().slice(0, 80) : '';
     if (!id) throw new Error('MCP server id is required.');
 
-    if (!active.has(id) && active.size >= MAX_ACTIVE_SERVERS) {
+    if (!active.has(id) && active.size + connecting.size >= MAX_ACTIVE_SERVERS) {
       throw new Error(`Maximum of ${MAX_ACTIVE_SERVERS} active MCP servers reached. Disconnect one first.`);
     }
 
-    // If reconnecting an existing id, cleanly stop the old session first.
-    if (active.has(id)) {
-      active.get(id).session.close();
-      active.delete(id);
-    }
+    // Stop any previous active or in-flight session for this id.
+    disconnect(id);
 
     const discovered = id.startsWith('mcp_') ? await resolveDiscoveredMcpConfig(id, discoverOpts) : null;
     const transport = discovered ? discovered.publicInfo.transport : payload.transport;
@@ -316,7 +381,7 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}
 
     let session;
     if (transport === 'http') {
-      const targetUrl = discovered ? discovered.publicInfo.url : payload.url;
+      const targetUrl = discovered ? (discovered.secrets.url || discovered.publicInfo.url) : payload.url;
       const check = validateMcpUrl(targetUrl);
       if (!check.ok) throw new Error(check.error);
       const headers = { ...(discovered?.secrets.headers ?? {}) };
@@ -326,13 +391,24 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}
       }
       session = createHttpSession(check.url, headers);
     } else if (transport === 'stdio') {
-      const command = discovered ? discovered.publicInfo.command : (typeof payload.command === 'string' ? payload.command.trim() : '');
-      const args = discovered ? discovered.publicInfo.args : (Array.isArray(payload.args) ? payload.args.filter((a) => typeof a === 'string').slice(0, 64) : []);
-      if (!command) throw new Error('MCP stdio command is required.');
-      session = createStdioSession(command, args, discovered?.secrets.env ?? {});
+      // Security: stdio commands can ONLY come from a passively discovered local MCP config file, never arbitrary HTTP bodies.
+      if (!discovered || discovered.publicInfo.transport !== 'stdio') {
+        throw new Error('Local stdio MCP servers must be discovered from a local MCP config file before connecting.');
+      }
+      session = createStdioSession(
+        discovered.publicInfo.command,
+        discovered.publicInfo.args,
+        discovered.secrets.env ?? {},
+        () => {
+          if (active.get(id)?.session === session) active.delete(id);
+        },
+      );
     } else {
       throw new Error('Unsupported MCP transport (expected "http" or "stdio").');
     }
+
+    const token = { session, aborted: false };
+    connecting.set(id, token);
 
     try {
       const initRes = await session.request('initialize', {
@@ -340,26 +416,38 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined } = {}
         capabilities: {},
         clientInfo: { name: 'open-gen-studio', version: '0.6.0' },
       });
+      if (token.aborted) throw new Error('MCP connection was stopped.');
       await session.request('notifications/initialized', undefined, true).catch(() => undefined);
       const toolsRes = await session.request('tools/list', {});
+      if (token.aborted) throw new Error('MCP connection was stopped.');
       const tools = normalizeTools(toolsRes?.tools);
       const serverInfo = initRes?.serverInfo && typeof initRes.serverInfo === 'object' ? initRes.serverInfo : null;
+      connecting.delete(id);
       active.set(id, { id, name, transport, session, tools, serverInfo });
       return { id, name, transport, status: 'connected', serverInfo, tools };
     } catch (err) {
+      if (connecting.get(id) === token) connecting.delete(id);
       session.close();
       throw err;
     }
   }
 
   function disconnect(serverId) {
+    let disconnected = false;
+    const inflight = connecting.get(serverId);
+    if (inflight) {
+      inflight.aborted = true;
+      inflight.session.close();
+      connecting.delete(serverId);
+      disconnected = true;
+    }
     const entry = active.get(serverId);
     if (entry) {
       entry.session.close();
       active.delete(serverId);
-      return { ok: true, id: serverId, disconnected: true };
+      disconnected = true;
     }
-    return { ok: true, id: serverId, disconnected: false };
+    return { ok: true, id: serverId, disconnected };
   }
 
   function status() {

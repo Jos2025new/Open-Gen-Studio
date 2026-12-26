@@ -56,11 +56,6 @@ export function useMcpRuntime(): RuntimeMap {
   );
 }
 
-/** Snapshot of current runtime MCP state (for non-React callers & tests). */
-export function getMcpRuntime(): RuntimeMap {
-  return runtimeState;
-}
-
 /** Resets in-memory MCP runtime state (intended for tests). */
 export function resetMcpRuntime(): void {
   runtimeState = {};
@@ -76,7 +71,7 @@ function sanitizeSegment(raw: string, maxLen: number): string {
     .slice(0, maxLen) || 'x';
 }
 
-export function mcpToolFullName(serverId: string, toolName: string): string {
+function mcpToolFullName(serverId: string, toolName: string): string {
   const s = sanitizeSegment(serverId.replace(/^mcp_/, ''), 20);
   const t = sanitizeSegment(toolName, 36);
   return `mcp__${s}__${t}`.slice(0, 64);
@@ -161,17 +156,15 @@ export async function syncMcpStatus(): Promise<void> {
   emit();
 }
 
-/** Connects an MCP server after explicit user consent. */
-export async function connectMcpServer(server: McpServerConfig): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
+/** Connects an MCP server after explicit user consent. Optional authHeader is kept server-side in memory only. */
+export async function connectMcpServer(server: McpServerConfig, authHeader?: string): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
   setRuntime(server.id, { id: server.id, status: 'connecting', tools: runtimeState[server.id]?.tools ?? [] });
   const res = await postMcp<{ tools?: McpToolInfo[] }>('connect', {
     id: server.id,
     name: server.name,
     transport: server.transport,
     url: server.url,
-    authHeader: server.authHeader,
-    command: server.command,
-    args: server.args,
+    ...(authHeader?.trim() ? { authHeader: authHeader.trim() } : {}),
     consent: true,
   });
   if (!res.ok) {

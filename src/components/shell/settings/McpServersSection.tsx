@@ -36,9 +36,11 @@ function isValidClientMcpUrl(raw: string): boolean {
   }
 }
 
+const EMPTY_SERVERS: McpServerConfig[] = [];
+
 /** Settings -> Models & Access -> MCP servers: connect by URL or passively detect local configs with explicit consent. */
 export function McpServersSection() {
-  const servers = useStore((s) => s.settings.mcpServers ?? []);
+  const servers = useStore((s) => s.settings.mcpServers ?? EMPTY_SERVERS);
   const runtime = useMcpRuntime();
 
   const [addingUrl, setAddingUrl] = useState(false);
@@ -61,10 +63,10 @@ export function McpServersSection() {
     }));
   };
 
-  const handleConnect = async (server: McpServerConfig) => {
+  const handleConnect = async (server: McpServerConfig, ephemeralAuth?: string) => {
     setConfirmingId(null);
     updateServer(server.id, { consented: true });
-    const res = await connectMcpServer({ ...server, consented: true });
+    const res = await connectMcpServer({ ...server, consented: true }, ephemeralAuth);
     if (res.ok) {
       toast(`${server.name} connected (${res.tools.length} ${res.tools.length === 1 ? 'tool' : 'tools'})`, 'success');
     } else {
@@ -100,13 +102,14 @@ export function McpServersSection() {
     }
     let fallbackName = 'MCP Server';
     try { fallbackName = new URL(cleanUrl).hostname; } catch { /* ignore */ }
+    const token = authHeader.trim();
     const created: McpServerConfig = {
       id: `url_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim() || fallbackName,
       transport: 'http',
       source: 'manual',
       url: cleanUrl,
-      ...(authHeader.trim() ? { authHeader: authHeader.trim() } : {}),
+      ...(token ? { hasAuth: true } : {}),
       consented: true,
       allowedTools: '*',
     };
@@ -116,7 +119,7 @@ export function McpServersSection() {
     setUrl('');
     setAuthHeader('');
     setFormError('');
-    await handleConnect(created);
+    await handleConnect(created, token || undefined);
   };
 
   const handleDiscover = async () => {

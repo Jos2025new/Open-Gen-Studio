@@ -112,6 +112,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [109: Propiedades semánticas de documento/páginas, Outline jerárquico, PDF bookmarks/meta y controles contextuales en embebido (2026-12-25)](109-doc-pages-props-outline.md).
 - [110: Models & Access — cuotas gratuitas (OpenRouter `:free`/OAuth PKCE, NVIDIA NIM), gateways locales loopback-only (OmniRoute/FreeLLMAPI/Ollama/LM Studio) y onboarding guiado (2026-12-25)](110-models-access-free-gateways.md).
 - [111: Oleada 2 — Suscripciones del equipo (Antigravity `agy acp`, Codex/ChatGPT, Claude Code) con detección en vivo y activación en 1 clic (2026-12-25)](111-wave2-host-subscriptions.md).
+- [112: Detección de claves del entorno (sin revelar secretos), MCP con consentimiento por servidor/herramienta y capacidad `tools` en gateways locales (2026-12-26)](112-env-keys-mcp-consent.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

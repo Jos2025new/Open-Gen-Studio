@@ -1,5 +1,5 @@
 // Passive discovery of local MCP server configurations (Claude, Cursor, Antigravity, Codex, Workspace).
-// Strictly read-only: NEVER spawns processes, NEVER opens network connections, and NEVER returns env/header secret values to the browser.
+// Strictly read-only: NEVER spawns processes, NEVER opens network connections, and NEVER returns env/header/query secret values to the browser.
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -14,49 +14,68 @@ function slugify(raw) {
     .slice(0, 40) || 'server';
 }
 
-function stripUrlCredentials(raw) {
+function parseCleanUrls(raw) {
   try {
     const u = new URL(String(raw).trim());
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
     u.username = '';
     u.password = '';
-    return u.href;
+    const fullUrl = u.href;
+    const pub = new URL(fullUrl);
+    pub.search = '';
+    pub.hash = '';
+    return { publicUrl: pub.href, fullUrl };
   } catch {
-    return '';
+    return null;
   }
 }
 
-/** Minimal safe parser for `[mcp_servers.<name>]` sections in `~/.codex/config.toml`. */
+/** Minimal safe parser for `[mcp_servers.<name>]`, `.env`, and `.http_headers` sections in `~/.codex/config.toml`. */
 export function parseCodexTomlMcp(text) {
   const out = {};
   if (typeof text !== 'string' || !text.includes('mcp_servers')) return out;
   let current = null;
+  let subtable = null;
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-    const sec = /^\[mcp_servers\.([A-Za-z0-9_.-]+)\]$/.exec(line);
+    const sec = /^\[mcp_servers\.([A-Za-z0-9_-]+)(?:\.(env|http_headers))?\]$/.exec(line);
     if (sec) {
       current = sec[1];
+      subtable = sec[2] ?? null;
       out[current] = out[current] ?? {};
+      if (subtable === 'env') out[current].env = out[current].env ?? {};
+      if (subtable === 'http_headers') out[current].headers = out[current].headers ?? {};
       continue;
     }
     if (line.startsWith('[')) {
       current = null;
+      subtable = null;
       continue;
     }
     if (!current) continue;
-    const kv = /^([A-Za-z0-9_-]+)\s*=\s*(.+)$/.exec(line);
+    const kv = /^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/.exec(line);
     if (!kv) continue;
     const key = kv[1];
     const valRaw = kv[2].replace(/\s+#.*$/, '').trim();
-    if (key === 'command' || key === 'url') {
-      const m = /^["'](.*)["']$/.exec(valRaw);
-      if (m) out[current][key] = m[1];
-    } else if (key === 'args' && valRaw.startsWith('[') && valRaw.endsWith(']')) {
-      try {
-        const arr = JSON.parse(valRaw.replace(/'/g, '"'));
-        if (Array.isArray(arr)) out[current].args = arr.filter((x) => typeof x === 'string');
-      } catch { /* ignore malformed inline array */ }
+    const strMatch = /^["'](.*)["']$/.exec(valRaw);
+    if (subtable === 'env' && strMatch) {
+      out[current].env[key] = strMatch[1];
+      continue;
+    }
+    if (subtable === 'http_headers' && strMatch) {
+      out[current].headers[key] = strMatch[1];
+      continue;
+    }
+    if (!subtable) {
+      if ((key === 'command' || key === 'url') && strMatch) {
+        out[current][key] = strMatch[1];
+      } else if (key === 'args' && valRaw.startsWith('[') && valRaw.endsWith(']')) {
+        try {
+          const arr = JSON.parse(valRaw.replace(/'/g, '"'));
+          if (Array.isArray(arr)) out[current].args = arr.filter((x) => typeof x === 'string');
+        } catch { /* ignore malformed inline array */ }
+      }
     }
   }
   return out;
@@ -72,8 +91,8 @@ function normalizeEntry(name, raw, source, sourceLabel) {
   const headerNames = rawHeaders ? Object.keys(rawHeaders).filter((k) => typeof k === 'string') : [];
 
   if (typeof rawUrl === 'string' && rawUrl.trim()) {
-    const cleanUrl = stripUrlCredentials(rawUrl);
-    if (!cleanUrl) return null;
+    const urls = parseCleanUrls(rawUrl);
+    if (!urls) return null;
     return {
       publicInfo: {
         id,
@@ -81,10 +100,11 @@ function normalizeEntry(name, raw, source, sourceLabel) {
         transport: 'http',
         source,
         sourceLabel,
-        url: cleanUrl,
+        url: urls.publicUrl,
         ...(headerNames.length ? { headerNames } : {}),
       },
       secrets: {
+        url: urls.fullUrl,
         headers: rawHeaders ? Object.fromEntries(Object.entries(rawHeaders).filter(([, v]) => typeof v === 'string')) : {},
         env: {},
       },
@@ -107,6 +127,7 @@ function normalizeEntry(name, raw, source, sourceLabel) {
         ...(envKeys.length ? { envKeys } : {}),
       },
       secrets: {
+        url: '',
         headers: {},
         env: rawEnv ? Object.fromEntries(Object.entries(rawEnv).filter(([, v]) => typeof v === 'string')) : {},
       },
@@ -168,7 +189,7 @@ async function scanAll({ homeDir = homedir(), workspaceRoot = '' } = {}) {
 
 /**
  * Passively discovers local MCP servers from known config files.
- * Never executes any command and never returns env/header secret values.
+ * Never executes any command and never returns env/header/query secret values.
  */
 export async function discoverLocalMcpServers(opts = {}) {
   const map = await scanAll(opts);
@@ -176,7 +197,7 @@ export async function discoverLocalMcpServers(opts = {}) {
 }
 
 /**
- * Server-side only: resolves the original config + secret env/headers for a discovered server id
+ * Server-side only: resolves the original config + secret env/headers/url for a discovered server id
  * after the user explicitly consents to connect it.
  */
 export async function resolveDiscoveredMcpConfig(serverId, opts = {}) {

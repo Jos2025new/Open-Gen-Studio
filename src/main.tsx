@@ -11,6 +11,7 @@ import '@xyflow/react/dist/style.css';
 import { loadCatalogs } from './engine/catalog';
 import { autoActivateOpenRouterAfterOAuth } from './engine/llmCatalog';
 import { startKeySync } from './engine/providerKeys';
+import { syncMcpStatus } from './engine/mcp/mcpClient';
 import { completeOpenRouterPkceFromUrl } from './engine/providers/openrouterFree';
 import { toast, useStore } from './store/store';
 // Registers the load migration into the store; explicit so a saved v1 graph is upgraded whatever else loads first.
@@ -84,6 +85,7 @@ installActiveKit();
 installOwnFonts();
 
 startKeySync();
+void syncMcpStatus();
 if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
   const oauthHref = window.location.href;
   const stripOAuthCode = () => {
