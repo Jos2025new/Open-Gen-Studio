@@ -133,7 +133,7 @@ export function activateHostAccount(id: HostAccountId): void {
 /** Disconnects the active local subscription account and falls back to offline if it was the active Director. */
 export function deactivateHostAccount(): void {
   setSettings((s) => ({
-    activeHostAccountId: undefined,
+    activeHostAccountId: '',
     ...(s.agent.provider === 'host_account'
       ? { agent: { ...s.agent, provider: 'offline', model: '', modelPinned: false } }
       : {}),

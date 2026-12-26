@@ -31,8 +31,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 51 |
 | [media.ts](../src/lib/media.ts) | 72 | 101 |
 | [raster.ts](../src/engine/design/raster.ts) | 67 | 52 |
-| [catalog.ts](../src/engine/catalog.ts) | 62 | 37 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 61 | 3 |
+| [catalog.ts](../src/engine/catalog.ts) | 61 | 37 |
 | [ops.ts](../src/engine/ops.ts) | 60 | 24 |
 | [pages.ts](../src/engine/design/pages.ts) | 56 | 26 |
 | [libraryTypes.ts](../src/engine/libraryTypes.ts) | 52 | 15 |
@@ -47,7 +47,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | --- | --- | --- |
 | `src` | 2 | 0 |
 | `src/components/assets` | 18 | 14 |
-| `src/components/chat` | 28 | 30 |
+| `src/components/chat` | 28 | 31 |
 | `src/components/composer` | 20 | 28 |
 | `src/components/designer` | 191 | 125 |
 | `src/components/gallery` | 16 | 17 |
@@ -77,7 +77,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 621 |
 | `src/store` | 26 | 561 |
 
-338 de 1087 módulos no tienen ningún test que los importe directamente.
+337 de 1087 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

@@ -344,7 +344,12 @@ export function ChatProfileEditor({
               </div>
               <div className="field">
                 <span className="field-label">Model</span>
-                <ProfileLlmPicker models={providerModels} value={customModel} onChange={setCustomModel} />
+                <ProfileLlmPicker
+                  models={providerModels}
+                  value={customModel}
+                  onChange={setCustomModel}
+                  lockedFree={customProvider === 'openrouter' && Boolean(settings.openrouterFreeOnly)}
+                />
               </div>
             </>
           ) : null}

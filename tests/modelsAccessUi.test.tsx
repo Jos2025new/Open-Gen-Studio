@@ -16,6 +16,7 @@ vi.mock('../src/engine/catalog', async (orig) => ({
 import { AccessBadge, accessKindForLlm } from '../src/components/ui/AccessBadge';
 import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../src/components/ui/LlmFilters';
 import { AgentModelControls } from '../src/components/composer/AgentModelControls';
+import { ProfileLlmPicker } from '../src/components/chat/ProfileLlmPicker';
 import { SettingsPanel } from '../src/components/shell/SettingsPanel';
 import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import { LocalGatewaysSection } from '../src/components/shell/settings/LocalGatewaysSection';
@@ -406,6 +407,16 @@ describe('LlmFilters', () => {
       if (fam.getAttribute('aria-expanded') === 'false') act(() => (fam as HTMLButtonElement).click());
     }
     const text = document.body.textContent ?? '';
+    expect(text).toContain('Free Router');
+    expect(text).toContain('Llama 3.3 Free');
+    expect(text).toContain('Zero Price');
+    expect(text).not.toContain('GPT Paid');
+  });
+
+  it('ProfileLlmPicker hides paid models when lockedFree is true (custom profile respects openrouterFreeOnly)', () => {
+    const onChange = vi.fn();
+    render(createElement(ProfileLlmPicker, { models, value: 'openai/gpt-4o', onChange, lockedFree: true }));
+    const text = host.textContent ?? '';
     expect(text).toContain('Free Router');
     expect(text).toContain('Llama 3.3 Free');
     expect(text).toContain('Zero Price');

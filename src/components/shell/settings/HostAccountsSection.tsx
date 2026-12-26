@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ExternalLink, RefreshCw, Users } from '../../ui/icons';
 import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type HostAccountId, type HostAccountSlot } from '../../../engine/accessTypes';
-import { loadLlmCatalog } from '../../../engine/catalog';
+import { activateHostAccount, deactivateHostAccount } from '../../../engine/llmCatalog';
 import { fetchHostAccounts, testHostAccount } from '../../../engine/providers/hostAccount';
-import { setSettings, toast, useStore } from '../../../store/store';
+import { toast, useStore } from '../../../store/store';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
@@ -62,26 +62,12 @@ export function HostAccountsSection() {
   }, [probeAccounts]);
 
   const activateAccount = (id: HostAccountId, label: string) => {
-    setSettings((s) => ({
-      activeHostAccountId: id,
-      agent: {
-        ...s.agent,
-        provider: 'host_account',
-        model: `host:${id}`,
-        modelPinned: false,
-      },
-    }));
-    void loadLlmCatalog('host_account', { force: true });
+    activateHostAccount(id);
     toast(`${label} is active for your agent`, 'success');
   };
 
   const disconnectAccount = (label: string) => {
-    setSettings((s) => ({
-      activeHostAccountId: '',
-      ...(s.agent.provider === 'host_account'
-        ? { agent: { ...s.agent, provider: 'offline', model: '', modelPinned: false } }
-        : {}),
-    }));
+    deactivateHostAccount();
     toast(`${label} disconnected`, 'info');
   };
 
