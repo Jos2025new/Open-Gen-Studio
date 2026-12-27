@@ -1,5 +1,8 @@
+import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { DesignDoc, RasterLayer, TextLayer, VectorLayer } from '../types';
+import { loadBundledFont } from '../design/exportFontFiles';
+import { woffToSfnt } from '../design/exportText';
 import { partitionLayersByPage } from '../design/pageOps';
 import { activePageOf, pagesOf } from '../design/pages';
 import { getBuffer } from '../design/raster';
@@ -21,6 +24,8 @@ export interface SearchablePdfOptions {
   keywords?: string[];
   /** Optional PNG bytes provider for raster layers (used in headless/Node tests). */
   rasterPng?: (layer: RasterLayer) => Promise<Uint8Array | null> | Uint8Array | null;
+  /** Optional WOFF/TTF font loader override (defaults to bundled Inter WOFF converted to SFNT). */
+  fontBytes?: (family: string, weight: number) => Promise<Uint8Array | null> | Uint8Array | null;
 }
 
 export interface SearchablePdfResult {
@@ -162,7 +167,28 @@ function formatListText(layer: TextLayer): string {
     .join('\n');
 }
 
-/** Export a Designer document to a standard multi-page searchable PDF with selectable text. */
+async function loadDefaultInterWoff(weight: number): Promise<Uint8Array | null> {
+  return loadBundledFont('Inter', weight);
+}
+
+function wrapEmbeddedText(raw: string, font: PDFFont, fontSizePt: number, maxWidthPt: number): string[] {
+  const safe = raw.normalize('NFC').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\t/g, ' ').replace(/\u00A0/g, ' ');
+  const out: string[] = [];
+  for (const para of safe.split('\n')) {
+    if (!para.trim()) { out.push(''); continue; }
+    const words = para.split(/\s+/);
+    let cur = words[0] ?? '';
+    for (let i = 1; i < words.length; i++) {
+      const next = `${cur} ${words[i]}`;
+      if (maxWidthPt <= 0 || font.widthOfTextAtSize(next, fontSizePt) <= maxWidthPt) cur = next;
+      else { out.push(cur); cur = words[i]; }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+/** Export a Designer document to a standard multi-page searchable PDF with embedded TrueType fonts & selectable text. */
 export async function exportDocToSearchablePdf(
   doc: DesignDoc,
   opts: SearchablePdfOptions = {},
@@ -176,14 +202,41 @@ export async function exportDocToSearchablePdf(
   const layersByPage = partitionLayersByPage(visibleLayers, all);
 
   const pdfDoc = await PDFDocument.create();
-  const fontCache = new Map<FontKey, PDFFont>();
-  const getFont = async (key: FontKey): Promise<PDFFont> => {
-    let f = fontCache.get(key);
+  pdfDoc.registerFontkit(fontkit);
+
+  const stdFontCache = new Map<FontKey, PDFFont>();
+  const embeddedCache = new Map<string, PDFFont | null>();
+
+  const getFont = async (layer: TextLayer): Promise<{ font: PDFFont; embedded: boolean }> => {
+    const key = pickFontKey(layer);
+    const isSansNormal = key === 'sans' || key === 'sansB';
+    if (isSansNormal) {
+      const weight = Math.min(900, Math.max(100, Math.round((layer.fontWeight || 400) / 100) * 100));
+      const cacheKey = `Inter:${weight}`;
+      if (!embeddedCache.has(cacheKey)) {
+        try {
+          const woff = opts.fontBytes
+            ? await opts.fontBytes(layer.fontFamily || 'Inter', weight)
+            : await loadDefaultInterWoff(weight);
+          if (woff) {
+            const sfnt = woffToSfnt(woff);
+            embeddedCache.set(cacheKey, await pdfDoc.embedFont(sfnt, { subset: true }));
+          } else {
+            embeddedCache.set(cacheKey, null);
+          }
+        } catch {
+          embeddedCache.set(cacheKey, null);
+        }
+      }
+      const embeddedFont = embeddedCache.get(cacheKey);
+      if (embeddedFont) return { font: embeddedFont, embedded: true };
+    }
+    let f = stdFontCache.get(key);
     if (!f) {
       f = await pdfDoc.embedFont(FONT_MAP[key]);
-      fontCache.set(key, f);
+      stdFontCache.set(key, f);
     }
-    return f;
+    return { font: f, embedded: false };
   };
 
   let textLayersExported = 0;
@@ -230,12 +283,21 @@ export async function exportDocToSearchablePdf(
         const text = formatListText(layer);
         if (!text.trim()) continue;
 
-        const font = await getFont(pickFontKey(layer));
+        const { font, embedded } = await getFont(layer);
         const fontSizePt = Math.max(4, (layer.fontSize || 16) * PX_TO_PT);
         const lineHeightPt = fontSizePt * (layer.lineHeight || 1.3);
         const indentPt = indentOffsetPx(layer) * PX_TO_PT;
         const boxWidthPt = layer.width > 0 ? Math.max(0, layer.width * PX_TO_PT - indentPt) : 0;
-        const lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
+        let lines: string[];
+        if (embedded) {
+          try {
+            lines = wrapEmbeddedText(text, font, fontSizePt, boxWidthPt);
+          } catch {
+            lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
+          }
+        } else {
+          lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
+        }
         const rgba = parseCssRgba(layer.color, [0.07, 0.07, 0.09, 1]);
         const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1) * rgba[3]));
         if (opacity <= 0) continue;
