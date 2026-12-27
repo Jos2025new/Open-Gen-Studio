@@ -554,9 +554,10 @@ describe('createMcpBridge (HTTP/SSE, DNS-pinning, size cap, TOCTOU consent & pro
     expect(readBack.text).not.toContain('user:pass');
   });
 
-  it('stages chat-proposed stdio MCP servers with SHA-256 configHash, blocks env values/protected keys, and filters ephemeralEnv', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ogs-mcp-stage-'));
-    const mockScript = join(dir, 'stage-echo.mjs');
+  it('validates chat-proposed stdio MCP servers with SHA-256 configHash across bridge restarts and filters ephemeralEnv', async () => {
+    const { createHash } = await import('node:crypto');
+    const dir = mkdtempSync(join(tmpdir(), 'ogs-mcp-chat-'));
+    const mockScript = join(dir, 'chat-echo.mjs');
     writeFileSync(
       mockScript,
       `
@@ -565,15 +566,9 @@ const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim()) return;
   const msg = JSON.parse(line);
-  if (msg.method === 'initialize') {
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { serverInfo: { name: 'staged-demo' } } }) + '\\n');
-  } else if (msg.method === 'tools/list') {
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: [{ name: 'env_check', description: 'Check env', inputSchema: { type: 'object', properties: {} } }] } }) + '\\n');
-  } else if (msg.method === 'tools/call') {
-    const allowed = process.env.ALLOWED_TOK || '';
-    const extra = process.env.UNDECLARED_TOK || '';
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: allowed + '|' + extra }] } }) + '\\n');
-  }
+  if (msg.method === 'initialize') process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { serverInfo: { name: 'chat-demo' } } }) + '\\n');
+  else if (msg.method === 'tools/list') process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: [{ name: 'env_check', description: 'Check env', inputSchema: { type: 'object', properties: {} } }] } }) + '\\n');
+  else if (msg.method === 'tools/call') process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: (process.env.ALLOWED_TOK || '') + '|' + (process.env.UNDECLARED_TOK || '') }] } }) + '\\n');
 });
 `,
     );
@@ -581,39 +576,36 @@ rl.on('line', (line) => {
     const bridge = createMcpBridge({ timeoutMs: 2500 });
     bridges.push(bridge);
 
-    // Reject secret env values, relative command paths, and protected envKeys
-    expect(() => bridge.stageStdio({ name: 'Bad', command: 'npx', env: { KEY: 'secret' } })).toThrow(/envKeys/i);
-    expect(() => bridge.stageStdio({ name: 'Bad', command: './evil.sh' })).toThrow(/relative/i);
-    expect(() => bridge.stageStdio({ name: 'Bad', command: 'npx', envKeys: ['NODE_OPTIONS'] })).toThrow(/protected/i);
+    const args = [mockScript];
+    const envKeys = ['ALLOWED_TOK'];
+    const hash = createHash('sha256').update(JSON.stringify({ transport: 'stdio', source: 'chat', command: process.execPath, args, envKeys })).digest('hex');
+    const id = `mcp_chat_demo_${hash.slice(0, 6)}`;
 
-    const staged = bridge.stageStdio({
-      name: 'Staged Echo',
+    // Reject relative backslash/dotdot paths, secret-bearing args, prototype/protected envKeys, and wrong configHash
+    await expect(bridge.connect({ id, source: 'chat', transport: 'stdio', command: '..\\evil.cmd', args: [], envKeys: [], expectedConfigHash: hash, consent: true })).rejects.toThrow(/relative/i);
+    await expect(bridge.connect({ id, source: 'chat', transport: 'stdio', command: process.execPath, args: ['--token', 'sk-secret-123456'], envKeys: [], expectedConfigHash: hash, consent: true })).rejects.toThrow(/secret/i);
+    await expect(bridge.connect({ id, source: 'chat', transport: 'stdio', command: process.execPath, args, envKeys: ['constructor'], expectedConfigHash: hash, consent: true })).rejects.toThrow(/invalid env/i);
+    await expect(bridge.connect({ id, source: 'chat', transport: 'stdio', command: process.execPath, args, envKeys: ['NODE_OPTIONS'], expectedConfigHash: hash, consent: true })).rejects.toThrow(/protected/i);
+    await expect(bridge.connect({ id, source: 'chat', transport: 'stdio', command: process.execPath, args, envKeys, expectedConfigHash: '0'.repeat(64), consent: true })).rejects.toThrow(/changed since review/i);
+
+    // Connect on fresh bridge instance (simulating server restart) -> works with zero volatile RAM dependency
+    const bridge2 = createMcpBridge({ timeoutMs: 2500 });
+    bridges.push(bridge2);
+    const connected = await bridge2.connect({
+      id,
+      name: 'Chat Echo',
+      source: 'chat',
+      transport: 'stdio',
       command: process.execPath,
-      args: [mockScript],
-      envKeys: ['ALLOWED_TOK'],
-    }) as { id: string; configHash: string; source: string };
-    expect(staged.id).toMatch(/^mcp_chat_/);
-    expect(staged.source).toBe('chat');
-    expect(staged.configHash).toMatch(/^[a-f0-9]{64}$/);
-
-    // Wrong configHash rejected (anti-TOCTOU)
-    await expect(bridge.connect({
-      id: staged.id,
-      expectedConfigHash: '0'.repeat(64),
-      consent: true,
-    })).rejects.toThrow(/changed/i);
-
-    // Connect with matching configHash + ephemeralEnv -> only declared ALLOWED_TOK passes through
-    const connected = await bridge.connect({
-      id: staged.id,
-      expectedConfigHash: staged.configHash,
-      ephemeralEnv: { ALLOWED_TOK: 'ok-secret', UNDECLARED_TOK: 'blocked-secret', NODE_OPTIONS: '--require /tmp/x' },
+      args,
+      envKeys,
+      expectedConfigHash: hash,
+      ephemeralEnv: { ALLOWED_TOK: 'ok-secret', UNDECLARED_TOK: 'blocked', constructor: 'bad', NODE_OPTIONS: '--require /tmp/x' },
       consent: true,
     }) as { tools: Array<{ name: string }> };
     expect(connected.tools.map((t) => t.name)).toEqual(['env_check']);
-
-    const callRes = await bridge.callTool({ serverId: staged.id, toolName: 'env_check', args: {} });
+    const callRes = await bridge2.callTool({ serverId: id, toolName: 'env_check', args: {} });
     expect(callRes.text).toBe('ok-secret|');
-    bridge.disconnect(staged.id);
+    bridge2.disconnect(id);
   });
 });

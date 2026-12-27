@@ -71,6 +71,7 @@ export function McpServersSection() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [detailAuth, setDetailAuth] = useState('');
+  const [detailEnv, setDetailEnv] = useState<Record<string, string>>({});
   const [addingUrl, setAddingUrl] = useState(false);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -91,23 +92,28 @@ export function McpServersSection() {
     }));
   };
 
-  const handleConnect = async (server: McpServerConfig, ephemeralAuth?: string): Promise<boolean> => {
+  const handleConnect = async (
+    server: McpServerConfig,
+    ephemeralAuth?: string,
+    ephemeralEnv?: Record<string, string>,
+  ): Promise<boolean> => {
     setConfirmRemove(false);
     updateServer(server.id, { consented: true });
-    const res = await connectMcpServer({ ...server, consented: true }, ephemeralAuth);
+    const res = await connectMcpServer({ ...server, consented: true }, ephemeralAuth, ephemeralEnv);
+    const safeName = sanitizeMcpDisplayText(server.name);
     if (res.ok) {
-      toast(`${server.name} connected (${res.tools.length} ${res.tools.length === 1 ? 'tool' : 'tools'})`, 'success');
+      toast(`${safeName} connected (${res.tools.length} ${res.tools.length === 1 ? 'tool' : 'tools'})`, 'success');
       return true;
     }
     updateServer(server.id, { consented: false });
-    toast(res.error || `Could not connect ${server.name}.`, 'error');
+    toast(sanitizeMcpDisplayText(res.error || `Could not connect ${safeName}.`), 'error');
     return false;
   };
 
   const handleDisconnect = async (server: McpServerConfig) => {
     await disconnectMcpServer(server.id);
     updateServer(server.id, { consented: false });
-    toast(`${server.name} disconnected`, 'info');
+    toast(`${sanitizeMcpDisplayText(server.name)} disconnected`, 'info');
   };
 
   const handleRemove = async (server: McpServerConfig) => {
@@ -281,16 +287,39 @@ export function McpServersSection() {
               <div className="mcp-warn-danger">
                 Workspace .mcp.json — only allow if you trust this project folder.
               </div>
+            ) : selectedServer.source === 'chat' ? (
+              <div className="mcp-warn-danger">
+                Proposed in chat — only allow if you trust this local command.
+              </div>
             ) : null}
             <code className="mcp-cmd-box">{meta.cmdPreview}</code>
             {meta.safeEnvKeys.length ? (
-              <span className="env-key-meta">Env: {meta.safeEnvKeys.join(', ')}</span>
+              <div className="gw-fields">
+                <span className="env-key-meta">Env: {meta.safeEnvKeys.join(', ')}</span>
+                {meta.safeEnvKeys.map((key) => (
+                  <label key={key} className="field">
+                    <span className="field-label">{key} (optional · memory only)</span>
+                    <input
+                      type="password"
+                      placeholder="Not saved to disk"
+                      value={detailEnv[key] ?? ''}
+                      onChange={(e) => setDetailEnv((prev) => ({ ...prev, [key]: e.target.value }))}
+                      autoComplete="off"
+                      aria-label={`Environment value for ${key}`}
+                    />
+                  </label>
+                ))}
+              </div>
             ) : null}
             <div className="gw-form-actions">
               <Button
                 size="sm"
-                variant={selectedServer.source === 'workspace' ? 'danger' : 'primary'}
-                onClick={() => void handleConnect(selectedServer)}
+                variant={selectedServer.source === 'workspace' || selectedServer.source === 'chat' ? 'danger' : 'primary'}
+                onClick={() => {
+                  const envToSend = Object.keys(detailEnv).length ? { ...detailEnv } : undefined;
+                  setDetailEnv({});
+                  void handleConnect(selectedServer, undefined, envToSend);
+                }}
               >
                 Allow &amp; run
               </Button>

@@ -38,7 +38,7 @@ function parseStepPresentation(step: CommandApprovalStep) {
   const isHttp = Boolean(url) && !isStdio;
   const isRemove = step.cmd === 'mcp.remove' || step.effect === 'delete';
   const isSetTools = step.cmd === 'mcp.set_tools';
-  const needsAuth = Boolean(args.needsAuth);
+  const needsAuth = Boolean(args.needsAuth) || details.some((d) => d.startsWith('Authentication:'));
   const isDanger = isRemove || warnings.some((w) => /workspace|proposed in chat/i.test(w));
   const actionLabel = isRemove
     ? 'Remove'

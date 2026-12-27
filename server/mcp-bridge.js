@@ -19,8 +19,8 @@ import {
 export { isPrivateOrReservedIp, pinnedHttpPost, validateMcpUrl };
 
 const MAX_ACTIVE_SERVERS = 4;
-const MAX_STAGED_SERVERS = 16;
 const MAX_TOOLS_PER_SERVER = 64;
+const PROTOTYPE_ENV_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty']);
 const MAX_OUTPUT_CHARS = 32_000;
 const MAX_SCHEMA_BYTES = 8 * 1024;
 const BASE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'TERM', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC'];
@@ -329,22 +329,17 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
   const active = new Map();
   /** @type {Map<string, { session: { close: Function } | null, aborted: boolean }>} */
   const connecting = new Map();
-  /** @type {Map<string, { publicInfo: Record<string, any>, secrets: { args: string[], env: Record<string, string> } }>} */
-  const staged = new Map();
 
-  function stageStdio(payload) {
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new Error('Invalid stage payload.');
-    }
-    if ('env' in payload && payload.env != null) {
-      throw new Error('Do not send env secret values when staging; pass envKeys names only.');
+  function resolveChatStdioPayload(payload) {
+    if ('env' in payload && payload.env !== undefined) {
+      throw new Error('Do not send env secret values; pass envKeys names and ephemeralEnv.');
     }
     const rawCmd = typeof payload.command === 'string' ? payload.command.trim() : '';
-    if (!rawCmd || rawCmd.length > 200 || /[\r\n\0]/.test(rawCmd)) {
-      throw new Error('Invalid MCP stdio command.');
+    if (!rawCmd || rawCmd.length > 200 || /[\r\n\0]/.test(rawCmd) || /^\.(?:[/\\]|$)/.test(rawCmd) || /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(rawCmd)) {
+      throw new Error('Invalid or relative MCP stdio command path.');
     }
-    if (rawCmd.startsWith('./') || rawCmd.startsWith('../') || rawCmd.includes('/../')) {
-      throw new Error('Relative stdio command paths are not allowed.');
+    if (payload.args !== undefined && !Array.isArray(payload.args)) {
+      throw new Error('MCP command args must be an array of strings.');
     }
     const rawArgs = Array.isArray(payload.args) ? payload.args : [];
     if (rawArgs.length > 32) throw new Error('Too many MCP command arguments (max 32).');
@@ -355,42 +350,49 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
       }
       args.push(a);
     }
+    const redacted = redactArgs(args);
+    if (redacted.some((val, idx) => val !== args[idx])) {
+      throw new Error('Do not embed secret values in command arguments; pass secret names via envKeys instead.');
+    }
+    if (payload.envKeys !== undefined && !Array.isArray(payload.envKeys)) {
+      throw new Error('MCP envKeys must be an array of variable names.');
+    }
     const rawEnvKeys = Array.isArray(payload.envKeys) ? payload.envKeys : [];
     if (rawEnvKeys.length > 16) throw new Error('Too many envKeys (max 16).');
     const envKeys = [];
+    const seenUpper = new Set();
     for (const k of rawEnvKeys) {
-      if (typeof k !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k)) {
+      if (typeof k !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) || PROTOTYPE_ENV_KEYS.has(k.toLowerCase())) {
         throw new Error(`Invalid env key name "${String(k)}".`);
       }
       if (isBlockedEnvKey(k)) {
         throw new Error(`Protected environment variable "${k}" cannot be configured for MCP servers.`);
       }
-      if (!envKeys.includes(k)) envKeys.push(k);
+      const upper = k.toUpperCase();
+      if (!seenUpper.has(upper)) {
+        seenUpper.add(upper);
+        envKeys.push(k);
+      }
     }
+    const canonical = JSON.stringify({ transport: 'stdio', source: 'chat', command: rawCmd, args, envKeys });
+    const configHash = createHash('sha256').update(canonical).digest('hex');
     const name = typeof payload.name === 'string' && payload.name.trim()
       ? payload.name.trim().slice(0, 80)
       : rawCmd;
-    const slug = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'server';
-    const canonical = JSON.stringify({ transport: 'stdio', source: 'chat', name, command: rawCmd, args, envKeys });
-    const configHash = createHash('sha256').update(canonical).digest('hex');
-    const id = `mcp_chat_${slug}_${configHash.slice(0, 6)}`;
-    const publicInfo = {
-      id,
-      name,
-      transport: 'stdio',
-      source: 'chat',
-      sourceLabel: 'Proposed in chat',
-      command: rawCmd,
-      args: redactArgs(args),
-      configHash,
-      ...(envKeys.length ? { envKeys } : {}),
+    return {
+      publicInfo: {
+        id: payload.id,
+        name,
+        transport: 'stdio',
+        source: 'chat',
+        sourceLabel: 'Proposed in chat',
+        command: rawCmd,
+        args,
+        configHash,
+        ...(envKeys.length ? { envKeys } : {}),
+      },
+      secrets: { args, env: Object.create(null) },
     };
-    if (staged.size >= MAX_STAGED_SERVERS && !staged.has(id)) {
-      const oldest = staged.keys().next().value;
-      if (oldest) staged.delete(oldest);
-    }
-    staged.set(id, { publicInfo, secrets: { args, env: {} } });
-    return publicInfo;
   }
 
   const cleanupAll = (immediate = false) => {
@@ -425,8 +427,10 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
 
     let session = null;
     try {
-      const stagedEntry = staged.get(id) ?? null;
-      const discovered = stagedEntry ?? (id.startsWith('mcp_') ? await resolveDiscoveredMcpConfig(id, discoverOpts) : null);
+      const chatStdio = id.startsWith('mcp_chat_') && payload.source === 'chat' && payload.transport === 'stdio'
+        ? resolveChatStdioPayload(payload)
+        : null;
+      const discovered = chatStdio ?? (id.startsWith('mcp_') && !id.startsWith('mcp_chat_') ? await resolveDiscoveredMcpConfig(id, discoverOpts) : null);
       if (token.aborted) throw new Error('MCP connection was stopped.');
 
       const transport = discovered ? discovered.publicInfo.transport : payload.transport;
@@ -453,13 +457,13 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
         session = createHttpSession(check.url, headers, { dnsLookup, maxResponseBytes, timeoutMs });
       } else if (transport === 'stdio') {
         if (!discovered || discovered.publicInfo.transport !== 'stdio') {
-          throw new Error('Local stdio MCP servers must be discovered or staged before connecting.');
+          throw new Error('Local stdio MCP servers must be discovered or explicitly approved before connecting.');
         }
-        const mergedEnv = { ...(discovered.secrets.env ?? {}) };
+        const mergedEnv = Object.assign(Object.create(null), discovered.secrets.env ?? {});
         if (payload.ephemeralEnv && typeof payload.ephemeralEnv === 'object' && !Array.isArray(payload.ephemeralEnv)) {
           const allowedKeys = new Set(discovered.publicInfo.envKeys ?? []);
           for (const [k, v] of Object.entries(payload.ephemeralEnv)) {
-            if (!allowedKeys.has(k) || isBlockedEnvKey(k)) continue;
+            if (!allowedKeys.has(k) || PROTOTYPE_ENV_KEYS.has(k.toLowerCase()) || isBlockedEnvKey(k)) continue;
             if (typeof v === 'string' && !/[\r\n\0]/.test(v) && v.length <= 4096) mergedEnv[k] = v;
           }
         }
@@ -569,10 +573,6 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
       if (path === '/mcp/discover') {
         return send(200, await discoverLocalMcpServers(discoverOpts));
       }
-      if (path === '/mcp/stage') {
-        const body = await readJsonBody(req);
-        return send(200, { server: stageStdio(body) });
-      }
       if (path === '/mcp/status') {
         return send(200, status());
       }
@@ -599,5 +599,5 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
     }
   }
 
-  return { connect, disconnect, status, callTool, stageStdio, handle, cleanupAll };
+  return { connect, disconnect, status, callTool, handle, cleanupAll };
 }

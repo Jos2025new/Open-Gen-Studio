@@ -46,7 +46,7 @@ const AREAS: Record<string, string> = {
   sessions: 'list, create, rename, pin and title sessions',
   projects: 'create, list, update, delete and organize projects (sessions, assets, library, documents)',
   documents: 'list, read, update and delete project documents (md, txt, docx, pdf, svg)',
-  mcp: 'list, detect, add (by URL), connect, update allowed tools, disconnect and remove MCP servers (installing, connecting or changing tool permissions always asks the user\'s consent)',
+  mcp: 'list, detect, add (URL or local command), connect, update allowed tools, disconnect and remove MCP servers (installing, connecting or changing tool permissions always asks the user\'s consent)',
 };
 const NEEDS_APPROVAL = 'needs the user\'s approval';
 const DOC_CREATORS = new Set(['designer.doc.new', 'designer.doc.ensure', 'designer.doc.from_asset']);
@@ -116,6 +116,7 @@ export function settleInterruptedCommandCards(): void {
 type ChangedReview = Parameters<NonNullable<RunOptions['onReviewChanged']>>[0];
 
 function refreshCommandReview(sessionId: string, itemId: string, stepNumber: number | undefined, resolved?: ChangedReview): Estimate | undefined {
+  clearPendingMcpAuth(commandTicketId(itemId));
   const ticket = storeTickets.get(commandTicketId(itemId));
   const steps = frozenStepsOf(ticket);
   const stale = steps.find((step) => step.step === stepNumber);

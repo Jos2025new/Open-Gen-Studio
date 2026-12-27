@@ -26,7 +26,6 @@ export function createMcpBridge(opts?: {
   disconnect(serverId: string): { ok: boolean; id: string; disconnected: boolean };
   status(): { servers: unknown[] };
   callTool(opts: { serverId: string; toolName: string; args?: unknown }): Promise<{ ok: boolean; isError: boolean; text: string; truncated: boolean }>;
-  stageStdio(payload: Record<string, unknown>): Record<string, unknown>;
   handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<void>;
   cleanupAll(): void;
 };

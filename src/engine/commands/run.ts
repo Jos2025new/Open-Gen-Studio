@@ -313,6 +313,10 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
 
   const activeApprover = options.approver ?? approver;
   const lastAskIndex = options.resume ? -1 : steps.reduce((last, { spec }, i) => (needsApproval(spec.effect, options.caller, spec.consent) ? i : last), -1);
+  if (lastAskIndex >= 0 && steps.length > 1 && steps.some(({ spec }) => spec.consent)) {
+    const idx = steps.findIndex(({ spec }) => spec.consent);
+    return fail(new CommandError('invalid', `${steps[idx].spec.id}: consent commands must run alone, not batched with other commands.`, idx + 1));
+  }
   if (lastAskIndex >= 0 && !activeApprover) {
     const firstAsk = steps.findIndex(({ spec }) => needsApproval(spec.effect, options.caller, spec.consent));
     return fail(new CommandError('denied', "This needs the user's approval and nothing here can ask for it.", firstAsk + 1));

@@ -5,6 +5,7 @@ import { defineCommand } from '../commands/types';
 import { stable } from '../flow/freshness';
 import {
   canonicalMcpUrl,
+  computeChatStdioHash,
   connectMcpServer,
   consumePendingMcpAuth,
   disconnectMcpServer,
@@ -15,7 +16,6 @@ import {
   isValidClientMcpUrl,
   mcpTargetSummary,
   sanitizeMcpDisplayText,
-  stageChatMcpStdio,
   syncMcpStatus,
   toMcpServerConfig,
 } from './mcpClient';
@@ -39,7 +39,11 @@ const BLOCKED_ENV_EXACT = new Set([
   'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC', 'PATHEXT',
 ]);
 
+const PROTOTYPE_ENV_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty']);
+
 function isBlockedEnvKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  if (PROTOTYPE_ENV_KEYS.has(lower)) return true;
   const upper = key.toUpperCase();
   return BLOCKED_ENV_EXACT.has(upper)
     || upper.startsWith('LD_')
@@ -49,6 +53,23 @@ function isBlockedEnvKey(key: string): boolean {
     || upper.startsWith('OPENSSL_')
     || upper.startsWith('GIT_CONFIG_')
     || upper.startsWith('PYTHON');
+}
+
+function dedupeEnvKeys(raw: string[] | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const k of raw ?? []) {
+    const upper = k.toUpperCase();
+    if (!seen.has(upper)) {
+      seen.add(upper);
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+function isRelativeOrBadCmd(cmd: string): boolean {
+  return /[\r\n\0]/.test(cmd) || /^\.(?:[/\\]|$)/.test(cmd) || /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(cmd);
 }
 
 const currentServers = (): McpServerConfig[] => useStore.getState().settings.mcpServers ?? [];
@@ -170,6 +191,7 @@ export const commands = [
           source: s.source,
           status: entry?.status ?? 'stopped',
           consented: s.consented,
+          hasAuth: Boolean(s.hasAuth),
           target: mcpTargetSummary(s),
           tools: tools.map((t) => ({ name: t.name, allowed: isMcpToolAllowed(s, t.name) })),
           ...(entry?.error ? { error: sanitizeMcpDisplayText(entry.error) } : {}),
@@ -217,6 +239,7 @@ export const commands = [
         `URL: ${sanitizeMcpDisplayText(cleanUrl)}`,
         `Tools: ${formatAllowed(allowed)}`,
       ];
+      if (allowed === '*') details.push('Warning: all tools exposed by this server will be allowed.');
       if (args.needsAuth) details.push('Authentication: optional Bearer token can be entered privately on this card.');
       return {
         signature: stable({ op: 'mcp.add_url', url: canonicalMcpUrl(cleanUrl), name: label, allowed }),
@@ -262,21 +285,21 @@ export const commands = [
   defineCommand({
     id: 'mcp.add_stdio',
     title: 'Install local MCP command',
-    description: 'Stages and runs a local stdio MCP server (e.g. npx -y @upstash/context7-mcp) pasted by the user after explicit user consent. Pass envKeys names only — never secret values (the consent card lets the user enter env secrets privately).',
+    description: 'Registers and runs a local stdio MCP server (e.g. npx -y @upstash/context7-mcp) pasted by the user after explicit user consent. Pass envKeys names only — never secret values (the consent card lets the user enter env secrets privately). Must run alone.',
     args: addStdioArgs,
     effect: 'write',
     consent: true,
     available: (_ctx, args) => {
       if (!args?.command) return true;
       const cmd = args.command.trim();
-      if (/[\r\n\0]/.test(cmd) || cmd.startsWith('./') || cmd.startsWith('../') || cmd.includes('/../')) {
+      if (isRelativeOrBadCmd(cmd)) {
         return 'Relative or control-character stdio command paths are not allowed.';
       }
       for (const a of args.args ?? []) {
         if (/[\r\n\0]/.test(a)) return 'Invalid control characters in command arguments.';
       }
       for (const k of args.envKeys ?? []) {
-        if (isBlockedEnvKey(k)) return `Protected environment variable "${k}" cannot be configured for MCP servers.`;
+        if (isBlockedEnvKey(k)) return `Protected or invalid environment variable "${k}" cannot be configured for MCP servers.`;
       }
       return true;
     },
@@ -284,13 +307,14 @@ export const commands = [
       const safeName = sanitizeMcpDisplayText(args.name.trim());
       const cmdLine = sanitizeMcpDisplayText([args.command.trim(), ...(args.args ?? [])].join(' '));
       const allowed = normalizeAllowedList(args.allowedTools ?? '*');
-      const envKeys = [...new Set(args.envKeys ?? [])];
+      const envKeys = dedupeEnvKeys(args.envKeys);
       const details = [
         `Server: ${safeName} (local command)`,
         `Command: ${cmdLine}`,
         `Tools: ${formatAllowed(allowed)}`,
         'Warning: proposed in chat — only allow if you trust this local command.',
       ];
+      if (allowed === '*') details.push('Warning: all tools exposed by this server will be allowed.');
       if (envKeys.length) details.push(`Env keys: ${envKeys.map(sanitizeMcpDisplayText).join(', ')}`);
       return {
         signature: stable({ op: 'mcp.add_stdio', name: safeName, command: args.command.trim(), args: args.args ?? [], envKeys, allowed }),
@@ -298,38 +322,47 @@ export const commands = [
       };
     },
     run: async (ctx, args) => {
-      const envKeys = [...new Set(args.envKeys ?? [])];
+      const safeName = sanitizeMcpDisplayText(args.name.trim()).slice(0, 80);
+      const cmd = args.command.trim();
+      const cleanArgs = args.args ?? [];
+      const envKeys = dedupeEnvKeys(args.envKeys);
       const allowed = normalizeAllowedList(args.allowedTools ?? '*');
-      const stagedRes = await stageChatMcpStdio({
-        name: args.name.trim(),
-        command: args.command.trim(),
-        args: args.args ?? [],
-        envKeys,
-      });
-      if (!stagedRes.ok || !stagedRes.server) {
-        throw new Error(stagedRes.error || 'Could not stage local MCP command.');
-      }
-      const created = toMcpServerConfig(stagedRes.server, true, allowed);
+      const configHash = await computeChatStdioHash(cmd, cleanArgs, envKeys);
+      const slug = safeName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'server';
+      const id = `mcp_chat_${slug}_${configHash.slice(0, 6)}`;
+      const created: McpServerConfig = {
+        id,
+        name: safeName,
+        transport: 'stdio',
+        source: 'chat',
+        sourceLabel: 'Proposed in chat',
+        command: cmd,
+        args: cleanArgs,
+        configHash,
+        ...(envKeys.length ? { envKeys } : {}),
+        consented: true,
+        allowedTools: allowed,
+      };
       const secret = consumePendingMcpAuth(ctx.approvalTicketId);
-      const hadExisting = currentServers().some((s) => s.id === created.id);
+      const prevServer = currentServers().find((s) => s.id === created.id);
       setSettings((s) => ({
-        mcpServers: hadExisting
+        mcpServers: prevServer
           ? (s.mcpServers ?? []).map((item) => (item.id === created.id ? created : item))
           : [...(s.mcpServers ?? []), created],
       }));
       const res = await connectMcpServer(created, undefined, secret?.env);
       if (!res.ok) {
-        if (!hadExisting) {
-          setSettings((s) => ({ mcpServers: (s.mcpServers ?? []).filter((item) => item.id !== created.id) }));
-        } else {
-          updateServer(created.id, { consented: false });
-        }
+        setSettings((s) => ({
+          mcpServers: prevServer
+            ? (s.mcpServers ?? []).map((item) => (item.id === created.id ? prevServer : item))
+            : (s.mcpServers ?? []).filter((item) => item.id !== created.id),
+        }));
         throw new Error(res.error || `Could not run ${created.name}.`);
       }
       const note = activeModelMcpNote();
       return {
         id: created.id,
-        name: sanitizeMcpDisplayText(created.name),
+        name: created.name,
         status: 'connected',
         tools: res.tools.map((t) => ({ name: t.name, allowed: isMcpToolAllowed(created, t.name) })),
         ...(note ? { note } : {}),
@@ -364,6 +397,10 @@ export const commands = [
       } else if (server.source === 'chat') {
         details.push('Warning: proposed in chat — only approve if you trust this local command.');
       }
+      if (nextAllowed === '*') details.push('Warning: all tools exposed by this server will be allowed.');
+      if (server.hasAuth && server.transport === 'http') {
+        details.push('Authentication: Bearer token previously used (re-enter privately on this card).');
+      }
       if (server.envKeys?.length) {
         details.push(`Env keys: ${server.envKeys.map(sanitizeMcpDisplayText).join(', ')}`);
       }
@@ -395,6 +432,7 @@ export const commands = [
         allowedTools: nextAllowed,
         ...(secret?.authHeader ? { hasAuth: true } : {}),
       };
+      const prevServer = found.fromDiscovered ? undefined : found.server;
       if (found.fromDiscovered) {
         setSettings((s) => ({ mcpServers: [...(s.mcpServers ?? []), target] }));
       } else {
@@ -402,11 +440,11 @@ export const commands = [
       }
       const res = await connectMcpServer(target, secret?.authHeader, secret?.env);
       if (!res.ok) {
-        if (found.fromDiscovered) {
-          setSettings((s) => ({ mcpServers: (s.mcpServers ?? []).filter((item) => item.id !== target.id) }));
-        } else {
-          updateServer(target.id, { consented: false });
-        }
+        setSettings((s) => ({
+          mcpServers: prevServer
+            ? (s.mcpServers ?? []).map((item) => (item.id === target.id ? prevServer : item))
+            : (s.mcpServers ?? []).filter((item) => item.id !== target.id),
+        }));
         throw new Error(res.error || `Could not connect ${target.name}.`);
       }
       const note = activeModelMcpNote();
@@ -429,12 +467,19 @@ export const commands = [
     consent: true,
     available: (_ctx, args) => {
       if (!args?.id) return currentServers().length > 0 ? true : 'No MCP servers configured.';
-      if (args.allowed === undefined && !(args.enable?.length) && !(args.disable?.length)) {
+      const hasDelta = (args.enable?.length ?? 0) > 0 || (args.disable?.length ?? 0) > 0;
+      if (args.allowed === undefined && !hasDelta) {
         return 'Provide allowed, enable, or disable.';
+      }
+      if (args.allowed !== undefined && hasDelta) {
+        return 'Use either allowed or enable/disable deltas, not both.';
       }
       const server = currentServers().find((s) => s.id === args.id);
       if (!server) return `Unknown MCP server id "${args.id}". Call mcp.list first.`;
       const known = getMcpRuntimeSnapshot()[server.id]?.tools;
+      if (hasDelta && server.allowedTools === '*' && !known?.length) {
+        return `Connect "${sanitizeMcpDisplayText(server.name)}" first before using enable/disable deltas, or pass an explicit allowed list.`;
+      }
       if (known?.length) {
         const valid = new Set(known.map((t) => t.name));
         const toCheck = [

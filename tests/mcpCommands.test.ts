@@ -222,9 +222,15 @@ describe('MCP commands (ADR 0030 — agent install with mandatory user consent)'
     }, { caller: 'agent', approver: async () => true });
     expect(badEnv.ok).toBe(false);
 
+    const badProto = await run({
+      cmd: 'mcp.add_stdio',
+      args: { name: 'Bad', command: 'npx', envKeys: ['constructor'] },
+    }, { caller: 'agent', approver: async () => true });
+    expect(badProto.ok).toBe(false);
+
     const stagedOk = await run({
       cmd: 'mcp.add_stdio',
-      args: { name: 'Context7 CLI', command: 'npx', args: ['-y', '@upstash/context7-mcp'], envKeys: ['CONTEXT7_API_KEY'], allowedTools: ['search'] },
+      args: { name: 'Context7\u202ECLI', command: 'npx', args: ['-y', '@upstash/context7-mcp'], envKeys: ['CONTEXT7_API_KEY'], allowedTools: ['search'] },
     }, {
       caller: 'agent',
       approver: async () => {
@@ -233,34 +239,64 @@ describe('MCP commands (ADR 0030 — agent install with mandatory user consent)'
       },
     });
     expect(stagedOk.ok).toBe(true);
+    const savedChat = useStore.getState().settings.mcpServers?.[0];
+    expect(savedChat?.id).toMatch(/^mcp_chat_context7-cli_/);
+    expect(savedChat?.name).not.toContain('\u202E');
+    expect(savedChat?.configHash).toMatch(/^[a-f0-9]{64}$/);
     expect(connectBodies[0]?.ephemeralEnv).toEqual({ CONTEXT7_API_KEY: 'ram-only-secret' });
     expect(JSON.stringify(useStore.getState().settings.mcpServers)).not.toContain('ram-only-secret');
     expect(consumePendingMcpAuth('cmd:test_ticket')).toBeUndefined();
 
-    // mcp.set_tools delta enable/disable + reject unknown/whitespace tools
-    const unknownTool = await run({ cmd: 'mcp.set_tools', args: { id: 'mcp_chat_c7_abcdef', enable: ['nope'] } }, {
+    // mcp.set_tools delta enable/disable + reject combining allowed with enable/disable + reject unknown tools
+    const chatId = savedChat!.id;
+    const bothArgs = await run({ cmd: 'mcp.set_tools', args: { id: chatId, allowed: '*', disable: ['write'] } }, {
+      caller: 'agent',
+      approver: async () => true,
+    });
+    expect(bothArgs.ok).toBe(false);
+
+    const unknownTool = await run({ cmd: 'mcp.set_tools', args: { id: chatId, enable: ['nope'] } }, {
       caller: 'agent',
       approver: async () => true,
     });
     expect(unknownTool.ok).toBe(false);
 
-    const enabledWrite = await run({ cmd: 'mcp.set_tools', args: { id: 'mcp_chat_c7_abcdef', enable: ['write'] } }, {
+    const enabledWrite = await run({ cmd: 'mcp.set_tools', args: { id: chatId, enable: ['write'] } }, {
       caller: 'agent',
       approver: async () => true,
     });
     expect(enabledWrite.ok).toBe(true);
     expect(useStore.getState().settings.mcpServers?.[0]?.allowedTools).toEqual(['search', 'write']);
 
-    const disabledSearch = await run({ cmd: 'mcp.set_tools', args: { id: 'mcp_chat_c7_abcdef', disable: ['search'] } }, {
+    const disabledSearch = await run({ cmd: 'mcp.set_tools', args: { id: chatId, disable: ['search'] } }, {
       caller: 'agent',
       approver: async () => true,
     });
     expect(disabledSearch.ok).toBe(true);
     expect(useStore.getState().settings.mcpServers?.[0]?.allowedTools).toEqual(['write']);
 
+    // Disconnected server with '*' MUST reject delta disable instead of wiping '*' to []
+    setSettings({
+      mcpServers: [{
+        id: 'url_offline',
+        name: 'Offline',
+        transport: 'http',
+        source: 'manual',
+        url: 'https://offline.example/mcp',
+        consented: false,
+        allowedTools: '*',
+      }],
+    });
+    const wipeAttempt = await run({ cmd: 'mcp.set_tools', args: { id: 'url_offline', disable: ['one_tool'] } }, {
+      caller: 'agent',
+      approver: async () => true,
+    });
+    expect(wipeAttempt.ok).toBe(false);
+    expect(useStore.getState().settings.mcpServers?.[0]?.allowedTools).toBe('*');
+
     // mcp.remove includes human server name/target in review details
     let removeDetails = '';
-    const removed = await run({ cmd: 'mcp.remove', args: { id: 'mcp_chat_c7_abcdef' } }, {
+    const removed = await run({ cmd: 'mcp.remove', args: { id: 'url_offline' } }, {
       caller: 'agent',
       approver: async (req) => {
         removeDetails = req.steps[0].review?.details.join('\n') ?? '';
@@ -268,7 +304,7 @@ describe('MCP commands (ADR 0030 — agent install with mandatory user consent)'
       },
     });
     expect(removed.ok).toBe(true);
-    expect(removeDetails).toContain('Context7 CLI');
+    expect(removeDetails).toContain('Offline');
     expect(useStore.getState().settings.mcpServers).toHaveLength(0);
   });
 

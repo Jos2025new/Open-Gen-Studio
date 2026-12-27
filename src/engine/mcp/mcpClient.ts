@@ -306,6 +306,14 @@ async function postMcp<T>(path: string, body?: unknown, signal?: AbortSignal): P
   }
 }
 
+/** Computes the exact SHA-256 configHash verified by server/mcp-bridge.js for source:'chat' stdio servers. */
+export async function computeChatStdioHash(command: string, args: string[], envKeys: string[]): Promise<string> {
+  const canonical = JSON.stringify({ transport: 'stdio', source: 'chat', command, args, envKeys });
+  const bytes = new TextEncoder().encode(canonical);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Passively discovers local MCP configs on disk without executing any server. */
 export async function discoverLocalMcp(): Promise<{ ok: boolean; servers: DiscoveredMcpServer[]; error?: string }> {
   const res = await postMcp<{ servers?: DiscoveredMcpServer[] }>('discover');
@@ -313,18 +321,6 @@ export async function discoverLocalMcp(): Promise<{ ok: boolean; servers: Discov
   const servers = Array.isArray(res.data?.servers) ? res.data.servers : [];
   lastDiscovered = new Map(servers.map((s) => [s.id, s]));
   return { ok: true, servers };
-}
-
-/** Stages a chat-proposed stdio MCP server on the local bridge (returns id + SHA-256 configHash, never executes). */
-export async function stageChatMcpStdio(payload: {
-  name: string;
-  command: string;
-  args?: string[];
-  envKeys?: string[];
-}): Promise<{ ok: boolean; server?: DiscoveredMcpServer; error?: string }> {
-  const res = await postMcp<{ server?: DiscoveredMcpServer }>('stage', payload);
-  if (!res.ok || !res.data?.server) return { ok: false, error: res.error || 'Could not stage MCP stdio server.' };
-  return { ok: true, server: res.data.server };
 }
 
 /**
@@ -364,7 +360,13 @@ export async function connectMcpServer(
     id: server.id,
     name: server.name,
     transport: server.transport,
+    source: server.source,
     url: server.url,
+    ...(server.source === 'chat' && server.transport === 'stdio' ? {
+      command: server.command,
+      args: server.args ?? [],
+      envKeys: server.envKeys ?? [],
+    } : {}),
     ...(server.configHash ? { expectedConfigHash: server.configHash } : {}),
     ...(authHeader?.trim() ? { authHeader: authHeader.trim() } : {}),
     ...(ephemeralEnv && Object.keys(ephemeralEnv).length ? { ephemeralEnv } : {}),
