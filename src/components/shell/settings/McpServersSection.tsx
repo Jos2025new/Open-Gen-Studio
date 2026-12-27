@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Info, Plug, Plus, Search, Trash2 } from '../../ui/icons';
+import { Copy, Ellipsis, Info, Plug, Plus, RefreshCw, Trash2 } from '../../ui/icons';
 import type { McpServerConfig, McpServerSource } from '../../../engine/accessTypes';
 import {
   connectMcpServer,
@@ -11,7 +11,8 @@ import {
   type DiscoveredMcpServer,
 } from '../../../engine/mcp/mcpClient';
 import { setSettings, toast, useStore } from '../../../store/store';
-import { Button, IconButton, Toggle } from '../../ui/primitives';
+import { Popover, usePopover } from '../../ui/Popover';
+import { Button, IconButton, MenuItem, Toggle } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
 
 const SOURCE_LABELS: Record<McpServerSource, string> = {
@@ -66,7 +67,44 @@ function toServerConfig(
   };
 }
 
-/** Settings -> Models & Access -> MCP servers: connect by URL or passively detect local configs with explicit consent. */
+function McpOverflowMenu({
+  server,
+  cmdPreview,
+  onRequestRemove,
+  onToggleDetails,
+}: {
+  server: McpServerConfig;
+  cmdPreview: string;
+  onRequestRemove: () => void;
+  onToggleDetails: () => void;
+}) {
+  const menu = usePopover();
+  const copyTarget = () => {
+    if (cmdPreview && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(cmdPreview).then(() => toast('Copied', 'info'));
+    }
+    menu.setOpen(false);
+  };
+  return (
+    <>
+      <IconButton
+        ref={menu.ref}
+        icon={Ellipsis}
+        label={`More actions for ${server.name}`}
+        size="sm"
+        className="mcp-overflow-btn"
+        onClick={menu.toggle}
+      />
+      <Popover open={menu.open} anchor={menu.ref} onClose={menu.close} width={196} placement="bottom-start" label={`${server.name} actions`}>
+        <MenuItem icon={Info} label="Details" onClick={() => { menu.close(); onToggleDetails(); }} />
+        {cmdPreview ? <MenuItem icon={Copy} label={server.transport === 'stdio' ? 'Copy command' : 'Copy URL'} onClick={copyTarget} /> : null}
+        <MenuItem icon={Trash2} label="Remove…" danger onClick={() => { menu.close(); onRequestRemove(); }} />
+      </Popover>
+    </>
+  );
+}
+
+/** Settings -> Models & Access -> MCP servers: connect by URL or passively scan local configs with explicit consent. */
 export function McpServersSection() {
   const servers = useStore((s) => s.settings.mcpServers ?? EMPTY_SERVERS);
   const runtime = useMcpRuntime();
@@ -79,6 +117,8 @@ export function McpServersSection() {
   const [discovering, setDiscovering] = useState(false);
   const [discoverNote, setDiscoverNote] = useState('');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [expandedToolsId, setExpandedToolsId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -93,6 +133,7 @@ export function McpServersSection() {
 
   const handleConnect = async (server: McpServerConfig, ephemeralAuth?: string): Promise<boolean> => {
     setConfirmingId(null);
+    setRemovingId(null);
     updateServer(server.id, { consented: true });
     const res = await connectMcpServer({ ...server, consented: true }, ephemeralAuth);
     if (res.ok) {
@@ -119,6 +160,8 @@ export function McpServersSection() {
       mcpServers: (s.mcpServers ?? []).filter((item) => item.id !== server.id),
     }));
     if (confirmingId === server.id) setConfirmingId(null);
+    if (removingId === server.id) setRemovingId(null);
+    if (detailsId === server.id) setDetailsId(null);
     if (expandedToolsId === server.id) setExpandedToolsId(null);
   };
 
@@ -194,9 +237,7 @@ export function McpServersSection() {
         return added.length > 0 || updatedCount > 0 ? { mcpServers: [...refreshed, ...added] } : {};
       });
       for (const id of toDisconnect) void disconnectMcpServer(id);
-      if (addedCount > 0) setDiscoverNote(`${addedCount} found`);
-      else if (updatedCount > 0) setDiscoverNote(`${updatedCount} updated`);
-      else setDiscoverNote('Up to date');
+      if (addedCount === 0 && updatedCount === 0) setDiscoverNote('Up to date');
     } finally {
       setDiscovering(false);
     }
@@ -211,9 +252,39 @@ export function McpServersSection() {
   };
 
   return (
-    <SetGroup icon={Plug} title="MCP servers">
+    <SetGroup
+      icon={Plug}
+      title="MCP servers"
+      actions={
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={RefreshCw}
+            loading={discovering}
+            data-tip="Scan local MCP configs"
+            onClick={() => void handleDiscover()}
+          >
+            Scan
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Plus}
+            data-tip="Add MCP server URL"
+            onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}
+          >
+            {addingUrl ? 'Cancel' : 'Add'}
+          </Button>
+        </>
+      }
+    >
       {servers.length === 0 && !addingUrl ? (
-        <p className="set-note">No MCP servers</p>
+        <p className="set-note">None connected · Scan local configs or add a URL</p>
+      ) : null}
+
+      {discoverNote ? (
+        <div className="acc-slot-detail faint" role="status">{discoverNote}</div>
       ) : null}
 
       {servers.map((server) => {
@@ -227,6 +298,8 @@ export function McpServersSection() {
           ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
           : 0;
         const isConfirming = confirmingId === server.id;
+        const isRemoving = removingId === server.id;
+        const isDetailsOpen = detailsId === server.id;
         const isToolsOpen = expandedToolsId === server.id;
         const cmdPreview = sanitizeDisplayText(
           server.transport === 'stdio'
@@ -234,7 +307,7 @@ export function McpServersSection() {
             : (server.url ?? ''),
         );
         const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
-
+        const statusLabel = isConnected ? 'Connected' : isError ? 'Error' : isConnecting ? 'Connecting' : 'Stopped';
         const infoTip = [
           server.source !== 'manual' ? SOURCE_LABELS[server.source] : '',
           cmdPreview,
@@ -244,20 +317,22 @@ export function McpServersSection() {
           <div key={server.id} className="gw-row" data-mcp-server={server.id}>
             <div className="acc-slot-row">
               <div className="gw-title">
-                <span className={`dot ${dotClass}`} />
+                <span
+                  className={`dot ${dotClass}`}
+                  role="img"
+                  aria-label={statusLabel}
+                  data-tip={statusLabel}
+                  data-status={statusLabel.toLowerCase()}
+                />
                 <span className="prov-name">{server.name}</span>
                 {infoTip ? (
                   <span className="info-tip" data-tip={infoTip} aria-label={infoTip}>
                     <Info size={13} />
                   </span>
                 ) : null}
-                {isConnected ? (
-                  <span className="acc-active-note">Connected</span>
-                ) : isConnecting ? (
-                  <span className="acc-slot-detail faint">Connecting…</span>
-                ) : isError ? (
-                  <span className="gw-test-status is-error" data-tip={rt?.error || 'Connection error'} role="status">
-                    Error
+                {isError ? (
+                  <span className="gw-test-status is-error" role="status">
+                    {rt?.error || 'Error'}
                   </span>
                 ) : null}
               </div>
@@ -272,7 +347,7 @@ export function McpServersSection() {
                         aria-expanded={isToolsOpen}
                         onClick={() => setExpandedToolsId((cur) => (cur === server.id ? null : server.id))}
                       >
-                        Tools ({allowedCount}/{tools.length})
+                        Tools {allowedCount}/{tools.length}
                       </Button>
                     ) : null}
                     <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
@@ -290,21 +365,38 @@ export function McpServersSection() {
                     aria-expanded={isConfirming}
                     onClick={() => setConfirmingId((cur) => (cur === server.id ? null : server.id))}
                   >
-                    Allow &amp; Connect
+                    Review
                   </Button>
                 ) : (
                   <Button size="sm" variant="secondary" onClick={() => void handleConnect(server)}>
                     Connect
                   </Button>
                 )}
-                <IconButton
-                  icon={Trash2}
-                  label={`Remove ${server.name}`}
-                  size="sm"
-                  onClick={() => void handleRemove(server)}
+                <McpOverflowMenu
+                  server={server}
+                  cmdPreview={cmdPreview}
+                  onRequestRemove={() => { setRemovingId(server.id); setConfirmingId(null); }}
+                  onToggleDetails={() => setDetailsId((cur) => (cur === server.id ? null : server.id))}
                 />
               </div>
             </div>
+
+            {isDetailsOpen && cmdPreview ? (
+              <div className="mcp-sublist">
+                <code className="gw-url">{cmdPreview}</code>
+                {server.envKeys?.length ? <span className="env-key-meta">Env: {server.envKeys.join(', ')}</span> : null}
+              </div>
+            ) : null}
+
+            {isRemoving ? (
+              <div className="mcp-remove-bar" role="region" aria-label={`Confirm removing ${server.name}`}>
+                <span>Remove &ldquo;{server.name}&rdquo; and its tool settings?</span>
+                <div className="gw-actions">
+                  <Button size="sm" variant="ghost" onClick={() => setRemovingId(null)}>Cancel</Button>
+                  <Button size="sm" variant="danger" onClick={() => void handleRemove(server)}>Remove</Button>
+                </div>
+              </div>
+            ) : null}
 
             {isConfirming && server.transport === 'stdio' ? (
               <div className="set-warn mcp-confirm-card" role="region" aria-label={`Confirm running ${server.name}`}>
@@ -319,7 +411,7 @@ export function McpServersSection() {
                 ) : null}
                 <code className="mcp-cmd-box">{cmdPreview}</code>
                 {server.envKeys?.length ? (
-                  <span className="gw-url">Env: {server.envKeys.join(', ')}</span>
+                  <span className="env-key-meta">Env: {server.envKeys.join(', ')}</span>
                 ) : null}
                 <div className="gw-form-actions">
                   <Button size="sm" variant="ghost" onClick={() => setConfirmingId(null)}>
@@ -330,7 +422,7 @@ export function McpServersSection() {
                     variant={server.source === 'workspace' ? 'danger' : 'primary'}
                     onClick={() => void handleConnect(server)}
                   >
-                    Confirm &amp; Run
+                    Allow &amp; run
                   </Button>
                 </div>
               </div>
@@ -407,16 +499,6 @@ export function McpServersSection() {
           </div>
         </form>
       ) : null}
-
-      <div className="gw-add-bar">
-        <Button size="sm" variant="secondary" icon={Plus} onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}>
-          {addingUrl ? 'Cancel' : 'Add MCP URL'}
-        </Button>
-        <Button size="sm" variant="ghost" icon={Search} disabled={discovering} onClick={() => void handleDiscover()}>
-          {discovering ? 'Detecting…' : 'Detect local'}
-        </Button>
-        {discoverNote ? <span className="acc-slot-detail faint" role="status">{discoverNote}</span> : null}
-      </div>
     </SetGroup>
   );
 }

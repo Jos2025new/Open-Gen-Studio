@@ -21,6 +21,9 @@ import {
 import { setSettings, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+}
 
 let host: HTMLDivElement;
 let root: Root;
@@ -85,7 +88,7 @@ describe('McpServersSection & mcpClient consent flow', () => {
 
     await act(async () => { renderEl(createElement(McpServersSection)); });
 
-    const detectBtn = [...host.querySelectorAll('button')].find((b) => /detect local/i.test(b.textContent ?? ''));
+    const detectBtn = [...host.querySelectorAll('button')].find((b) => /^scan$/i.test(b.textContent?.trim() ?? ''));
     expect(detectBtn).toBeTruthy();
 
     await act(async () => { detectBtn!.click(); });
@@ -93,24 +96,24 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(host.textContent).toContain('context7');
     expect(calls.some((c) => c.url === '/x/store/mcp/connect')).toBe(false);
 
-    const allowBtn = [...host.querySelectorAll('button')].find((b) => /allow & connect/i.test(b.textContent ?? ''));
-    expect(allowBtn).toBeTruthy();
-    await act(async () => { allowBtn!.click(); });
+    const reviewBtn = [...host.querySelectorAll('button')].find((b) => /^review$/i.test(b.textContent?.trim() ?? ''));
+    expect(reviewBtn).toBeTruthy();
+    await act(async () => { reviewBtn!.click(); });
 
     expect(host.textContent).toContain('npx -y @upstash/context7-mcp');
     expect(calls.some((c) => c.url === '/x/store/mcp/connect')).toBe(false);
 
-    const confirmBtn = [...host.querySelectorAll('button')].find((b) => /confirm & run/i.test(b.textContent ?? ''));
+    const confirmBtn = [...host.querySelectorAll('button')].find((b) => /allow & run/i.test(b.textContent ?? ''));
     expect(confirmBtn).toBeTruthy();
     await act(async () => { confirmBtn!.click(); });
 
     const connectCall = calls.find((c) => c.url === '/x/store/mcp/connect');
     expect(connectCall?.body.consent).toBe(true);
     expect(connectCall?.body.expectedConfigHash).toBe('a'.repeat(64));
-    expect(host.textContent).toContain('Connected');
-    expect(host.textContent).toContain('Tools (2/2)');
+    expect(host.querySelector('[data-status="connected"]')).toBeTruthy();
+    expect(host.textContent).toContain('Tools 2/2');
 
-    const toolsBtn = [...host.querySelectorAll('button')].find((b) => /tools \(2\/2\)/i.test(b.textContent ?? ''));
+    const toolsBtn = [...host.querySelectorAll('button')].find((b) => /tools 2\/2/i.test(b.textContent ?? ''));
     await act(async () => { toolsBtn!.click(); });
     const switches = [...host.querySelectorAll('[role="switch"]')] as HTMLButtonElement[];
     expect(switches).toHaveLength(2);
@@ -127,13 +130,32 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(calls.some((c) => c.url === '/x/store/mcp/disconnect')).toBe(true);
     expect(useStore.getState().settings.mcpServers?.[0]?.consented).toBe(false);
     expect(getActiveMcpTools(useStore.getState().settings.mcpServers).specs).toHaveLength(0);
+
+    // Safe two-step removal via overflow menu: Remove… -> Cancel (keeps server) -> Remove (deletes server)
+    const moreBtn = host.querySelector('button[aria-label="More actions for context7"]') as HTMLButtonElement;
+    expect(moreBtn).toBeTruthy();
+    await act(async () => { moreBtn.click(); });
+    const removeMenu = [...document.querySelectorAll('[role="menuitem"]')].find((el) => /remove/i.test(el.textContent ?? '')) as HTMLButtonElement;
+    expect(removeMenu).toBeTruthy();
+    await act(async () => { removeMenu.click(); });
+    expect(useStore.getState().settings.mcpServers).toHaveLength(1);
+    const cancelRemove = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!;
+    await act(async () => { cancelRemove.click(); });
+    expect(useStore.getState().settings.mcpServers).toHaveLength(1);
+
+    await act(async () => { moreBtn.click(); });
+    const removeMenu2 = [...document.querySelectorAll('[role="menuitem"]')].find((el) => /remove/i.test(el.textContent ?? '')) as HTMLButtonElement;
+    await act(async () => { removeMenu2.click(); });
+    const confirmRemove = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Remove')!;
+    await act(async () => { confirmRemove.click(); });
+    expect(useStore.getState().settings.mcpServers).toHaveLength(0);
   });
 
   it('rejects manual MCP URLs containing query parameters inline without persisting them', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ servers: [] }), { status: 200 })));
     await act(async () => { renderEl(createElement(McpServersSection)); });
 
-    const addBtn = [...host.querySelectorAll('button')].find((b) => /add mcp url/i.test(b.textContent ?? ''));
+    const addBtn = [...host.querySelectorAll('button')].find((b) => /^add$/i.test(b.textContent?.trim() ?? ''));
     await act(async () => { addBtn!.click(); });
 
     const urlInput = host.querySelector('input[type="url"]') as HTMLInputElement;

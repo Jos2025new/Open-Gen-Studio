@@ -26,6 +26,9 @@ import { DEFAULT_SETTINGS, setCatalog, setSettings, setUi, useStore } from '../s
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+}
 
 const initialSettings = useStore.getState().settings;
 const initialUi = useStore.getState().ui;
@@ -143,7 +146,7 @@ describe('SettingsPanel & ProvidersTab (Models & Access)', () => {
     act(() => freeToggle.click());
     expect(useStore.getState().settings.openrouterFreeOnly).toBe(true);
 
-    const oauthBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Continue with OpenRouter'))!;
+    const oauthBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sign in')!;
     expect(oauthBtn).toBeDefined();
     act(() => oauthBtn.click());
     expect(oauthSpy).toHaveBeenCalledTimes(1);
@@ -190,7 +193,7 @@ describe('LocalGatewaysSection', () => {
 
     render(createElement(LocalGatewaysSection));
 
-    const addBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Add local or compatible service')) as HTMLButtonElement;
+    const addBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Add') as HTMLButtonElement;
     act(() => addBtn.click());
 
     // Preset chips
@@ -203,7 +206,7 @@ describe('LocalGatewaysSection', () => {
     expect(nameInput.value).toBe('FreeLLMAPI');
     expect(urlInput.value).toBe('http://127.0.0.1:3001/v1');
 
-    const saveBtn = [...host.querySelectorAll('button[type="submit"]')].find((b) => b.textContent?.includes('Save service')) as HTMLButtonElement;
+    const saveBtn = [...host.querySelectorAll('button[type="submit"]')].find((b) => b.textContent?.trim() === 'Save') as HTMLButtonElement;
     act(() => saveBtn.click());
 
     const savedList = useStore.getState().settings.localGateways ?? [];
@@ -212,7 +215,7 @@ describe('LocalGatewaysSection', () => {
     expect(savedList[0].baseUrl).toBe('http://127.0.0.1:3001/v1');
 
     // Test connection
-    const testBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Test connection')) as HTMLButtonElement;
+    const testBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Test') as HTMLButtonElement;
     await act(async () => {
       testBtn.click();
       await Promise.resolve();
@@ -230,7 +233,7 @@ describe('LocalGatewaysSection', () => {
     expect(host.textContent).toContain('Connected · 2 models');
 
     // Use as active
-    const activeBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Use as active'))!;
+    const activeBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Use')!;
     act(() => activeBtn.click());
     expect(useStore.getState().settings.activeLocalGatewayId).toBe(savedList[0].id);
     expect(useStore.getState().settings.agent.provider).toBe('local_gateway');
@@ -242,8 +245,12 @@ describe('LocalGatewaysSection', () => {
     expect(useStore.getState().settings.agent.provider).toBe('offline');
 
     // Remove
-    const removeBtn = host.querySelector('button[aria-label="Remove FreeLLMAPI"]') as HTMLButtonElement;
-    act(() => removeBtn.click());
+    const moreBtn = host.querySelector('button[aria-label="More actions for FreeLLMAPI"]') as HTMLButtonElement;
+    act(() => moreBtn.click());
+    const removeMenu = [...document.querySelectorAll('[role="menuitem"]')].find((el) => /remove/i.test(el.textContent ?? '')) as HTMLButtonElement;
+    act(() => removeMenu.click());
+    const confirmRemove = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Remove') as HTMLButtonElement;
+    act(() => confirmRemove.click());
     expect(useStore.getState().settings.localGateways).toEqual([]);
   });
 
@@ -267,7 +274,7 @@ describe('LocalGatewaysSection', () => {
     });
 
     render(createElement(LocalGatewaysSection));
-    const useButtons = [...host.querySelectorAll('button')].filter((b) => b.textContent?.includes('Use as active'));
+    const useButtons = [...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Use');
     expect(useButtons.length).toBe(1);
 
     await act(async () => {
@@ -453,7 +460,8 @@ describe('LlmFilters', () => {
     await act(async () => {
       render(createElement(ProvidersTab));
     });
-    const detectBtn = [...host.querySelectorAll('button')].find((b) => /detect from environment/i.test(b.textContent ?? ''));
+    const apiGroup = host.querySelector('section[aria-label="API keys"]')!;
+    const detectBtn = [...apiGroup.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Scan');
     expect(detectBtn).toBeTruthy();
 
     await act(async () => {
@@ -463,6 +471,7 @@ describe('LlmFilters', () => {
 
     const importBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import');
     expect(importBtn).toBeTruthy();
+    expect(importBtn!.className).toContain('btn-primary');
 
     await act(async () => {
       importBtn!.click();

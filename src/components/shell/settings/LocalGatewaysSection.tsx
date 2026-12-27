@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, ExternalLink, Eye, EyeOff, Network, Plus, RefreshCw, Trash2 } from '../../ui/icons';
+import { Copy, Ellipsis, ExternalLink, Eye, EyeOff, Network, Plus, RefreshCw, Trash2 } from '../../ui/icons';
 import {
   activeLocalGateway,
   LOCAL_GATEWAY_PRESETS,
@@ -10,12 +10,40 @@ import { loadLlmCatalog } from '../../../engine/catalog';
 import { isLoopbackUrl, normalizeGatewayBaseUrl, testLocalGateway } from '../../../engine/providers/localGateway';
 import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
-import { Button, Toggle } from '../../ui/primitives';
+import { Popover, usePopover } from '../../ui/Popover';
+import { Button, IconButton, MenuItem, Toggle } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
 
 type TestState = { status: 'testing' | 'ok' | 'error'; message: string };
 
 const PRESET_ORDER: LocalGatewayPreset[] = ['omniroute', 'freellm', 'ollama', 'lmstudio', 'custom'];
+const SCAN_PRESETS: LocalGatewayPreset[] = ['ollama', 'lmstudio', 'freellm', 'omniroute'];
+
+function GatewayOverflowMenu({ gw, onRequestRemove }: { gw: LocalGatewayConfig; onRequestRemove: () => void }) {
+  const menu = usePopover();
+  const copyUrl = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(gw.baseUrl).then(() => toast('Copied', 'info'));
+    }
+    menu.close();
+  };
+  return (
+    <>
+      <IconButton
+        ref={menu.ref}
+        icon={Ellipsis}
+        label={`More actions for ${gw.name}`}
+        size="sm"
+        className="mcp-overflow-btn"
+        onClick={menu.toggle}
+      />
+      <Popover open={menu.open} anchor={menu.ref} onClose={menu.close} width={180} placement="bottom-start" label={`${gw.name} actions`}>
+        <MenuItem icon={Copy} label="Copy URL" onClick={copyUrl} />
+        <MenuItem icon={Trash2} label="Remove…" danger onClick={() => { menu.close(); onRequestRemove(); }} />
+      </Popover>
+    </>
+  );
+}
 
 /** Settings -> Models & Access -> Local gateways: manage loopback OpenAI-compatible gateways. */
 export function LocalGatewaysSection() {
@@ -34,7 +62,52 @@ export function LocalGatewaysSection() {
   const [tests, setTests] = useState<Record<string, TestState>>({});
   const [probe, setProbe] = useState<{ status: 'idle' | 'testing' | 'ok' | 'error'; count?: number; message?: string }>({ status: 'idle' });
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState('');
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const probeSeq = useRef(0);
+
+  const scanLocalApps = async () => {
+    setScanning(true);
+    setScanNote('');
+    try {
+      const results = await Promise.all(
+        SCAN_PRESETS.map(async (p) => {
+          const info = LOCAL_GATEWAY_PRESETS[p];
+          const res = await testLocalGateway({ baseUrl: info.defaultUrl, preset: p });
+          return { preset: p, info, res };
+        }),
+      );
+      const found = results.filter((r) => r.res.ok);
+      if (!found.length) {
+        setScanNote('No local apps running');
+        return;
+      }
+      let addedCount = 0;
+      setSettings((s) => {
+        const cur = s.localGateways ?? [];
+        const existingUrls = new Set(cur.map((g) => normalizeGatewayBaseUrl(g.baseUrl)));
+        const next: LocalGatewayConfig[] = [];
+        for (const item of found) {
+          const clean = normalizeGatewayBaseUrl(item.info.defaultUrl);
+          if (existingUrls.has(clean)) continue;
+          next.push({
+            id: `gw_${Date.now().toString(36)}_${item.preset}`,
+            name: item.info.label,
+            preset: item.preset,
+            baseUrl: clean,
+            enabled: true,
+          });
+        }
+        addedCount = next.length;
+        return next.length > 0 ? { localGateways: [...cur, ...next] } : {};
+      });
+      if (addedCount === 0) setScanNote('Up to date');
+      else toast(`Found ${addedCount} local ${addedCount === 1 ? 'app' : 'apps'}`, 'success');
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const probeCandidate = async (targetPreset: LocalGatewayPreset, targetUrl: string, targetKey = '') => {
     const clean = normalizeGatewayBaseUrl(targetUrl);
@@ -216,67 +289,100 @@ export function LocalGatewaysSection() {
   };
 
   return (
-    <SetGroup icon={Network} title="Local apps">
-      {gateways.length === 0 ? (
-        <p className="set-note">No local apps · Ollama, LM Studio, FreeLLMAPI, OmniRoute</p>
-      ) : (
-        gateways.map((gw) => {
-          const isActive = usingLocalGateway && activeGw?.id === gw.id;
-          const isSelected = settings.activeLocalGatewayId === gw.id;
-          const test = tests[gw.id];
-          return (
-            <div key={gw.id} className="gw-row" data-gateway-id={gw.id}>
-              <div className="gw-head">
-                <div className="gw-title">
-                  <span className={`dot ${!gw.enabled ? 'dot-off' : test?.status === 'error' ? 'dot-error' : isActive || test?.status === 'ok' ? 'dot-ready' : ''}`} />
-                  <span className="prov-name">{gw.name}</span>
-                  <AccessBadge kind="local" />
-                  <span className="gw-preset faint">{LOCAL_GATEWAY_PRESETS[gw.preset]?.label ?? 'Custom'}</span>
-                  {isActive ? <span className="gw-active-pill">Active</span> : isSelected ? <span className="gw-active-pill is-standby">Default</span> : null}
-                </div>
-                <Toggle checked={gw.enabled} onChange={(v) => toggleGateway(gw.id, v)} label={`Enable ${gw.name}`} />
+    <SetGroup
+      icon={Network}
+      title="Local apps"
+      actions={
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={RefreshCw}
+            loading={scanning}
+            data-tip="Scan Ollama, LM Studio, FreeLLMAPI, OmniRoute"
+            onClick={() => void scanLocalApps()}
+          >
+            Scan
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Plus}
+            data-tip="Add local or compatible service"
+            onClick={() => (adding ? (setAdding(false), setFormError(''), setProbe({ status: 'idle' })) : openAdd())}
+          >
+            {adding ? 'Cancel' : 'Add'}
+          </Button>
+        </>
+      }
+    >
+      {gateways.length === 0 && !adding ? (
+        <p className="set-note">None connected · Ollama, LM Studio, FreeLLMAPI, OmniRoute</p>
+      ) : null}
+
+      {scanNote ? <div className="acc-slot-detail faint" role="status">{scanNote}</div> : null}
+
+      {gateways.map((gw) => {
+        const isActive = usingLocalGateway && activeGw?.id === gw.id;
+        const isSelected = settings.activeLocalGatewayId === gw.id;
+        const test = tests[gw.id];
+        const isRemoving = removingId === gw.id;
+        return (
+          <div key={gw.id} className="gw-row" data-gateway-id={gw.id}>
+            <div className="gw-head">
+              <div className="gw-title">
+                <span
+                  className={`dot ${!gw.enabled ? 'dot-off' : test?.status === 'error' ? 'dot-error' : isActive || test?.status === 'ok' ? 'dot-ready' : 'dot-standby'}`}
+                  role="img"
+                  aria-label={!gw.enabled ? 'Disabled' : isActive ? 'Active' : 'Ready'}
+                />
+                <span className="prov-name">{gw.name}</span>
+                <AccessBadge kind="local" />
+                {isActive ? <span className="acc-active-note">Active</span> : isSelected ? <span className="acc-slot-detail faint">Default</span> : null}
               </div>
-              <div className="gw-meta">
-                <code className="gw-url">{gw.baseUrl}</code>
-                {test ? (
-                  <span className={`gw-test-status is-${test.status}`} role="status">
-                    {test.message}
-                  </span>
-                ) : null}
-              </div>
-              <div className="gw-actions">
+              <Toggle checked={gw.enabled} onChange={(v) => toggleGateway(gw.id, v)} label={`Enable ${gw.name}`} />
+            </div>
+            <div className="gw-meta">
+              <code className="gw-url">{gw.baseUrl}</code>
+              {test ? (
+                <span className={`gw-test-status is-${test.status}`} role="status">
+                  {test.message}
+                </span>
+              ) : null}
+            </div>
+            <div className="gw-actions">
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={RefreshCw}
+                loading={test?.status === 'testing'}
+                onClick={() => void testConnection(gw)}
+              >
+                Test
+              </Button>
+              {!isActive ? (
                 <Button
                   size="sm"
-                  variant="secondary"
-                  icon={RefreshCw}
-                  loading={test?.status === 'testing'}
-                  onClick={() => void testConnection(gw)}
-                >
-                  Test connection
-                </Button>
-                <Button
-                  size="sm"
-                  variant={isActive ? 'secondary' : 'primary'}
-                  icon={isActive ? Check : undefined}
-                  disabled={isActive}
+                  variant="primary"
                   onClick={() => activateGateway(gw)}
                 >
-                  {isActive ? 'Active' : 'Use as active'}
+                  Use
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={Trash2}
-                  aria-label={`Remove ${gw.name}`}
-                  onClick={() => removeGateway(gw)}
-                >
-                  Remove
-                </Button>
-              </div>
+              ) : null}
+              <GatewayOverflowMenu gw={gw} onRequestRemove={() => setRemovingId(gw.id)} />
             </div>
-          );
-        })
-      )}
+            {isRemoving ? (
+              <div className="mcp-remove-bar" role="region" aria-label={`Confirm removing ${gw.name}`}>
+                <span>Remove &ldquo;{gw.name}&rdquo;?</span>
+                <div className="gw-actions">
+                  <Button size="sm" variant="ghost" onClick={() => setRemovingId(null)}>Cancel</Button>
+                  <Button size="sm" variant="danger" onClick={() => { setRemovingId(null); removeGateway(gw); }}>Remove</Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
 
       {adding ? (
         <form className="gw-form" onSubmit={addGateway}>
@@ -365,22 +471,16 @@ export function LocalGatewaysSection() {
             </Button>
             {probe.status === 'ok' ? (
               <Button size="sm" variant="primary" onClick={() => saveGateway(true)}>
-                Use {name.trim() || LOCAL_GATEWAY_PRESETS[preset].label} for my agent
+                Save &amp; use
               </Button>
             ) : (
               <Button size="sm" variant="primary" type="submit">
-                Save service
+                Save
               </Button>
             )}
           </div>
         </form>
-      ) : (
-        <div className="gw-add-bar">
-          <Button size="sm" variant="secondary" icon={Plus} onClick={openAdd}>
-            Add local or compatible service
-          </Button>
-        </div>
-      )}
+      ) : null}
     </SetGroup>
   );
 }

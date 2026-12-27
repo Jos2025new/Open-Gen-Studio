@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, Search, WandSparkles } from '../../ui/icons';
+import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, RefreshCw, WandSparkles } from '../../ui/icons';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { importEnvKeys, probeEnvKeys, saveKey, useKeyWarning, type EnvKeyCandidate } from '../../../engine/providerKeys';
@@ -281,7 +281,7 @@ export function ProvidersTab() {
           <div className="acc-hero-actions">
             {!orKey ? (
               <Button size="sm" variant={hasActiveAgent ? 'secondary' : 'primary'} icon={Link2} onClick={startOpenRouterOAuth}>
-                Continue with OpenRouter
+                Sign in
               </Button>
             ) : !isOrActive ? (
               <Button
@@ -303,7 +303,7 @@ export function ProvidersTab() {
               <span className="acc-active-note">Active</span>
             )}
             <Button size="sm" variant="ghost" onClick={() => setManageOr((v) => !v)}>
-              {manageOr ? 'Done' : orKey ? 'Manage' : 'Use API key'}
+              {manageOr ? 'Done' : orKey ? 'Manage' : 'API key'}
             </Button>
           </div>
 
@@ -402,11 +402,46 @@ export function ProvidersTab() {
 
       <McpServersSection />
 
-      <SetGroup icon={KeyRound} title="API keys">
+      <SetGroup
+        icon={KeyRound}
+        title="API keys"
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={RefreshCw}
+              loading={envState === 'scanning'}
+              data-tip="Detect keys from environment variables"
+              onClick={() => void scanEnvKeys()}
+            >
+              Scan
+            </Button>
+            {unconnectedExtra.length > 0 ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={Plus}
+                data-tip="Add API provider key"
+                onClick={() => setPickerOpen((v) => !v)}
+              >
+                Add
+              </Button>
+            ) : null}
+          </>
+        }
+      >
         {warning ? (
           <div className="set-warn" role="status" title={warning}>
             Using local keys.json (system keyring unavailable)
           </div>
+        ) : null}
+        {connectedExtra.length === 0 && !editingKey && !pickerOpen && !(envState === 'done' && envFound.length > 0) && envState !== 'error' ? (
+          <p className="set-note">
+            {envState === 'done' && envFound.length === 0
+              ? 'No keys found in environment'
+              : 'No extra keys saved · Scan environment or add a provider'}
+          </p>
         ) : null}
         {connectedExtra.map((p) => {
           const meta = providerMeta(p);
@@ -425,9 +460,9 @@ export function ProvidersTab() {
             <div key={p} className="acc-slot-row" data-provider-status={p}>
               <div className="acc-slot-lead">
                 <div className="acc-slot-title">
+                  <span className="dot dot-ready" role="img" aria-label="Connected" data-tip="Connected" />
                   <span className="prov-name">{meta.label}</span>
                   <AccessBadge kind={meta.accessKind} />
-                  <span className="acc-status is-connected">Connected</span>
                 </div>
               </div>
               <div className="gw-actions">
@@ -483,19 +518,28 @@ export function ProvidersTab() {
           envFound.map((c) => {
             const label = providerMeta(c.provider).label.replace(' (Dev credits)', '');
             const busy = importingEnv === c.provider || importingEnv === 'all';
+            const hasBrand = c.provider === 'nvidia' || c.provider === 'openrouter';
             return (
               <div key={c.provider} className="acc-slot-row" data-env-provider={c.provider}>
-                <div className="gw-title">
-                  <span className="prov-name">{label}</span>
-                  <code className="gw-url">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</code>
+                <div className="acc-slot-lead">
+                  {hasBrand ? <AccessBrandIcon id={c.provider as 'nvidia' | 'openrouter'} /> : null}
+                  <div className="acc-slot-main">
+                    <div className="acc-slot-title">
+                      <span className="prov-name">{label}</span>
+                      {c.alreadySaved && !c.sameAsSaved ? (
+                        <span className="acc-slot-detail faint">Different key</span>
+                      ) : null}
+                    </div>
+                    <code className="env-key-meta">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</code>
+                  </div>
                 </div>
                 <div className="gw-actions">
                   {c.sameAsSaved ? (
-                    <span className="acc-active-note">Saved</span>
+                    <span className="dot dot-ready" role="img" aria-label="Saved" data-tip="Saved" />
                   ) : (
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant={c.alreadySaved || newEnvProviders.length > 1 ? 'secondary' : 'primary'}
                       disabled={busy}
                       onClick={() => void runImportEnv([c.provider])}
                     >
@@ -508,22 +552,8 @@ export function ProvidersTab() {
           })
         ) : null}
 
-        <div className="gw-add-bar">
-          {unconnectedExtra.length > 0 ? (
-            <Button size="sm" variant="secondary" icon={Plus} onClick={() => setPickerOpen((v) => !v)}>
-              Add API provider
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Search}
-            disabled={envState === 'scanning'}
-            onClick={() => void scanEnvKeys()}
-          >
-            {envState === 'scanning' ? 'Scanning…' : 'Detect from environment'}
-          </Button>
-          {envState === 'done' && newEnvProviders.length > 1 ? (
+        {envState === 'done' && newEnvProviders.length > 1 ? (
+          <div className="gw-form-actions">
             <Button
               size="sm"
               variant="primary"
@@ -532,11 +562,8 @@ export function ProvidersTab() {
             >
               Import all ({newEnvProviders.length})
             </Button>
-          ) : null}
-          {envState === 'done' && envFound.length === 0 ? (
-            <span className="acc-slot-detail faint" role="status">No keys found</span>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </SetGroup>
 
       <SetGroup icon={Bell} title="Notifications">

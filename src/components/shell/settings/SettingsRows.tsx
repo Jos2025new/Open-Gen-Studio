@@ -1,11 +1,26 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from '../../ui/icons';
 
-/** A titled group of Settings rows: a small head (icon and title) over one framed card; rows inside are split by hairlines. */
-export function SetGroup({ icon: Icon, title, children }: { icon?: LucideIcon; title?: string; children: ReactNode }) {
+/** A titled group of Settings rows: a small head (icon, title and optional right-aligned group actions) over one framed card; rows inside are split by hairlines. */
+export function SetGroup({
+  icon: Icon,
+  title,
+  actions,
+  children,
+}: {
+  icon?: LucideIcon;
+  title?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="set-group" aria-label={title}>
-      {title ? <h3 className="set-group-head">{Icon ? <Icon size={13} /> : null}{title}</h3> : null}
+      {title || actions ? (
+        <div className="set-group-bar">
+          {title ? <h3 className="set-group-head">{Icon ? <Icon size={13} /> : null}{title}</h3> : <span />}
+          {actions ? <div className="set-group-actions">{actions}</div> : null}
+        </div>
+      ) : null}
       <div className="set-group-body">{children}</div>
     </section>
   );

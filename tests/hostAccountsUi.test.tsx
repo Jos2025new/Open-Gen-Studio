@@ -90,13 +90,14 @@ describe('HostAccountsSection', () => {
     const codexRow = host.querySelector('[data-account-slot="codex"]')!;
     const claudeRow = host.querySelector('[data-account-slot="claude"]')!;
 
-    expect(agRow.querySelector('.acc-status')?.textContent).toBe('Ready');
+    expect(agRow.querySelector('[data-status]')?.getAttribute('aria-label')).toBe('Ready');
     expect(agRow.textContent).toContain('Use');
 
-    expect(codexRow.querySelector('.acc-status')?.textContent).toBe('Sign in needed');
-    expect(codexRow.textContent).toContain('Check again');
+    expect(codexRow.querySelector('[data-status]')?.getAttribute('aria-label')).toBe('Sign in needed');
+    expect(codexRow.textContent).toContain('Sign in needed');
+    expect(codexRow.textContent).toContain('Retry');
 
-    expect(claudeRow.querySelector('.acc-status')?.textContent).toBe('Not installed');
+    expect(claudeRow.querySelector('[data-status]')?.getAttribute('aria-label')).toBe('Not installed');
     const getLink = claudeRow.querySelector('a');
     expect(getLink?.textContent).toContain('Get');
     expect(getLink?.getAttribute('href')).toBe('https://claude.com/product/claude-code');
@@ -149,10 +150,10 @@ describe('HostAccountsSection', () => {
     expect(afterActivate.agent.model).toBe('host:antigravity');
     expect(afterActivate.agent.modelPinned).toBe(false);
 
-    // Active state shows Active pill + Check sign-in + Stop using
-    expect(agRow.querySelector('.acc-status')?.textContent).toBe('Active');
-    const testBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Check sign-in')!;
-    const disconnectBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stop using')!;
+    // Active state shows Active indicator + Verify + Stop
+    expect(agRow.querySelector('[data-status]')?.getAttribute('aria-label')).toBe('Active');
+    const testBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Verify')!;
+    const disconnectBtn = [...agRow.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stop')!;
     expect(testBtn).toBeDefined();
     expect(disconnectBtn).toBeDefined();
 
@@ -186,7 +187,7 @@ describe('HostAccountsSection', () => {
 
     expect(host.querySelectorAll('[data-account-slot]')).toHaveLength(3);
     expect(host.textContent).toContain('Could not check');
-    const refreshBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Refresh'))!;
+    const refreshBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Scan')!;
     expect(refreshBtn).toBeDefined();
 
     act(() => refreshBtn.click());

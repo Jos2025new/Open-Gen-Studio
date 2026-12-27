@@ -8,21 +8,21 @@ import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
 
-function statusPill(status: AccountStatus, isActive: boolean, hasServerStatus: boolean): { className: string; dataStatus: string; text: string } {
+function statusIndicator(status: AccountStatus, isActive: boolean, hasServerStatus: boolean): { dotClass: string; dataStatus: string; label: string; inlineText?: string } {
   if (hasServerStatus && (status === 'expired' || status === 'login_required' || status === 'not_detected')) {
-    if (status === 'expired') return { className: 'acc-status is-expired', dataStatus: 'expired', text: 'Expired' };
-    if (status === 'login_required') return { className: 'acc-status is-login_required', dataStatus: 'login_required', text: 'Sign in needed' };
-    return { className: 'acc-status is-not_detected', dataStatus: 'not_detected', text: 'Not installed' };
+    if (status === 'expired') return { dotClass: 'dot-warn', dataStatus: 'expired', label: 'Expired', inlineText: 'Expired' };
+    if (status === 'login_required') return { dotClass: 'dot-warn', dataStatus: 'login_required', label: 'Sign in needed', inlineText: 'Sign in needed' };
+    return { dotClass: 'dot-off', dataStatus: 'not_detected', label: 'Not installed' };
   }
-  if (isActive) return { className: 'acc-status is-connected', dataStatus: 'active', text: 'Active' };
+  if (isActive) return { dotClass: 'dot-ready', dataStatus: 'active', label: 'Active' };
   if (status === 'available' || status === 'connected') {
-    return { className: 'acc-status is-available', dataStatus: status, text: 'Ready' };
+    return { dotClass: 'dot-standby', dataStatus: status, label: 'Ready' };
   }
-  if (status === 'expired') return { className: 'acc-status is-expired', dataStatus: 'expired', text: 'Expired' };
+  if (status === 'expired') return { dotClass: 'dot-warn', dataStatus: 'expired', label: 'Expired', inlineText: 'Expired' };
   if (status === 'login_required') {
-    return { className: 'acc-status is-login_required', dataStatus: 'login_required', text: 'Sign in needed' };
+    return { dotClass: 'dot-warn', dataStatus: 'login_required', label: 'Sign in needed', inlineText: 'Sign in needed' };
   }
-  return { className: 'acc-status is-not_detected', dataStatus: 'not_detected', text: 'Not installed' };
+  return { dotClass: 'dot-off', dataStatus: 'not_detected', label: 'Not installed' };
 }
 
 /** Settings -> Models & Access -> Accounts on this computer: detect and 1-click activate local subscriptions. */
@@ -118,9 +118,9 @@ export function HostAccountsSection() {
     const isActive = settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id;
     const isReady = status === 'available' || status === 'connected';
     const needsLogin = status === 'login_required' || status === 'expired';
-    const pill = checkFailed && !server
-      ? { className: 'acc-status is-not_detected', dataStatus: 'unknown', text: 'Could not check' }
-      : statusPill(status, isActive, Boolean(server));
+    const ind = checkFailed && !server
+      ? { dotClass: 'dot-off', dataStatus: 'unknown', label: 'Could not check', inlineText: 'Could not check' }
+      : statusIndicator(status, isActive, Boolean(server));
     const testNote = testNotes[slot.id];
     const subtitle = needsLogin ? (slot.loginHint ?? slot.detail) : '';
 
@@ -130,10 +130,17 @@ export function HostAccountsSection() {
           <AccessBrandIcon id={slot.id} />
           <div className="acc-slot-main">
             <div className="acc-slot-title">
+              <span
+                className={`dot ${ind.dotClass}`}
+                role="img"
+                aria-label={ind.label}
+                data-tip={ind.label}
+                data-status={ind.dataStatus}
+              />
               <span className="prov-name">{slot.label}</span>
-              <span className={pill.className} data-status={pill.dataStatus}>
-                {pill.text}
-              </span>
+              {ind.inlineText ? (
+                <span className="acc-slot-detail faint">{ind.inlineText}</span>
+              ) : null}
             </div>
             {subtitle ? <span className="acc-slot-detail faint">{subtitle}</span> : null}
             {testNote ? (
@@ -154,14 +161,14 @@ export function HostAccountsSection() {
                 loading={testingId === slot.id}
                 onClick={() => void testAccount(slot.id, slot.label)}
               >
-                Check sign-in
+                Verify
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => disconnectAccount(slot.label)}
               >
-                Stop using
+                Stop
               </Button>
             </>
           ) : isReady ? (
@@ -181,7 +188,7 @@ export function HostAccountsSection() {
               loading={loading}
               onClick={() => void probeAccounts()}
             >
-              Check again
+              Retry
             </Button>
           ) : slot.installUrl ? (
             <a
@@ -200,7 +207,22 @@ export function HostAccountsSection() {
   };
 
   return (
-    <SetGroup icon={Users} title="Accounts on this computer">
+    <SetGroup
+      icon={Users}
+      title="Accounts on this computer"
+      actions={
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={RefreshCw}
+          loading={loading}
+          data-tip="Check installed desktop accounts"
+          onClick={() => void probeAccounts()}
+        >
+          Scan
+        </Button>
+      }
+    >
       {visibleSlots.map(renderSlot)}
       {collapsedSlots.length > 0 ? (
         <details className="acc-keys-fold">
@@ -213,12 +235,6 @@ export function HostAccountsSection() {
           </div>
         </details>
       ) : null}
-      <div className="gw-add-bar">
-        <Button size="sm" variant="ghost" icon={RefreshCw} loading={loading} onClick={() => void probeAccounts()}>
-          Refresh
-        </Button>
-        {loading ? <span className="acc-slot-detail faint">Checking…</span> : null}
-      </div>
     </SetGroup>
   );
 }
