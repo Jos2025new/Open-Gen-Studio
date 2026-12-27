@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  AlignHorizontalDistributeCenter,
+  AlignVerticalDistributeCenter,
   ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Columns2,
   CopyPlus,
   Download,
   Ellipsis,
@@ -370,8 +374,20 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
                 <input type="checkbox" checked={moveContent} onChange={(e) => setMoveContent(e.target.checked)} />
                 Move content with pages
               </label>
-              {([['row', 'Side by side'], ['spreads', 'Magazine spreads'], ['grid', 'Grid'], ['column', 'Vertical stack']] as Array<[PageLayoutKind, string]>).map(([kind, label]) => (
-                <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind, undefined, moveContent); arrangePop.close(); }} />
+              {([
+                ['pairs', 'Side by side', 'Pairs of 2 pages side by side', Columns2],
+                ['row', 'Horizontal stack', 'All pages in a single row', AlignHorizontalDistributeCenter],
+                ['spreads', 'Magazine spreads', 'Cover alone, then facing pairs', BookOpen],
+                ['grid', 'Grid', 'Balanced multi-row grid', LayoutGrid],
+                ['column', 'Vertical stack', 'All pages in a single column', AlignVerticalDistributeCenter],
+              ] as Array<[PageLayoutKind, string, string, typeof LayoutGrid]>).map(([kind, label, detail, Icon]) => (
+                <MenuItem
+                  key={kind}
+                  icon={Icon}
+                  label={label}
+                  detail={detail}
+                  onClick={() => { arrangePagesAction(sessionId, doc.id, kind, undefined, moveContent); arrangePop.close(); }}
+                />
               ))}
             </div>
           </Popover>

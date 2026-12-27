@@ -7,7 +7,7 @@ import {
   type PresetCategory,
 } from '../../engine/design/pagePresets';
 import { activePageOf, pagesOf } from '../../engine/design/pages';
-import { isPageVectorOnly, movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
+import { movePageAction, resizePageAction, selectPageAction } from '../../engine/design/pageOps';
 import type { View } from '../../engine/design/viewCoordinates';
 import { setUi } from '../../store/store';
 import { AspectGlyph } from '../composer/MediaControls';
@@ -46,16 +46,15 @@ function previewRect(pg: Page, drag: DragState | null): { x: number; y: number; 
 export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; doc: DesignDoc; view: View }) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveObjects, setMoveObjects] = useState(true);
-  const [scaleContent, setScaleContent] = useState(false);
+  const [scaleContent, setScaleContent] = useState(true);
   const [presetCat, setPresetCat] = useState<PresetCategory>('recent');
   const [recentRev, setRecentRev] = useState(0);
   const presetPop = usePopover();
   const pages = pagesOf(doc);
   const activePage = activePageOf(doc);
   const activeId = activePage.id;
-  const vectorOnly = isPageVectorOnly(doc, activeId);
   const applyCustomSize = (w: number, h: number) => {
-    resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent && vectorOnly);
+    resizePageAction(sessionId, doc.id, activeId, w, h, undefined, undefined, scaleContent);
     presetPop.close();
   };
 
@@ -84,7 +83,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
         movePageAction(sessionId, doc.id, drag.page.id, next.x, next.y, moveObjects);
       }
     } else if (next.w !== drag.page.width || next.h !== drag.page.height || next.x !== drag.page.x || next.y !== drag.page.y) {
-      resizePageAction(sessionId, doc.id, drag.page.id, next.w, next.h, next.x, next.y, scaleContent && isPageVectorOnly(doc, drag.page.id));
+      resizePageAction(sessionId, doc.id, drag.page.id, next.w, next.h, next.x, next.y, scaleContent);
     }
     setDrag(null);
   };
@@ -107,9 +106,11 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
       <div
         style={{
           position: 'absolute', top: '0.75rem', left: '50%', transform: 'translateX(-50%)',
-          display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.35rem 0.65rem',
-          borderRadius: '0.5rem', background: 'var(--surface-2, #1f1f24)', border: '1px solid var(--border, rgba(255,255,255,0.14))',
-          pointerEvents: 'auto', fontSize: '0.75rem', boxShadow: '0 4px 16px rgba(0,0,0,0.35)',
+          maxWidth: 'calc(100% - 1.5rem)', boxSizing: 'border-box',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
+          gap: '0.45rem 0.65rem', padding: '0.35rem 0.65rem',
+          borderRadius: '0.5rem', background: 'var(--surface-1, #1f1f24)', border: '1px solid var(--border, rgba(128,128,128,0.28))',
+          pointerEvents: 'auto', fontSize: '0.75rem', boxShadow: '0 0.25rem 1rem rgba(0,0,0,0.22)',
         }}
         onPointerDown={(e) => e.stopPropagation()}
       >
@@ -170,7 +171,7 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
                     role="menuitem"
                     className={`page-preset-item ${active ? 'is-active' : ''}`}
                     onClick={() => {
-                      resizePageAction(sessionId, doc.id, activeId, p.width, p.height, undefined, undefined, scaleContent && vectorOnly);
+                      resizePageAction(sessionId, doc.id, activeId, p.width, p.height, undefined, undefined, scaleContent);
                       recordRecentPreset({ label: p.label, width: p.width, height: p.height, dpi: p.dpi, unit: p.unit });
                       setRecentRev((r) => r + 1);
                       presetPop.close();
@@ -192,10 +193,10 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
           Move objects
         </label>
         <label
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: vectorOnly ? 'pointer' : 'not-allowed', opacity: vectorOnly ? 1 : 0.45 }}
-          data-tip={vectorOnly ? 'Scale vector & text content proportionally to fit the new page size' : 'Available only on vector/text pages (this page contains a raster layer)'}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}
+          data-tip="Scale text, vectors & images proportionally to fit the new page size"
         >
-          <input type="checkbox" checked={vectorOnly && scaleContent} disabled={!vectorOnly} onChange={(e) => setScaleContent(e.target.checked)} />
+          <input type="checkbox" checked={scaleContent} onChange={(e) => setScaleContent(e.target.checked)} />
           Scale content
         </label>
         <Button size="sm" variant="primary" onClick={() => setUi({ editingPages: false })}>Done</Button>

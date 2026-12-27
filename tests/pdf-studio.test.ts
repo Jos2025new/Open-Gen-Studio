@@ -23,8 +23,10 @@ import { exportDocToSearchablePdf } from '../src/engine/pdf/pdfSelectableExport'
 import { command, run } from '../src/engine/commands';
 import { storePdfBytes } from '../src/engine/documentFiles';
 import * as D from '../src/engine/design/doc';
+import { getDoc } from '../src/engine/design/actions';
 import { addDoc } from '../src/engine/design/docActions';
-import { addPage } from '../src/engine/design/pageOps';
+import { groupLayersByPage } from '../src/engine/design/groups';
+import { addPage, arrangePages, resizePage } from '../src/engine/design/pageOps';
 import { pagesOf } from '../src/engine/design/pages';
 import { useStore } from '../src/store/store';
 
@@ -358,5 +360,48 @@ describe('PDF Studio — lossless engine, editable import, searchable export & a
     const exp = await exportDocToSearchablePdf(stacked, { allPages: true });
     expect(exp.pageCount).toBe(2);
     expect(exp.textLayersExported).toBe(1);
+  });
+
+  it('scales text & raster content on page resize, arranges side-by-side pairs vs horizontal stack, and groups layers by page', () => {
+    const sessionId = useStore.getState().activeSessionId;
+    let doc = D.createDoc('LayoutTest', 400, 600, '#ffffff');
+    doc = D.insertLayer(doc, D.newTextLayer('P1Title', 'Hello', { x: 40, y: 60, width: 200 }, { fontSize: 20 }), 'top');
+    doc = D.insertLayer(doc, D.newRasterLayer('P1Img', { x: 40, y: 120, width: 100, height: 100 }, { width: 100, height: 100 }), 'top');
+    const p1Id = pagesOf(doc)[0].id;
+
+    // 1) Resize page 2x with scaleContent=true: both text (fontSize, width) and raster scale 2x
+    const resized = resizePage(doc, p1Id, 800, 1200, undefined, undefined, true);
+    const tLayer = resized.layers.find((l) => l.type === 'text');
+    const rLayer = resized.layers.find((l) => l.type === 'raster');
+    expect(tLayer?.type === 'text' && tLayer.fontSize).toBe(40);
+    expect(tLayer?.type === 'text' && tLayer.width).toBe(400);
+    expect(rLayer?.type === 'raster' && rLayer.width).toBe(200);
+
+    // 2) Arrange 4 pages: 'pairs' (Side by side) vs 'row' (Horizontal stack)
+    let multi = doc;
+    for (let i = 2; i <= 4; i++) {
+      const added = addPage(multi, { width: 400, height: 600, background: '#ffffff', name: `Page ${i}` });
+      multi = D.insertLayer(added.doc, D.newTextLayer(`P${i}Text`, `Page ${i}`, { x: added.page.x + 20, y: added.page.y + 20, width: 200 }), 'top');
+    }
+    const paired = pagesOf(arrangePages(multi, 'pairs', 20, true));
+    expect(paired[0].y).toBe(0);
+    expect(paired[1].y).toBe(0);
+    expect(paired[1].x).toBe(420);
+    expect(paired[2].x).toBe(0);
+    expect(paired[2].y).toBe(620);
+    expect(paired[3].x).toBe(420);
+    expect(paired[3].y).toBe(620);
+
+    const hStack = pagesOf(arrangePages(multi, 'row', 20, true));
+    expect(hStack.every((p) => p.y === 0)).toBe(true);
+    expect(hStack[3].x).toBe(3 * 420);
+
+    // 3) Group layers by page creates one folder per page
+    addDoc(sessionId, multi);
+    const createdGroups = groupLayersByPage(sessionId, multi.id);
+    expect(createdGroups).toHaveLength(4);
+    const updated = getDoc(sessionId, multi.id)!;
+    expect((updated.groups ?? []).map((g) => g.name).sort()).toEqual(['Page 1', 'Page 2', 'Page 3', 'Page 4']);
+    expect(updated.layers.every((l) => Boolean(l.groupId))).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ import { docCommand, docOf, hasTarget, layerRef } from './commandKit';
 import { approxLayerBox } from './doc';
 import { EXPORT_FORMATS } from './exportSettings';
 import { parseTokenAlias } from '../libraryTokens';
-import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
+import { groupLayers, groupLayersByPage, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
 import { cropCanvas, MAX_SIDE } from './canvasSize';
 import { inspectDocColor } from '../color/docColor';
@@ -257,6 +257,14 @@ export const commands = [
       if (!group) throw new Error('The layers could not be grouped.');
       return { group };
     },
+  }),
+  docCommand({
+    id: 'designer.group.by_page',
+    title: 'Group layers by page',
+    description: 'Organizes all layers into one folder per Page (named after each page). One undo step. Returns {groups}.',
+    args: none,
+    effect: 'write',
+    run: (on) => ({ groups: groupLayersByPage(on.session, on.doc) }),
   }),
   docCommand({
     id: 'designer.group.rename',
