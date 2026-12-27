@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, RefreshCw, Users } from '../../ui/icons';
+import { Check, ExternalLink, Plus, Users } from '../../ui/icons';
 import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type HostAccountId, type HostAccountSlot } from '../../../engine/accessTypes';
 import { activateHostAccount, deactivateHostAccount } from '../../../engine/llmCatalog';
 import { fetchHostAccounts, testHostAccount } from '../../../engine/providers/hostAccount';
@@ -32,6 +32,7 @@ export function HostAccountsSection() {
   const [checkFailed, setCheckFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [testingId, setTestingId] = useState<HostAccountId | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const [testNotes, setTestNotes] = useState<Partial<Record<HostAccountId, { ok: boolean; message: string }>>>({});
   const mounted = useRef(true);
 
@@ -127,16 +128,18 @@ export function HostAccountsSection() {
     return (
       <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id} data-tip={slot.detail}>
         <div className="acc-slot-lead">
-          <AccessBrandIcon id={slot.id} />
+          <span className="acc-brand-wrap">
+            <AccessBrandIcon id={slot.id} />
+            <span
+              className={`dot acc-brand-dot ${ind.dotClass}`}
+              role="img"
+              aria-label={ind.label}
+              data-tip={ind.label}
+              data-status={ind.dataStatus}
+            />
+          </span>
           <div className="acc-slot-main">
             <div className="acc-slot-title">
-              <span
-                className={`dot ${ind.dotClass}`}
-                role="img"
-                aria-label={ind.label}
-                data-tip={ind.label}
-                data-status={ind.dataStatus}
-              />
               <span className="prov-name">{slot.label}</span>
               {ind.inlineText ? (
                 <span className="acc-slot-detail faint">{ind.inlineText}</span>
@@ -157,7 +160,6 @@ export function HostAccountsSection() {
               <Button
                 size="sm"
                 variant="secondary"
-                icon={RefreshCw}
                 loading={testingId === slot.id}
                 onClick={() => void testAccount(slot.id, slot.label)}
               >
@@ -184,7 +186,6 @@ export function HostAccountsSection() {
             <Button
               size="sm"
               variant="secondary"
-              icon={RefreshCw}
               loading={loading}
               onClick={() => void probeAccounts()}
             >
@@ -207,34 +208,36 @@ export function HostAccountsSection() {
   };
 
   return (
-    <SetGroup
-      icon={Users}
-      title="Accounts on this computer"
-      actions={
+    <SetGroup icon={Users} title="Accounts on this computer">
+      {visibleSlots.map(renderSlot)}
+      {collapsedSlots.length > 0 ? (
+        <div className="acc-keys-list" hidden={!showMore}>
+          {collapsedSlots.map(renderSlot)}
+        </div>
+      ) : null}
+      <div className="acc-section-bar">
         <Button
           size="sm"
-          variant="ghost"
-          icon={RefreshCw}
+          variant="secondary"
           loading={loading}
           data-tip="Check installed desktop accounts"
           onClick={() => void probeAccounts()}
         >
-          Scan
+          Detect
         </Button>
-      }
-    >
-      {visibleSlots.map(renderSlot)}
-      {collapsedSlots.length > 0 ? (
-        <details className="acc-keys-fold">
-          <summary className="acc-keys-summary">
-            <span>Add subscription</span>
-            <span className="faint">{collapsedSlots.map((s) => s.label).join(', ')}</span>
-          </summary>
-          <div className="acc-keys-list">
-            {collapsedSlots.map(renderSlot)}
-          </div>
-        </details>
-      ) : null}
+        {collapsedSlots.length > 0 ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Plus}
+            aria-expanded={showMore}
+            data-tip={`Show ${collapsedSlots.map((s) => s.label).join(', ')}`}
+            onClick={() => setShowMore((v) => !v)}
+          >
+            {showMore ? 'Hide' : 'Add'}
+          </Button>
+        ) : null}
+      </div>
     </SetGroup>
   );
 }

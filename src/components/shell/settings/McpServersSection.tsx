@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, Ellipsis, Info, Plug, Plus, RefreshCw, Trash2 } from '../../ui/icons';
+import { ChevronDown, ChevronRight, Copy, Ellipsis, Info, Plug, Plus, Trash2 } from '../../ui/icons';
 import type { McpServerConfig, McpServerSource } from '../../../engine/accessTypes';
 import {
   connectMcpServer,
@@ -252,35 +252,9 @@ export function McpServersSection() {
   };
 
   return (
-    <SetGroup
-      icon={Plug}
-      title="MCP servers"
-      actions={
-        <>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={RefreshCw}
-            loading={discovering}
-            data-tip="Scan local MCP configs"
-            onClick={() => void handleDiscover()}
-          >
-            Scan
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={Plus}
-            data-tip="Add MCP server URL"
-            onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}
-          >
-            {addingUrl ? 'Cancel' : 'Add'}
-          </Button>
-        </>
-      }
-    >
+    <SetGroup icon={Plug} title="MCP servers">
       {servers.length === 0 && !addingUrl ? (
-        <p className="set-note">None connected · Scan local configs or add a URL</p>
+        <p className="set-note">None connected · Detect local configs or add a URL</p>
       ) : null}
 
       {discoverNote ? (
@@ -316,25 +290,29 @@ export function McpServersSection() {
         return (
           <div key={server.id} className="gw-row" data-mcp-server={server.id}>
             <div className="acc-slot-row">
-              <div className="gw-title">
-                <span
-                  className={`dot ${dotClass}`}
-                  role="img"
-                  aria-label={statusLabel}
-                  data-tip={statusLabel}
-                  data-status={statusLabel.toLowerCase()}
-                />
-                <span className="prov-name">{server.name}</span>
-                {infoTip ? (
-                  <span className="info-tip" data-tip={infoTip} aria-label={infoTip}>
-                    <Info size={13} />
+              <div className="acc-slot-lead">
+                <span className="acc-brand-wrap">
+                  <span className="acc-brand" aria-hidden="true">
+                    <Plug size={15} />
                   </span>
-                ) : null}
-                {isError ? (
-                  <span className="gw-test-status is-error" role="status">
-                    {rt?.error || 'Error'}
-                  </span>
-                ) : null}
+                  <span
+                    className={`dot acc-brand-dot ${dotClass}`}
+                    role="img"
+                    aria-label={statusLabel}
+                    data-tip={statusLabel}
+                    data-status={statusLabel.toLowerCase()}
+                  />
+                </span>
+                <div className="acc-slot-main">
+                  <div className="acc-slot-title">
+                    <span className="prov-name" data-tip={infoTip || undefined}>{server.name}</span>
+                    {isError ? (
+                      <span className="gw-test-status is-error" role="status">
+                        {rt?.error || 'Error'}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
               </div>
 
               <div className="gw-actions">
@@ -344,6 +322,7 @@ export function McpServersSection() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        icon={isToolsOpen ? ChevronDown : ChevronRight}
                         aria-expanded={isToolsOpen}
                         onClick={() => setExpandedToolsId((cur) => (cur === server.id ? null : server.id))}
                       >
@@ -435,12 +414,7 @@ export function McpServersSection() {
                   return (
                     <div key={tool.name} className="mcp-subrow">
                       <div className="mcp-tool-label">
-                        <span className="mcp-tool-name">{tool.name}</span>
-                        {tool.description ? (
-                          <span className="info-tip" data-tip={tool.description} aria-label={tool.description}>
-                            <Info size={13} />
-                          </span>
-                        ) : null}
+                        <span className="mcp-tool-name" data-tip={tool.description || undefined}>{tool.name}</span>
                       </div>
                       <Toggle
                         checked={checked}
@@ -499,6 +473,27 @@ export function McpServersSection() {
           </div>
         </form>
       ) : null}
+
+      <div className="acc-section-bar">
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={discovering}
+          data-tip="Detect local MCP configs"
+          onClick={() => void handleDiscover()}
+        >
+          Detect
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Plus}
+          data-tip="Add MCP server URL"
+          onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}
+        >
+          {addingUrl ? 'Cancel' : 'Add'}
+        </Button>
+      </div>
     </SetGroup>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, RefreshCw, WandSparkles } from '../../ui/icons';
+import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { importEnvKeys, probeEnvKeys, saveKey, useKeyWarning, type EnvKeyCandidate } from '../../../engine/providerKeys';
@@ -402,35 +402,7 @@ export function ProvidersTab() {
 
       <McpServersSection />
 
-      <SetGroup
-        icon={KeyRound}
-        title="API keys"
-        actions={
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={RefreshCw}
-              loading={envState === 'scanning'}
-              data-tip="Detect keys from environment variables"
-              onClick={() => void scanEnvKeys()}
-            >
-              Scan
-            </Button>
-            {unconnectedExtra.length > 0 ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={Plus}
-                data-tip="Add API provider key"
-                onClick={() => setPickerOpen((v) => !v)}
-              >
-                Add
-              </Button>
-            ) : null}
-          </>
-        }
-      >
+      <SetGroup icon={KeyRound} title="API keys">
         {warning ? (
           <div className="set-warn" role="status" title={warning}>
             Using local keys.json (system keyring unavailable)
@@ -539,7 +511,7 @@ export function ProvidersTab() {
                   ) : (
                     <Button
                       size="sm"
-                      variant={c.alreadySaved || newEnvProviders.length > 1 ? 'secondary' : 'primary'}
+                      variant="secondary"
                       disabled={busy}
                       onClick={() => void runImportEnv([c.provider])}
                     >
@@ -556,7 +528,7 @@ export function ProvidersTab() {
           <div className="gw-form-actions">
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={importingEnv !== null}
               onClick={() => void runImportEnv(newEnvProviders)}
             >
@@ -564,6 +536,29 @@ export function ProvidersTab() {
             </Button>
           </div>
         ) : null}
+
+        <div className="acc-section-bar">
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={envState === 'scanning'}
+            data-tip="Detect keys from environment variables"
+            onClick={() => void scanEnvKeys()}
+          >
+            Detect
+          </Button>
+          {unconnectedExtra.length > 0 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Plus}
+              data-tip="Add API provider key"
+              onClick={() => setPickerOpen((v) => !v)}
+            >
+              Add
+            </Button>
+          ) : null}
+        </div>
       </SetGroup>
 
       <SetGroup icon={Bell} title="Notifications">

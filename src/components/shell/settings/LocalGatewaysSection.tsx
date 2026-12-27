@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Copy, Ellipsis, ExternalLink, Eye, EyeOff, Network, Plus, RefreshCw, Trash2 } from '../../ui/icons';
+import { Copy, Ellipsis, ExternalLink, Eye, EyeOff, Network, Plus, Trash2 } from '../../ui/icons';
 import {
   activeLocalGateway,
   LOCAL_GATEWAY_PRESETS,
@@ -289,33 +289,7 @@ export function LocalGatewaysSection() {
   };
 
   return (
-    <SetGroup
-      icon={Network}
-      title="Local apps"
-      actions={
-        <>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={RefreshCw}
-            loading={scanning}
-            data-tip="Scan Ollama, LM Studio, FreeLLMAPI, OmniRoute"
-            onClick={() => void scanLocalApps()}
-          >
-            Scan
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={Plus}
-            data-tip="Add local or compatible service"
-            onClick={() => (adding ? (setAdding(false), setFormError(''), setProbe({ status: 'idle' })) : openAdd())}
-          >
-            {adding ? 'Cancel' : 'Add'}
-          </Button>
-        </>
-      }
-    >
+    <SetGroup icon={Network} title="Local apps">
       {gateways.length === 0 && !adding ? (
         <p className="set-note">None connected · Ollama, LM Studio, FreeLLMAPI, OmniRoute</p>
       ) : null}
@@ -354,7 +328,6 @@ export function LocalGatewaysSection() {
               <Button
                 size="sm"
                 variant="secondary"
-                icon={RefreshCw}
                 loading={test?.status === 'testing'}
                 onClick={() => void testConnection(gw)}
               >
@@ -405,7 +378,7 @@ export function LocalGatewaysSection() {
               <span>{probe.message}</span>
               {probe.status === 'error' ? (
                 <div className="gw-actions">
-                  <Button size="sm" variant="secondary" icon={RefreshCw} onClick={() => void probeCandidate(preset, baseUrl, apiKey)}>
+                  <Button size="sm" variant="secondary" onClick={() => void probeCandidate(preset, baseUrl, apiKey)}>
                     Retry
                   </Button>
                   {LOCAL_GATEWAY_PRESETS[preset].docsUrl ? (
@@ -481,6 +454,27 @@ export function LocalGatewaysSection() {
           </div>
         </form>
       ) : null}
+
+      <div className="acc-section-bar">
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={scanning}
+          data-tip="Detect Ollama, LM Studio, FreeLLMAPI, OmniRoute"
+          onClick={() => void scanLocalApps()}
+        >
+          Detect
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Plus}
+          data-tip="Add local or compatible service"
+          onClick={() => (adding ? (setAdding(false), setFormError(''), setProbe({ status: 'idle' })) : openAdd())}
+        >
+          {adding ? 'Cancel' : 'Add'}
+        </Button>
+      </div>
     </SetGroup>
   );
 }

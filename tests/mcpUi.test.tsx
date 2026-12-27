@@ -88,7 +88,7 @@ describe('McpServersSection & mcpClient consent flow', () => {
 
     await act(async () => { renderEl(createElement(McpServersSection)); });
 
-    const detectBtn = [...host.querySelectorAll('button')].find((b) => /^scan$/i.test(b.textContent?.trim() ?? ''));
+    const detectBtn = [...host.querySelectorAll('button')].find((b) => /^detect$/i.test(b.textContent?.trim() ?? ''));
     expect(detectBtn).toBeTruthy();
 
     await act(async () => { detectBtn!.click(); });

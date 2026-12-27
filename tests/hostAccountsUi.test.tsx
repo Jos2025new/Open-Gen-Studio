@@ -187,7 +187,7 @@ describe('HostAccountsSection', () => {
 
     expect(host.querySelectorAll('[data-account-slot]')).toHaveLength(3);
     expect(host.textContent).toContain('Could not check');
-    const refreshBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Scan')!;
+    const refreshBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Detect')!;
     expect(refreshBtn).toBeDefined();
 
     act(() => refreshBtn.click());

@@ -461,7 +461,7 @@ describe('LlmFilters', () => {
       render(createElement(ProvidersTab));
     });
     const apiGroup = host.querySelector('section[aria-label="API keys"]')!;
-    const detectBtn = [...apiGroup.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Scan');
+    const detectBtn = [...apiGroup.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Detect');
     expect(detectBtn).toBeTruthy();
 
     await act(async () => {
@@ -471,7 +471,7 @@ describe('LlmFilters', () => {
 
     const importBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import');
     expect(importBtn).toBeTruthy();
-    expect(importBtn!.className).toContain('btn-primary');
+    expect(importBtn!.className).toContain('btn-secondary');
 
     await act(async () => {
       importBtn!.click();
