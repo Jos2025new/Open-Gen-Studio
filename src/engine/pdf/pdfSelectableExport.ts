@@ -1,8 +1,10 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { DesignDoc, RasterLayer, TextLayer, VectorLayer } from '../types';
+import { partitionLayersByPage } from '../design/pageOps';
 import { activePageOf, pagesOf } from '../design/pages';
 import { getBuffer } from '../design/raster';
-import { toWinAnsiSafe } from './pdfOps';
+import { indentOffsetPx } from '../design/richText';
+import { applyMetadata, parseCssRgba, slugPart, wrapPdfText } from './pdfOps';
 
 /*
  * Industry-standard searchable PDF 1.7 exporter for Designer documents:
@@ -29,44 +31,6 @@ export interface SearchablePdfResult {
 }
 
 const PX_TO_PT = 72 / 96;
-
-function parseCssRgba(
-  color: string | null | undefined,
-  fallback: [number, number, number, number] = [0.07, 0.07, 0.09, 1],
-): [number, number, number, number] {
-  if (!color) return fallback;
-  const s = color.trim();
-  if (/^transparent$/i.test(s)) return [0, 0, 0, 0];
-  const hm = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
-  if (hm) {
-    const r = hm[1];
-    if (r.length === 3 || r.length === 4) {
-      return [
-        parseInt(r[0] + r[0], 16) / 255,
-        parseInt(r[1] + r[1], 16) / 255,
-        parseInt(r[2] + r[2], 16) / 255,
-        r.length === 4 ? parseInt(r[3] + r[3], 16) / 255 : 1,
-      ];
-    }
-    return [
-      parseInt(r.slice(0, 2), 16) / 255,
-      parseInt(r.slice(2, 4), 16) / 255,
-      parseInt(r.slice(4, 6), 16) / 255,
-      r.length === 8 ? parseInt(r.slice(6, 8), 16) / 255 : 1,
-    ];
-  }
-  const rm = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(s);
-  if (rm) {
-    const a = rm[4] !== undefined ? Math.max(0, Math.min(1, rm[5] ? Number(rm[4]) / 100 : Number(rm[4]))) : 1;
-    return [
-      Math.max(0, Math.min(1, Number(rm[1]) / 255)),
-      Math.max(0, Math.min(1, Number(rm[2]) / 255)),
-      Math.max(0, Math.min(1, Number(rm[3]) / 255)),
-      a,
-    ];
-  }
-  return fallback;
-}
 
 type FontKey = 'sans' | 'sansB' | 'sansI' | 'sansBI' | 'serif' | 'serifB' | 'serifI' | 'serifBI' | 'mono' | 'monoB';
 
@@ -100,36 +64,16 @@ const FONT_MAP: Record<FontKey, StandardFonts> = {
   monoB: StandardFonts.CourierBold,
 };
 
-function wrapPdfText(raw: string, font: PDFFont, fontSizePt: number, maxWidthPt: number): string[] {
-  const out: string[] = [];
-  const paragraphs = toWinAnsiSafe(raw).replace(/\r\n/g, '\n').split('\n');
-  for (const para of paragraphs) {
-    if (!para.trim()) {
-      out.push('');
-      continue;
-    }
-    const words = para.split(/\s+/);
-    let cur = words[0] ?? '';
-    for (let i = 1; i < words.length; i++) {
-      const next = `${cur} ${words[i]}`;
-      if (maxWidthPt <= 0 || font.widthOfTextAtSize(next, fontSizePt) <= maxWidthPt) {
-        cur = next;
-      } else {
-        out.push(cur);
-        cur = words[i];
-      }
-    }
-    out.push(cur);
-  }
-  return out;
-}
-
 async function canvasToPngBytes(layer: RasterLayer): Promise<Uint8Array | null> {
   const buf = getBuffer(layer.id);
   if (!buf || typeof buf.toBlob !== 'function') return null;
   const blob = await new Promise<Blob | null>((resolve) => buf.toBlob(resolve, 'image/png'));
   if (!blob) return null;
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+function intersectsPage(minX: number, minY: number, w: number, h: number, pageX: number, pageY: number, pageW: number, pageH: number): boolean {
+  return minX + w >= pageX && minX <= pageX + pageW && minY + h >= pageY && minY <= pageY + pageH;
 }
 
 function drawVectorLayerOnPdf(
@@ -141,8 +85,6 @@ function drawVectorLayerOnPdf(
   pageH: number,
 ): void {
   const opacity = Math.max(0, Math.min(1, layer.opacity ?? 1));
-  const pageRight = pageX + pageW;
-  const pageBottom = pageY + pageH;
 
   for (const s of layer.shapes) {
     if (s.hidden || s.isClip) continue;
@@ -156,13 +98,13 @@ function drawVectorLayerOnPdf(
     const borderWidth = strokeRgb ? s.strokeWidth * PX_TO_PT : 0;
     if (!fillRgb && !strokeRgb) continue;
 
+    const minX = Math.min(s.x, s.x + s.w);
+    const minY = Math.min(s.y, s.y + s.h);
+    const w = Math.abs(s.w);
+    const h = Math.abs(s.h);
+
     if (s.type === 'rect') {
-      const minX = Math.min(s.x, s.x + s.w);
-      const minY = Math.min(s.y, s.y + s.h);
-      const w = Math.abs(s.w);
-      const h = Math.abs(s.h);
-      if (w <= 0 || h <= 0) continue;
-      if (minX + w < pageX || minX > pageRight || minY + h < pageY || minY > pageBottom) continue;
+      if (w <= 0 || h <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       pdfPage.drawRectangle({
         x: (minX - pageX) * PX_TO_PT,
         y: (pageH - (minY - pageY) - h) * PX_TO_PT,
@@ -172,29 +114,17 @@ function drawVectorLayerOnPdf(
         ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
       });
     } else if (s.type === 'ellipse') {
-      const minX = Math.min(s.x, s.x + s.w);
-      const minY = Math.min(s.y, s.y + s.h);
-      const w = Math.abs(s.w);
-      const h = Math.abs(s.h);
-      if (w <= 0 || h <= 0) continue;
-      if (minX + w < pageX || minX > pageRight || minY + h < pageY || minY > pageBottom) continue;
-      const cx = (s.x + s.w / 2 - pageX) * PX_TO_PT;
-      const cy = (pageH - (s.y + s.h / 2 - pageY)) * PX_TO_PT;
+      if (w <= 0 || h <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       pdfPage.drawEllipse({
-        x: cx,
-        y: cy,
+        x: (s.x + s.w / 2 - pageX) * PX_TO_PT,
+        y: (pageH - (s.y + s.h / 2 - pageY)) * PX_TO_PT,
         xScale: (w / 2) * PX_TO_PT,
         yScale: (h / 2) * PX_TO_PT,
         ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
         ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
       });
     } else if (s.type === 'line') {
-      if (!strokeRgb || borderWidth <= 0) continue;
-      const minX = Math.min(s.x, s.x + s.w);
-      const maxX = Math.max(s.x, s.x + s.w);
-      const minY = Math.min(s.y, s.y + s.h);
-      const maxY = Math.max(s.y, s.y + s.h);
-      if (maxX < pageX || minX > pageRight || maxY < pageY || minY > pageBottom) continue;
+      if (!strokeRgb || borderWidth <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       pdfPage.drawLine({
         start: { x: (s.x - pageX) * PX_TO_PT, y: (pageH - (s.y - pageY)) * PX_TO_PT },
         end: { x: (s.x + s.w - pageX) * PX_TO_PT, y: (pageH - (s.y + s.h - pageY)) * PX_TO_PT },
@@ -203,11 +133,7 @@ function drawVectorLayerOnPdf(
         opacity: strokeAlpha,
       });
     } else if (s.type === 'path' && s.d) {
-      const minX = Math.min(s.x, s.x + s.w);
-      const minY = Math.min(s.y, s.y + s.h);
-      const w = Math.abs(s.w);
-      const h = Math.abs(s.h);
-      if (w > 0 && h > 0 && (minX + w < pageX || minX > pageRight || minY + h < pageY || minY > pageBottom)) continue;
+      if (w > 0 && h > 0 && !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       try {
         pdfPage.drawSvgPath(s.d, {
           x: -pageX * PX_TO_PT,
@@ -223,6 +149,19 @@ function drawVectorLayerOnPdf(
   }
 }
 
+function formatListText(layer: TextLayer): string {
+  const raw = layer.text ?? '';
+  if (layer.listStyle !== 'bullet' && layer.listStyle !== 'number') return raw;
+  let num = 0;
+  return raw
+    .split('\n')
+    .map((ln) => {
+      if (!ln.trim()) return ln;
+      return layer.listStyle === 'bullet' ? `• ${ln}` : `${++num}. ${ln}`;
+    })
+    .join('\n');
+}
+
 /** Export a Designer document to a standard multi-page searchable PDF with selectable text. */
 export async function exportDocToSearchablePdf(
   doc: DesignDoc,
@@ -232,6 +171,9 @@ export async function exportDocToSearchablePdf(
   const selectedPages = opts.allPages
     ? all
     : [opts.pageId ? (all.find((p) => p.id === opts.pageId) ?? activePageOf(doc)) : activePageOf(doc)];
+
+  const visibleLayers = doc.layers.filter((l) => l.visible && l.type !== 'fx');
+  const layersByPage = partitionLayersByPage(visibleLayers, all);
 
   const pdfDoc = await PDFDocument.create();
   const fontCache = new Map<FontKey, PDFFont>();
@@ -250,8 +192,6 @@ export async function exportDocToSearchablePdf(
     const wPt = Math.max(36, pg.width * PX_TO_PT);
     const hPt = Math.max(36, pg.height * PX_TO_PT);
     const pdfPage = pdfDoc.addPage([wPt, hPt]);
-    const pageRight = pg.x + pg.width;
-    const pageBottom = pg.y + pg.height;
 
     if (pg.background && !/^transparent$/i.test(pg.background.trim())) {
       const bg = parseCssRgba(pg.background, [1, 1, 1, 1]);
@@ -267,11 +207,9 @@ export async function exportDocToSearchablePdf(
       }
     }
 
-    for (const layer of doc.layers) {
-      if (!layer.visible || layer.type === 'fx') continue;
-
+    const pageLayers = layersByPage.get(pg.id) ?? [];
+    for (const layer of pageLayers) {
       if (layer.type === 'raster') {
-        if (layer.x + layer.width < pg.x || layer.x > pageRight || layer.y + layer.height < pg.y || layer.y > pageBottom) continue;
         const pngBytes = opts.rasterPng ? await opts.rasterPng(layer) : await canvasToPngBytes(layer);
         if (!pngBytes) continue;
         try {
@@ -289,34 +227,33 @@ export async function exportDocToSearchablePdf(
       } else if (layer.type === 'vector') {
         drawVectorLayerOnPdf(pdfPage, layer, pg.x, pg.y, pg.width, pg.height);
       } else if (layer.type === 'text') {
-        const text = layer.text ?? '';
+        const text = formatListText(layer);
         if (!text.trim()) continue;
-        const estW = layer.width > 0 ? layer.width : pg.width;
-        if (layer.x + estW < pg.x || layer.x > pageRight || layer.y > pageBottom) continue;
 
         const font = await getFont(pickFontKey(layer));
         const fontSizePt = Math.max(4, (layer.fontSize || 16) * PX_TO_PT);
         const lineHeightPt = fontSizePt * (layer.lineHeight || 1.3);
-        const boxWidthPt = layer.width > 0 ? layer.width * PX_TO_PT : 0;
+        const indentPt = indentOffsetPx(layer) * PX_TO_PT;
+        const boxWidthPt = layer.width > 0 ? Math.max(0, layer.width * PX_TO_PT - indentPt) : 0;
         const lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
         const rgba = parseCssRgba(layer.color, [0.07, 0.07, 0.09, 1]);
         const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1) * rgba[3]));
         if (opacity <= 0) continue;
         const color = rgb(rgba[0], rgba[1], rgba[2]);
-        const baseXPt = (layer.x - pg.x) * PX_TO_PT;
+        const baseXPt = (layer.x - pg.x) * PX_TO_PT + indentPt;
         const topYPt = (pg.height - (layer.y - pg.y)) * PX_TO_PT;
 
         let drewLine = false;
         for (let li = 0; li < lines.length; li++) {
           const line = lines[li];
           if (!line) continue;
+          const lw = font.widthOfTextAtSize(line, fontSizePt);
           let xPt = baseXPt;
           if (boxWidthPt > 0 && (layer.align === 'center' || layer.align === 'right')) {
-            const lw = font.widthOfTextAtSize(line, fontSizePt);
             xPt = layer.align === 'center' ? baseXPt + (boxWidthPt - lw) / 2 : baseXPt + boxWidthPt - lw;
           }
           const yPt = topYPt - fontSizePt * 0.85 - li * lineHeightPt;
-          if (yPt < -fontSizePt || yPt > hPt + fontSizePt) continue;
+          if (yPt < -fontSizePt || yPt > hPt + fontSizePt || xPt + lw < 0 || xPt > wPt) continue;
           pdfPage.drawText(line, { x: xPt, y: yPt, size: fontSizePt, font, color, opacity });
           drewLine = true;
         }
@@ -325,19 +262,20 @@ export async function exportDocToSearchablePdf(
     }
   }
 
-  pdfDoc.setTitle(doc.name || 'Untitled');
-  pdfDoc.setCreator('Open Gen Studio');
-  pdfDoc.setProducer('Open Gen Studio PDF Studio');
-  if (opts.author) pdfDoc.setAuthor(opts.author);
-  if (opts.subject) pdfDoc.setSubject(opts.subject);
-  if (opts.keywords?.length) pdfDoc.setKeywords(opts.keywords);
+  applyMetadata(pdfDoc, {
+    title: doc.name || 'Untitled',
+    creator: 'Open Gen Studio',
+    producer: 'Open Gen Studio PDF Studio',
+    author: opts.author,
+    subject: opts.subject,
+    keywords: opts.keywords,
+  });
 
   const bytes = await pdfDoc.save({ useObjectStreams: true });
-  const slug = (doc.name || 'document').trim().replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'document';
   return {
     bytes,
     pageCount: pdfDoc.getPageCount(),
     textLayersExported,
-    filename: `${slug}.pdf`,
+    filename: `${slugPart(doc.name || 'document', 'document')}.pdf`,
   };
 }

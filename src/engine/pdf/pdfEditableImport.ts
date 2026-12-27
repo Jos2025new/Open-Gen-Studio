@@ -3,7 +3,7 @@ import { addPage, setPageProps } from '../design/pageOps';
 import { pagesOf } from '../design/pages';
 import { loadPdfJs } from '../documentFiles';
 import type { DesignDoc, PageRole, TextStyle } from '../types';
-import type { PdfOutlineNode } from './pdfInspect';
+import { resolveOutlineNodes, type PdfOutlineNode } from './pdfInspect';
 
 /*
  * Editable PDF → Designer importer:
@@ -259,36 +259,12 @@ function inferPageRole(title: string | undefined, pageNumber: number, totalPages
   return undefined;
 }
 
-type PdfProxy = Awaited<ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>['promise']>;
-
-async function resolveOutlinePageMap(pdf: PdfProxy): Promise<Map<number, string>> {
-  const map = new Map<number, string>();
-  const walk = async (nodes: unknown[] | null | undefined) => {
-    if (!Array.isArray(nodes)) return;
-    for (const raw of nodes) {
-      const node = raw as { title?: string; dest?: string | unknown[] | null; items?: unknown[] };
-      try {
-        let dest: unknown[] | null = null;
-        if (typeof node.dest === 'string') dest = await pdf.getDestination(node.dest);
-        else if (Array.isArray(node.dest)) dest = node.dest;
-        if (dest?.[0]) {
-          const idx = await pdf.getPageIndex(dest[0] as Parameters<PdfProxy['getPageIndex']>[0]);
-          const pageNum = idx + 1;
-          const title = String(node.title ?? '').trim();
-          if (title && !map.has(pageNum)) map.set(pageNum, title.slice(0, 72));
-        }
-      } catch {
-        // Ignore broken bookmark destinations
-      }
-      await walk(node.items);
-    }
-  };
-  try {
-    await walk(await pdf.getOutline());
-  } catch {
-    // Outline is optional
+function flattenOutlineToPageMap(nodes: readonly PdfOutlineNode[], out = new Map<number, string>()): Map<number, string> {
+  for (const n of nodes) {
+    if (n.pageNumber && n.title && !out.has(n.pageNumber)) out.set(n.pageNumber, n.title.slice(0, 72));
+    if (n.children.length) flattenOutlineToPageMap(n.children, out);
   }
-  return map;
+  return out;
 }
 
 async function pageHasVisualGraphics(
@@ -337,7 +313,8 @@ export async function importPdfToDesignDoc(
     const requestedEnd = opts.endPage !== undefined ? Math.floor(opts.endPage) : defaultEnd;
     const endPage = Math.max(startPage, Math.min(totalPdfPages, startPage + MAX_DESIGNER_PDF_PAGES - 1, requestedEnd));
 
-    const outlineMap = await resolveOutlinePageMap(pdf);
+    const rawOutline = await pdf.getOutline().catch(() => null);
+    const outlineMap = flattenOutlineToPageMap(await resolveOutlineNodes(pdf, rawOutline));
     const firstPage = await pdf.getPage(startPage);
     const firstRaw = firstPage.getViewport({ scale: 96 / 72 });
     const firstClamp = Math.min(1, maxSide / Math.max(firstRaw.width, firstRaw.height, 1));
@@ -465,5 +442,3 @@ export async function importPdfToDesignDoc(
     await task.destroy();
   }
 }
-
-export type { PdfOutlineNode };

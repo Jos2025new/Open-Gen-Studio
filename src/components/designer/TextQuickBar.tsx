@@ -11,6 +11,7 @@ import {
   clearTextFormattingPatch,
   headingPatch,
   normalizeHref,
+  toggleTextRangeStyle,
 } from '../../engine/design/richText';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { setUi, toast, useStore } from '../../store/store';
@@ -143,15 +144,8 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
       window.dispatchEvent(new CustomEvent('ogs:text-editor-format', { detail: { prop, layerId: selectedText.id } }));
       return;
     }
-    if (selectedText?.runs?.length) {
-      const runs = selectedText.runs
-        .map((r) => {
-          const next = { ...r };
-          delete next[prop];
-          return next;
-        })
-        .filter((r) => Boolean(r.bold || r.italic || r.underline || r.strike || r.href));
-      apply({ ...patch, runs: runs.length ? runs : undefined });
+    if (selectedText) {
+      apply(toggleTextRangeStyle(selectedText, 0, selectedText.text.length, prop));
       return;
     }
     apply(patch);

@@ -440,9 +440,7 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
             onClick={() => {
               void exportDocToSearchablePdf(doc, { allPages: true })
                 .then((res) => {
-                  const copy = new Uint8Array(res.bytes.byteLength);
-                  copy.set(res.bytes);
-                  downloadBlob(new Blob([copy], { type: 'application/pdf' }), res.filename);
+                  downloadBlob(new Blob([res.bytes.slice()], { type: 'application/pdf' }), res.filename);
                   toast(`Exported searchable PDF “${res.filename}” (${res.pageCount} ${res.pageCount === 1 ? 'page' : 'pages'}).`, 'success');
                 })
                 .catch((e) => toast((e as Error).message || 'Could not export PDF.', 'error'));

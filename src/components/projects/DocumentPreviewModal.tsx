@@ -39,6 +39,9 @@ export function DocumentPreviewModal({
     let alive = true;
     setDraft(doc.text);
     setLoadedText(doc.text);
+    if (doc.format === 'pdf') {
+      setPdfOpenConfig({ mode: 'editable', startPage: 1, endPage: Math.min(doc.pageCount || 1, 50) });
+    }
     void readFullDocumentText(doc).then((full) => {
       if (alive) {
         setDraft(full);

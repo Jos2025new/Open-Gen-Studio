@@ -187,6 +187,17 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   let changed = false;
   let existingRuns: TextRun[] = current?.runs?.length ? current.runs.map((r) => ({ ...r })) : [];
 
+  const stripListPrefix = (src: string, lineRe: RegExp): string => {
+    let off = 0;
+    return src.split('\n').map((ln) => {
+      const lm = lineRe.exec(ln);
+      if (!lm) { off += ln.length + 1; return ln; }
+      existingRuns = shiftRuns(existingRuns, off, -lm[1].length);
+      off += lm[2].length + 1;
+      return lm[2];
+    }).join('\n');
+  };
+
   // 1. Block-level prefix on first line (heading / bullet / numbered) + per-line checklist triggers on ANY line
   const headingMatch = /^(#{1,6})\s+(.*)$/s.exec(text);
   if (headingMatch) {
@@ -196,33 +207,15 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     existingRuns = shiftRuns(existingRuns, 0, -removed);
     Object.assign(patch, headingPatch(level));
     changed = true;
-  } else {
-    const bulletMatch = /^[-*]\s+(?!\[[ xX]\])(.*)$/s.exec(text);
-    if (bulletMatch && (!current?.listStyle || current.listStyle === 'none')) {
-      const removed = text.length - bulletMatch[1].length;
-      text = bulletMatch[1];
-      existingRuns = shiftRuns(existingRuns, 0, -removed);
+  } else if (!current?.listStyle || current.listStyle === 'none') {
+    if (/^[-*]\s+(?!\[[ xX]\])/s.test(text)) {
+      text = stripListPrefix(text, /^([-*]\s+)(?!\[[ xX]\])(.*)$/);
       patch.listStyle = 'bullet';
       changed = true;
-    } else {
-      const numMatch = /^1\.\s+(.*)$/s.exec(text);
-      if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
-        const rawLines = text.split('\n');
-        let off = 0;
-        const stripped = rawLines.map((ln) => {
-          const lm = /^(\d+\.\s+)(.*)$/.exec(ln);
-          if (!lm) {
-            off += ln.length + 1;
-            return ln;
-          }
-          existingRuns = shiftRuns(existingRuns, off, -lm[1].length);
-          off += lm[2].length + 1;
-          return lm[2];
-        });
-        text = stripped.join('\n');
-        patch.listStyle = 'number';
-        changed = true;
-      }
+    } else if (/^1\.\s+/s.test(text)) {
+      text = stripListPrefix(text, /^(\d+\.\s+)(.*)$/);
+      patch.listStyle = 'number';
+      changed = true;
     }
   }
 
@@ -696,8 +689,8 @@ export function adjustRunsForTextEdit(
       s += delta;
       e += delta;
     } else {
-      if (s > prefix) s = Math.min(s, newEnd);
-      e = e >= oldEnd ? e + delta : Math.min(e, newEnd);
+      if (s > prefix && s < oldEnd) s = newEnd;
+      e = e >= oldEnd ? e + delta : prefix;
     }
     s = Math.max(0, Math.min(nextText.length, s));
     e = Math.max(s, Math.min(nextText.length, e));

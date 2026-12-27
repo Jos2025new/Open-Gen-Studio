@@ -289,14 +289,14 @@ export function resizePage(doc: DesignDoc, pageId: string, width: number, height
   const ny = hasY ? Math.round(y) : (src?.y ?? 0);
   let nextDoc = mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: hasX ? nx : p.x, y: hasY ? ny : p.y }));
   if (scaleContent && src && src.width > 0 && src.height > 0 && (nw !== src.width || nh !== src.height)) {
+    const pages = pagesOf(doc);
     const scale = Math.min(nw / src.width, nh / src.height);
     const dx = (nx - src.x) + (nw - src.width * scale) / 2;
     const dy = (ny - src.y) + (nh - src.height * scale) / 2;
-    const srcRect = pageBox(src);
     const layers = nextDoc.layers.map((l) => {
       if (l.type === 'fx') return l;
-      const at = insidePart(l, srcRect, true);
-      return at ? scaleInside(l, at.part, scale, src.x, src.y, dx, dy) : l;
+      const part = partitionLayersByPage([l], pages).get(pageId)?.[0];
+      return part ? scaleInside(l, part, scale, src.x, src.y, dx, dy) : l;
     });
     nextDoc = touch({ ...nextDoc, layers });
   }

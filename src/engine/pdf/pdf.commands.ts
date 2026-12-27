@@ -29,6 +29,7 @@ import { exportDocToSearchablePdf } from './pdfSelectableExport';
 const docIdArg = z.string().trim().min(1).max(80);
 const shortStr = z.string().trim().min(1).max(200);
 const projectIdArg = z.string().trim().min(1).max(80).optional();
+const MAX_SPLIT_SECTIONS = 100;
 
 function pdfAvailable(_ctx: CommandContext, args?: { documentId?: string }): Availability {
   if (!args?.documentId) return true;
@@ -38,13 +39,33 @@ function pdfAvailable(_ctx: CommandContext, args?: { documentId?: string }): Ava
   return true;
 }
 
-async function requirePdfBytes(documentId: string): Promise<{ doc: NonNullable<ReturnType<typeof docById>>; bytes: Uint8Array }> {
+function requirePdfDoc(documentId: string): NonNullable<ReturnType<typeof docById>> {
   const doc = docById(documentId);
   if (!doc) throw new Error(`No document with id "${documentId}".`);
   if (doc.format !== 'pdf') throw new Error(`Document "${doc.name}" is not a PDF.`);
+  return doc;
+}
+
+async function requirePdfBytes(documentId: string): Promise<{ doc: NonNullable<ReturnType<typeof docById>>; bytes: Uint8Array }> {
+  const doc = requirePdfDoc(documentId);
   const blob = await getDocumentBlob(doc.id);
   if (!blob) throw new Error(`PDF bytes for "${doc.name}" are not available locally.`);
   return { doc, bytes: new Uint8Array(await blob.arrayBuffer()) };
+}
+
+async function savePdfOutput(
+  doc: NonNullable<ReturnType<typeof docById>>,
+  bytes: Uint8Array,
+  opts: { replaceInPlace?: boolean; filename?: string; suffix: string; projectId?: string },
+) {
+  if (opts.replaceInPlace) {
+    const updated = await replacePdfBytes(doc.id, bytes);
+    if (!updated) throw new Error(`Could not update "${doc.name}" in place.`);
+    return { documentId: updated.id, name: updated.name, bytes: bytes.byteLength, replaced: true };
+  }
+  const outName = opts.filename ?? `${doc.name.replace(/\.pdf$/i, '')}_${opts.suffix}.pdf`;
+  const stored = await storePdfBytes({ name: outName, bytes, projectId: opts.projectId ?? doc.projectId });
+  return { documentId: stored.id, name: stored.name, bytes: bytes.byteLength, replaced: false };
 }
 
 export const commands = [
@@ -146,6 +167,9 @@ export const commands = [
       if (!ranges?.length) {
         if (!args.autoSections) throw new Error('Provide `ranges` or set `autoSections: true`.');
         const detected = await detectPdfSections(bytes, { maxDividerChars: args.maxDividerChars });
+        if (detected.sections.length > MAX_SPLIT_SECTIONS) {
+          throw new Error(`Auto-detected ${detected.sections.length} sections (max ${MAX_SPLIT_SECTIONS}). Specify explicit ranges instead.`);
+        }
         ranges = detected.sections.map((s) => ({
           startPage: s.startPage,
           endPage: s.endPage,
@@ -246,14 +270,13 @@ export const commands = [
         throw new Error('Provide either `pages` or `operations`.');
       }
       const res = await organizePdfPages(bytes, ops);
-      if (args.replaceInPlace) {
-        const updated = await replacePdfBytes(doc.id, res.bytes);
-        if (!updated) throw new Error('Could not update PDF in place.');
-        return { documentId: updated.id, name: updated.name, pageCount: res.pageCount, bytes: res.bytes.byteLength, replaced: true };
-      }
-      const outName = args.filename ?? `${doc.name.replace(/\.pdf$/i, '')}_edited.pdf`;
-      const stored = await storePdfBytes({ name: outName, bytes: res.bytes, projectId: args.projectId ?? doc.projectId });
-      return { documentId: stored.id, name: stored.name, pageCount: res.pageCount, bytes: res.bytes.byteLength, replaced: false };
+      const saved = await savePdfOutput(doc, res.bytes, {
+        replaceInPlace: args.replaceInPlace,
+        filename: args.filename,
+        suffix: 'edited',
+        projectId: args.projectId,
+      });
+      return { ...saved, pageCount: res.pageCount };
     },
   }),
 
@@ -324,14 +347,12 @@ export const commands = [
         footerText: args.footerText,
         pageNumbers: args.pageNumbers,
       });
-      if (args.replaceInPlace) {
-        const updated = await replacePdfBytes(doc.id, stamped);
-        if (!updated) throw new Error(`Could not update "${doc.name}" in place.`);
-        return { documentId: updated.id, name: updated.name, bytes: stamped.byteLength, replaced: true };
-      }
-      const outName = args.filename ?? `${doc.name.replace(/\.pdf$/i, '')}_stamped.pdf`;
-      const stored = await storePdfBytes({ name: outName, bytes: stamped, projectId: args.projectId ?? doc.projectId });
-      return { documentId: stored.id, name: stored.name, bytes: stamped.byteLength, replaced: false };
+      return savePdfOutput(doc, stamped, {
+        replaceInPlace: args.replaceInPlace,
+        filename: args.filename,
+        suffix: 'stamped',
+        projectId: args.projectId,
+      });
     },
   }),
 
@@ -411,9 +432,7 @@ export const commands = [
     needs: ['session'],
     available: pdfAvailable,
     run: async (ctx, args) => {
-      const doc = docById(args.documentId);
-      if (!doc) throw new Error(`No document with id "${args.documentId}".`);
-      if (doc.format !== 'pdf') throw new Error(`Document "${doc.name}" is not a PDF.`);
+      const doc = requirePdfDoc(args.documentId);
       const sessionId = ctx.on.session!;
       const res = await openPdfDocInDesigner(sessionId, doc, {
         mode: args.mode ?? 'editable',

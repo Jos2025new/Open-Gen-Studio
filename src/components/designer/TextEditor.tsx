@@ -15,11 +15,14 @@ import { hexShown } from '../../lib/color';
 
 /* The in-place text editor over the canvas: a textarea placed and transformed like the text it edits (Stage.tsx),
  * paired with a live rich-text backdrop whenever inline runs[] are active so partial Bold/Italic/Underline/Strike
- * updates visibly in real time without closing the editor. */
+ * updates visibly in real time without closing the editor or spamming Undo on every keystroke. */
 export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer; view: View; onDone: (text: string) => void; onPatch?: (patch: Partial<TextLayer>) => void }) {
   const [text, setText] = useState(layer.text);
+  const [localRuns, setLocalRuns] = useState<TextLayer['runs']>(layer.runs);
   const ref = useRef<HTMLTextAreaElement>(null);
   const prevLayerText = useRef(layer.text);
+  const runsDirtyRef = useRef(false);
+
   useEffect(() => {
     const textChangedExternally = layer.text !== prevLayerText.current && layer.text !== textRef.current;
     prevLayerText.current = layer.text;
@@ -28,6 +31,13 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
       textRef.current = layer.text;
     }
   }, [layer.text]);
+
+  useEffect(() => {
+    setLocalRuns(layer.runs);
+    runsRef.current = layer.runs;
+    runsDirtyRef.current = false;
+  }, [layer.runs]);
+
   useEffect(() => {
     // Focus after the canvas mousedown has moved focus to <body>, or it would blur us at once. Keys typed before
     // that frame (a heavy page can delay it) are kept and written once focused, so the first letters are not lost.
@@ -56,6 +66,8 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
 
   const textRef = useRef(text);
   textRef.current = text;
+  const runsRef = useRef(localRuns);
+  runsRef.current = localRuns;
   const layerRef = useRef(layer);
   layerRef.current = layer;
   const onPatchRef = useRef(onPatch);
@@ -66,10 +78,13 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
     if (!el) return;
     const res = indentSelectedLines(textRef.current, el.selectionStart, el.selectionEnd, delta);
     if (res.text === textRef.current) return;
-    const adjustedRuns = adjustRunsForTextEdit(layerRef.current.runs, textRef.current, res.text);
+    const adjustedRuns = adjustRunsForTextEdit(runsRef.current, textRef.current, res.text);
     setText(res.text);
     textRef.current = res.text;
-    onPatchRef.current?.({ text: res.text, ...(layerRef.current.runs?.length ? { runs: adjustedRuns } : {}) });
+    setLocalRuns(adjustedRuns);
+    runsRef.current = adjustedRuns;
+    runsDirtyRef.current = false;
+    onPatchRef.current?.({ text: res.text, ...(runsRef.current?.length || layerRef.current.runs?.length ? { runs: adjustedRuns } : {}) });
     requestAnimationFrame(() => {
       if (ref.current) ref.current.setSelectionRange(res.start, res.end);
     });
@@ -82,10 +97,13 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
     const start = el.selectionStart;
     const end = el.selectionEnd;
     const curText = textRef.current;
-    const currentLayer = { ...layerRef.current, text: curText };
+    const currentLayer = { ...layerRef.current, text: curText, runs: runsRef.current };
     const fmtPatch = start < end
       ? toggleTextRangeStyle(currentLayer, start, end, prop)
       : toggleTextRangeStyle(currentLayer, 0, curText.length, prop);
+    setLocalRuns(fmtPatch.runs);
+    runsRef.current = fmtPatch.runs;
+    runsDirtyRef.current = false;
     patchFn({ ...fmtPatch, text: curText });
     requestAnimationFrame(() => {
       if (ref.current) {
@@ -118,28 +136,31 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
 
   const handleTextChange = (next: string) => {
     const prev = textRef.current;
+    const shiftedRuns = adjustRunsForTextEdit(runsRef.current, prev, next);
     if (onPatch) {
-      const shiftedRuns = adjustRunsForTextEdit(layer.runs, prev, next);
       const md = applyAutoMarkdown(next, { ...layer, runs: shiftedRuns });
       if (md.changed) {
         setText(md.text);
+        setLocalRuns(md.patch.runs);
+        runsRef.current = md.patch.runs;
+        runsDirtyRef.current = false;
         onPatch({ ...md.patch, text: md.text });
-        return;
-      }
-      if (layer.runs?.length) {
-        setText(next);
-        onPatch({ text: next, runs: shiftedRuns });
         return;
       }
     }
     setText(next);
+    if (runsRef.current?.length || shiftedRuns?.length) {
+      setLocalRuns(shiftedRuns);
+      runsRef.current = shiftedRuns;
+      runsDirtyRef.current = true;
+    }
   };
 
-  const lay = layoutText({ ...layer, text });
+  const lay = layoutText({ ...layer, text, runs: localRuns });
   const z = view.zoom;
   const indentPx = indentOffsetPx(layer) * z;
   const textColor = hexShown(layer.color, layer.colorOpacity);
-  const hasStyledRuns = Boolean(layer.runs?.length && layer.runs.some((r) => r.bold || r.italic || r.underline || r.strike || r.color || r.href));
+  const hasStyledRuns = Boolean(localRuns?.length && localRuns.some((r) => r.bold || r.italic || r.underline || r.strike || r.color || r.href));
 
   const sharedBoxStyle: CSSProperties = {
     position: 'absolute',
@@ -153,6 +174,7 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
     height: lay.height * z + 2,
     paddingLeft: indentPx || undefined,
     whiteSpace: layer.width > 0 ? 'pre-wrap' : 'pre',
+    wordBreak: 'break-word',
     fontFamily: fontStack(layer.fontFamily),
     fontSize: layer.fontSize * z,
     fontWeight: layer.fontWeight,
@@ -167,7 +189,7 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
   };
 
   const renderStyledSegments = () => {
-    const runs = [...(layer.runs ?? [])].sort((a, b) => a.start - b.start);
+    const runs = [...(localRuns ?? [])].sort((a, b) => a.start - b.start);
     const nodes: React.ReactNode[] = [];
     let cursor = 0;
     for (const r of runs) {
@@ -210,7 +232,6 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
             pointerEvents: 'none',
             border: '1px solid transparent',
             overflow: 'hidden',
-            wordBreak: 'break-word',
           }}
         >
           {renderStyledSegments()}
@@ -223,11 +244,14 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
         onChange={(e) => handleTextChange(e.target.value)}
         onBlur={() => {
           if (onPatch) {
-            const md = applyAutoMarkdown(text, layer);
+            const md = applyAutoMarkdown(text, { ...layer, runs: runsRef.current });
             if (md.changed) {
               onPatch(md.patch);
               onDone(md.text);
               return;
+            }
+            if (runsDirtyRef.current) {
+              onPatch({ runs: runsRef.current });
             }
           }
           onDone(text);

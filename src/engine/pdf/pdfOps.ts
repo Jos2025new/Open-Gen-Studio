@@ -1,4 +1,4 @@
-import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
 
 /*
  * Lossless structural PDF operations using pdf-lib:
@@ -119,19 +119,71 @@ export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
   return doc.getPageCount();
 }
 
-function parseHexRgb(hex: string | undefined, fallback: [number, number, number] = [0.45, 0.45, 0.5]): [number, number, number] {
-  if (!hex) return fallback;
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return fallback;
-  const raw = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
-  return [
-    parseInt(raw.slice(0, 2), 16) / 255,
-    parseInt(raw.slice(2, 4), 16) / 255,
-    parseInt(raw.slice(4, 6), 16) / 255,
-  ];
+/** Parse CSS hex/rgb/rgba/transparent color to normalized [r, g, b, a] in 0..1. */
+export function parseCssRgba(
+  color: string | null | undefined,
+  fallback: [number, number, number, number] = [0.45, 0.45, 0.5, 1],
+): [number, number, number, number] {
+  if (!color) return fallback;
+  const s = color.trim();
+  if (/^transparent$/i.test(s)) return [0, 0, 0, 0];
+  const hm = /^#?([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
+  if (hm) {
+    const r = hm[1];
+    if (r.length === 3 || r.length === 4) {
+      return [
+        parseInt(r[0] + r[0], 16) / 255,
+        parseInt(r[1] + r[1], 16) / 255,
+        parseInt(r[2] + r[2], 16) / 255,
+        r.length === 4 ? parseInt(r[3] + r[3], 16) / 255 : 1,
+      ];
+    }
+    return [
+      parseInt(r.slice(0, 2), 16) / 255,
+      parseInt(r.slice(2, 4), 16) / 255,
+      parseInt(r.slice(4, 6), 16) / 255,
+      r.length === 8 ? parseInt(r.slice(6, 8), 16) / 255 : 1,
+    ];
+  }
+  const rm = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(s);
+  if (rm) {
+    const a = rm[4] !== undefined ? Math.max(0, Math.min(1, rm[5] ? Number(rm[4]) / 100 : Number(rm[4]))) : 1;
+    return [
+      Math.max(0, Math.min(1, Number(rm[1]) / 255)),
+      Math.max(0, Math.min(1, Number(rm[2]) / 255)),
+      Math.max(0, Math.min(1, Number(rm[3]) / 255)),
+      a,
+    ];
+  }
+  return fallback;
 }
 
-function slugPart(raw: string, fallback: string): string {
+/** Word-wrap WinAnsi-sanitized text to fit `maxWidthPt` (0 = no wrap). */
+export function wrapPdfText(raw: string, font: PDFFont, fontSizePt: number, maxWidthPt: number): string[] {
+  const out: string[] = [];
+  const paragraphs = toWinAnsiSafe(raw).split('\n');
+  for (const para of paragraphs) {
+    if (!para.trim()) {
+      out.push('');
+      continue;
+    }
+    const words = para.split(/\s+/);
+    let cur = words[0] ?? '';
+    for (let i = 1; i < words.length; i++) {
+      const next = `${cur} ${words[i]}`;
+      if (maxWidthPt <= 0 || font.widthOfTextAtSize(next, fontSizePt) <= maxWidthPt) {
+        cur = next;
+      } else {
+        out.push(cur);
+        cur = words[i];
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+export function slugPart(raw: string, fallback: string): string {
   const clean = raw
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -141,7 +193,7 @@ function slugPart(raw: string, fallback: string): string {
   return clean || fallback;
 }
 
-function applyMetadata(doc: PDFDocument, meta?: PdfMetadataPatch): void {
+export function applyMetadata(doc: PDFDocument, meta?: PdfMetadataPatch): void {
   if (!meta) return;
   if (meta.title !== undefined) doc.setTitle(meta.title);
   if (meta.author !== undefined) doc.setAuthor(meta.author);
@@ -199,19 +251,8 @@ export async function extractPdfPages(
   opts: { metadata?: PdfMetadataPatch } = {},
 ): Promise<Uint8Array> {
   if (!pageNumbers.length) throw new Error('At least one page number is required.');
-  const src = await loadMutablePdf(bytes);
-  const total = src.getPageCount();
-  const indices = pageNumbers.map((n) => {
-    if (!Number.isInteger(n) || n < 1 || n > total) {
-      throw new Error(`Page ${n} is out of bounds (1..${total}).`);
-    }
-    return n - 1;
-  });
-  const out = await PDFDocument.create();
-  const copied = await out.copyPages(src, indices);
-  for (const page of copied) out.addPage(page);
-  applyMetadata(out, { creator: 'Open Gen Studio', ...opts.metadata });
-  return out.save({ useObjectStreams: true });
+  const res = await organizePdfPages(bytes, pageNumbers.map((pageNumber) => ({ pageNumber })), opts);
+  return res.bytes;
 }
 
 /** Losslessly split a PDF into multiple compact PDFs (reusing shared objects/fonts per range). */
@@ -305,7 +346,7 @@ export async function organizePdfPages(
     const delta = ops[i].rotate ?? 0;
     if (delta !== 0) {
       const current = page.getRotation().angle;
-      page.setRotation(degrees((current + delta) % 360));
+      page.setRotation(degrees((((current + delta) % 360) + 360) % 360));
     }
     out.addPage(page);
   }
@@ -329,7 +370,7 @@ export async function stampPdfPages(bytes: Uint8Array, opts: PdfStampOptions): P
   const pages = doc.getPages();
   const total = pages.length;
   const skip = new Set(opts.pageNumbers?.skipPages ?? []);
-  const [wr, wg, wb] = parseHexRgb(opts.watermarkColor, [0.45, 0.45, 0.52]);
+  const [wr, wg, wb] = parseCssRgba(opts.watermarkColor, [0.45, 0.45, 0.52, 1]);
 
   for (let i = 0; i < total; i++) {
     const page = pages[i];
@@ -444,23 +485,6 @@ export async function buildTocPdf(
   });
   y -= 26;
 
-  const wrapLine = (text: string, maxW: number, size: number, f = font): string[] => {
-    const words = text.split(/\s+/).filter(Boolean);
-    if (!words.length) return [''];
-    const out: string[] = [];
-    let cur = words[0];
-    for (let i = 1; i < words.length; i++) {
-      const next = `${cur} ${words[i]}`;
-      if (f.widthOfTextAtSize(next, size) <= maxW) cur = next;
-      else {
-        out.push(cur);
-        cur = words[i];
-      }
-    }
-    out.push(cur);
-    return out;
-  };
-
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     const numPrefix = `${String(i + 1).padStart(2, '0')}. `;
@@ -469,8 +493,8 @@ export async function buildTocPdf(
       : (e.pageCount ? `${e.pageCount} pp.` : '');
     const rightW = rightLabel ? font.widthOfTextAtSize(rightLabel, 11) + 16 : 0;
     const titleMaxW = Math.max(120, contentW - rightW);
-    const lines = wrapLine(toWinAnsiSafe(`${numPrefix}${e.title}`), titleMaxW, 11.5, bold);
-    const subLines = e.subtitle ? wrapLine(toWinAnsiSafe(e.subtitle), contentW - 24, 9.5, font) : [];
+    const lines = wrapPdfText(`${numPrefix}${e.title}`, bold, 11.5, titleMaxW);
+    const subLines = e.subtitle ? wrapPdfText(e.subtitle, font, 9.5, contentW - 24) : [];
     const blockH = lines.length * 16 + subLines.length * 13 + 10;
 
     if (y - blockH < marginBottom) {

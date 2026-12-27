@@ -243,8 +243,7 @@ export async function storePdfBytes(input: {
   const parsed = await parsePdfFile(input.bytes);
   const now = Date.now();
   const validProjectId = input.projectId && useStore.getState().projects[input.projectId] ? input.projectId : undefined;
-  const copy = new Uint8Array(input.bytes.byteLength);
-  copy.set(input.bytes);
+  const copy = input.bytes.slice();
   const doc: ProjectDocument = {
     id: uid('docf'),
     name: fileName,
@@ -271,29 +270,17 @@ export async function replacePdfBytes(id: string, bytes: Uint8Array): Promise<Pr
     throw new Error(`"${cur.name}" is larger than 25 MB.`);
   }
   const parsed = await parsePdfFile(bytes);
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
+  const copy = bytes.slice();
   await persistDocBlob(id, new Blob([copy], { type: 'application/pdf' }));
   if (!docById(id)) {
     void blobDb.del(docBlobKey(id)).catch(() => undefined);
     return null;
   }
-  useStore.setState((st) => {
-    const existing = st.documents[id];
-    if (!existing) return {};
-    return {
-      documents: {
-        ...st.documents,
-        [id]: {
-          ...existing,
-          size: copy.byteLength,
-          text: excerptForStore(parsed.text),
-          pageCount: parsed.pageCount,
-          pages: parsed.pages,
-          updatedAt: Date.now(),
-        },
-      },
-    };
+  updateDocument(id, {
+    size: copy.byteLength,
+    text: excerptForStore(parsed.text),
+    pageCount: parsed.pageCount,
+    pages: parsed.pages,
   });
   return docById(id) ?? null;
 }

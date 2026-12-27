@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { ArrowLeft, ArrowRight, FileText, Layers, Scissors, Search, ZoomIn, ZoomOut } from '../ui/icons';
 import { Button, IconButton } from '../ui/primitives';
 import type { ProjectDocument } from '../../store/documents';
 import { toast } from '../../store/store';
 import { getDocumentBlob, loadPdfJs, storePdfBytes } from '../../engine/documentFiles';
-import { detectPdfSections, type PdfMetadataInfo, type PdfOutlineNode } from '../../engine/pdf/pdfInspect';
+import {
+  detectPdfSections,
+  groupPdfTextItemsToLines,
+  readPdfMetadataFromProxy,
+  resolveOutlineNodes,
+  type PdfMetadataInfo,
+  type PdfOutlineNode,
+  type PdfProxy,
+} from '../../engine/pdf/pdfInspect';
 import { splitPdf } from '../../engine/pdf/pdfOps';
 import type { PdfImportMode } from '../../engine/pdf/pdfEditableImport';
 import './PdfPreviewPane.css';
@@ -15,34 +23,9 @@ export interface PdfDesignerOpenConfig {
   endPage: number;
 }
 
-type PdfLoadTask = ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>;
-type PdfProxy = Awaited<PdfLoadTask['promise']>;
+const MAX_AUTO_SPLIT_SECTIONS = 100;
 
-async function resolveOutlineFromProxy(
-  pdf: PdfProxy,
-  rawNodes: unknown[] | null | undefined,
-): Promise<PdfOutlineNode[]> {
-  if (!Array.isArray(rawNodes) || rawNodes.length === 0) return [];
-  const out: PdfOutlineNode[] = [];
-  for (const raw of rawNodes) {
-    const node = raw as { title?: string; dest?: string | unknown[] | null; items?: unknown[] };
-    let pageNumber: number | null = null;
-    try {
-      let dest: unknown[] | null = null;
-      if (typeof node.dest === 'string') dest = await pdf.getDestination(node.dest);
-      else if (Array.isArray(node.dest)) dest = node.dest;
-      if (dest?.[0]) {
-        const idx = await pdf.getPageIndex(dest[0] as Parameters<PdfProxy['getPageIndex']>[0]);
-        if (Number.isInteger(idx) && idx >= 0) pageNumber = idx + 1;
-      }
-    } catch {
-      pageNumber = null;
-    }
-    const children = await resolveOutlineFromProxy(pdf, node.items);
-    out.push({ title: String(node.title ?? '').trim() || 'Untitled', pageNumber, children });
-  }
-  return out;
-}
+type PdfLoadTask = ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>;
 
 export function PdfPreviewPane({
   doc,
@@ -51,7 +34,7 @@ export function PdfPreviewPane({
 }: {
   doc: ProjectDocument;
   openConfig: PdfDesignerOpenConfig;
-  onChangeOpenConfig: (next: PdfDesignerOpenConfig) => void;
+  onChangeOpenConfig: Dispatch<SetStateAction<PdfDesignerOpenConfig>>;
 }) {
   const [tab, setTab] = useState<'view' | 'text' | 'outline'>('view');
   const [pageNum, setPageNum] = useState(1);
@@ -101,28 +84,20 @@ export function PdfPreviewPane({
         }
         pdfDocRef.current = pdf;
         setPageCount(pdf.numPages);
-        onChangeOpenConfig({
-          ...openConfig,
+        onChangeOpenConfig((prev) => ({
+          ...prev,
           startPage: 1,
           endPage: Math.min(pdf.numPages, 50),
-        });
+        }));
         setDocReadySeq((n) => n + 1);
 
-        // Read metadata & outline from the already-loaded pdfjs instance (no second parse).
-        const [metaRes, rawOutline] = await Promise.all([
-          pdf.getMetadata().catch(() => null),
+        const [meta, rawOutline] = await Promise.all([
+          readPdfMetadataFromProxy(pdf),
           pdf.getOutline().catch(() => null),
         ]);
         if (!alive) return;
-        const info = (metaRes?.info ?? {}) as Record<string, unknown>;
-        setMetadata({
-          ...(typeof info.Title === 'string' && info.Title ? { title: info.Title } : {}),
-          ...(typeof info.Author === 'string' && info.Author ? { author: info.Author } : {}),
-          ...(typeof info.Subject === 'string' && info.Subject ? { subject: info.Subject } : {}),
-          ...(typeof info.Creator === 'string' && info.Creator ? { creator: info.Creator } : {}),
-          ...(typeof info.Producer === 'string' && info.Producer ? { producer: info.Producer } : {}),
-        });
-        const resolvedOutline = await resolveOutlineFromProxy(pdf, rawOutline);
+        setMetadata(meta);
+        const resolvedOutline = await resolveOutlineNodes(pdf, rawOutline);
         if (alive) setOutline(resolvedOutline);
       } catch (e) {
         if (alive) setError((e as Error).message || 'Could not read PDF.');
@@ -136,10 +111,9 @@ export function PdfPreviewPane({
       pdfDocRef.current = null;
       if (loadTask) void loadTask.destroy().catch(() => undefined);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when document id changes
-  }, [doc.id]);
+  }, [doc.id, onChangeOpenConfig]);
 
-  // Render active page or extract its text using the persistent pdfDocRef (cancels in-flight renders).
+  // Render active page or extract its structured text using the persistent pdfDocRef.
   useEffect(() => {
     const pdf = pdfDocRef.current;
     if (!pdf || tab === 'outline') return;
@@ -158,12 +132,7 @@ export function PdfPreviewPane({
         if (tab === 'text') {
           const content = await page.getTextContent();
           if (!alive) return;
-          const text = content.items
-            .map((it) => ('str' in it ? it.str : ''))
-            .join(' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-          setPageText(text);
+          setPageText(groupPdfTextItemsToLines(content.items).join('\n'));
           return;
         }
 
@@ -209,6 +178,10 @@ export function PdfPreviewPane({
         toast('Only 1 section detected in this PDF. Use the agent or Designer to split by custom page ranges.', 'info');
         return;
       }
+      if (detected.sections.length > MAX_AUTO_SPLIT_SECTIONS) {
+        toast(`Detected ${detected.sections.length} sections (max ${MAX_AUTO_SPLIT_SECTIONS} for auto-split). Use explicit ranges via the agent.`, 'error');
+        return;
+      }
       const outputs = await splitPdf(
         bytes,
         detected.sections.map((s) => ({ startPage: s.startPage, endPage: s.endPage, title: s.title })),
@@ -252,9 +225,9 @@ export function PdfPreviewPane({
   const trimmedQuery = searchQuery.trim();
   const filteredText = trimmedQuery
     ? pageText
-        .split(/(?<=[.!?])\s+/)
-        .filter((s) => s.toLowerCase().includes(trimmedQuery.toLowerCase()))
-        .join('\n\n')
+        .split('\n')
+        .filter((line) => line.toLowerCase().includes(trimmedQuery.toLowerCase()))
+        .join('\n')
     : pageText;
 
   return (
@@ -333,7 +306,7 @@ export function PdfPreviewPane({
           <span className="faint">Designer import</span>
           <select
             value={openConfig.mode}
-            onChange={(e) => onChangeOpenConfig({ ...openConfig, mode: e.target.value as PdfImportMode })}
+            onChange={(e) => onChangeOpenConfig((prev) => ({ ...prev, mode: e.target.value as PdfImportMode }))}
             aria-label="PDF import mode"
           >
             <option value="editable">Editable text layers</option>
@@ -351,7 +324,7 @@ export function PdfPreviewPane({
               value={openConfig.startPage}
               onChange={(e) => {
                 const v = Math.max(1, Math.min(pageCount, Number(e.target.value) || 1));
-                onChangeOpenConfig({ ...openConfig, startPage: v, endPage: Math.max(v, openConfig.endPage) });
+                onChangeOpenConfig((prev) => ({ ...prev, startPage: v, endPage: Math.max(v, prev.endPage) }));
               }}
               aria-label="Start page"
             />
@@ -363,7 +336,7 @@ export function PdfPreviewPane({
               value={openConfig.endPage}
               onChange={(e) => {
                 const v = Math.max(openConfig.startPage, Math.min(pageCount, Number(e.target.value) || pageCount));
-                onChangeOpenConfig({ ...openConfig, endPage: v });
+                onChangeOpenConfig((prev) => ({ ...prev, endPage: v }));
               }}
               aria-label="End page"
             />

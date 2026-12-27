@@ -1,9 +1,8 @@
-import { PDFDocument } from 'pdf-lib';
 import { loadPdfJs } from '../documentFiles';
 
 /*
  * Lossless PDF inspection, structured text extraction, deterministic section detection,
- * and byte/text parity verification (uses pdfjs-dist + pdf-lib; works in browser & Node).
+ * and text parity verification (uses pdfjs-dist; single-pass parsing in browser & Node).
  */
 
 export interface PdfMetadataInfo {
@@ -83,6 +82,8 @@ export interface PdfTextParityReport {
   mismatches: PdfTextParityMismatch[];
 }
 
+export type PdfProxy = Awaited<ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>['promise']>;
+
 interface RawTextItem {
   str?: string;
   transform?: number[];
@@ -91,7 +92,7 @@ interface RawTextItem {
 }
 
 /** Group pdfjs text items into reading-order lines using strictly transitive sorting + gap-aware joining. */
-function groupPdfTextItemsToLines(items: readonly unknown[]): string[] {
+export function groupPdfTextItemsToLines(items: readonly unknown[]): string[] {
   const spans: Array<{ str: string; x: number; y: number; w: number; h: number }> = [];
   for (const raw of items) {
     const it = raw as RawTextItem;
@@ -140,9 +141,8 @@ function normalizeForComparison(text: string): string {
   return text.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
 }
 
-type PdfProxy = Awaited<ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>['promise']>;
-
-async function resolveOutlineNodes(
+/** Resolve pdfjs outline bookmarks recursively to 1-based page numbers. */
+export async function resolveOutlineNodes(
   pdf: PdfProxy,
   rawNodes: unknown[] | null | undefined,
 ): Promise<PdfOutlineNode[]> {
@@ -172,30 +172,40 @@ async function resolveOutlineNodes(
   return out;
 }
 
-/** Read standard PDF metadata using pdf-lib (fast, does not require rendering). */
-async function readPdfMetadata(bytes: Uint8Array): Promise<PdfMetadataInfo> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-  const cDate = doc.getCreationDate();
-  const mDate = doc.getModificationDate();
-  const kw = doc.getKeywords();
-  return {
-    ...(doc.getTitle() ? { title: doc.getTitle() } : {}),
-    ...(doc.getAuthor() ? { author: doc.getAuthor() } : {}),
-    ...(doc.getSubject() ? { subject: doc.getSubject() } : {}),
-    ...(kw ? { keywords: kw } : {}),
-    ...(doc.getCreator() ? { creator: doc.getCreator() } : {}),
-    ...(doc.getProducer() ? { producer: doc.getProducer() } : {}),
-    ...(cDate ? { creationDate: cDate.toISOString() } : {}),
-    ...(mDate ? { modificationDate: mDate.toISOString() } : {}),
-  };
+/** Read standard PDF metadata from an already-loaded pdfjs proxy (zero extra parse). */
+export async function readPdfMetadataFromProxy(pdf: PdfProxy): Promise<PdfMetadataInfo> {
+  try {
+    const meta = await pdf.getMetadata();
+    const info = (meta?.info ?? {}) as Record<string, unknown>;
+    const str = (k: string) => (typeof info[k] === 'string' && info[k].trim() ? info[k].trim() : undefined);
+    const title = str('Title');
+    const author = str('Author');
+    const subject = str('Subject');
+    const keywords = str('Keywords');
+    const creator = str('Creator');
+    const producer = str('Producer');
+    const creationDate = str('CreationDate');
+    const modificationDate = str('ModDate');
+    return {
+      ...(title ? { title } : {}),
+      ...(author ? { author } : {}),
+      ...(subject ? { subject } : {}),
+      ...(keywords ? { keywords } : {}),
+      ...(creator ? { creator } : {}),
+      ...(producer ? { producer } : {}),
+      ...(creationDate ? { creationDate } : {}),
+      ...(modificationDate ? { modificationDate } : {}),
+    };
+  } catch {
+    return {};
+  }
 }
 
-/** Inspect a PDF's full metadata, outline bookmarks, and per-page geometry & text stats. */
+/** Inspect a PDF's full metadata, outline bookmarks, and per-page geometry & text stats in a single pass. */
 export async function inspectPdf(
   bytes: Uint8Array,
   opts: { startPage?: number; endPage?: number; includeTextStats?: boolean } = {},
 ): Promise<PdfInspectionReport> {
-  const metadata = await readPdfMetadata(bytes).catch(() => ({} as PdfMetadataInfo));
   const pdfjs = await loadPdfJs();
   const task = pdfjs.getDocument({ data: bytes.slice() });
   try {
@@ -205,13 +215,11 @@ export async function inspectPdf(
     const end = Math.max(start, Math.min(pageCount, Math.floor(opts.endPage ?? pageCount)));
     const includeStats = opts.includeTextStats !== false;
 
-    let outline: PdfOutlineNode[] = [];
-    try {
-      const rawOutline = await pdf.getOutline();
-      outline = await resolveOutlineNodes(pdf, rawOutline);
-    } catch {
-      outline = [];
-    }
+    const [metadata, rawOutline] = await Promise.all([
+      readPdfMetadataFromProxy(pdf),
+      pdf.getOutline().catch(() => null),
+    ]);
+    const outline = await resolveOutlineNodes(pdf, rawOutline);
 
     const pages: PdfPageSummary[] = [];
     for (let p = start; p <= end; p++) {
@@ -294,8 +302,41 @@ export async function extractPdfText(
   }
 }
 
+function buildSectionsFromStarts(
+  starts: ReadonlyArray<{ title: string; startPage: number }>,
+  total: number,
+  source: 'outline' | 'divider',
+  leadTitle: string,
+): PdfSectionDetectionResult {
+  const sections: PdfDetectedSection[] = [];
+  if (starts[0].startPage > 1) {
+    sections.push({
+      index: 1,
+      title: leadTitle,
+      startPage: 1,
+      endPage: starts[0].startPage - 1,
+      pageCount: starts[0].startPage - 1,
+      source,
+    });
+  }
+  for (let i = 0; i < starts.length; i++) {
+    const startPage = starts[i].startPage;
+    const endPage = i + 1 < starts.length ? starts[i + 1].startPage - 1 : total;
+    sections.push({
+      index: sections.length + 1,
+      title: starts[i].title || `Section ${sections.length + 1}`,
+      startPage,
+      endPage,
+      pageCount: endPage - startPage + 1,
+      source,
+    });
+  }
+  const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
+  return { pageCount: total, coveredPages: covered, complete: covered === total, source, sections };
+}
+
 /**
- * Detect logical sections/tabs in a PDF:
+ * Detect logical sections/tabs in a single pdfjs pass:
  * 1) Top-level PDF Outline bookmarks (fast-path without scanning page text when >= 2 distinct pages), OR
  * 2) Low-text divider/title pages (e.g. Google Docs tab cover pages with `1..maxDividerChars` chars).
  */
@@ -306,104 +347,70 @@ export async function detectPdfSections(
   const maxChars = Math.max(10, Math.min(500, Math.floor(opts.maxDividerChars ?? 120)));
   const preferOutline = opts.preferOutline !== false;
 
-  // Fast-path: inspect outline without scanning page text first.
-  if (preferOutline) {
-    const quick = await inspectPdf(bytes, { includeTextStats: false, startPage: 1, endPage: 1 });
-    const total = quick.pageCount;
+  const pdfjs = await loadPdfJs();
+  const task = pdfjs.getDocument({ data: bytes.slice() });
+  try {
+    const pdf = await task.promise;
+    const total = pdf.numPages;
     if (total === 0) {
       return { pageCount: 0, coveredPages: 0, complete: true, source: 'whole', sections: [] };
     }
-    if (quick.outline.length >= 2) {
-      const starts = quick.outline
-        .filter((n): n is PdfOutlineNode & { pageNumber: number } => n.pageNumber !== null && n.pageNumber >= 1 && n.pageNumber <= total)
-        .sort((a, b) => a.pageNumber - b.pageNumber);
-      const deduped: Array<{ title: string; startPage: number }> = [];
-      for (const s of starts) {
-        if (!deduped.length || deduped[deduped.length - 1].startPage !== s.pageNumber) {
-          deduped.push({ title: s.title, startPage: s.pageNumber });
+
+    if (preferOutline) {
+      const rawOutline = await pdf.getOutline().catch(() => null);
+      const outline = await resolveOutlineNodes(pdf, rawOutline);
+      if (outline.length >= 2) {
+        const sorted = outline
+          .filter((n): n is PdfOutlineNode & { pageNumber: number } => n.pageNumber !== null && n.pageNumber >= 1 && n.pageNumber <= total)
+          .sort((a, b) => a.pageNumber - b.pageNumber);
+        const deduped: Array<{ title: string; startPage: number }> = [];
+        for (const s of sorted) {
+          if (!deduped.length || deduped[deduped.length - 1].startPage !== s.pageNumber) {
+            deduped.push({ title: s.title, startPage: s.pageNumber });
+          }
+        }
+        if (deduped.length >= 2) {
+          return buildSectionsFromStarts(deduped, total, 'outline', 'Front Matter');
         }
       }
-      if (deduped.length >= 2) {
-        const sections: PdfDetectedSection[] = [];
-        if (deduped[0].startPage > 1) {
-          sections.push({
-            index: 1,
-            title: 'Front Matter',
-            startPage: 1,
-            endPage: deduped[0].startPage - 1,
-            pageCount: deduped[0].startPage - 1,
-            source: 'outline',
-          });
-        }
-        for (let i = 0; i < deduped.length; i++) {
-          const startPage = deduped[i].startPage;
-          const endPage = i + 1 < deduped.length ? deduped[i + 1].startPage - 1 : total;
-          sections.push({
-            index: sections.length + 1,
-            title: deduped[i].title,
-            startPage,
-            endPage,
-            pageCount: endPage - startPage + 1,
-            source: 'outline',
-          });
-        }
-        const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
-        return { pageCount: total, coveredPages: covered, complete: covered === total, source: 'outline', sections };
+    }
+
+    // Strategy 2: scan pages on the already-open pdfjs document for low-text divider pages.
+    const dividers: Array<{ title: string; startPage: number }> = [];
+    let firstPageTitle = '';
+    for (let p = 1; p <= total; p++) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const lines = groupPdfTextItemsToLines(content.items);
+      const charCount = lines.join('\n').length;
+      const firstLine = (lines[0] ?? '').slice(0, 140);
+      if (p === 1) firstPageTitle = firstLine;
+      if (charCount > 0 && charCount <= maxChars) {
+        dividers.push({ title: firstLine || `Section ${dividers.length + 1}`, startPage: p });
       }
     }
-  }
-
-  const report = await inspectPdf(bytes, { includeTextStats: true });
-  const total = report.pageCount;
-  if (total === 0) {
-    return { pageCount: 0, coveredPages: 0, complete: true, source: 'whole', sections: [] };
-  }
-
-  // Strategy 2: Low-character divider/cover pages (e.g. Google Docs tab title pages)
-  const dividers = report.pages.filter((p) => p.charCount > 0 && p.charCount <= maxChars);
-  if (dividers.length >= 2) {
-    const sections: PdfDetectedSection[] = [];
-    if (dividers[0].pageNumber > 1) {
-      sections.push({
-        index: 1,
-        title: 'Intro',
-        startPage: 1,
-        endPage: dividers[0].pageNumber - 1,
-        pageCount: dividers[0].pageNumber - 1,
-        source: 'divider',
-      });
+    if (dividers.length >= 2) {
+      return buildSectionsFromStarts(dividers, total, 'divider', 'Intro');
     }
-    for (let i = 0; i < dividers.length; i++) {
-      const startPage = dividers[i].pageNumber;
-      const endPage = i + 1 < dividers.length ? dividers[i + 1].pageNumber - 1 : total;
-      sections.push({
-        index: sections.length + 1,
-        title: dividers[i].firstLine || `Section ${sections.length + 1}`,
-        startPage,
-        endPage,
-        pageCount: endPage - startPage + 1,
-        source: 'divider',
-      });
-    }
-    const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
-    return { pageCount: total, coveredPages: covered, complete: covered === total, source: 'divider', sections };
-  }
 
-  // Fallback: single whole document
-  return {
-    pageCount: total,
-    coveredPages: total,
-    complete: true,
-    source: 'whole',
-    sections: [{
-      index: 1,
-      title: report.metadata.title || report.pages[0]?.firstLine || 'Document',
-      startPage: 1,
-      endPage: total,
+    const metadata = await readPdfMetadataFromProxy(pdf);
+    return {
       pageCount: total,
+      coveredPages: total,
+      complete: true,
       source: 'whole',
-    }],
-  };
+      sections: [{
+        index: 1,
+        title: metadata.title || firstPageTitle || 'Document',
+        startPage: 1,
+        endPage: total,
+        pageCount: total,
+        source: 'whole',
+      }],
+    };
+  } finally {
+    await task.destroy();
+  }
 }
 
 /** Verify page-by-page text parity between an original PDF and a derived (split/extracted/organized) PDF. */

@@ -28,7 +28,7 @@ import { addDoc } from '../src/engine/design/docActions';
 import { groupLayersByPage } from '../src/engine/design/groups';
 import { addPage, arrangePages, resizePage } from '../src/engine/design/pageOps';
 import { pagesOf } from '../src/engine/design/pages';
-import { adjustRunsForTextEdit, toggleTextRangeStyle } from '../src/engine/design/richText';
+import { adjustRunsForTextEdit, applyAutoMarkdown, toggleTextRangeStyle } from '../src/engine/design/richText';
 import { useStore } from '../src/store/store';
 
 async function makeMultiSectionPdf(): Promise<Uint8Array> {
@@ -431,5 +431,32 @@ describe('PDF Studio — lossless engine, editable import, searchable export & a
     const shifted = adjustRunsForTextEdit(p1.runs, base.text, 'Item 2. Exportacion multipagina');
     expect(shifted).toHaveLength(1);
     expect(shifted![0]).toMatchObject({ start: 8, end: 19, bold: true });
+
+    // Replacing text crossing a run boundary trims cleanly at the edit boundary
+    const cross = adjustRunsForTextEdit([{ id: 'r1', start: 0, end: 5, bold: true }], 'hello world', 'hel1234567890rld');
+    expect(cross).toHaveLength(1);
+    expect(cross![0]).toMatchObject({ start: 0, end: 3 });
+
+    // Multi-line bullet and numbered auto-markdown strip all line prefixes cleanly
+    const bullets = applyAutoMarkdown('- Uno\n- Dos\n- Tres');
+    expect(bullets.patch.listStyle).toBe('bullet');
+    expect(bullets.text).toBe('Uno\nDos\nTres');
+    const nums = applyAutoMarkdown('1. Uno\n2. Dos\n3. Tres');
+    expect(nums.patch.listStyle).toBe('number');
+    expect(nums.text).toBe('Uno\nDos\nTres');
+  });
+
+  it('prevents auto-width text from leaking across horizontally adjacent pages in searchable PDF export', async () => {
+    let doc = D.createDoc('Horiz', 400, 300, '#ffffff');
+    doc = D.insertLayer(doc, D.newTextLayer('P1Auto', 'Only Page One', { x: 80, y: 40, width: 0 }), 'top');
+    const p2 = addPage(doc, { x: 424, y: 0, width: 400, height: 300, background: '#ffffff', name: 'P2' });
+    doc = D.insertLayer(p2.doc, D.newTextLayer('P2Auto', 'Only Page Two', { x: 460, y: 40, width: 0 }), 'top');
+    const exp = await exportDocToSearchablePdf(doc, { allPages: true });
+    expect(exp.textLayersExported).toBe(2);
+    const extracted = await extractPdfText(exp.bytes);
+    expect(extracted.pages[0].text).toContain('Only Page One');
+    expect(extracted.pages[0].text).not.toContain('Only Page Two');
+    expect(extracted.pages[1].text).toContain('Only Page Two');
+    expect(extracted.pages[1].text).not.toContain('Only Page One');
   });
 });
