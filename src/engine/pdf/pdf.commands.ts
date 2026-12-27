@@ -8,6 +8,7 @@ import { getActiveExternalCliBinding } from '../../lib/externalCliTab';
 import { detectPdfSections, extractPdfText, inspectPdf, verifyPdfTextParity } from './pdfInspect';
 import {
   buildTocPdf,
+  getPdfPageCount,
   mergePdfs,
   organizePdfPages,
   parsePageRanges,
@@ -85,8 +86,8 @@ export const commands = [
       const { doc, bytes } = await requirePdfBytes(args.documentId);
       let pageNumbers: number[] | undefined;
       if (args.pages) {
-        const meta = await inspectPdf(bytes, { includeTextStats: false, startPage: 1, endPage: 1 });
-        pageNumbers = parsePageRanges(args.pages, meta.pageCount);
+        const total = await getPdfPageCount(bytes);
+        pageNumbers = parsePageRanges(args.pages, total);
       }
       const res = await extractPdfText(bytes, { pageNumbers });
       return {
@@ -239,8 +240,8 @@ export const commands = [
       if (args.operations?.length) {
         ops = args.operations;
       } else if (args.pages) {
-        const meta = await inspectPdf(bytes, { includeTextStats: false, startPage: 1, endPage: 1 });
-        ops = parsePageRanges(args.pages, meta.pageCount).map((pageNumber) => ({ pageNumber }));
+        const total = await getPdfPageCount(bytes);
+        ops = parsePageRanges(args.pages, total).map((pageNumber) => ({ pageNumber }));
       } else {
         throw new Error('Provide either `pages` or `operations`.');
       }
@@ -281,8 +282,9 @@ export const commands = [
         creator: args.creator,
         producer: args.producer,
       });
-      await replacePdfBytes(doc.id, updatedBytes);
-      return { documentId: doc.id, name: doc.name, bytes: updatedBytes.byteLength };
+      const updated = await replacePdfBytes(doc.id, updatedBytes);
+      if (!updated) throw new Error(`Could not update metadata for "${doc.name}" in place.`);
+      return { documentId: updated.id, name: updated.name, bytes: updatedBytes.byteLength };
     },
   }),
 
@@ -323,8 +325,9 @@ export const commands = [
         pageNumbers: args.pageNumbers,
       });
       if (args.replaceInPlace) {
-        await replacePdfBytes(doc.id, stamped);
-        return { documentId: doc.id, name: doc.name, bytes: stamped.byteLength, replaced: true };
+        const updated = await replacePdfBytes(doc.id, stamped);
+        if (!updated) throw new Error(`Could not update "${doc.name}" in place.`);
+        return { documentId: updated.id, name: updated.name, bytes: stamped.byteLength, replaced: true };
       }
       const outName = args.filename ?? `${doc.name.replace(/\.pdf$/i, '')}_stamped.pdf`;
       const stored = await storePdfBytes({ name: outName, bytes: stamped, projectId: args.projectId ?? doc.projectId });
@@ -382,8 +385,8 @@ export const commands = [
       const derived = await requirePdfBytes(args.derivedDocumentId);
       let pages: number[] | undefined;
       if (args.sourcePages) {
-        const meta = await inspectPdf(orig.bytes, { includeTextStats: false, startPage: 1, endPage: 1 });
-        pages = parsePageRanges(args.sourcePages, meta.pageCount);
+        const total = await getPdfPageCount(orig.bytes);
+        pages = parsePageRanges(args.sourcePages, total);
       }
       const report = await verifyPdfTextParity(orig.bytes, derived.bytes, { sourcePages: pages });
       return {
@@ -416,6 +419,7 @@ export const commands = [
         mode: args.mode ?? 'editable',
         startPage: args.startPage,
         endPage: args.endPage,
+        switchWorkspace: ctx.caller === 'ui',
       });
       if (!res) throw new Error(`Could not open PDF "${doc.name}" in Designer.`);
       return res;

@@ -148,58 +148,76 @@ function buildEditableTextBlocks(
 
   if (!spans.length) return [];
 
-  // 1) Sort top-to-bottom, then left-to-right.
-  spans.sort((a, b) => {
-    const tol = Math.max(a.fontSize, b.fontSize) * 0.45;
-    if (Math.abs(a.yTop - b.yTop) > tol) return a.yTop - b.yTop;
-    return a.x - b.x;
-  });
+  // 1) Strictly transitive sort top-to-bottom, then left-to-right.
+  spans.sort((a, b) => (a.yTop - b.yTop) || (a.x - b.x));
 
-  // 2) Merge spans on the same baseline into lines (splitting wide column gaps into separate lines).
-  const lines: TextLine[] = [];
+  // 2) Cluster spans into baseline bands, sort each band left-to-right, and split wide column gaps.
+  const bands: Array<{ yTop: number; fontSize: number; items: RawSpan[] }> = [];
   for (const s of spans) {
-    const prev = lines[lines.length - 1];
-    const sameBaseline = prev && Math.abs(prev.yTop - s.yTop) <= Math.max(prev.fontSize, s.fontSize) * 0.45;
-    const gap = prev ? s.x - prev.right : Infinity;
-    const sameColumn = sameBaseline && gap > -s.fontSize && gap <= s.fontSize * 2.4;
-    if (prev && sameColumn) {
-      const needsSpace = gap > s.fontSize * 0.18 && !prev.text.endsWith(' ') && !s.str.startsWith(' ');
-      prev.text += (needsSpace ? ' ' : '') + s.str;
-      prev.right = Math.max(prev.right, s.x + s.width);
-      if (s.fontSize > prev.fontSize) prev.fontSize = s.fontSize;
+    const prev = bands[bands.length - 1];
+    if (prev && Math.abs(prev.yTop - s.yTop) <= Math.max(prev.fontSize, s.fontSize) * 0.45) {
+      prev.items.push(s);
     } else {
-      lines.push({
-        x: s.x,
-        yTop: s.yTop,
-        right: s.x + s.width,
-        fontSize: s.fontSize,
-        fontFamily: s.fontFamily,
-        bold: s.bold,
-        italic: s.italic,
-        text: s.str,
-      });
+      bands.push({ yTop: s.yTop, fontSize: s.fontSize, items: [s] });
     }
   }
 
-  // 3) Group consecutive lines into editable paragraphs when geometry & typography match.
+  const lines: TextLine[] = [];
+  for (const band of bands) {
+    band.items.sort((a, b) => a.x - b.x);
+    for (const s of band.items) {
+      const prev = lines[lines.length - 1];
+      const sameBand = prev && Math.abs(prev.yTop - s.yTop) <= Math.max(prev.fontSize, s.fontSize) * 0.45;
+      const gap = prev ? s.x - prev.right : Infinity;
+      const sameColumn = sameBand && gap > -s.fontSize && gap <= s.fontSize * 2.4;
+      if (prev && sameColumn) {
+        const needsSpace = gap > s.fontSize * 0.18 && !prev.text.endsWith(' ') && !s.str.startsWith(' ');
+        prev.text += (needsSpace ? ' ' : '') + s.str;
+        prev.right = Math.max(prev.right, s.x + s.width);
+        if (s.fontSize > prev.fontSize) prev.fontSize = s.fontSize;
+      } else {
+        lines.push({
+          x: s.x,
+          yTop: s.yTop,
+          right: s.x + s.width,
+          fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
+          bold: s.bold,
+          italic: s.italic,
+          text: s.str,
+        });
+      }
+    }
+  }
+
+  // 3) Group consecutive lines into editable paragraphs, matching the nearest open column (supports multi-column layouts).
   const paragraphs: TextParagraph[] = [];
   for (const line of lines) {
     const text = line.text.replace(/\s+/g, ' ').trim();
     if (!text) continue;
-    const prev = paragraphs[paragraphs.length - 1];
-    const prevLines = prev ? prev.text.split('\n').length : 0;
-    const prevBottom = prev ? prev.yTop + prevLines * prev.fontSize * prev.lineHeight : -Infinity;
-    const dy = prev ? line.yTop - prevBottom : Infinity;
-    const sameSize = prev && Math.abs(prev.fontSize - line.fontSize) <= Math.max(1.5, prev.fontSize * 0.12);
-    const sameStyle = prev && prev.bold === line.bold && prev.italic === line.italic && prev.fontFamily === line.fontFamily;
-    const sameLeft = prev && Math.abs(prev.x - line.x) <= Math.max(24, prev.fontSize * 1.8);
-    const closeVert = prev && dy >= -prev.fontSize * 0.5 && dy <= prev.fontSize * 0.95;
 
-    if (prev && sameSize && sameStyle && sameLeft && closeVert) {
-      prev.text += `\n${text}`;
-      const lineW = Math.max(line.right - Math.min(prev.x, line.x), line.fontSize * 2);
-      prev.x = Math.min(prev.x, line.x);
-      prev.width = Math.max(prev.width, lineW);
+    let match: TextParagraph | undefined;
+    for (let i = paragraphs.length - 1; i >= 0; i--) {
+      const cand = paragraphs[i];
+      const candLines = cand.text.split('\n').length;
+      const candBottom = cand.yTop + candLines * cand.fontSize * cand.lineHeight;
+      const dy = line.yTop - candBottom;
+      if (dy > cand.fontSize * 2.5) continue;
+      const sameSize = Math.abs(cand.fontSize - line.fontSize) <= Math.max(1.5, cand.fontSize * 0.12);
+      const sameStyle = cand.bold === line.bold && cand.italic === line.italic && cand.fontFamily === line.fontFamily;
+      const sameLeft = Math.abs(cand.x - line.x) <= Math.max(24, cand.fontSize * 1.8);
+      const closeVert = dy >= -cand.fontSize * 0.5 && dy <= cand.fontSize * 0.95;
+      if (sameSize && sameStyle && sameLeft && closeVert) {
+        match = cand;
+        break;
+      }
+    }
+
+    if (match) {
+      match.text += `\n${text}`;
+      const lineW = Math.max(line.right - Math.min(match.x, line.x), line.fontSize * 2);
+      match.x = Math.min(match.x, line.x);
+      match.width = Math.max(match.width, lineW);
     } else {
       paragraphs.push({
         x: Math.max(0, line.x),
@@ -391,7 +409,8 @@ export async function importPdfToDesignDoc(
               { width: w, height: h },
             ),
             locked: isRef,
-            opacity: isRef && mode === 'editable' ? 0.35 : 1,
+            visible: !(isRef && mode === 'editable'),
+            opacity: isRef && mode === 'hybrid' ? 0.45 : 1,
           };
           buffers.set(layer.id, canvas);
           design = D.insertLayer(design, layer, 'top');

@@ -140,7 +140,7 @@ function openTextDocInDesigner(sessionId: string, name: string, rawText: string)
 export async function openPdfDocInDesigner(
   sessionId: string,
   doc: ProjectDocument,
-  opts: PdfImportOptions = {},
+  opts: PdfImportOptions & { switchWorkspace?: boolean } = {},
 ): Promise<{ designDocId: string; report: PdfImportReport } | null> {
   const blob = await getDocumentBlob(doc.id);
   if (!blob) {
@@ -151,7 +151,9 @@ export async function openPdfDocInDesigner(
   const imported = await importPdfToDesignDoc(bytes, doc.name, { mode: 'editable', ...opts });
   addDoc(sessionId, imported.doc);
   for (const [layerId, canvas] of imported.buffers) setBuffer(layerId, canvas);
-  setUi({ workspace: 'designer', home: false, space: undefined, omni: false, panel: null, lightbox: null });
+  if (opts.switchWorkspace !== false) {
+    setUi({ workspace: 'designer', home: false, space: undefined, omni: false, panel: null, lightbox: null });
+  }
   const { importedPages, totalPdfPages, textLayers } = imported.report;
   const baseName = doc.name.replace(/\.[^.]+$/, '') || 'PDF';
   if (typeof window !== 'undefined') {

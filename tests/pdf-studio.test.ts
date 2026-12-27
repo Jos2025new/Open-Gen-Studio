@@ -305,11 +305,58 @@ describe('PDF Studio — lossless engine, editable import, searchable export & a
     expect(() => parsePageRanges('1-99', 5)).toThrow();
     expect(() => parsePageRanges('abc', 5)).toThrow();
 
-    expect(toWinAnsiSafe('“Smart”—quotes… • 🚀')).toBe('"Smart"--quotes... * ??');
+    expect(toWinAnsiSafe('“Smart”—quotes… • 🚀')).toBe('“Smart”—quotes… • ?');
+    expect(toWinAnsiSafe('Espan\u0303ol: a\u0301e\u0301i\u0301o\u0301u\u0301 100€ ™')).toBe('Español: áéíóú 100€ ™');
+    expect(() => parsePageRanges('1-100,'.repeat(10).slice(0, -1), 100)).toThrow(/more than 500/);
     expect(mapPdfFont('Courier-BoldOblique')).toEqual({ fontFamily: 'Mono', bold: true, italic: true });
     expect(mapPdfFont('TimesNewRomanPS-ItalicMT')).toEqual({ fontFamily: 'Serif', bold: false, italic: true });
 
     await expect(inspectPdf(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow();
     await expect(mergePdfs([{ bytes: new Uint8Array([1]) }])).rejects.toThrow(/At least two/);
+  });
+
+  it('passes audit regressions: truncated parity, tab/newline stamp, 2-column grouping, vertical-page culling & alpha', async () => {
+    // 1) Truncated PDF parity must return ok: false
+    const bytes = await makeMultiSectionPdf();
+    const onePage = await extractPdfPages(bytes, [1]);
+    const truncParity = await verifyPdfTextParity(bytes, onePage);
+    expect(truncParity.ok).toBe(false);
+    expect(truncParity.mismatches.length).toBeGreaterThanOrEqual(4);
+
+    // 2) Stamping with tabs/newlines and 90-deg rotated page must not crash
+    const rotated = await organizePdfPages(onePage, [{ pageNumber: 1, rotate: 90 }]);
+    const stamped = await stampPdfPages(rotated.bytes, {
+      watermarkText: 'CONFIDENTIAL\tDRAFT\nINTERNAL',
+      headerText: 'Header\tLine',
+      pageNumbers: { format: '{page}\t/\t{total}' },
+    });
+    const stampedText = await extractPdfText(stamped);
+    expect(stampedText.pages[0].text).toContain('CONFIDENTIAL DRAFT INTERNAL');
+
+    // 3) Multi-column PDF collapses into 2 editable paragraph TextLayers instead of 8 single-line fragments
+    const colPdf = await PDFDocument.create();
+    const font = await colPdf.embedFont(StandardFonts.Helvetica);
+    const p = colPdf.addPage([595, 842]);
+    for (let i = 0; i < 4; i++) {
+      const y = 760 - i * 16;
+      p.drawText(`Left column line ${i + 1} text`, { x: 48, y, size: 11, font });
+      p.drawText(`Right column line ${i + 1} text`, { x: 320, y, size: 11, font });
+    }
+    const colBytes = await colPdf.save({ useObjectStreams: true });
+    const colImported = await importPdfToDesignDoc(colBytes, 'TwoCol.pdf', { mode: 'editable', skipRaster: true });
+    const colTextLayers = colImported.doc.layers.filter((l) => l.type === 'text');
+    expect(colTextLayers).toHaveLength(2);
+
+    // 4) Stacked vertical pages: textLayersExported counts only pages where text actually renders
+    let stacked = D.createDoc('Stacked', 400, 400, '#ffffff');
+    stacked = D.insertLayer(stacked, D.newTextLayer('OnlyP1', 'Page One Text', { x: 40, y: 40, width: 200 }), 'top');
+    const p2 = addPage(stacked, { x: 0, y: 500, width: 400, height: 400, background: '#ffffff', name: 'P2' });
+    stacked = D.insertLayer(p2.doc, D.newVectorLayer('Shapes', [
+      { type: 'rect', x: 20, y: 520, w: 80, h: 40, radius: 0, fill: 'rgba(255, 0, 0, 0)', stroke: null, strokeWidth: 0 },
+      { type: 'path', x: 50, y: 550, w: 100, h: 50, radius: 0, d: 'M 50 550 L 150 550 L 150 600 Z', fill: '#2266cc', stroke: null, strokeWidth: 0 },
+    ]), 'top');
+    const exp = await exportDocToSearchablePdf(stacked, { allPages: true });
+    expect(exp.pageCount).toBe(2);
+    expect(exp.textLayersExported).toBe(1);
   });
 });

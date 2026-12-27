@@ -30,9 +30,13 @@ export interface SearchablePdfResult {
 
 const PX_TO_PT = 72 / 96;
 
-function parseCssRgb(color: string | null | undefined, fallback: [number, number, number] = [0.07, 0.07, 0.09]): [number, number, number] {
-  if (!color || /^transparent$/i.test(color.trim())) return fallback;
+function parseCssRgba(
+  color: string | null | undefined,
+  fallback: [number, number, number, number] = [0.07, 0.07, 0.09, 1],
+): [number, number, number, number] {
+  if (!color) return fallback;
   const s = color.trim();
+  if (/^transparent$/i.test(s)) return [0, 0, 0, 0];
   const hm = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
   if (hm) {
     const r = hm[1];
@@ -41,20 +45,24 @@ function parseCssRgb(color: string | null | undefined, fallback: [number, number
         parseInt(r[0] + r[0], 16) / 255,
         parseInt(r[1] + r[1], 16) / 255,
         parseInt(r[2] + r[2], 16) / 255,
+        r.length === 4 ? parseInt(r[3] + r[3], 16) / 255 : 1,
       ];
     }
     return [
       parseInt(r.slice(0, 2), 16) / 255,
       parseInt(r.slice(2, 4), 16) / 255,
       parseInt(r.slice(4, 6), 16) / 255,
+      r.length === 8 ? parseInt(r.slice(6, 8), 16) / 255 : 1,
     ];
   }
-  const rm = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i.exec(s);
+  const rm = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(s);
   if (rm) {
+    const a = rm[4] !== undefined ? Math.max(0, Math.min(1, rm[5] ? Number(rm[4]) / 100 : Number(rm[4]))) : 1;
     return [
       Math.max(0, Math.min(1, Number(rm[1]) / 255)),
       Math.max(0, Math.min(1, Number(rm[2]) / 255)),
       Math.max(0, Math.min(1, Number(rm[3]) / 255)),
+      a,
     ];
   }
   return fallback;
@@ -129,60 +137,84 @@ function drawVectorLayerOnPdf(
   layer: VectorLayer,
   pageX: number,
   pageY: number,
+  pageW: number,
   pageH: number,
 ): void {
   const opacity = Math.max(0, Math.min(1, layer.opacity ?? 1));
+  const pageRight = pageX + pageW;
+  const pageBottom = pageY + pageH;
+
   for (const s of layer.shapes) {
     if (s.hidden || s.isClip) continue;
-    const fillRgb = s.fill ? rgb(...parseCssRgb(s.fill)) : undefined;
-    const strokeRgb = s.stroke && s.strokeWidth > 0 ? rgb(...parseCssRgb(s.stroke)) : undefined;
-    const borderWidth = s.strokeWidth > 0 ? s.strokeWidth * PX_TO_PT : 0;
+    const fillRgba = s.fill ? parseCssRgba(s.fill, [0, 0, 0, 0]) : null;
+    const fillAlpha = fillRgba ? opacity * (s.fillOpacity ?? 1) * fillRgba[3] : 0;
+    const fillRgb = fillRgba && fillAlpha > 0 ? rgb(fillRgba[0], fillRgba[1], fillRgba[2]) : undefined;
+
+    const strokeRgba = s.stroke && s.strokeWidth > 0 ? parseCssRgba(s.stroke, [0, 0, 0, 0]) : null;
+    const strokeAlpha = strokeRgba ? opacity * (s.strokeOpacity ?? 1) * strokeRgba[3] : 0;
+    const strokeRgb = strokeRgba && strokeAlpha > 0 ? rgb(strokeRgba[0], strokeRgba[1], strokeRgba[2]) : undefined;
+    const borderWidth = strokeRgb ? s.strokeWidth * PX_TO_PT : 0;
+    if (!fillRgb && !strokeRgb) continue;
 
     if (s.type === 'rect') {
-      const x = Math.min(s.x, s.x + s.w) - pageX;
-      const y = Math.min(s.y, s.y + s.h) - pageY;
+      const minX = Math.min(s.x, s.x + s.w);
+      const minY = Math.min(s.y, s.y + s.h);
       const w = Math.abs(s.w);
       const h = Math.abs(s.h);
       if (w <= 0 || h <= 0) continue;
+      if (minX + w < pageX || minX > pageRight || minY + h < pageY || minY > pageBottom) continue;
       pdfPage.drawRectangle({
-        x: x * PX_TO_PT,
-        y: (pageH - y - h) * PX_TO_PT,
+        x: (minX - pageX) * PX_TO_PT,
+        y: (pageH - (minY - pageY) - h) * PX_TO_PT,
         width: w * PX_TO_PT,
         height: h * PX_TO_PT,
-        ...(fillRgb ? { color: fillRgb, opacity: opacity * (s.fillOpacity ?? 1) } : {}),
-        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: opacity * (s.strokeOpacity ?? 1) } : {}),
+        ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
+        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
       });
     } else if (s.type === 'ellipse') {
-      const rx = Math.abs(s.w / 2);
-      const ry = Math.abs(s.h / 2);
-      if (rx <= 0 || ry <= 0) continue;
+      const minX = Math.min(s.x, s.x + s.w);
+      const minY = Math.min(s.y, s.y + s.h);
+      const w = Math.abs(s.w);
+      const h = Math.abs(s.h);
+      if (w <= 0 || h <= 0) continue;
+      if (minX + w < pageX || minX > pageRight || minY + h < pageY || minY > pageBottom) continue;
       const cx = (s.x + s.w / 2 - pageX) * PX_TO_PT;
       const cy = (pageH - (s.y + s.h / 2 - pageY)) * PX_TO_PT;
       pdfPage.drawEllipse({
         x: cx,
         y: cy,
-        xScale: rx * PX_TO_PT,
-        yScale: ry * PX_TO_PT,
-        ...(fillRgb ? { color: fillRgb, opacity: opacity * (s.fillOpacity ?? 1) } : {}),
-        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: opacity * (s.strokeOpacity ?? 1) } : {}),
+        xScale: (w / 2) * PX_TO_PT,
+        yScale: (h / 2) * PX_TO_PT,
+        ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
+        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
       });
     } else if (s.type === 'line') {
       if (!strokeRgb || borderWidth <= 0) continue;
+      const minX = Math.min(s.x, s.x + s.w);
+      const maxX = Math.max(s.x, s.x + s.w);
+      const minY = Math.min(s.y, s.y + s.h);
+      const maxY = Math.max(s.y, s.y + s.h);
+      if (maxX < pageX || minX > pageRight || maxY < pageY || minY > pageBottom) continue;
       pdfPage.drawLine({
         start: { x: (s.x - pageX) * PX_TO_PT, y: (pageH - (s.y - pageY)) * PX_TO_PT },
         end: { x: (s.x + s.w - pageX) * PX_TO_PT, y: (pageH - (s.y + s.h - pageY)) * PX_TO_PT },
         thickness: borderWidth,
         color: strokeRgb,
-        opacity: opacity * (s.strokeOpacity ?? 1),
+        opacity: strokeAlpha,
       });
     } else if (s.type === 'path' && s.d) {
+      const minX = Math.min(s.x, s.x + s.w);
+      const minY = Math.min(s.y, s.y + s.h);
+      const w = Math.abs(s.w);
+      const h = Math.abs(s.h);
+      if (w > 0 && h > 0 && (minX + w < pageX || minX > pageRight || minY + h < pageY || minY > pageBottom)) continue;
       try {
         pdfPage.drawSvgPath(s.d, {
           x: -pageX * PX_TO_PT,
-          y: pageH * PX_TO_PT,
+          y: (pageH + pageY) * PX_TO_PT,
           scale: PX_TO_PT,
-          ...(fillRgb ? { color: fillRgb, opacity: opacity * (s.fillOpacity ?? 1) } : {}),
-          ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: opacity * (s.strokeOpacity ?? 1) } : {}),
+          ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
+          ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
         });
       } catch {
         // Skip unsupported SVG path commands gracefully
@@ -222,13 +254,17 @@ export async function exportDocToSearchablePdf(
     const pageBottom = pg.y + pg.height;
 
     if (pg.background && !/^transparent$/i.test(pg.background.trim())) {
-      pdfPage.drawRectangle({
-        x: 0,
-        y: 0,
-        width: wPt,
-        height: hPt,
-        color: rgb(...parseCssRgb(pg.background, [1, 1, 1])),
-      });
+      const bg = parseCssRgba(pg.background, [1, 1, 1, 1]);
+      if (bg[3] > 0) {
+        pdfPage.drawRectangle({
+          x: 0,
+          y: 0,
+          width: wPt,
+          height: hPt,
+          color: rgb(bg[0], bg[1], bg[2]),
+          opacity: bg[3],
+        });
+      }
     }
 
     for (const layer of doc.layers) {
@@ -251,23 +287,26 @@ export async function exportDocToSearchablePdf(
           // Ignore non-PNG or empty buffers
         }
       } else if (layer.type === 'vector') {
-        drawVectorLayerOnPdf(pdfPage, layer, pg.x, pg.y, pg.height);
+        drawVectorLayerOnPdf(pdfPage, layer, pg.x, pg.y, pg.width, pg.height);
       } else if (layer.type === 'text') {
         const text = layer.text ?? '';
         if (!text.trim()) continue;
         const estW = layer.width > 0 ? layer.width : pg.width;
-        if (layer.x + estW < pg.x || layer.x > pageRight || layer.y > pageBottom || layer.y + layer.fontSize * 20 < pg.y) continue;
+        if (layer.x + estW < pg.x || layer.x > pageRight || layer.y > pageBottom) continue;
 
         const font = await getFont(pickFontKey(layer));
         const fontSizePt = Math.max(4, (layer.fontSize || 16) * PX_TO_PT);
         const lineHeightPt = fontSizePt * (layer.lineHeight || 1.3);
         const boxWidthPt = layer.width > 0 ? layer.width * PX_TO_PT : 0;
         const lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
-        const color = rgb(...parseCssRgb(layer.color, [0.07, 0.07, 0.09]));
-        const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1)));
+        const rgba = parseCssRgba(layer.color, [0.07, 0.07, 0.09, 1]);
+        const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1) * rgba[3]));
+        if (opacity <= 0) continue;
+        const color = rgb(rgba[0], rgba[1], rgba[2]);
         const baseXPt = (layer.x - pg.x) * PX_TO_PT;
         const topYPt = (pg.height - (layer.y - pg.y)) * PX_TO_PT;
 
+        let drewLine = false;
         for (let li = 0; li < lines.length; li++) {
           const line = lines[li];
           if (!line) continue;
@@ -279,8 +318,9 @@ export async function exportDocToSearchablePdf(
           const yPt = topYPt - fontSizePt * 0.85 - li * lineHeightPt;
           if (yPt < -fontSizePt || yPt > hPt + fontSizePt) continue;
           pdfPage.drawText(line, { x: xPt, y: yPt, size: fontSizePt, font, color, opacity });
+          drewLine = true;
         }
-        textLayersExported++;
+        if (drewLine) textLayersExported++;
       }
     }
   }

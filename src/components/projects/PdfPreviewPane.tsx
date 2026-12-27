@@ -4,7 +4,7 @@ import { Button, IconButton } from '../ui/primitives';
 import type { ProjectDocument } from '../../store/documents';
 import { toast } from '../../store/store';
 import { getDocumentBlob, loadPdfJs, storePdfBytes } from '../../engine/documentFiles';
-import { detectPdfSections, inspectPdf, type PdfInspectionReport, type PdfOutlineNode } from '../../engine/pdf/pdfInspect';
+import { detectPdfSections, type PdfMetadataInfo, type PdfOutlineNode } from '../../engine/pdf/pdfInspect';
 import { splitPdf } from '../../engine/pdf/pdfOps';
 import type { PdfImportMode } from '../../engine/pdf/pdfEditableImport';
 import './PdfPreviewPane.css';
@@ -13,6 +13,35 @@ export interface PdfDesignerOpenConfig {
   mode: PdfImportMode;
   startPage: number;
   endPage: number;
+}
+
+type PdfLoadTask = ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>;
+type PdfProxy = Awaited<PdfLoadTask['promise']>;
+
+async function resolveOutlineFromProxy(
+  pdf: PdfProxy,
+  rawNodes: unknown[] | null | undefined,
+): Promise<PdfOutlineNode[]> {
+  if (!Array.isArray(rawNodes) || rawNodes.length === 0) return [];
+  const out: PdfOutlineNode[] = [];
+  for (const raw of rawNodes) {
+    const node = raw as { title?: string; dest?: string | unknown[] | null; items?: unknown[] };
+    let pageNumber: number | null = null;
+    try {
+      let dest: unknown[] | null = null;
+      if (typeof node.dest === 'string') dest = await pdf.getDestination(node.dest);
+      else if (Array.isArray(node.dest)) dest = node.dest;
+      if (dest?.[0]) {
+        const idx = await pdf.getPageIndex(dest[0] as Parameters<PdfProxy['getPageIndex']>[0]);
+        if (Number.isInteger(idx) && idx >= 0) pageNumber = idx + 1;
+      }
+    } catch {
+      pageNumber = null;
+    }
+    const children = await resolveOutlineFromProxy(pdf, node.items);
+    out.push({ title: String(node.title ?? '').trim() || 'Untitled', pageNumber, children });
+  }
+  return out;
 }
 
 export function PdfPreviewPane({
@@ -30,19 +59,27 @@ export function PdfPreviewPane({
   const [pageCount, setPageCount] = useState(Math.max(1, doc.pageCount || 1));
   const [pageText, setPageText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [report, setReport] = useState<PdfInspectionReport | null>(null);
+  const [metadata, setMetadata] = useState<PdfMetadataInfo>({});
+  const [outline, setOutline] = useState<PdfOutlineNode[]>([]);
+  const [docReadySeq, setDocReadySeq] = useState(0);
   const [splitting, setSplitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const bytesRef = useRef<Uint8Array | null>(null);
+  const pdfDocRef = useRef<PdfProxy | null>(null);
+  const renderTaskRef = useRef<{ cancel: () => void } | null>(null);
 
+  // Load & parse the PDF once per doc.id; destroy cleanly on unmount or doc switch.
   useEffect(() => {
     let alive = true;
+    let loadTask: PdfLoadTask | null = null;
     setPageNum(1);
     setZoom(1);
     setError(null);
-    setReport(null);
+    setMetadata({});
+    setOutline([]);
     bytesRef.current = null;
+    pdfDocRef.current = null;
 
     void (async () => {
       try {
@@ -54,68 +91,113 @@ export function PdfPreviewPane({
         const bytes = new Uint8Array(await blob.arrayBuffer());
         if (!alive) return;
         bytesRef.current = bytes;
-        const info = await inspectPdf(bytes, { includeTextStats: false, startPage: 1, endPage: Math.min(200, doc.pageCount || 200) });
-        if (!alive) return;
-        setReport(info);
-        setPageCount(info.pageCount);
+
+        const pdfjs = await loadPdfJs();
+        loadTask = pdfjs.getDocument({ data: bytes.slice() });
+        const pdf = await loadTask.promise;
+        if (!alive) {
+          await loadTask.destroy();
+          return;
+        }
+        pdfDocRef.current = pdf;
+        setPageCount(pdf.numPages);
         onChangeOpenConfig({
           ...openConfig,
           startPage: 1,
-          endPage: Math.min(info.pageCount, 50),
+          endPage: Math.min(pdf.numPages, 50),
         });
+        setDocReadySeq((n) => n + 1);
+
+        // Read metadata & outline from the already-loaded pdfjs instance (no second parse).
+        const [metaRes, rawOutline] = await Promise.all([
+          pdf.getMetadata().catch(() => null),
+          pdf.getOutline().catch(() => null),
+        ]);
+        if (!alive) return;
+        const info = (metaRes?.info ?? {}) as Record<string, unknown>;
+        setMetadata({
+          ...(typeof info.Title === 'string' && info.Title ? { title: info.Title } : {}),
+          ...(typeof info.Author === 'string' && info.Author ? { author: info.Author } : {}),
+          ...(typeof info.Subject === 'string' && info.Subject ? { subject: info.Subject } : {}),
+          ...(typeof info.Creator === 'string' && info.Creator ? { creator: info.Creator } : {}),
+          ...(typeof info.Producer === 'string' && info.Producer ? { producer: info.Producer } : {}),
+        });
+        const resolvedOutline = await resolveOutlineFromProxy(pdf, rawOutline);
+        if (alive) setOutline(resolvedOutline);
       } catch (e) {
         if (alive) setError((e as Error).message || 'Could not read PDF.');
       }
     })();
-    return () => { alive = false; };
+
+    return () => {
+      alive = false;
+      renderTaskRef.current?.cancel();
+      renderTaskRef.current = null;
+      pdfDocRef.current = null;
+      if (loadTask) void loadTask.destroy().catch(() => undefined);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when document id changes
   }, [doc.id]);
 
+  // Render active page or extract its text using the persistent pdfDocRef (cancels in-flight renders).
   useEffect(() => {
+    const pdf = pdfDocRef.current;
+    if (!pdf || tab === 'outline') return;
+
     let alive = true;
-    const bytes = bytesRef.current;
-    if (!bytes) return;
+    renderTaskRef.current?.cancel();
+    renderTaskRef.current = null;
+    setError(null);
 
     void (async () => {
-      const pdfjs = await loadPdfJs();
-      const task = pdfjs.getDocument({ data: bytes.slice() });
       try {
-        const pdf = await task.promise;
         const clamped = Math.max(1, Math.min(pdf.numPages, pageNum));
         const page = await pdf.getPage(clamped);
         if (!alive) return;
 
-        const content = await page.getTextContent();
-        if (!alive) return;
-        const text = content.items
-          .map((it) => ('str' in it ? it.str : ''))
-          .join(' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-        setPageText(text);
+        if (tab === 'text') {
+          const content = await page.getTextContent();
+          if (!alive) return;
+          const text = content.items
+            .map((it) => ('str' in it ? it.str : ''))
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          setPageText(text);
+          return;
+        }
 
         if (tab === 'view' && canvasRef.current) {
           const baseVp = page.getViewport({ scale: 1 });
           const fitScale = Math.min(540 / Math.max(1, baseVp.width), 520 / Math.max(1, baseVp.height), 1.5);
-          const vp = page.getViewport({ scale: fitScale * zoom * (window.devicePixelRatio || 1) });
+          const dpr = window.devicePixelRatio || 1;
+          const vp = page.getViewport({ scale: fitScale * zoom * dpr });
           const canvas = canvasRef.current;
           canvas.width = Math.max(1, Math.round(vp.width));
           canvas.height = Math.max(1, Math.round(vp.height));
-          canvas.style.width = `${Math.round(vp.width / (window.devicePixelRatio || 1))}px`;
-          canvas.style.height = `${Math.round(vp.height / (window.devicePixelRatio || 1))}px`;
+          canvas.style.width = `${Math.round(vp.width / dpr)}px`;
+          canvas.style.height = `${Math.round(vp.height / dpr)}px`;
           const ctx = canvas.getContext('2d');
           if (ctx) {
-            await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+            const task = page.render({ canvas, canvasContext: ctx, viewport: vp });
+            renderTaskRef.current = task;
+            await task.promise;
+            if (renderTaskRef.current === task) renderTaskRef.current = null;
           }
         }
       } catch (e) {
-        if (alive) setError((e as Error).message || 'Failed to render PDF page.');
-      } finally {
-        await task.destroy();
+        const name = (e as { name?: string })?.name;
+        if (!alive || name === 'RenderingCancelledException') return;
+        setError((e as Error).message || 'Failed to render PDF page.');
       }
     })();
-    return () => { alive = false; };
-  }, [doc.id, pageNum, zoom, tab, report]);
+
+    return () => {
+      alive = false;
+      renderTaskRef.current?.cancel();
+      renderTaskRef.current = null;
+    };
+  }, [docReadySeq, pageNum, zoom, tab]);
 
   const handleSplitSections = async () => {
     const bytes = bytesRef.current;
@@ -167,10 +249,11 @@ export function PdfPreviewPane({
     </ul>
   );
 
-  const filteredText = searchQuery.trim()
+  const trimmedQuery = searchQuery.trim();
+  const filteredText = trimmedQuery
     ? pageText
         .split(/(?<=[.!?])\s+/)
-        .filter((s) => s.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+        .filter((s) => s.toLowerCase().includes(trimmedQuery.toLowerCase()))
         .join('\n\n')
     : pageText;
 
@@ -219,14 +302,16 @@ export function PdfPreviewPane({
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Filter page text"
           />
-          <pre className="prj-doc-readonly pdf-pane-pre">{filteredText || 'No extractable text on this page.'}</pre>
+          <pre className="prj-doc-readonly pdf-pane-pre">
+            {filteredText || (trimmedQuery && pageText ? `No matches for “${trimmedQuery}” on this page.` : 'No extractable text on this page.')}
+          </pre>
         </div>
       ) : (
         <div className="pdf-pane-info">
           <div className="pdf-pane-meta">
-            <div><span className="faint">Title:</span> {report?.metadata.title || '—'}</div>
-            <div><span className="faint">Author:</span> {report?.metadata.author || '—'}</div>
-            <div><span className="faint">Creator:</span> {report?.metadata.creator || '—'}</div>
+            <div><span className="faint">Title:</span> {metadata.title || '—'}</div>
+            <div><span className="faint">Author:</span> {metadata.author || '—'}</div>
+            <div><span className="faint">Creator:</span> {metadata.creator || '—'}</div>
             <div><span className="faint">Pages:</span> <span className="num">{pageCount}</span></div>
           </div>
           <div className="pdf-pane-outline-head">
@@ -237,7 +322,7 @@ export function PdfPreviewPane({
               </Button>
             ) : null}
           </div>
-          {report?.outline.length ? renderOutline(report.outline) : (
+          {outline.length ? renderOutline(outline) : (
             <p className="faint pdf-pane-empty-note">No embedded bookmarks in this PDF. Split sections will auto-detect divider pages.</p>
           )}
         </div>

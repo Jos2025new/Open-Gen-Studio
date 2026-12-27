@@ -69,17 +69,54 @@ export interface PdfTocOptions {
   author?: string;
 }
 
-/** Sanitize text to WinAnsi-safe characters so pdf-lib StandardFonts never throw on exotic glyphs. */
+const WINANSI_EXTRA = new Set([
+  0x20AC, // €
+  0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017D,
+  0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x017E, 0x0178,
+]);
+
+/** Sanitize text to WinAnsi/CP1252-safe characters (NFC normalized) so pdf-lib StandardFonts never throw. */
 export function toWinAnsiSafe(text: string): string {
-  return text
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u2013/g, '-')
-    .replace(/\u2014/g, '--')
-    .replace(/\u2026/g, '...')
-    .replace(/\u2022/g, '*')
-    .replace(/\u00A0/g, ' ')
-    .replace(/[^\n\r\t\x20-\x7E\xA0-\xFF]/g, '?');
+  const normalized = text
+    .normalize('NFC')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\t/g, ' ')
+    .replace(/\u00A0/g, ' ');
+  let out = '';
+  for (let i = 0; i < normalized.length; i++) {
+    const code = normalized.charCodeAt(i);
+    if (code === 0x0A || (code >= 0x20 && code <= 0x7E) || (code >= 0xA0 && code <= 0xFF) || WINANSI_EXTRA.has(code)) {
+      out += normalized[i];
+    } else {
+      // Skip trailing surrogate half of emoji/astral code points so they map to a single '?'
+      if (code >= 0xD800 && code <= 0xDBFF && i + 1 < normalized.length) i++;
+      out += '?';
+    }
+  }
+  return out;
+}
+
+function toWinAnsiSingleLine(text: string): string {
+  return toWinAnsiSafe(text).replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+async function loadMutablePdf(bytes: Uint8Array): Promise<PDFDocument> {
+  try {
+    return await PDFDocument.load(bytes);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/encrypt/i.test(msg)) {
+      throw new Error('This PDF is encrypted/password-protected and cannot be modified losslessly.');
+    }
+    throw err;
+  }
+}
+
+/** Fast page count lookup using pdf-lib without invoking pdfjs-dist. */
+export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  return doc.getPageCount();
 }
 
 function parseHexRgb(hex: string | undefined, fallback: [number, number, number] = [0.45, 0.45, 0.5]): [number, number, number] {
@@ -116,13 +153,19 @@ function applyMetadata(doc: PDFDocument, meta?: PdfMetadataPatch): void {
 
 /**
  * Parse a 1-based page range spec like `"1-3, 5, 8-last"` into validated 1-based page numbers.
- * Preserves requested order and allows duplicates when explicitly requested.
+ * Preserves requested order and caps expansion at `maxPages` to prevent CPU/RAM DoS.
  */
-export function parsePageRanges(spec: string, totalPages: number): number[] {
+export function parsePageRanges(spec: string, totalPages: number, maxPages = 500): number[] {
   if (totalPages < 1) throw new Error('PDF has no pages.');
   const trimmed = spec.trim();
   if (!trimmed) throw new Error('Page range cannot be empty.');
   const result: number[] = [];
+  const pushPage = (p: number) => {
+    if (result.length >= maxPages) {
+      throw new Error(`Page range expands to more than ${maxPages} pages.`);
+    }
+    result.push(p);
+  };
   for (const rawPart of trimmed.split(',')) {
     const part = rawPart.trim().toLowerCase();
     if (!part) continue;
@@ -132,7 +175,7 @@ export function parsePageRanges(spec: string, totalPages: number): number[] {
       if (!Number.isInteger(n) || n < 1 || n > totalPages) {
         throw new Error(`Invalid page "${rawPart.trim()}" (PDF has ${totalPages} pages).`);
       }
-      result.push(n);
+      pushPage(n);
     } else {
       const aStr = part.slice(0, dash).trim();
       const bStr = part.slice(dash + 1).trim();
@@ -142,7 +185,7 @@ export function parsePageRanges(spec: string, totalPages: number): number[] {
         throw new Error(`Invalid range "${rawPart.trim()}" (PDF has ${totalPages} pages).`);
       }
       const step = start <= end ? 1 : -1;
-      for (let p = start; step > 0 ? p <= end : p >= end; p += step) result.push(p);
+      for (let p = start; step > 0 ? p <= end : p >= end; p += step) pushPage(p);
     }
   }
   if (!result.length) throw new Error('No pages matched the requested range.');
@@ -156,7 +199,7 @@ export async function extractPdfPages(
   opts: { metadata?: PdfMetadataPatch } = {},
 ): Promise<Uint8Array> {
   if (!pageNumbers.length) throw new Error('At least one page number is required.');
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadMutablePdf(bytes);
   const total = src.getPageCount();
   const indices = pageNumbers.map((n) => {
     if (!Number.isInteger(n) || n < 1 || n > total) {
@@ -178,7 +221,7 @@ export async function splitPdf(
   opts: { baseName?: string; author?: string } = {},
 ): Promise<PdfSplitOutput[]> {
   if (!ranges.length) throw new Error('At least one split range is required.');
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadMutablePdf(bytes);
   const total = src.getPageCount();
   const base = slugPart(opts.baseName ?? 'section', 'section');
   const outputs: PdfSplitOutput[] = [];
@@ -227,7 +270,7 @@ export async function mergePdfs(
   if (inputs.length < 2) throw new Error('At least two PDFs are required to merge.');
   const out = await PDFDocument.create();
   for (const item of inputs) {
-    const src = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+    const src = await loadMutablePdf(item.bytes);
     const indices = src.getPageIndices();
     if (!indices.length) continue;
     const copied = await out.copyPages(src, indices);
@@ -246,7 +289,7 @@ export async function organizePdfPages(
   opts: { metadata?: PdfMetadataPatch } = {},
 ): Promise<{ bytes: Uint8Array; pageCount: number }> {
   if (!ops.length) throw new Error('At least one page operation is required.');
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadMutablePdf(bytes);
   const total = src.getPageCount();
   const indices = ops.map((op) => {
     if (!Number.isInteger(op.pageNumber) || op.pageNumber < 1 || op.pageNumber > total) {
@@ -273,14 +316,14 @@ export async function organizePdfPages(
 
 /** Update standard PDF metadata fields losslessly without touching page content. */
 export async function updatePdfMetadata(bytes: Uint8Array, patch: PdfMetadataPatch): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const doc = await loadMutablePdf(bytes);
   applyMetadata(doc, patch);
   return doc.save({ useObjectStreams: true });
 }
 
-/** Add vector watermark, page numbers, header, and/or footer to a PDF. */
+/** Add vector watermark, page numbers, header, and/or footer to a PDF (respects CropBox & rotation). */
 export async function stampPdfPages(bytes: Uint8Array, opts: PdfStampOptions): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const doc = await loadMutablePdf(bytes);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
   const pages = doc.getPages();
@@ -290,59 +333,75 @@ export async function stampPdfPages(bytes: Uint8Array, opts: PdfStampOptions): P
 
   for (let i = 0; i < total; i++) {
     const page = pages[i];
-    const { width, height } = page.getSize();
+    const box = page.getCropBox();
+    const ox = box.x;
+    const oy = box.y;
+    const width = box.width;
+    const height = box.height;
+    const rot = ((page.getRotation().angle % 360) + 360) % 360;
     const pageNum = i + 1;
 
+    // Map visual (vx, vy) in unrotated viewport space to raw PDF coordinates + text rotation.
+    const visW = rot === 90 || rot === 270 ? height : width;
+    const visH = rot === 90 || rot === 270 ? width : height;
+    const toRaw = (vx: number, vy: number): { x: number; y: number; angle: number } => {
+      if (rot === 90) return { x: ox + width - vy, y: oy + vx, angle: 90 };
+      if (rot === 180) return { x: ox + width - vx, y: oy + height - vy, angle: 180 };
+      if (rot === 270) return { x: ox + vy, y: oy + height - vx, angle: 270 };
+      return { x: ox + vx, y: oy + vy, angle: 0 };
+    };
+
     if (opts.watermarkText?.trim()) {
-      const text = toWinAnsiSafe(opts.watermarkText.trim());
-      const size = Math.max(12, Math.min(120, opts.watermarkFontSize ?? Math.round(Math.min(width, height) * 0.08)));
-      const tw = boldFont.widthOfTextAtSize(text, size);
-      page.drawText(text, {
-        x: Math.max(24, (width - tw * 0.72) / 2),
-        y: height * 0.38,
-        size,
-        font: boldFont,
-        color: rgb(wr, wg, wb),
-        opacity: Math.max(0.04, Math.min(0.85, opts.watermarkOpacity ?? 0.16)),
-        rotate: degrees(35),
-      });
+      const text = toWinAnsiSingleLine(opts.watermarkText);
+      if (text) {
+        let size = Math.max(12, Math.min(120, opts.watermarkFontSize ?? Math.round(Math.min(visW, visH) * 0.08)));
+        const rawW = boldFont.widthOfTextAtSize(text, size);
+        const maxDiag = Math.min(visW, visH) * 0.9;
+        if (rawW > maxDiag && rawW > 0) size = Math.max(10, Math.floor((size * maxDiag) / rawW));
+        const tw = boldFont.widthOfTextAtSize(text, size);
+        const pos = toRaw(Math.max(24, (visW - tw * 0.78) / 2), visH * 0.36);
+        page.drawText(text, {
+          x: pos.x,
+          y: pos.y,
+          size,
+          font: boldFont,
+          color: rgb(wr, wg, wb),
+          opacity: Math.max(0.04, Math.min(0.85, opts.watermarkOpacity ?? 0.16)),
+          rotate: degrees((pos.angle + 35) % 360),
+        });
+      }
     }
 
     if (opts.headerText?.trim()) {
-      const text = toWinAnsiSafe(opts.headerText.trim());
-      const size = 9;
-      page.drawText(text, {
-        x: 42,
-        y: height - 28,
-        size,
-        font,
-        color: rgb(0.35, 0.35, 0.4),
-      });
+      const text = toWinAnsiSingleLine(opts.headerText);
+      if (text) {
+        const pos = toRaw(42, visH - 28);
+        page.drawText(text, { x: pos.x, y: pos.y, size: 9, font, color: rgb(0.35, 0.35, 0.4), rotate: degrees(pos.angle) });
+      }
     }
 
     if (opts.footerText?.trim()) {
-      const text = toWinAnsiSafe(opts.footerText.trim());
-      const size = 9;
-      page.drawText(text, {
-        x: 42,
-        y: 22,
-        size,
-        font,
-        color: rgb(0.35, 0.35, 0.4),
-      });
+      const text = toWinAnsiSingleLine(opts.footerText);
+      if (text) {
+        const pos = toRaw(42, 22);
+        page.drawText(text, { x: pos.x, y: pos.y, size: 9, font, color: rgb(0.35, 0.35, 0.4), rotate: degrees(pos.angle) });
+      }
     }
 
     if (opts.pageNumbers && !skip.has(pageNum)) {
       const startAt = opts.pageNumbers.startAt ?? 1;
       const displayNum = startAt + i;
       const fmt = opts.pageNumbers.format || '{page} / {total}';
-      const label = toWinAnsiSafe(fmt.replace(/\{page\}/g, String(displayNum)).replace(/\{total\}/g, String(total)));
-      const size = Math.max(7, Math.min(24, opts.pageNumbers.fontSize ?? 10));
-      const tw = font.widthOfTextAtSize(label, size);
-      const pos = opts.pageNumbers.position ?? 'bottom-center';
-      const x = pos === 'bottom-center' ? (width - tw) / 2 : width - tw - 42;
-      const y = pos === 'top-right' ? height - 28 : 22;
-      page.drawText(label, { x, y, size, font, color: rgb(0.3, 0.3, 0.35) });
+      const label = toWinAnsiSingleLine(fmt.replace(/\{page\}/g, String(displayNum)).replace(/\{total\}/g, String(total)));
+      if (label) {
+        const size = Math.max(7, Math.min(24, opts.pageNumbers.fontSize ?? 10));
+        const tw = font.widthOfTextAtSize(label, size);
+        const where = opts.pageNumbers.position ?? 'bottom-center';
+        const vx = where === 'bottom-center' ? (visW - tw) / 2 : visW - tw - 42;
+        const vy = where === 'top-right' ? visH - 28 : 22;
+        const pos = toRaw(vx, vy);
+        page.drawText(label, { x: pos.x, y: pos.y, size, font, color: rgb(0.3, 0.3, 0.35), rotate: degrees(pos.angle) });
+      }
     }
   }
 
@@ -364,8 +423,8 @@ export async function buildTocPdf(
   const marginBottom = 56;
   const contentW = W - marginX * 2;
 
-  const title = toWinAnsiSafe(opts.title?.trim() || 'Table of Contents');
-  const subtitle = opts.subtitle?.trim() ? toWinAnsiSafe(opts.subtitle.trim()) : '';
+  const title = toWinAnsiSingleLine(opts.title?.trim() || 'Table of Contents');
+  const subtitle = opts.subtitle?.trim() ? toWinAnsiSingleLine(opts.subtitle) : '';
 
   let page = doc.addPage(pageSize);
   let y = H - marginTop;

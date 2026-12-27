@@ -235,6 +235,9 @@ export async function storePdfBytes(input: {
   bytes: Uint8Array;
   projectId?: string;
 }): Promise<ProjectDocument> {
+  if (input.bytes.byteLength > MAX_DOC_BYTES) {
+    throw new Error(`"${input.name}" is larger than 25 MB.`);
+  }
   const base = input.name.trim() || 'document.pdf';
   const fileName = base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
   const parsed = await parsePdfFile(input.bytes);
@@ -264,6 +267,9 @@ export async function storePdfBytes(input: {
 export async function replacePdfBytes(id: string, bytes: Uint8Array): Promise<ProjectDocument | null> {
   const cur = docById(id);
   if (!cur || cur.format !== 'pdf') return null;
+  if (bytes.byteLength > MAX_DOC_BYTES) {
+    throw new Error(`"${cur.name}" is larger than 25 MB.`);
+  }
   const parsed = await parsePdfFile(bytes);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);

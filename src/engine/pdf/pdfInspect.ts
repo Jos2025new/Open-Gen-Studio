@@ -86,12 +86,13 @@ export interface PdfTextParityReport {
 interface RawTextItem {
   str?: string;
   transform?: number[];
+  width?: number;
   hasEOL?: boolean;
 }
 
-/** Group pdfjs text items into reading-order lines using baseline Y coordinates. */
+/** Group pdfjs text items into reading-order lines using strictly transitive sorting + gap-aware joining. */
 function groupPdfTextItemsToLines(items: readonly unknown[]): string[] {
-  const spans: Array<{ str: string; x: number; y: number; h: number }> = [];
+  const spans: Array<{ str: string; x: number; y: number; w: number; h: number }> = [];
   for (const raw of items) {
     const it = raw as RawTextItem;
     if (typeof it?.str !== 'string') continue;
@@ -99,30 +100,39 @@ function groupPdfTextItemsToLines(items: readonly unknown[]): string[] {
     if (!str && !it.hasEOL) continue;
     const tr = Array.isArray(it.transform) && it.transform.length >= 6 ? it.transform : [12, 0, 0, 12, 0, 0];
     const h = Math.max(4, Math.hypot(tr[0], tr[1]) || Math.abs(tr[3]) || 12);
-    spans.push({ str, x: tr[4], y: tr[5], h });
+    const w = typeof it.width === 'number' && it.width > 0 ? it.width : str.length * h * 0.5;
+    spans.push({ str, x: tr[4], y: tr[5], w, h });
   }
   if (!spans.length) return [];
 
-  // Sort top-to-bottom (higher Y first in PDF space), then left-to-right.
-  spans.sort((a, b) => {
-    const tol = Math.max(a.h, b.h) * 0.45;
-    if (Math.abs(a.y - b.y) > tol) return b.y - a.y;
-    return a.x - b.x;
-  });
+  // Strictly transitive sort top-to-bottom (higher Y first in PDF space), then left-to-right.
+  spans.sort((a, b) => (b.y - a.y) || (a.x - b.x));
 
-  const lines: Array<{ y: number; h: number; parts: string[] }> = [];
+  const lines: Array<{ y: number; h: number; items: typeof spans }> = [];
   for (const s of spans) {
     const last = lines[lines.length - 1];
     const tol = last ? Math.max(last.h, s.h) * 0.45 : 0;
     if (last && Math.abs(last.y - s.y) <= tol) {
-      last.parts.push(s.str);
+      last.items.push(s);
     } else {
-      lines.push({ y: s.y, h: s.h, parts: [s.str] });
+      lines.push({ y: s.y, h: s.h, items: [s] });
     }
   }
 
   return lines
-    .map((l) => l.parts.join(' ').replace(/\s+/g, ' ').trim())
+    .map((line) => {
+      line.items.sort((a, b) => a.x - b.x);
+      let text = '';
+      let prevRight = -Infinity;
+      for (const s of line.items) {
+        if (text && s.x - prevRight > s.h * 0.18 && !text.endsWith(' ') && !s.str.startsWith(' ')) {
+          text += ' ';
+        }
+        text += s.str;
+        prevRight = Math.max(prevRight, s.x + s.w);
+      }
+      return text.replace(/\s+/g, ' ').trim();
+    })
     .filter((l) => l.length > 0);
 }
 
@@ -255,9 +265,17 @@ export async function extractPdfText(
   try {
     const pdf = await task.promise;
     const pageCount = pdf.numPages;
-    const requested = opts.pageNumbers?.length
-      ? opts.pageNumbers.filter((n) => Number.isInteger(n) && n >= 1 && n <= pageCount)
-      : Array.from({ length: pageCount }, (_, i) => i + 1);
+    let requested: number[];
+    if (opts.pageNumbers?.length) {
+      for (const n of opts.pageNumbers) {
+        if (!Number.isInteger(n) || n < 1 || n > pageCount) {
+          throw new Error(`Requested page ${n} is out of bounds (PDF has ${pageCount} pages).`);
+        }
+      }
+      requested = [...opts.pageNumbers];
+    } else {
+      requested = Array.from({ length: pageCount }, (_, i) => i + 1);
+    }
     const pages: PdfExtractedPage[] = [];
     for (const p of requested) {
       const page = await pdf.getPage(p);
@@ -278,7 +296,7 @@ export async function extractPdfText(
 
 /**
  * Detect logical sections/tabs in a PDF:
- * 1) Top-level PDF Outline bookmarks (when `preferOutline` is true and >= 2 distinct pages), OR
+ * 1) Top-level PDF Outline bookmarks (fast-path without scanning page text when >= 2 distinct pages), OR
  * 2) Low-text divider/title pages (e.g. Google Docs tab cover pages with `1..maxDividerChars` chars).
  */
 export async function detectPdfSections(
@@ -287,51 +305,58 @@ export async function detectPdfSections(
 ): Promise<PdfSectionDetectionResult> {
   const maxChars = Math.max(10, Math.min(500, Math.floor(opts.maxDividerChars ?? 120)));
   const preferOutline = opts.preferOutline !== false;
-  const report = await inspectPdf(bytes, { includeTextStats: true });
-  const total = report.pageCount;
 
-  if (total === 0) {
-    return { pageCount: 0, coveredPages: 0, complete: true, source: 'whole', sections: [] };
+  // Fast-path: inspect outline without scanning page text first.
+  if (preferOutline) {
+    const quick = await inspectPdf(bytes, { includeTextStats: false, startPage: 1, endPage: 1 });
+    const total = quick.pageCount;
+    if (total === 0) {
+      return { pageCount: 0, coveredPages: 0, complete: true, source: 'whole', sections: [] };
+    }
+    if (quick.outline.length >= 2) {
+      const starts = quick.outline
+        .filter((n): n is PdfOutlineNode & { pageNumber: number } => n.pageNumber !== null && n.pageNumber >= 1 && n.pageNumber <= total)
+        .sort((a, b) => a.pageNumber - b.pageNumber);
+      const deduped: Array<{ title: string; startPage: number }> = [];
+      for (const s of starts) {
+        if (!deduped.length || deduped[deduped.length - 1].startPage !== s.pageNumber) {
+          deduped.push({ title: s.title, startPage: s.pageNumber });
+        }
+      }
+      if (deduped.length >= 2) {
+        const sections: PdfDetectedSection[] = [];
+        if (deduped[0].startPage > 1) {
+          sections.push({
+            index: 1,
+            title: 'Front Matter',
+            startPage: 1,
+            endPage: deduped[0].startPage - 1,
+            pageCount: deduped[0].startPage - 1,
+            source: 'outline',
+          });
+        }
+        for (let i = 0; i < deduped.length; i++) {
+          const startPage = deduped[i].startPage;
+          const endPage = i + 1 < deduped.length ? deduped[i + 1].startPage - 1 : total;
+          sections.push({
+            index: sections.length + 1,
+            title: deduped[i].title,
+            startPage,
+            endPage,
+            pageCount: endPage - startPage + 1,
+            source: 'outline',
+          });
+        }
+        const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
+        return { pageCount: total, coveredPages: covered, complete: covered === total, source: 'outline', sections };
+      }
+    }
   }
 
-  // Strategy 1: Top-level PDF bookmarks
-  if (preferOutline && report.outline.length >= 2) {
-    const starts = report.outline
-      .filter((n): n is PdfOutlineNode & { pageNumber: number } => n.pageNumber !== null && n.pageNumber >= 1 && n.pageNumber <= total)
-      .sort((a, b) => a.pageNumber - b.pageNumber);
-    const deduped: Array<{ title: string; startPage: number }> = [];
-    for (const s of starts) {
-      if (!deduped.length || deduped[deduped.length - 1].startPage !== s.pageNumber) {
-        deduped.push({ title: s.title, startPage: s.pageNumber });
-      }
-    }
-    if (deduped.length >= 2) {
-      const sections: PdfDetectedSection[] = [];
-      if (deduped[0].startPage > 1) {
-        sections.push({
-          index: 1,
-          title: 'Front Matter',
-          startPage: 1,
-          endPage: deduped[0].startPage - 1,
-          pageCount: deduped[0].startPage - 1,
-          source: 'outline',
-        });
-      }
-      for (let i = 0; i < deduped.length; i++) {
-        const startPage = deduped[i].startPage;
-        const endPage = i + 1 < deduped.length ? deduped[i + 1].startPage - 1 : total;
-        sections.push({
-          index: sections.length + 1,
-          title: deduped[i].title,
-          startPage,
-          endPage,
-          pageCount: endPage - startPage + 1,
-          source: 'outline',
-        });
-      }
-      const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
-      return { pageCount: total, coveredPages: covered, complete: covered === total, source: 'outline', sections };
-    }
+  const report = await inspectPdf(bytes, { includeTextStats: true });
+  const total = report.pageCount;
+  if (total === 0) {
+    return { pageCount: 0, coveredPages: 0, complete: true, source: 'whole', sections: [] };
   }
 
   // Strategy 2: Low-character divider/cover pages (e.g. Google Docs tab title pages)
@@ -388,11 +413,10 @@ export async function verifyPdfTextParity(
   opts: { sourcePages?: readonly number[] } = {},
 ): Promise<PdfTextParityReport> {
   const derived = await extractPdfText(derivedBytes);
-  const sourcePages = opts.sourcePages?.length
-    ? [...opts.sourcePages]
-    : Array.from({ length: derived.pageCount }, (_, i) => i + 1);
+  const original = opts.sourcePages?.length
+    ? await extractPdfText(originalBytes, { pageNumbers: opts.sourcePages })
+    : await extractPdfText(originalBytes);
 
-  const original = await extractPdfText(originalBytes, { pageNumbers: sourcePages });
   const mismatches: PdfTextParityMismatch[] = [];
   const count = Math.max(original.pages.length, derived.pages.length);
 
@@ -401,12 +425,12 @@ export async function verifyPdfTextParity(
     const dst = derived.pages[i];
     const a = normalizeForComparison(src?.text ?? '');
     const b = normalizeForComparison(dst?.text ?? '');
-    if (a !== b) {
+    if (!src || !dst || a !== b) {
       mismatches.push({
-        sourcePage: src?.pageNumber ?? sourcePages[i] ?? i + 1,
+        sourcePage: src?.pageNumber ?? opts.sourcePages?.[i] ?? i + 1,
         targetPage: dst?.pageNumber ?? i + 1,
-        expectedPreview: a.slice(0, 120),
-        actualPreview: b.slice(0, 120),
+        expectedPreview: src ? a.slice(0, 120) : '(missing source page)',
+        actualPreview: dst ? b.slice(0, 120) : '(missing derived page)',
       });
     }
   }
