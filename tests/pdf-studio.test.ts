@@ -1,0 +1,315 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import {
+  detectPdfSections,
+  extractPdfText,
+  inspectPdf,
+  verifyPdfTextParity,
+} from '../src/engine/pdf/pdfInspect';
+import {
+  buildTocPdf,
+  extractPdfPages,
+  mergePdfs,
+  organizePdfPages,
+  parsePageRanges,
+  splitPdf,
+  stampPdfPages,
+  toWinAnsiSafe,
+  updatePdfMetadata,
+} from '../src/engine/pdf/pdfOps';
+import { importPdfToDesignDoc, mapPdfFont } from '../src/engine/pdf/pdfEditableImport';
+import { exportDocToSearchablePdf } from '../src/engine/pdf/pdfSelectableExport';
+import { command, run } from '../src/engine/commands';
+import { storePdfBytes } from '../src/engine/documentFiles';
+import * as D from '../src/engine/design/doc';
+import { addDoc } from '../src/engine/design/docActions';
+import { addPage } from '../src/engine/design/pageOps';
+import { pagesOf } from '../src/engine/design/pages';
+import { useStore } from '../src/store/store';
+
+async function makeMultiSectionPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  const addTextPage = (lines: Array<{ text: string; size?: number; bold?: boolean }>) => {
+    const page = doc.addPage([595.28, 841.89]);
+    let y = 770;
+    for (const line of lines) {
+      const sz = line.size ?? 12;
+      page.drawText(line.text, {
+        x: 56,
+        y,
+        size: sz,
+        font: line.bold ? bold : font,
+        color: rgb(0.1, 0.1, 0.12),
+      });
+      y -= sz * 1.5;
+    }
+  };
+
+  // Section 1: divider page (short title <= 120 chars) + 2 body pages
+  addTextPage([{ text: 'Chapter 1: Foundations', size: 26, bold: true }]);
+  addTextPage([
+    { text: 'Foundations Overview', size: 18, bold: true },
+    { text: 'This first body page explains the core architecture of Open Gen Studio PDF Engine in full detail.' },
+    { text: 'Every glyph, font reference, and layout coordinate stays exact when cloned losslessly across split documents.' },
+  ]);
+  addTextPage([
+    { text: 'Foundations Continued', size: 16, bold: true },
+    { text: 'Second content page of chapter one with additional paragraphs so character count exceeds the divider threshold.' },
+    { text: 'We verify text parity page by page against the original document to catch any silent rendering or encoding loss.' },
+  ]);
+
+  // Section 2: divider page + 1 body page
+  addTextPage([{ text: 'Chapter 2: Production Workflow', size: 26, bold: true }]);
+  addTextPage([
+    { text: 'Export & Delivery Standards', size: 18, bold: true },
+    { text: 'Designer supports both ISO 15930-7 PDF/X-4 press exports and standard searchable multi-page PDF 1.7 files.' },
+    { text: 'Agents can inspect, split, merge, reorder, rotate, stamp, build TOC indexes, and edit pages natively.' },
+  ]);
+
+  doc.setTitle('OGS Test Book');
+  doc.setAuthor('Open Gen Studio QA');
+  return doc.save({ useObjectStreams: true });
+}
+
+describe('PDF Studio — lossless engine, editable import, searchable export & agent commands', () => {
+  beforeEach(() => {
+    useStore.setState({ documents: {} });
+  });
+
+  it('inspects metadata, extracts reading-order text with \\f, and detects divider sections deterministically', async () => {
+    const bytes = await makeMultiSectionPdf();
+    const report = await inspectPdf(bytes);
+    expect(report.pageCount).toBe(5);
+    expect(report.metadata.title).toBe('OGS Test Book');
+    expect(report.metadata.author).toBe('Open Gen Studio QA');
+    expect(report.pages).toHaveLength(5);
+    expect(report.pages[0].charCount).toBeLessThanOrEqual(120);
+    expect(report.pages[1].charCount).toBeGreaterThan(120);
+
+    const extracted = await extractPdfText(bytes);
+    expect(extracted.pageCount).toBe(5);
+    expect(extracted.fullText.split('\f')).toHaveLength(5);
+    expect(extracted.pages[0].text).toContain('Chapter 1: Foundations');
+    expect(extracted.pages[3].text).toContain('Chapter 2: Production Workflow');
+
+    const detected = await detectPdfSections(bytes, { maxDividerChars: 120 });
+    expect(detected.complete).toBe(true);
+    expect(detected.coveredPages).toBe(5);
+    expect(detected.source).toBe('divider');
+    expect(detected.sections).toHaveLength(2);
+    expect(detected.sections[0]).toMatchObject({ title: 'Chapter 1: Foundations', startPage: 1, endPage: 3, pageCount: 3 });
+    expect(detected.sections[1]).toMatchObject({ title: 'Chapter 2: Production Workflow', startPage: 4, endPage: 5, pageCount: 2 });
+  });
+
+  it('splits losslessly with metadata and passes 100% page-by-page text parity verification', async () => {
+    const bytes = await makeMultiSectionPdf();
+    const detected = await detectPdfSections(bytes);
+    const parts = await splitPdf(
+      bytes,
+      detected.sections.map((s) => ({ startPage: s.startPage, endPage: s.endPage, title: s.title })),
+      { baseName: 'Book', author: 'QA' },
+    );
+    expect(parts).toHaveLength(2);
+    expect(parts[0].pageCount).toBe(3);
+    expect(parts[1].pageCount).toBe(2);
+
+    const meta0 = await inspectPdf(parts[0].bytes, { includeTextStats: false });
+    expect(meta0.metadata.title).toBe('Chapter 1: Foundations');
+    expect(meta0.metadata.author).toBe('QA');
+
+    const parity0 = await verifyPdfTextParity(bytes, parts[0].bytes, { sourcePages: [1, 2, 3] });
+    expect(parity0.ok).toBe(true);
+    expect(parity0.checkedPages).toBe(3);
+    expect(parity0.mismatches).toEqual([]);
+
+    const parity1 = await verifyPdfTextParity(bytes, parts[1].bytes, { sourcePages: [4, 5] });
+    expect(parity1.ok).toBe(true);
+    expect(parity1.checkedPages).toBe(2);
+  });
+
+  it('merges, organizes (reorder/rotate/extract), updates metadata, stamps, and builds a TOC PDF', async () => {
+    const bytes = await makeMultiSectionPdf();
+    const partA = await extractPdfPages(bytes, [1, 2]);
+    const partB = await extractPdfPages(bytes, [4, 5]);
+
+    const merged = await mergePdfs([{ bytes: partA }, { bytes: partB }], { metadata: { title: 'Merged Book' } });
+    expect(merged.pageCount).toBe(4);
+    const mergedMeta = await inspectPdf(merged.bytes, { includeTextStats: false });
+    expect(mergedMeta.metadata.title).toBe('Merged Book');
+
+    const organized = await organizePdfPages(merged.bytes, [
+      { pageNumber: 4, rotate: 90 },
+      { pageNumber: 1, rotate: 0 },
+    ]);
+    expect(organized.pageCount).toBe(2);
+    const orgReport = await inspectPdf(organized.bytes, { includeTextStats: false });
+    expect(orgReport.pages[0].rotation).toBe(90);
+
+    const withMeta = await updatePdfMetadata(organized.bytes, {
+      title: 'Final Edition',
+      subject: 'Updated Metadata',
+      keywords: ['pdf', 'ogs'],
+    });
+    const metaCheck = await inspectPdf(withMeta, { includeTextStats: false });
+    expect(metaCheck.metadata.title).toBe('Final Edition');
+    expect(metaCheck.metadata.subject).toBe('Updated Metadata');
+
+    const stamped = await stampPdfPages(withMeta, {
+      watermarkText: 'CONFIDENTIAL',
+      headerText: 'Open Gen Studio',
+      footerText: 'Internal Draft',
+      pageNumbers: { position: 'bottom-center', format: 'Page {page} of {total}' },
+    });
+    const stampedText = await extractPdfText(stamped);
+    expect(stampedText.pages[0].text).toContain('CONFIDENTIAL');
+    expect(stampedText.pages[0].text).toContain('Page 1 of 2');
+
+    const toc = await buildTocPdf(
+      [
+        { title: 'Chapter 1: Foundations', pageNumber: 1, pageCount: 3, subtitle: 'Architecture & core engine' },
+        { title: 'Chapter 2: Production Workflow', pageNumber: 4, pageCount: 2 },
+      ],
+      { title: 'Master Index', subtitle: 'Generated by OGS PDF Studio' },
+    );
+    expect(toc.pageCount).toBe(1);
+    const tocText = await extractPdfText(toc.bytes);
+    expect(tocText.pages[0].text).toContain('Master Index');
+    expect(tocText.pages[0].text).toContain('Chapter 1: Foundations');
+    expect(tocText.pages[0].text).toContain('p. 4');
+  });
+
+  it('imports a PDF into Designer as native multi-page DesignDoc with editable TextLayers and round-trips to searchable PDF', async () => {
+    const bytes = await makeMultiSectionPdf();
+    const imported = await importPdfToDesignDoc(bytes, 'OGS_Book.pdf', {
+      mode: 'editable',
+      startPage: 1,
+      endPage: 3,
+      skipRaster: true,
+    });
+
+    expect(imported.report.importedPages).toBe(3);
+    expect(imported.report.totalPdfPages).toBe(5);
+    expect(imported.report.textLayers).toBeGreaterThanOrEqual(3);
+    expect(pagesOf(imported.doc)).toHaveLength(3);
+
+    const textLayers = imported.doc.layers.filter((l) => l.type === 'text');
+    expect(textLayers.length).toBeGreaterThanOrEqual(3);
+    const allImportedText = textLayers.map((l) => l.text).join('\n');
+    expect(allImportedText).toContain('Chapter 1: Foundations');
+    expect(allImportedText).toContain('Foundations Overview');
+
+    // Edit one of the imported text layers and export back as a searchable PDF
+    const editedDoc = {
+      ...imported.doc,
+      layers: imported.doc.layers.map((l, idx) =>
+        l.type === 'text' && idx === 0 ? { ...l, text: 'Chapter 1: Edited In Designer' } : l,
+      ),
+    };
+    const exported = await exportDocToSearchablePdf(editedDoc, {
+      allPages: true,
+      author: 'Designer User',
+    });
+    expect(exported.pageCount).toBe(3);
+    expect(exported.textLayersExported).toBeGreaterThanOrEqual(3);
+
+    const roundTrip = await extractPdfText(exported.bytes);
+    expect(roundTrip.pageCount).toBe(3);
+    const flatRoundTrip = roundTrip.fullText.replace(/\s+/g, ' ');
+    expect(flatRoundTrip).toContain('Chapter 1: Edited In Designer');
+    expect(flatRoundTrip).toContain('Foundations Overview');
+    expect(roundTrip.fullText).not.toContain('?');
+  });
+
+  it('registers and executes all 12 designer.pdf.* agent commands end-to-end', async () => {
+    const expectedIds = [
+      'designer.pdf.inspect',
+      'designer.pdf.extract_text',
+      'designer.pdf.detect_sections',
+      'designer.pdf.split',
+      'designer.pdf.merge',
+      'designer.pdf.organize',
+      'designer.pdf.set_metadata',
+      'designer.pdf.stamp',
+      'designer.pdf.build_toc',
+      'designer.pdf.verify',
+      'designer.pdf.open_in_designer',
+      'designer.pdf.export_searchable',
+    ];
+    for (const id of expectedIds) {
+      expect(command(id), `command ${id} should be registered`).toBeDefined();
+    }
+
+    const bytes = await makeMultiSectionPdf();
+    const stored = await storePdfBytes({ name: 'AgentBook.pdf', bytes });
+
+    const inspectRes = await run({ cmd: 'designer.pdf.inspect', args: { documentId: stored.id } }, { caller: 'agent' });
+    expect(inspectRes.ok).toBe(true);
+    if (inspectRes.ok) expect((inspectRes.results[0] as { pageCount: number }).pageCount).toBe(5);
+
+    const splitRes = await run(
+      { cmd: 'designer.pdf.split', args: { documentId: stored.id, autoSections: true } },
+      { caller: 'agent' },
+    );
+    expect(splitRes.ok).toBe(true);
+    if (!splitRes.ok) return;
+    const splitVal = splitRes.results[0] as { createdCount: number; documents: Array<{ documentId: string }> };
+    expect(splitVal.createdCount).toBe(2);
+
+    const verifyRes = await run(
+      {
+        cmd: 'designer.pdf.verify',
+        args: {
+          originalDocumentId: stored.id,
+          derivedDocumentId: splitVal.documents[0].documentId,
+          sourcePages: '1-3',
+        },
+      },
+      { caller: 'agent' },
+    );
+    expect(verifyRes.ok).toBe(true);
+    if (verifyRes.ok) expect((verifyRes.results[0] as { ok: boolean }).ok).toBe(true);
+
+    // Export a Designer doc via designer.pdf.export_searchable
+    const sessionId = useStore.getState().activeSessionId;
+    let ddoc = D.createDoc('AgentExport', 595, 842, '#ffffff');
+    ddoc = D.insertLayer(ddoc, D.newTextLayer('Title', 'Hello Searchable PDF', { x: 48, y: 48, width: 400 }, { fontSize: 24 }), 'top');
+    const added = addPage(ddoc, { width: 595, height: 842, background: '#ffffff', name: 'Page 2' });
+    ddoc = D.insertLayer(added.doc, D.newTextLayer('P2', 'Second Page Content', { x: added.page.x + 48, y: added.page.y + 48, width: 400 }), 'top');
+    addDoc(sessionId, ddoc);
+
+    const expRes = await run(
+      {
+        cmd: 'designer.pdf.export_searchable',
+        args: { allPages: true, filename: 'AgentExport.pdf' },
+        on: { session: sessionId, doc: ddoc.id },
+      },
+      { caller: 'agent' },
+    );
+    expect(expRes.ok).toBe(true);
+    if (expRes.ok) {
+      const val = expRes.results[0] as { documentId?: string; pageCount: number };
+      expect(val.pageCount).toBe(2);
+      expect(val.documentId).toBeTruthy();
+    }
+  });
+
+  it('handles adversarial inputs cleanly (invalid ranges, non-WinAnsi glyphs, corrupted bytes, font mapping)', async () => {
+    expect(parsePageRanges('1-3, 5, last', 6)).toEqual([1, 2, 3, 5, 6]);
+    expect(parsePageRanges('3-1', 5)).toEqual([3, 2, 1]);
+    expect(() => parsePageRanges('', 5)).toThrow();
+    expect(() => parsePageRanges('0', 5)).toThrow();
+    expect(() => parsePageRanges('1-99', 5)).toThrow();
+    expect(() => parsePageRanges('abc', 5)).toThrow();
+
+    expect(toWinAnsiSafe('“Smart”—quotes… • 🚀')).toBe('"Smart"--quotes... * ??');
+    expect(mapPdfFont('Courier-BoldOblique')).toEqual({ fontFamily: 'Mono', bold: true, italic: true });
+    expect(mapPdfFont('TimesNewRomanPS-ItalicMT')).toEqual({ fontFamily: 'Serif', bold: false, italic: true });
+
+    await expect(inspectPdf(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow();
+    await expect(mergePdfs([{ bytes: new Uint8Array([1]) }])).rejects.toThrow(/At least two/);
+  });
+});

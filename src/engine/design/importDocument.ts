@@ -7,7 +7,8 @@ import { headingPatch } from './richText';
 import { importSvg, describeReport } from './svgImport';
 import { setUi, toast } from '../../store/store';
 import type { ProjectDocument } from '../../store/documents';
-import { getDocumentBlob, loadPdfJs, readFullDocumentText } from '../documentFiles';
+import { getDocumentBlob, readFullDocumentText } from '../documentFiles';
+import { importPdfToDesignDoc, type PdfImportOptions, type PdfImportReport } from '../pdf/pdfEditableImport';
 import type { TextStyle } from '../types';
 
 const A4_W = 794;
@@ -15,8 +16,6 @@ const A4_H = 1123;
 const MARGIN_X = 72;
 const MARGIN_TOP = 72;
 const MARGIN_BOTTOM = 72;
-const MAX_IMPORT_PDF_PAGES = 20;
-const MAX_PDF_CANVAS_SIDE = 2048;
 const MAX_IMPORT_TEXT_PAGES = 20;
 const MAX_IMPORT_TEXT_BLOCKS = 400;
 
@@ -137,76 +136,39 @@ function openTextDocInDesigner(sessionId: string, name: string, rawText: string)
   if (typeof window !== 'undefined') toast(`Opened “${baseName}” in Designer (${count} ${count === 1 ? 'page' : 'pages'}).`, 'success');
 }
 
-/** Open a PDF document in Designer: each PDF page becomes its own Designer Page with a rendered raster layer. */
-async function openPdfDocInDesigner(sessionId: string, doc: ProjectDocument): Promise<void> {
+/** Open a PDF document in Designer: each PDF page becomes its own Designer Page with editable TextLayers. */
+export async function openPdfDocInDesigner(
+  sessionId: string,
+  doc: ProjectDocument,
+  opts: PdfImportOptions = {},
+): Promise<{ designDocId: string; report: PdfImportReport } | null> {
   const blob = await getDocumentBlob(doc.id);
   if (!blob) {
-    toast('PDF file bytes are not available locally.', 'error');
-    return;
+    if (typeof window !== 'undefined') toast('PDF file bytes are not available locally.', 'error');
+    return null;
   }
-  const pdfjs = await loadPdfJs();
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const task = pdfjs.getDocument({ data: bytes });
-  try {
-    const pdf = await task.promise;
-    if (pdf.numPages < 1) {
-      toast('This PDF has no pages.', 'error');
-      return;
-    }
-    const limit = Math.min(pdf.numPages, MAX_IMPORT_PDF_PAGES);
-    const baseName = doc.name.replace(/\.[^.]+$/, '') || 'PDF';
-
-    const firstPage = await pdf.getPage(1);
-    const firstRawVp = firstPage.getViewport({ scale: 96 / 72 });
-    const firstScale = Math.min(1, MAX_PDF_CANVAS_SIDE / Math.max(firstRawVp.width, firstRawVp.height, 1));
-    let design = D.createDoc(baseName, Math.max(100, Math.round(firstRawVp.width * firstScale)), Math.max(100, Math.round(firstRawVp.height * firstScale)), '#ffffff');
-    const buffers = new Map<string, HTMLCanvasElement>();
-
-    for (let i = 1; i <= limit; i++) {
-      const pdfPage = i === 1 ? firstPage : await pdf.getPage(i);
-      const rawVp = pdfPage.getViewport({ scale: 96 / 72 });
-      const clamp = Math.min(1, MAX_PDF_CANVAS_SIDE / Math.max(rawVp.width, rawVp.height, 1));
-      const vp = pdfPage.getViewport({ scale: (96 / 72) * clamp });
-      const w = Math.max(100, Math.round(vp.width));
-      const h = Math.max(100, Math.round(vp.height));
-
-      let page = pagesOf(design)[0];
-      if (i > 1) {
-        const added = addPage(design, { width: w, height: h, background: '#ffffff', name: `Page ${i}` });
-        design = added.doc;
-        page = added.page;
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        await pdfPage.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
-        const layer = D.newRasterLayer(
-          `Page ${i}`,
-          { x: page.x, y: page.y, width: w, height: h },
-          { width: w, height: h },
-        );
-        buffers.set(layer.id, canvas);
-        design = D.insertLayer(design, layer, 'top');
-      }
-    }
-
-    addDoc(sessionId, design);
-    for (const [layerId, canvas] of buffers) setBuffer(layerId, canvas);
-    setUi({ workspace: 'designer', home: false, space: undefined, omni: false, panel: null, lightbox: null });
+  const imported = await importPdfToDesignDoc(bytes, doc.name, { mode: 'editable', ...opts });
+  addDoc(sessionId, imported.doc);
+  for (const [layerId, canvas] of imported.buffers) setBuffer(layerId, canvas);
+  setUi({ workspace: 'designer', home: false, space: undefined, omni: false, panel: null, lightbox: null });
+  const { importedPages, totalPdfPages, textLayers } = imported.report;
+  const baseName = doc.name.replace(/\.[^.]+$/, '') || 'PDF';
+  if (typeof window !== 'undefined') {
     toast(
-      `Opened “${baseName}” in Designer (${limit}${pdf.numPages > limit ? ` of ${pdf.numPages}` : ''} ${limit === 1 ? 'page' : 'pages'}).`,
+      `Opened “${baseName}” in Designer (${importedPages}${totalPdfPages > importedPages ? ` of ${totalPdfPages}` : ''} ${importedPages === 1 ? 'page' : 'pages'}, ${textLayers} text ${textLayers === 1 ? 'layer' : 'layers'}).`,
       'success',
     );
-  } finally {
-    await task.destroy();
   }
+  return { designDocId: imported.doc.id, report: imported.report };
 }
 
 /** Open any ProjectDocument (.md, .txt, .docx, .pdf, .svg) in Designer using its native Pages & layers engine. */
-export async function openDocumentInDesigner(sessionId: string, doc: ProjectDocument): Promise<void> {
+export async function openDocumentInDesigner(
+  sessionId: string,
+  doc: ProjectDocument,
+  pdfOpts?: PdfImportOptions,
+): Promise<void> {
   if (doc.format === 'svg') {
     const svgText = await readFullDocumentText(doc);
     const res = await importSvg(svgText, doc.name.replace(/\.[^.]+$/, '') || 'SVG');
@@ -221,7 +183,7 @@ export async function openDocumentInDesigner(sessionId: string, doc: ProjectDocu
     return;
   }
   if (doc.format === 'pdf') {
-    await openPdfDocInDesigner(sessionId, doc);
+    await openPdfDocInDesigner(sessionId, doc, pdfOpts);
     return;
   }
   const fullText = await readFullDocumentText(doc);

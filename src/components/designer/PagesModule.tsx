@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CopyPlus,
+  Download,
   Ellipsis,
   Eye,
   EyeOff,
@@ -29,7 +30,9 @@ import {
   type PageLayoutKind,
 } from '../../engine/design/pageOps';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
-import { setUi, useStore } from '../../store/store';
+import { exportDocToSearchablePdf } from '../../engine/pdf/pdfSelectableExport';
+import { downloadBlob } from '../../lib/media';
+import { setUi, toast, useStore } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { IconButton, MenuItem } from '../ui/primitives';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
@@ -412,6 +415,22 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
             size="sm"
             data-tip="Add page"
             onClick={() => addPageAction(sessionId, doc.id)}
+          />
+          <IconButton
+            icon={Download}
+            label="Export searchable PDF"
+            size="sm"
+            data-tip="Export all pages as searchable PDF (selectable text)"
+            onClick={() => {
+              void exportDocToSearchablePdf(doc, { allPages: true })
+                .then((res) => {
+                  const copy = new Uint8Array(res.bytes.byteLength);
+                  copy.set(res.bytes);
+                  downloadBlob(new Blob([copy], { type: 'application/pdf' }), res.filename);
+                  toast(`Exported searchable PDF “${res.filename}” (${res.pageCount} ${res.pageCount === 1 ? 'page' : 'pages'}).`, 'success');
+                })
+                .catch((e) => toast((e as Error).message || 'Could not export PDF.', 'error'));
+            }}
           />
           <IconButton
             icon={Trash}

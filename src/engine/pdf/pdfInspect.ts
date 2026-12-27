@@ -1,0 +1,419 @@
+import { PDFDocument } from 'pdf-lib';
+import { loadPdfJs } from '../documentFiles';
+
+/*
+ * Lossless PDF inspection, structured text extraction, deterministic section detection,
+ * and byte/text parity verification (uses pdfjs-dist + pdf-lib; works in browser & Node).
+ */
+
+export interface PdfMetadataInfo {
+  title?: string;
+  author?: string;
+  subject?: string;
+  keywords?: string;
+  creator?: string;
+  producer?: string;
+  creationDate?: string;
+  modificationDate?: string;
+}
+
+export interface PdfOutlineNode {
+  title: string;
+  /** 1-based page number when resolved, null if external or unresolved. */
+  pageNumber: number | null;
+  children: PdfOutlineNode[];
+}
+
+export interface PdfPageSummary {
+  /** 0-based index. */
+  index: number;
+  /** 1-based page number. */
+  pageNumber: number;
+  widthPt: number;
+  heightPt: number;
+  widthPx: number;
+  heightPx: number;
+  rotation: number;
+  charCount: number;
+  wordCount: number;
+  firstLine: string;
+}
+
+export interface PdfInspectionReport {
+  pageCount: number;
+  byteLength: number;
+  metadata: PdfMetadataInfo;
+  outline: PdfOutlineNode[];
+  pages: PdfPageSummary[];
+}
+
+export interface PdfExtractedPage {
+  pageNumber: number;
+  text: string;
+  charCount: number;
+}
+
+export interface PdfDetectedSection {
+  index: number;
+  title: string;
+  startPage: number;
+  endPage: number;
+  pageCount: number;
+  source: 'outline' | 'divider' | 'whole';
+}
+
+export interface PdfSectionDetectionResult {
+  pageCount: number;
+  coveredPages: number;
+  complete: boolean;
+  source: 'outline' | 'divider' | 'whole';
+  sections: PdfDetectedSection[];
+}
+
+export interface PdfTextParityMismatch {
+  sourcePage: number;
+  targetPage: number;
+  expectedPreview: string;
+  actualPreview: string;
+}
+
+export interface PdfTextParityReport {
+  ok: boolean;
+  checkedPages: number;
+  mismatches: PdfTextParityMismatch[];
+}
+
+interface RawTextItem {
+  str?: string;
+  transform?: number[];
+  hasEOL?: boolean;
+}
+
+/** Group pdfjs text items into reading-order lines using baseline Y coordinates. */
+function groupPdfTextItemsToLines(items: readonly unknown[]): string[] {
+  const spans: Array<{ str: string; x: number; y: number; h: number }> = [];
+  for (const raw of items) {
+    const it = raw as RawTextItem;
+    if (typeof it?.str !== 'string') continue;
+    const str = it.str;
+    if (!str && !it.hasEOL) continue;
+    const tr = Array.isArray(it.transform) && it.transform.length >= 6 ? it.transform : [12, 0, 0, 12, 0, 0];
+    const h = Math.max(4, Math.hypot(tr[0], tr[1]) || Math.abs(tr[3]) || 12);
+    spans.push({ str, x: tr[4], y: tr[5], h });
+  }
+  if (!spans.length) return [];
+
+  // Sort top-to-bottom (higher Y first in PDF space), then left-to-right.
+  spans.sort((a, b) => {
+    const tol = Math.max(a.h, b.h) * 0.45;
+    if (Math.abs(a.y - b.y) > tol) return b.y - a.y;
+    return a.x - b.x;
+  });
+
+  const lines: Array<{ y: number; h: number; parts: string[] }> = [];
+  for (const s of spans) {
+    const last = lines[lines.length - 1];
+    const tol = last ? Math.max(last.h, s.h) * 0.45 : 0;
+    if (last && Math.abs(last.y - s.y) <= tol) {
+      last.parts.push(s.str);
+    } else {
+      lines.push({ y: s.y, h: s.h, parts: [s.str] });
+    }
+  }
+
+  return lines
+    .map((l) => l.parts.join(' ').replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length > 0);
+}
+
+function normalizeForComparison(text: string): string {
+  return text.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
+}
+
+type PdfProxy = Awaited<ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>['promise']>;
+
+async function resolveOutlineNodes(
+  pdf: PdfProxy,
+  rawNodes: unknown[] | null | undefined,
+): Promise<PdfOutlineNode[]> {
+  if (!Array.isArray(rawNodes) || rawNodes.length === 0) return [];
+  const out: PdfOutlineNode[] = [];
+  for (const raw of rawNodes) {
+    const node = raw as { title?: string; dest?: string | unknown[] | null; items?: unknown[] };
+    let pageNumber: number | null = null;
+    try {
+      let dest: unknown[] | null = null;
+      if (typeof node.dest === 'string') dest = await pdf.getDestination(node.dest);
+      else if (Array.isArray(node.dest)) dest = node.dest;
+      if (dest && dest[0]) {
+        const idx = await pdf.getPageIndex(dest[0] as Parameters<PdfProxy['getPageIndex']>[0]);
+        if (Number.isInteger(idx) && idx >= 0) pageNumber = idx + 1;
+      }
+    } catch {
+      pageNumber = null;
+    }
+    const children = await resolveOutlineNodes(pdf, node.items);
+    out.push({
+      title: String(node.title ?? '').trim() || 'Untitled',
+      pageNumber,
+      children,
+    });
+  }
+  return out;
+}
+
+/** Read standard PDF metadata using pdf-lib (fast, does not require rendering). */
+async function readPdfMetadata(bytes: Uint8Array): Promise<PdfMetadataInfo> {
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  const cDate = doc.getCreationDate();
+  const mDate = doc.getModificationDate();
+  const kw = doc.getKeywords();
+  return {
+    ...(doc.getTitle() ? { title: doc.getTitle() } : {}),
+    ...(doc.getAuthor() ? { author: doc.getAuthor() } : {}),
+    ...(doc.getSubject() ? { subject: doc.getSubject() } : {}),
+    ...(kw ? { keywords: kw } : {}),
+    ...(doc.getCreator() ? { creator: doc.getCreator() } : {}),
+    ...(doc.getProducer() ? { producer: doc.getProducer() } : {}),
+    ...(cDate ? { creationDate: cDate.toISOString() } : {}),
+    ...(mDate ? { modificationDate: mDate.toISOString() } : {}),
+  };
+}
+
+/** Inspect a PDF's full metadata, outline bookmarks, and per-page geometry & text stats. */
+export async function inspectPdf(
+  bytes: Uint8Array,
+  opts: { startPage?: number; endPage?: number; includeTextStats?: boolean } = {},
+): Promise<PdfInspectionReport> {
+  const metadata = await readPdfMetadata(bytes).catch(() => ({} as PdfMetadataInfo));
+  const pdfjs = await loadPdfJs();
+  const task = pdfjs.getDocument({ data: bytes.slice() });
+  try {
+    const pdf = await task.promise;
+    const pageCount = pdf.numPages;
+    const start = Math.max(1, Math.min(pageCount, Math.floor(opts.startPage ?? 1)));
+    const end = Math.max(start, Math.min(pageCount, Math.floor(opts.endPage ?? pageCount)));
+    const includeStats = opts.includeTextStats !== false;
+
+    let outline: PdfOutlineNode[] = [];
+    try {
+      const rawOutline = await pdf.getOutline();
+      outline = await resolveOutlineNodes(pdf, rawOutline);
+    } catch {
+      outline = [];
+    }
+
+    const pages: PdfPageSummary[] = [];
+    for (let p = start; p <= end; p++) {
+      const page = await pdf.getPage(p);
+      const vpPt = page.getViewport({ scale: 1 });
+      const vpPx = page.getViewport({ scale: 96 / 72 });
+      let charCount = 0;
+      let wordCount = 0;
+      let firstLine = '';
+      if (includeStats) {
+        const content = await page.getTextContent();
+        const lines = groupPdfTextItemsToLines(content.items);
+        const joined = lines.join('\n');
+        charCount = joined.length;
+        wordCount = joined ? joined.split(/\s+/).filter(Boolean).length : 0;
+        firstLine = (lines[0] ?? '').slice(0, 140);
+      }
+      pages.push({
+        index: p - 1,
+        pageNumber: p,
+        widthPt: Math.round(vpPt.width * 100) / 100,
+        heightPt: Math.round(vpPt.height * 100) / 100,
+        widthPx: Math.max(1, Math.round(vpPx.width)),
+        heightPx: Math.max(1, Math.round(vpPx.height)),
+        rotation: page.rotate ?? 0,
+        charCount,
+        wordCount,
+        firstLine,
+      });
+    }
+
+    return {
+      pageCount,
+      byteLength: bytes.byteLength,
+      metadata,
+      outline,
+      pages,
+    };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/** Extract reading-order text per page (separated by `\f` in fullText, matching `pdftotext`). */
+export async function extractPdfText(
+  bytes: Uint8Array,
+  opts: { pageNumbers?: readonly number[]; separator?: string } = {},
+): Promise<{ pageCount: number; pages: PdfExtractedPage[]; fullText: string }> {
+  const pdfjs = await loadPdfJs();
+  const task = pdfjs.getDocument({ data: bytes.slice() });
+  try {
+    const pdf = await task.promise;
+    const pageCount = pdf.numPages;
+    const requested = opts.pageNumbers?.length
+      ? opts.pageNumbers.filter((n) => Number.isInteger(n) && n >= 1 && n <= pageCount)
+      : Array.from({ length: pageCount }, (_, i) => i + 1);
+    const pages: PdfExtractedPage[] = [];
+    for (const p of requested) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const text = groupPdfTextItemsToLines(content.items).join('\n');
+      pages.push({ pageNumber: p, text, charCount: text.length });
+    }
+    const sep = opts.separator ?? '\f';
+    return {
+      pageCount,
+      pages,
+      fullText: pages.map((p) => p.text).join(sep),
+    };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/**
+ * Detect logical sections/tabs in a PDF:
+ * 1) Top-level PDF Outline bookmarks (when `preferOutline` is true and >= 2 distinct pages), OR
+ * 2) Low-text divider/title pages (e.g. Google Docs tab cover pages with `1..maxDividerChars` chars).
+ */
+export async function detectPdfSections(
+  bytes: Uint8Array,
+  opts: { maxDividerChars?: number; preferOutline?: boolean } = {},
+): Promise<PdfSectionDetectionResult> {
+  const maxChars = Math.max(10, Math.min(500, Math.floor(opts.maxDividerChars ?? 120)));
+  const preferOutline = opts.preferOutline !== false;
+  const report = await inspectPdf(bytes, { includeTextStats: true });
+  const total = report.pageCount;
+
+  if (total === 0) {
+    return { pageCount: 0, coveredPages: 0, complete: true, source: 'whole', sections: [] };
+  }
+
+  // Strategy 1: Top-level PDF bookmarks
+  if (preferOutline && report.outline.length >= 2) {
+    const starts = report.outline
+      .filter((n): n is PdfOutlineNode & { pageNumber: number } => n.pageNumber !== null && n.pageNumber >= 1 && n.pageNumber <= total)
+      .sort((a, b) => a.pageNumber - b.pageNumber);
+    const deduped: Array<{ title: string; startPage: number }> = [];
+    for (const s of starts) {
+      if (!deduped.length || deduped[deduped.length - 1].startPage !== s.pageNumber) {
+        deduped.push({ title: s.title, startPage: s.pageNumber });
+      }
+    }
+    if (deduped.length >= 2) {
+      const sections: PdfDetectedSection[] = [];
+      if (deduped[0].startPage > 1) {
+        sections.push({
+          index: 1,
+          title: 'Front Matter',
+          startPage: 1,
+          endPage: deduped[0].startPage - 1,
+          pageCount: deduped[0].startPage - 1,
+          source: 'outline',
+        });
+      }
+      for (let i = 0; i < deduped.length; i++) {
+        const startPage = deduped[i].startPage;
+        const endPage = i + 1 < deduped.length ? deduped[i + 1].startPage - 1 : total;
+        sections.push({
+          index: sections.length + 1,
+          title: deduped[i].title,
+          startPage,
+          endPage,
+          pageCount: endPage - startPage + 1,
+          source: 'outline',
+        });
+      }
+      const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
+      return { pageCount: total, coveredPages: covered, complete: covered === total, source: 'outline', sections };
+    }
+  }
+
+  // Strategy 2: Low-character divider/cover pages (e.g. Google Docs tab title pages)
+  const dividers = report.pages.filter((p) => p.charCount > 0 && p.charCount <= maxChars);
+  if (dividers.length >= 2) {
+    const sections: PdfDetectedSection[] = [];
+    if (dividers[0].pageNumber > 1) {
+      sections.push({
+        index: 1,
+        title: 'Intro',
+        startPage: 1,
+        endPage: dividers[0].pageNumber - 1,
+        pageCount: dividers[0].pageNumber - 1,
+        source: 'divider',
+      });
+    }
+    for (let i = 0; i < dividers.length; i++) {
+      const startPage = dividers[i].pageNumber;
+      const endPage = i + 1 < dividers.length ? dividers[i + 1].pageNumber - 1 : total;
+      sections.push({
+        index: sections.length + 1,
+        title: dividers[i].firstLine || `Section ${sections.length + 1}`,
+        startPage,
+        endPage,
+        pageCount: endPage - startPage + 1,
+        source: 'divider',
+      });
+    }
+    const covered = sections.reduce((sum, s) => sum + s.pageCount, 0);
+    return { pageCount: total, coveredPages: covered, complete: covered === total, source: 'divider', sections };
+  }
+
+  // Fallback: single whole document
+  return {
+    pageCount: total,
+    coveredPages: total,
+    complete: true,
+    source: 'whole',
+    sections: [{
+      index: 1,
+      title: report.metadata.title || report.pages[0]?.firstLine || 'Document',
+      startPage: 1,
+      endPage: total,
+      pageCount: total,
+      source: 'whole',
+    }],
+  };
+}
+
+/** Verify page-by-page text parity between an original PDF and a derived (split/extracted/organized) PDF. */
+export async function verifyPdfTextParity(
+  originalBytes: Uint8Array,
+  derivedBytes: Uint8Array,
+  opts: { sourcePages?: readonly number[] } = {},
+): Promise<PdfTextParityReport> {
+  const derived = await extractPdfText(derivedBytes);
+  const sourcePages = opts.sourcePages?.length
+    ? [...opts.sourcePages]
+    : Array.from({ length: derived.pageCount }, (_, i) => i + 1);
+
+  const original = await extractPdfText(originalBytes, { pageNumbers: sourcePages });
+  const mismatches: PdfTextParityMismatch[] = [];
+  const count = Math.max(original.pages.length, derived.pages.length);
+
+  for (let i = 0; i < count; i++) {
+    const src = original.pages[i];
+    const dst = derived.pages[i];
+    const a = normalizeForComparison(src?.text ?? '');
+    const b = normalizeForComparison(dst?.text ?? '');
+    if (a !== b) {
+      mismatches.push({
+        sourcePage: src?.pageNumber ?? sourcePages[i] ?? i + 1,
+        targetPage: dst?.pageNumber ?? i + 1,
+        expectedPreview: a.slice(0, 120),
+        actualPreview: b.slice(0, 120),
+      });
+    }
+  }
+
+  return {
+    ok: mismatches.length === 0 && original.pages.length === derived.pages.length,
+    checkedPages: count,
+    mismatches,
+  };
+}
