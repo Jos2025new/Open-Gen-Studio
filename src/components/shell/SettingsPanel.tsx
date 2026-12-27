@@ -17,20 +17,21 @@ import { openWelcomeGuide } from './WelcomeModal';
 import './settings/Settings.css';
 
 type Tab = 'providers' | 'agent' | 'sessions' | 'ops' | 'budget' | 'look' | 'data' | 'keys';
-const TABS: Array<{ value: Tab; label: string; icon: LucideIcon }> = [
-  { value: 'providers', label: 'Models & Access', icon: Plug },
-  { value: 'agent', label: 'Agent', icon: Bot },
-  { value: 'sessions', label: 'Sessions', icon: MessagesSquare },
-  { value: 'ops', label: 'Operations', icon: Workflow },
-  { value: 'budget', label: 'Budget', icon: Wallet },
-  { value: 'look', label: 'Look', icon: Palette },
-  { value: 'data', label: 'Data', icon: Database },
-  { value: 'keys', label: 'Shortcuts', icon: Keyboard },
+const TABS: Array<{ value: Tab; label: string; sub: string; icon: LucideIcon }> = [
+  { value: 'providers', label: 'Models & Access', sub: 'Keys stay on this computer and are sent only to their provider.', icon: Plug },
+  { value: 'agent', label: 'Agent', sub: 'Choose how your agent plans, writes, and runs tools.', icon: Bot },
+  { value: 'sessions', label: 'Sessions', sub: 'Control conversation history and context behavior.', icon: MessagesSquare },
+  { value: 'ops', label: 'Operations', sub: 'Default models and parameters for image, video, and audio.', icon: Workflow },
+  { value: 'budget', label: 'Budget', sub: 'Spending limits, fallback behavior, and price reference.', icon: Wallet },
+  { value: 'look', label: 'Look', sub: 'Theme, contrast, and interface density.', icon: Palette },
+  { value: 'data', label: 'Data', sub: 'Graphics, local library, storage, and reset controls.', icon: Database },
+  { value: 'keys', label: 'Shortcuts', sub: 'Keyboard shortcuts across the studio.', icon: Keyboard },
 ];
 
 /** Settings: a side rail of sections (icon and name; icons only when the popover is narrow), and the chosen section's groups. */
 export function SettingsPanel() {
   const [tab, setTab] = usePref<Tab>('ogs:settings-tab', 'providers');
+  const activeTab = TABS.find((t) => t.value === tab) ?? TABS[0];
   // Load missing catalogs when Settings opens.
   useEffect(() => {
     void loadCatalogs();
@@ -40,7 +41,6 @@ export function SettingsPanel() {
     <div className="settings set-shell">
       <PopoverHeader
         title="Settings"
-        sub="Keys are kept on this computer and sent only to their provider."
         right={
           <span className="set-head-actions">
             <IconButton icon={HelpCircle} label="Welcome guide" size="sm" onClick={() => { setUi({ settingsOpen: false }); openWelcomeGuide(); }} />
@@ -56,15 +56,21 @@ export function SettingsPanel() {
             </button>
           ))}
         </nav>
-        <div className="set-pane" id="set-pane" role="tabpanel" aria-label={TABS.find((t) => t.value === tab)?.label}>
-          {tab === 'providers' ? <ProvidersTab /> : null}
-          {tab === 'agent' ? <AgentTab /> : null}
-          {tab === 'sessions' ? <SessionsTab /> : null}
-          {tab === 'ops' ? <OpsTab /> : null}
-          {tab === 'budget' ? <BudgetTab /> : null}
-          {tab === 'look' ? <AppearanceSection /> : null}
-          {tab === 'data' ? <DataTab /> : null}
-          {tab === 'keys' ? <ShortcutsTab /> : null}
+        <div className="set-pane" id="set-pane" role="tabpanel" aria-label={activeTab.label}>
+          <div className="set-pane-inner">
+            <header className="set-pane-head">
+              <h2 className="set-pane-title">{activeTab.label}</h2>
+              <p className="set-pane-sub">{activeTab.sub}</p>
+            </header>
+            {tab === 'providers' ? <ProvidersTab /> : null}
+            {tab === 'agent' ? <AgentTab /> : null}
+            {tab === 'sessions' ? <SessionsTab /> : null}
+            {tab === 'ops' ? <OpsTab /> : null}
+            {tab === 'budget' ? <BudgetTab /> : null}
+            {tab === 'look' ? <AppearanceSection /> : null}
+            {tab === 'data' ? <DataTab /> : null}
+            {tab === 'keys' ? <ShortcutsTab /> : null}
+          </div>
         </div>
       </div>
     </div>

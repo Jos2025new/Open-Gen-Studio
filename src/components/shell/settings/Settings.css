@@ -56,48 +56,54 @@
 .set-head-actions { display: inline-flex; align-items: center; gap: 0.25rem; }
 
 .settings.set-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container: settings / inline-size; }
-.settings-modal .pop-head { padding: 0.75rem 1rem; }
-.set-body { display: grid; grid-template-columns: clamp(9.75rem, 26%, 13rem) minmax(0, 1fr); flex: 1; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--border) 28%, transparent); }
+.settings-modal .pop-head { padding: 0.625rem 1rem; }
+.set-body { display: grid; grid-template-columns: clamp(10.5rem, 25%, 13.5rem) minmax(0, 1fr); flex: 1; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--border) 28%, transparent); }
 
-.set-nav { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem 0.5rem; border-right: 1px solid color-mix(in srgb, var(--border) 28%, transparent); overflow-y: auto; }
-.set-nav > button { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0.25rem 0.5625rem; border-radius: 0.4375rem; color: var(--text-2); font-size: var(--fs-s); text-align: left; white-space: nowrap; }
+.set-nav { display: flex; flex-direction: column; gap: 0.1875rem; padding: 0.75rem 0.625rem; border-right: 1px solid color-mix(in srgb, var(--border) 28%, transparent); background: color-mix(in srgb, var(--bg-canvas) 28%, var(--surface)); overflow-y: auto; }
+.set-nav > button { display: flex; align-items: center; gap: 0.5625rem; min-height: 2.125rem; padding: 0.3125rem 0.625rem; border-radius: 0.5rem; color: var(--text-2); font-size: var(--fs-s); text-align: left; white-space: nowrap; }
 .set-nav > button svg { flex-shrink: 0; color: var(--text-3); }
 .set-nav > button:hover { background: var(--surface-hover); color: var(--text); }
 .set-nav > button.is-on { background: var(--surface-3); color: var(--text); font-weight: 550; }
 .set-nav > button.is-on svg { color: var(--text); }
 .set-nav-label { overflow: hidden; text-overflow: ellipsis; }
 
-.set-pane { overflow-y: auto; overflow-x: hidden; padding: 1.125rem 1.25rem 1.75rem; min-width: 0; }
+.set-pane { overflow-y: auto; overflow-x: hidden; padding: 1.5rem 2rem 2.25rem; min-width: 0; }
+.set-pane-inner { max-width: 40rem; }
+.set-pane-head { margin: 0 0 1.75rem; }
+.set-pane-title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; color: var(--text); line-height: 1.25; }
+.set-pane-sub { margin: 0.375rem 0 0; font-size: var(--fs-s); color: var(--text-3); line-height: 1.45; }
 .set-pane [role="radiogroup"] { flex-wrap: wrap; max-width: 100%; }
-.set-pane > .set-note { margin: 0.125rem 0.25rem 0; }
+.set-pane > .set-note,
+.set-pane-inner > .set-note { margin: 0.125rem 0.25rem 0; }
 
-/* Gestalt Law of Proximity (8pt grid): 32px between distinct sections vs 10px between a header and its own card. */
-.set-group + .set-group { margin-top: 2rem; }
-.set-group-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0.125rem 0.625rem; min-height: 1.75rem; }
-.set-group-head { display: flex; align-items: center; gap: 0.4375rem; margin: 0; font-size: var(--fs-s); font-weight: 600; color: var(--text-2); }
+/* Clear 3-level typographic hierarchy & Gestalt spacing (36px between sections vs 10px head-to-card). */
+.set-group + .set-group { margin-top: 2.25rem; }
+.set-group-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0.125rem 0.625rem; min-height: 1.5rem; }
+.set-group-head { display: flex; align-items: center; gap: 0.4375rem; margin: 0; font-size: var(--fs-m); font-weight: 600; color: var(--text); }
+.set-group-head svg { color: var(--text-3); flex-shrink: 0; }
 .set-group-actions { display: inline-flex; align-items: center; gap: 0.375rem; flex-shrink: 0; }
-.set-group-body { border: 1px solid color-mix(in srgb, var(--border) 42%, transparent); border-radius: 0.625rem; background: var(--surface-2); overflow: hidden; }
-.set-group-body > * { position: relative; margin: 0 !important; padding: 0.875rem 1rem; }
-/* iOS-style inset hairline separators: crisp yet stopping 1rem shy of the card's rounded edges. */
+.set-group-body { border: 1px solid color-mix(in srgb, var(--border) 52%, transparent); border-radius: 0.75rem; background: color-mix(in srgb, var(--surface-2) 52%, transparent); overflow: hidden; }
+.set-group-body > * { position: relative; margin: 0 !important; padding: 0.9375rem 1.125rem; }
+/* iOS-style inset hairline separators: crisp yet stopping 1.125rem shy of the card's rounded edges. */
 .set-group-body > * + *::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 1rem;
-  right: 1rem;
+  left: 1.125rem;
+  right: 1.125rem;
   height: 1px;
   background: color-mix(in srgb, var(--text) 10%, transparent);
   pointer-events: none;
 }
 .set-group-body > .set-warn { margin: 0.625rem 0.75rem !important; border-top: 1px solid var(--warn); }
 .set-group-body > .set-warn::before { display: none; }
-.set-group-body > .set-note { padding: 0.875rem 1rem; }
+.set-group-body > .set-note { padding: 0.9375rem 1.125rem; }
 .set-group-body > .acc-section-bar {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-  padding: 0.625rem 1rem;
+  padding: 0.6875rem 1.125rem;
 }
 
 /* Settings actions use soft rectangles (distinct from pill badges and toggles) to avoid heavy capsule clutter. */
@@ -347,6 +353,9 @@
   .set-nav::-webkit-scrollbar { display: none; }
   .set-nav > button { flex: none; padding: 0.25rem 0.625rem; }
   .set-nav-label { display: inline; }
+  .set-pane { padding: 1rem 1rem 1.5rem; }
+  .set-pane-head { margin-bottom: 1.25rem; }
+  .set-group + .set-group { margin-top: 1.75rem; }
 }
 
 @media (max-width: 767px) {

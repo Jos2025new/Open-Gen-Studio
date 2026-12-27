@@ -4,7 +4,7 @@ import { useDialogFocus } from '../ui/useDialogFocus';
 import { SettingsPanel } from './SettingsPanel';
 
 const WIDTH_KEY = 'ogs:settings-width';
-const DEFAULT_WIDTH = 640; // ~+8% wider than legacy 520px popover + comfortable room for scaled text
+const DEFAULT_WIDTH = 780; // generous two-column desktop room (still clamped by 94vw and user-resizable)
 const MIN_WIDTH = 460;
 const MAX_WIDTH = 1160;
 
