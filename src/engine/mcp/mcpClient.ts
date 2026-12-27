@@ -64,20 +64,117 @@ export function sanitizeMcpDisplayText(raw: string): string {
   return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ');
 }
 
-/** Validates a manual MCP URL (https:// or loopback http://, no credentials, query, or fragment). */
+/** Canonical URL for duplicate detection (lowercased scheme/host, default port stripped, trailing slash trimmed). */
+export function canonicalMcpUrl(raw: string): string {
+  try {
+    const u = new URL(raw.trim());
+    u.hash = '';
+    u.search = '';
+    const host = u.hostname.toLowerCase();
+    const port = (u.protocol === 'https:' && u.port === '443') || (u.protocol === 'http:' && u.port === '80') ? '' : (u.port ? `:${u.port}` : '');
+    const path = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : u.pathname;
+    return `${u.protocol}//${host}${port}${path}`;
+  } catch {
+    return raw.trim();
+  }
+}
+
+/** Validates a manual MCP URL (https:// or loopback http://, no credentials, query, fragment, or trailing-dot localhost). */
 export function isValidClientMcpUrl(raw: string): boolean {
   try {
     const u = new URL(raw.trim());
     if (u.username || u.password || u.search || u.hash) return false;
+    const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!h || h.endsWith('.')) return false;
     if (u.protocol === 'https:') return true;
     if (u.protocol === 'http:') {
-      const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
       return h === 'localhost' || h === '127.0.0.1' || h === '::1';
     }
     return false;
   } catch {
     return false;
   }
+}
+
+/** Safe single-line preview of an MCP server target (URL or stdio command). */
+export function mcpTargetSummary(server: Pick<McpServerConfig, 'transport' | 'url' | 'command' | 'args'>): string {
+  return sanitizeMcpDisplayText(
+    server.transport === 'stdio'
+      ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
+      : (server.url ?? ''),
+  );
+}
+
+/** Pure merge of passively discovered MCP servers into the persisted list (revokes consent if configHash changed). */
+export function mergeDiscoveredMcpServers(
+  current: McpServerConfig[],
+  discovered: DiscoveredMcpServer[],
+): { next: McpServerConfig[]; addedIds: string[]; updatedIds: string[]; toDisconnect: string[] } {
+  const byId = new Map(discovered.map((item) => [item.id, item]));
+  const existingIds = new Set(current.map((item) => item.id));
+  const updatedIds: string[] = [];
+  const toDisconnect: string[] = [];
+  const refreshed = current.map((existing) => {
+    const fresh = byId.get(existing.id);
+    if (!fresh) return existing;
+    const hashChanged = existing.configHash !== fresh.configHash || existing.transport !== fresh.transport;
+    if (hashChanged || existing.url !== fresh.url || existing.command !== fresh.command || existing.name !== fresh.name) {
+      updatedIds.push(existing.id);
+      if (hashChanged) toDisconnect.push(existing.id);
+      return toMcpServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools);
+    }
+    return existing;
+  });
+  const addedIds: string[] = [];
+  const added = discovered
+    .filter((item) => !existingIds.has(item.id))
+    .map((item) => {
+      addedIds.push(item.id);
+      return toMcpServerConfig(item, false, '*');
+    });
+  return { next: [...refreshed, ...added], addedIds, updatedIds, toDisconnect };
+}
+
+export interface EphemeralMcpSecret {
+  authHeader?: string;
+  env?: Record<string, string>;
+}
+
+const pendingSecrets = new Map<string, EphemeralMcpSecret>();
+let lastDiscovered = new Map<string, DiscoveredMcpServer>();
+
+/** Stores user-entered Bearer token or env values in RAM only for an in-flight consent approval (never persisted or sent to LLM). */
+export function setPendingMcpAuth(approvalKey: string, secret: EphemeralMcpSecret): void {
+  if (!approvalKey) return;
+  const clean: EphemeralMcpSecret = {};
+  if (secret.authHeader?.trim()) clean.authHeader = secret.authHeader.trim();
+  if (secret.env) {
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(secret.env)) {
+      if (v.trim()) env[k] = v;
+    }
+    if (Object.keys(env).length) clean.env = env;
+  }
+  if (clean.authHeader || clean.env) pendingSecrets.set(approvalKey, clean);
+  else pendingSecrets.delete(approvalKey);
+}
+
+/** Reads and immediately wipes any pending ephemeral secret for an approval key. */
+export function consumePendingMcpAuth(approvalKey: string | undefined): EphemeralMcpSecret | undefined {
+  if (!approvalKey) return undefined;
+  const val = pendingSecrets.get(approvalKey);
+  pendingSecrets.delete(approvalKey);
+  return val;
+}
+
+/** Clears any pending ephemeral secret if the user cancels or the card closes. */
+export function clearPendingMcpAuth(approvalKey: string | undefined): void {
+  if (approvalKey) pendingSecrets.delete(approvalKey);
+}
+
+/** Looks up a server descriptor seen in the most recent passive discoverLocalMcp() scan. */
+export function getLastDiscoveredMcp(id: string): DiscoveredMcpServer | undefined {
+  return lastDiscovered.get(id);
 }
 
 /** Converts a passively discovered server descriptor into a persisted McpServerConfig (without secrets). */
@@ -213,7 +310,21 @@ async function postMcp<T>(path: string, body?: unknown, signal?: AbortSignal): P
 export async function discoverLocalMcp(): Promise<{ ok: boolean; servers: DiscoveredMcpServer[]; error?: string }> {
   const res = await postMcp<{ servers?: DiscoveredMcpServer[] }>('discover');
   if (!res.ok) return { ok: false, servers: [], error: res.error };
-  return { ok: true, servers: Array.isArray(res.data?.servers) ? res.data.servers : [] };
+  const servers = Array.isArray(res.data?.servers) ? res.data.servers : [];
+  lastDiscovered = new Map(servers.map((s) => [s.id, s]));
+  return { ok: true, servers };
+}
+
+/** Stages a chat-proposed stdio MCP server on the local bridge (returns id + SHA-256 configHash, never executes). */
+export async function stageChatMcpStdio(payload: {
+  name: string;
+  command: string;
+  args?: string[];
+  envKeys?: string[];
+}): Promise<{ ok: boolean; server?: DiscoveredMcpServer; error?: string }> {
+  const res = await postMcp<{ server?: DiscoveredMcpServer }>('stage', payload);
+  if (!res.ok || !res.data?.server) return { ok: false, error: res.error || 'Could not stage MCP stdio server.' };
+  return { ok: true, server: res.data.server };
 }
 
 /**
@@ -241,8 +352,12 @@ export async function syncMcpStatus(): Promise<void> {
   emit();
 }
 
-/** Connects an MCP server after explicit user consent. Optional authHeader is kept server-side in memory only. */
-export async function connectMcpServer(server: McpServerConfig, authHeader?: string): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
+/** Connects an MCP server after explicit user consent. Optional authHeader/ephemeralEnv are kept server-side in memory only. */
+export async function connectMcpServer(
+  server: McpServerConfig,
+  authHeader?: string,
+  ephemeralEnv?: Record<string, string>,
+): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
   setRuntime(server.id, { id: server.id, status: 'connecting', tools: getEntry(server.id)?.tools ?? [] });
   const startGen = runtimeGen;
   const res = await postMcp<{ tools?: McpToolInfo[] }>('connect', {
@@ -252,6 +367,7 @@ export async function connectMcpServer(server: McpServerConfig, authHeader?: str
     url: server.url,
     ...(server.configHash ? { expectedConfigHash: server.configHash } : {}),
     ...(authHeader?.trim() ? { authHeader: authHeader.trim() } : {}),
+    ...(ephemeralEnv && Object.keys(ephemeralEnv).length ? { ephemeralEnv } : {}),
     consent: true,
   });
   // If disconnect/reset happened while connecting, don't flash a spurious "Error" state.
@@ -269,8 +385,9 @@ export async function connectMcpServer(server: McpServerConfig, authHeader?: str
 
 /** Stops and disconnects an active MCP server (kills stdio child or clears HTTP session). */
 export async function disconnectMcpServer(serverId: string): Promise<boolean> {
+  const startGen = runtimeGen;
   const res = await postMcp('disconnect', { id: serverId });
-  setRuntime(serverId, null);
+  if (startGen === runtimeGen) setRuntime(serverId, null);
   return res.ok;
 }
 

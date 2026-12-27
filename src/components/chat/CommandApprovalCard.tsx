@@ -1,9 +1,11 @@
 import { decideCommandApproval } from '../../engine/agent/commandCalls';
+import { sanitizeMcpDisplayText } from '../../engine/mcp/mcpClient';
 import type { CommandApprovalFeedItem, CommandApprovalStep } from '../../engine/types';
 import { formatUsd } from '../../lib/format';
 import { CircleAlert, Plug, Trash, Wand } from '../ui/icons';
 import { Button, costLabel } from '../ui/primitives';
 import { useBudgetVerdict } from '../ui/useBudgetVerdict';
+import { McpConsentCard } from './McpConsentCard';
 
 const LIMIT_CHOICES = '“Allow this time” lets only this sequence through; “Allow for the whole session” stops asking in this session; “Don’t ask again until next session” stops asking until you open a chat in another session or the limit changes. Nothing is stopped.';
 
@@ -11,14 +13,21 @@ function stepArgSummary(step: CommandApprovalStep): string {
   if (!step.args || typeof step.args !== 'object') return '';
   const entries = Object.entries(step.args as Record<string, unknown>).flatMap(([k, v]) => {
     if (v == null || v === '') return [];
-    if (Array.isArray(v)) return v.length ? [`${k}: ${v.map(String).join(', ')}`] : [];
+    if (Array.isArray(v)) return v.length ? [`${k}: ${v.map((x) => sanitizeMcpDisplayText(String(x))).join(', ')}`] : [];
     if (typeof v === 'object') return [];
-    return [`${k}: ${String(v)}`];
+    return [`${k}: ${sanitizeMcpDisplayText(String(v))}`];
   });
   return entries.join(' · ');
 }
 
 export function CommandApprovalCard({ item, sessionId }: { item: CommandApprovalFeedItem; sessionId: string }) {
+  if (item.steps.length > 0 && item.steps.every((s) => s.cmd.startsWith('mcp.'))) {
+    return <McpConsentCard item={item} sessionId={sessionId} />;
+  }
+  return <StandardCommandApprovalCard item={item} sessionId={sessionId} />;
+}
+
+function StandardCommandApprovalCard({ item, sessionId }: { item: CommandApprovalFeedItem; sessionId: string }) {
   const hasSpend = item.steps.some((s) => s.effect === 'spend');
   const hasDelete = item.steps.some((s) => s.effect === 'delete');
   const total = item.estimate;

@@ -13,8 +13,10 @@ import { tokenProblem } from '../design/tokenBind';
 import { closeTicket, grantTicketPass, stepCapFromEstimate, storeTickets } from '../money/storeBridge';
 import { createTicket, isHeldStatus, priceFromEstimate, type ApprovalTicket } from '../money/ticket';
 import { FREE, sumEstimates } from '../pricing';
+import { clearPendingMcpAuth } from '../mcp/mcpClient';
 import type { CommandApprovalFeedItem, Estimate } from '../types';
 import { findCommandsSchema, runCommandsSchema } from './commandTools';
+import { pauseTurnGuards, resumeTurnGuards } from './turnGuard';
 
 /* Runs find_commands and run_commands. The text is the tool result the agent reads. */
 
@@ -44,7 +46,7 @@ const AREAS: Record<string, string> = {
   sessions: 'list, create, rename, pin and title sessions',
   projects: 'create, list, update, delete and organize projects (sessions, assets, library, documents)',
   documents: 'list, read, update and delete project documents (md, txt, docx, pdf, svg)',
-  mcp: 'list, detect, add (by URL), connect, disconnect and remove MCP servers (adding or connecting always asks the user\'s consent)',
+  mcp: 'list, detect, add (by URL), connect, update allowed tools, disconnect and remove MCP servers (installing, connecting or changing tool permissions always asks the user\'s consent)',
 };
 const NEEDS_APPROVAL = 'needs the user\'s approval';
 const DOC_CREATORS = new Set(['designer.doc.new', 'designer.doc.ensure', 'designer.doc.from_asset']);
@@ -118,10 +120,10 @@ function refreshCommandReview(sessionId: string, itemId: string, stepNumber: num
   const steps = frozenStepsOf(ticket);
   const stale = steps.find((step) => step.step === stepNumber);
   const spec = stale && command(stale.cmd);
-  if (!ticket || !stale || spec?.effect !== 'spend' || (!resolved && (!stale.ready || !stale.onReady))) return;
+  if (!ticket || !stale || (spec?.effect !== 'spend' && !spec?.consent) || (!resolved && (!stale.ready || !stale.onReady))) return;
   try {
     const ctx = { on: stale.on, caller: 'agent' as const };
-    const current = resolved ?? { review: commandReview(spec, ctx, stale.args), estimate: previewEstimate(spec, ctx, stale.args) };
+    const current = resolved ?? { review: commandReview(spec, ctx, stale.args), estimate: spec.effect === 'spend' ? previewEstimate(spec, ctx, stale.args) : FREE };
     const revised = steps.map((step) => (step === stale ? { ...step, ...current, ready: true, onReady: true } : step));
     const remaining = revised.filter((step) => !step.state && step.estimate);
     const estimateTotal = sumEstimates(remaining.map((step) => step.estimate!));
@@ -207,6 +209,7 @@ export function decideCommandApproval(sessionId: string, itemId: string, decisio
   const ticket = storeTickets.get(commandTicketId(itemId));
   if (decision === 'cancel') {
     pending.delete(itemId);
+    clearPendingMcpAuth(commandTicketId(itemId));
     if (ticket?.sends.some(send => send.generationId && isHeldStatus(send.status))) {
       storeTickets.put({ ...ticket, closed: true, pass: undefined });
     } else removeTicket(commandTicketId(itemId));
@@ -288,9 +291,14 @@ export async function runCommandsTool(sessionId: string, input: unknown, signal?
       createCommandTicket(sessionId, itemId, request);
       const onAbort = () => decideCommandApproval(sessionId, itemId, 'cancel');
       signal?.addEventListener('abort', onAbort, { once: true });
+      pauseTurnGuards(sessionId);
       pending.set(itemId, {
         sessionId,
-        resolve: (ok) => { signal?.removeEventListener('abort', onAbort); resolve(ok); },
+        resolve: (ok) => {
+          signal?.removeEventListener('abort', onAbort);
+          resumeTurnGuards(sessionId);
+          resolve(ok);
+        },
       });
     })
     : undefined;
@@ -313,7 +321,11 @@ export async function runCommandsTool(sessionId: string, input: unknown, signal?
     const kept = ran === 0 ? 'Nothing ran.'
       : result.kept ? `Steps 1 to ${ran} ran and stay, as one undo step: the sequence waited on a step and the user may have edited meanwhile, so nothing was taken back. Read the document before going on.`
       : result.rolledBack ? `Steps 1 to ${ran} ran and were taken back: the documents are as before.` : `Steps 1 to ${ran} ran and stay.`;
-    if (result.error.code === 'denied') return { text: `Step ${result.error.step ?? 1} ${NEEDS_APPROVAL} (it spends or deletes). Nothing ran.`, done: false };
+    if (result.error.code === 'denied') {
+      const deniedSpec = command(seq[(result.error.step ?? 1) - 1]?.cmd ?? '');
+      const why = deniedSpec?.consent ? 'it requires the user\'s consent' : 'it spends or deletes';
+      return { text: `Step ${result.error.step ?? 1} ${NEEDS_APPROVAL} (${why}). Nothing ran.`, done: false };
+    }
     const msg = result.error.code === 'target' && result.error.message.includes('on.doc') ? `${result.error.message.replace(/\.$/, '')}${ON_DOC_HINT}.` : result.error.message;
     const over = reoffered ? budgetProblem(reoffered, sessionId) : null;
     return { text: `Step ${result.error.step ?? 1} failed (${result.error.code}): ${msg}${over ? ' ' + over : ''} ${kept}${libraryNote}`, done: false };

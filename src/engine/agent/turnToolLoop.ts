@@ -192,7 +192,15 @@ export async function runTurnToolLoop(opts: {
     workspace = canvas.workspace;
     onWorkspace(workspace);
     if (canvas.stop) return { stop: true, workspace };
-    if (canvas.handled) continue;
+    if (canvas.handled) {
+      if (call.name === 'run_commands') {
+        const seq = Array.isArray((parsed.value as { seq?: unknown[] })?.seq) ? (parsed.value as { seq: Array<{ cmd?: string }> }).seq : [];
+        const hadMcpConnect = seq.some((s) => s?.cmd === 'mcp.add_url' || s?.cmd === 'mcp.add_stdio' || s?.cmd === 'mcp.connect');
+        const lastTool = toolResults[toolResults.length - 1]?.content;
+        if (hadMcpConnect && typeof lastTool === 'string' && lastTool.startsWith('Done,')) roundBack = true;
+      }
+      continue;
+    }
 
     if (call.name === 'propose_plan') {
       const planRes = await handleProposePlanCall({

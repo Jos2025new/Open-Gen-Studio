@@ -439,12 +439,15 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
           step.args = parseArgs(step.spec, refs(step.rawArgs, i + 1, results), i + 1);
           step.ready = true;
         }
+        if (step.spec.consent && (!step.ready || !step.onReady)) {
+          throw new CommandError('ref', `${step.spec.id}: consent commands cannot depend on unresolved earlier steps; run them separately.`, i + 1);
+        }
         const previewOn = step.onReady ? step.on : (partialRefs(step.rawOn, i + 1, results, ran) as Target);
         const previewArgs = step.ready ? step.args : partialRefs(step.rawArgs, i + 1, results, ran);
         const ctx = { on: previewOn, caller: options.caller, signal: options.signal };
         const spends = step.spec.effect === 'spend';
         const estimate = spends ? previewEstimate(step.spec, ctx, previewArgs) : FREE;
-        const review = (spends || step.spec.consent) && step.ready && step.onReady ? commandReview(step.spec, ctx, previewArgs) : undefined;
+        const review = (spends || step.spec.consent || Boolean(step.spec.review)) && step.ready && step.onReady ? commandReview(step.spec, ctx, previewArgs) : undefined;
         if (review) reviews[i + 1] = review;
         asks.push({ review, step: i + 1, cmd: step.spec.id, title: step.spec.title, effect: step.spec.effect, args: previewArgs, on: previewOn, estimate });
       }

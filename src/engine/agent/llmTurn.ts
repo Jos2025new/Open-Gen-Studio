@@ -122,6 +122,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
       }
       if (!session(sessionId) || !mayStartWork() || (waitForPrice && !guardBudget())) { guard.setOutcome('canceled'); return; }
     }
+    let roundBacks = 0;
     for (let iteration = 0; iteration < 5; iteration++) {
       if (guard.checkOverCap()) return;
       if (iteration > 0 && !guardBudget()) { guard.setOutcome('canceled'); return; }
@@ -222,7 +223,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         },
       });
       workspace = loopOutcome.workspace;
-      if (loopOutcome.roundBack) iteration--;
+      if (loopOutcome.roundBack && roundBacks < 2) { roundBacks++; iteration--; }
       if (loopOutcome.stop) return;
     }
     guard.setOutcome('error');

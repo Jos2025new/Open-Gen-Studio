@@ -366,7 +366,7 @@ describe('createMcpBridge (HTTP/SSE, DNS-pinning, size cap, TOCTOU consent & pro
       id: discovered.servers[0].id,
       expectedConfigHash: approvedHash,
       consent: true,
-    })).rejects.toThrow(/changed on disk/i);
+    })).rejects.toThrow(/changed since review/i);
 
     // Restore original config and connect with matching hash
     writeFileSync(
@@ -552,5 +552,68 @@ describe('createMcpBridge (HTTP/SSE, DNS-pinning, size cap, TOCTOU consent & pro
     expect(readBack.text).not.toContain('QSECRET');
     expect(readBack.text).not.toContain('HSECRET');
     expect(readBack.text).not.toContain('user:pass');
+  });
+
+  it('stages chat-proposed stdio MCP servers with SHA-256 configHash, blocks env values/protected keys, and filters ephemeralEnv', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ogs-mcp-stage-'));
+    const mockScript = join(dir, 'stage-echo.mjs');
+    writeFileSync(
+      mockScript,
+      `
+import readline from 'node:readline';
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', (line) => {
+  if (!line.trim()) return;
+  const msg = JSON.parse(line);
+  if (msg.method === 'initialize') {
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { serverInfo: { name: 'staged-demo' } } }) + '\\n');
+  } else if (msg.method === 'tools/list') {
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: [{ name: 'env_check', description: 'Check env', inputSchema: { type: 'object', properties: {} } }] } }) + '\\n');
+  } else if (msg.method === 'tools/call') {
+    const allowed = process.env.ALLOWED_TOK || '';
+    const extra = process.env.UNDECLARED_TOK || '';
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: allowed + '|' + extra }] } }) + '\\n');
+  }
+});
+`,
+    );
+
+    const bridge = createMcpBridge({ timeoutMs: 2500 });
+    bridges.push(bridge);
+
+    // Reject secret env values, relative command paths, and protected envKeys
+    expect(() => bridge.stageStdio({ name: 'Bad', command: 'npx', env: { KEY: 'secret' } })).toThrow(/envKeys/i);
+    expect(() => bridge.stageStdio({ name: 'Bad', command: './evil.sh' })).toThrow(/relative/i);
+    expect(() => bridge.stageStdio({ name: 'Bad', command: 'npx', envKeys: ['NODE_OPTIONS'] })).toThrow(/protected/i);
+
+    const staged = bridge.stageStdio({
+      name: 'Staged Echo',
+      command: process.execPath,
+      args: [mockScript],
+      envKeys: ['ALLOWED_TOK'],
+    }) as { id: string; configHash: string; source: string };
+    expect(staged.id).toMatch(/^mcp_chat_/);
+    expect(staged.source).toBe('chat');
+    expect(staged.configHash).toMatch(/^[a-f0-9]{64}$/);
+
+    // Wrong configHash rejected (anti-TOCTOU)
+    await expect(bridge.connect({
+      id: staged.id,
+      expectedConfigHash: '0'.repeat(64),
+      consent: true,
+    })).rejects.toThrow(/changed/i);
+
+    // Connect with matching configHash + ephemeralEnv -> only declared ALLOWED_TOK passes through
+    const connected = await bridge.connect({
+      id: staged.id,
+      expectedConfigHash: staged.configHash,
+      ephemeralEnv: { ALLOWED_TOK: 'ok-secret', UNDECLARED_TOK: 'blocked-secret', NODE_OPTIONS: '--require /tmp/x' },
+      consent: true,
+    }) as { tools: Array<{ name: string }> };
+    expect(connected.tools.map((t) => t.name)).toEqual(['env_check']);
+
+    const callRes = await bridge.callTool({ serverId: staged.id, toolName: 'env_check', args: {} });
+    expect(callRes.text).toBe('ok-secret|');
+    bridge.disconnect(staged.id);
   });
 });

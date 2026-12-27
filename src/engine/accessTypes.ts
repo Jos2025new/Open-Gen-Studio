@@ -20,7 +20,7 @@ export interface HostAccountSlot {
 export type LocalGatewayPreset = 'omniroute' | 'freellm' | 'ollama' | 'lmstudio' | 'custom';
 
 export type McpTransport = 'http' | 'stdio';
-export type McpServerSource = 'manual' | 'claude' | 'cursor' | 'antigravity' | 'codex' | 'workspace';
+export type McpServerSource = 'manual' | 'claude' | 'cursor' | 'antigravity' | 'codex' | 'workspace' | 'chat';
 
 export interface McpToolInfo {
   name: string;

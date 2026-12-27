@@ -3,14 +3,16 @@ import { ChevronLeft, ChevronRight, Copy, Plus } from '../../ui/icons';
 import type { McpServerConfig, McpServerSource } from '../../../engine/accessTypes';
 import { McpMark, McpServerIcon } from '../../ui/AccessBrandIcon';
 import {
+  canonicalMcpUrl,
   connectMcpServer,
   disconnectMcpServer,
   discoverLocalMcp,
   isMcpToolAllowed,
   isValidClientMcpUrl,
+  mcpTargetSummary,
+  mergeDiscoveredMcpServers,
   sanitizeMcpDisplayText,
   syncMcpStatus,
-  toMcpServerConfig,
   useMcpRuntime,
 } from '../../../engine/mcp/mcpClient';
 import { setSettings, toast, useStore } from '../../../store/store';
@@ -24,17 +26,10 @@ const SOURCE_LABELS: Record<McpServerSource, string> = {
   antigravity: 'Antigravity',
   codex: 'Codex',
   workspace: 'Workspace',
+  chat: 'Chat',
 };
 
 const EMPTY_SERVERS: McpServerConfig[] = [];
-
-function serverCommandPreview(server: McpServerConfig): string {
-  return sanitizeMcpDisplayText(
-    server.transport === 'stdio'
-      ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
-      : (server.url ?? ''),
-  );
-}
 
 function mcpRowMeta(server: McpServerConfig, rt: ReturnType<typeof useMcpRuntime>[string]) {
   const isConnected = rt?.status === 'connected';
@@ -47,7 +42,7 @@ function mcpRowMeta(server: McpServerConfig, rt: ReturnType<typeof useMcpRuntime
   const safeName = sanitizeMcpDisplayText(server.name);
   const safeSourceLabel = server.sourceLabel ? sanitizeMcpDisplayText(server.sourceLabel) : '';
   const safeEnvKeys = (server.envKeys ?? []).map(sanitizeMcpDisplayText);
-  const cmdPreview = serverCommandPreview(server);
+  const cmdPreview = mcpTargetSummary(server);
   const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
   const statusLabel = isConnected ? 'Connected' : isError ? 'Error' : isConnecting ? 'Connecting' : 'Stopped';
   const needsStdioConsent = server.transport === 'stdio' && !isConnected && !isConnecting;
@@ -75,6 +70,7 @@ export function McpServersSection() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [detailAuth, setDetailAuth] = useState('');
   const [addingUrl, setAddingUrl] = useState(false);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -132,6 +128,12 @@ export function McpServersSection() {
       setFormError('Use an https:// URL (or http://localhost / 127.0.0.1) without credentials or query parameters.');
       return;
     }
+    const canon = canonicalMcpUrl(cleanUrl);
+    const existing = servers.find((s) => s.transport === 'http' && s.url && canonicalMcpUrl(s.url) === canon);
+    if (existing) {
+      setFormError(`Already configured as "${sanitizeMcpDisplayText(existing.name)}".`);
+      return;
+    }
     let fallbackName = 'MCP Server';
     try { fallbackName = new URL(cleanUrl).hostname; } catch { /* ignore */ }
     const token = authHeader.trim();
@@ -173,32 +175,16 @@ export function McpServersSection() {
         setDiscoverNote('No local configs found');
         return;
       }
-      const byId = new Map(res.servers.map((item) => [item.id, item]));
-      let addedCount = 0;
-      let updatedCount = 0;
-      const toDisconnect: string[] = [];
+      let changed = false;
+      let toDisconnect: string[] = [];
       setSettings((s) => {
-        const cur = s.mcpServers ?? [];
-        const existingIds = new Set(cur.map((item) => item.id));
-        const refreshed = cur.map((existing) => {
-          const fresh = byId.get(existing.id);
-          if (!fresh) return existing;
-          const hashChanged = existing.configHash !== fresh.configHash || existing.transport !== fresh.transport;
-          if (hashChanged || existing.url !== fresh.url || existing.command !== fresh.command || existing.name !== fresh.name) {
-            updatedCount++;
-            if (hashChanged) toDisconnect.push(existing.id);
-            return toMcpServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools);
-          }
-          return existing;
-        });
-        const added = res.servers
-          .filter((item) => !existingIds.has(item.id))
-          .map((item) => toMcpServerConfig(item, false, '*'));
-        addedCount = added.length;
-        return added.length > 0 || updatedCount > 0 ? { mcpServers: [...refreshed, ...added] } : {};
+        const merged = mergeDiscoveredMcpServers(s.mcpServers ?? [], res.servers);
+        toDisconnect = merged.toDisconnect;
+        changed = merged.addedIds.length > 0 || merged.updatedIds.length > 0;
+        return changed ? { mcpServers: merged.next } : {};
       });
       for (const id of toDisconnect) void disconnectMcpServer(id);
-      if (addedCount === 0 && updatedCount === 0) setDiscoverNote('Up to date');
+      if (!changed) setDiscoverNote('Up to date');
     } finally {
       setDiscovering(false);
     }
@@ -256,12 +242,34 @@ export function McpServersSection() {
                 Stop
               </Button>
             ) : selectedServer.transport === 'http' ? (
-              <Button size="sm" variant="secondary" onClick={() => void handleConnect(selectedServer)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  const tok = detailAuth.trim() || undefined;
+                  setDetailAuth('');
+                  void handleConnect(selectedServer, tok);
+                }}
+              >
                 Connect
               </Button>
             ) : null}
           </div>
         </div>
+
+        {selectedServer.transport === 'http' && !meta.isConnected && !meta.isConnecting ? (
+          <label className="field">
+            <span className="field-label">Bearer token (optional · memory only)</span>
+            <input
+              type="password"
+              placeholder={selectedServer.hasAuth ? 'Re-enter token to reconnect' : 'Not saved to disk'}
+              value={detailAuth}
+              onChange={(e) => setDetailAuth(e.target.value)}
+              autoComplete="off"
+              aria-label="Reconnect MCP Bearer token"
+            />
+          </label>
+        ) : null}
 
         {meta.needsStdioConsent ? (
           <div className="set-warn mcp-confirm-card" role="region" aria-label={`Confirm running ${meta.safeName}`}>

@@ -195,3 +195,29 @@
 .q-ask .cc-seg button > svg { color: var(--select-on); }
 .q-ask .q-foot-gap { flex: 1; }
 .q-ask .q-count { font-variant-numeric: tabular-nums; color: var(--text-3); }
+
+/* Dedicated MCP consent card in chat (reuses McpServerIcon + monospace command box + direct-to-server secret inputs). */
+.mcp-consent-head { display: flex; align-items: center; gap: 0.625rem; }
+.mcp-consent-titles { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.mcp-consent-sub { font-size: var(--fs-xs); }
+.mcp-consent-body { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.mcp-consent-step-label { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.mcp-consent-meta { font-size: var(--fs-xs); display: flex; flex-direction: column; gap: 0.1875rem; }
+.mcp-consent-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4375rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.mcp-consent-warn svg { flex-shrink: 0; margin-top: 0.125rem; }
+.mcp-consent-auth-toggle { margin-top: 0.5rem; }
+.mcp-consent-env-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.mcp-consent-secret { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.625rem; }
+.mcp-consent-env-list .mcp-consent-secret { margin-top: 0; }
+.mcp-consent-secret-label { font-size: var(--fs-xs); color: var(--text-3); }

@@ -20,10 +20,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 612 | 494 |
+| [types.ts](../src/engine/types.ts) | 613 | 494 |
 | [store.ts](../src/store/store.ts) | 448 | 557 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 233 | 2 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 174 | 1 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 234 | 2 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 175 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 118 | 135 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 107 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 103 | 183 |
@@ -47,7 +47,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | --- | --- | --- |
 | `src` | 2 | 0 |
 | `src/components/assets` | 18 | 14 |
-| `src/components/chat` | 28 | 31 |
+| `src/components/chat` | 29 | 32 |
 | `src/components/composer` | 20 | 28 |
 | `src/components/designer` | 191 | 125 |
 | `src/components/gallery` | 16 | 17 |
@@ -58,7 +58,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 9 | 12 |
 | `src/components/ui` | 34 | 43 |
-| `src/engine` | 118 | 598 |
+| `src/engine` | 118 | 599 |
 | `src/engine/agent` | 69 | 196 |
 | `src/engine/color` | 24 | 32 |
 | `src/engine/commands` | 7 | 82 |
@@ -67,7 +67,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/fx` | 8 | 17 |
 | `src/engine/gpu` | 7 | 2 |
 | `src/engine/guides` | 1 | 1 |
-| `src/engine/mcp` | 2 | 1 |
+| `src/engine/mcp` | 2 | 2 |
 | `src/engine/money` | 4 | 12 |
 | `src/engine/nodecore` | 23 | 59 |
 | `src/engine/nodes` | 8 | 38 |
@@ -78,7 +78,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 623 |
 | `src/store` | 26 | 563 |
 
-336 de 1090 módulos no tienen ningún test que los importe directamente.
+337 de 1091 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

@@ -1,9 +1,10 @@
 // Server-side MCP bridge with explicit consent, passive discovery, DNS-pinned Streamable HTTP + isolated stdio transports, and strict bounds.
 import { spawn, execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { discoverLocalMcpServers, resolveDiscoveredMcpConfig } from './mcp-discover.js';
+import { discoverLocalMcpServers, redactArgs, resolveDiscoveredMcpConfig } from './mcp-discover.js';
 import {
   MCP_MAX_LINE_BYTES,
   MCP_RPC_TIMEOUT_MS,
@@ -18,6 +19,7 @@ import {
 export { isPrivateOrReservedIp, pinnedHttpPost, validateMcpUrl };
 
 const MAX_ACTIVE_SERVERS = 4;
+const MAX_STAGED_SERVERS = 16;
 const MAX_TOOLS_PER_SERVER = 64;
 const MAX_OUTPUT_CHARS = 32_000;
 const MAX_SCHEMA_BYTES = 8 * 1024;
@@ -327,6 +329,69 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
   const active = new Map();
   /** @type {Map<string, { session: { close: Function } | null, aborted: boolean }>} */
   const connecting = new Map();
+  /** @type {Map<string, { publicInfo: Record<string, any>, secrets: { args: string[], env: Record<string, string> } }>} */
+  const staged = new Map();
+
+  function stageStdio(payload) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('Invalid stage payload.');
+    }
+    if ('env' in payload && payload.env != null) {
+      throw new Error('Do not send env secret values when staging; pass envKeys names only.');
+    }
+    const rawCmd = typeof payload.command === 'string' ? payload.command.trim() : '';
+    if (!rawCmd || rawCmd.length > 200 || /[\r\n\0]/.test(rawCmd)) {
+      throw new Error('Invalid MCP stdio command.');
+    }
+    if (rawCmd.startsWith('./') || rawCmd.startsWith('../') || rawCmd.includes('/../')) {
+      throw new Error('Relative stdio command paths are not allowed.');
+    }
+    const rawArgs = Array.isArray(payload.args) ? payload.args : [];
+    if (rawArgs.length > 32) throw new Error('Too many MCP command arguments (max 32).');
+    const args = [];
+    for (const a of rawArgs) {
+      if (typeof a !== 'string' || a.length > 512 || /[\r\n\0]/.test(a)) {
+        throw new Error('Invalid MCP command argument.');
+      }
+      args.push(a);
+    }
+    const rawEnvKeys = Array.isArray(payload.envKeys) ? payload.envKeys : [];
+    if (rawEnvKeys.length > 16) throw new Error('Too many envKeys (max 16).');
+    const envKeys = [];
+    for (const k of rawEnvKeys) {
+      if (typeof k !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k)) {
+        throw new Error(`Invalid env key name "${String(k)}".`);
+      }
+      if (isBlockedEnvKey(k)) {
+        throw new Error(`Protected environment variable "${k}" cannot be configured for MCP servers.`);
+      }
+      if (!envKeys.includes(k)) envKeys.push(k);
+    }
+    const name = typeof payload.name === 'string' && payload.name.trim()
+      ? payload.name.trim().slice(0, 80)
+      : rawCmd;
+    const slug = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'server';
+    const canonical = JSON.stringify({ transport: 'stdio', source: 'chat', name, command: rawCmd, args, envKeys });
+    const configHash = createHash('sha256').update(canonical).digest('hex');
+    const id = `mcp_chat_${slug}_${configHash.slice(0, 6)}`;
+    const publicInfo = {
+      id,
+      name,
+      transport: 'stdio',
+      source: 'chat',
+      sourceLabel: 'Proposed in chat',
+      command: rawCmd,
+      args: redactArgs(args),
+      configHash,
+      ...(envKeys.length ? { envKeys } : {}),
+    };
+    if (staged.size >= MAX_STAGED_SERVERS && !staged.has(id)) {
+      const oldest = staged.keys().next().value;
+      if (oldest) staged.delete(oldest);
+    }
+    staged.set(id, { publicInfo, secrets: { args, env: {} } });
+    return publicInfo;
+  }
 
   const cleanupAll = (immediate = false) => {
     liveBridges.delete(cleanupAll);
@@ -360,7 +425,8 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
 
     let session = null;
     try {
-      const discovered = id.startsWith('mcp_') ? await resolveDiscoveredMcpConfig(id, discoverOpts) : null;
+      const stagedEntry = staged.get(id) ?? null;
+      const discovered = stagedEntry ?? (id.startsWith('mcp_') ? await resolveDiscoveredMcpConfig(id, discoverOpts) : null);
       if (token.aborted) throw new Error('MCP connection was stopped.');
 
       const transport = discovered ? discovered.publicInfo.transport : payload.transport;
@@ -370,7 +436,7 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
 
       if (discovered) {
         if (typeof payload.expectedConfigHash !== 'string' || payload.expectedConfigHash !== discovered.publicInfo.configHash) {
-          throw new Error('MCP server configuration changed on disk since discovery. Re-detect and confirm again.');
+          throw new Error('MCP server configuration changed since review. Re-detect and confirm again.');
         }
       }
 
@@ -387,12 +453,20 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
         session = createHttpSession(check.url, headers, { dnsLookup, maxResponseBytes, timeoutMs });
       } else if (transport === 'stdio') {
         if (!discovered || discovered.publicInfo.transport !== 'stdio') {
-          throw new Error('Local stdio MCP servers must be discovered from a local MCP config file before connecting.');
+          throw new Error('Local stdio MCP servers must be discovered or staged before connecting.');
+        }
+        const mergedEnv = { ...(discovered.secrets.env ?? {}) };
+        if (payload.ephemeralEnv && typeof payload.ephemeralEnv === 'object' && !Array.isArray(payload.ephemeralEnv)) {
+          const allowedKeys = new Set(discovered.publicInfo.envKeys ?? []);
+          for (const [k, v] of Object.entries(payload.ephemeralEnv)) {
+            if (!allowedKeys.has(k) || isBlockedEnvKey(k)) continue;
+            if (typeof v === 'string' && !/[\r\n\0]/.test(v) && v.length <= 4096) mergedEnv[k] = v;
+          }
         }
         session = createStdioSession(
           discovered.publicInfo.command,
           discovered.secrets.args,
-          discovered.secrets.env ?? {},
+          mergedEnv,
           () => {
             if (active.get(id)?.session === session) active.delete(id);
           },
@@ -495,6 +569,10 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
       if (path === '/mcp/discover') {
         return send(200, await discoverLocalMcpServers(discoverOpts));
       }
+      if (path === '/mcp/stage') {
+        const body = await readJsonBody(req);
+        return send(200, { server: stageStdio(body) });
+      }
       if (path === '/mcp/status') {
         return send(200, status());
       }
@@ -521,5 +599,5 @@ export function createMcpBridge({ workspaceRoot = '', homeDir = undefined, dnsLo
     }
   }
 
-  return { connect, disconnect, status, callTool, handle, cleanupAll };
+  return { connect, disconnect, status, callTool, stageStdio, handle, cleanupAll };
 }
