@@ -44,6 +44,7 @@ const AREAS: Record<string, string> = {
   sessions: 'list, create, rename, pin and title sessions',
   projects: 'create, list, update, delete and organize projects (sessions, assets, library, documents)',
   documents: 'list, read, update and delete project documents (md, txt, docx, pdf, svg)',
+  mcp: 'list, detect, add (by URL), connect, disconnect and remove MCP servers (adding or connecting always asks the user\'s consent)',
 };
 const NEEDS_APPROVAL = 'needs the user\'s approval';
 const DOC_CREATORS = new Set(['designer.doc.new', 'designer.doc.ensure', 'designer.doc.from_asset']);
@@ -55,8 +56,8 @@ export function createsCommandDoc(id: string, space: unknown): boolean {
 const ON_DOC_HINT = ' (target a new doc from an earlier step with "on": "$1.doc", or pass an id from designer.doc.list)';
 const visible = <T extends { id: string }>(items: T[]) => items.filter((item) => !AGENT_HIDDEN[item.id]);
 const areaOf = (id: string) => id.slice(0, id.indexOf('.'));
-const formatLine = (f: { id: string; signature?: string; description?: string; title: string; effect: string; available?: unknown }) =>
-  `${f.id} ${f.signature} — ${f.description ?? f.title}${f.effect === 'spend' || f.effect === 'delete' ? ` [${NEEDS_APPROVAL}]` : ''}${typeof f.available === 'string' ? ` [not now: ${f.available}]` : ''}`;
+const formatLine = (f: { id: string; signature?: string; description?: string; title: string; effect: string; consent?: boolean; available?: unknown }) =>
+  `${f.id} ${f.signature} — ${f.description ?? f.title}${f.consent || f.effect === 'spend' || f.effect === 'delete' ? ` [${NEEDS_APPROVAL}]` : ''}${typeof f.available === 'string' ? ` [not now: ${f.available}]` : ''}`;
 
 let catalogCache: { size: number; text: string } | undefined;
 /** Static one-line reference of every command the agent may call, for the cached system prompt. Byte-identical across calls. */

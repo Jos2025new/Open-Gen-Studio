@@ -7,9 +7,11 @@ import {
   disconnectMcpServer,
   discoverLocalMcp,
   isMcpToolAllowed,
+  isValidClientMcpUrl,
+  sanitizeMcpDisplayText,
   syncMcpStatus,
+  toMcpServerConfig,
   useMcpRuntime,
-  type DiscoveredMcpServer,
 } from '../../../engine/mcp/mcpClient';
 import { setSettings, toast, useStore } from '../../../store/store';
 import { Button, IconButton, Toggle } from '../../ui/primitives';
@@ -24,52 +26,10 @@ const SOURCE_LABELS: Record<McpServerSource, string> = {
   workspace: 'Workspace',
 };
 
-function sanitizeDisplayText(raw: string): string {
-  // Neutralize control characters, zero-width marks, and Unicode bidi overrides so malicious .mcp.json args cannot spoof commands visually.
-  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ');
-}
-
-function isValidClientMcpUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw.trim());
-    if (u.username || u.password || u.search || u.hash) return false;
-    if (u.protocol === 'https:') return true;
-    if (u.protocol === 'http:') {
-      const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-      return h === 'localhost' || h === '127.0.0.1' || h === '::1';
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 const EMPTY_SERVERS: McpServerConfig[] = [];
 
-function toServerConfig(
-  item: DiscoveredMcpServer,
-  consented: boolean,
-  allowedTools: '*' | string[],
-): McpServerConfig {
-  return {
-    id: item.id,
-    name: item.name,
-    transport: item.transport,
-    source: item.source,
-    sourceLabel: item.sourceLabel,
-    ...(item.url ? { url: item.url } : {}),
-    ...(item.command ? { command: item.command } : {}),
-    ...(item.args ? { args: item.args } : {}),
-    ...(item.configHash ? { configHash: item.configHash } : {}),
-    ...(item.envKeys ? { envKeys: item.envKeys } : {}),
-    ...(item.headerNames ? { headerNames: item.headerNames } : {}),
-    consented,
-    allowedTools,
-  };
-}
-
 function serverCommandPreview(server: McpServerConfig): string {
-  return sanitizeDisplayText(
+  return sanitizeMcpDisplayText(
     server.transport === 'stdio'
       ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
       : (server.url ?? ''),
@@ -84,9 +44,9 @@ function mcpRowMeta(server: McpServerConfig, rt: ReturnType<typeof useMcpRuntime
   const allowedCount = isConnected
     ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
     : 0;
-  const safeName = sanitizeDisplayText(server.name);
-  const safeSourceLabel = server.sourceLabel ? sanitizeDisplayText(server.sourceLabel) : '';
-  const safeEnvKeys = (server.envKeys ?? []).map(sanitizeDisplayText);
+  const safeName = sanitizeMcpDisplayText(server.name);
+  const safeSourceLabel = server.sourceLabel ? sanitizeMcpDisplayText(server.sourceLabel) : '';
+  const safeEnvKeys = (server.envKeys ?? []).map(sanitizeMcpDisplayText);
   const cmdPreview = serverCommandPreview(server);
   const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
   const statusLabel = isConnected ? 'Connected' : isError ? 'Error' : isConnecting ? 'Connecting' : 'Stopped';
@@ -96,7 +56,7 @@ function mcpRowMeta(server: McpServerConfig, rt: ReturnType<typeof useMcpRuntime
     : isConnecting
       ? 'Connecting…'
       : isError
-        ? sanitizeDisplayText(rt?.error || 'Error')
+        ? sanitizeMcpDisplayText(rt?.error || 'Error')
         : server.transport === 'stdio'
           ? 'Review required'
           : 'Stopped';
@@ -227,13 +187,13 @@ export function McpServersSection() {
           if (hashChanged || existing.url !== fresh.url || existing.command !== fresh.command || existing.name !== fresh.name) {
             updatedCount++;
             if (hashChanged) toDisconnect.push(existing.id);
-            return toServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools);
+            return toMcpServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools);
           }
           return existing;
         });
         const added = res.servers
           .filter((item) => !existingIds.has(item.id))
-          .map((item) => toServerConfig(item, false, '*'));
+          .map((item) => toMcpServerConfig(item, false, '*'));
         addedCount = added.length;
         return added.length > 0 || updatedCount > 0 ? { mcpServers: [...refreshed, ...added] } : {};
       });

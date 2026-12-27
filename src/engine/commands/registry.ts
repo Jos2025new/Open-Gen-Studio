@@ -99,6 +99,7 @@ export interface FoundCommand {
   description?: string;
   aliases?: readonly string[];
   effect: Effect;
+  consent?: boolean;
   needs?: readonly TargetKey[];
   /** Present when `on` was given: `true` or the reason. */
   available?: Availability;
@@ -132,6 +133,7 @@ export function findCommands(query: FindQuery = {}): FoundCommand[] {
       if (!words.every((word) => hay.includes(word))) continue;
     }
     const item: FoundCommand = { id: spec.id, title: spec.title, effect: spec.effect };
+    if (spec.consent) item.consent = true;
     if (spec.description) item.description = spec.description;
     if (spec.aliases?.length) item.aliases = spec.aliases;
     if (spec.needs?.length) item.needs = spec.needs;

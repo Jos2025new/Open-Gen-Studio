@@ -54,6 +54,55 @@ function setRuntime(id: string, entry: McpRuntimeEntry | null) {
   emit();
 }
 
+/** Read-only snapshot of live MCP runtime entries (for commands & non-React callers). */
+export function getMcpRuntimeSnapshot(): RuntimeMap {
+  return runtimeState;
+}
+
+/** Neutralizes control characters, zero-width marks, and Unicode bidi overrides for safe display. */
+export function sanitizeMcpDisplayText(raw: string): string {
+  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ');
+}
+
+/** Validates a manual MCP URL (https:// or loopback http://, no credentials, query, or fragment). */
+export function isValidClientMcpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    if (u.username || u.password || u.search || u.hash) return false;
+    if (u.protocol === 'https:') return true;
+    if (u.protocol === 'http:') {
+      const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Converts a passively discovered server descriptor into a persisted McpServerConfig (without secrets). */
+export function toMcpServerConfig(
+  item: DiscoveredMcpServer,
+  consented: boolean,
+  allowedTools: '*' | string[],
+): McpServerConfig {
+  return {
+    id: item.id,
+    name: item.name,
+    transport: item.transport,
+    source: item.source,
+    sourceLabel: item.sourceLabel,
+    ...(item.url ? { url: item.url } : {}),
+    ...(item.command ? { command: item.command } : {}),
+    ...(item.args ? { args: item.args } : {}),
+    ...(item.configHash ? { configHash: item.configHash } : {}),
+    ...(item.envKeys ? { envKeys: item.envKeys } : {}),
+    ...(item.headerNames ? { headerNames: item.headerNames } : {}),
+    consented,
+    allowedTools,
+  };
+}
+
 /** Reactive hook returning live server connection status and discovered tools per MCP server id. */
 export function useMcpRuntime(): RuntimeMap {
   return useSyncExternalStore(

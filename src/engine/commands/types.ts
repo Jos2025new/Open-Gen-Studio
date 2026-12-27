@@ -60,6 +60,8 @@ export interface CommandSpec<A = unknown, R = unknown> {
   /** The arguments. Checked only for callers at the boundary; the interface is typed and is not checked. */
   args: z.ZodType<A>;
   effect: Effect;
+  /** When true, non-UI callers must obtain explicit user consent (and frozen review match) even for `write` commands. */
+  consent?: boolean;
   /** The parts of `on` this command cannot run without. */
   needs?: readonly TargetKey[];
   /** The undo histories this call changes, as `kind:id` ("designer:doc_1"). One call or sequence = one step in each. */

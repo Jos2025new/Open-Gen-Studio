@@ -21,7 +21,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 612 | 494 |
-| [store.ts](../src/store/store.ts) | 447 | 556 |
+| [store.ts](../src/store/store.ts) | 448 | 557 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 233 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 174 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 118 | 135 |
@@ -59,15 +59,15 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/studio` | 9 | 12 |
 | `src/components/ui` | 34 | 43 |
 | `src/engine` | 118 | 598 |
-| `src/engine/agent` | 69 | 195 |
+| `src/engine/agent` | 69 | 196 |
 | `src/engine/color` | 24 | 32 |
-| `src/engine/commands` | 7 | 81 |
+| `src/engine/commands` | 7 | 82 |
 | `src/engine/design` | 235 | 384 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 17 |
 | `src/engine/gpu` | 7 | 2 |
 | `src/engine/guides` | 1 | 1 |
-| `src/engine/mcp` | 1 | 1 |
+| `src/engine/mcp` | 2 | 1 |
 | `src/engine/money` | 4 | 12 |
 | `src/engine/nodecore` | 23 | 59 |
 | `src/engine/nodes` | 8 | 38 |
@@ -75,10 +75,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 4 |
 | `src/engine/providers` | 19 | 109 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 51 | 622 |
-| `src/store` | 26 | 562 |
+| `src/lib` | 51 | 623 |
+| `src/store` | 26 | 563 |
 
-335 de 1089 módulos no tienen ningún test que los importe directamente.
+336 de 1090 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
@@ -107,6 +107,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 - [paint.commands.ts](../src/engine/design/paint.commands.ts)
 - [pdfx4.commands.ts](../src/engine/design/pdfx4.commands.ts)
 - [proof.commands.ts](../src/engine/design/proof.commands.ts)
+- [commands.ts](../src/engine/mcp/commands.ts)
 - [generation.ts](../src/engine/nodecore/generation.ts)
 - [asset.node.ts](../src/engine/nodecore/types/asset.node.ts)
 - [audio.node.ts](../src/engine/nodecore/types/audio.node.ts)

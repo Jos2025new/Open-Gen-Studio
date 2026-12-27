@@ -1,7 +1,7 @@
 import { decideCommandApproval } from '../../engine/agent/commandCalls';
 import type { CommandApprovalFeedItem, CommandApprovalStep } from '../../engine/types';
 import { formatUsd } from '../../lib/format';
-import { CircleAlert, Trash, Wand } from '../ui/icons';
+import { CircleAlert, Plug, Trash, Wand } from '../ui/icons';
 import { Button, costLabel } from '../ui/primitives';
 import { useBudgetVerdict } from '../ui/useBudgetVerdict';
 
@@ -33,7 +33,9 @@ export function CommandApprovalCard({ item, sessionId }: { item: CommandApproval
         ? `${item.steps.length} actions (spend & delete)`
         : hasSpend
           ? `Run ${item.steps.length} steps`
-          : `Delete (${item.steps.length} steps)`;
+          : hasDelete
+            ? `Delete (${item.steps.length} steps)`
+            : `Approve ${item.steps.length} actions`;
 
   return (
     <article className={`plan-card cc-w st-${item.status}`}>
@@ -48,12 +50,12 @@ export function CommandApprovalCard({ item, sessionId }: { item: CommandApproval
             <li key={s.step} className="plan-step">
               <span className="step-main">
                 <span className={`kind-icon k-${s.effect === 'delete' ? 'layer' : 'op'}`}>
-                  {s.effect === 'delete' ? <Trash size={13} /> : <Wand size={13} />}
+                  {s.effect === 'delete' ? <Trash size={13} /> : s.cmd.startsWith('mcp.') ? <Plug size={13} /> : <Wand size={13} />}
                 </span>
                 <span className="step-num num">{s.step}</span>
                 <span className="step-title">{s.title}</span>
                 <span className="step-detail faint">{[s.cmd, summary].filter(Boolean).join(' · ')}</span>
-                <span className="step-cost faint num">{s.effect === 'spend' ? costLabel(s.estimate) : 'Delete'}</span>
+                <span className="step-cost faint num">{s.effect === 'spend' ? costLabel(s.estimate) : s.effect === 'delete' ? 'Delete' : 'Consent'}</span>
               </span>
               {s.details?.map((detail, index) => <small key={index} className="step-detail faint">{detail}</small>)}
             </li>

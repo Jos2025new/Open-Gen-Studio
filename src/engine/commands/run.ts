@@ -149,10 +149,10 @@ export function getApprover(): Approver | null {
   return approver;
 }
 
-/** Spending and deleting always ask when the caller is not the user's own click; from outside, writing asks too. */
-export function needsApproval(effect: Effect, caller: Caller): boolean {
+/** Spending, deleting, and explicit-consent commands always ask when the caller is not the user's own click; from outside, writing asks too. */
+export function needsApproval(effect: Effect, caller: Caller, consent?: boolean): boolean {
   if (caller === 'ui') return false;
-  return effect === 'spend' || effect === 'delete' || (caller === 'external' && effect === 'write');
+  return Boolean(consent) || effect === 'spend' || effect === 'delete' || (caller === 'external' && effect === 'write');
 }
 
 // --- References between steps ---------------------------------------------------------------------------------------
@@ -312,9 +312,9 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
   }
 
   const activeApprover = options.approver ?? approver;
-  const lastAskIndex = options.resume ? -1 : steps.reduce((last, { spec }, i) => (needsApproval(spec.effect, options.caller) ? i : last), -1);
+  const lastAskIndex = options.resume ? -1 : steps.reduce((last, { spec }, i) => (needsApproval(spec.effect, options.caller, spec.consent) ? i : last), -1);
   if (lastAskIndex >= 0 && !activeApprover) {
-    const firstAsk = steps.findIndex(({ spec }) => needsApproval(spec.effect, options.caller));
+    const firstAsk = steps.findIndex(({ spec }) => needsApproval(spec.effect, options.caller, spec.consent));
     return fail(new CommandError('denied', "This needs the user's approval and nothing here can ask for it.", firstAsk + 1));
   }
 
@@ -362,10 +362,10 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
       const stepPass = budgetPass ?? (approvalTicketId && on.session ? ticketBudgetPass(on.session, approvalTicketId, `cmd:${i + 1}`) : undefined);
       const ctx: CommandContext = { on, caller: options.caller, signal: options.signal, ...(stepPass ? { budgetPass: stepPass } : {}) };
       const reviewed = reviews[i + 1];
-      if (spec.effect === 'spend' && needsApproval(spec.effect, options.caller)) {
+      if ((spec.effect === 'spend' || spec.consent) && needsApproval(spec.effect, options.caller, spec.consent)) {
         const current = commandReview(spec, ctx, args);
         if (reviewed?.signature !== current.signature) {
-          options.onReviewChanged?.({ args, on, review: current, estimate: previewEstimate(spec, ctx, args) });
+          options.onReviewChanged?.({ args, on, review: current, estimate: spec.effect === 'spend' ? previewEstimate(spec, ctx, args) : FREE });
           throw new Error(COMMAND_REVIEW_CHANGED);
         }
         ctx.reviewed = current;
@@ -409,7 +409,7 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
       for (let i = 0; i < lastAskIndex; i++) {
         const step = steps[i];
         const ran = steps.map((s) => s.ran);
-        if (!needsApproval(step.spec.effect, options.caller) && canResolveRefs(step.rawOn, ran) && canResolveRefs(step.rawArgs, ran)) {
+        if (!needsApproval(step.spec.effect, options.caller, step.spec.consent) && canResolveRefs(step.rawOn, ran) && canResolveRefs(step.rawArgs, ran)) {
           const pending = runStep(i, bufferedEchoes);
           if (pending) await pending;
         }
@@ -426,7 +426,7 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
     try {
       for (let i = 0; i < steps.length; i++) {
         const step = steps[i];
-        if (!needsApproval(step.spec.effect, options.caller)) continue;
+        if (!needsApproval(step.spec.effect, options.caller, step.spec.consent)) continue;
         if (!step.onReady && canResolveRefs(step.rawOn, ran)) {
           const target = targetShape.safeParse(refs(step.rawOn, i + 1, results));
           if (!target.success) throw new CommandError('ref', `${step.spec.id}: a reference in "on" must give an id (text).`, i + 1);
@@ -444,7 +444,7 @@ export async function run(input: unknown, options: RunOptions): Promise<RunResul
         const ctx = { on: previewOn, caller: options.caller, signal: options.signal };
         const spends = step.spec.effect === 'spend';
         const estimate = spends ? previewEstimate(step.spec, ctx, previewArgs) : FREE;
-        const review = spends && step.ready && step.onReady ? commandReview(step.spec, ctx, previewArgs) : undefined;
+        const review = (spends || step.spec.consent) && step.ready && step.onReady ? commandReview(step.spec, ctx, previewArgs) : undefined;
         if (review) reviews[i + 1] = review;
         asks.push({ review, step: i + 1, cmd: step.spec.id, title: step.spec.title, effect: step.spec.effect, args: previewArgs, on: previewOn, estimate });
       }
