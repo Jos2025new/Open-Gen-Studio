@@ -38,7 +38,7 @@ export interface McpToolInfo {
   annotations?: McpToolAnnotations;
 }
 
-export type McpToolApprovalPolicy = 'always' | 'ask';
+export type McpToolApprovalEntry = { policy: 'always'; schemaHash: string } | { policy: 'ask' };
 
 /** User-configured or locally discovered MCP server stored in Settings (never executes until consented). */
 export interface McpServerConfig {
@@ -60,8 +60,8 @@ export interface McpServerConfig {
   consented: boolean;
   /** Capability-level consent: list of allowed tool names, or '*' for all tools of this server. */
   allowedTools: string[] | '*';
-  /** Per-tool invocation approval policy ('ask' by default; 'always' skips per-call confirmation unless schema changes). */
-  toolApproval?: Record<string, McpToolApprovalPolicy>;
+  /** Per-tool invocation approval policy ('ask' by default; 'always' is bound to schemaHash and auto-invalidates on rug-pull). */
+  toolApproval?: Record<string, McpToolApprovalEntry>;
 }
 
 /** User-configured loopback OpenAI-compatible gateway (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */

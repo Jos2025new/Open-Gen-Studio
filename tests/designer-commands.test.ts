@@ -201,7 +201,7 @@ describe('the agent: find_commands and run_commands', () => {
     expect(lines).toContain('designer.layer.move {layer: string, dir: 1|-1} — One place up (1) or down (-1) in the stack.');
     expect(lines.find((l) => l.startsWith('designer.doc.undo'))).toBe('designer.doc.undo {} — Takes back the last change of the document. [not now: Nothing to undo.]');
     expect(findCommandsTool(sid, { text: 'opacity' }).text.split('\n')).toHaveLength(2);
-    expect(findCommandsTool(sid, { text: 'zzz' })).toEqual({ text: 'No command matches. Areas: designer, nodes, studio, library, skills, models, sessions, projects, documents.', done: false });
+    expect(findCommandsTool(sid, { text: 'zzz' })).toEqual({ text: 'No command matches. Areas: designer, nodes, studio, library, skills, models, sessions, projects, documents, mcp.', done: false });
     expect(findCommandsTool(sid, { area: 3 }).text).toMatch(/^Invalid find_commands input: area/);
   });
 

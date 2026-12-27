@@ -5,7 +5,7 @@ export const MODERN_VERSIONS = ['2026-07-28'];
 export const LEGACY_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 export const MCP_CLIENT_INFO = { name: 'open-gen-studio', version: '0.6.0' };
 
-const FALLBACK_RPC_CODES = new Set([-32601, -32600, -32602, -32020]);
+const FALLBACK_RPC_CODES = new Set([-32601, -32600, -32602, -32603, -32020]);
 
 /** Builds a declarative transport profile for a negotiated MCP protocol era and version. */
 export function createProtocolProfile(era, version, { sendHeaderOnInit = true } = {}) {
@@ -41,11 +41,25 @@ export function createProtocolProfile(era, version, { sendHeaderOnInit = true } 
   };
 }
 
+function cleanMetaText(raw, maxLen = 120) {
+  return String(raw || '')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function extractServerInfo(res) {
-  if (!res || typeof res !== 'object') return null;
-  if (res.serverInfo && typeof res.serverInfo === 'object') return res.serverInfo;
-  const metaInfo = res._meta && typeof res._meta === 'object' ? res._meta['io.modelcontextprotocol/serverInfo'] : null;
-  return metaInfo && typeof metaInfo === 'object' ? metaInfo : null;
+  if (!res || typeof res !== 'object' || Array.isArray(res)) return null;
+  const candidate = (res.serverInfo && typeof res.serverInfo === 'object' && !Array.isArray(res.serverInfo))
+    ? res.serverInfo
+    : (res._meta && typeof res._meta === 'object' && !Array.isArray(res._meta)
+        ? res._meta['io.modelcontextprotocol/serverInfo']
+        : null);
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
+  const out = {};
+  if (typeof candidate.name === 'string' && candidate.name.trim()) out.name = cleanMetaText(candidate.name, 120);
+  if (typeof candidate.version === 'string' && candidate.version.trim()) out.version = cleanMetaText(candidate.version, 64);
+  return Object.keys(out).length ? out : null;
 }
 
 async function initializeLegacy(session, requestedVersion, isAborted) {

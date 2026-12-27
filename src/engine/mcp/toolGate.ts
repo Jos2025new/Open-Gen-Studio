@@ -29,11 +29,19 @@ interface PendingToolGate {
 
 const pendingToolGates = new Map<string, PendingToolGate>();
 
+function sanitizeKeepNewlines(raw: string): string {
+  return raw.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ');
+}
+
 function formatArgsPreview(args: unknown): string {
   try {
-    const raw = JSON.stringify(args && typeof args === 'object' ? args : {}, null, 2);
-    const clean = sanitizeMcpDisplayText(raw);
-    return clean.length > 1200 ? `${clean.slice(0, 1200)}\n…[truncated]` : clean;
+    const obj = args && typeof args === 'object' ? args : {};
+    const raw = JSON.stringify(obj, null, 2);
+    const clean = sanitizeKeepNewlines(raw);
+    if (clean.length <= 1200) return clean;
+    const keys = !Array.isArray(obj) ? Object.keys(obj as Record<string, unknown>).map((k) => sanitizeMcpDisplayText(k)) : [];
+    const keyNote = keys.length ? `; all keys: ${keys.join(', ')}` : '';
+    return `${clean.slice(0, 1200)}\n…[truncated${keyNote}]`;
   } catch {
     return '{}';
   }
@@ -51,7 +59,13 @@ export function decideMcpToolApproval(sessionId: string, itemId: string, decisio
     const cur = useStore.getState().settings.mcpServers ?? [];
     const next = cur.map((s) => (
       s.id === entry.serverId
-        ? { ...s, toolApproval: { ...(s.toolApproval ?? {}), [entry.toolName]: 'always' as const } }
+        ? {
+            ...s,
+            toolApproval: {
+              ...(s.toolApproval ?? {}),
+              [entry.toolName]: { policy: 'always' as const, schemaHash: entry.schemaHash },
+            },
+          }
         : s
     ));
     setSettings({ mcpServers: next });
@@ -70,7 +84,7 @@ export function hasPendingMcpToolGate(itemId: string): boolean {
 /**
  * Checks per-call approval before invoking an MCP tool.
  * - Never auto-approves solely on server-reported `readOnlyHint` (untrusted per MCP 2026-07-28).
- * - Session approvals are bound to SHA-256(name + description + inputSchema + annotations) to defeat rug-pull changes.
+ * - Both session and persisted 'always' approvals are bound to SHA-256(name + description + inputSchema + annotations) to defeat rug-pull changes.
  * - Pauses turn guards while awaiting human confirmation and resolves as canceled on AbortSignal.
  */
 export async function awaitMcpToolApproval(opts: {
@@ -81,7 +95,7 @@ export async function awaitMcpToolApproval(opts: {
   args: unknown;
   server: McpServerConfig;
   signal?: AbortSignal;
-}): Promise<{ approved: boolean; reason?: string }> {
+}): Promise<{ approved: boolean; schemaHash?: string; reason?: string }> {
   const { sessionId, workspace, owner, ref, args, server, signal } = opts;
   if (signal?.aborted) return { approved: false, reason: 'Turn was stopped before MCP tool execution.' };
 
@@ -89,10 +103,11 @@ export async function awaitMcpToolApproval(opts: {
   const destructive = ref.tool.annotations?.destructiveHint === true;
 
   if (isMcpToolSessionAllowed(sessionId, ref.serverId, ref.toolName, schemaHash)) {
-    return { approved: true };
+    return { approved: true, schemaHash };
   }
-  if (!destructive && server.toolApproval?.[ref.toolName] === 'always') {
-    return { approved: true };
+  const savedPolicy = server.toolApproval?.[ref.toolName];
+  if (!destructive && savedPolicy && typeof savedPolicy === 'object' && savedPolicy.policy === 'always' && savedPolicy.schemaHash === schemaHash) {
+    return { approved: true, schemaHash };
   }
 
   const ann = ref.tool.annotations;
@@ -160,7 +175,7 @@ export async function awaitMcpToolApproval(opts: {
     if (decision === 'cancel') {
       return { approved: false, reason: `User denied MCP tool call "${ref.toolName}" on "${ref.serverName}".` };
     }
-    return { approved: true };
+    return { approved: true, schemaHash };
   } finally {
     resumeTurnGuards(sessionId);
   }

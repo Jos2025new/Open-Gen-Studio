@@ -4,6 +4,7 @@ import type { McpServerConfig, McpServerSource } from '../../../engine/accessTyp
 import { McpMark, McpServerIcon } from '../../ui/AccessBrandIcon';
 import {
   canonicalMcpUrl,
+  computeMcpToolSchemaHash,
   connectMcpServer,
   disconnectMcpServer,
   discoverLocalMcp,
@@ -332,7 +333,8 @@ export function McpServersSection() {
             {meta.tools.map((tool) => {
               const checked = isMcpToolAllowed(selectedServer, tool.name);
               const isDestructive = tool.annotations?.destructiveHint === true;
-              const isAuto = !isDestructive && selectedServer.toolApproval?.[tool.name] === 'always';
+              const savedEntry = selectedServer.toolApproval?.[tool.name];
+              const isAuto = !isDestructive && Boolean(savedEntry && typeof savedEntry === 'object' && savedEntry.policy === 'always' && savedEntry.schemaHash);
               return (
                 <div key={tool.name} className="mcp-subrow">
                   <div className="mcp-tool-label">
@@ -344,9 +346,19 @@ export function McpServersSection() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => updateServer(selectedServer.id, {
-                          toolApproval: { ...(selectedServer.toolApproval ?? {}), [tool.name]: isAuto ? 'ask' : 'always' },
-                        })}
+                        onClick={() => {
+                          if (isAuto) {
+                            updateServer(selectedServer.id, {
+                              toolApproval: { ...(selectedServer.toolApproval ?? {}), [tool.name]: { policy: 'ask' } },
+                            });
+                          } else {
+                            void computeMcpToolSchemaHash(tool).then((schemaHash) => {
+                              updateServer(selectedServer.id, {
+                                toolApproval: { ...(selectedServer.toolApproval ?? {}), [tool.name]: { policy: 'always', schemaHash } },
+                              });
+                            });
+                          }
+                        }}
                         aria-label={`Toggle per-call confirmation for ${tool.name}`}
                       >
                         {isAuto ? 'Auto' : 'Ask'}

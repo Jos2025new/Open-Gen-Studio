@@ -122,7 +122,11 @@ export function mergeDiscoveredMcpServers(
     if (hashChanged || existing.url !== fresh.url || existing.command !== fresh.command || existing.name !== fresh.name) {
       updatedIds.push(existing.id);
       if (hashChanged) toDisconnect.push(existing.id);
-      return toMcpServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools);
+      return {
+        ...toMcpServerConfig(fresh, hashChanged ? false : existing.consented, existing.allowedTools),
+        ...(!hashChanged && existing.hasAuth ? { hasAuth: true } : {}),
+        ...(!hashChanged && existing.toolApproval ? { toolApproval: existing.toolApproval } : {}),
+      };
     }
     return existing;
   });
@@ -142,25 +146,28 @@ export interface EphemeralMcpSecret {
 }
 
 const pendingSecrets = new Map<string, EphemeralMcpSecret>();
-const sessionToolApprovals = new Map<string, string>();
+const sessionToolApprovals = new Map<string, Map<string, string>>();
 let lastDiscovered = new Map<string, DiscoveredMcpServer>();
 
-function sessionToolKey(sessionId: string, serverId: string, toolName: string): string {
-  return `${sessionId}::${serverId}::${toolName}`;
+async function sha256Hex(canonical: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function toolApprovalPairKey(serverId: string, toolName: string): string {
+  return JSON.stringify([serverId, toolName]);
 }
 
 /** Deterministic SHA-256 fingerprint of a tool's contract (detects rug-pull schema/description changes on reconnect). */
 export async function computeMcpToolSchemaHash(
   tool: Pick<McpToolInfo, 'name' | 'description' | 'inputSchema' | 'annotations'>,
 ): Promise<string> {
-  const canonical = JSON.stringify({
+  return sha256Hex(JSON.stringify({
     name: tool.name,
     description: tool.description ?? '',
     inputSchema: tool.inputSchema ?? {},
     annotations: tool.annotations ?? null,
-  });
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }));
 }
 
 /** True if this tool (with matching schemaHash) was already approved for the current session in RAM. */
@@ -170,7 +177,7 @@ export function isMcpToolSessionAllowed(
   toolName: string,
   schemaHash: string,
 ): boolean {
-  return sessionToolApprovals.get(sessionToolKey(sessionId, serverId, toolName)) === schemaHash;
+  return sessionToolApprovals.get(sessionId)?.get(toolApprovalPairKey(serverId, toolName)) === schemaHash;
 }
 
 /** Grants RAM-only session approval bound to the current tool schemaHash. */
@@ -180,7 +187,12 @@ export function grantMcpToolSessionAllow(
   toolName: string,
   schemaHash: string,
 ): void {
-  sessionToolApprovals.set(sessionToolKey(sessionId, serverId, toolName), schemaHash);
+  let map = sessionToolApprovals.get(sessionId);
+  if (!map) {
+    map = new Map();
+    sessionToolApprovals.set(sessionId, map);
+  }
+  map.set(toolApprovalPairKey(serverId, toolName), schemaHash);
 }
 
 /** Clears RAM session tool approvals (for one session or all). */
@@ -189,10 +201,7 @@ export function clearMcpToolSessionApprovals(sessionId?: string): void {
     sessionToolApprovals.clear();
     return;
   }
-  const prefix = `${sessionId}::`;
-  for (const key of sessionToolApprovals.keys()) {
-    if (key.startsWith(prefix)) sessionToolApprovals.delete(key);
-  }
+  sessionToolApprovals.delete(sessionId);
 }
 
 /** Stores user-entered Bearer token or env values in RAM only for an in-flight consent approval (never persisted or sent to LLM). */
@@ -361,10 +370,7 @@ async function postMcp<T>(path: string, body?: unknown, signal?: AbortSignal): P
 
 /** Computes the exact SHA-256 configHash verified by server/mcp-bridge.js for source:'chat' stdio servers. */
 export async function computeChatStdioHash(command: string, args: string[], envKeys: string[]): Promise<string> {
-  const canonical = JSON.stringify({ transport: 'stdio', source: 'chat', command, args, envKeys });
-  const bytes = new TextEncoder().encode(canonical);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return sha256Hex(JSON.stringify({ transport: 'stdio', source: 'chat', command, args, envKeys }));
 }
 
 /** Passively discovers local MCP configs on disk without executing any server. */
@@ -452,13 +458,14 @@ export async function disconnectMcpServer(serverId: string): Promise<boolean> {
   return res.ok;
 }
 
-/** Executes a single MCP tool call using the turn's immutable lookup after re-verifying live connection and capability-level consent. */
+/** Executes a single MCP tool call using the turn's immutable lookup after re-verifying live connection, consent, and schemaHash (anti-TOCTOU). */
 export async function executeMcpToolCall(
   fullName: string,
   args: unknown,
   servers: McpServerConfig[] | undefined,
   lookup: McpToolLookup | undefined,
   signal?: AbortSignal,
+  expectedSchemaHash?: string,
 ): Promise<{ serverName: string; toolName: string; text: string }> {
   const ref = lookup?.get(fullName);
   if (!ref) {
@@ -471,6 +478,16 @@ export async function executeMcpToolCall(
   const rt = getEntry(ref.serverId);
   if (!rt || rt.status !== 'connected') {
     return { serverName: ref.serverName, toolName: ref.toolName, text: `MCP server "${ref.serverName}" is disconnected.` };
+  }
+  if (expectedSchemaHash) {
+    const liveTool = rt.tools.find((t) => t.name === ref.toolName);
+    if (!liveTool || (await computeMcpToolSchemaHash(liveTool)) !== expectedSchemaHash) {
+      return {
+        serverName: ref.serverName,
+        toolName: ref.toolName,
+        text: `MCP tool "${ref.toolName}" on "${ref.serverName}" changed since approval — call aborted.`,
+      };
+    }
   }
   const res = await postMcp<{ ok: boolean; isError: boolean; text: string }>('call', {
     serverId: ref.serverId,

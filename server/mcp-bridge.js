@@ -33,13 +33,16 @@ const BLOCKED_EXTRA_ENV = new Set([
   'TMPDIR', 'TMP', 'TEMP', 'HOSTALIASES', 'LOCALDOMAIN',
   'NODE_OPTIONS', 'NODE_PATH', 'NODE_EXTRA_CA_CERTS', 'UV_USE_IO_URING',
   'RUBYOPT', 'RUBYLIB', 'PERL5OPT', 'PERL5LIB',
-  'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'GCONV_PATH', 'GLIBC_TUNABLES',
-  'GIT_SSH_COMMAND', 'GIT_EXEC_PATH', 'GIT_EXTERNAL_DIFF',
+  'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'MAVEN_OPTS', 'GCONV_PATH', 'GLIBC_TUNABLES',
+  'GIT_SSH_COMMAND', 'GIT_EXEC_PATH', 'GIT_EXTERNAL_DIFF', 'GIT_PAGER', 'SSH_ASKPASS',
+  'SSL_CERT_FILE', 'SSL_CERT_DIR', 'CURL_CA_BUNDLE', 'REQUESTS_CA_BUNDLE', 'CARGO_BUILD_RUSTC_WRAPPER',
   'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC', 'PATHEXT',
 ]);
 
 function isBlockedEnvKey(key) {
-  const upper = String(key || '').toUpperCase();
+  const lower = String(key || '').toLowerCase();
+  if (PROTOTYPE_ENV_KEYS.has(lower)) return true;
+  const upper = lower.toUpperCase();
   if (BLOCKED_EXTRA_ENV.has(upper)) return true;
   if (
     upper.startsWith('LD_')
@@ -217,7 +220,7 @@ function createHttpSession(url, headers = {}, opts = {}) {
         dnsLookupFn: opts.dnsLookup,
         expectJsonRpcId: id,
       });
-      if (profile?.acceptSessionId) {
+      if (profile?.acceptSessionId && res.status >= 200 && res.status < 300) {
         const sid = res.headers['mcp-session-id'];
         if (isValidMcpSessionId(sid)) sessionId = sid;
       }

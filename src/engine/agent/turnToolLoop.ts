@@ -170,6 +170,7 @@ export async function runTurnToolLoop(opts: {
       const mcpServers = deps.get().settings.mcpServers;
       const ref = mcpLookup?.get(call.name);
       const server = ref ? (mcpServers ?? []).find((s) => s.id === ref.serverId) : undefined;
+      let approvedSchemaHash: string | undefined;
       if (ref && server && isMcpToolAllowed(server, ref.toolName)) {
         const gate = await awaitMcpToolApproval({
           sessionId,
@@ -180,13 +181,15 @@ export async function runTurnToolLoop(opts: {
           server,
           signal,
         });
+        if (signal.aborted) return { stop: true, workspace };
         if (!gate.approved) {
           log.action({ icon: 'search', label: `MCP denied: ${ref.serverName}`, detail: ref.toolName });
           respond(gate.reason || `User denied MCP tool call "${ref.toolName}".`);
           continue;
         }
+        approvedSchemaHash = gate.schemaHash;
       }
-      const mcpRes = await until(executeMcpToolCall(call.name, parsed.value, deps.get().settings.mcpServers, mcpLookup, signal));
+      const mcpRes = await until(executeMcpToolCall(call.name, parsed.value, deps.get().settings.mcpServers, mcpLookup, signal, approvedSchemaHash));
       log.action({ icon: 'search', label: `MCP: ${mcpRes.serverName}`, detail: mcpRes.toolName });
       respond(mcpRes.text);
       continue;

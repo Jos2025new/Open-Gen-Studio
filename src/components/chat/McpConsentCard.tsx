@@ -89,7 +89,9 @@ export function McpConsentCard({ item, sessionId }: { item: CommandApprovalFeedI
     }
     setBearerToken('');
     setEnvValues({});
-    decideCommandApproval(sessionId, item.id, 'approve');
+    if (!decideCommandApproval(sessionId, item.id, 'approve')) {
+      clearPendingMcpAuth(ticketKey);
+    }
   };
 
   const handleCancel = () => {

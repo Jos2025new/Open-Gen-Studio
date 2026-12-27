@@ -10,41 +10,114 @@ export const MCP_RPC_TIMEOUT_MS = 30_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const FORBIDDEN_REQ_HEADERS = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'cookie', 'upgrade', 'te']);
 
-/** Parses RFC 9728 / RFC 6750 Bearer challenge parameters from WWW-Authenticate. */
-export function parseWwwAuthenticateBearer(headerValue) {
-  if (typeof headerValue !== 'string' || !headerValue.trim()) return null;
-  const match = headerValue.match(/\bBearer\b([^]*)$/i);
-  if (!match) return null;
-  const params = {};
-  const re = /([a-zA-Z0-9_-]+)=(?:"([^"]*)"|([^\s,]+))/g;
-  let m;
-  while ((m = re.exec(match[1])) !== null) {
-    params[m[1].toLowerCase()] = m[2] ?? m[3] ?? '';
-  }
-  return {
-    scheme: 'Bearer',
-    resourceMetadataUrl: params.resource_metadata || undefined,
-    realm: params.realm || undefined,
-    scope: params.scope || undefined,
-    error: params.error || undefined,
-  };
+const MAX_WWW_AUTH_CHARS = 2048;
+
+function stripControlAndBidi(raw, maxLen = 512) {
+  return String(raw || '')
+    .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
 }
 
-/** Structured HTTP error preserving status and RFC 9728 WWW-Authenticate metadata. */
+/** Linear O(n) RFC 9728 / RFC 6750 Bearer challenge parser (safe against ReDoS, quoted-scheme spoofing, and multi-challenge overwrite). */
+export function parseWwwAuthenticateBearer(headerValue) {
+  if (typeof headerValue !== 'string' || !headerValue.trim()) return null;
+  const s = headerValue.slice(0, MAX_WWW_AUTH_CHARS);
+  const len = s.length;
+  let i = 0;
+
+  const skipWsComma = () => {
+    while (i < len && (s[i] === ' ' || s[i] === '\t' || s[i] === ',')) i++;
+  };
+  const readToken = () => {
+    const start = i;
+    while (i < len && /[a-zA-Z0-9_.-]/.test(s[i])) i++;
+    return s.slice(start, i);
+  };
+  const readQuoted = () => {
+    i++; // opening quote
+    let out = '';
+    while (i < len && s[i] !== '"') {
+      if (s[i] === '\\' && i + 1 < len) { i++; out += s[i++]; }
+      else out += s[i++];
+    }
+    if (i < len && s[i] === '"') i++;
+    return out;
+  };
+  const readUnquoted = () => {
+    const start = i;
+    while (i < len && s[i] !== ',' && s[i] !== ' ' && s[i] !== '\t') i++;
+    return s.slice(start, i);
+  };
+
+  while (i < len) {
+    skipWsComma();
+    if (i >= len) break;
+    const scheme = readToken();
+    if (!scheme) { i++; continue; }
+    while (i < len && (s[i] === ' ' || s[i] === '\t')) i++;
+    const isBearer = scheme.toLowerCase() === 'bearer';
+    const params = Object.create(null);
+
+    // Parse auth-params belonging ONLY to this challenge; stop when a new scheme token (not followed by '=') starts.
+    while (i < len) {
+      while (i < len && (s[i] === ' ' || s[i] === '\t')) i++;
+      if (i >= len) break;
+      if (s[i] === ',') { i++; continue; }
+      const save = i;
+      const key = readToken();
+      if (!key) { i++; continue; }
+      while (i < len && (s[i] === ' ' || s[i] === '\t')) i++;
+      if (i >= len || s[i] !== '=') {
+        // Rewind: this token starts the next challenge scheme.
+        i = save;
+        break;
+      }
+      i++; // '='
+      while (i < len && (s[i] === ' ' || s[i] === '\t')) i++;
+      const val = i < len && s[i] === '"' ? readQuoted() : readUnquoted();
+      if (isBearer) {
+        const lower = key.toLowerCase();
+        if (!(lower in params)) params[lower] = val;
+      }
+    }
+
+    if (isBearer) {
+      let resourceMetadataUrl;
+      if (typeof params.resource_metadata === 'string' && params.resource_metadata.trim()) {
+        const cleaned = stripControlAndBidi(params.resource_metadata, 512);
+        const valid = validateMcpUrl(cleaned, { allowQuery: false });
+        if (valid.ok) resourceMetadataUrl = valid.url;
+      }
+      return {
+        scheme: 'Bearer',
+        resourceMetadataUrl,
+        realm: params.realm ? stripControlAndBidi(params.realm, 128) : undefined,
+        scope: params.scope ? stripControlAndBidi(params.scope, 256) : undefined,
+        error: params.error ? stripControlAndBidi(params.error, 128) : undefined,
+      };
+    }
+  }
+  return null;
+}
+
+/** Structured HTTP error preserving status and validated RFC 9728 WWW-Authenticate metadata. */
 export class McpHttpError extends Error {
   constructor(status, statusText, body = '', wwwAuthenticate = '') {
-    const bearer = status === 401 ? parseWwwAuthenticateBearer(wwwAuthenticate) : null;
+    const safeAuth = typeof wwwAuthenticate === 'string' ? wwwAuthenticate.slice(0, MAX_WWW_AUTH_CHARS) : '';
+    const bearer = status === 401 ? parseWwwAuthenticateBearer(safeAuth) : null;
     const summary = status === 401
       ? (bearer?.resourceMetadataUrl
           ? `MCP server requires OAuth/Bearer authentication (401; resource_metadata: ${bearer.resourceMetadataUrl}).`
           : 'MCP server requires authentication (HTTP 401). Provide a Bearer token.')
-      : `MCP HTTP ${status}: ${String(body || '').slice(0, 240) || statusText || 'Error'}`;
+      : `MCP HTTP ${status}: ${stripControlAndBidi(body, 240) || stripControlAndBidi(statusText, 120) || 'Error'}`;
     super(summary);
     this.name = 'McpHttpError';
     this.status = status;
-    this.statusText = statusText || '';
-    this.body = String(body || '').slice(0, 1024);
-    this.wwwAuthenticate = typeof wwwAuthenticate === 'string' ? wwwAuthenticate : '';
+    this.statusText = stripControlAndBidi(statusText, 120);
+    this.body = stripControlAndBidi(body, 1024);
+    this.wwwAuthenticate = stripControlAndBidi(safeAuth, MAX_WWW_AUTH_CHARS);
     this.resourceMetadataUrl = bearer?.resourceMetadataUrl;
     this.code = status === 401 ? 'auth_required' : 'http_error';
   }

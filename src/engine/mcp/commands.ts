@@ -34,8 +34,9 @@ const BLOCKED_ENV_EXACT = new Set([
   'TMPDIR', 'TMP', 'TEMP', 'HOSTALIASES', 'LOCALDOMAIN',
   'NODE_OPTIONS', 'NODE_PATH', 'NODE_EXTRA_CA_CERTS', 'UV_USE_IO_URING',
   'RUBYOPT', 'RUBYLIB', 'PERL5OPT', 'PERL5LIB',
-  'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'GCONV_PATH', 'GLIBC_TUNABLES',
-  'GIT_SSH_COMMAND', 'GIT_EXEC_PATH', 'GIT_EXTERNAL_DIFF',
+  'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'MAVEN_OPTS', 'GCONV_PATH', 'GLIBC_TUNABLES',
+  'GIT_SSH_COMMAND', 'GIT_EXEC_PATH', 'GIT_EXTERNAL_DIFF', 'GIT_PAGER', 'SSH_ASKPASS',
+  'SSL_CERT_FILE', 'SSL_CERT_DIR', 'CURL_CA_BUNDLE', 'REQUESTS_CA_BUNDLE', 'CARGO_BUILD_RUSTC_WRAPPER',
   'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC', 'PATHEXT',
 ]);
 
@@ -70,6 +71,22 @@ function dedupeEnvKeys(raw: string[] | undefined): string[] {
 
 function isRelativeOrBadCmd(cmd: string): boolean {
   return /[\r\n\0]/.test(cmd) || /^\.(?:[/\\]|$)/.test(cmd) || /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(cmd);
+}
+
+const SECRET_FLAG_RE = /^--?(?:api[-_]?key|token|auth|secret|password|passwd|key|bearer)$/i;
+const SECRET_PREFIX_RE = /^(?:sk-[a-z0-9_-]{8,}|ghp_[a-z0-9]{10,}|github_pat_[a-z0-9_]{10,}|xox[baprs]-[a-z0-9-]{8,}|AIza[0-9A-Za-z_-]{16,}|Bearer\s+\S+|Basic\s+\S+)/i;
+
+function hasSecretLikeArg(rawArgs: string[] | undefined): boolean {
+  const list = rawArgs ?? [];
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    if (SECRET_PREFIX_RE.test(a)) return true;
+    const eq = a.indexOf('=');
+    if (eq > 0 && SECRET_FLAG_RE.test(a.slice(0, eq)) && a.slice(eq + 1).trim()) return true;
+    if (SECRET_FLAG_RE.test(a) && i + 1 < list.length && list[i + 1].trim() && !list[i + 1].startsWith('-')) return true;
+    if (/^[a-z][a-z0-9+.-]*:\/\/[^/\s]*:[^/\s]+@/i.test(a) || /[?&](?:api[_-]?key|token|key|secret|auth|password)=/i.test(a)) return true;
+  }
+  return false;
 }
 
 const currentServers = (): McpServerConfig[] => useStore.getState().settings.mcpServers ?? [];
@@ -297,6 +314,9 @@ export const commands = [
       }
       for (const a of args.args ?? []) {
         if (/[\r\n\0]/.test(a)) return 'Invalid control characters in command arguments.';
+      }
+      if (hasSecretLikeArg(args.args)) {
+        return 'Do not put literal secrets or tokens in command arguments; pass envKeys names instead so the user can enter secrets privately.';
       }
       for (const k of args.envKeys ?? []) {
         if (isBlockedEnvKey(k)) return `Protected or invalid environment variable "${k}" cannot be configured for MCP servers.`;
