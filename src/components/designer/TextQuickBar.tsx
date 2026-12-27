@@ -131,6 +131,18 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
   };
 
   const toggleRunProp = (prop: 'bold' | 'italic' | 'underline' | 'strike', patch: Partial<TextStyle>) => {
+    const editorEl = typeof document !== 'undefined'
+      ? (document.querySelector('textarea.text-editor') as HTMLTextAreaElement | null)
+      : null;
+    if (
+      selectedText
+      && editorEl
+      && editorEl.selectionStart < editorEl.selectionEnd
+      && !(editorEl.selectionStart === 0 && editorEl.selectionEnd >= editorEl.value.length)
+    ) {
+      window.dispatchEvent(new CustomEvent('ogs:text-editor-format', { detail: { prop, layerId: selectedText.id } }));
+      return;
+    }
     if (selectedText?.runs?.length) {
       const runs = selectedText.runs
         .map((r) => {

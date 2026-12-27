@@ -28,6 +28,7 @@ import { addDoc } from '../src/engine/design/docActions';
 import { groupLayersByPage } from '../src/engine/design/groups';
 import { addPage, arrangePages, resizePage } from '../src/engine/design/pageOps';
 import { pagesOf } from '../src/engine/design/pages';
+import { adjustRunsForTextEdit, toggleTextRangeStyle } from '../src/engine/design/richText';
 import { useStore } from '../src/store/store';
 
 async function makeMultiSectionPdf(): Promise<Uint8Array> {
@@ -403,5 +404,32 @@ describe('PDF Studio — lossless engine, editable import, searchable export & a
     const updated = getDoc(sessionId, multi.id)!;
     expect((updated.groups ?? []).map((g) => g.name).sort()).toEqual(['Page 1', 'Page 2', 'Page 3', 'Page 4']);
     expect(updated.layers.every((l) => Boolean(l.groupId))).toBe(true);
+  });
+
+  it('toggles bold/italic/underline/strike on partial text selection via runs[] and shifts runs on edit', () => {
+    const base = D.newTextLayer('P', '2. Exportacion multipagina', { x: 0, y: 0, width: 300 }, { fontWeight: 400 });
+
+    // Select only "Exportacion" [3, 14) -> bold only that word, layer stays regular 400
+    const p1 = toggleTextRangeStyle(base, 3, 14, 'bold');
+    expect(p1.fontWeight).toBeUndefined();
+    expect(p1.runs).toHaveLength(1);
+    expect(p1.runs![0]).toMatchObject({ start: 3, end: 14, bold: true });
+
+    // Toggle bold OFF on the same range -> runs becomes undefined
+    const p2 = toggleTextRangeStyle({ ...base, ...p1 }, 3, 14, 'bold');
+    expect(p2.runs).toBeUndefined();
+
+    // Unbold a single word inside an all-bold layer -> demotes layer to 400 and keeps surrounding text bold
+    const allBold = { ...base, fontWeight: 700 };
+    const p3 = toggleTextRangeStyle(allBold, 3, 14, 'bold');
+    expect(p3.fontWeight).toBe(400);
+    expect(p3.runs).toHaveLength(2);
+    expect(p3.runs![0]).toMatchObject({ start: 0, end: 3, bold: true });
+    expect(p3.runs![1]).toMatchObject({ start: 14, end: 26, bold: true });
+
+    // Typing before a styled run shifts its indices cleanly
+    const shifted = adjustRunsForTextEdit(p1.runs, base.text, 'Item 2. Exportacion multipagina');
+    expect(shifted).toHaveLength(1);
+    expect(shifted![0]).toMatchObject({ start: 8, end: 19, bold: true });
   });
 });
