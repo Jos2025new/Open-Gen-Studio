@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plug, Plus, Search, Trash2, Wrench } from '../../ui/icons';
+import { Info, Plug, Plus, Search, Trash2 } from '../../ui/icons';
 import type { McpServerConfig, McpServerSource } from '../../../engine/accessTypes';
 import {
   connectMcpServer,
@@ -11,7 +11,6 @@ import {
   type DiscoveredMcpServer,
 } from '../../../engine/mcp/mcpClient';
 import { setSettings, toast, useStore } from '../../../store/store';
-import { AccessBadge } from '../../ui/AccessBadge';
 import { Button, IconButton, Toggle } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
 
@@ -236,79 +235,75 @@ export function McpServersSection() {
         );
         const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
 
+        const infoTip = [
+          server.source !== 'manual' ? SOURCE_LABELS[server.source] : '',
+          cmdPreview,
+        ].filter(Boolean).join(' · ');
+
         return (
           <div key={server.id} className="gw-row" data-mcp-server={server.id}>
-            <div className="gw-head">
+            <div className="acc-slot-row">
               <div className="gw-title">
                 <span className={`dot ${dotClass}`} />
                 <span className="prov-name">{server.name}</span>
-                <AccessBadge kind={server.transport === 'stdio' ? 'local' : 'api'} />
-                {server.source !== 'manual' ? (
-                  <span className="gw-preset faint">{SOURCE_LABELS[server.source]}</span>
+                {infoTip ? (
+                  <span className="info-tip" data-tip={infoTip} aria-label={infoTip}>
+                    <Info size={13} />
+                  </span>
                 ) : null}
                 {isConnected ? (
-                  <span className="acc-status is-connected">Connected</span>
+                  <span className="acc-active-note">Connected</span>
                 ) : isConnecting ? (
-                  <span className="acc-status is-available">Connecting…</span>
+                  <span className="acc-slot-detail faint">Connecting…</span>
                 ) : isError ? (
-                  <span className="acc-status is-expired">Error</span>
+                  <span className="gw-test-status is-error" data-tip={rt?.error || 'Connection error'} role="status">
+                    Error
+                  </span>
                 ) : null}
               </div>
-              <IconButton
-                icon={Trash2}
-                label={`Remove ${server.name}`}
-                size="sm"
-                tone="danger"
-                onClick={() => void handleRemove(server)}
-              />
-            </div>
 
-            {cmdPreview || isError ? (
-              <div className="gw-meta">
-                {cmdPreview ? <code className="gw-url">{cmdPreview}</code> : null}
-                {isError && rt?.error ? (
-                  <span className="gw-test-status is-error" role="status">{rt.error}</span>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div className="gw-actions">
-              {isConnected ? (
-                <>
-                  {tools.length > 0 ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={Wrench}
-                      aria-expanded={isToolsOpen}
-                      className={isToolsOpen ? 'is-active' : undefined}
-                      onClick={() => setExpandedToolsId((cur) => (cur === server.id ? null : server.id))}
-                    >
-                      Tools ({allowedCount}/{tools.length})
+              <div className="gw-actions">
+                {isConnected ? (
+                  <>
+                    {tools.length > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-expanded={isToolsOpen}
+                        onClick={() => setExpandedToolsId((cur) => (cur === server.id ? null : server.id))}
+                      >
+                        Tools ({allowedCount}/{tools.length})
+                      </Button>
+                    ) : null}
+                    <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
+                      Stop
                     </Button>
-                  ) : null}
+                  </>
+                ) : isConnecting ? (
                   <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
                     Stop
                   </Button>
-                </>
-              ) : isConnecting ? (
-                <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
-                  Stop
-                </Button>
-              ) : server.transport === 'stdio' ? (
-                <Button
+                ) : server.transport === 'stdio' ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-expanded={isConfirming}
+                    onClick={() => setConfirmingId((cur) => (cur === server.id ? null : server.id))}
+                  >
+                    Allow &amp; Connect
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => void handleConnect(server)}>
+                    Connect
+                  </Button>
+                )}
+                <IconButton
+                  icon={Trash2}
+                  label={`Remove ${server.name}`}
                   size="sm"
-                  variant="secondary"
-                  aria-expanded={isConfirming}
-                  onClick={() => setConfirmingId((cur) => (cur === server.id ? null : server.id))}
-                >
-                  Allow &amp; Connect
-                </Button>
-              ) : (
-                <Button size="sm" variant="secondary" onClick={() => void handleConnect(server)}>
-                  Connect
-                </Button>
-              )}
+                  onClick={() => void handleRemove(server)}
+                />
+              </div>
             </div>
 
             {isConfirming && server.transport === 'stdio' ? (
@@ -342,35 +337,18 @@ export function McpServersSection() {
             ) : null}
 
             {isToolsOpen && isConnected && tools.length > 0 ? (
-              <div className="mcp-drawer" role="region" aria-label={`${server.name} tools`}>
-                <div className="mcp-drawer-head">
-                  <span>Allowed tools · {allowedCount}/{tools.length}</span>
-                  <div className="gw-actions">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={allowedCount === tools.length}
-                      onClick={() => updateServer(server.id, { allowedTools: '*' })}
-                    >
-                      Allow all
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={allowedCount === 0}
-                      onClick={() => updateServer(server.id, { allowedTools: [] })}
-                    >
-                      Disable all
-                    </Button>
-                  </div>
-                </div>
+              <div className="mcp-sublist" role="region" aria-label={`${server.name} tools`}>
                 {tools.map((tool) => {
                   const checked = isMcpToolAllowed(server, tool.name);
                   return (
-                    <div key={tool.name} className="mcp-drawer-row">
-                      <div className="mcp-tool-copy">
+                    <div key={tool.name} className="mcp-subrow">
+                      <div className="mcp-tool-label">
                         <span className="mcp-tool-name">{tool.name}</span>
-                        {tool.description ? <span className="mcp-tool-desc">{tool.description}</span> : null}
+                        {tool.description ? (
+                          <span className="info-tip" data-tip={tool.description} aria-label={tool.description}>
+                            <Info size={13} />
+                          </span>
+                        ) : null}
                       </div>
                       <Toggle
                         checked={checked}
@@ -434,7 +412,7 @@ export function McpServersSection() {
         <Button size="sm" variant="secondary" icon={Plus} onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}>
           {addingUrl ? 'Cancel' : 'Add MCP URL'}
         </Button>
-        <Button size="sm" variant="secondary" icon={Search} disabled={discovering} onClick={() => void handleDiscover()}>
+        <Button size="sm" variant="ghost" icon={Search} disabled={discovering} onClick={() => void handleDiscover()}>
           {discovering ? 'Detecting…' : 'Detect local'}
         </Button>
         {discoverNote ? <span className="acc-slot-detail faint" role="status">{discoverNote}</span> : null}

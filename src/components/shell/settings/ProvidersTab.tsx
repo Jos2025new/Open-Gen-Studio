@@ -480,59 +480,32 @@ export function ProvidersTab() {
         ) : null}
 
         {envState === 'done' && envFound.length > 0 ? (
-          <div>
-            <div className="mcp-drawer" data-testid="env-keys-detected">
-              <div className="mcp-drawer-head">
-                <span>Found in environment · {envFound.length}</span>
+          envFound.map((c) => {
+            const label = providerMeta(c.provider).label.replace(' (Dev credits)', '');
+            const busy = importingEnv === c.provider || importingEnv === 'all';
+            return (
+              <div key={c.provider} className="acc-slot-row" data-env-provider={c.provider}>
+                <div className="gw-title">
+                  <span className="prov-name">{label}</span>
+                  <code className="gw-url">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</code>
+                </div>
                 <div className="gw-actions">
-                  {newEnvProviders.length > 1 ? (
+                  {c.sameAsSaved ? (
+                    <span className="acc-active-note">Saved</span>
+                  ) : (
                     <Button
                       size="sm"
-                      variant="primary"
-                      disabled={importingEnv !== null}
-                      onClick={() => void runImportEnv(newEnvProviders)}
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void runImportEnv([c.provider])}
                     >
-                      Import all new
+                      {c.alreadySaved ? 'Replace' : 'Import'}
                     </Button>
-                  ) : null}
-                  <Button size="sm" variant="ghost" onClick={() => setEnvState('idle')}>
-                    Dismiss
-                  </Button>
+                  )}
                 </div>
               </div>
-              {envFound.map((c) => {
-                const label = providerMeta(c.provider).label.replace(' (Dev credits)', '');
-                const busy = importingEnv === c.provider || importingEnv === 'all';
-                return (
-                  <div key={c.provider} className="mcp-drawer-row" data-env-provider={c.provider}>
-                    <div className="mcp-tool-copy">
-                      <div className="acc-slot-title">
-                        <span className="prov-name">{label}</span>
-                        {c.alreadySaved && !c.sameAsSaved ? (
-                          <span className="acc-status is-expired">Different key</span>
-                        ) : null}
-                      </div>
-                      <code className="gw-url">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</code>
-                    </div>
-                    <div className="gw-actions">
-                      {c.sameAsSaved ? (
-                        <span className="acc-status is-connected">Saved</span>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void runImportEnv([c.provider])}
-                        >
-                          {c.alreadySaved ? 'Replace' : 'Import'}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+            );
+          })
         ) : null}
 
         <div className="gw-add-bar">
@@ -543,13 +516,23 @@ export function ProvidersTab() {
           ) : null}
           <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             icon={Search}
             disabled={envState === 'scanning'}
             onClick={() => void scanEnvKeys()}
           >
             {envState === 'scanning' ? 'Scanning…' : 'Detect from environment'}
           </Button>
+          {envState === 'done' && newEnvProviders.length > 1 ? (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={importingEnv !== null}
+              onClick={() => void runImportEnv(newEnvProviders)}
+            >
+              Import all ({newEnvProviders.length})
+            </Button>
+          ) : null}
           {envState === 'done' && envFound.length === 0 ? (
             <span className="acc-slot-detail faint" role="status">No keys found</span>
           ) : null}
