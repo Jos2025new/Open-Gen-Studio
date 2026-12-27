@@ -76,7 +76,7 @@
   border-radius: var(--r-m, var(--toolbar-radius));
 }
 
-/* Optional Flush (embedded) mode: removes floating white card & shadow, keeping a single hairline border */
+/* Optional Flush (embedded) mode: removes floating card & shadow while staying opaque over the canvas */
 .panel-rail.is-standalone.is-flush {
   top: 0;
   bottom: 0;
@@ -84,7 +84,7 @@
   border: 0;
   border-left: 1px solid var(--panel-line);
   border-radius: 0;
-  background: transparent;
+  background: var(--bg-canvas);
   box-shadow: none;
 }
 
@@ -102,7 +102,7 @@
   border: 0;
   border-left: 1px solid var(--panel-line);
   border-radius: 0;
-  background: transparent;
+  background: var(--bg-canvas);
   box-shadow: none;
 }
 
@@ -114,7 +114,7 @@
 }
 
 .layers-panel.modular-panel.is-flush .panel-rail {
-  background: transparent;
+  background: var(--bg-canvas);
 }
 
 .layers-panel.modular-panel.is-peek {
