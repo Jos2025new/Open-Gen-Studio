@@ -96,9 +96,10 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(host.textContent).toContain('context7');
     expect(calls.some((c) => c.url === '/x/store/mcp/connect')).toBe(false);
 
-    const reviewBtn = [...host.querySelectorAll('button')].find((b) => /^review$/i.test(b.textContent?.trim() ?? ''));
-    expect(reviewBtn).toBeTruthy();
-    await act(async () => { reviewBtn!.click(); });
+    // Click the clean list row to open drill-down detail view
+    const rowBtn = host.querySelector('button[data-mcp-server="mcp_codex_context7"]') as HTMLButtonElement;
+    expect(rowBtn).toBeTruthy();
+    await act(async () => { rowBtn.click(); });
 
     expect(host.textContent).toContain('npx -y @upstash/context7-mcp');
     expect(calls.some((c) => c.url === '/x/store/mcp/connect')).toBe(false);
@@ -111,10 +112,9 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(connectCall?.body.consent).toBe(true);
     expect(connectCall?.body.expectedConfigHash).toBe('a'.repeat(64));
     expect(host.querySelector('[data-status="connected"]')).toBeTruthy();
-    expect(host.textContent).toContain('Tools 2/2');
+    expect(host.textContent).toContain('2/2 tools');
 
-    const toolsBtn = [...host.querySelectorAll('button')].find((b) => /tools 2\/2/i.test(b.textContent ?? ''));
-    await act(async () => { toolsBtn!.click(); });
+    // Tools are directly visible as switches in detail view
     const switches = [...host.querySelectorAll('[role="switch"]')] as HTMLButtonElement[];
     expect(switches).toHaveLength(2);
     await act(async () => { switches[1].click(); });
@@ -122,6 +122,15 @@ describe('McpServersSection & mcpClient consent flow', () => {
     const { specs } = getActiveMcpTools(useStore.getState().settings.mcpServers);
     expect(specs).toHaveLength(1);
     expect(specs[0].function.name).toContain('resolve_library');
+
+    // Back returns to clean list showing 1/2 tools summary
+    const backBtn = host.querySelector('button[aria-label="Back to MCP servers"]') as HTMLButtonElement;
+    expect(backBtn).toBeTruthy();
+    await act(async () => { backBtn.click(); });
+    expect(host.querySelector('button[data-mcp-server="mcp_codex_context7"]')?.textContent).toContain('1/2 tools');
+
+    // Re-enter detail view to Stop and perform safe two-step removal
+    await act(async () => { (host.querySelector('button[data-mcp-server="mcp_codex_context7"]') as HTMLButtonElement).click(); });
 
     const stopBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stop');
     expect(stopBtn).toBeTruthy();
@@ -131,21 +140,17 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(useStore.getState().settings.mcpServers?.[0]?.consented).toBe(false);
     expect(getActiveMcpTools(useStore.getState().settings.mcpServers).specs).toHaveLength(0);
 
-    // Safe two-step removal via overflow menu: Remove… -> Cancel (keeps server) -> Remove (deletes server)
-    const moreBtn = host.querySelector('button[aria-label="More actions for context7"]') as HTMLButtonElement;
-    expect(moreBtn).toBeTruthy();
-    await act(async () => { moreBtn.click(); });
-    const removeMenu = [...document.querySelectorAll('[role="menuitem"]')].find((el) => /remove/i.test(el.textContent ?? '')) as HTMLButtonElement;
-    expect(removeMenu).toBeTruthy();
-    await act(async () => { removeMenu.click(); });
+    // Safe two-step removal isolated at bottom of detail view: Remove… -> Cancel (keeps) -> Remove (deletes)
+    const removeTrigger = [...host.querySelectorAll('button')].find((b) => /remove…/i.test(b.textContent ?? ''))!;
+    expect(removeTrigger).toBeTruthy();
+    await act(async () => { removeTrigger.click(); });
     expect(useStore.getState().settings.mcpServers).toHaveLength(1);
     const cancelRemove = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!;
     await act(async () => { cancelRemove.click(); });
     expect(useStore.getState().settings.mcpServers).toHaveLength(1);
 
-    await act(async () => { moreBtn.click(); });
-    const removeMenu2 = [...document.querySelectorAll('[role="menuitem"]')].find((el) => /remove/i.test(el.textContent ?? '')) as HTMLButtonElement;
-    await act(async () => { removeMenu2.click(); });
+    const removeTrigger2 = [...host.querySelectorAll('button')].find((b) => /remove…/i.test(b.textContent ?? ''))!;
+    await act(async () => { removeTrigger2.click(); });
     const confirmRemove = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Remove')!;
     await act(async () => { confirmRemove.click(); });
     expect(useStore.getState().settings.mcpServers).toHaveLength(0);
