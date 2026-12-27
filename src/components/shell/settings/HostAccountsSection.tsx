@@ -122,10 +122,10 @@ export function HostAccountsSection() {
       ? { className: 'acc-status is-not_detected', dataStatus: 'unknown', text: 'Could not check' }
       : statusPill(status, isActive, Boolean(server));
     const testNote = testNotes[slot.id];
-    const subtitle = needsLogin ? (slot.loginHint ?? slot.detail) : slot.detail;
+    const subtitle = needsLogin ? (slot.loginHint ?? slot.detail) : '';
 
     return (
-      <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id}>
+      <div key={slot.id} className="acc-slot-row" data-account-slot={slot.id} data-tip={slot.detail}>
         <div className="acc-slot-lead">
           <AccessBrandIcon id={slot.id} />
           <div className="acc-slot-main">
@@ -135,7 +135,7 @@ export function HostAccountsSection() {
                 {pill.text}
               </span>
             </div>
-            <span className="acc-slot-detail faint">{subtitle}</span>
+            {subtitle ? <span className="acc-slot-detail faint">{subtitle}</span> : null}
             {testNote ? (
               <span className={`gw-test-status is-${testNote.ok ? 'ok' : 'error'}`} role="status">
                 {testNote.message}
@@ -213,13 +213,11 @@ export function HostAccountsSection() {
           </div>
         </details>
       ) : null}
-      <div className="acc-slot-row">
-        <span className="acc-slot-detail faint">
-          {loading ? 'Checking accounts on this computer…' : 'Full agent with tools and images via your local CLI sign-in.'}
-        </span>
+      <div className="gw-add-bar">
         <Button size="sm" variant="ghost" icon={RefreshCw} loading={loading} onClick={() => void probeAccounts()}>
           Refresh
         </Button>
+        {loading ? <span className="acc-slot-detail faint">Checking…</span> : null}
       </div>
     </SetGroup>
   );

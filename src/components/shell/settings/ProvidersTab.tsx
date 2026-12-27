@@ -122,7 +122,7 @@ export function ProvidersTab() {
   const warning = useKeyWarning();
   const [orQuota, setOrQuota] = useState<OpenRouterKeyQuota | null>(null);
   const orKey = settings.keys.openrouter?.trim() ?? '';
-  const extraKeyProviders: KeyProviderId[] = ['nvidia', ...REMOTE_PROVIDERS.filter((p) => p !== 'openrouter')];
+  const extraKeyProviders: KeyProviderId[] = [...REMOTE_PROVIDERS.filter((p) => p !== 'openrouter')];
   const connectedExtra = extraKeyProviders.filter((p) => Boolean(settings.keys[p]?.trim()));
   const unconnectedExtra = extraKeyProviders.filter((p) => !settings.keys[p]?.trim());
   const [manageOr, setManageOr] = useState(false);
@@ -270,9 +270,11 @@ export function ProvidersTab() {
                 <AccessBadge kind={settings.openrouterFreeOnly ? 'free' : 'api'} />
                 {orKey ? <span className="acc-status is-connected">Connected</span> : null}
               </div>
-              <span className="acc-slot-detail faint" data-testid={orQuotaText ? 'or-free-quota' : undefined}>
-                {orQuotaText || (orKey ? 'Connected · free & paid models available.' : 'Free AI models via OAuth, no credit card required.')}
-              </span>
+              {orQuotaText || !orKey ? (
+                <span className="acc-slot-detail faint" data-testid={orQuotaText ? 'or-free-quota' : undefined}>
+                  {orQuotaText || 'Free models via OAuth'}
+                </span>
+              ) : null}
             </div>
           </div>
 
@@ -347,7 +349,7 @@ export function ProvidersTab() {
           ) : null}
         </div>
 
-        <div className="acc-slot-row">
+        <div className="acc-slot-row" data-tip="Free developer credits with an NVIDIA key">
           <div className="acc-slot-lead">
             <AccessBrandIcon id="nvidia" />
             <div className="acc-slot-main">
@@ -356,7 +358,6 @@ export function ProvidersTab() {
                 <AccessBadge kind="free" />
                 {nvidiaKey ? <span className="acc-status is-connected">Connected</span> : null}
               </div>
-              <span className="acc-slot-detail faint">Free developer credits with an NVIDIA key.</span>
             </div>
           </div>
           <div className="gw-actions">
@@ -378,6 +379,19 @@ export function ProvidersTab() {
             ) : (
               <span className="acc-active-note">Active</span>
             )}
+            {nvidiaKey ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  void saveKey('nvidia', '');
+                  if (settings.agent.provider === 'nvidia') stopActiveAgent();
+                  toast('NVIDIA NIM disconnected', 'info');
+                }}
+              >
+                Disconnect
+              </Button>
+            ) : null}
           </div>
         </div>
       </SetGroup>
@@ -389,15 +403,19 @@ export function ProvidersTab() {
       <McpServersSection />
 
       <SetGroup icon={KeyRound} title="API keys">
-        {warning ? <div className="prov-error" role="status">{warning}</div> : null}
+        {warning ? (
+          <div className="set-warn" role="status" title={warning}>
+            Using local keys.json (system keyring unavailable)
+          </div>
+        ) : null}
         {connectedExtra.map((p) => {
           const meta = providerMeta(p);
           const isEditing = editingKey === p;
           if (isEditing) {
             return (
-              <div key={p} className="acc-keys-list">
+              <div key={p} className="gw-row">
                 <ProviderRow key={p} id={p} />
-                <div className="gw-actions">
+                <div className="gw-form-actions">
                   <Button size="sm" variant="ghost" onClick={() => setEditingKey(null)}>Done</Button>
                 </div>
               </div>
@@ -406,13 +424,10 @@ export function ProvidersTab() {
           return (
             <div key={p} className="acc-slot-row" data-provider-status={p}>
               <div className="acc-slot-lead">
-                <div className="acc-slot-main">
-                  <div className="acc-slot-title">
-                    <span className="prov-name">{meta.label}</span>
-                    <AccessBadge kind={meta.accessKind} />
-                    <span className="acc-status is-connected">Connected</span>
-                  </div>
-                  <span className="acc-slot-detail faint">API key saved</span>
+                <div className="acc-slot-title">
+                  <span className="prov-name">{meta.label}</span>
+                  <AccessBadge kind={meta.accessKind} />
+                  <span className="acc-status is-connected">Connected</span>
                 </div>
               </div>
               <div className="gw-actions">
@@ -434,75 +449,74 @@ export function ProvidersTab() {
         })}
 
         {editingKey && !connectedExtra.includes(editingKey) ? (
-          <div className="acc-keys-list">
+          <div className="gw-row">
             <ProviderRow id={editingKey} autoFocus />
-            <div className="gw-actions">
+            <div className="gw-form-actions">
               <Button size="sm" variant="ghost" onClick={() => setEditingKey(null)}>Cancel</Button>
             </div>
           </div>
         ) : null}
 
-        <div className="acc-keys-list">
-          <div className="gw-actions">
-            {unconnectedExtra.length > 0 ? (
-              <Button size="sm" variant="secondary" icon={Plus} onClick={() => setPickerOpen((v) => !v)}>
-                Add API provider
+        {pickerOpen && unconnectedExtra.length > 0 ? (
+          <div className="gw-actions" role="group" aria-label="Choose API provider">
+            {unconnectedExtra.map((p) => (
+              <Button
+                key={p}
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setEditingKey(p);
+                  setPickerOpen(false);
+                }}
+              >
+                {providerMeta(p).label.replace(' (Dev credits)', '')}
               </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={Search}
-              disabled={envState === 'scanning'}
-              onClick={() => void scanEnvKeys()}
-            >
-              {envState === 'scanning' ? 'Scanning…' : 'Detect from environment'}
-            </Button>
+            ))}
           </div>
-          {pickerOpen && unconnectedExtra.length > 0 ? (
-            <div className="gw-actions" role="group" aria-label="Choose API provider">
-              {unconnectedExtra.map((p) => (
-                <Button
-                  key={p}
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditingKey(p);
-                    setPickerOpen(false);
-                  }}
-                >
-                  {providerMeta(p).label.replace(' (Dev credits)', '')}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-          {envState === 'error' ? (
-            <div className="prov-error" role="status">Could not check local environment variables.</div>
-          ) : null}
-          {envState === 'done' && envFound.length === 0 ? (
-            <div className="acc-slot-detail faint" role="status">No supported API keys found in your environment.</div>
-          ) : null}
-          {envState === 'done' && envFound.length > 0 ? (
-            <div className="acc-keys-list" data-testid="env-keys-detected">
+        ) : null}
+
+        {envState === 'error' ? (
+          <div className="gw-test-status is-error" role="status">Could not check local environment variables.</div>
+        ) : null}
+
+        {envState === 'done' && envFound.length > 0 ? (
+          <div>
+            <div className="mcp-drawer" data-testid="env-keys-detected">
+              <div className="mcp-drawer-head">
+                <span>Found in environment · {envFound.length}</span>
+                <div className="gw-actions">
+                  {newEnvProviders.length > 1 ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={importingEnv !== null}
+                      onClick={() => void runImportEnv(newEnvProviders)}
+                    >
+                      Import all new
+                    </Button>
+                  ) : null}
+                  <Button size="sm" variant="ghost" onClick={() => setEnvState('idle')}>
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
               {envFound.map((c) => {
                 const label = providerMeta(c.provider).label.replace(' (Dev credits)', '');
                 const busy = importingEnv === c.provider || importingEnv === 'all';
                 return (
-                  <div key={c.provider} className="acc-slot-row" data-env-provider={c.provider}>
-                    <div className="acc-slot-lead">
-                      <div className="acc-slot-main">
-                        <div className="acc-slot-title">
-                          <span className="prov-name">{label}</span>
-                          <span className="acc-slot-detail faint">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</span>
-                        </div>
-                        <span className="acc-slot-detail faint">
-                          {c.sameAsSaved ? 'Already in keyring' : c.alreadySaved ? 'Different key saved' : 'Ready to import into keyring'}
-                        </span>
+                  <div key={c.provider} className="mcp-drawer-row" data-env-provider={c.provider}>
+                    <div className="mcp-tool-copy">
+                      <div className="acc-slot-title">
+                        <span className="prov-name">{label}</span>
+                        {c.alreadySaved && !c.sameAsSaved ? (
+                          <span className="acc-status is-expired">Different key</span>
+                        ) : null}
                       </div>
+                      <code className="gw-url">{c.last4 ? `${c.envVar} · ••••${c.last4}` : c.envVar}</code>
                     </div>
                     <div className="gw-actions">
                       {c.sameAsSaved ? (
-                        <span className="acc-active-note">Saved</span>
+                        <span className="acc-status is-connected">Saved</span>
                       ) : (
                         <Button
                           size="sm"
@@ -517,19 +531,27 @@ export function ProvidersTab() {
                   </div>
                 );
               })}
-              {newEnvProviders.length > 1 ? (
-                <div className="gw-actions">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={importingEnv !== null}
-                    onClick={() => void runImportEnv(newEnvProviders)}
-                  >
-                    Import all new
-                  </Button>
-                </div>
-              ) : null}
             </div>
+          </div>
+        ) : null}
+
+        <div className="gw-add-bar">
+          {unconnectedExtra.length > 0 ? (
+            <Button size="sm" variant="secondary" icon={Plus} onClick={() => setPickerOpen((v) => !v)}>
+              Add API provider
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Search}
+            disabled={envState === 'scanning'}
+            onClick={() => void scanEnvKeys()}
+          >
+            {envState === 'scanning' ? 'Scanning…' : 'Detect from environment'}
+          </Button>
+          {envState === 'done' && envFound.length === 0 ? (
+            <span className="acc-slot-detail faint" role="status">No keys found</span>
           ) : null}
         </div>
       </SetGroup>

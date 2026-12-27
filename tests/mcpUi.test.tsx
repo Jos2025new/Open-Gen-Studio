@@ -112,9 +112,9 @@ describe('McpServersSection & mcpClient consent flow', () => {
 
     const toolsBtn = [...host.querySelectorAll('button')].find((b) => /tools \(2\/2\)/i.test(b.textContent ?? ''));
     await act(async () => { toolsBtn!.click(); });
-    const checkboxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
-    expect(checkboxes).toHaveLength(2);
-    await act(async () => { checkboxes[1].click(); });
+    const switches = [...host.querySelectorAll('[role="switch"]')] as HTMLButtonElement[];
+    expect(switches).toHaveLength(2);
+    await act(async () => { switches[1].click(); });
 
     const { specs } = getActiveMcpTools(useStore.getState().settings.mcpServers);
     expect(specs).toHaveLength(1);

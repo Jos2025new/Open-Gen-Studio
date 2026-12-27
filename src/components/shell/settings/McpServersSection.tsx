@@ -11,7 +11,8 @@ import {
   type DiscoveredMcpServer,
 } from '../../../engine/mcp/mcpClient';
 import { setSettings, toast, useStore } from '../../../store/store';
-import { Button } from '../../ui/primitives';
+import { AccessBadge } from '../../ui/AccessBadge';
+import { Button, IconButton, Toggle } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
 
 const SOURCE_LABELS: Record<McpServerSource, string> = {
@@ -145,7 +146,6 @@ export function McpServersSection() {
     setSettings((s) => ({ mcpServers: [...(s.mcpServers ?? []), created] }));
     const ok = await handleConnect(created, token || undefined);
     if (!ok && token) {
-      // Avoid leaving a broken entry with hasAuth: true that cannot supply the ephemeral token on retry.
       setSettings((s) => ({ mcpServers: (s.mcpServers ?? []).filter((item) => item.id !== created.id) }));
       setFormError('Could not connect with the supplied URL/token. Check them and try again.');
       return;
@@ -163,11 +163,11 @@ export function McpServersSection() {
     try {
       const res = await discoverLocalMcp();
       if (!res.ok) {
-        setDiscoverNote(res.error || 'Could not scan local MCP configs.');
+        setDiscoverNote(res.error || 'Scan failed');
         return;
       }
       if (!res.servers.length) {
-        setDiscoverNote('No local MCP servers found in Claude, Cursor, Antigravity, Codex, or workspace configs.');
+        setDiscoverNote('No local configs found');
         return;
       }
       const byId = new Map(res.servers.map((item) => [item.id, item]));
@@ -195,15 +195,9 @@ export function McpServersSection() {
         return added.length > 0 || updatedCount > 0 ? { mcpServers: [...refreshed, ...added] } : {};
       });
       for (const id of toDisconnect) void disconnectMcpServer(id);
-      if (addedCount > 0 || updatedCount > 0) {
-        setDiscoverNote(
-          addedCount > 0
-            ? `Found ${addedCount} local MCP ${addedCount === 1 ? 'server' : 'servers'}. Nothing runs until you allow it.`
-            : `Updated ${updatedCount} local MCP ${updatedCount === 1 ? 'config' : 'configs'} from disk.`,
-        );
-      } else {
-        setDiscoverNote('All detected local MCP servers are already listed below.');
-      }
+      if (addedCount > 0) setDiscoverNote(`${addedCount} found`);
+      else if (updatedCount > 0) setDiscoverNote(`${updatedCount} updated`);
+      else setDiscoverNote('Up to date');
     } finally {
       setDiscovering(false);
     }
@@ -219,199 +213,231 @@ export function McpServersSection() {
 
   return (
     <SetGroup icon={Plug} title="MCP servers">
-      <div className="acc-keys-list">
-        <div className="gw-actions">
-          <Button size="sm" variant="secondary" icon={Plus} onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}>
-            {addingUrl ? 'Cancel' : 'Add MCP URL'}
-          </Button>
-          <Button size="sm" variant="ghost" icon={Search} disabled={discovering} onClick={() => void handleDiscover()}>
-            {discovering ? 'Detecting…' : 'Detect local'}
-          </Button>
-        </div>
+      {servers.length === 0 && !addingUrl ? (
+        <p className="set-note">No MCP servers</p>
+      ) : null}
 
-        {discoverNote ? <div className="acc-slot-detail faint" role="status">{discoverNote}</div> : null}
+      {servers.map((server) => {
+        const rt = runtime[server.id];
+        const isConnected = rt?.status === 'connected';
+        const isConnecting = rt?.status === 'connecting';
+        const isError = rt?.status === 'error';
+        const tools = rt?.tools ?? [];
+        const allToolNames = tools.map((t) => t.name);
+        const allowedCount = isConnected
+          ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
+          : 0;
+        const isConfirming = confirmingId === server.id;
+        const isToolsOpen = expandedToolsId === server.id;
+        const cmdPreview = sanitizeDisplayText(
+          server.transport === 'stdio'
+            ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
+            : (server.url ?? ''),
+        );
+        const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
 
-        {addingUrl ? (
-          <form className="gw-form" onSubmit={(e) => void handleAddUrl(e)}>
-            <input
-              type="text"
-              placeholder="Server name (e.g. Docs MCP)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-label="MCP server name"
-            />
-            <input
-              type="url"
-              placeholder="https://mcp.example.com/mcp or http://127.0.0.1:8787/mcp"
-              value={url}
-              onChange={(e) => { setUrl(e.target.value); setFormError(''); }}
-              aria-label="MCP server URL"
-              required
-            />
-            <input
-              type="password"
-              placeholder="Optional Bearer token"
-              value={authHeader}
-              onChange={(e) => setAuthHeader(e.target.value)}
-              autoComplete="off"
-              aria-label="MCP Bearer token"
-            />
-            {formError ? <div className="prov-error">{formError}</div> : null}
-            <div className="gw-actions">
-              <Button size="sm" variant="primary" type="submit">Connect</Button>
-              <Button size="sm" variant="ghost" type="button" onClick={() => setAddingUrl(false)}>Cancel</Button>
+        return (
+          <div key={server.id} className="gw-row" data-mcp-server={server.id}>
+            <div className="gw-head">
+              <div className="gw-title">
+                <span className={`dot ${dotClass}`} />
+                <span className="prov-name">{server.name}</span>
+                <AccessBadge kind={server.transport === 'stdio' ? 'local' : 'api'} />
+                {server.source !== 'manual' ? (
+                  <span className="gw-preset faint">{SOURCE_LABELS[server.source]}</span>
+                ) : null}
+                {isConnected ? (
+                  <span className="acc-status is-connected">Connected</span>
+                ) : isConnecting ? (
+                  <span className="acc-status is-available">Connecting…</span>
+                ) : isError ? (
+                  <span className="acc-status is-expired">Error</span>
+                ) : null}
+              </div>
+              <IconButton
+                icon={Trash2}
+                label={`Remove ${server.name}`}
+                size="sm"
+                tone="danger"
+                onClick={() => void handleRemove(server)}
+              />
             </div>
-          </form>
-        ) : null}
 
-        {servers.length === 0 ? (
-          <div className="acc-slot-detail faint">
-            Connect external tools by URL or detect local MCP servers without running them until you consent.
-          </div>
-        ) : null}
+            {cmdPreview || isError ? (
+              <div className="gw-meta">
+                {cmdPreview ? <code className="gw-url">{cmdPreview}</code> : null}
+                {isError && rt?.error ? (
+                  <span className="gw-test-status is-error" role="status">{rt.error}</span>
+                ) : null}
+              </div>
+            ) : null}
 
-        {servers.map((server) => {
-          const rt = runtime[server.id];
-          const isConnected = rt?.status === 'connected';
-          const isConnecting = rt?.status === 'connecting';
-          const tools = rt?.tools ?? [];
-          const allToolNames = tools.map((t) => t.name);
-          const allowedCount = isConnected
-            ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
-            : 0;
-          const isConfirming = confirmingId === server.id;
-          const isToolsOpen = expandedToolsId === server.id;
-          const cmdPreview = sanitizeDisplayText(
-            server.transport === 'stdio'
-              ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
-              : (server.url ?? ''),
-          );
-
-          return (
-            <div key={server.id} className="acc-keys-list" data-mcp-server={server.id}>
-              <div className="acc-slot-row">
-                <div className="acc-slot-lead">
-                  <div className="acc-slot-main">
-                    <div className="acc-slot-title">
-                      <span className="prov-name">{server.name}</span>
-                      <span className="acc-slot-detail faint">{SOURCE_LABELS[server.source]} · {server.transport === 'stdio' ? 'Local' : 'URL'}</span>
-                      {isConnected ? (
-                        <span className="acc-status is-connected">Connected</span>
-                      ) : isConnecting ? (
-                        <span className="acc-status is-available">Connecting…</span>
-                      ) : rt?.status === 'error' ? (
-                        <span className="acc-status is-expired">Error</span>
-                      ) : null}
-                    </div>
-                    <span className="acc-slot-detail faint">
-                      {isConnected
-                        ? `${allowedCount}/${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} allowed`
-                        : rt?.error || cmdPreview || 'Not connected'}
-                    </span>
-                  </div>
-                </div>
-                <div className="gw-actions">
-                  {isConnected ? (
-                    <>
-                      {tools.length > 0 ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={Wrench}
-                          onClick={() => setExpandedToolsId((cur) => (cur === server.id ? null : server.id))}
-                        >
-                          Tools ({allowedCount}/{tools.length})
-                        </Button>
-                      ) : null}
-                      <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
-                        Stop
-                      </Button>
-                    </>
-                  ) : isConnecting ? (
-                    <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
-                      Stop
-                    </Button>
-                  ) : server.transport === 'stdio' ? (
+            <div className="gw-actions">
+              {isConnected ? (
+                <>
+                  {tools.length > 0 ? (
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => setConfirmingId((cur) => (cur === server.id ? null : server.id))}
+                      icon={Wrench}
+                      aria-expanded={isToolsOpen}
+                      className={isToolsOpen ? 'is-active' : undefined}
+                      onClick={() => setExpandedToolsId((cur) => (cur === server.id ? null : server.id))}
                     >
-                      Allow &amp; Connect
+                      Tools ({allowedCount}/{tools.length})
                     </Button>
-                  ) : (
-                    <Button size="sm" variant="secondary" onClick={() => void handleConnect(server)}>
-                      Connect
-                    </Button>
-                  )}
+                  ) : null}
+                  <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
+                    Stop
+                  </Button>
+                </>
+              ) : isConnecting ? (
+                <Button size="sm" variant="ghost" onClick={() => void handleDisconnect(server)}>
+                  Stop
+                </Button>
+              ) : server.transport === 'stdio' ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-expanded={isConfirming}
+                  onClick={() => setConfirmingId((cur) => (cur === server.id ? null : server.id))}
+                >
+                  Allow &amp; Connect
+                </Button>
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => void handleConnect(server)}>
+                  Connect
+                </Button>
+              )}
+            </div>
+
+            {isConfirming && server.transport === 'stdio' ? (
+              <div className="set-warn mcp-confirm-card" role="region" aria-label={`Confirm running ${server.name}`}>
+                <div className="mcp-confirm-head">
+                  <span>Run local command?</span>
+                  {server.sourceLabel ? <span className="faint">{server.sourceLabel}</span> : null}
+                </div>
+                {server.source === 'workspace' ? (
+                  <div className="mcp-warn-danger">
+                    Workspace .mcp.json — only allow if you trust this project folder.
+                  </div>
+                ) : null}
+                <code className="mcp-cmd-box">{cmdPreview}</code>
+                {server.envKeys?.length ? (
+                  <span className="gw-url">Env: {server.envKeys.join(', ')}</span>
+                ) : null}
+                <div className="gw-form-actions">
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmingId(null)}>
+                    Cancel
+                  </Button>
                   <Button
                     size="sm"
-                    variant="ghost"
-                    icon={Trash2}
-                    aria-label={`Remove ${server.name}`}
-                    onClick={() => void handleRemove(server)}
-                  />
+                    variant={server.source === 'workspace' ? 'danger' : 'primary'}
+                    onClick={() => void handleConnect(server)}
+                  >
+                    Confirm &amp; Run
+                  </Button>
                 </div>
               </div>
+            ) : null}
 
-              {isConfirming && server.transport === 'stdio' ? (
-                <div className="gw-form" role="region" aria-label={`Confirm running ${server.name}`}>
-                  <div className="acc-slot-detail">
-                    Allow Open Gen Studio to run this local command?
-                  </div>
-                  {server.source === 'workspace' ? (
-                    <div className="prov-error">
-                      From workspace .mcp.json — only allow if you trust this project folder.
-                    </div>
-                  ) : null}
-                  <code className="acc-slot-detail">{cmdPreview}</code>
-                  {server.envKeys?.length ? (
-                    <div className="acc-slot-detail faint">
-                      Uses env vars from {server.sourceLabel || 'local config'}: {server.envKeys.join(', ')}
-                    </div>
-                  ) : null}
+            {isToolsOpen && isConnected && tools.length > 0 ? (
+              <div className="mcp-drawer" role="region" aria-label={`${server.name} tools`}>
+                <div className="mcp-drawer-head">
+                  <span>Allowed tools · {allowedCount}/{tools.length}</span>
                   <div className="gw-actions">
-                    <Button size="sm" variant="primary" onClick={() => void handleConnect(server)}>
-                      Confirm &amp; Run
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setConfirmingId(null)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
-              {isToolsOpen && isConnected && tools.length > 0 ? (
-                <div className="gw-form" role="region" aria-label={`${server.name} tools`}>
-                  <div className="gw-actions">
-                    <Button size="sm" variant="ghost" onClick={() => updateServer(server.id, { allowedTools: '*' })}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={allowedCount === tools.length}
+                      onClick={() => updateServer(server.id, { allowedTools: '*' })}
+                    >
                       Allow all
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => updateServer(server.id, { allowedTools: [] })}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={allowedCount === 0}
+                      onClick={() => updateServer(server.id, { allowedTools: [] })}
+                    >
                       Disable all
                     </Button>
                   </div>
-                  {tools.map((tool) => {
-                    const checked = isMcpToolAllowed(server, tool.name);
-                    return (
-                      <label key={tool.name} className="prov-sub-toggle">
-                        <div className="prov-sub-copy">
-                          <span className="prov-sub-label">{tool.name}</span>
-                          {tool.description ? <span className="acc-slot-detail faint">{tool.description}</span> : null}
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleTool(server, allToolNames, tool.name)}
-                        />
-                      </label>
-                    );
-                  })}
                 </div>
-              ) : null}
-            </div>
-          );
-        })}
+                {tools.map((tool) => {
+                  const checked = isMcpToolAllowed(server, tool.name);
+                  return (
+                    <div key={tool.name} className="mcp-drawer-row">
+                      <div className="mcp-tool-copy">
+                        <span className="mcp-tool-name">{tool.name}</span>
+                        {tool.description ? <span className="mcp-tool-desc">{tool.description}</span> : null}
+                      </div>
+                      <Toggle
+                        checked={checked}
+                        onChange={() => toggleTool(server, allToolNames, tool.name)}
+                        label={`Allow ${tool.name}`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+
+      {addingUrl ? (
+        <form className="gw-form" onSubmit={(e) => void handleAddUrl(e)}>
+          <div className="gw-fields">
+            <label className="field">
+              <span className="field-label">Name</span>
+              <input
+                type="text"
+                placeholder="Docs MCP"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label="MCP server name"
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Server URL</span>
+              <input
+                type="url"
+                placeholder="https://mcp.example.com/mcp or http://127.0.0.1:8787/mcp"
+                value={url}
+                onChange={(e) => { setUrl(e.target.value); setFormError(''); }}
+                aria-label="MCP server URL"
+                required
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Bearer token (optional · memory only)</span>
+              <input
+                type="password"
+                placeholder="Not saved to disk"
+                value={authHeader}
+                onChange={(e) => setAuthHeader(e.target.value)}
+                autoComplete="off"
+                aria-label="MCP Bearer token"
+              />
+            </label>
+          </div>
+          {formError ? <div className="prov-error" role="alert">{formError}</div> : null}
+          <div className="gw-form-actions">
+            <Button size="sm" variant="ghost" type="button" onClick={() => setAddingUrl(false)}>Cancel</Button>
+            <Button size="sm" variant="primary" type="submit">Connect</Button>
+          </div>
+        </form>
+      ) : null}
+
+      <div className="gw-add-bar">
+        <Button size="sm" variant="secondary" icon={Plus} onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}>
+          {addingUrl ? 'Cancel' : 'Add MCP URL'}
+        </Button>
+        <Button size="sm" variant="secondary" icon={Search} disabled={discovering} onClick={() => void handleDiscover()}>
+          {discovering ? 'Detecting…' : 'Detect local'}
+        </Button>
+        {discoverNote ? <span className="acc-slot-detail faint" role="status">{discoverNote}</span> : null}
       </div>
     </SetGroup>
   );

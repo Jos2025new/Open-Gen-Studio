@@ -218,9 +218,7 @@ export function LocalGatewaysSection() {
   return (
     <SetGroup icon={Network} title="Local apps">
       {gateways.length === 0 ? (
-        <p className="set-note">
-          Already running Ollama, LM Studio, FreeLLMAPI or OmniRoute? Connect it in two clicks.
-        </p>
+        <p className="set-note">No local apps · Ollama, LM Studio, FreeLLMAPI, OmniRoute</p>
       ) : (
         gateways.map((gw) => {
           const isActive = usingLocalGateway && activeGw?.id === gw.id;
@@ -342,7 +340,7 @@ export function LocalGatewaysSection() {
                 />
               </label>
               <div className="field">
-                <span className="field-label">Local token (optional · stored in local settings, never paste cloud keys)</span>
+                <span className="field-label">Local token (optional · local settings only)</span>
                 <div className="key-input">
                   <input
                     type={showKey ? 'text' : 'password'}
