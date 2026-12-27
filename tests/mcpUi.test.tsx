@@ -9,6 +9,7 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { McpServersSection } from '../src/components/shell/settings/McpServersSection';
+import { McpMark, McpServerIcon } from '../src/components/ui/AccessBrandIcon';
 import { resolveTurnTools } from '../src/engine/agent/llmTurn';
 import { runTurnToolLoop } from '../src/engine/agent/turnToolLoop';
 import {
@@ -305,5 +306,102 @@ describe('McpServersSection & mcpClient consent flow', () => {
     statusFail = true;
     await syncMcpStatus();
     expect(getActiveMcpTools([srvA, srvB]).specs).toHaveLength(0);
+  });
+
+  it('renders McpMark and McpServerIcon locally without spoofing or external fetches, even on adversarial names', () => {
+    const cases: Array<[string, string | undefined, string | null]> = [
+      ['Context7', 'http://127.0.0.1:18787/mcp', 'C7'],
+      ['Evil Server', 'https://attacker.example/github', 'ES'],
+      ['  -  ', '', 'M'],
+      ['', '', 'M'],
+      ['   ', '', 'M'],
+      ['🚀🔥', '', 'M'],
+      [`\u202E${'A'.repeat(5000)}`, '', 'AA'],
+    ];
+    for (const [name, target, expectedMono] of cases) {
+      act(() => { renderEl(createElement('div', null, createElement(McpMark), createElement(McpServerIcon, { name, target }))); });
+      expect(host.querySelectorAll('img')).toHaveLength(0);
+      expect(host.innerHTML).not.toContain('http://');
+      expect(host.innerHTML).not.toContain('https://');
+      if (expectedMono) expect(host.querySelector('.acc-mcp-mono')?.textContent).toBe(expectedMono);
+    }
+  });
+
+  it('sanitizes bidi control chars in workspace stdio consent, copies URL in detail view, and rolls back failed Bearer URL add', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    let failConnect = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/x/store/mcp/connect') {
+        if (failConnect) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+        return new Response(JSON.stringify({
+          id: 'url_ok',
+          status: 'connected',
+          tools: [{ name: 'ping', description: 'Ping', inputSchema: { type: 'object', properties: {} } }],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ servers: [] }), { status: 200 });
+    }));
+
+    setSettings({
+      mcpServers: [
+        {
+          id: 'ws_1',
+          name: 'Bad\u202EName',
+          transport: 'stdio',
+          source: 'workspace',
+          sourceLabel: 'Workspace\u202E.mcp.json',
+          command: 'node',
+          args: ['tool.js'],
+          envKeys: ['SECRET\u202EKEY'],
+          consented: false,
+          allowedTools: '*',
+        },
+        {
+          id: 'http_1',
+          name: 'Docs HTTP',
+          transport: 'http',
+          source: 'manual',
+          url: 'https://docs.example.com/mcp',
+          consented: false,
+          allowedTools: '*',
+        },
+      ],
+    });
+
+    await act(async () => { renderEl(createElement(McpServersSection)); });
+    // Open workspace stdio server detail -> danger warning + sanitized name/envKeys (no U+202E)
+    await act(async () => { (host.querySelector('button[data-mcp-server="ws_1"]') as HTMLButtonElement).click(); });
+    expect(host.textContent).not.toContain('\u202E');
+    expect(host.textContent).toContain('Workspace .mcp.json');
+    const allowBtn = [...host.querySelectorAll('button')].find((b) => /allow & run/i.test(b.textContent ?? ''))!;
+    expect(allowBtn.className).toContain('btn-danger');
+
+    // Back -> open HTTP server -> Copy URL
+    await act(async () => { (host.querySelector('button[aria-label="Back to MCP servers"]') as HTMLButtonElement).click(); });
+    await act(async () => { (host.querySelector('button[data-mcp-server="http_1"]') as HTMLButtonElement).click(); });
+    const copyBtn = host.querySelector('button[aria-label="Copy URL"]') as HTMLButtonElement;
+    expect(copyBtn).toBeTruthy();
+    await act(async () => { copyBtn.click(); });
+    expect(writeText).toHaveBeenCalledWith('https://docs.example.com/mcp');
+
+    // Back -> Add URL with Bearer token that fails -> rolled back from store
+    await act(async () => { (host.querySelector('button[aria-label="Back to MCP servers"]') as HTMLButtonElement).click(); });
+    failConnect = true;
+    const addBtn = [...host.querySelectorAll('button')].find((b) => /^add$/i.test(b.textContent?.trim() ?? ''))!;
+    await act(async () => { addBtn.click(); });
+    const urlInput = host.querySelector('input[type="url"]') as HTMLInputElement;
+    const tokenInput = host.querySelector('input[type="password"]') as HTMLInputElement;
+    const form = host.querySelector('form') as HTMLFormElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(urlInput, 'https://secure.example.com/mcp');
+      urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+      setter?.call(tokenInput, 'tok_ephemeral_123');
+      tokenInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(useStore.getState().settings.mcpServers?.some((s) => s.url === 'https://secure.example.com/mcp')).toBe(false);
+    expect(JSON.stringify(useStore.getState().settings.mcpServers)).not.toContain('tok_ephemeral_123');
   });
 });

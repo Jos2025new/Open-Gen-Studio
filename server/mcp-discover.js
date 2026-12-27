@@ -11,7 +11,8 @@ const SENSITIVE_NEXT_FLAG = new Set([
   '-k', '-H', '-e', '--header', '--env', '--api-key', '--apikey', '--token',
   '--access-token', '--auth-token', '--secret', '--password', '--pass', '--auth', '--bearer',
 ]);
-const SECRET_VALUE_RE = /^(?:sk-|sk_live_|sk_test_|ghp_|gho_|github_pat_|glpat-|hf_|nvapi-|fal_|AKIA[0-9A-Z]{16}|xox[baprs]-|AIza|ya29\.|eyJ[A-Za-z0-9_-]{16,}|Bearer\s+)/;
+const SECRET_VALUE_RE = /^(?:sk-|sk_live_|sk_test_|ghp_|gho_|github_pat_|glpat-|hf_|nvapi-|fal_|AKIA[0-9A-Z]{16}|xox[baprs]-|AIza|ya29\.|eyJ[A-Za-z0-9_-]{16,}|(?:Bearer|Basic)\s+)/i;
+const INLINE_AUTH_RE = /\b(Bearer|Basic)\s+\S+/gi;
 
 function slugify(raw) {
   return String(raw || '')
@@ -42,10 +43,11 @@ function parseCleanUrls(raw) {
 }
 
 function redactInlineUrls(text) {
-  // Redact scheme://user[:pass]@host..., http(s)://host/path?query..., and http(s)://host/path#fragment...
+  // Redact scheme://user[:pass]@host..., scheme://host/path?query..., scheme://host/path#fragment..., and inline Bearer/Basic tokens.
   let out = text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, '$1[REDACTED]@');
-  out = out.replace(/(https?:\/\/[^\s?#]+)\?[^\s#]*/gi, '$1?[REDACTED]');
-  out = out.replace(/(https?:\/\/[^\s#]+)#[^\s]*/gi, '$1#[REDACTED]');
+  out = out.replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#]+)\?[^\s#]*/gi, '$1?[REDACTED]');
+  out = out.replace(/([a-z][a-z0-9+.-]*:\/\/[^\s#]+)#[^\s]*/gi, '$1#[REDACTED]');
+  out = out.replace(INLINE_AUTH_RE, '$1 [REDACTED]');
   return out;
 }
 

@@ -138,7 +138,6 @@
 .acc-hero-copy { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
 .acc-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 .acc-active-note { font-size: var(--fs-xs); font-weight: 550; color: var(--ok); }
-.acc-quota { font-size: var(--fs-xs); }
 
 .acc-brand-wrap {
   position: relative;
@@ -186,57 +185,27 @@
   background: var(--surface);
   white-space: nowrap;
 }
-.acc-status.is-connected,
-.acc-status.is-available { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
-.acc-status.is-expired,
-.acc-status.is-login_required { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.acc-status.is-connected { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 
-.acc-keys-fold { padding: 0 !important; }
-.acc-keys-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  padding: 0.625rem 0.75rem;
-  cursor: pointer;
-  font-size: var(--fs-s);
-  font-weight: 500;
-  list-style: none;
-}
-.acc-keys-summary::-webkit-details-marker { display: none; }
 .acc-keys-list > * { border-top: 1px solid color-mix(in srgb, var(--border) 24%, transparent); }
 
-.prov-sub-row { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5625rem 0.75rem; background: color-mix(in srgb, var(--surface) 45%, transparent); }
 .prov-sub-toggle { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .prov-sub-copy { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
 .prov-sub-label { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--fs-s); color: var(--text); }
-.prov-sub-label code { font-family: var(--mono); font-size: var(--fs-xs); }
-.prov-sub-desc { font-size: var(--fs-xs); }
-.prov-sub-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 
 .gw-row { display: flex; flex-direction: column; gap: 0.5rem; }
 .gw-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .gw-title { display: inline-flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
 .gw-title .dot { margin-right: 0; }
-.gw-preset { font-size: var(--fs-xs); }
-.gw-active-pill {
-  font-size: var(--fs-xs);
-  font-weight: 550;
-  color: var(--ok);
-  padding: 0.0625rem 0.375rem;
-  border-radius: var(--r-full);
-  border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
-}
-.gw-active-pill.is-standby { color: var(--text-2); border-color: var(--border-strong); }
 .gw-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .gw-url { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-2); overflow-wrap: anywhere; }
+.gw-test { display: flex; flex-direction: column; gap: 0.375rem; font-size: var(--fs-xs); color: var(--text-2); }
+.gw-test.is-ok { color: var(--ok); }
+.gw-test.is-error { color: var(--danger); }
 .gw-test-status { font-size: var(--fs-xs); color: var(--text-2); }
 .gw-test-status.is-ok { color: var(--ok); }
 .gw-test-status.is-error { color: var(--danger); }
 .gw-actions { display: flex; align-items: center; gap: 0.4375rem; flex-wrap: wrap; }
-.gw-add-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.gw-add-bar .acc-slot-detail { margin-left: auto; }
 .gw-form { display: flex; flex-direction: column; gap: 0.625rem; }
 .gw-presets { display: flex; flex-wrap: wrap; gap: 0.3125rem; }
 .gw-preset-chip { max-width: none; }
@@ -244,15 +213,6 @@
 .gw-fields { display: flex; flex-direction: column; gap: 0.5rem; }
 .gw-form-actions { display: flex; justify-content: flex-end; gap: 0.4375rem; }
 
-/* Minimal flat sublist for MCP tools (same surface, no nested dark boxes) and info-icon tooltips. */
-.info-tip {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-3);
-  cursor: help;
-  flex-shrink: 0;
-}
-.info-tip:hover { color: var(--text-2); }
 /* MCP list -> drill-down detail (<) pattern (GNOME/Adwaita inspired: one clean control per row). */
 .mcp-list-row {
   display: flex;

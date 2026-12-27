@@ -76,6 +76,38 @@ function serverCommandPreview(server: McpServerConfig): string {
   );
 }
 
+function mcpRowMeta(server: McpServerConfig, rt: ReturnType<typeof useMcpRuntime>[string]) {
+  const isConnected = rt?.status === 'connected';
+  const isConnecting = rt?.status === 'connecting';
+  const isError = rt?.status === 'error';
+  const tools = rt?.tools ?? [];
+  const allowedCount = isConnected
+    ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
+    : 0;
+  const safeName = sanitizeDisplayText(server.name);
+  const safeSourceLabel = server.sourceLabel ? sanitizeDisplayText(server.sourceLabel) : '';
+  const safeEnvKeys = (server.envKeys ?? []).map(sanitizeDisplayText);
+  const cmdPreview = serverCommandPreview(server);
+  const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
+  const statusLabel = isConnected ? 'Connected' : isError ? 'Error' : isConnecting ? 'Connecting' : 'Stopped';
+  const needsStdioConsent = server.transport === 'stdio' && !isConnected && !isConnecting;
+  const listSub = isConnected
+    ? (tools.length > 0 ? `${allowedCount}/${tools.length} tools` : 'Connected')
+    : isConnecting
+      ? 'Connecting…'
+      : isError
+        ? sanitizeDisplayText(rt?.error || 'Error')
+        : server.transport === 'stdio'
+          ? 'Review required'
+          : 'Stopped';
+  const detailSub = isConnected
+    ? (tools.length > 0 ? `Connected · ${allowedCount}/${tools.length} tools` : 'Connected')
+    : needsStdioConsent
+      ? (safeSourceLabel || `${SOURCE_LABELS[server.source]} · Review required`)
+      : listSub;
+  return { isConnected, isConnecting, isError, tools, allowedCount, safeName, safeSourceLabel, safeEnvKeys, cmdPreview, dotClass, statusLabel, needsStdioConsent, listSub, detailSub };
+}
+
 /** Settings -> Models & Access -> MCP servers: clean list -> drill-down detail (<) with explicit consent. */
 export function McpServersSection() {
   const servers = useStore((s) => s.settings.mcpServers ?? EMPTY_SERVERS);
@@ -221,32 +253,14 @@ export function McpServersSection() {
   };
 
   if (selectedServer) {
-    const rt = runtime[selectedServer.id];
-    const isConnected = rt?.status === 'connected';
-    const isConnecting = rt?.status === 'connecting';
-    const isError = rt?.status === 'error';
-    const tools = rt?.tools ?? [];
-    const allToolNames = tools.map((t) => t.name);
-    const allowedCount = isConnected
-      ? tools.filter((t) => isMcpToolAllowed(selectedServer, t.name)).length
-      : 0;
-    const cmdPreview = serverCommandPreview(selectedServer);
-    const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
-    const statusLabel = isConnected ? 'Connected' : isError ? 'Error' : isConnecting ? 'Connecting' : 'Stopped';
-    const needsStdioConsent = selectedServer.transport === 'stdio' && !isConnected && !isConnecting;
-    const detailSub = isConnected
-      ? (tools.length > 0 ? `Connected · ${allowedCount}/${tools.length} tools` : 'Connected')
-      : isConnecting
-        ? 'Connecting…'
-        : isError
-          ? (rt?.error || 'Error')
-          : needsStdioConsent
-            ? (selectedServer.sourceLabel || `${SOURCE_LABELS[selectedServer.source]} · Review required`)
-            : 'Stopped';
+    const meta = mcpRowMeta(selectedServer, runtime[selectedServer.id]);
+    const allToolNames = meta.tools.map((t) => t.name);
 
     const copyTarget = () => {
-      if (cmdPreview && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(cmdPreview).then(() => toast('Copied', 'info'));
+      if (meta.cmdPreview && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(meta.cmdPreview)
+          .then(() => toast('Copied', 'info'))
+          .catch(() => toast('Could not copy', 'error'));
       }
     };
 
@@ -261,23 +275,23 @@ export function McpServersSection() {
               onClick={() => { setSelectedId(null); setConfirmRemove(false); }}
             />
             <span className="acc-brand-wrap">
-              <McpServerIcon name={selectedServer.name} target={cmdPreview} />
+              <McpServerIcon name={meta.safeName} target={meta.cmdPreview} />
               <span
-                className={`dot acc-brand-dot ${dotClass}`}
+                className={`dot acc-brand-dot ${meta.dotClass}`}
                 role="img"
-                aria-label={statusLabel}
-                data-tip={statusLabel}
-                data-status={statusLabel.toLowerCase()}
+                aria-label={meta.statusLabel}
+                data-tip={meta.statusLabel}
+                data-status={meta.statusLabel.toLowerCase()}
               />
             </span>
             <div className="acc-slot-main">
-              <span className="prov-name">{selectedServer.name}</span>
-              <span className={`acc-slot-detail ${isError ? 'gw-test-status is-error' : 'faint'}`}>{detailSub}</span>
+              <span className="prov-name">{meta.safeName}</span>
+              <span className={`acc-slot-detail ${meta.isError ? 'gw-test-status is-error' : 'faint'}`}>{meta.detailSub}</span>
             </div>
           </div>
 
           <div className="gw-actions">
-            {isConnected || isConnecting ? (
+            {meta.isConnected || meta.isConnecting ? (
               <Button size="sm" variant="secondary" onClick={() => void handleDisconnect(selectedServer)}>
                 Stop
               </Button>
@@ -289,20 +303,20 @@ export function McpServersSection() {
           </div>
         </div>
 
-        {needsStdioConsent ? (
-          <div className="set-warn mcp-confirm-card" role="region" aria-label={`Confirm running ${selectedServer.name}`}>
+        {meta.needsStdioConsent ? (
+          <div className="set-warn mcp-confirm-card" role="region" aria-label={`Confirm running ${meta.safeName}`}>
             <div className="mcp-confirm-head">
               <span>Run local command?</span>
-              {selectedServer.sourceLabel ? <span className="faint">{selectedServer.sourceLabel}</span> : null}
+              {meta.safeSourceLabel ? <span className="faint">{meta.safeSourceLabel}</span> : null}
             </div>
             {selectedServer.source === 'workspace' ? (
               <div className="mcp-warn-danger">
                 Workspace .mcp.json — only allow if you trust this project folder.
               </div>
             ) : null}
-            <code className="mcp-cmd-box">{cmdPreview}</code>
-            {selectedServer.envKeys?.length ? (
-              <span className="env-key-meta">Env: {selectedServer.envKeys.join(', ')}</span>
+            <code className="mcp-cmd-box">{meta.cmdPreview}</code>
+            {meta.safeEnvKeys.length ? (
+              <span className="env-key-meta">Env: {meta.safeEnvKeys.join(', ')}</span>
             ) : null}
             <div className="gw-form-actions">
               <Button
@@ -316,9 +330,9 @@ export function McpServersSection() {
           </div>
         ) : null}
 
-        {isConnected && tools.length > 0 ? (
-          <div className="mcp-detail-tools" role="region" aria-label={`${selectedServer.name} tools`}>
-            {tools.map((tool) => {
+        {meta.isConnected && meta.tools.length > 0 ? (
+          <div className="mcp-detail-tools" role="region" aria-label={`${meta.safeName} tools`}>
+            {meta.tools.map((tool) => {
               const checked = isMcpToolAllowed(selectedServer, tool.name);
               return (
                 <div key={tool.name} className="mcp-subrow">
@@ -336,11 +350,11 @@ export function McpServersSection() {
           </div>
         ) : null}
 
-        {!needsStdioConsent && cmdPreview ? (
+        {!meta.needsStdioConsent && meta.cmdPreview ? (
           <div className="mcp-detail-meta">
             <div className="acc-slot-main">
-              <code className="gw-url">{cmdPreview}</code>
-              {selectedServer.envKeys?.length ? <span className="env-key-meta">Env: {selectedServer.envKeys.join(', ')}</span> : null}
+              <code className="gw-url">{meta.cmdPreview}</code>
+              {meta.safeEnvKeys.length ? <span className="env-key-meta">Env: {meta.safeEnvKeys.join(', ')}</span> : null}
             </div>
             <IconButton
               icon={Copy}
@@ -353,8 +367,8 @@ export function McpServersSection() {
 
         <div className="mcp-detail-footer">
           {confirmRemove ? (
-            <div className="mcp-remove-inline" role="region" aria-label={`Confirm removing ${selectedServer.name}`}>
-              <span>Remove &ldquo;{selectedServer.name}&rdquo; and its tool settings?</span>
+            <div className="mcp-remove-inline" role="region" aria-label={`Confirm removing ${meta.safeName}`}>
+              <span>Remove &ldquo;{meta.safeName}&rdquo; and its tool settings?</span>
               <div className="gw-actions">
                 <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>Cancel</Button>
                 <Button size="sm" variant="danger" onClick={() => void handleRemove(selectedServer)}>Remove</Button>
@@ -381,26 +395,7 @@ export function McpServersSection() {
       ) : null}
 
       {servers.map((server) => {
-        const rt = runtime[server.id];
-        const isConnected = rt?.status === 'connected';
-        const isConnecting = rt?.status === 'connecting';
-        const isError = rt?.status === 'error';
-        const tools = rt?.tools ?? [];
-        const allowedCount = isConnected
-          ? tools.filter((t) => isMcpToolAllowed(server, t.name)).length
-          : 0;
-        const cmdPreview = serverCommandPreview(server);
-        const dotClass = isConnected ? 'dot-ready' : isError ? 'dot-error' : isConnecting ? 'dot-busy' : 'dot-off';
-        const statusLabel = isConnected ? 'Connected' : isError ? 'Error' : isConnecting ? 'Connecting' : 'Stopped';
-        const subtitle = isConnected
-          ? (tools.length > 0 ? `${allowedCount}/${tools.length} tools` : 'Connected')
-          : isConnecting
-            ? 'Connecting…'
-            : isError
-              ? (rt?.error || 'Error')
-              : server.transport === 'stdio'
-                ? 'Review required'
-                : 'Stopped';
+        const meta = mcpRowMeta(server, runtime[server.id]);
 
         return (
           <button
@@ -412,18 +407,18 @@ export function McpServersSection() {
           >
             <div className="acc-slot-lead">
               <span className="acc-brand-wrap">
-                <McpServerIcon name={server.name} target={cmdPreview} />
+                <McpServerIcon name={meta.safeName} target={meta.cmdPreview} />
                 <span
-                  className={`dot acc-brand-dot ${dotClass}`}
+                  className={`dot acc-brand-dot ${meta.dotClass}`}
                   role="img"
-                  aria-label={statusLabel}
-                  data-tip={statusLabel}
-                  data-status={statusLabel.toLowerCase()}
+                  aria-label={meta.statusLabel}
+                  data-tip={meta.statusLabel}
+                  data-status={meta.statusLabel.toLowerCase()}
                 />
               </span>
               <div className="acc-slot-main">
-                <span className="prov-name">{server.name}</span>
-                <span className={`acc-slot-detail ${isError ? 'gw-test-status is-error' : 'faint'}`}>{subtitle}</span>
+                <span className="prov-name">{meta.safeName}</span>
+                <span className={`acc-slot-detail ${meta.isError ? 'gw-test-status is-error' : 'faint'}`}>{meta.listSub}</span>
               </div>
             </div>
             <ChevronRight size={15} className="mcp-row-chevron" aria-hidden />
@@ -485,15 +480,17 @@ export function McpServersSection() {
         >
           Detect
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Plus}
-          data-tip="Add MCP server URL"
-          onClick={() => { setAddingUrl((v) => !v); setFormError(''); }}
-        >
-          {addingUrl ? 'Cancel' : 'Add'}
-        </Button>
+        {!addingUrl ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Plus}
+            data-tip="Add MCP server URL"
+            onClick={() => { setAddingUrl(true); setFormError(''); }}
+          >
+            Add
+          </Button>
+        ) : null}
       </div>
     </SetGroup>
   );

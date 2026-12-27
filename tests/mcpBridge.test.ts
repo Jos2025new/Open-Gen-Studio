@@ -506,4 +506,51 @@ describe('createMcpBridge (HTTP/SSE, DNS-pinning, size cap, TOCTOU consent & pro
       expect(firstTools.map((t) => [t.name, t.description])).toEqual([['legit', '🚀ñé']]);
     });
   });
+
+  it('redacts non-HTTP DSN queries and inline Bearer/Basic tokens, and sanitizes format-1 PUT /x/store/state without "keys"', async () => {
+    const { redactArgs } = await import('../server/mcp-discover.js');
+    const redacted = redactArgs([
+      '--dsn=postgres://admin:PASS@host/db?password=QUERY_SECRET#frag',
+      '--hdr=Authorization: Bearer CUSTOM_TOK',
+      '--other=Basic dXNlcjpwYXNz',
+    ]);
+    expect(redacted.join(' ')).not.toContain('PASS');
+    expect(redacted.join(' ')).not.toContain('QUERY_SECRET');
+    expect(redacted.join(' ')).not.toContain('frag');
+    expect(redacted.join(' ')).not.toContain('CUSTOM_TOK');
+    expect(redacted.join(' ')).not.toContain('dXNlcjpwYXNz');
+
+    // Format-1 PUT /x/store/state containing mcpServers secrets (and NO "keys" or \u) must be sanitized before writing state.json
+    const { mw } = setupMiddleware();
+    const statePayload = JSON.stringify({
+      savedAt: 1000,
+      baseAt: 0,
+      settings: {
+        mcpServers: [
+          {
+            id: 'url_1',
+            name: 'Leaky',
+            transport: 'http',
+            source: 'manual',
+            url: 'https://user:pass@mcp.example.com/mcp?api_key=QSECRET#HSECRET',
+            authHeader: 'Bearer TOP_SECRET_HDR',
+            headers: { Authorization: 'Bearer HDR_SECRET' },
+            env: { API_KEY: 'ENV_SECRET' },
+            consented: true,
+            allowedTools: '*',
+          },
+        ],
+      },
+    });
+    const res = await callMw(mw(), 'PUT', '/x/store/state', { 'x-ogs': '1', 'content-type': 'application/json' }, statePayload);
+    expect(res.status).toBe(204);
+    const readBack = await callMw(mw(), 'GET', '/x/store/state');
+    expect(readBack.status).toBe(200);
+    expect(readBack.text).not.toContain('TOP_SECRET_HDR');
+    expect(readBack.text).not.toContain('HDR_SECRET');
+    expect(readBack.text).not.toContain('ENV_SECRET');
+    expect(readBack.text).not.toContain('QSECRET');
+    expect(readBack.text).not.toContain('HSECRET');
+    expect(readBack.text).not.toContain('user:pass');
+  });
 });

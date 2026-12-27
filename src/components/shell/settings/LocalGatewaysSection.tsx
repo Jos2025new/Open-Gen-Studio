@@ -23,7 +23,9 @@ function GatewayOverflowMenu({ gw, onRequestRemove }: { gw: LocalGatewayConfig; 
   const menu = usePopover();
   const copyUrl = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(gw.baseUrl).then(() => toast('Copied', 'info'));
+      void navigator.clipboard.writeText(gw.baseUrl)
+        .then(() => toast('Copied', 'info'))
+        .catch(() => toast('Could not copy', 'error'));
     }
     menu.close();
   };
@@ -86,11 +88,13 @@ export function LocalGatewaysSection() {
       let addedCount = 0;
       setSettings((s) => {
         const cur = s.localGateways ?? [];
-        const existingUrls = new Set(cur.map((g) => normalizeGatewayBaseUrl(g.baseUrl)));
+        const canonicalLoopback = (raw: string) =>
+          normalizeGatewayBaseUrl(raw).replace(/^http:\/\/localhost(?=[:/]|$)/i, 'http://127.0.0.1');
+        const existingUrls = new Set(cur.map((g) => canonicalLoopback(g.baseUrl)));
         const next: LocalGatewayConfig[] = [];
         for (const item of found) {
           const clean = normalizeGatewayBaseUrl(item.info.defaultUrl);
-          if (existingUrls.has(clean)) continue;
+          if (existingUrls.has(canonicalLoopback(clean))) continue;
           next.push({
             id: `gw_${Date.now().toString(36)}_${item.preset}`,
             name: item.info.label,
@@ -308,7 +312,7 @@ export function LocalGatewaysSection() {
                 <span
                   className={`dot ${!gw.enabled ? 'dot-off' : test?.status === 'error' ? 'dot-error' : isActive || test?.status === 'ok' ? 'dot-ready' : 'dot-standby'}`}
                   role="img"
-                  aria-label={!gw.enabled ? 'Disabled' : isActive ? 'Active' : 'Ready'}
+                  aria-label={!gw.enabled ? 'Disabled' : test?.status === 'error' ? 'Connection failed' : isActive ? 'Active' : 'Ready'}
                 />
                 <span className="prov-name">{gw.name}</span>
                 <AccessBadge kind="local" />
@@ -465,15 +469,17 @@ export function LocalGatewaysSection() {
         >
           Detect
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Plus}
-          data-tip="Add local or compatible service"
-          onClick={() => (adding ? (setAdding(false), setFormError(''), setProbe({ status: 'idle' })) : openAdd())}
-        >
-          {adding ? 'Cancel' : 'Add'}
-        </Button>
+        {!adding ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Plus}
+            data-tip="Add local or compatible service"
+            onClick={() => openAdd()}
+          >
+            Add
+          </Button>
+        ) : null}
       </div>
     </SetGroup>
   );

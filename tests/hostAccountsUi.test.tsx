@@ -194,6 +194,34 @@ describe('HostAccountsSection', () => {
     await flush();
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('toggles collapsed not_detected subscriptions behind + Add / Hide', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          accounts: [
+            { id: 'antigravity', status: 'available' },
+            { id: 'codex', status: 'not_detected' },
+            { id: 'claude', status: 'not_detected' },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    render(createElement(HostAccountsSection));
+    await flush();
+
+    const list = host.querySelector('.acc-keys-list') as HTMLElement;
+    expect(list.hidden).toBe(true);
+    const addBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Add')!;
+    expect(addBtn.getAttribute('aria-expanded')).toBe('false');
+
+    act(() => addBtn.click());
+    expect(list.hidden).toBe(false);
+    expect(addBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(addBtn.textContent?.trim()).toBe('Hide');
+  });
 });
 
 describe('AgentTab & WelcomeModal host_account integration', () => {

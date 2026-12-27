@@ -76,14 +76,13 @@ const MCP_MONOGRAM_COLORS = ['#38bdf8', '#10b981', '#a78bfa', '#f59e0b', '#fb718
 function mcpMonogram(name: string): { letters: string; color: string } {
   const clean = name.trim().replace(/[^a-zA-Z0-9\s-]/g, '');
   const parts = clean.split(/[\s-]+/).filter(Boolean);
-  let letters = '';
+  let letters = 'M';
   if (parts.length >= 2) {
     letters = (parts[0][0] + parts[1][0]).toUpperCase();
-  } else if (clean.length >= 2) {
-    const numMatch = clean.match(/^([a-zA-Z]).*?(\d)$/);
-    letters = numMatch ? (numMatch[1] + numMatch[2]).toUpperCase() : clean.slice(0, 2).toUpperCase();
-  } else {
-    letters = (clean[0] || 'M').toUpperCase();
+  } else if (parts.length === 1) {
+    const word = parts[0];
+    const numMatch = word.match(/^([a-zA-Z]).*?(\d)$/);
+    letters = numMatch ? (numMatch[1] + numMatch[2]).toUpperCase() : word.slice(0, 2).toUpperCase();
   }
   let hash = 0;
   for (let i = 0; i < clean.length; i++) hash = (hash * 31 + clean.charCodeAt(i)) | 0;
@@ -91,17 +90,25 @@ function mcpMonogram(name: string): { letters: string; color: string } {
   return { letters, color };
 }
 
+function targetHost(target: string): string {
+  try {
+    return new URL(target.trim()).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 /** Built-in local brand badge for known MCP servers + crisp monogram fallback (zero external fetches). */
 export function McpServerIcon({ name, target = '' }: { name: string; target?: string }) {
-  const hay = `${name} ${target}`.toLowerCase();
-  if (hay.includes('context7')) {
+  const hay = `${name} ${targetHost(target)}`.toLowerCase();
+  if (/\bcontext7\b/.test(hay)) {
     return (
       <span className="acc-brand acc-mcp-badge" style={{ color: '#10b981' }} aria-hidden="true">
         <span className="acc-mcp-mono">C7</span>
       </span>
     );
   }
-  if (hay.includes('github')) {
+  if (/\bgithub\b/.test(hay)) {
     return (
       <span className="acc-brand acc-mcp-badge" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
@@ -110,7 +117,7 @@ export function McpServerIcon({ name, target = '' }: { name: string; target?: st
       </span>
     );
   }
-  if (hay.includes('supabase')) {
+  if (/\bsupabase\b/.test(hay)) {
     return (
       <span className="acc-brand acc-mcp-badge" style={{ color: '#3ecf8e' }} aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -119,7 +126,7 @@ export function McpServerIcon({ name, target = '' }: { name: string; target?: st
       </span>
     );
   }
-  if (hay.includes('postgres') || hay.includes('sqlite') || hay.includes('mysql') || hay.includes('database')) {
+  if (/\b(postgres|postgresql|sqlite|mysql|database)\b/.test(hay)) {
     return (
       <span className="acc-brand acc-mcp-badge" style={{ color: '#60a5fa' }} aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9">
@@ -130,7 +137,7 @@ export function McpServerIcon({ name, target = '' }: { name: string; target?: st
       </span>
     );
   }
-  if (hay.includes('filesystem') || hay.includes('files')) {
+  if (/\b(filesystem|files)\b/.test(hay)) {
     return (
       <span className="acc-brand acc-mcp-badge" style={{ color: '#fbbf24' }} aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -139,7 +146,7 @@ export function McpServerIcon({ name, target = '' }: { name: string; target?: st
       </span>
     );
   }
-  if (hay.includes('playwright') || hay.includes('puppeteer') || hay.includes('browser') || hay.includes('chrome') || hay.includes('fetch')) {
+  if (/\b(playwright|puppeteer|browser|chrome|fetch)\b/.test(hay)) {
     return (
       <span className="acc-brand acc-mcp-badge" style={{ color: '#38bdf8' }} aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9">

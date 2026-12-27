@@ -28,9 +28,13 @@ it('the sections sit in a side rail, each with its icon, and the chosen one is r
   expect(rail.map((b) => b.textContent)).toEqual(['Models & Access', 'Agent', 'Sessions', 'Operations', 'Budget', 'Look', 'Data', 'Shortcuts']);
   expect(rail.every((b) => b.querySelector('svg'))).toBe(true);
   expect(rail[0].getAttribute('aria-selected')).toBe('true');
+  expect(host.querySelector('.set-pane-title')?.textContent).toBe('Models & Access');
+  expect(host.querySelector('.set-pane-sub')?.textContent).toContain('Keys stay on this computer');
   tab('Budget');
   expect(localStorage.getItem('ogs:settings-tab')).toBe('"budget"');
   expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Budget');
+  expect(host.querySelector('.set-pane-title')?.textContent).toBe('Budget');
+  expect(host.querySelector('.set-pane-sub')?.textContent).toContain('Spending limits');
 });
 
 it('each section groups its rows under titled cards, and rows lead with an icon', () => {

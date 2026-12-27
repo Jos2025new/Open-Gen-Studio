@@ -82,6 +82,13 @@ describe('server env keys probe & import (zero secret leak)', () => {
     ]);
     expect(await ks.get('nvidia')).toBe('nvapi-super-secret-value-9a2f');
 
+    // Short (< 12 char) env keys must never echo their value in mask
+    const shortImport = await importEnvKeys({ FAL_KEY: 'abcd' }, ks, ['fal']);
+    expect(shortImport.imported).toEqual([
+      { provider: 'fal', envVar: 'FAL_KEY', mask: 'ogs:****', where: 'file' },
+    ]);
+    expect(JSON.stringify(shortImport)).not.toContain('abcd');
+
     const after = await probeEnvKeys(env, ks);
     expect(after.detected.find((d) => d.provider === 'nvidia')).toEqual({
       provider: 'nvidia',

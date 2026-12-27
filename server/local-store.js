@@ -311,7 +311,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
         if (base == null || next.toString('utf8', Math.max(0, next.length - 16)).trimEnd().slice(-1) !== '}') {
           return send(400, 'not a saved state');
         }
-        if (next.includes('"keys"') || next.includes('\\u')) {
+        if (next.includes('"keys"') || next.includes('"mcpServers"') || next.includes('\\u')) {
           const sanitized = sanitizeKeysInText(next.toString('utf8'), true);
           next = Buffer.from(sanitized, 'utf8');
         }

@@ -76,7 +76,8 @@ export async function importEnvKeys(env = process.env, keyStore, requestedProvid
       skipped.push(provider);
       continue;
     }
-    imported.push({ provider, envVar: found.envVar, mask: maskOf(found.value), where });
+    const mask = found.value.length >= 12 ? maskOf(found.value) : `${KEY_MARKER}****`;
+    imported.push({ provider, envVar: found.envVar, mask, where });
   }
   const status = await keyStore.status();
   return { imported, skipped, ...status };
@@ -139,7 +140,9 @@ export function sanitizeKeysInText(text, nestedState = false) {
   if (typeof text !== 'string' || (!text.includes('"keys"') && !text.includes('"mcpServers"') && !text.includes('\\u'))) return text;
   let obj;
   try { obj = JSON.parse(text); } catch { return text; }
-  return sanitizeSettingsKeys(nestedState ? obj?.state : obj) ? JSON.stringify(obj) : text;
+  const changedTop = sanitizeSettingsKeys(obj);
+  const changedNested = nestedState ? sanitizeSettingsKeys(obj?.state) : false;
+  return changedTop || changedNested ? JSON.stringify(obj) : text;
 }
 
 /** Runs `secret-tool` with `args`; `input` goes to stdin. Resolves { ok, out }; never throws and never echoes the input. */
@@ -252,7 +255,7 @@ export function createKeyStore(dir, opts = {}) {
     for (const p of PROVIDERS) {
       const where = await locate(p);
       const key = where ? await get(p) : null;
-      providers[p] = key ? { set: true, last4: key.slice(-4), where } : { set: false };
+      providers[p] = key ? { set: true, last4: key.length >= 12 ? key.slice(-4) : '', where } : { set: false };
       if (where === 'file') inFile = true;
     }
     return { providers, warning: inFile ? warning || `API keys are kept in ${fileKeys} (only your user can read it); the system keyring is not in use.` : '' };

@@ -417,7 +417,7 @@ describe('LlmFilters', () => {
     expect(text).toContain('Free Router');
     expect(text).toContain('Llama 3.3 Free');
     expect(text).toContain('Zero Price');
-    expect(text).not.toContain('GPT Paid');
+    expect(text).not.toContain('GPT-6 Luna');
   });
 
   it('ProfileLlmPicker hides paid models when lockedFree is true (custom profile respects openrouterFreeOnly)', () => {
@@ -427,7 +427,7 @@ describe('LlmFilters', () => {
     expect(text).toContain('Free Router');
     expect(text).toContain('Llama 3.3 Free');
     expect(text).toContain('Zero Price');
-    expect(text).not.toContain('GPT Paid');
+    expect(text).not.toContain('GPT-6 Luna');
   });
 
   it('ProvidersTab detects environment keys on click and imports them as masked markers', async () => {
@@ -477,5 +477,39 @@ describe('LlmFilters', () => {
       importBtn!.click();
     });
     expect(useStore.getState().settings.keys.nvidia).toBe('ogs:****9a2f');
+  });
+
+  it('LocalGatewaysSection Detect deduplicates localhost vs 127.0.0.1 and overflow Cancel preserves gateway', async () => {
+    setSettings({
+      localGateways: [
+        { id: 'gw_ollama', name: 'Ollama', preset: 'ollama', baseUrl: 'http://localhost:11434/v1', enabled: true },
+      ],
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const hdrs = Object.fromEntries(new Headers(init?.headers).entries());
+      const target = `${String(url)} ${JSON.stringify(hdrs)} ${String(init?.body ?? '')}`;
+      if (target.includes('11434')) {
+        return new Response(JSON.stringify({ data: [{ id: 'llama3' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ error: 'offline' }), { status: 502 });
+    }));
+
+    render(createElement(LocalGatewaysSection));
+    const detectBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Detect')!;
+    await act(async () => { detectBtn.click(); });
+    expect(useStore.getState().settings.localGateways).toHaveLength(1);
+    expect(host.textContent).toContain('Up to date');
+
+    // Open ⋯ -> Remove… -> Cancel keeps gateway intact
+    const moreBtn = host.querySelector('button[aria-label="More actions for Ollama"]') as HTMLButtonElement;
+    await act(async () => { moreBtn.click(); });
+    const removeItem = [...document.querySelectorAll('[role="menuitem"]')].find((el) => /remove/i.test(el.textContent ?? '')) as HTMLButtonElement;
+    await act(async () => { removeItem.click(); });
+    const cancelBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!;
+    await act(async () => { cancelBtn.click(); });
+    expect(useStore.getState().settings.localGateways).toHaveLength(1);
   });
 });
