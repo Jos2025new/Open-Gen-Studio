@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, Ellipsis, Info, Plug, Plus, Trash2 } from '../../ui/icons';
+import { ChevronDown, ChevronRight, Copy, Ellipsis, Info, Plus, Trash2 } from '../../ui/icons';
 import type { McpServerConfig, McpServerSource } from '../../../engine/accessTypes';
+import { McpMark, McpServerIcon } from '../../ui/AccessBrandIcon';
 import {
   connectMcpServer,
   disconnectMcpServer,
@@ -252,7 +253,7 @@ export function McpServersSection() {
   };
 
   return (
-    <SetGroup icon={Plug} title="MCP servers">
+    <SetGroup icon={McpMark} title="MCP servers">
       {servers.length === 0 && !addingUrl ? (
         <p className="set-note">None connected · Detect local configs or add a URL</p>
       ) : null}
@@ -292,9 +293,7 @@ export function McpServersSection() {
             <div className="acc-slot-row">
               <div className="acc-slot-lead">
                 <span className="acc-brand-wrap">
-                  <span className="acc-brand" aria-hidden="true">
-                    <Plug size={15} />
-                  </span>
+                  <McpServerIcon name={server.name} target={cmdPreview} />
                   <span
                     className={`dot acc-brand-dot ${dotClass}`}
                     role="img"

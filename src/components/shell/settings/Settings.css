@@ -77,9 +77,20 @@
 .set-group-head { display: flex; align-items: center; gap: 0.4375rem; margin: 0; font-size: var(--fs-s); font-weight: 600; color: var(--text-2); }
 .set-group-actions { display: inline-flex; align-items: center; gap: 0.375rem; flex-shrink: 0; }
 .set-group-body { border: 1px solid color-mix(in srgb, var(--border) 42%, transparent); border-radius: 0.625rem; background: var(--surface-2); overflow: hidden; }
-.set-group-body > * { margin: 0 !important; padding: 0.875rem 1rem; }
-.set-group-body > * + * { border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent); }
+.set-group-body > * { position: relative; margin: 0 !important; padding: 0.875rem 1rem; }
+/* iOS-style inset hairline separators: crisp yet stopping 1rem shy of the card's rounded edges. */
+.set-group-body > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  right: 1rem;
+  height: 1px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  pointer-events: none;
+}
 .set-group-body > .set-warn { margin: 0.625rem 0.75rem !important; border-top: 1px solid var(--warn); }
+.set-group-body > .set-warn::before { display: none; }
 .set-group-body > .set-note { padding: 0.875rem 1rem; }
 .set-group-body > .acc-section-bar {
   display: flex;
@@ -150,6 +161,7 @@
 .acc-brand.is-openrouter { color: #38bdf8; }
 .acc-brand.is-claude { color: #f59e0b; }
 .acc-brand.is-nvidia { color: #84cc16; }
+.acc-mcp-mono { font-size: var(--fs-xs); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 
 .acc-slot-row { display: flex; align-items: center; justify-content: space-between; gap: 0.625rem; flex-wrap: wrap; }
 .acc-slot-lead { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
@@ -236,21 +248,41 @@
 }
 .info-tip:hover { color: var(--text-2); }
 .mcp-sublist {
+  position: relative;
   display: flex;
   flex-direction: column;
   margin-top: 0.25rem;
   padding-top: 0.5rem;
   padding-left: 2.5rem;
-  border-top: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+}
+.mcp-sublist::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 2.5rem;
+  right: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  pointer-events: none;
 }
 .mcp-subrow {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   min-height: 2.25rem;
 }
-.mcp-subrow + .mcp-subrow { border-top: 1px solid color-mix(in srgb, var(--border) 28%, transparent); }
+.mcp-subrow + .mcp-subrow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  pointer-events: none;
+}
 .mcp-tool-label { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
 .mcp-tool-name { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; cursor: default; }
 .mcp-tool-name[data-tip] { cursor: help; }

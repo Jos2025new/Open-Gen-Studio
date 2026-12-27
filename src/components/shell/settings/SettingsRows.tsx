@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { LucideIcon } from '../../ui/icons';
+
+type GroupIcon = LucideIcon | ComponentType<{ size?: number }>;
 
 /** A titled group of Settings rows: a small head (icon, title and optional right-aligned group actions) over one framed card; rows inside are split by hairlines. */
 export function SetGroup({
@@ -8,7 +10,7 @@ export function SetGroup({
   actions,
   children,
 }: {
-  icon?: LucideIcon;
+  icon?: GroupIcon;
   title?: string;
   actions?: ReactNode;
   children: ReactNode;
