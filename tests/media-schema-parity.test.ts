@@ -33,10 +33,11 @@ async function sha256(value: unknown): Promise<string> {
 // and task/b4-export (multi-page options on `pdfx4.commands.ts`, D76),
 // and task/new-doc-presets (five more `BUILTIN_EXPORTS` ids in the `export_design` preset enum),
 // and Hito 107 (agent commands parity `projects.*`/`documents.*`/`sessions.new` + `designer.compositor.set_mode`),
-// and task/doc-pages-props-outline (`designer.doc.set_meta`, `designer.page.set_props`, semantic props on `designer.page.add`).
+// and task/doc-pages-props-outline (`designer.doc.set_meta`, `designer.page.set_props`, semantic props on `designer.page.add`),
+// and task/agent-mcp-install (7 `mcp.*` commands + `mcp` area in `find_commands`).
 const BEFORE_HASHES = {
-  tools: '6175676671ce23b46383fa1277b51775f771a0a2a1a13ccdcafcd87b7cdd7e93',
-  commands: 'b05041d4eb981ab4252cd662b0c6f9f121009099a66be177147c81776b4ff88f',
+  tools: '13974a239333b6dbb9d112f55f45c2aff79edd48af288f11a2eb8b25968f84dd',
+  commands: '47e242d0187ed9398a539f7f1ef85169ec3cf6039d3eb7e4ddf1d752b0aac76f',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };

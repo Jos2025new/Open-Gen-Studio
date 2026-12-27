@@ -19,6 +19,6 @@ Expone el área `mcp` en el Command Registry (ADR 0030) para que el agente Direc
   - Preservación sanitizada de `annotations`/`title` (nunca auto-aprueba por `readOnlyHint: true`), puerta `mcp_tool.invoke` fuera del Command Registry con aprobación de sesión ligada a `SHA-256` del schema (derrota rug-pull), bloqueo de `Always allow` en herramientas destructivas y cancelación segura tras `F5`.
 
 ## Verificación
-- **Auditorías:** 2 rondas de auditoría paralela independiente (Seguridad/Generalista + Primeros Principios UX/Arquitectura) + auditoría estratégica contra MCP `2026-07-28` (Context7); todos los P0/P1/M1-M3 cerrados.
+- **Auditorías:** 2 rondas de auditoría paralela independiente + auditoría estratégica contra MCP `2026-07-28` (Context7) + auditoría final escéptica KISS/DRY/Seguridad (`pro`) con veredicto **`APPROVE`** tras cerrar 2 P0 (`Always allow` ligado a `schemaHash`, `parseWwwAuthenticateBearer` lineal $O(n)$) y 9 P1.
 - **Checks:** `npm run map && npm run check` → **22/22 PASS**.
-- **Tests:** `tests/mcpBridge.test.ts` (`10/10`), `tests/mcpProtocol.test.ts` (`5/5`), `tests/mcpCommands.test.ts` (`4/4`), `tests/mcpUi.test.tsx` (`6/6`), `tests/commands-core.test.ts` (`28/28`), `tests/modelsAccessUi.test.tsx` (`14/14`) → **67/67 PASS**.
+- **Suite completa Vitest:** **962/967** archivos pasados (`5` skipped), **6,916** tests pasados (`5` expected fail, **0 fallos**).
