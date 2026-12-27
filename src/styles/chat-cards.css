@@ -221,3 +221,6 @@
 .mcp-consent-secret { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.625rem; }
 .mcp-consent-env-list .mcp-consent-secret { margin-top: 0; }
 .mcp-consent-secret-label { font-size: var(--fs-xs); color: var(--text-3); }
+.mcp-consent-badges { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.125rem; }
+.mcp-consent-badge { font-size: var(--fs-xs); color: var(--text-2); padding: 0.125rem 0.4375rem; border-radius: 999px; border: 1px solid var(--line); }
+.mcp-args-pre { margin: 0; white-space: pre-wrap; word-break: break-word; max-height: 12rem; overflow: auto; }

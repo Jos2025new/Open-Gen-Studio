@@ -1,5 +1,6 @@
 import { decideCommandApproval } from '../../engine/agent/commandCalls';
 import { sanitizeMcpDisplayText } from '../../engine/mcp/mcpClient';
+import { MCP_TOOL_INVOKE_CMD } from '../../engine/mcp/toolGate';
 import type { CommandApprovalFeedItem, CommandApprovalStep } from '../../engine/types';
 import { formatUsd } from '../../lib/format';
 import { CircleAlert, Plug, Trash, Wand } from '../ui/icons';
@@ -21,7 +22,7 @@ function stepArgSummary(step: CommandApprovalStep): string {
 }
 
 export function CommandApprovalCard({ item, sessionId }: { item: CommandApprovalFeedItem; sessionId: string }) {
-  if (item.steps.length > 0 && item.steps.every((s) => s.cmd.startsWith('mcp.'))) {
+  if (item.steps.length > 0 && item.steps.every((s) => s.cmd.startsWith('mcp.') || s.cmd === MCP_TOOL_INVOKE_CMD)) {
     return <McpConsentCard item={item} sessionId={sessionId} />;
   }
   return <StandardCommandApprovalCard item={item} sessionId={sessionId} />;

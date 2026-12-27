@@ -21,10 +21,11 @@ export interface McpRuntimeEntry {
   id: string;
   status: 'connecting' | 'connected' | 'error';
   tools: McpToolInfo[];
+  protocolVersion?: string;
   error?: string;
 }
 
-export type McpToolRef = { serverId: string; serverName: string; toolName: string };
+export type McpToolRef = { serverId: string; serverName: string; toolName: string; tool: McpToolInfo };
 export type McpToolLookup = ReadonlyMap<string, McpToolRef>;
 
 type RuntimeMap = Record<string, McpRuntimeEntry>;
@@ -141,7 +142,58 @@ export interface EphemeralMcpSecret {
 }
 
 const pendingSecrets = new Map<string, EphemeralMcpSecret>();
+const sessionToolApprovals = new Map<string, string>();
 let lastDiscovered = new Map<string, DiscoveredMcpServer>();
+
+function sessionToolKey(sessionId: string, serverId: string, toolName: string): string {
+  return `${sessionId}::${serverId}::${toolName}`;
+}
+
+/** Deterministic SHA-256 fingerprint of a tool's contract (detects rug-pull schema/description changes on reconnect). */
+export async function computeMcpToolSchemaHash(
+  tool: Pick<McpToolInfo, 'name' | 'description' | 'inputSchema' | 'annotations'>,
+): Promise<string> {
+  const canonical = JSON.stringify({
+    name: tool.name,
+    description: tool.description ?? '',
+    inputSchema: tool.inputSchema ?? {},
+    annotations: tool.annotations ?? null,
+  });
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** True if this tool (with matching schemaHash) was already approved for the current session in RAM. */
+export function isMcpToolSessionAllowed(
+  sessionId: string,
+  serverId: string,
+  toolName: string,
+  schemaHash: string,
+): boolean {
+  return sessionToolApprovals.get(sessionToolKey(sessionId, serverId, toolName)) === schemaHash;
+}
+
+/** Grants RAM-only session approval bound to the current tool schemaHash. */
+export function grantMcpToolSessionAllow(
+  sessionId: string,
+  serverId: string,
+  toolName: string,
+  schemaHash: string,
+): void {
+  sessionToolApprovals.set(sessionToolKey(sessionId, serverId, toolName), schemaHash);
+}
+
+/** Clears RAM session tool approvals (for one session or all). */
+export function clearMcpToolSessionApprovals(sessionId?: string): void {
+  if (!sessionId) {
+    sessionToolApprovals.clear();
+    return;
+  }
+  const prefix = `${sessionId}::`;
+  for (const key of sessionToolApprovals.keys()) {
+    if (key.startsWith(prefix)) sessionToolApprovals.delete(key);
+  }
+}
 
 /** Stores user-entered Bearer token or env values in RAM only for an in-flight consent approval (never persisted or sent to LLM). */
 export function setPendingMcpAuth(approvalKey: string, secret: EphemeralMcpSecret): void {
@@ -215,6 +267,7 @@ export function useMcpRuntime(): RuntimeMap {
 export function resetMcpRuntime(): void {
   runtimeGen++;
   runtimeState = Object.create(null);
+  sessionToolApprovals.clear();
   emit();
 }
 
@@ -275,7 +328,7 @@ export function getActiveMcpTools(servers: McpServerConfig[] | undefined): { spe
         fullName = `${fullName.slice(0, 60)}_${n}`;
       }
       usedNames.add(fullName);
-      lookup.set(fullName, { serverId: server.id, serverName: server.name, toolName: tool.name });
+      lookup.set(fullName, { serverId: server.id, serverName: server.name, toolName: tool.name, tool });
       specs.push({
         type: 'function',
         function: {
@@ -330,7 +383,7 @@ export async function discoverLocalMcp(): Promise<{ ok: boolean; servers: Discov
  */
 export async function syncMcpStatus(): Promise<void> {
   const startGen = runtimeGen;
-  const res = await postMcp<{ servers?: Array<{ id: string; tools?: McpToolInfo[] }> }>('status');
+  const res = await postMcp<{ servers?: Array<{ id: string; tools?: McpToolInfo[]; protocolVersion?: string }> }>('status');
   if (startGen !== runtimeGen) return;
   const next: RuntimeMap = Object.create(null);
   // Always preserve in-flight connecting entries so the user never loses the Stop button.
@@ -340,7 +393,12 @@ export async function syncMcpStatus(): Promise<void> {
   if (res.ok && Array.isArray(res.data?.servers)) {
     for (const s of res.data.servers) {
       if (typeof s.id === 'string' && s.id && next[s.id]?.status !== 'connecting') {
-        next[s.id] = { id: s.id, status: 'connected', tools: Array.isArray(s.tools) ? s.tools : [] };
+        next[s.id] = {
+          id: s.id,
+          status: 'connected',
+          tools: Array.isArray(s.tools) ? s.tools : [],
+          ...(typeof s.protocolVersion === 'string' ? { protocolVersion: s.protocolVersion } : {}),
+        };
       }
     }
   }
@@ -356,7 +414,7 @@ export async function connectMcpServer(
 ): Promise<{ ok: boolean; tools: McpToolInfo[]; error?: string }> {
   setRuntime(server.id, { id: server.id, status: 'connecting', tools: getEntry(server.id)?.tools ?? [] });
   const startGen = runtimeGen;
-  const res = await postMcp<{ tools?: McpToolInfo[] }>('connect', {
+  const res = await postMcp<{ tools?: McpToolInfo[]; protocolVersion?: string }>('connect', {
     id: server.id,
     name: server.name,
     transport: server.transport,
@@ -381,7 +439,8 @@ export async function connectMcpServer(
     return { ok: false, tools: [], error: res.error };
   }
   const tools = Array.isArray(res.data?.tools) ? res.data.tools : [];
-  setRuntime(server.id, { id: server.id, status: 'connected', tools });
+  const protocolVersion = typeof res.data?.protocolVersion === 'string' ? res.data.protocolVersion : undefined;
+  setRuntime(server.id, { id: server.id, status: 'connected', tools, ...(protocolVersion ? { protocolVersion } : {}) });
   return { ok: true, tools };
 }
 

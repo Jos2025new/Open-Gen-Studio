@@ -22,11 +22,23 @@ export type LocalGatewayPreset = 'omniroute' | 'freellm' | 'ollama' | 'lmstudio'
 export type McpTransport = 'http' | 'stdio';
 export type McpServerSource = 'manual' | 'claude' | 'cursor' | 'antigravity' | 'codex' | 'workspace' | 'chat';
 
+export interface McpToolAnnotations {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
+
 export interface McpToolInfo {
   name: string;
+  title?: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  annotations?: McpToolAnnotations;
 }
+
+export type McpToolApprovalPolicy = 'always' | 'ask';
 
 /** User-configured or locally discovered MCP server stored in Settings (never executes until consented). */
 export interface McpServerConfig {
@@ -48,6 +60,8 @@ export interface McpServerConfig {
   consented: boolean;
   /** Capability-level consent: list of allowed tool names, or '*' for all tools of this server. */
   allowedTools: string[] | '*';
+  /** Per-tool invocation approval policy ('ask' by default; 'always' skips per-call confirmation unless schema changes). */
+  toolApproval?: Record<string, McpToolApprovalPolicy>;
 }
 
 /** User-configured loopback OpenAI-compatible gateway (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */

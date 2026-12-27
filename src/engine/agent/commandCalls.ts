@@ -14,6 +14,7 @@ import { closeTicket, grantTicketPass, stepCapFromEstimate, storeTickets } from 
 import { createTicket, isHeldStatus, priceFromEstimate, type ApprovalTicket } from '../money/ticket';
 import { FREE, sumEstimates } from '../pricing';
 import { clearPendingMcpAuth } from '../mcp/mcpClient';
+import { hasPendingMcpToolGate, MCP_TOOL_INVOKE_CMD } from '../mcp/toolGate';
 import type { CommandApprovalFeedItem, Estimate } from '../types';
 import { findCommandsSchema, runCommandsSchema } from './commandTools';
 import { pauseTurnGuards, resumeTurnGuards } from './turnGuard';
@@ -102,7 +103,18 @@ function createCommandTicket(sessionId: string, itemId: string, request: Approva
 export function settleInterruptedCommandCards(): void {
   for (const session of Object.values(useStore.getState().sessions)) {
     for (const item of session.feed) {
-      if (item.type !== 'commands' || item.status !== 'running' || pending.has(item.id) || replaying.has(item.id)) continue;
+      if (item.type !== 'commands') continue;
+      const isMcpToolInvoke = item.steps.some((s) => s.cmd === MCP_TOOL_INVOKE_CMD);
+      if (isMcpToolInvoke) {
+        if ((item.status === 'awaiting' || item.status === 'running') && !hasPendingMcpToolGate(item.id)) {
+          updateFeedItem<CommandApprovalFeedItem>(session.id, item.id, {
+            status: 'canceled',
+            error: 'Interrupted by a page reload — MCP tool was not executed.',
+          });
+        }
+        continue;
+      }
+      if (item.status !== 'running' || pending.has(item.id) || replaying.has(item.id)) continue;
       const ticket = storeTickets.get(commandTicketId(item.id));
       const steps = frozenStepsOf(ticket);
       if (ticket && steps.some((s) => s.state === 'running')) putSteps(ticket, steps.map((s) => (s.state === 'running' ? { ...s, state: 'failed' } : s)));

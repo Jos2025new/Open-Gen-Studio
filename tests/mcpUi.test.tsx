@@ -12,6 +12,7 @@ import { McpServersSection } from '../src/components/shell/settings/McpServersSe
 import { McpMark, McpServerIcon } from '../src/components/ui/AccessBrandIcon';
 import { resolveTurnTools } from '../src/engine/agent/llmTurn';
 import { runTurnToolLoop } from '../src/engine/agent/turnToolLoop';
+import { decideMcpToolApproval } from '../src/engine/mcp/toolGate';
 import {
   connectMcpServer,
   executeMcpToolCall,
@@ -210,11 +211,12 @@ describe('McpServersSection & mcpClient consent flow', () => {
     expect(specs).toHaveLength(1);
     const fullName = specs[0].function.name;
 
-    // Full Director tool-loop dispatch -> /x/store/mcp/call -> flushed tool result
+    // Full Director tool-loop dispatch -> per-call approval gate -> /x/store/mcp/call -> flushed tool result
     const flushed: Array<{ role: string; tool_call_id?: string; content: string }> = [];
     const logged: Array<{ label: string; detail?: string }> = [];
-    const loopRes = await runTurnToolLoop({
-      sessionId: 's1',
+    const sid = useStore.getState().activeSessionId;
+    const loopPromise = runTurnToolLoop({
+      sessionId: sid,
       owner: 'agent-1',
       workspace: 'chat',
       onWorkspace: () => undefined,
@@ -244,6 +246,12 @@ describe('McpServersSection & mcpClient consent flow', () => {
         setLastBlock: () => undefined,
       } as never,
     });
+    await vi.waitFor(() => {
+      const card = useStore.getState().sessions[sid].feed.find((f) => f.type === 'commands' && f.status === 'awaiting');
+      expect(card).toBeTruthy();
+      decideMcpToolApproval(sid, card!.id, 'once');
+    });
+    const loopRes = await loopPromise;
     expect(loopRes.stop).toBe(false);
     expect(flushed).toEqual([{ role: 'tool', tool_call_id: 'tc_1', content: '[External MCP output from Docs/read_doc]\ndoc body from mcp' }]);
     expect(logged).toEqual([{ icon: 'search', label: 'MCP: Docs', detail: 'read_doc' }]);

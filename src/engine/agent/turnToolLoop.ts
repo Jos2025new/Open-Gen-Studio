@@ -15,7 +15,8 @@ import type { SettingsPart } from './settingsParts';
 import { rejectionOf } from './stopNotice';
 import { keepConfirmed, switchSection } from './switchModel';
 import { askQuestionsSchema, confirmSettingsSchema, formatZodError, parseToolArgs } from './tools';
-import { executeMcpToolCall, isMcpToolName, type McpToolLookup } from '../mcp/mcpClient';
+import { executeMcpToolCall, isMcpToolAllowed, isMcpToolName, type McpToolLookup } from '../mcp/mcpClient';
+import { awaitMcpToolApproval } from '../mcp/toolGate';
 import type { TurnGuard } from './turnGuard';
 import type { TurnUsageTracker } from './turnUsage';
 
@@ -166,6 +167,25 @@ export async function runTurnToolLoop(opts: {
     }
 
     if (isMcpToolName(call.name)) {
+      const mcpServers = deps.get().settings.mcpServers;
+      const ref = mcpLookup?.get(call.name);
+      const server = ref ? (mcpServers ?? []).find((s) => s.id === ref.serverId) : undefined;
+      if (ref && server && isMcpToolAllowed(server, ref.toolName)) {
+        const gate = await awaitMcpToolApproval({
+          sessionId,
+          workspace,
+          owner,
+          ref,
+          args: parsed.value,
+          server,
+          signal,
+        });
+        if (!gate.approved) {
+          log.action({ icon: 'search', label: `MCP denied: ${ref.serverName}`, detail: ref.toolName });
+          respond(gate.reason || `User denied MCP tool call "${ref.toolName}".`);
+          continue;
+        }
+      }
       const mcpRes = await until(executeMcpToolCall(call.name, parsed.value, deps.get().settings.mcpServers, mcpLookup, signal));
       log.action({ icon: 'search', label: `MCP: ${mcpRes.serverName}`, detail: mcpRes.toolName });
       respond(mcpRes.text);

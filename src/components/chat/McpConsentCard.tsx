@@ -5,6 +5,7 @@ import {
   sanitizeMcpDisplayText,
   setPendingMcpAuth,
 } from '../../engine/mcp/mcpClient';
+import { decideMcpToolApproval, MCP_TOOL_INVOKE_CMD } from '../../engine/mcp/toolGate';
 import type { CommandApprovalFeedItem, CommandApprovalStep } from '../../engine/types';
 import { McpServerIcon } from '../ui/AccessBrandIcon';
 import { AlertTriangle, KeyRound } from '../ui/icons';
@@ -18,14 +19,18 @@ function extractDetail(details: string[] | undefined, prefix: string): string {
 function parseStepPresentation(step: CommandApprovalStep) {
   const args = (step.args && typeof step.args === 'object' ? step.args : {}) as Record<string, unknown>;
   const details = step.details ?? [];
+  const isToolInvoke = step.cmd === MCP_TOOL_INVOKE_CMD;
   const serverLine = extractDetail(details, 'Server:');
   const name = serverLine.replace(/\s*\((?:http|stdio|local command)\)\s*$/i, '').trim()
-    || sanitizeMcpDisplayText(String(args.name ?? args.id ?? 'MCP Server'));
+    || sanitizeMcpDisplayText(String(args.serverName ?? args.name ?? args.id ?? 'MCP Server'));
   const url = extractDetail(details, 'URL:') || (typeof args.url === 'string' ? sanitizeMcpDisplayText(args.url) : '');
   const command = extractDetail(details, 'Command:') || (typeof args.command === 'string'
     ? sanitizeMcpDisplayText([args.command, ...(Array.isArray(args.args) ? args.args.map(String) : [])].join(' '))
     : '');
   const target = command || url;
+  const toolName = extractDetail(details, 'Tool:') || (typeof args.toolName === 'string' ? sanitizeMcpDisplayText(args.toolName) : '');
+  const toolArgs = extractDetail(details, 'Arguments:');
+  const badges = details.filter((d) => d.startsWith('Badge:')).map((d) => sanitizeMcpDisplayText(d.replace(/^Badge:\s*/i, '')));
   const tools = extractDetail(details, 'Tools:');
   const currentTools = extractDetail(details, 'Current:');
   const proposedTools = extractDetail(details, 'Proposed:');
@@ -36,25 +41,30 @@ function parseStepPresentation(step: CommandApprovalStep) {
   const warnings = details.filter((d) => d.startsWith('Warning:')).map((d) => sanitizeMcpDisplayText(d.replace(/^Warning:\s*/i, '')));
   const isStdio = Boolean(command) || step.cmd === 'mcp.add_stdio';
   const isHttp = Boolean(url) && !isStdio;
-  const isRemove = step.cmd === 'mcp.remove' || step.effect === 'delete';
+  const isRemove = step.cmd === 'mcp.remove' || (!isToolInvoke && step.effect === 'delete');
   const isSetTools = step.cmd === 'mcp.set_tools';
+  const isDestructiveTool = isToolInvoke && (Boolean(args.destructive) || step.effect === 'delete');
   const needsAuth = Boolean(args.needsAuth) || details.some((d) => d.startsWith('Authentication:'));
-  const isDanger = isRemove || warnings.some((w) => /workspace|proposed in chat/i.test(w));
-  const actionLabel = isRemove
-    ? 'Remove'
-    : isSetTools
-      ? 'Update permissions'
-      : isStdio
-        ? 'Allow & run'
-        : 'Connect';
-  const kindLabel = isRemove
-    ? 'Remove MCP server'
-    : isSetTools
-      ? 'MCP tool permissions'
-      : isStdio
-        ? 'Local MCP command'
-        : 'Remote MCP server';
-  return { name, target, tools, currentTools, proposedTools, envKeys, warnings, isStdio, isHttp, isRemove, isSetTools, needsAuth, isDanger, actionLabel, kindLabel };
+  const isDanger = isRemove || isDestructiveTool || warnings.some((w) => /workspace|proposed in chat|destructive/i.test(w));
+  const actionLabel = isToolInvoke
+    ? 'Allow once'
+    : isRemove
+      ? 'Remove'
+      : isSetTools
+        ? 'Update permissions'
+        : isStdio
+          ? 'Allow & run'
+          : 'Connect';
+  const kindLabel = isToolInvoke
+    ? `MCP tool call${toolName ? ` · ${toolName}` : ''}`
+    : isRemove
+      ? 'Remove MCP server'
+      : isSetTools
+        ? 'MCP tool permissions'
+        : isStdio
+          ? 'Local MCP command'
+          : 'Remote MCP server';
+  return { name, target, toolName, toolArgs, badges, tools, currentTools, proposedTools, envKeys, warnings, isToolInvoke, isDestructiveTool, isStdio, isHttp, isRemove, isSetTools, needsAuth, isDanger, actionLabel, kindLabel };
 }
 
 /** Dedicated high-clarity consent card for MCP commands (supports direct-to-server Bearer token & env inputs). */
@@ -105,6 +115,12 @@ export function McpConsentCard({ item, sessionId }: { item: CommandApprovalFeedI
           <div key={step.step} className="mcp-consent-body">
             {item.steps.length > 1 ? <div className="mcp-consent-step-label">{p.name} · {p.kindLabel}</div> : null}
             {p.target ? <code className="mcp-cmd-box">{p.target}</code> : null}
+            {p.isToolInvoke && p.toolArgs ? <pre className="mcp-cmd-box mcp-args-pre">{p.toolArgs}</pre> : null}
+            {p.badges.length > 0 ? (
+              <div className="mcp-consent-badges">
+                {p.badges.map((b, idx) => <span key={idx} className="mcp-consent-badge">{b}</span>)}
+              </div>
+            ) : null}
             {p.tools ? <div className="mcp-consent-meta faint">Tools: {p.tools}</div> : null}
             {p.currentTools || p.proposedTools ? (
               <div className="mcp-consent-meta faint">
@@ -167,17 +183,35 @@ export function McpConsentCard({ item, sessionId }: { item: CommandApprovalFeedI
 
       <footer className="plan-foot">
         {isAwaiting ? (
-          <>
-            <span className="plan-budget faint">Needs your consent</span>
-            <Button variant="ghost" onClick={handleCancel}>Cancel</Button>
-            <Button
-              variant={info.isDanger ? 'danger' : 'primary'}
-              className="cc-approve"
-              onClick={handleApprove}
-            >
-              {info.actionLabel}
-            </Button>
-          </>
+          info.isToolInvoke ? (
+            <>
+              <span className="plan-budget faint">Review arguments</span>
+              <Button variant="ghost" onClick={() => decideMcpToolApproval(sessionId, item.id, 'cancel')}>Cancel</Button>
+              {!info.isDestructiveTool ? (
+                <Button variant="ghost" onClick={() => decideMcpToolApproval(sessionId, item.id, 'always')}>Always allow</Button>
+              ) : null}
+              <Button variant="ghost" onClick={() => decideMcpToolApproval(sessionId, item.id, 'session')}>Allow this session</Button>
+              <Button
+                variant={info.isDanger ? 'danger' : 'primary'}
+                className="cc-approve"
+                onClick={() => decideMcpToolApproval(sessionId, item.id, 'once')}
+              >
+                Allow once
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="plan-budget faint">Needs your consent</span>
+              <Button variant="ghost" onClick={handleCancel}>Cancel</Button>
+              <Button
+                variant={info.isDanger ? 'danger' : 'primary'}
+                className="cc-approve"
+                onClick={handleApprove}
+              >
+                {info.actionLabel}
+              </Button>
+            </>
+          )
         ) : item.status === 'running' ? (
           <span className="plan-progress faint num">Connecting…</span>
         ) : (

@@ -10,6 +10,64 @@ export const MCP_RPC_TIMEOUT_MS = 30_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const FORBIDDEN_REQ_HEADERS = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'cookie', 'upgrade', 'te']);
 
+/** Parses RFC 9728 / RFC 6750 Bearer challenge parameters from WWW-Authenticate. */
+export function parseWwwAuthenticateBearer(headerValue) {
+  if (typeof headerValue !== 'string' || !headerValue.trim()) return null;
+  const match = headerValue.match(/\bBearer\b([^]*)$/i);
+  if (!match) return null;
+  const params = {};
+  const re = /([a-zA-Z0-9_-]+)=(?:"([^"]*)"|([^\s,]+))/g;
+  let m;
+  while ((m = re.exec(match[1])) !== null) {
+    params[m[1].toLowerCase()] = m[2] ?? m[3] ?? '';
+  }
+  return {
+    scheme: 'Bearer',
+    resourceMetadataUrl: params.resource_metadata || undefined,
+    realm: params.realm || undefined,
+    scope: params.scope || undefined,
+    error: params.error || undefined,
+  };
+}
+
+/** Structured HTTP error preserving status and RFC 9728 WWW-Authenticate metadata. */
+export class McpHttpError extends Error {
+  constructor(status, statusText, body = '', wwwAuthenticate = '') {
+    const bearer = status === 401 ? parseWwwAuthenticateBearer(wwwAuthenticate) : null;
+    const summary = status === 401
+      ? (bearer?.resourceMetadataUrl
+          ? `MCP server requires OAuth/Bearer authentication (401; resource_metadata: ${bearer.resourceMetadataUrl}).`
+          : 'MCP server requires authentication (HTTP 401). Provide a Bearer token.')
+      : `MCP HTTP ${status}: ${String(body || '').slice(0, 240) || statusText || 'Error'}`;
+    super(summary);
+    this.name = 'McpHttpError';
+    this.status = status;
+    this.statusText = statusText || '';
+    this.body = String(body || '').slice(0, 1024);
+    this.wwwAuthenticate = typeof wwwAuthenticate === 'string' ? wwwAuthenticate : '';
+    this.resourceMetadataUrl = bearer?.resourceMetadataUrl;
+    this.code = status === 401 ? 'auth_required' : 'http_error';
+  }
+}
+
+/** Structured JSON-RPC 2.0 error preserving numeric code and data payload (e.g. -32022 supported versions). */
+export class McpRpcError extends Error {
+  constructor(code, message, data = undefined) {
+    super(message || `MCP error ${code ?? ''}`.trim());
+    this.name = 'McpRpcError';
+    this.code = typeof code === 'number' ? code : -32000;
+    this.data = data;
+  }
+}
+
+/** Extracts `data.supported` version strings from a -32022 UnsupportedProtocolVersionError. */
+export function extractSupportedVersions(err) {
+  if (!(err instanceof McpRpcError) || err.code !== -32022) return null;
+  const list = err.data && typeof err.data === 'object' ? err.data.supported : null;
+  if (!Array.isArray(list)) return null;
+  return list.filter((v) => typeof v === 'string' && v.trim().length > 0);
+}
+
 function parseIpv4ToUint32(ip) {
   if (!isIPv4(ip)) return null;
   const parts = ip.split('.').map(Number);

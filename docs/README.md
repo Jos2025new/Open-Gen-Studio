@@ -117,6 +117,7 @@
 - [0028 — Grafito (propuesto)](decisions/0028-lapiz-grafito.md).
 - [0029 — Recorredor de interfaz: la máquina busca a lo ancho, solo lo confirmado se fija (enfoque aceptado 2026-11-07; sin implementar)](decisions/0029-recorredor-de-interfaz.md).
 - [0030 — Núcleo de comandos: un registro, dos entradas, un paso de deshacer por historial (aceptado 2026-11-13; núcleo, Designer, agente, Nodes y sesiones en `task/commands`)](decisions/0030-nucleo-de-comandos.md).
+- [0032 — Arquitectura MCP alineada a `2026-07-28`, seguridad por llamada y ruta OAuth 2.1 (aceptado 2026-12-27; `task/agent-mcp-install`)](decisions/0032-arquitectura-mcp-2026-07-28.md).
 
 ## Propuestas de interfaz
 

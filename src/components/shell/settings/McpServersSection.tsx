@@ -331,16 +331,33 @@ export function McpServersSection() {
           <div className="mcp-detail-tools" role="region" aria-label={`${meta.safeName} tools`}>
             {meta.tools.map((tool) => {
               const checked = isMcpToolAllowed(selectedServer, tool.name);
+              const isDestructive = tool.annotations?.destructiveHint === true;
+              const isAuto = !isDestructive && selectedServer.toolApproval?.[tool.name] === 'always';
               return (
                 <div key={tool.name} className="mcp-subrow">
                   <div className="mcp-tool-label">
                     <span className="mcp-tool-name" data-tip={tool.description || undefined}>{tool.name}</span>
+                    {isDestructive ? <span className="faint"> · destructive</span> : null}
                   </div>
-                  <Toggle
-                    checked={checked}
-                    onChange={() => toggleTool(selectedServer, allToolNames, tool.name)}
-                    label={`Allow ${tool.name}`}
-                  />
+                  <div className="mcp-row-actions">
+                    {checked && !isDestructive ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => updateServer(selectedServer.id, {
+                          toolApproval: { ...(selectedServer.toolApproval ?? {}), [tool.name]: isAuto ? 'ask' : 'always' },
+                        })}
+                        aria-label={`Toggle per-call confirmation for ${tool.name}`}
+                      >
+                        {isAuto ? 'Auto' : 'Ask'}
+                      </Button>
+                    ) : null}
+                    <Toggle
+                      checked={checked}
+                      onChange={() => toggleTool(selectedServer, allToolNames, tool.name)}
+                      label={`Allow ${tool.name}`}
+                    />
+                  </div>
                 </div>
               );
             })}
