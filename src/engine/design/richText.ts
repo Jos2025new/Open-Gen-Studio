@@ -207,9 +207,19 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     } else {
       const numMatch = /^1\.\s+(.*)$/s.exec(text);
       if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
-        const removed = text.length - numMatch[1].length;
-        text = numMatch[1];
-        existingRuns = shiftRuns(existingRuns, 0, -removed);
+        const rawLines = text.split('\n');
+        let off = 0;
+        const stripped = rawLines.map((ln) => {
+          const lm = /^(\d+\.\s+)(.*)$/.exec(ln);
+          if (!lm) {
+            off += ln.length + 1;
+            return ln;
+          }
+          existingRuns = shiftRuns(existingRuns, off, -lm[1].length);
+          off += lm[2].length + 1;
+          return lm[2];
+        });
+        text = stripped.join('\n');
         patch.listStyle = 'number';
         changed = true;
       }

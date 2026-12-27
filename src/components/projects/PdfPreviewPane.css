@@ -41,7 +41,7 @@
 }
 
 .pdf-pane-tabs button.active {
-  background: var(--surface-1);
+  background: var(--surface);
   border-color: var(--border);
   color: var(--text);
 }

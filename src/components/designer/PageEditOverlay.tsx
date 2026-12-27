@@ -105,12 +105,13 @@ export function PageEditOverlay({ sessionId, doc, view }: { sessionId: string; d
     >
       <div
         style={{
-          position: 'absolute', top: '0.75rem', left: '50%', transform: 'translateX(-50%)',
+          position: 'absolute', top: '0.75rem', left: '0.75rem',
           maxWidth: 'calc(100% - 1.5rem)', boxSizing: 'border-box',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
+          display: 'flex', alignItems: 'center', flexWrap: 'wrap',
           gap: '0.45rem 0.65rem', padding: '0.35rem 0.65rem',
-          borderRadius: '0.5rem', background: 'var(--surface-1, #1f1f24)', border: '1px solid var(--border, rgba(128,128,128,0.28))',
-          pointerEvents: 'auto', fontSize: '0.75rem', boxShadow: '0 0.25rem 1rem rgba(0,0,0,0.22)',
+          borderRadius: '0.5rem', background: 'var(--surface)', color: 'var(--text)',
+          border: '1px solid var(--border)',
+          pointerEvents: 'auto', fontSize: '0.75rem', boxShadow: '0 0.25rem 1rem rgba(0,0,0,0.18)',
         }}
         onPointerDown={(e) => e.stopPropagation()}
       >
