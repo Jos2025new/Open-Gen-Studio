@@ -59,7 +59,15 @@ export function docLine(d: ProjectDocument): string {
 }
 
 export async function loadPdfJs() {
-  const pdfjs = await import('pdfjs-dist');
+  // pdfjs-dist v6 uses ES2025 Promise.try; polyfill when absent (Node 22 / older WebViews).
+  const P = Promise as PromiseConstructor & { try?: <T>(fn: (...a: unknown[]) => T | PromiseLike<T>, ...args: unknown[]) => Promise<T> };
+  if (typeof P.try !== 'function') {
+    P.try = <T>(fn: (...a: unknown[]) => T | PromiseLike<T>, ...args: unknown[]) =>
+      new Promise<T>((resolve) => resolve(fn(...args)));
+  }
+  const pdfjs = typeof window === 'undefined'
+    ? await import('pdfjs-dist/legacy/build/pdf.mjs')
+    : await import('pdfjs-dist');
   if (typeof window !== 'undefined' && pdfjs.GlobalWorkerOptions && !pdfjs.GlobalWorkerOptions.workerSrc) {
     const workerMod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
     pdfjs.GlobalWorkerOptions.workerSrc = workerMod.default;
@@ -219,6 +227,62 @@ export async function saveTextDocumentContent(id: string, text: string): Promise
     return;
   }
   updateDocument(id, { text: excerptForStore(text), size: bytes.byteLength });
+}
+
+/** Store a generated or modified PDF buffer as a ProjectDocument in blobDb and the store. */
+export async function storePdfBytes(input: {
+  name: string;
+  bytes: Uint8Array;
+  projectId?: string;
+}): Promise<ProjectDocument> {
+  if (input.bytes.byteLength > MAX_DOC_BYTES) {
+    throw new Error(`"${input.name}" is larger than 25 MB.`);
+  }
+  const base = input.name.trim() || 'document.pdf';
+  const fileName = base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
+  const parsed = await parsePdfFile(input.bytes);
+  const now = Date.now();
+  const validProjectId = input.projectId && useStore.getState().projects[input.projectId] ? input.projectId : undefined;
+  const copy = input.bytes.slice();
+  const doc: ProjectDocument = {
+    id: uid('docf'),
+    name: fileName,
+    format: 'pdf',
+    mime: 'application/pdf',
+    size: copy.byteLength,
+    text: excerptForStore(parsed.text),
+    pageCount: parsed.pageCount,
+    pages: parsed.pages,
+    projectId: validProjectId,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await persistDocBlob(doc.id, new Blob([copy], { type: 'application/pdf' }));
+  addDocuments([doc]);
+  return doc;
+}
+
+/** Overwrite the binary contents of an existing PDF ProjectDocument in place. */
+export async function replacePdfBytes(id: string, bytes: Uint8Array): Promise<ProjectDocument | null> {
+  const cur = docById(id);
+  if (!cur || cur.format !== 'pdf') return null;
+  if (bytes.byteLength > MAX_DOC_BYTES) {
+    throw new Error(`"${cur.name}" is larger than 25 MB.`);
+  }
+  const parsed = await parsePdfFile(bytes);
+  const copy = bytes.slice();
+  await persistDocBlob(id, new Blob([copy], { type: 'application/pdf' }));
+  if (!docById(id)) {
+    void blobDb.del(docBlobKey(id)).catch(() => undefined);
+    return null;
+  }
+  updateDocument(id, {
+    size: copy.byteLength,
+    text: excerptForStore(parsed.text),
+    pageCount: parsed.pageCount,
+    pages: parsed.pages,
+  });
+  return docById(id) ?? null;
 }
 
 /** Read full text from blobDb for text/SVG/DOCX documents (falls back to the store excerpt). */

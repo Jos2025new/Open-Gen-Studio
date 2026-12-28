@@ -185,7 +185,7 @@ export function renamePage(doc: DesignDoc, pageId: string, name: string): Design
   return clean ? mapPage(doc, pageId, (p) => ({ ...p, name: clean })) : doc;
 }
 
-function setPageProps(doc: DesignDoc, pageId: string, patch: PagePropsPatch): DesignDoc {
+export function setPageProps(doc: DesignDoc, pageId: string, patch: PagePropsPatch): DesignDoc {
   return mapPage(doc, pageId, (p) => {
     const next: Page = { ...p };
     if (patch.name !== undefined) {
@@ -288,15 +288,15 @@ export function resizePage(doc: DesignDoc, pageId: string, width: number, height
   const nx = hasX ? Math.round(x) : (src?.x ?? 0);
   const ny = hasY ? Math.round(y) : (src?.y ?? 0);
   let nextDoc = mapPage(doc, pageId, (p) => ({ ...p, width: nw, height: nh, x: hasX ? nx : p.x, y: hasY ? ny : p.y }));
-  if (scaleContent && src && src.width > 0 && src.height > 0 && (nw !== src.width || nh !== src.height) && isPageVectorOnly(doc, pageId)) {
+  if (scaleContent && src && src.width > 0 && src.height > 0 && (nw !== src.width || nh !== src.height)) {
+    const pages = pagesOf(doc);
     const scale = Math.min(nw / src.width, nh / src.height);
     const dx = (nx - src.x) + (nw - src.width * scale) / 2;
     const dy = (ny - src.y) + (nh - src.height * scale) / 2;
-    const srcRect = pageBox(src);
     const layers = nextDoc.layers.map((l) => {
-      if (l.type !== 'vector' && l.type !== 'text') return l;
-      const at = insidePart(l, srcRect, true);
-      return at ? scaleInside(l, at.part, scale, src.x, src.y, dx, dy) : l;
+      if (l.type === 'fx') return l;
+      const part = partitionLayersByPage([l], pages).get(pageId)?.[0];
+      return part ? scaleInside(l, part, scale, src.x, src.y, dx, dy) : l;
     });
     nextDoc = touch({ ...nextDoc, layers });
   }
@@ -396,7 +396,7 @@ export function selectPageAction(sessionId: string, docId: string, pageId: strin
   mutateDoc(sessionId, docId, (doc) => selectPage(doc, pageId), { record: false });
 }
 
-export type PageLayoutKind = 'row' | 'spreads' | 'grid' | 'column';
+export type PageLayoutKind = 'row' | 'pairs' | 'spreads' | 'grid' | 'column';
 
 /** Largest-overlap owner page for a bounding box (tolerates slight bleed past the page edge without grouping). */
 function ownerPageOfBox(b: Box | null, pages: readonly Page[]): Page | null {
@@ -519,6 +519,21 @@ export function arrangePages(doc: DesignDoc, kind: PageLayoutKind, gap?: number,
     for (const pg of pages) {
       targets.set(pg.id, { x: 0, y });
       y += pg.height + g;
+    }
+  } else if (kind === 'pairs') {
+    const colGap = customGap ?? 24;
+    const rowGap = customGap ?? 64;
+    let y = 0;
+    for (let i = 0; i < pages.length; i += 2) {
+      const left = pages[i];
+      const right = pages[i + 1];
+      targets.set(left.id, { x: 0, y });
+      let rowH = left.height;
+      if (right) {
+        targets.set(right.id, { x: left.width + colGap, y });
+        rowH = Math.max(rowH, right.height);
+      }
+      y += rowH + rowGap;
     }
   } else if (kind === 'grid') {
     const cols = gridCols !== undefined && Number.isFinite(gridCols) && gridCols >= 1

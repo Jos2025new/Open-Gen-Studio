@@ -114,6 +114,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [111: Oleada 2 — Suscripciones del equipo (Antigravity `agy acp`, Codex/ChatGPT, Claude Code) con detección en vivo y activación en 1 clic (2026-12-25)](111-wave2-host-subscriptions.md).
 - [112: Detección de claves del entorno (sin revelar secretos), MCP con consentimiento por servidor/herramienta y capacidad `tools` en gateways locales (2026-12-26)](112-env-keys-mcp-consent.md).
 - [113: Instalación asistida de MCPs por el agente desde el chat (`Preparar → Aprobar`), `McpConsentCard` con secretos directo al servidor y `stdio` persistente con `configHash` (2026-12-27)](113-agent-mcp-install.md).
+- [114: PDF Studio — motor PDF lossless, importación editable en Designer, exportación buscable con Inter embebida, 12 comandos `designer.pdf.*`, Arrange/Resize/Group-by-page y formato rico por selección (2026-12-27)](114-pdf-studio.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 

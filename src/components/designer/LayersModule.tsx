@@ -40,7 +40,8 @@ import { OPS } from '../../engine/ops';
 import { BLEND_MODES } from '../../engine/design/render';
 import { layerSelection, pickLayer, pickLayerRange, useLayerSelection } from '../../engine/design/selection';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
-import { groupLayers, groupMembers, liveGroups, patchGroup, selectGroup, setGroupFlag, ungroup } from '../../engine/design/groups';
+import { groupLayers, groupLayersByPage, groupMembers, liveGroups, patchGroup, selectGroup, setGroupFlag, ungroup } from '../../engine/design/groups';
+import { pagesOf } from '../../engine/design/pages';
 import { fxTarget } from '../../engine/fx/plan';
 import { hasEditableStrokes, paintModeOf } from '../../engine/design/paintMode';
 import { toast } from '../../store/store';
@@ -354,7 +355,14 @@ export function LayersModule({
               {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId) ? (
                 <IconButton icon={FolderOutput} label="Ungroup layers" size="sm" onClick={() => ungroup(sessionId, doc.id, layer.groupId!)} />
               ) : (
-                <IconButton icon={FolderInput} label="Group layers (Ctrl+G)" size="sm" disabled={picked.length < 2} onClick={() => groupLayers(sessionId, doc.id, picked)} />
+                <IconButton
+                  icon={FolderInput}
+                  label={picked.length >= 2 ? 'Group layers (Ctrl+G)' : 'Group layers by page'}
+                  size="sm"
+                  disabled={picked.length < 2 && pagesOf(doc).length <= 1}
+                  data-tip={picked.length >= 2 ? 'Group selected layers (Ctrl+G)' : 'Group all layers into folders by page'}
+                  onClick={() => (picked.length >= 2 ? groupLayers(sessionId, doc.id, picked) : groupLayersByPage(sessionId, doc.id))}
+                />
               )}
             </>
           )}
@@ -382,6 +390,14 @@ export function LayersModule({
                     {layer.groupId && picked.every((id) => doc.layers.find((l) => l.id === id)?.groupId === layer.groupId)
                       ? <MenuItem icon={FolderOutput} label="Ungroup this folder" onClick={() => { ungroup(sessionId, doc.id, layer.groupId!); morePop.close(); }} />
                       : <MenuItem icon={FolderInput} label="Group layers" right={<span className="kbd">Ctrl+G</span>} disabled={picked.length < 2} onClick={() => { groupLayers(sessionId, doc.id, picked); morePop.close(); }} />}
+                    {pagesOf(doc).length > 1 && (
+                      <MenuItem
+                        icon={FolderInput}
+                        label="Group layers by page"
+                        detail="Create one folder per page"
+                        onClick={() => { groupLayersByPage(sessionId, doc.id); morePop.close(); }}
+                      />
+                    )}
                     <MenuItem icon={RotateCcw} label="Restore panel layout" detail={`Width, modules & rail · page ${doc.width} × ${doc.height}`} onClick={() => setConfirmRestore(true)} />
                   </>
                 )}

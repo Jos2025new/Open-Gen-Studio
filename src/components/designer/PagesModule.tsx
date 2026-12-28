@@ -2,7 +2,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Columns2,
+  Columns3,
   CopyPlus,
+  Download,
   Ellipsis,
   Eye,
   EyeOff,
@@ -11,6 +15,7 @@ import {
   Maximize,
   Pencil,
   Plus,
+  Rows3,
   Settings,
   Trash,
 } from '../ui/icons';
@@ -29,7 +34,9 @@ import {
   type PageLayoutKind,
 } from '../../engine/design/pageOps';
 import { ensureBuffers, rasterVersion, subscribeRaster } from '../../engine/design/raster';
-import { setUi, useStore } from '../../store/store';
+import { exportDocToSearchablePdf } from '../../engine/pdf/pdfSelectableExport';
+import { downloadBlob } from '../../lib/media';
+import { setUi, toast, useStore } from '../../store/store';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { IconButton, MenuItem } from '../ui/primitives';
 import { cancelRedraw, redrawWhenReleased } from './pointerGesture';
@@ -367,8 +374,20 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
                 <input type="checkbox" checked={moveContent} onChange={(e) => setMoveContent(e.target.checked)} />
                 Move content with pages
               </label>
-              {([['row', 'Side by side'], ['spreads', 'Magazine spreads'], ['grid', 'Grid'], ['column', 'Vertical stack']] as Array<[PageLayoutKind, string]>).map(([kind, label]) => (
-                <MenuItem key={kind} icon={LayoutGrid} label={label} onClick={() => { arrangePagesAction(sessionId, doc.id, kind, undefined, moveContent); arrangePop.close(); }} />
+              {([
+                ['pairs', 'Side by side', 'Pairs of 2 pages side by side', Columns2],
+                ['row', 'Horizontal stack', 'All pages in a single row', Columns3],
+                ['spreads', 'Magazine spreads', 'Cover alone, then facing pairs', BookOpen],
+                ['grid', 'Grid', 'Balanced multi-row grid', LayoutGrid],
+                ['column', 'Vertical stack', 'All pages in a single column', Rows3],
+              ] as Array<[PageLayoutKind, string, string, typeof LayoutGrid]>).map(([kind, label, detail, Icon]) => (
+                <MenuItem
+                  key={kind}
+                  icon={Icon}
+                  label={label}
+                  detail={detail}
+                  onClick={() => { arrangePagesAction(sessionId, doc.id, kind, undefined, moveContent); arrangePop.close(); }}
+                />
               ))}
             </div>
           </Popover>
@@ -412,6 +431,20 @@ export function PagesModule({ sessionId, doc }: { sessionId: string; doc: Design
             size="sm"
             data-tip="Add page"
             onClick={() => addPageAction(sessionId, doc.id)}
+          />
+          <IconButton
+            icon={Download}
+            label="Export searchable PDF"
+            size="sm"
+            data-tip="Export all pages as searchable PDF (selectable text)"
+            onClick={() => {
+              void exportDocToSearchablePdf(doc, { allPages: true })
+                .then((res) => {
+                  downloadBlob(new Blob([res.bytes.slice()], { type: 'application/pdf' }), res.filename);
+                  toast(`Exported searchable PDF “${res.filename}” (${res.pageCount} ${res.pageCount === 1 ? 'page' : 'pages'}).`, 'success');
+                })
+                .catch((e) => toast((e as Error).message || 'Could not export PDF.', 'error'));
+            }}
           />
           <IconButton
             icon={Trash}

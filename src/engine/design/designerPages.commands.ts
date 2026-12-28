@@ -158,19 +158,20 @@ export const commands = [
   docCommand({
     id: 'designer.page.resize',
     title: 'Resize page',
-    description: 'Resizes a page to (width, height) and optional origin (x, y). One undo step.',
+    description: 'Resizes a page to (width, height) and optional origin (x, y), optionally scaling text, vector and raster content inside it proportionally. One undo step.',
     args: z.object({
       pageId: pageIdArg.optional(),
       width: z.number().finite().positive(),
       height: z.number().finite().positive(),
       x: z.number().finite().optional(),
       y: z.number().finite().optional(),
+      scaleContent: z.boolean().optional(),
     }).strict(),
     effect: 'write',
     available: pageAvailable,
     run: (on, args) => {
       const id = args.pageId ?? activePageOf(docOf(on)).id;
-      resizePageAction(on.session, on.doc, id, args.width, args.height, args.x, args.y);
+      resizePageAction(on.session, on.doc, id, args.width, args.height, args.x, args.y, args.scaleContent ?? false);
       return findPage(docOf(on), id);
     },
   }),
@@ -224,9 +225,9 @@ export const commands = [
   docCommand({
     id: 'designer.page.arrange',
     title: 'Arrange all pages',
-    description: 'Re-arranges all pages on the infinite canvas into a row, magazine spreads, grid, or vertical column, optionally moving each page\'s objects with it. One undo step.',
+    description: 'Re-arranges all pages on the infinite canvas into a horizontal stack (row), side-by-side pairs (pairs), magazine spreads (spreads), grid, or vertical stack (column), optionally moving each page\'s objects with it. One undo step.',
     args: z.object({
-      kind: z.enum(['row', 'spreads', 'grid', 'column']),
+      kind: z.enum(['row', 'pairs', 'spreads', 'grid', 'column']),
       gap: z.number().finite().min(0).max(2000).optional(),
       moveObjects: z.boolean().optional(),
     }).strict(),

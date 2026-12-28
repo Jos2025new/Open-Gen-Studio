@@ -11,6 +11,7 @@ import {
   clearTextFormattingPatch,
   headingPatch,
   normalizeHref,
+  toggleTextRangeStyle,
 } from '../../engine/design/richText';
 import { tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import { setUi, toast, useStore } from '../../store/store';
@@ -131,15 +132,20 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
   };
 
   const toggleRunProp = (prop: 'bold' | 'italic' | 'underline' | 'strike', patch: Partial<TextStyle>) => {
-    if (selectedText?.runs?.length) {
-      const runs = selectedText.runs
-        .map((r) => {
-          const next = { ...r };
-          delete next[prop];
-          return next;
-        })
-        .filter((r) => Boolean(r.bold || r.italic || r.underline || r.strike || r.href));
-      apply({ ...patch, runs: runs.length ? runs : undefined });
+    const editorEl = typeof document !== 'undefined'
+      ? (document.querySelector('textarea.text-editor') as HTMLTextAreaElement | null)
+      : null;
+    if (
+      selectedText
+      && editorEl
+      && editorEl.selectionStart < editorEl.selectionEnd
+      && !(editorEl.selectionStart === 0 && editorEl.selectionEnd >= editorEl.value.length)
+    ) {
+      window.dispatchEvent(new CustomEvent('ogs:text-editor-format', { detail: { prop, layerId: selectedText.id } }));
+      return;
+    }
+    if (selectedText) {
+      apply(toggleTextRangeStyle(selectedText, 0, selectedText.text.length, prop));
       return;
     }
     apply(patch);

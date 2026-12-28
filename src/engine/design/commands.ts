@@ -7,7 +7,7 @@ import { docCommand, docOf, hasTarget, layerRef } from './commandKit';
 import { approxLayerBox } from './doc';
 import { EXPORT_FORMATS } from './exportSettings';
 import { parseTokenAlias } from '../libraryTokens';
-import { groupLayers, liveGroups, patchGroup, ungroup } from './groups';
+import { groupLayers, groupLayersByPage, liveGroups, patchGroup, ungroup } from './groups';
 import { canRedo, canUndo } from './history';
 import { cropCanvas, MAX_SIDE } from './canvasSize';
 import { inspectDocColor } from '../color/docColor';
@@ -259,6 +259,14 @@ export const commands = [
     },
   }),
   docCommand({
+    id: 'designer.group.by_page',
+    title: 'Group layers by page',
+    description: 'Organizes all layers into one folder per Page (named after each page). One undo step. Returns {groups}.',
+    args: none,
+    effect: 'write',
+    run: (on) => ({ groups: groupLayersByPage(on.session, on.doc) }),
+  }),
+  docCommand({
     id: 'designer.group.rename',
     title: 'Rename group',
     args: z.object({ group: layerRef, name: groupName }).strict(),
@@ -303,7 +311,7 @@ export const commands = [
   }),
 ];
 
-export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;
+export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.by_page', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;
 
 /**
  * Every exported action of `actions.ts`: the command that runs it, or (after "-") why it is not one. A test keeps

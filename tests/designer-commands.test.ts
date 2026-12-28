@@ -59,10 +59,16 @@ const COLOR_COMMANDS = [
   'designer.global_color.list', 'designer.global_color.create', 'designer.global_color.update', 'designer.global_color.delete', 'designer.global_color.bind',
   'designer.template.placeholder_set', 'designer.template.placeholder_clear', 'designer.fade_mask.set', 'designer.fade_mask.clear',
   'designer.compositor.set_mode',
+  'designer.pdf.inspect', 'designer.pdf.extract_text', 'designer.pdf.detect_sections', 'designer.pdf.split',
+  'designer.pdf.merge', 'designer.pdf.organize', 'designer.pdf.set_metadata', 'designer.pdf.stamp',
+  'designer.pdf.build_toc', 'designer.pdf.verify', 'designer.pdf.open_in_designer', 'designer.pdf.export_searchable',
 ];
 const GLOBAL_DESIGNER_COMMANDS = new Set(['designer.color.profiles', 'designer.color.profile_register', 'designer.compositor.info', 'designer.compositor.set_mode',
   'designer.palette.list', 'designer.palette.save', 'designer.palette.update', 'designer.palette.export', 'designer.palette.remove', 'designer.palette.extract_asset', 'designer.palette.apply_asset', 'designer.palette.import',
-  'designer.template.list', 'designer.guide.list_sets', 'designer.guide.remove_set']);
+  'designer.template.list', 'designer.guide.list_sets', 'designer.guide.remove_set',
+  'designer.pdf.inspect', 'designer.pdf.extract_text', 'designer.pdf.detect_sections', 'designer.pdf.split',
+  'designer.pdf.merge', 'designer.pdf.organize', 'designer.pdf.set_metadata', 'designer.pdf.stamp',
+  'designer.pdf.build_toc', 'designer.pdf.verify']);
 
 describe('the Designer actions as commands', () => {
   it('every exported action is a command or says why it is not', () => {
@@ -73,7 +79,7 @@ describe('the Designer actions as commands', () => {
     for (const id of ids) expect(command(id), id).toBeDefined();
     const designer = allCommands().filter((c) => c.id.startsWith('designer.')).map((c) => c.id);
     expect(designer.sort()).toEqual([...ids, ...Object.values(FX_DO), ...GROUP_COMMANDS, ...COLOR_COMMANDS].sort());
-    expect(designer).toHaveLength(148);
+    expect(designer).toHaveLength(161);
   });
 
   it('are found by the automatic index, each with a target, a schema and a one-line signature', () => {
@@ -197,7 +203,7 @@ describe('the agent: find_commands and run_commands', () => {
     const all = findCommandsTool(sid, { area: 'designer' });
     const lines = all.text.split('\n');
     expect(lines[0]).toBe(`Commands run as the user's own actions in this session. Document on screen: ${doc.id} "Page", 800x600.`);
-    expect(lines).toHaveLength(149);
+    expect(lines).toHaveLength(162);
     expect(lines).toContain('designer.layer.move {layer: string, dir: 1|-1} — One place up (1) or down (-1) in the stack.');
     expect(lines.find((l) => l.startsWith('designer.doc.undo'))).toBe('designer.doc.undo {} — Takes back the last change of the document. [not now: Nothing to undo.]');
     expect(findCommandsTool(sid, { text: 'opacity' }).text.split('\n')).toHaveLength(2);

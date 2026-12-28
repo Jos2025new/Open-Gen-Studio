@@ -7,6 +7,7 @@ import { setComposer, toast, useStore } from '../../store/store';
 import type { ProjectDocument } from '../../store/documents';
 import { downloadDocument, readFullDocumentText, saveTextDocumentContent } from '../../engine/documentFiles';
 import { openDocumentInDesigner } from '../../engine/design/importDocument';
+import { PdfPreviewPane, type PdfDesignerOpenConfig } from './PdfPreviewPane';
 
 export function DocumentPreviewModal({
   doc,
@@ -19,6 +20,11 @@ export function DocumentPreviewModal({
   const [draft, setDraft] = useState(doc?.text ?? '');
   const [loadedText, setLoadedText] = useState(doc?.text ?? '');
   const [busy, setBusy] = useState(false);
+  const [pdfOpenConfig, setPdfOpenConfig] = useState<PdfDesignerOpenConfig>({
+    mode: 'editable',
+    startPage: 1,
+    endPage: Math.min(doc?.pageCount || 1, 50),
+  });
   const dialogRef = useRef<HTMLDivElement>(null);
   const docId = doc?.id ?? null;
 
@@ -33,6 +39,9 @@ export function DocumentPreviewModal({
     let alive = true;
     setDraft(doc.text);
     setLoadedText(doc.text);
+    if (doc.format === 'pdf') {
+      setPdfOpenConfig({ mode: 'editable', startPage: 1, endPage: Math.min(doc.pageCount || 1, 50) });
+    }
     void readFullDocumentText(doc).then((full) => {
       if (alive) {
         setDraft(full);
@@ -76,7 +85,13 @@ export function DocumentPreviewModal({
         await saveTextDocumentContent(doc.id, draft);
         setLoadedText(draft);
       }
-      await openDocumentInDesigner(sessionId, { ...doc, text: dirty ? draft : doc.text });
+      await openDocumentInDesigner(
+        sessionId,
+        { ...doc, text: dirty ? draft : doc.text },
+        doc.format === 'pdf'
+          ? { mode: pdfOpenConfig.mode, startPage: pdfOpenConfig.startPage, endPage: pdfOpenConfig.endPage }
+          : undefined,
+      );
       onClose();
     } catch (e) {
       toast((e as Error).message || 'Could not open document in Designer.', 'error');
@@ -119,7 +134,9 @@ export function DocumentPreviewModal({
         </header>
 
         <div className="prj-modal-body">
-          {editable ? (
+          {doc.format === 'pdf' ? (
+            <PdfPreviewPane doc={doc} openConfig={pdfOpenConfig} onChangeOpenConfig={setPdfOpenConfig} />
+          ) : editable ? (
             <textarea
               className="prj-doc-editor"
               value={draft}

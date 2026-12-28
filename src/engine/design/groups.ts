@@ -1,6 +1,8 @@
 import type { DesignDoc, Layer, LayerGroup } from '../types';
 import { uid } from '../../lib/id';
 import { getDoc, mutateDoc } from './actions';
+import { partitionLayersByPage } from './pageOps';
+import { pagesOf } from './pages';
 import { useLayerSelection } from './selection';
 
 /*
@@ -36,6 +38,74 @@ export function groupLayers(sessionId: string, docId: string, ids: string[], nam
 
 export function ungroup(sessionId: string, docId: string, groupId: string): void {
   mutateDoc(sessionId, docId, (d) => ({ ...d, updatedAt: Date.now(), groups: (d.groups ?? []).filter((g) => g.id !== groupId), layers: d.layers.map((l) => (l.groupId === groupId ? { ...l, groupId: undefined } : l)) }));
+}
+
+/**
+ * Organize every layer into one LayerGroup per Page (named after each page), ordered by page.
+ * Single pass over `partitionLayersByPage`, preserves FX layers above the grouped stack and preserves
+ * existing group `collapsed` state by page name. Single undo step. Returns created group ids.
+ */
+export function groupLayersByPage(sessionId: string, docId: string): string[] {
+  const doc = getDoc(sessionId, docId);
+  if (!doc || !doc.layers.length) return [];
+  const pages = pagesOf(doc);
+  if (!pages.length) return [];
+
+  const byPage = partitionLayersByPage(doc.layers, pages);
+  const ownerByLayerId = new Map<string, string>();
+  const bestCount = new Map<string, number>();
+  for (const pg of pages) {
+    for (const part of byPage.get(pg.id) ?? []) {
+      const weight = part.type === 'vector' ? (part.shapes.length + (part.strokes?.length ?? 0)) : 1;
+      if (weight > (bestCount.get(part.id) ?? 0)) {
+        bestCount.set(part.id, weight);
+        ownerByLayerId.set(part.id, pg.id);
+      }
+    }
+  }
+
+  const collapsedByName = new Map<string, boolean>();
+  for (const g of doc.groups ?? []) {
+    if (g.collapsed) collapsedByName.set(g.name, true);
+  }
+
+  const createdGroups: LayerGroup[] = [];
+  const orderedLayers: Layer[] = [];
+  const ungroupedNonFx = doc.layers
+    .filter((l) => l.type !== 'fx' && !ownerByLayerId.has(l.id))
+    .map((l) => ({ ...l, groupId: undefined }));
+  const fxLayers = doc.layers
+    .filter((l) => l.type === 'fx')
+    .map((l) => ({ ...l, groupId: undefined }));
+
+  orderedLayers.push(...ungroupedNonFx);
+
+  // Place Page 1 at the top of the Layers panel (layers are stored bottom → top).
+  for (let i = pages.length - 1; i >= 0; i--) {
+    const pg = pages[i];
+    const members = doc.layers.filter((l) => ownerByLayerId.get(l.id) === pg.id);
+    if (!members.length) continue;
+    const name = pg.name || `Page ${i + 1}`;
+    const grp: LayerGroup = {
+      id: uid('grp'),
+      name,
+      ...(collapsedByName.get(name) ? { collapsed: true } : {}),
+    };
+    createdGroups.push(grp);
+    for (const m of members) orderedLayers.push({ ...m, groupId: grp.id });
+  }
+
+  // Keep global/adjustment FX layers above the grouped content so their effect stays intact.
+  orderedLayers.push(...fxLayers);
+
+  if (!createdGroups.length) return [];
+  mutateDoc(sessionId, docId, (d) => ({
+    ...d,
+    updatedAt: Date.now(),
+    groups: createdGroups,
+    layers: orderedLayers,
+  }));
+  return createdGroups.map((g) => g.id);
 }
 
 /** Show or hide, lock or unlock every layer of the group. */

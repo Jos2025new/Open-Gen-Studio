@@ -1,0 +1,197 @@
+.pdf-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pdf-pane * {
+  box-sizing: border-box;
+}
+
+.pdf-pane-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pdf-pane-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 0.1875rem;
+  border-radius: var(--r-s, 0.5rem);
+}
+
+.pdf-pane-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.25rem 0.5625rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.pdf-pane-tabs button.active {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.pdf-pane-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pdf-pane-page,
+.pdf-pane-zoom {
+  font-size: 0.75rem;
+  min-width: 3rem;
+  text-align: center;
+}
+
+.pdf-pane-canvas-wrap {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  overflow: auto;
+  max-height: 24rem;
+  padding: 0.75rem;
+  border-radius: var(--r-s, 0.5rem);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.pdf-pane-canvas {
+  display: block;
+  flex-shrink: 0;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.14);
+}
+
+.pdf-pane-text-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pdf-pane-search {
+  width: 100%;
+  padding: 0.4375rem 0.625rem;
+  border-radius: var(--r-s, 0.4375rem);
+  border: 1px solid var(--field-border, var(--border));
+  background: var(--field-bg, var(--surface-2));
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.pdf-pane-pre {
+  max-height: 19rem;
+}
+
+.pdf-pane-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.pdf-pane-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+  padding: 0.625rem;
+  border-radius: var(--r-s, 0.5rem);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.pdf-pane-outline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.pdf-pane-outline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+}
+
+.pdf-pane-outline-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pdf-pane-outline-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.pdf-pane-empty,
+.pdf-pane-empty-note {
+  padding: 0.75rem;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.pdf-pane-import-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.pdf-pane-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+}
+
+.pdf-pane-field select,
+.pdf-pane-field input[type='number'] {
+  padding: 0.25rem 0.4375rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--field-border, var(--border));
+  background: var(--field-bg, var(--surface-2));
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
+.pdf-pane-field input[type='number'] {
+  width: 3.75rem;
+}

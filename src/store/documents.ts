@@ -38,7 +38,7 @@ export function addDocuments(docs: ProjectDocument[]): void {
 
 export function updateDocument(
   id: string,
-  patch: Partial<Pick<ProjectDocument, 'name' | 'text' | 'projectId' | 'size'>>,
+  patch: Partial<Pick<ProjectDocument, 'name' | 'text' | 'projectId' | 'size' | 'pageCount' | 'pages'>>,
 ): void {
   useStore.setState((st) => {
     const cur = st.documents[id];

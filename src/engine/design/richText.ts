@@ -187,6 +187,17 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
   let changed = false;
   let existingRuns: TextRun[] = current?.runs?.length ? current.runs.map((r) => ({ ...r })) : [];
 
+  const stripListPrefix = (src: string, lineRe: RegExp): string => {
+    let off = 0;
+    return src.split('\n').map((ln) => {
+      const lm = lineRe.exec(ln);
+      if (!lm) { off += ln.length + 1; return ln; }
+      existingRuns = shiftRuns(existingRuns, off, -lm[1].length);
+      off += lm[2].length + 1;
+      return lm[2];
+    }).join('\n');
+  };
+
   // 1. Block-level prefix on first line (heading / bullet / numbered) + per-line checklist triggers on ANY line
   const headingMatch = /^(#{1,6})\s+(.*)$/s.exec(text);
   if (headingMatch) {
@@ -196,23 +207,15 @@ export function applyAutoMarkdown(input: string, current?: Partial<TextStyle>): 
     existingRuns = shiftRuns(existingRuns, 0, -removed);
     Object.assign(patch, headingPatch(level));
     changed = true;
-  } else {
-    const bulletMatch = /^[-*]\s+(?!\[[ xX]\])(.*)$/s.exec(text);
-    if (bulletMatch && (!current?.listStyle || current.listStyle === 'none')) {
-      const removed = text.length - bulletMatch[1].length;
-      text = bulletMatch[1];
-      existingRuns = shiftRuns(existingRuns, 0, -removed);
+  } else if (!current?.listStyle || current.listStyle === 'none') {
+    if (/^[-*]\s+(?!\[[ xX]\])/s.test(text)) {
+      text = stripListPrefix(text, /^([-*]\s+)(?!\[[ xX]\])(.*)$/);
       patch.listStyle = 'bullet';
       changed = true;
-    } else {
-      const numMatch = /^1\.\s+(.*)$/s.exec(text);
-      if (numMatch && (!current?.listStyle || current.listStyle === 'none')) {
-        const removed = text.length - numMatch[1].length;
-        text = numMatch[1];
-        existingRuns = shiftRuns(existingRuns, 0, -removed);
-        patch.listStyle = 'number';
-        changed = true;
-      }
+    } else if (/^1\.\s+/s.test(text)) {
+      text = stripListPrefix(text, /^(\d+\.\s+)(.*)$/);
+      patch.listStyle = 'number';
+      changed = true;
     }
   }
 
@@ -536,4 +539,162 @@ export function extractDocumentOutlineTree(doc: DesignDoc): OutlinePageGroup[] {
     });
   }
   return groups;
+}
+
+export type InlineFormatProp = 'bold' | 'italic' | 'underline' | 'strike';
+
+interface CharFlags {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  color?: string;
+  href?: string;
+}
+
+function sameCharFlags(a: CharFlags, b: CharFlags): boolean {
+  return Boolean(a.bold) === Boolean(b.bold)
+    && Boolean(a.italic) === Boolean(b.italic)
+    && Boolean(a.underline) === Boolean(b.underline)
+    && Boolean(a.strike) === Boolean(b.strike)
+    && a.color === b.color
+    && a.href === b.href;
+}
+
+function hasAnyFlag(f: CharFlags): boolean {
+  return Boolean(f.bold || f.italic || f.underline || f.strike || f.color || f.href);
+}
+
+/**
+ * Toggle bold, italic, underline, or strike on a character range `[start, end)` of a TextLayer.
+ * - Full selection (`0..text.length`) toggles the layer-level style and clears that flag from runs.
+ * - Partial selection writes minimal merged `runs[]` (demoting layer-level flag into runs if needed).
+ */
+export function toggleTextRangeStyle(
+  layer: Pick<TextLayer, 'text' | 'fontWeight' | 'italic' | 'underline' | 'strike' | 'runs'>,
+  rawStart: number,
+  rawEnd: number,
+  prop: InlineFormatProp,
+): Partial<TextLayer> {
+  const len = layer.text.length;
+  const start = Math.max(0, Math.min(len, Math.floor(rawStart)));
+  const end = Math.max(start, Math.min(len, Math.floor(rawEnd)));
+  const baseOn = prop === 'bold'
+    ? (layer.fontWeight ?? 400) >= 600
+    : Boolean(layer[prop]);
+
+  if (len === 0 || start >= end || (start === 0 && end === len)) {
+    const cleaned = (layer.runs ?? [])
+      .map((r) => {
+        const next = { ...r };
+        delete next[prop];
+        return next;
+      })
+      .filter((r) => hasAnyFlag(r));
+    const basePatch: Partial<TextLayer> = prop === 'bold'
+      ? { fontWeight: baseOn ? 400 : 700 }
+      : { [prop]: !baseOn };
+    return { ...basePatch, runs: cleaned.length ? cleaned : undefined };
+  }
+
+  // Build per-character flags combining existing runs + (if demoting) the layer base flag.
+  const chars: CharFlags[] = Array.from({ length: len }, () => ({}));
+  for (const r of layer.runs ?? []) {
+    const rs = Math.max(0, Math.min(len, r.start));
+    const re = Math.max(rs, Math.min(len, r.end));
+    for (let i = rs; i < re; i++) {
+      if (r.bold) chars[i].bold = true;
+      if (r.italic) chars[i].italic = true;
+      if (r.underline) chars[i].underline = true;
+      if (r.strike) chars[i].strike = true;
+      if (r.color) chars[i].color = r.color;
+      if (r.href) chars[i].href = r.href;
+    }
+  }
+
+  const patch: Partial<TextLayer> = {};
+  if (baseOn) {
+    // Demote layer-level flag to every character so we can cleanly turn it off inside [start, end).
+    for (let i = 0; i < len; i++) chars[i][prop] = true;
+    if (prop === 'bold') patch.fontWeight = 400;
+    else patch[prop] = false;
+  }
+
+  let allOnInSelection = true;
+  for (let i = start; i < end; i++) {
+    if (!chars[i][prop]) { allOnInSelection = false; break; }
+  }
+  const nextVal = !allOnInSelection;
+  for (let i = start; i < end; i++) {
+    if (nextVal) chars[i][prop] = true;
+    else delete chars[i][prop];
+  }
+
+  // Collapse adjacent identical styled characters back into minimal TextRun[].
+  const nextRuns: TextRun[] = [];
+  let idx = 0;
+  let i = 0;
+  while (i < len) {
+    if (!hasAnyFlag(chars[i])) { i++; continue; }
+    const flags = chars[i];
+    let j = i + 1;
+    while (j < len && sameCharFlags(chars[j], flags)) j++;
+    nextRuns.push({
+      id: `run_sel_${++idx}`,
+      start: i,
+      end: j,
+      ...(flags.bold ? { bold: true } : {}),
+      ...(flags.italic ? { italic: true } : {}),
+      ...(flags.underline ? { underline: true } : {}),
+      ...(flags.strike ? { strike: true } : {}),
+      ...(flags.color ? { color: flags.color } : {}),
+      ...(flags.href ? { href: flags.href } : {}),
+    });
+    i = j;
+  }
+
+  return { ...patch, runs: nextRuns.length ? nextRuns : undefined };
+}
+
+/** Shift & trim existing `runs[]` indices cleanly when text is edited via typing/pasting/deleting. */
+export function adjustRunsForTextEdit(
+  runs: readonly TextRun[] | undefined,
+  prevText: string,
+  nextText: string,
+): TextRun[] | undefined {
+  if (!runs?.length) return undefined;
+  if (prevText === nextText) return [...runs];
+
+  let prefix = 0;
+  const minLen = Math.min(prevText.length, nextText.length);
+  while (prefix < minLen && prevText[prefix] === nextText[prefix]) prefix++;
+
+  let suffix = 0;
+  while (
+    suffix < minLen - prefix
+    && prevText[prevText.length - 1 - suffix] === nextText[nextText.length - 1 - suffix]
+  ) suffix++;
+
+  const oldEnd = prevText.length - suffix;
+  const newEnd = nextText.length - suffix;
+  const delta = newEnd - oldEnd;
+
+  const out: TextRun[] = [];
+  for (const r of runs) {
+    let s = r.start;
+    let e = r.end;
+    if (e <= prefix) {
+      // Completely before edit
+    } else if (s >= oldEnd) {
+      s += delta;
+      e += delta;
+    } else {
+      if (s > prefix && s < oldEnd) s = newEnd;
+      e = e >= oldEnd ? e + delta : prefix;
+    }
+    s = Math.max(0, Math.min(nextText.length, s));
+    e = Math.max(s, Math.min(nextText.length, e));
+    if (e > s) out.push({ ...r, start: s, end: e });
+  }
+  return out.length ? out : undefined;
 }

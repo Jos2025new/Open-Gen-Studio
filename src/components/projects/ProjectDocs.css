@@ -288,7 +288,10 @@
 
 /* Document preview modal */
 .prj-doc-modal {
-  width: min(44rem, 100%);
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
 }
 
 .prj-doc-modal-title {
@@ -330,6 +333,8 @@
 
 .prj-doc-modal-foot {
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
 .prj-doc-modal-left,
