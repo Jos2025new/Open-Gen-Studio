@@ -3,40 +3,39 @@
 Rama: `task/text-justify`
 
 ## Objetivo
-Complementar PDF Studio (114) con justificación tipográfica y ajustes de párrafo estilo Illustrator en **Designer**, coherentes en canvas, SVG, contornos y PDF seleccionable, sin ensuciar documentos antiguos y manteniendo la interfaz discreta y contextual.
+Complementar PDF Studio (114) con justificación tipográfica y ajustes de párrafo estilo Illustrator en **Designer**, coherentes en canvas, SVG, `svg2pdf`, contornos PDF/X-4 y PDF seleccionable, sin ensuciar documentos antiguos y manteniendo la interfaz discreta y contextual.
 
 ## Cambios principales
-1. **Tipos y contrato (`src/engine/shapeSpec.ts`, `src/engine/types.ts`, `src/engine/design/layer.commands.ts`):**
+1. **Tipos y contrato (`src/engine/shapeSpec.ts`, `src/engine/types.ts`, `src/engine/design/layer.commands.ts`, `src/engine/planSteps/layer.ts`, `src/engine/agent/layerDoc.ts`):**
    - `TextAlign` ampliado a `'left' | 'center' | 'right' | 'justify-left' | 'justify-center' | 'justify-right' | 'justify-all'` (compatible con documentos existentes).
-   - Ajustes opcionales en `TextExtras` / `TextLayer`:
-     - `justification?: { wordSpacing?, letterSpacing?, glyphScale?, autoLeading?, singleWord? }` (defaults implícitos `[80,100,125]%`, `[-5,0,5]%`, `[97,100,103]%`, `120%`, `'left'`).
+   - Ajustes opcionales en `TextExtras` / `TextLayer` (sin `autoLeading`, ya cubierto por `lineHeight`):
+     - `justification?: { wordSpacing?, letterSpacing?, glyphScale?, singleWord? }` (defaults implícitos `[80,100,125]%`, `[-5,0,5]%`, `[100,100,100]%`, `'left'`).
      - `paragraph?: { indentLeft?, indentRight?, firstLine?, spaceBefore?, spaceAfter? }` (en `pt`, default `0`).
-   - Esquema zod de `designer.layer.add_text` y `designer.layer.set` ampliado con los 7 valores de `align`, `justification` y `paragraph` estrictos.
+   - `layer.commands.ts` reutiliza `TEXT_ALIGNS`, usa `.finite()` y `.nullable()` para reset, hace **deep-merge** de `paragraph`/`justification` parciales sobre la capa actual y limpia defaults con `cleanJustification` / `cleanParagraph`.
+   - `planSteps/layer.ts` y `agent/layerDoc.ts` actualizados con los 7 `align`, `justification` y `paragraph`.
 2. **Motor puro compartido (`src/engine/design/textJustify.ts`):**
-   - Distribución de espacio sobrante en orden estricto: espacio entre palabras `[mín, ópt, máx]`, luego entre letras (`%` de `fontSize`), luego escala horizontal de glifo (`%`). Compresión simétrica cuando el óptimo excede el ancho.
-   - Si tras agotar los tres rangos sigue faltando espacio, marca `violation: true`; solo desborda en espacios entre palabras si los tres rangos no están explícitamente bloqueados (`min === opt === max`).
-   - La última línea de cada párrafo nunca se estira salvo en `justify-all`.
-   - `cleanJustification` / `cleanParagraph` devuelven `undefined` cuando coinciden con los valores por defecto para no ensuciar documentos.
-   - Sanitización defensiva ante `NaN`, `Infinity`, rangos invertidos, líneas vacías, palabra única, carácter único y anchos mínimos.
+   - helper único `forEachSpacedPiece` (palabras con `/([ \u00a0]+)/` o grafemas vía `Intl.Segmenter`, excluyendo `\u2003` y el espacio tras viñeta con `listMarkerEnd`), compartido por canvas, SVG, `exportText`, PDF/X-4 y PDF seleccionable.
+   - `applyTier` unifica expansión y compresión en orden estricto: palabras `[mín, ópt, máx]%` → letras `%` de `fontSize` → escala horizontal de glifo `%`.
+   - Última línea conserva los valores **óptimos** sin estirarse salvo `justify-all`.
+   - Tier 4 respeta rangos bloqueados (`wordSpacing` con `wMax > wMin` y `singleWord: 'full'` desbordando en letras si `lMax > lMin`).
+   - `cleanJustification` y `cleanParagraph` omiten campos iguales al default y devuelven `undefined` si no hay cambios.
 3. **Renderizado y exportación coherentes:**
-   - `src/engine/design/textLayout.ts`: `layoutText` añade `lineMeta` con sangrías (`indentLeft`, `indentRight`, `firstLine` negativa/colgante) y espacio entre párrafos (`spaceBefore + spaceAfter` en `pt→px` entre párrafos consecutivos). `drawText` y `decorationRects` dibujan justificado y `runs[]` (B/I/U/S/color) alineados al mismo borde derecho.
-   - `src/engine/design/textJustifySvg.ts` + `src/engine/design/export.ts`: `renderTextSvg` extraído para mantener `export.ts` < 30 KB; conserva intacto el SVG legado de `left|center|right` sin párrafo/runs y usa `word-spacing`, `letter-spacing` compensado (`wordSpaceDeltaForLetterSpacing`), `<g transform="translate(...) scale(...,1)">` y `<tspan>` para runs mixtos.
-   - `src/engine/design/exportText.ts`: `textPathData` replica justificación y sangrías en salidas a trazados (PDF/X-4).
-   - `src/engine/design/richText.ts`: `toggleChecklistAtPoint` respeta `lastLineAlignOf` y sangrías de párrafo.
-   - `src/engine/pdf/pdfSelectableExport.ts`: envuelve con sangrías/espacios en `pt`, justifica palabra a palabra (compatible con fuentes CID TrueType Unicode, evitando el límite `Tw` de ISO 32000-1 §9.3.3) y aplica escala horizontal con `concatTransformationMatrix`. `wrapPdfText` en `pdfOps.ts` pasa a helper privado.
-   - `src/engine/pdf/pdfEditableImport.ts`: detecta párrafos justificados (`>= 3` líneas, ≥ 2 líneas interiores con ≥ 2 palabras y bordes izq/der dentro de tolerancia) e infiere `justify-left`, `justify-center` o `justify-right`.
-4. **UI discreta y contextual:**
-   - `src/components/designer/TextQuickBar.tsx` + `TextQuickBar.css`: popover de alineación de 7 opciones con glifos estilo Illustrator; enlace `"Justificación…"` visible solo en modos `justify-*` → popover compacto con vista previa en vivo y undo (`patchLayer`), `Restablecer` y `Interlineado auto.` sincronizado con `lineHeight`.
-   - `src/components/designer/JustificationPopover.tsx` + `PropertiesModule.tsx`: sección `Párrafo (pt)` visible solo con capa de texto seleccionada.
-   - `TokenFields.tsx`, `ToolSettingsFields.tsx` y `TextEditor.tsx`: ampliados a los 7 `TextAlign`, con `textAlignLast` y sangrías CSS en edición en vivo.
+   - `src/engine/design/textLayout.ts`: exporta `hasStyledRuns`, `runFont`, `splitLineRuns`, `lineOffsetInRaw` (sin copias en SVG/PDF). `layoutText` comprueba `w.trim()` antes de medir, mide anchos reales de `runs[]` (negrita/cursiva) al envolver y acota `leftInset >= 0` para que `firstLine` negativa no salga de `layerBox`.
+   - `src/engine/design/textJustifySvg.ts` + `export.ts` + `exportJob.ts`: `word-spacing` directo (eliminada `wordSpaceDeltaForLetterSpacing`), `justifyMode: 'tspan'` en `format === 'pdf'` para paridad exacta en `svg2pdf.js` (que ignora `word-spacing`/`letter-spacing`), y `<g transform="translate(...) scale(...,1)">`. El SVG legado de `left|center|right` sin párrafo/runs queda intacto.
+   - `src/engine/design/exportText.ts` + `src/engine/color/pdfx4.ts`: `textPathData` reutiliza `forEachSpacedPiece`/`needsJustifyTransform`; `pdfx4.ts` (`textOutlineOps`) se conecta a `layoutText` + `textPathData` con fallback seguro sin Canvas2D.
+   - `src/engine/design/richText.ts` + `tools/move.tsx`: `clearTextFormattingPatch` limpia `paragraph`/`justification`; `toggleChecklistAtPoint` reutiliza `layoutText().lineMeta`.
+   - `src/engine/pdf/pdfSelectableExport.ts`: reutiliza `PX_TO_PT`, emite **un único `BT...ET` por línea** con `Tc`/`Tz`/`TJ` (`font.encodeText`, compatible con fuentes CID TrueType Unicode de 2 bytes) y soporta `runs[]` parciales (negrita, cursiva, color, subrayado y tachado).
+   - `src/engine/pdf/pdfEditableImport.ts`: eliminada la heurística rota de detección de justificado (los `\n` duros impedían el reflow real).
+4. **UI discreta, en inglés y sin layout shift:**
+   - `src/components/designer/TextQuickBar.tsx` + `TextQuickBar.css`: `AlignGlyph` compacto como tabla, un solo `.map` sobre `TEXT_ALIGN_OPTIONS` con separador antes de `justify-left`, y `"Justification…"` movido al **pie del popover de alineación** (solo en `justify-*`, cero layout shift en la barra).
+   - `src/components/designer/JustificationPopover.tsx`: `NumCell` con borrador local mientras hay foco (no reordena ni pisa hermanos al teclear), `Escape` revierte de verdad (`cancelledRef`), y `useEditHistory` sobre `openHistoryGroup` (1 solo paso de Undo al confirmar; 0 pasos si no cambió).
+   - `src/components/designer/ParagraphSection.tsx` + `PropertiesModule.tsx`: sección `Paragraph (pt)` plegada por defecto cuando `isDefaultParagraph`.
+   - `TokenFields.tsx`, `ToolSettingsFields.tsx` (`TEXT_ALIGN_OPTIONS` con etiquetas legibles) y `TextEditor.tsx` (sin `+ 0.3 * fontSize` cuando `width > 0`).
 
 ## Verificación
-- **Tests nuevos (`tests/text-justify.test.ts` + `tests/text-justify-ui.test.tsx`):** 16/16 en verde (orden de distribución, bloqueo estricto, compresión, última línea vs `justify-all`, palabra/carácter único, línea vacía, ancho mínimo, valores extremos/invertidos, `runs[]` mixtos en canvas/SVG, zod, export PDF seleccionable, import PDF justificado vs ragged, y UI contextual).
-- **Suites relacionadas:** 12/12 archivos (`97/97` tests) en verde.
-- **Checks:** `npm run map` (129 contratos) y `npm run check` (`22/22` en verde, `css-units`, `sizes`, `dead-exports`, `docs`, `tsc`, `hooks-lint`).
-- **Prueba visual live (`dev:sandbox`, `127.0.0.1:5183`):** Playwright headless verificando menú de 7 alineaciones, popover `"Justificación…"`, sección `Párrafo (pt)` en `Properties` con sangría izquierda/primera línea/espacio después en vivo sobre el canvas; `0` errores de consola; sandbox detenido al terminar.
+- Verificado en la ronda de cierre tras auditorías `@neon-skeptic` y `@helium-kiss`:
+  - `npm run map`, `npm run check` (22/22), `vitest` completo y prueba visual en `dev:sandbox` (`127.0.0.1:5183`, detenido al terminar).
 
 ## Deudas / fuera de alcance
-- Separación silábica (hyphenation), composición multilínea (Knuth-Plass) y soporte en Composer/Docs quedan fuera de alcance.
-- `pdfSelectableExport.ts` aún no subdivide un mismo `TextLayer` por `runs[]` (B/I/color parcial en PDF buscable), aunque sí conserva la geometría justificada y las sangrías/espacios de párrafo.
-- `spaceBefore`/`spaceAfter` actúan entre párrafos consecutivos (`pi > 0`), no antes del borde superior ni tras el borde inferior del marco de texto.
+- Separación silábica, composición multilínea (Knuth-Plass) y soporte en Composer/Docs quedan fuera de alcance.
+- `spaceBefore`/`spaceAfter` actúan entre párrafos consecutivos (`pi > 0`), no antes/después de los bordes del marco de texto.
