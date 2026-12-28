@@ -311,7 +311,7 @@ export const commands = [
   }),
 ];
 
-export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;
+export const GROUP_COMMANDS = ['designer.group.create', 'designer.group.by_page', 'designer.group.rename', 'designer.group.ungroup', 'designer.clip.below', 'designer.clip.top', 'designer.clip.release'] as const;
 
 /**
  * Every exported action of `actions.ts`: the command that runs it, or (after "-") why it is not one. A test keeps

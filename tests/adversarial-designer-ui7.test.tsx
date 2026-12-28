@@ -195,7 +195,7 @@ describe('Adversarial QA suite for task/designer-ui7', () => {
       expect(uTxt.type === 'text' && uTxt).toMatchObject({ x: 120, y: 360, width: 240, fontSize: 40 });
     });
 
-    it('returns false for raster pages and masked vectors, and refuses to scale any layer even with scaleContent=true', () => {
+    it('returns false for raster pages and masked vectors, keeps layers unscaled when scaleContent=false, and scales proportionally when scaleContent=true', () => {
       // Case A: vector + raster on same page
       const docRaster = createDoc('WithRaster', 800, 600);
       const vec = newVectorLayer('Rect', [{ type: 'rect', x: 100, y: 100, w: 200, h: 100, fill: '#000', stroke: null, strokeWidth: 0, radius: 0 }]);
@@ -203,9 +203,14 @@ describe('Adversarial QA suite for task/designer-ui7', () => {
       docRaster.layers = [vec, ras];
 
       expect(isPageVectorOnly(docRaster, PAGE_1_ID)).toBe(false);
-      const afterRaster = resizePage(docRaster, PAGE_1_ID, 400, 300, undefined, undefined, true);
-      expect(afterRaster.layers[0].type === 'vector' && afterRaster.layers[0].shapes[0]).toMatchObject({ x: 100, y: 100, w: 200, h: 100 });
-      expect(afterRaster.layers[1].type === 'raster' && afterRaster.layers[1]).toMatchObject({ x: 50, y: 50, width: 300, height: 200 });
+      // With scaleContent=false, nothing scales
+      const unscaled = resizePage(docRaster, PAGE_1_ID, 400, 300, undefined, undefined, false);
+      expect(unscaled.layers[0].type === 'vector' && unscaled.layers[0].shapes[0]).toMatchObject({ x: 100, y: 100, w: 200, h: 100 });
+      expect(unscaled.layers[1].type === 'raster' && unscaled.layers[1]).toMatchObject({ x: 50, y: 50, width: 300, height: 200 });
+      // With scaleContent=true, both vector and raster scale 0.5x cleanly
+      const scaled = resizePage(docRaster, PAGE_1_ID, 400, 300, undefined, undefined, true);
+      expect(scaled.layers[0].type === 'vector' && scaled.layers[0].shapes[0]).toMatchObject({ x: 50, y: 50, w: 100, h: 50 });
+      expect(scaled.layers[1].type === 'raster' && scaled.layers[1]).toMatchObject({ x: 25, y: 25, width: 150, height: 100 });
 
       // Case B: vector layer with pixelMask
       const docMasked = createDoc('WithMask', 800, 600);
@@ -215,7 +220,7 @@ describe('Adversarial QA suite for task/designer-ui7', () => {
 
       expect(isPageVectorOnly(docMasked, PAGE_1_ID)).toBe(false);
       const afterMasked = resizePage(docMasked, PAGE_1_ID, 400, 300, undefined, undefined, true);
-      expect(afterMasked.layers[0].type === 'vector' && afterMasked.layers[0].shapes[0]).toMatchObject({ x: 80, y: 80, w: 150, h: 120 });
+      expect(afterMasked.layers[0].type === 'vector' && afterMasked.layers[0].shapes[0]).toMatchObject({ x: 40, y: 40, w: 75, h: 60 });
     });
 
     it('returns false for an empty page', () => {

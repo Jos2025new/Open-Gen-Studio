@@ -80,6 +80,7 @@ export const commands = [
       includeTextStats: z.boolean().optional(),
     }).strict(),
     effect: 'read',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -102,6 +103,7 @@ export const commands = [
       includeFullText: z.boolean().optional(),
     }).strict(),
     effect: 'read',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -131,6 +133,7 @@ export const commands = [
       preferOutline: z.boolean().optional(),
     }).strict(),
     effect: 'read',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -160,6 +163,7 @@ export const commands = [
       projectId: projectIdArg,
     }).strict(),
     effect: 'write',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -213,6 +217,7 @@ export const commands = [
       projectId: projectIdArg,
     }).strict(),
     effect: 'write',
+    needs: [],
     run: async (_ctx, args) => {
       const inputs: Array<{ bytes: Uint8Array; name: string }> = [];
       let inheritedProjectId: string | undefined;
@@ -257,6 +262,7 @@ export const commands = [
       projectId: projectIdArg,
     }).strict(),
     effect: 'write',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -294,6 +300,7 @@ export const commands = [
       producer: z.string().max(120).optional(),
     }).strict(),
     effect: 'write',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -335,6 +342,7 @@ export const commands = [
       projectId: projectIdArg,
     }).strict(),
     effect: 'write',
+    needs: [],
     available: pdfAvailable,
     run: async (_ctx, args) => {
       const { doc, bytes } = await requirePdfBytes(args.documentId);
@@ -375,6 +383,7 @@ export const commands = [
       }).strict()).min(1).max(300),
     }).strict(),
     effect: 'write',
+    needs: [],
     run: async (_ctx, args) => {
       const toc = await buildTocPdf(args.entries, {
         title: args.title,
@@ -401,6 +410,7 @@ export const commands = [
       sourcePages: z.string().trim().min(1).max(200).optional(),
     }).strict(),
     effect: 'read',
+    needs: [],
     run: async (_ctx, args) => {
       const orig = await requirePdfBytes(args.originalDocumentId);
       const derived = await requirePdfBytes(args.derivedDocumentId);

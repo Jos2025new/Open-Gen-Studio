@@ -79,7 +79,8 @@ async function makeMultiSectionPdf(): Promise<Uint8Array> {
 }
 
 describe('PDF Studio — lossless engine, editable import, searchable export & agent commands', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    if (!useStore.persist.hasHydrated()) await useStore.persist.rehydrate();
     useStore.setState({ documents: {} });
   });
 
@@ -273,7 +274,7 @@ describe('PDF Studio — lossless engine, editable import, searchable export & a
       },
       { caller: 'agent' },
     );
-    expect(verifyRes.ok).toBe(true);
+    expect(verifyRes.ok, verifyRes.ok ? '' : JSON.stringify(verifyRes.error)).toBe(true);
     if (verifyRes.ok) expect((verifyRes.results[0] as { ok: boolean }).ok).toBe(true);
 
     // Export a Designer doc via designer.pdf.export_searchable
