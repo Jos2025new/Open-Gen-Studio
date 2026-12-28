@@ -1,7 +1,14 @@
 import { unzlibSync } from 'fflate';
 import { buildSfnt } from './sfnt';
 import { indentOffsetPx } from './richText';
-import { computeLineJustification, defaultLineMeta, splitWordTokens, type LaidOutLine } from './textJustify';
+import {
+  computeLineJustification,
+  defaultLineMeta,
+  forEachSpacedPiece,
+  listMarkerEnd,
+  needsJustifyTransform,
+  type LaidOutLine,
+} from './textJustify';
 import type { TextLayer } from '../types';
 import type { Font } from 'opentype.js';
 
@@ -114,6 +121,7 @@ export async function textPathData(
   return t.lines.map((line, i) => {
     if (!line.trim()) return '';
     const m = meta[i];
+    const skipPrefix = m.isFirstLine ? listMarkerEnd(line, l.listStyle) : 0;
     const natW = font.getAdvanceWidth(line, l.fontSize, options);
     const targetW = Number.isFinite(m.availableWidth) ? m.availableWidth : Math.max(0, t.width - m.leftInset - m.rightInset);
     const just = computeLineJustification({
@@ -125,51 +133,36 @@ export async function textPathData(
       justification: l.justification,
       isLastLineOfParagraph: m.isLastLine,
       fontSize: l.fontSize,
+      skipPrefix,
     });
     const startX = l.x + m.leftInset + just.offsetX;
     const base = l.y + m.yOffset + pad + ascent;
-    const needsStretch = just.mode === 'justify' && (Math.abs(just.extraWordSpace) > 1e-4 || Math.abs(just.extraLetterSpace) > 1e-4 || Math.abs(just.glyphScaleX - 1) > 1e-4);
-    if (!needsStretch) {
+    if (!needsJustifyTransform(just)) {
       const path = font.getPath(line, startX, base, l.fontSize, options);
       slantCmds(path.commands as unknown as Array<{ type: string; [k: string]: unknown }>, base);
       return path.toPathData(3);
     }
     const combined = font.getPath('', startX, base, l.fontSize, options);
     let cursor = 0;
-    if (Math.abs(just.extraLetterSpace) <= 1e-4) {
-      for (const tok of splitWordTokens(line)) {
-        if (!tok.isSpace) {
-          const p = font.getPath(tok.text, cursor, base, l.fontSize, options);
-          combined.commands.push(...p.commands);
-          cursor += font.getAdvanceWidth(tok.text, l.fontSize, options);
-        } else {
-          cursor += font.getAdvanceWidth(tok.text, l.fontSize, options) + tok.text.length * just.extraWordSpace;
-        }
-      }
-    } else {
-      const chars = Array.from(line);
-      for (let ci = 0; ci < chars.length; ci++) {
-        const ch = chars[ci];
-        const isSpace = ch === ' ' || ch === '\u00a0';
-        if (!isSpace) {
-          const p = font.getPath(ch, cursor, base, l.fontSize, options);
+    forEachSpacedPiece(
+      line,
+      just.extraLetterSpace,
+      (piece) => {
+        if (!piece.isSpace) {
+          const p = font.getPath(piece.text, cursor, base, l.fontSize, options);
           combined.commands.push(...p.commands);
         }
-        cursor += font.getAdvanceWidth(ch, l.fontSize, options) + (isSpace ? just.extraWordSpace : 0) + (ci < chars.length - 1 ? just.extraLetterSpace : 0);
-      }
-    }
+        cursor += font.getAdvanceWidth(piece.text, l.fontSize, options)
+          + piece.spaceCount * just.extraWordSpace
+          + (piece.isLastInLine ? 0 : just.extraLetterSpace);
+      },
+      { skipPrefix },
+    );
     slantCmds(combined.commands as unknown as Array<{ type: string; [k: string]: unknown }>, base);
-    if (Math.abs(just.glyphScaleX - 1) > 1e-4) {
-      for (const c of combined.commands as unknown as Array<{ type: string; [k: string]: unknown }>) {
-        for (const k of ['', '1', '2']) {
-          if (`x${k}` in c) c[`x${k}`] = startX + (c[`x${k}`] as number) * just.glyphScaleX;
-        }
-      }
-    } else {
-      for (const c of combined.commands as unknown as Array<{ type: string; [k: string]: unknown }>) {
-        for (const k of ['', '1', '2']) {
-          if (`x${k}` in c) c[`x${k}`] = startX + (c[`x${k}`] as number);
-        }
+    const sx = just.glyphScaleX;
+    for (const c of combined.commands as unknown as Array<{ type: string; [k: string]: unknown }>) {
+      for (const k of ['', '1', '2']) {
+        if (`x${k}` in c) c[`x${k}`] = startX + (c[`x${k}`] as number) * sx;
       }
     }
     return combined.toPathData(3);

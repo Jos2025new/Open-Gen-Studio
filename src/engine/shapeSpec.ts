@@ -107,10 +107,8 @@ export interface TextJustification {
   wordSpacing?: [number, number, number];
   /** Letter spacing [min, opt, max] in % of fontSize (default [-5, 0, 5]). */
   letterSpacing?: [number, number, number];
-  /** Horizontal glyph scale [min, opt, max] in % (default [97, 100, 103]). */
+  /** Horizontal glyph scale [min, opt, max] in % (default [100, 100, 100]). */
   glyphScale?: [number, number, number];
-  /** Auto-leading in % (default 120). */
-  autoLeading?: number;
   /** Single-word line alignment in justified paragraphs (default 'left'). */
   singleWord?: SingleWordAlign;
 }

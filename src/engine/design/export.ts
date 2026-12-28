@@ -152,8 +152,14 @@ function shapeBody(s: VectorShape): string {
   return `<line x1="${n(s.x)}" y1="${n(s.y)}" x2="${n(s.x + s.w)}" y2="${n(s.y + s.h)}" ${paint(s, s.strokeWidth, null)}/>`;
 }
 
-export function textSvg(l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number; lineMeta?: LaidOutLine[] }, ascent: number, paths?: string[]): string {
-  return renderTextSvg(l, t, ascent, paths, xmlEscape, n);
+export function textSvg(
+  l: TextLayer,
+  t: { lines: string[]; width: number; lineHeightPx: number; lineMeta?: LaidOutLine[] },
+  ascent: number,
+  paths?: string[],
+  justifyMode: 'attr' | 'tspan' = 'attr',
+): string {
+  return renderTextSvg(l, t, ascent, paths, xmlEscape, n, justifyMode);
 }
 
 export interface SvgViewport {
@@ -187,6 +193,8 @@ export interface SvgBuildOptions extends SvgOptions {
   /** 'paths' draws text as outlines; fontFaces is the embedded @font-face CSS. */
   text?: 'fonts' | 'paths';
   fontFaces?: string;
+  /** 'tspan' places justified words/graphemes explicitly for svg2pdf.js (which ignores word/letter-spacing). */
+  justifyMode?: 'attr' | 'tspan';
   /** Verified layerId -> relative href map from syncBrandExportFolder; missing entries fall back to embedded pixels. */
   verifiedBrandHrefs?: ReadonlyMap<string, string>;
 }
@@ -309,7 +317,7 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
         if (woff && canOutline(woff)) paths = await textPathData(woff, l, t, deps.ascent(l));
         else deps.notice?.(`“${l.fontFamily}” is a system font the app cannot read, so its text stays live text instead of paths.`);
       }
-      inner = textSvg(l, t, deps.ascent(l), paths);
+      inner = textSvg(l, t, deps.ascent(l), paths, build.justifyMode);
     }
     const css = [l.visible ? '' : 'display:none', l.blend !== 'normal' ? `mix-blend-mode:${l.blend}` : ''].filter(Boolean).join(';');
     const style = `${css ? ` style="${css}"` : ''}${l.locked ? ' sodipodi:insensitive="true"' : ''}`;

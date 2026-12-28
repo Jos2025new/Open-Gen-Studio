@@ -3,21 +3,22 @@ import type { SingleWordAlign, TextAlign, TextJustification, TextParagraphStyle 
 export const PT_TO_PX = 96 / 72;
 export const PX_TO_PT = 72 / 96;
 
-export const TEXT_ALIGNS: readonly TextAlign[] = [
-  'left',
-  'center',
-  'right',
-  'justify-left',
-  'justify-center',
-  'justify-right',
-  'justify-all',
+export const TEXT_ALIGN_OPTIONS: ReadonlyArray<{ value: TextAlign; label: string }> = [
+  { value: 'left', label: 'Align left' },
+  { value: 'center', label: 'Align center' },
+  { value: 'right', label: 'Align right' },
+  { value: 'justify-left', label: 'Justify left' },
+  { value: 'justify-center', label: 'Justify center' },
+  { value: 'justify-right', label: 'Justify right' },
+  { value: 'justify-all', label: 'Justify all lines' },
 ];
+
+export const TEXT_ALIGNS = TEXT_ALIGN_OPTIONS.map((o) => o.value) as [TextAlign, ...TextAlign[]];
 
 export interface ResolvedJustification {
   wordSpacing: [number, number, number];
   letterSpacing: [number, number, number];
   glyphScale: [number, number, number];
-  autoLeading: number;
   singleWord: SingleWordAlign;
 }
 
@@ -32,8 +33,7 @@ export interface ResolvedParagraph {
 export const DEFAULT_JUSTIFICATION: ResolvedJustification = {
   wordSpacing: [80, 100, 125],
   letterSpacing: [-5, 0, 5],
-  glyphScale: [97, 100, 103],
-  autoLeading: 120,
+  glyphScale: [100, 100, 100],
   singleWord: 'left',
 };
 
@@ -94,7 +94,6 @@ export function resolveJustification(j?: TextJustification): ResolvedJustificati
     wordSpacing: normalizeTriple(j.wordSpacing, DEFAULT_JUSTIFICATION.wordSpacing, 0, 1000),
     letterSpacing: normalizeTriple(j.letterSpacing, DEFAULT_JUSTIFICATION.letterSpacing, -50, 200),
     glyphScale: normalizeTriple(j.glyphScale, DEFAULT_JUSTIFICATION.glyphScale, 10, 400),
-    autoLeading: clampNum(j.autoLeading, 50, 500, DEFAULT_JUSTIFICATION.autoLeading),
     singleWord: sw,
   };
 }
@@ -120,7 +119,6 @@ export function isDefaultJustification(j?: TextJustification): boolean {
   return sameTriple(r.wordSpacing, DEFAULT_JUSTIFICATION.wordSpacing)
     && sameTriple(r.letterSpacing, DEFAULT_JUSTIFICATION.letterSpacing)
     && sameTriple(r.glyphScale, DEFAULT_JUSTIFICATION.glyphScale)
-    && r.autoLeading === DEFAULT_JUSTIFICATION.autoLeading
     && r.singleWord === DEFAULT_JUSTIFICATION.singleWord;
 }
 
@@ -134,14 +132,21 @@ export function isDefaultParagraph(p?: TextParagraphStyle): boolean {
     && r.spaceAfter === 0;
 }
 
-/** Return undefined when all settings match defaults so documents are never dirtied. */
+/** Return undefined when all settings match defaults; omit unchanged fields otherwise. */
 export function cleanJustification(j?: TextJustification): TextJustification | undefined {
-  return isDefaultJustification(j) ? undefined : resolveJustification(j);
+  if (!j) return undefined;
+  const r = resolveJustification(j);
+  const out: TextJustification = {};
+  if (!sameTriple(r.wordSpacing, DEFAULT_JUSTIFICATION.wordSpacing)) out.wordSpacing = r.wordSpacing;
+  if (!sameTriple(r.letterSpacing, DEFAULT_JUSTIFICATION.letterSpacing)) out.letterSpacing = r.letterSpacing;
+  if (!sameTriple(r.glyphScale, DEFAULT_JUSTIFICATION.glyphScale)) out.glyphScale = r.glyphScale;
+  if (r.singleWord !== DEFAULT_JUSTIFICATION.singleWord) out.singleWord = r.singleWord;
+  return Object.keys(out).length ? out : undefined;
 }
 
-/** Return undefined when all paragraph fields are 0 so documents are never dirtied. */
+/** Return undefined when all paragraph fields are 0; omit 0 fields otherwise. */
 export function cleanParagraph(p?: TextParagraphStyle): TextParagraphStyle | undefined {
-  if (isDefaultParagraph(p)) return undefined;
+  if (!p) return undefined;
   const r = resolveParagraph(p);
   const out: TextParagraphStyle = {};
   if (r.indentLeft !== 0) out.indentLeft = r.indentLeft;
@@ -149,26 +154,96 @@ export function cleanParagraph(p?: TextParagraphStyle): TextParagraphStyle | und
   if (r.firstLine !== 0) out.firstLine = r.firstLine;
   if (r.spaceBefore !== 0) out.spaceBefore = r.spaceBefore;
   if (r.spaceAfter !== 0) out.spaceAfter = r.spaceAfter;
-  return out;
+  return Object.keys(out).length ? out : undefined;
 }
 
-function countWordSpaces(line: string): number {
+const graphemeSegmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  : null;
+
+/** Split text into grapheme clusters (preserving combining marks and emoji) when Intl.Segmenter exists. */
+export function splitGraphemes(text: string): string[] {
+  if (!text) return [];
+  if (graphemeSegmenter) {
+    const out: string[] = [];
+    for (const seg of graphemeSegmenter.segment(text)) out.push(seg.segment);
+    return out;
+  }
+  return Array.from(text);
+}
+
+/** Single predicate for stretchable word spaces (excludes em-space U+2003 list/tab indents). */
+const WORD_SPACE_RE = /([ \u00a0]+)/;
+const IS_WORD_SPACE_CHAR = (ch: string) => ch === ' ' || ch === '\u00a0';
+
+/** Length of a leading list marker (e.g. `"• "`, `"1. "`, `"☐ "`, `"☑ "`) so its trailing space is never stretched. */
+export function listMarkerEnd(line: string, listStyle?: string): number {
+  if (!listStyle || listStyle === 'none') return 0;
+  const m = /^([\t \u2003]*(?:• |\d+\. |☐ |☑ ))/.exec(line);
+  return m ? m[1].length : 0;
+}
+
+function countWordSpaces(line: string, skipPrefix = 0): number {
   let count = 0;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === ' ' || line[i] === '\u00a0') count++;
+  for (let i = skipPrefix; i < line.length; i++) {
+    if (IS_WORD_SPACE_CHAR(line[i])) count++;
   }
   return count;
 }
 
 function countLetterGaps(line: string): number {
-  return Math.max(0, Array.from(line).length - 1);
+  return Math.max(0, splitGraphemes(line).length - 1);
+}
+
+export interface SpacedPiece {
+  text: string;
+  isSpace: boolean;
+  /** Number of stretchable word spaces in this piece (only when `isSpace`). */
+  spaceCount: number;
+  /** Character offset from the start of the line. */
+  offset: number;
+  /** True if this is the final piece of the line (no trailing letter gap). */
+  isLastInLine: boolean;
+}
+
+/** Iterate word tokens (when `extraLetterSpace === 0`) or grapheme clusters (otherwise) with one shared loop. */
+export function forEachSpacedPiece(
+  text: string,
+  extraLetterSpace: number,
+  fn: (piece: SpacedPiece) => void,
+  opts?: { isSegmentEnd?: boolean; baseOffset?: number; skipPrefix?: number },
+): void {
+  if (!text) return;
+  const isSegmentEnd = opts?.isSegmentEnd ?? true;
+  const skipPrefix = opts?.skipPrefix ?? 0;
+  let offset = opts?.baseOffset ?? 0;
+  if (Math.abs(extraLetterSpace) <= 1e-4) {
+    const parts = text.split(WORD_SPACE_RE);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part) continue;
+      const isSpace = IS_WORD_SPACE_CHAR(part[0]);
+      const stretchable = isSpace ? Math.max(0, offset + part.length - Math.max(offset, skipPrefix)) : 0;
+      fn({ text: part, isSpace, spaceCount: stretchable, offset, isLastInLine: isSegmentEnd && i === parts.length - 1 });
+      offset += part.length;
+    }
+    return;
+  }
+  const graphemes = splitGraphemes(text);
+  for (let i = 0; i < graphemes.length; i++) {
+    const g = graphemes[i];
+    const isSpace = g.length === 1 && IS_WORD_SPACE_CHAR(g);
+    const stretchable = isSpace && offset >= skipPrefix ? 1 : 0;
+    fn({ text: g, isSpace, spaceCount: stretchable, offset, isLastInLine: isSegmentEnd && i === graphemes.length - 1 });
+    offset += g.length;
+  }
 }
 
 export interface LineJustification {
   mode: 'left' | 'center' | 'right' | 'justify';
-  /** Extra space added to each word space character (in the caller's unit: px or pt). */
+  /** Extra space added to each word space character (caller's unit: px or pt). */
   extraWordSpace: number;
-  /** Extra space added between glyphs (in the caller's unit: px or pt). */
+  /** Extra space added between grapheme clusters (caller's unit: px or pt). */
   extraLetterSpace: number;
   /** Horizontal glyph scale factor (1 = 100%). */
   glyphScaleX: number;
@@ -189,36 +264,39 @@ export interface JustifyInput {
   justification?: TextJustification;
   isLastLineOfParagraph: boolean;
   fontSize: number;
+  /** Leading list marker length whose trailing space must not be stretched. */
+  skipPrefix?: number;
+}
+
+export function needsJustifyTransform(just: LineJustification): boolean {
+  return Math.abs(just.extraWordSpace) > 1e-4
+    || Math.abs(just.extraLetterSpace) > 1e-4
+    || Math.abs(just.glyphScaleX - 1) > 1e-4;
 }
 
 function unstretched(
   mode: 'left' | 'center' | 'right',
-  naturalWidth: number,
+  renderedWidth: number,
   targetWidth: number,
+  extraWordSpace = 0,
+  extraLetterSpace = 0,
+  glyphScaleX = 1,
 ): LineJustification {
   const finiteTarget = Number.isFinite(targetWidth) && targetWidth > 0;
   const offsetX = !finiteTarget || mode === 'left'
     ? 0
     : mode === 'center'
-      ? (targetWidth - naturalWidth) / 2
-      : targetWidth - naturalWidth;
-  return {
-    mode,
-    extraWordSpace: 0,
-    extraLetterSpace: 0,
-    glyphScaleX: 1,
-    renderedWidth: naturalWidth,
-    offsetX,
-    violation: false,
-  };
+      ? (targetWidth - renderedWidth) / 2
+      : targetWidth - renderedWidth;
+  return { mode, extraWordSpace, extraLetterSpace, glyphScaleX, renderedWidth, offsetX, violation: false };
 }
 
 /**
  * Illustrator-style single-line justification:
- * 1) Distribute remaining space across word spaces within [min, opt, max]%.
- * 2) Then across letter spacing within [min, opt, max]% of fontSize.
- * 3) Then horizontal glyph scaling within [min, opt, max]%.
- * Last line of a paragraph is NOT stretched unless `align === 'justify-all'`.
+ * 1) Word spaces within [min, opt, max]%.
+ * 2) Letter spacing within [min, opt, max]% of fontSize.
+ * 3) Horizontal glyph scaling within [min, opt, max]%.
+ * Last line of a paragraph keeps optimal density and is NOT stretched unless `align === 'justify-all'`.
  */
 export function computeLineJustification(input: JustifyInput): LineJustification {
   const { text, naturalWidth, spaceWidth, targetWidth, align, justification, isLastLineOfParagraph, fontSize } = input;
@@ -228,25 +306,14 @@ export function computeLineJustification(input: JustifyInput): LineJustification
     const mode = align === 'center' ? 'center' : align === 'right' ? 'right' : 'left';
     return unstretched(mode, safeW, targetWidth);
   }
-
   if (!text.trim() || !Number.isFinite(targetWidth) || targetWidth <= 0) {
     return unstretched('left', safeW, targetWidth);
   }
 
   const lastMode = lastLineAlignOf(align);
-  const gaps = countWordSpaces(text);
+  const gaps = countWordSpaces(text, input.skipPrefix ?? 0);
   const letterGaps = countLetterGaps(text);
   const j = resolveJustification(justification);
-
-  // Last line of a paragraph is left unstretched unless justify-all.
-  if (isLastLineOfParagraph && align !== 'justify-all') {
-    return unstretched(lastMode === 'full' ? 'left' : lastMode, safeW, targetWidth);
-  }
-
-  // Single-word line handling.
-  if (gaps === 0 && j.singleWord !== 'full') {
-    return unstretched(j.singleWord, safeW, targetWidth);
-  }
 
   const safeFont = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 1;
   const safeSpace = Number.isFinite(spaceWidth) && spaceWidth > 0.01 ? spaceWidth : safeFont * 0.25;
@@ -264,86 +331,65 @@ export function computeLineJustification(input: JustifyInput): LineJustification
   let extraWord = gaps > 0 ? wOpt : 0;
   let extraLetter = letterGaps > 0 ? lOpt : 0;
   let scale = sOpt;
+  const widthNow = () => (safeW + gaps * extraWord + letterGaps * extraLetter) * scale;
+
+  // Last line of a paragraph keeps optimum spacing without stretching (unless justify-all).
+  if (isLastLineOfParagraph && align !== 'justify-all') {
+    const mode = lastMode === 'full' ? 'left' : lastMode;
+    return unstretched(mode, widthNow(), targetWidth, extraWord, extraLetter, scale);
+  }
+
+  // Single-word line handling.
+  if (gaps === 0 && j.singleWord !== 'full') {
+    return unstretched(j.singleWord, widthNow(), targetWidth, extraWord, extraLetter, scale);
+  }
+
+  let remaining = targetWidth - widthNow();
+  const dir = remaining > 1e-4 ? 1 : remaining < -1e-4 ? -1 : 0;
   let violation = false;
 
-  const widthNow = () => (safeW + gaps * extraWord + letterGaps * extraLetter) * scale;
-  let remaining = targetWidth - widthNow();
+  if (dir !== 0) {
+    let absRem = Math.abs(remaining);
+    const applyTier = (slots: number, headroom: number, apply: (delta: number) => void) => {
+      if (absRem <= 1e-4 || slots <= 0 || headroom <= 0) return;
+      const take = Math.min(absRem, slots * headroom * scale);
+      if (take > 0) {
+        apply(dir * (take / (slots * scale)));
+        absRem -= take;
+      }
+    };
 
-  if (remaining > 1e-4) {
-    // 1) Expand word spaces up to max.
-    if (gaps > 0) {
-      const cap = gaps * Math.max(0, wMax - extraWord) * scale;
-      const take = Math.min(remaining, cap);
-      if (take > 0) {
-        extraWord += take / (gaps * scale);
-        remaining -= take;
-      }
-    }
-    // 2) Expand letter spacing up to max.
-    if (remaining > 1e-4 && letterGaps > 0) {
-      const cap = letterGaps * Math.max(0, lMax - extraLetter) * scale;
-      const take = Math.min(remaining, cap);
-      if (take > 0) {
-        extraLetter += take / (letterGaps * scale);
-        remaining -= take;
-      }
-    }
-    // 3) Expand glyph horizontal scale up to max.
-    if (remaining > 1e-4) {
+    // 1) Word spacing → 2) Letter spacing → 3) Horizontal glyph scale.
+    applyTier(gaps, dir > 0 ? wMax - extraWord : extraWord - wMin, (d) => { extraWord += d; });
+    applyTier(letterGaps, dir > 0 ? lMax - extraLetter : extraLetter - lMin, (d) => { extraLetter += d; });
+    if (absRem > 1e-4) {
       const unscaled = safeW + gaps * extraWord + letterGaps * extraLetter;
-      if (unscaled > 0) {
-        const cap = unscaled * Math.max(0, sMax - scale);
-        const take = Math.min(remaining, cap);
-        if (take > 0) {
-          scale += take / unscaled;
-          remaining -= take;
-        }
+      const headroom = dir > 0 ? sMax - scale : scale - sMin;
+      if (unscaled > 0 && headroom > 0) {
+        const take = Math.min(absRem, unscaled * headroom);
+        scale += dir * (take / unscaled);
+        absRem -= take;
       }
     }
-    // 4) Flush fallback when slack exceeds all limits (unless user locked all three ranges).
-    if (remaining > 1e-2) {
+
+    // 4) Flush overflow when expanding past all limits (strictly respects locked word/letter ranges).
+    if (dir > 0 && absRem > 1e-2) {
       violation = true;
-      const unlocked = (gaps > 0 && wMax > wMin) || (letterGaps > 0 && lMax > lMin) || sMax > sMin;
-      if (unlocked && gaps > 0) {
+      if (gaps > 0 && wMax > wMin) {
         const maxExtra = Math.max(wMax, targetWidth);
-        const add = Math.min(remaining / (gaps * scale), Math.max(0, maxExtra - extraWord));
+        const add = Math.min(absRem / (gaps * scale), Math.max(0, maxExtra - extraWord));
         extraWord += add;
-        remaining -= add * gaps * scale;
+        absRem -= add * gaps * scale;
+      } else if (gaps === 0 && j.singleWord === 'full' && letterGaps > 0 && lMax > lMin) {
+        const maxExtra = Math.max(lMax, targetWidth / Math.max(1, letterGaps));
+        const add = Math.min(absRem / (letterGaps * scale), Math.max(0, maxExtra - extraLetter));
+        extraLetter += add;
+        absRem -= add * letterGaps * scale;
       }
+    } else if (dir < 0 && absRem > 1e-2) {
+      violation = true;
     }
-  } else if (remaining < -1e-4) {
-    let deficit = -remaining;
-    // 1) Compress word spaces down to min.
-    if (gaps > 0) {
-      const cap = gaps * Math.max(0, extraWord - wMin) * scale;
-      const take = Math.min(deficit, cap);
-      if (take > 0) {
-        extraWord -= take / (gaps * scale);
-        deficit -= take;
-      }
-    }
-    // 2) Compress letter spacing down to min.
-    if (deficit > 1e-4 && letterGaps > 0) {
-      const cap = letterGaps * Math.max(0, extraLetter - lMin) * scale;
-      const take = Math.min(deficit, cap);
-      if (take > 0) {
-        extraLetter -= take / (letterGaps * scale);
-        deficit -= take;
-      }
-    }
-    // 3) Compress glyph scale down to min.
-    if (deficit > 1e-4) {
-      const unscaled = safeW + gaps * extraWord + letterGaps * extraLetter;
-      if (unscaled > 0) {
-        const cap = unscaled * Math.max(0, scale - sMin);
-        const take = Math.min(deficit, cap);
-        if (take > 0) {
-          scale -= take / unscaled;
-          deficit -= take;
-        }
-      }
-    }
-    if (deficit > 1e-2) violation = true;
+    remaining = dir * absRem;
   }
 
   const renderedWidth = widthNow();
@@ -372,7 +418,7 @@ export interface LaidOutLine {
   lineInPara: number;
   isFirstLine: boolean;
   isLastLine: boolean;
-  /** Left inset from layer.x in px (includes list indent + paragraph.indentLeft + firstLine when first). */
+  /** Left inset from layer.x in px (clamped >= 0). */
   leftInset: number;
   /** Right inset from layer.x + boxWidth in px. */
   rightInset: number;
@@ -400,22 +446,4 @@ export function defaultLineMeta(
     yOffset: i * lineHeightPx,
     availableWidth: width > 0 ? Math.max(1, width - baseIndentPx) : Infinity,
   }));
-}
-
-/** Split a string into alternating whitespace and non-whitespace tokens preserving exact spaces. */
-export function splitWordTokens(text: string): Array<{ text: string; isSpace: boolean }> {
-  const out: Array<{ text: string; isSpace: boolean }> = [];
-  if (!text) return out;
-  const parts = text.split(/(\s+)/);
-  for (const part of parts) {
-    if (!part) continue;
-    out.push({ text: part, isSpace: /^\s+$/.test(part) });
-  }
-  return out;
-}
-
-/** Note: When ctx.letterSpacing is active, measureText adds extraLetterSpace to space chars too.
- *  Subtract that contribution from extraWordSpace so total width matches computeLineJustification exactly. */
-export function wordSpaceDeltaForLetterSpacing(extraWordSpace: number, extraLetterSpace: number): number {
-  return extraWordSpace - extraLetterSpace;
 }

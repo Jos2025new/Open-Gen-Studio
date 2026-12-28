@@ -3,12 +3,22 @@ import type { TextRun } from '../color/paintTypes';
 import type { TextLayer } from '../types';
 import { fontStack } from './doc';
 import { indentOffsetPx } from './richText';
-import { applyTextCase, decorationRects, fontFor } from './textLayout';
+import {
+  applyTextCase,
+  decorationRects,
+  fontFor,
+  hasStyledRuns,
+  lineOffsetInRaw,
+  runFont,
+  splitLineRuns,
+} from './textLayout';
 import {
   computeLineJustification,
   defaultLineMeta,
+  forEachSpacedPiece,
   isJustifyAlign,
-  wordSpaceDeltaForLetterSpacing,
+  listMarkerEnd,
+  needsJustifyTransform,
   type LaidOutLine,
 } from './textJustify';
 
@@ -16,26 +26,6 @@ let svgMeasureCtx: CanvasRenderingContext2D | null = null;
 function measurer(): CanvasRenderingContext2D {
   if (!svgMeasureCtx) svgMeasureCtx = ctx2d(createCanvas(8, 8));
   return svgMeasureCtx;
-}
-
-function splitRuns(line: string, lineOffset: number, runs: readonly TextRun[]): Array<{ text: string; run?: TextRun }> {
-  const lineEnd = lineOffset + line.length;
-  const relevant = runs.filter((r) => r.end > lineOffset && r.start < lineEnd);
-  if (!relevant.length) return [{ text: line }];
-  const cuts = new Set<number>([0, line.length]);
-  for (const r of relevant) {
-    cuts.add(Math.max(0, r.start - lineOffset));
-    cuts.add(Math.min(line.length, r.end - lineOffset));
-  }
-  const sorted = [...cuts].sort((a, b) => a - b);
-  const segs: Array<{ text: string; run?: TextRun }> = [];
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const a = sorted[i], b = sorted[i + 1];
-    if (b <= a) continue;
-    const mid = lineOffset + a;
-    segs.push({ text: line.slice(a, b), run: relevant.find((r) => r.start <= mid && r.end > mid) });
-  }
-  return segs;
 }
 
 /** Full SVG markup for a text layer (legacy plain, outlined paths, justified, paragraph-indented, or mixed runs). */
@@ -46,6 +36,7 @@ export function renderTextSvg(
   paths: string[] | undefined,
   xmlEscape: (s: string) => string,
   n: (v: number) => string,
+  justifyMode: 'attr' | 'tspan' = 'attr',
 ): string {
   const indentPx = indentOffsetPx(l);
   const fo = l.colorOpacity != null && l.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, l.colorOpacity))}"` : '';
@@ -54,8 +45,10 @@ export function renderTextSvg(
     const el = `<g fill="${xmlEscape(l.color)}"${fo}>${paths.map((d) => `<path d="${d}"/>`).join('')}</g>`;
     return bars ? `<g>${el}${bars}</g>` : el;
   }
-  const hasRuns = Boolean(l.runs?.length && l.runs.some((r) => r.bold || r.italic || r.underline || r.strike || r.color || r.href));
-  if (isJustifyAlign(l.align) || l.paragraph || hasRuns) return justifiedTextSvg(l, t, ascent, xmlEscape, n, bars);
+  const styled = hasStyledRuns(l);
+  if (isJustifyAlign(l.align) || l.paragraph || styled) {
+    return justifiedTextSvg(l, t, ascent, xmlEscape, n, bars, styled, justifyMode);
+  }
   const anchor = l.align === 'center' ? 'middle' : l.align === 'right' ? 'end' : 'start';
   const ax = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width - indentPx : l.x + indentPx;
   const pad = (t.lineHeightPx - l.fontSize) / 2;
@@ -65,6 +58,17 @@ export function renderTextSvg(
   return bars ? `<g>${el}${bars}</g>` : el;
 }
 
+function runTspanAttrs(l: TextLayer, run: TextRun | undefined, xmlEscape: (s: string) => string, n: (v: number) => string): string {
+  if (!run) return '';
+  const fw = run.bold ? Math.max(700, l.fontWeight) : l.fontWeight;
+  return [
+    run.bold ? ` font-weight="${fw}"` : '',
+    run.italic !== undefined ? ` font-style="${run.italic ? 'italic' : 'normal'}"` : '',
+    run.color ? ` fill="${xmlEscape(run.color)}"` : '',
+    run.colorOpacity != null && run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, run.colorOpacity))}"` : '',
+  ].join('');
+}
+
 /** SVG markup for justified, paragraph-indented, or mixed-run text layers (keeps export.ts < 30 KB). */
 function justifiedTextSvg(
   l: TextLayer,
@@ -72,7 +76,9 @@ function justifiedTextSvg(
   ascent: number,
   xmlEscape: (s: string) => string,
   n: (v: number) => string,
-  plainBars = '',
+  plainBars: string,
+  styled: boolean,
+  justifyMode: 'attr' | 'tspan',
 ): string {
   const ctx = measurer();
   const baseFont = fontFor(l);
@@ -85,8 +91,7 @@ function justifiedTextSvg(
   const meta = t.lineMeta ?? defaultLineMeta(t.lines, t.width, t.lineHeightPx, indentPx);
   const pad = (t.lineHeightPx - l.fontSize) / 2;
   const fo = l.colorOpacity != null && l.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, l.colorOpacity))}"` : '';
-  const hasRuns = Boolean(l.runs?.length && l.runs.some((r) => r.bold || r.italic || r.underline || r.strike || r.color || r.href));
-  const rawText = hasRuns ? applyTextCase(l.text, l.textCase) : '';
+  const rawText = styled ? applyTextCase(l.text, l.textCase) : '';
   const thick = Math.max(1, l.fontSize / 16);
   let searchFrom = 0;
 
@@ -97,29 +102,15 @@ function justifiedTextSvg(
     if (!line) return;
     const m = meta[i];
     const baseY = l.y + m.yOffset + pad + ascent;
+    const skipPrefix = m.isFirstLine ? listMarkerEnd(line, l.listStyle) : 0;
     let segs: Array<{ text: string; run?: TextRun }> = [{ text: line }];
     let natW = 0;
-    if (hasRuns) {
-      const stripped = line.replace(/^([\t \u2003]*)(?:• |\d+\. |☐ |☑ )/, '$1');
-      const prefixDelta = line.length - stripped.length;
-      let idx = rawText.indexOf(line, searchFrom);
-      let lineOff: number;
-      if (idx >= 0) {
-        lineOff = idx;
-        searchFrom = idx + line.length;
-      } else {
-        idx = rawText.indexOf(stripped, searchFrom);
-        lineOff = idx >= 0 ? idx - prefixDelta : searchFrom - prefixDelta;
-        if (idx >= 0) searchFrom = idx + stripped.length;
-      }
-      segs = splitRuns(line, lineOff, l.runs!);
+    if (styled) {
+      const { lineOff, nextFrom } = lineOffsetInRaw(rawText, line, searchFrom);
+      searchFrom = nextFrom;
+      segs = splitLineRuns(line, lineOff, l.runs!);
       for (const s of segs) {
-        ctx.font = fontFor({
-          fontFamily: l.fontFamily,
-          fontSize: l.fontSize,
-          fontWeight: s.run?.bold ? Math.max(700, l.fontWeight) : l.fontWeight,
-          italic: s.run?.italic ?? l.italic,
-        });
+        ctx.font = runFont(l, s.run);
         natW += ctx.measureText(s.text).width;
       }
       ctx.font = baseFont;
@@ -137,35 +128,77 @@ function justifiedTextSvg(
       justification: l.justification,
       isLastLineOfParagraph: m.isLastLine,
       fontSize: l.fontSize,
+      skipPrefix,
     });
     const x = l.x + m.leftInset + just.offsetX;
-    const totalLetter = l.letterSpacing + just.extraLetterSpace;
-    const ws = Math.abs(just.extraLetterSpace) > 1e-4
-      ? wordSpaceDeltaForLetterSpacing(just.extraWordSpace, just.extraLetterSpace)
-      : just.extraWordSpace;
-    const lsAttr = Math.abs(totalLetter) > 1e-4 ? ` letter-spacing="${n(totalLetter)}"` : '';
-    const wsAttr = just.mode === 'justify' && Math.abs(ws) > 1e-4 ? ` word-spacing="${n(ws)}"` : '';
-    const scaled = just.mode === 'justify' && Math.abs(just.glyphScaleX - 1) > 1e-4;
+    const stretch = needsJustifyTransform(just);
+    const scaled = stretch && Math.abs(just.glyphScaleX - 1) > 1e-4;
     const tx = scaled ? 0 : x;
+    const useTspan = justifyMode === 'tspan' && stretch;
+    const totalLetter = l.letterSpacing + just.extraLetterSpace;
+    const lsAttr = !useTspan && Math.abs(totalLetter) > 1e-4 ? ` letter-spacing="${n(totalLetter)}"` : '';
+    const wsAttr = !useTspan && stretch && Math.abs(just.extraWordSpace) > 1e-4
+      ? ` word-spacing="${n(just.extraWordSpace)}"`
+      : '';
 
     let content: string;
-    if (!hasRuns) {
+    if (useTspan) {
+      let curX = 0;
+      let baseOffset = 0;
+      const parts: string[] = [];
+      segs.forEach((s, si) => {
+        ctx.font = runFont(l, s.run);
+        const segStart = curX;
+        const attrs = runTspanAttrs(l, s.run, xmlEscape, n);
+        forEachSpacedPiece(
+          s.text,
+          just.extraLetterSpace,
+          (piece) => {
+            const w = ctx.measureText(piece.text).width;
+            if (!piece.isSpace) {
+              parts.push(`<tspan x="${n(tx + curX)}" y="${n(baseY)}"${attrs}>${xmlEscape(piece.text)}</tspan>`);
+            }
+            curX += w + piece.spaceCount * just.extraWordSpace + (piece.isLastInLine ? 0 : just.extraLetterSpace);
+          },
+          { isSegmentEnd: si === segs.length - 1, baseOffset, skipPrefix },
+        );
+        if (styled) {
+          const drawnW = (curX - segStart) * just.glyphScaleX;
+          const barColor = xmlEscape(s.run?.color ?? l.color);
+          const barFo = s.run?.colorOpacity != null && s.run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, s.run.colorOpacity))}"` : fo;
+          if (l.underline || l.href || s.run?.underline || s.run?.href) {
+            runBars.push(`<rect x="${n(x + segStart * just.glyphScaleX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
+          }
+          if (l.strike || s.run?.strike) {
+            runBars.push(`<rect x="${n(x + segStart * just.glyphScaleX)}" y="${n(baseY - l.fontSize * 0.3 - thick / 2)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
+          }
+        }
+        baseOffset += s.text.length;
+      });
+      ctx.font = baseFont;
+      content = parts.join('');
+    } else if (!styled) {
       content = xmlEscape(line);
     } else {
       let curX = 0;
+      let baseOffset = 0;
       content = segs.map((s, si) => {
-        const fw = s.run?.bold ? Math.max(700, l.fontWeight) : l.fontWeight;
-        const fi = s.run?.italic ?? l.italic;
-        ctx.font = fontFor({ fontFamily: l.fontFamily, fontSize: l.fontSize, fontWeight: fw, italic: fi });
-        const segW = ctx.measureText(s.text).width;
-        const segSpaces = (s.text.match(/[ \u00a0]/g) ?? []).length;
-        const segChars = Array.from(s.text).length;
-        const letterGaps = Math.max(0, si === segs.length - 1 ? segChars - 1 : segChars);
-        const drawnW = (segW + segSpaces * just.extraWordSpace + letterGaps * just.extraLetterSpace) * just.glyphScaleX;
+        ctx.font = runFont(l, s.run);
+        let segUnscaled = 0;
+        forEachSpacedPiece(
+          s.text,
+          just.extraLetterSpace,
+          (piece) => {
+            segUnscaled += ctx.measureText(piece.text).width
+              + piece.spaceCount * just.extraWordSpace
+              + (piece.isLastInLine ? 0 : just.extraLetterSpace);
+          },
+          { isSegmentEnd: si === segs.length - 1, baseOffset, skipPrefix },
+        );
+        baseOffset += s.text.length;
+        const drawnW = segUnscaled * just.glyphScaleX;
         const barColor = xmlEscape(s.run?.color ?? l.color);
-        const barFo = s.run?.colorOpacity != null && s.run.colorOpacity < 1
-          ? ` fill-opacity="${n(Math.max(0, s.run.colorOpacity))}"`
-          : fo;
+        const barFo = s.run?.colorOpacity != null && s.run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, s.run.colorOpacity))}"` : fo;
         if (l.underline || l.href || s.run?.underline || s.run?.href) {
           runBars.push(`<rect x="${n(x + curX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
         }
@@ -173,12 +206,7 @@ function justifiedTextSvg(
           runBars.push(`<rect x="${n(x + curX)}" y="${n(baseY - l.fontSize * 0.3 - thick / 2)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
         }
         curX += drawnW;
-        const attrs = [
-          s.run?.bold ? ` font-weight="${fw}"` : '',
-          s.run?.italic !== undefined ? ` font-style="${s.run.italic ? 'italic' : 'normal'}"` : '',
-          s.run?.color ? ` fill="${xmlEscape(s.run.color)}"` : '',
-          s.run?.colorOpacity != null && s.run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, s.run.colorOpacity))}"` : '',
-        ].join('');
+        const attrs = runTspanAttrs(l, s.run, xmlEscape, n);
         return attrs ? `<tspan${attrs}>${xmlEscape(s.text)}</tspan>` : xmlEscape(s.text);
       }).join('');
       ctx.font = baseFont;
@@ -189,6 +217,6 @@ function justifiedTextSvg(
   });
 
   if ('letterSpacing' in c) c.letterSpacing = '0px';
-  const body = lineNodes.join('') + (hasRuns ? runBars.join('') : plainBars);
+  const body = lineNodes.join('') + (styled ? runBars.join('') : plainBars);
   return body ? `<g>${body}</g>` : `<g/>`;
 }
