@@ -1,5 +1,14 @@
 import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
+import {
+  concatTransformationMatrix,
+  PDFDocument,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  StandardFonts,
+  type PDFFont,
+  type PDFPage,
+} from 'pdf-lib';
 import type { DesignDoc, RasterLayer, TextLayer, VectorLayer } from '../types';
 import { loadBundledFont } from '../design/exportFontFiles';
 import { woffToSfnt } from '../design/exportText';
@@ -7,7 +16,13 @@ import { partitionLayersByPage } from '../design/pageOps';
 import { activePageOf, pagesOf } from '../design/pages';
 import { getBuffer } from '../design/raster';
 import { indentOffsetPx } from '../design/richText';
-import { applyMetadata, parseCssRgba, slugPart, wrapPdfText } from './pdfOps';
+import {
+  computeLineJustification,
+  isJustifyAlign,
+  resolveParagraph,
+  splitWordTokens,
+} from '../design/textJustify';
+import { applyMetadata, parseCssRgba, slugPart, toWinAnsiSafe } from './pdfOps';
 
 /*
  * Industry-standard searchable PDF 1.7 exporter for Designer documents:
@@ -171,20 +186,76 @@ async function loadDefaultInterWoff(weight: number): Promise<Uint8Array | null> 
   return loadBundledFont('Inter', weight);
 }
 
-function wrapEmbeddedText(raw: string, font: PDFFont, fontSizePt: number, maxWidthPt: number): string[] {
-  const safe = raw.normalize('NFC').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\t/g, ' ').replace(/\u00A0/g, ' ');
-  const out: string[] = [];
-  for (const para of safe.split('\n')) {
-    if (!para.trim()) { out.push(''); continue; }
+interface PdfWrappedLine {
+  text: string;
+  isFirstLine: boolean;
+  isLastLine: boolean;
+  leftInsetPt: number;
+  rightInsetPt: number;
+  yOffsetPt: number;
+  boxWidthPt: number;
+}
+
+function wrapPdfLines(
+  raw: string,
+  font: PDFFont,
+  fontSizePt: number,
+  layer: TextLayer,
+  lineHeightPt: number,
+  embedded: boolean,
+): PdfWrappedLine[] {
+  const safe = embedded
+    ? raw.normalize('NFC').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\t/g, ' ').replace(/\u00A0/g, ' ')
+    : toWinAnsiSafe(raw);
+  const baseIndentPt = indentOffsetPx(layer) * PX_TO_PT;
+  const paraStyle = resolveParagraph(layer.paragraph);
+  const pLeftPt = paraStyle.indentLeft;
+  const pRightPt = paraStyle.indentRight;
+  const pFirstPt = paraStyle.firstLine;
+  const spaceBeforePt = paraStyle.spaceBefore;
+  const spaceAfterPt = paraStyle.spaceAfter;
+  const outerWPt = layer.width > 0 ? layer.width * PX_TO_PT : 0;
+
+  const out: PdfWrappedLine[] = [];
+  let yCursorPt = 0;
+  const paras = safe.split('\n');
+
+  paras.forEach((para, pi) => {
+    if (pi > 0) yCursorPt += spaceAfterPt + spaceBeforePt;
+    const insets = (isFirst: boolean) => {
+      const leftInsetPt = baseIndentPt + pLeftPt + (isFirst ? pFirstPt : 0);
+      const rightInsetPt = pRightPt;
+      const boxWidthPt = outerWPt > 0 ? Math.max(1, outerWPt - leftInsetPt - rightInsetPt) : 0;
+      return { leftInsetPt, rightInsetPt, boxWidthPt };
+    };
+
+    if (!para.trim()) {
+      const ins = insets(true);
+      out.push({ text: '', isFirstLine: true, isLastLine: true, yOffsetPt: yCursorPt, ...ins });
+      yCursorPt += lineHeightPt;
+      return;
+    }
+
     const words = para.split(/\s+/);
     let cur = words[0] ?? '';
+    let lineInPara = 0;
     for (let i = 1; i < words.length; i++) {
       const next = `${cur} ${words[i]}`;
-      if (maxWidthPt <= 0 || font.widthOfTextAtSize(next, fontSizePt) <= maxWidthPt) cur = next;
-      else { out.push(cur); cur = words[i]; }
+      const ins = insets(lineInPara === 0);
+      if (ins.boxWidthPt <= 0 || font.widthOfTextAtSize(next, fontSizePt) <= ins.boxWidthPt) {
+        cur = next;
+      } else {
+        out.push({ text: cur, isFirstLine: lineInPara === 0, isLastLine: false, yOffsetPt: yCursorPt, ...ins });
+        yCursorPt += lineHeightPt;
+        lineInPara++;
+        cur = words[i];
+      }
     }
-    out.push(cur);
-  }
+    const ins = insets(lineInPara === 0);
+    out.push({ text: cur, isFirstLine: lineInPara === 0, isLastLine: true, yOffsetPt: yCursorPt, ...ins });
+    yCursorPt += lineHeightPt;
+  });
+
   return out;
 }
 
@@ -286,37 +357,88 @@ export async function exportDocToSearchablePdf(
         const { font, embedded } = await getFont(layer);
         const fontSizePt = Math.max(4, (layer.fontSize || 16) * PX_TO_PT);
         const lineHeightPt = fontSizePt * (layer.lineHeight || 1.3);
-        const indentPt = indentOffsetPx(layer) * PX_TO_PT;
-        const boxWidthPt = layer.width > 0 ? Math.max(0, layer.width * PX_TO_PT - indentPt) : 0;
-        let lines: string[];
+        let lines: PdfWrappedLine[];
         if (embedded) {
           try {
-            lines = wrapEmbeddedText(text, font, fontSizePt, boxWidthPt);
+            lines = wrapPdfLines(text, font, fontSizePt, layer, lineHeightPt, true);
           } catch {
-            lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
+            lines = wrapPdfLines(text, font, fontSizePt, layer, lineHeightPt, false);
           }
         } else {
-          lines = wrapPdfText(text, font, fontSizePt, boxWidthPt);
+          lines = wrapPdfLines(text, font, fontSizePt, layer, lineHeightPt, false);
         }
         const rgba = parseCssRgba(layer.color, [0.07, 0.07, 0.09, 1]);
         const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1) * rgba[3]));
         if (opacity <= 0) continue;
         const color = rgb(rgba[0], rgba[1], rgba[2]);
-        const baseXPt = (layer.x - pg.x) * PX_TO_PT + indentPt;
+        const layerXPt = (layer.x - pg.x) * PX_TO_PT;
         const topYPt = (pg.height - (layer.y - pg.y)) * PX_TO_PT;
+        const spaceWPt = font.widthOfTextAtSize(' ', fontSizePt);
+        const isJustified = isJustifyAlign(layer.align);
 
         let drewLine = false;
-        for (let li = 0; li < lines.length; li++) {
-          const line = lines[li];
+        for (const lm of lines) {
+          const line = lm.text;
           if (!line) continue;
           const lw = font.widthOfTextAtSize(line, fontSizePt);
-          let xPt = baseXPt;
-          if (boxWidthPt > 0 && (layer.align === 'center' || layer.align === 'right')) {
-            xPt = layer.align === 'center' ? baseXPt + (boxWidthPt - lw) / 2 : baseXPt + boxWidthPt - lw;
+          const targetWPt = lm.boxWidthPt > 0 ? lm.boxWidthPt : lw;
+          const just = computeLineJustification({
+            text: line,
+            naturalWidth: lw,
+            spaceWidth: spaceWPt,
+            targetWidth: targetWPt,
+            align: layer.align,
+            justification: layer.justification,
+            isLastLineOfParagraph: lm.isLastLine,
+            fontSize: fontSizePt,
+          });
+          const xPt = layerXPt + lm.leftInsetPt + just.offsetX;
+          const yPt = topYPt - fontSizePt * 0.85 - lm.yOffsetPt;
+          if (yPt < -fontSizePt || yPt > hPt + fontSizePt || xPt + just.renderedWidth < 0 || xPt > wPt) continue;
+
+          const needsStretch = isJustified
+            && just.mode === 'justify'
+            && (Math.abs(just.extraWordSpace) > 1e-4 || Math.abs(just.extraLetterSpace) > 1e-4 || Math.abs(just.glyphScaleX - 1) > 1e-4);
+
+          if (!needsStretch) {
+            pdfPage.drawText(line, { x: xPt, y: yPt, size: fontSizePt, font, color, opacity });
+          } else {
+            const scaled = Math.abs(just.glyphScaleX - 1) > 1e-4;
+            if (scaled) {
+              pdfPage.pushOperators(
+                pushGraphicsState(),
+                concatTransformationMatrix(just.glyphScaleX, 0, 0, 1, xPt, yPt),
+              );
+            }
+            const baseX = scaled ? 0 : xPt;
+            const baseY = scaled ? 0 : yPt;
+            let cursor = baseX;
+            if (Math.abs(just.extraLetterSpace) <= 1e-4) {
+              for (const tok of splitWordTokens(line)) {
+                const tw = font.widthOfTextAtSize(tok.text, fontSizePt);
+                if (!tok.isSpace) {
+                  pdfPage.drawText(tok.text, { x: cursor, y: baseY, size: fontSizePt, font, color, opacity });
+                  cursor += tw;
+                } else {
+                  cursor += tw + tok.text.length * just.extraWordSpace;
+                }
+              }
+            } else {
+              const chars = Array.from(line);
+              for (let ci = 0; ci < chars.length; ci++) {
+                const ch = chars[ci];
+                const isSpace = ch === ' ' || ch === '\u00a0';
+                const cw = font.widthOfTextAtSize(ch, fontSizePt);
+                if (!isSpace) {
+                  pdfPage.drawText(ch, { x: cursor, y: baseY, size: fontSizePt, font, color, opacity });
+                }
+                cursor += cw + (isSpace ? just.extraWordSpace : 0) + (ci < chars.length - 1 ? just.extraLetterSpace : 0);
+              }
+            }
+            if (scaled) {
+              pdfPage.pushOperators(popGraphicsState());
+            }
           }
-          const yPt = topYPt - fontSizePt * 0.85 - li * lineHeightPt;
-          if (yPt < -fontSizePt || yPt > hPt + fontSizePt || xPt + lw < 0 || xPt > wPt) continue;
-          pdfPage.drawText(line, { x: xPt, y: yPt, size: fontSizePt, font, color, opacity });
           drewLine = true;
         }
         if (drewLine) textLayersExported++;

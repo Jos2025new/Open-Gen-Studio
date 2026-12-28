@@ -81,6 +81,8 @@ interface TextParagraph {
   bold: boolean;
   italic: boolean;
   text: string;
+  align: 'left' | 'justify-left' | 'justify-center' | 'justify-right';
+  lineMetrics: Array<{ x: number; right: number; wordCount: number }>;
 }
 
 interface RawPdfTextItem {
@@ -215,6 +217,7 @@ function buildEditableTextBlocks(
 
     if (match) {
       match.text += `\n${text}`;
+      match.lineMetrics.push({ x: line.x, right: line.right, wordCount: text.split(/\s+/).length });
       const lineW = Math.max(line.right - Math.min(match.x, line.x), line.fontSize * 2);
       match.x = Math.min(match.x, line.x);
       match.width = Math.max(match.width, lineW);
@@ -229,7 +232,32 @@ function buildEditableTextBlocks(
         bold: line.bold,
         italic: line.italic,
         text,
+        align: 'left',
+        lineMetrics: [{ x: line.x, right: line.right, wordCount: text.split(/\s+/).length }],
       });
+    }
+  }
+
+  // Detect justified paragraphs when >= 2 non-last lines share aligned left & right edges.
+  for (const p of paragraphs) {
+    if (p.lineMetrics.length >= 3) {
+      const body = p.lineMetrics.slice(0, -1);
+      const last = p.lineMetrics[p.lineMetrics.length - 1];
+      const tol = Math.max(4, p.fontSize * 0.65);
+      const minL = Math.min(...body.map((m) => m.x));
+      const maxL = Math.max(...body.map((m) => m.x));
+      const minR = Math.min(...body.map((m) => m.right));
+      const maxR = Math.max(...body.map((m) => m.right));
+      const colW = maxR - minL;
+      const enoughWords = body.every((m) => m.wordCount >= 2);
+      if (enoughWords && colW >= p.fontSize * 8 && maxL - minL <= tol && maxR - minR <= tol) {
+        const lastShort = last.right < minR - p.fontSize * 1.5;
+        const centerDiff = Math.abs((last.x + last.right) / 2 - (minL + maxR) / 2);
+        if (lastShort && last.x > minL + tol && Math.abs(last.right - maxR) <= tol) p.align = 'justify-right';
+        else if (lastShort && last.x > minL + tol && centerDiff <= tol) p.align = 'justify-center';
+        else p.align = 'justify-left';
+        p.width = Math.max(colW, last.right - minL);
+      }
     }
   }
 
@@ -407,7 +435,7 @@ export async function importPdfToDesignDoc(
             fontWeight: b.bold ? 700 : 400,
             italic: b.italic,
             color: '#111115',
-            align: 'left',
+            align: b.align,
             lineHeight: b.lineHeight,
             ...(headingLevel ? { headingLevel } : {}),
           };
