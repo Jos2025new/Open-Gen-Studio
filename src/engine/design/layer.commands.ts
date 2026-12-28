@@ -14,8 +14,37 @@ import { tokenProblem, writtenStyle } from './tokenBind';
 const one = z.object({ layer: layerRef }).strict();
 const name = z.string().min(1).max(80);
 const asset = z.string().min(1).max(80);
+const tripleNum = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+const textJustification = z.object({
+  wordSpacing: tripleNum,
+  letterSpacing: tripleNum,
+  glyphScale: tripleNum,
+  autoLeading: z.number().finite().positive(),
+  singleWord: z.enum(['left', 'center', 'right', 'full']),
+}).partial().strict();
+const textParagraph = z.object({
+  indentLeft: z.number().finite(),
+  indentRight: z.number().finite(),
+  firstLine: z.number().finite(),
+  spaceBefore: z.number().finite(),
+  spaceAfter: z.number().finite(),
+}).partial().strict();
 const textStyle = z
-  .object({ fontFamily: z.string(), fontSize: z.number().positive().or(z.string()), fontWeight: z.number(), italic: z.boolean(), color: z.string(), align: z.enum(['left', 'center', 'right']), lineHeight: z.number().positive(), letterSpacing: z.number(), underline: z.boolean(), strike: z.boolean(), textCase: z.enum(['upper', 'lower', 'title']) })
+  .object({
+    fontFamily: z.string(),
+    fontSize: z.number().positive().or(z.string()),
+    fontWeight: z.number(),
+    italic: z.boolean(),
+    color: z.string(),
+    align: z.enum(['left', 'center', 'right', 'justify-left', 'justify-center', 'justify-right', 'justify-all']),
+    lineHeight: z.number().positive(),
+    letterSpacing: z.number(),
+    underline: z.boolean(),
+    strike: z.boolean(),
+    textCase: z.enum(['upper', 'lower', 'title']),
+    justification: textJustification,
+    paragraph: textParagraph,
+  })
   .partial()
   .strict();
 

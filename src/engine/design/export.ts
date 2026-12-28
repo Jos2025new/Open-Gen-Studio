@@ -11,13 +11,13 @@ const gradId = (s: VectorShape, side: 'f' | 's') => `g-${xmlEscape(s.id)}-${side
 import { shapeMatrix } from './shapeTransform';
 import { multiply } from './matrix';
 import { inkscapePrimAttrs } from './inkscapeShape';
-import { decorationRects } from './textLayout';
-import { indentOffsetPx } from './richText';
+import { type LaidOutLine } from './textJustify';
+import { renderTextSvg } from './textJustifySvg';
 import { base64, canOutline, textPathData, type FontLoader } from './exportText';
 import { blurFilterSvg, blurRegion, cornerRadii, roundRectPath, strokeAlignOf, strokeLookSvg } from './shapeLook';
 import { linkedBrandHref } from '../brandExportFolder';
 import type { DesignDoc, Layer, TextLayer, VectorShape } from '../types';
-import { fontStack, shapeBox, type Box } from './doc';
+import { shapeBox, type Box } from './doc';
 import { strokeSvg } from './brushTextures';
 import { fxPlan } from '../fx/plan';
 import { fxFilter } from '../fx/svg';
@@ -40,7 +40,7 @@ export interface SvgDeps {
    *  buffer after ensureBuffers): the layer is left out and the notice says so. */
   rasterHref: (layer: Extract<Layer, { type: 'raster' }>) => Promise<string | null>;
   /** Wrapped lines of a text layer, as the canvas renderer lays them out. */
-  layout: (layer: TextLayer) => { lines: string[]; width: number; lineHeightPx: number };
+  layout: (layer: TextLayer) => { lines: string[]; width: number; lineHeightPx: number; lineMeta?: LaidOutLine[] };
   /** Distance from the top of the em box to the baseline, in px (canvas 'top' baseline → SVG alphabetic). */
   ascent: (layer: TextLayer) => number;
   /** WOFF bytes of the bundled font for a family and weight; null when the app has none (system fonts). */
@@ -152,18 +152,8 @@ function shapeBody(s: VectorShape): string {
   return `<line x1="${n(s.x)}" y1="${n(s.y)}" x2="${n(s.x + s.w)}" y2="${n(s.y + s.h)}" ${paint(s, s.strokeWidth, null)}/>`;
 }
 
-export function textSvg(l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number }, ascent: number, paths?: string[]): string {
-  const indentPx = indentOffsetPx(l);
-  const anchor = l.align === 'center' ? 'middle' : l.align === 'right' ? 'end' : 'start';
-  const ax = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width - indentPx : l.x + indentPx;
-  // Same vertical placement as the canvas renderer: glyphs centered in each line box.
-  const pad = (t.lineHeightPx - l.fontSize) / 2;
-  const spans = t.lines.map((line, i) => `<tspan x="${n(ax)}" y="${n(l.y + i * t.lineHeightPx + pad + ascent)}">${xmlEscape(line)}</tspan>`).join('');
-  const spacing = l.letterSpacing ? ` letter-spacing="${n(l.letterSpacing)}"` : '';
-  const fo = l.colorOpacity != null && l.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, l.colorOpacity))}"` : '';
-  const bars = decorationRects(l, t, ascent).map((r) => `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" fill="${xmlEscape(l.color)}"${fo}/>`).join('');
-  const el = paths ? `<g fill="${xmlEscape(l.color)}"${fo}>${paths.map((d) => `<path d="${d}"/>`).join('')}</g>` : `<text xml:space="preserve" font-family="${xmlEscape(fontStack(l.fontFamily))}" font-size="${n(l.fontSize)}" font-weight="${l.fontWeight}"${l.italic ? ' font-style="italic"' : ''} fill="${xmlEscape(l.color)}"${fo} text-anchor="${anchor}"${spacing}>${spans}</text>`;
-  return bars ? `<g>${el}${bars}</g>` : el;
+export function textSvg(l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number; lineMeta?: LaidOutLine[] }, ascent: number, paths?: string[]): string {
+  return renderTextSvg(l, t, ascent, paths, xmlEscape, n);
 }
 
 export interface SvgViewport {

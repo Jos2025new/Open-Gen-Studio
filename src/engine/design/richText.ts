@@ -2,6 +2,7 @@ import type { DesignDoc, PageRole, TextLayer, TextStyle } from '../types';
 import type { HeadingLevel, TextListStyle } from '../shapeSpec';
 import type { TextRun } from '../color/paintTypes';
 import { pageAtPoint, pageNumbersOf, pagesOf } from './pages';
+import { PT_TO_PX, lastLineAlignOf, resolveParagraph } from './textJustify';
 
 export interface HeadingPreset {
   level: HeadingLevel | null;
@@ -420,14 +421,16 @@ export function toggleChecklistAtPoint(
   const isCheckLine = layer.listStyle === 'check' || body.startsWith('☐ ') || body.startsWith('☑ ');
   if (!isCheckLine) return null;
 
+  const para = resolveParagraph(layer.paragraph);
   const lineIndentPx = lead.length * layer.fontSize;
-  const indentPx = indentOffsetPx(layer) + lineIndentPx;
+  const indentPx = indentOffsetPx(layer) + para.indentLeft * PT_TO_PX + (li === 0 ? para.firstLine * PT_TO_PX : 0) + lineIndentPx;
   const totalW = boxWidth ?? (layer.width > 0 ? layer.width : Math.max(layer.fontSize * 2, body.length * layer.fontSize * 0.6 + indentPx));
   const estLineW = Math.max(layer.fontSize, (body.startsWith('☐ ') || body.startsWith('☑ ') ? body.length : body.length + 2) * layer.fontSize * 0.58);
-  const startX = layer.align === 'center'
-    ? layer.x + Math.max(0, (totalW - estLineW) / 2)
-    : layer.align === 'right'
-      ? layer.x + Math.max(0, totalW - indentPx - estLineW)
+  const effAlign = lastLineAlignOf(layer.align);
+  const startX = effAlign === 'center'
+    ? layer.x + Math.max(0, (totalW - estLineW - para.indentRight * PT_TO_PX) / 2)
+    : effAlign === 'right'
+      ? layer.x + Math.max(0, totalW - indentPx - para.indentRight * PT_TO_PX - estLineW)
       : layer.x + indentPx;
 
   const hitW = Math.max(20, layer.fontSize * 1.25);
