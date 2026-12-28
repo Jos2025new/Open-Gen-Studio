@@ -74,7 +74,6 @@ export function NumCell({
   const focusedRef = useRef(false);
   const cancelledRef = useRef(false);
   const startValRef = useRef(value);
-  const dirtyRef = useRef(false);
 
   useEffect(() => {
     if (!focusedRef.current) setDraft(null);
@@ -100,7 +99,6 @@ export function NumCell({
       onFocus={() => {
         focusedRef.current = true;
         cancelledRef.current = false;
-        dirtyRef.current = false;
         startValRef.current = value;
         setDraft(String(value));
         onFocusStart?.();
@@ -109,10 +107,7 @@ export function NumCell({
         const raw = e.target.value;
         setDraft(raw);
         const valid = parseInRange(raw);
-        if (valid !== null) {
-          if (valid !== startValRef.current) dirtyRef.current = true;
-          onPreview?.(valid);
-        }
+        if (valid !== null) onPreview?.(valid);
       }}
       onBlur={(e) => {
         focusedRef.current = false;
@@ -124,7 +119,7 @@ export function NumCell({
         const t = e.target.value.trim();
         const n = t ? Number(t) : Number.NaN;
         const finalVal = Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : startValRef.current;
-        const changed = dirtyRef.current || finalVal !== startValRef.current;
+        const changed = finalVal !== startValRef.current;
         setDraft(null);
         onCommit(finalVal, changed);
       }}
@@ -136,7 +131,6 @@ export function NumCell({
           e.stopPropagation();
           cancelledRef.current = true;
           focusedRef.current = false;
-          dirtyRef.current = false;
           setDraft(null);
           onCancel?.();
           e.currentTarget.blur();
@@ -178,13 +172,15 @@ export function JustificationLink({
     }
   };
 
-  // Preview writes raw triple without reordering siblings so typing "150" over "125" never clobbers min/opt.
+  // Preview updates local raw triple without reordering siblings; only push to doc when ordered so clicking outside mid-typing never persists inverted limits.
   const previewTriple = (key: TripleKey, idx: 0 | 1 | 2, num: number) => {
     const triple: [number, number, number] = [...local[key]];
     triple[idx] = num;
     const next: ResolvedJustification = { ...local, [key]: triple };
     setLocal(next);
-    onChange(next);
+    if (triple[0] <= triple[1] && triple[1] <= triple[2]) {
+      onChange(cleanJustification(next));
+    }
   };
 
   const commitTriple = (key: TripleKey, idx: 0 | 1 | 2, num: number, changed: boolean) => {

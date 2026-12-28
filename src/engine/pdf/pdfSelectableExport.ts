@@ -36,6 +36,7 @@ import {
   listMarkerEnd,
   needsJustifyTransform,
   resolveParagraph,
+  splitGraphemes,
 } from '../design/textJustify';
 import { applyMetadata, parseCssRgba, slugPart, toWinAnsiSafe } from './pdfOps';
 
@@ -345,6 +346,30 @@ export async function exportDocToSearchablePdf(
       }
     }
 
+    // Cache page font dict keys & opacity ExtGState keys once per page (reused across all layers).
+    const pageNode = pdfPage.node as unknown as {
+      newFontDictionary(tag: string, ref: unknown): PDFName;
+      newExtGState(tag: string, dict: PDFDict): PDFName;
+    };
+    const pageFontKeys = new Map<PDFFont, PDFName>();
+    const fontKeyOf = (f: PDFFont): PDFName => {
+      let fk = pageFontKeys.get(f);
+      if (!fk) { fk = pageNode.newFontDictionary(f.name, f.ref); pageFontKeys.set(f, fk); }
+      return fk;
+    };
+    const pageGsKeys = new Map<string, PDFName>();
+    const gsKeyOf = (alpha: number, allowOpaque = false): PDFName | null => {
+      if (!allowOpaque && alpha >= 0.999) return null;
+      const clamped = Math.max(0, Math.min(1, alpha));
+      const k = clamped.toFixed(3);
+      let gk = pageGsKeys.get(k);
+      if (!gk) {
+        gk = pageNode.newExtGState('GS', pdfDoc.context.obj({ Type: 'ExtGState', ca: clamped, CA: clamped }) as PDFDict);
+        pageGsKeys.set(k, gk);
+      }
+      return gk;
+    };
+
     const pageLayers = layersByPage.get(pg.id) ?? [];
     for (const layer of pageLayers) {
       if (layer.type === 'raster') {
@@ -391,29 +416,6 @@ export async function exportDocToSearchablePdf(
         const styled = hasStyledRuns(layer);
         const thickPt = Math.max(0.75, fontSizePt / 16);
 
-        // Cache page font dict keys & opacity ExtGState keys once per page.
-        const pageNode = pdfPage.node as unknown as {
-          newFontDictionary(tag: string, ref: unknown): PDFName;
-          newExtGState(tag: string, dict: PDFDict): PDFName;
-        };
-        const pageFontKeys = new Map<PDFFont, PDFName>();
-        const fontKeyOf = (f: PDFFont): PDFName => {
-          let fk = pageFontKeys.get(f);
-          if (!fk) { fk = pageNode.newFontDictionary(f.name, f.ref); pageFontKeys.set(f, fk); }
-          return fk;
-        };
-        const pageGsKeys = new Map<string, PDFName>();
-        const gsKeyOf = (alpha: number): PDFName | null => {
-          if (alpha >= 0.999) return null;
-          const k = alpha.toFixed(3);
-          let gk = pageGsKeys.get(k);
-          if (!gk) {
-            gk = pageNode.newExtGState('GS', pdfDoc.context.obj({ Type: 'ExtGState', ca: alpha, CA: alpha }) as PDFDict);
-            pageGsKeys.set(k, gk);
-          }
-          return gk;
-        };
-
         let searchFrom = 0;
         let drewLine = false;
         for (const lm of lines) {
@@ -430,8 +432,9 @@ export async function exportDocToSearchablePdf(
 
           const segResolved = await Promise.all(
             segs.map(async (s) => {
-              const sf = s.run ? (await getFont(layer, s.run)).font : font;
-              const safeText = sf === font && embedded ? s.text : toWinAnsiSafe(s.text);
+              const rf = s.run ? await getFont(layer, s.run) : { font, embedded };
+              const sf = rf.font;
+              const safeText = rf.embedded ? s.text : toWinAnsiSafe(s.text);
               const sRgba = s.run?.color ? parseCssRgba(s.run.color, rgba) : rgba;
               const sOpacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (s.run?.colorOpacity ?? layer.colorOpacity ?? 1) * sRgba[3]));
               const w = sf.widthOfTextAtSize(safeText, fontSizePt);
@@ -475,6 +478,7 @@ export async function exportDocToSearchablePdf(
 
           let lastFont: PDFFont | null = null;
           let lastColorKey = '';
+          let lastOpacity = opacity;
           let curUnscaledX = 0;
           let baseOffset = 0;
           const bars: Array<{ x: number; y: number; w: number; color: ReturnType<typeof rgb>; opacity: number }> = [];
@@ -489,11 +493,16 @@ export async function exportDocToSearchablePdf(
               ops.push(setFillingRgbColor(sr.r, sr.g, sr.b));
               lastColorKey = cKey;
             }
+            if (Math.abs(sr.opacity - lastOpacity) > 1e-3) {
+              const runGs = gsKeyOf(sr.opacity, true);
+              if (runGs) ops.push(setGraphicsState(runGs));
+              lastOpacity = sr.opacity;
+            }
             const segStart = curUnscaledX;
             const tjItems: Array<ReturnType<PDFFont['encodeText']> | PDFNumber> = [];
             if (Math.abs(just.extraWordSpace) <= 1e-4) {
               tjItems.push(sr.font.encodeText(sr.text));
-              curUnscaledX += sr.width + Math.max(0, Array.from(sr.text).length - (si === segResolved.length - 1 ? 1 : 0)) * just.extraLetterSpace;
+              curUnscaledX += sr.width + Math.max(0, splitGraphemes(sr.text).length - (si === segResolved.length - 1 ? 1 : 0)) * just.extraLetterSpace;
             } else {
               forEachSpacedPiece(
                 sr.text,

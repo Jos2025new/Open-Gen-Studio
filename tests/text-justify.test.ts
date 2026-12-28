@@ -399,4 +399,45 @@ describe('PDF selectable export (single BT..ET TJ/Tc/Tz + runs[]) & editable imp
     expect(textLayers.length).toBeGreaterThanOrEqual(1);
     expect(textLayers.every((l) => l.align === 'left')).toBe(true);
   });
+
+  it('preserves Unicode (— € •) in bold Inter runs and emits ExtGState for run.colorOpacity', async () => {
+    let doc: DesignDoc = createDoc('Unicode Bold Run PDF', 595, 842, '#ffffff');
+    const txt = 'Price — €10 • ok';
+    const layer = newTextLayer(
+      'UnicodeBody',
+      txt,
+      { x: 50, y: 80, width: 320 },
+      {
+        fontFamily: 'Inter',
+        fontSize: 16,
+        fontWeight: 400,
+        color: '#111115',
+        align: 'left',
+        runs: [
+          { id: 'r1', start: 6, end: 13, bold: true, colorOpacity: 0.4, color: '#0055aa' },
+        ],
+      },
+    );
+    doc = insertLayer(doc, layer, 'top');
+
+    // Use real bundled Inter WOFF (default loader, not null).
+    const res = await exportDocToSearchablePdf(doc, { allPages: true });
+    expect(res.textLayersExported).toBe(1);
+    const extracted = await extractPdfText(res.bytes);
+    expect(extracted.fullText).toContain('—');
+    expect(extracted.fullText).toContain('€');
+    expect(extracted.fullText).toContain('•');
+
+    // Verify page resources include both translucent (0.4) and opaque (1) ExtGState entries.
+    const loaded = await PDFDocument.load(res.bytes);
+    const resources = loaded.getPage(0).node.Resources();
+    const extGState = resources?.lookup(loaded.context.obj('ExtGState') as never) as { entries?: () => Array<[unknown, unknown]> } | undefined;
+    const gsEntries = extGState?.entries?.() ?? [];
+    const alphas = gsEntries.map(([, ref]) => {
+      const d = loaded.context.lookup(ref as never) as { lookup?: (k: unknown) => { asNumber?: () => number } };
+      return d.lookup?.(loaded.context.obj('ca'))?.asNumber?.();
+    }).filter((v): v is number => typeof v === 'number');
+    expect(alphas.some((a) => Math.abs(a - 0.4) < 0.01)).toBe(true);
+    expect(alphas.some((a) => Math.abs(a - 1) < 0.01)).toBe(true);
+  });
 });

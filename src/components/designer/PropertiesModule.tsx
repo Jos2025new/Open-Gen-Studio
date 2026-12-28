@@ -61,7 +61,7 @@ export function PropertiesModule({
           {layer.type === 'text' && (
             <>
               <TextLayerFields layer={layer} onChange={patch} />
-              <ParagraphSection docId={doc.id} value={layer.paragraph} onChange={(paragraph, opts) => patch({ paragraph }, opts)} />
+              <ParagraphSection key={layer.id} docId={doc.id} value={layer.paragraph} onChange={(paragraph, opts) => patch({ paragraph }, opts)} />
             </>
           )}
           {layer.type === 'vector' && layer.strokes?.length ? (() => {

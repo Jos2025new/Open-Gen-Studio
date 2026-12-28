@@ -416,6 +416,7 @@ export function toggleChecklistAtPoint(
   if (!(lineH > 0)) return null;
   const relY = py - layer.y;
   const hitMeta = lineMeta?.find((m) => relY >= m.yOffset && relY < m.yOffset + lineH);
+  if (hitMeta && !hitMeta.isFirstLine) return null;
   const li = hitMeta ? hitMeta.paraIndex : Math.floor(relY / lineH);
   if (li < 0 || li >= rawLines.length) return null;
 

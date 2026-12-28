@@ -138,6 +138,20 @@ describe('TextQuickBar & PropertiesModule — justification & paragraph UI', () 
     // Single undo restores default (undefined)
     const undone = undo(getDoc());
     expect(undone && undone.layers[0].type === 'text' && undone.layers[0].justification).toBeUndefined();
+
+    // Typing "1" (inverted mid-typing) never persists an inverted triple to the doc,
+    // and 150 -> 160 -> 150 then blur adds 0 undo steps.
+    const baseDepth = historyDepth(doc.id).undo;
+    act(() => { maxInput.focus(); });
+    act(() => { setNativeValue(maxInput, '1'); });
+    rerender();
+    const midLayer = getDoc().layers[0];
+    expect(midLayer.type === 'text' && midLayer.justification?.wordSpacing).toEqual([80, 100, 150]);
+    act(() => { setNativeValue(maxInput, '160'); });
+    act(() => { setNativeValue(maxInput, '150'); });
+    act(() => { maxInput.blur(); });
+    rerender();
+    expect(historyDepth(doc.id).undo).toBe(baseDepth);
     act(() => { root.unmount(); });
   });
 

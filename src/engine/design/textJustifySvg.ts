@@ -136,7 +136,7 @@ function justifiedTextSvg(
     const tx = scaled ? 0 : x;
     const useTspan = justifyMode === 'tspan' && stretch;
     const totalLetter = l.letterSpacing + just.extraLetterSpace;
-    const lsAttr = !useTspan && Math.abs(totalLetter) > 1e-4 ? ` letter-spacing="${n(totalLetter)}"` : '';
+    const lsAttr = (!useTspan || Math.abs(just.extraLetterSpace) <= 1e-4) && Math.abs(totalLetter) > 1e-4 ? ` letter-spacing="${n(totalLetter)}"` : '';
     const wsAttr = !useTspan && stretch && Math.abs(just.extraWordSpace) > 1e-4
       ? ` word-spacing="${n(just.extraWordSpace)}"`
       : '';

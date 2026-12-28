@@ -7,7 +7,7 @@ import { layerBox } from '../design/render';
 import { textPathData, woffToSfnt } from '../design/exportText';
 import { loadBundledFont } from '../design/exportFontFiles';
 import { layoutText } from '../design/textLayout';
-import { defaultLineMeta, type LaidOutLine } from '../design/textJustify';
+import { PX_TO_PT, defaultLineMeta, type LaidOutLine } from '../design/textJustify';
 import { fxPlan } from '../fx/plan';
 import { rgbFloatToCmykFloat } from './lcmsEngine';
 import { DEFAULT_CMYK_PROFILE, colorValueToDisplayHex } from './paint';
@@ -54,7 +54,6 @@ export interface PdfX4Result {
   filename: string;
 }
 
-const PX_TO_PT = 72 / 96;
 const MM_TO_PT = 72 / 25.4;
 
 const PDF_BLEND: Record<BlendMode, string> = {
