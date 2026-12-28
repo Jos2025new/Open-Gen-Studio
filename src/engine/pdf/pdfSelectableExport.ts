@@ -1,14 +1,26 @@
 import fontkit from '@pdf-lib/fontkit';
 import {
-  concatTransformationMatrix,
+  beginText,
+  endText,
   PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFOperator,
   popGraphicsState,
   pushGraphicsState,
   rgb,
+  setCharacterSpacing,
+  setCharacterSqueeze,
+  setFillingRgbColor,
+  setFontAndSize,
+  setGraphicsState,
+  setTextMatrix,
   StandardFonts,
+  type PDFDict,
   type PDFFont,
   type PDFPage,
 } from 'pdf-lib';
+import type { TextRun } from '../color/paintTypes';
 import type { DesignDoc, RasterLayer, TextLayer, VectorLayer } from '../types';
 import { loadBundledFont } from '../design/exportFontFiles';
 import { woffToSfnt } from '../design/exportText';
@@ -16,11 +28,14 @@ import { partitionLayersByPage } from '../design/pageOps';
 import { activePageOf, pagesOf } from '../design/pages';
 import { getBuffer } from '../design/raster';
 import { indentOffsetPx } from '../design/richText';
+import { hasStyledRuns, lineOffsetInRaw, splitLineRuns } from '../design/textLayout';
 import {
+  PX_TO_PT,
   computeLineJustification,
-  isJustifyAlign,
+  forEachSpacedPiece,
+  listMarkerEnd,
+  needsJustifyTransform,
   resolveParagraph,
-  splitWordTokens,
 } from '../design/textJustify';
 import { applyMetadata, parseCssRgba, slugPart, toWinAnsiSafe } from './pdfOps';
 
@@ -50,14 +65,12 @@ export interface SearchablePdfResult {
   filename: string;
 }
 
-const PX_TO_PT = 72 / 96;
-
 type FontKey = 'sans' | 'sansB' | 'sansI' | 'sansBI' | 'serif' | 'serifB' | 'serifI' | 'serifBI' | 'mono' | 'monoB';
 
-function pickFontKey(layer: TextLayer): FontKey {
+function pickFontKey(layer: TextLayer, run?: TextRun): FontKey {
   const fam = (layer.fontFamily || '').toLowerCase();
-  const bold = (layer.fontWeight ?? 400) >= 600;
-  const italic = !!layer.italic;
+  const bold = run?.bold ? true : (layer.fontWeight ?? 400) >= 600;
+  const italic = run?.italic ?? Boolean(layer.italic);
   if (/mono|courier|code|menlo|consolas/.test(fam)) return bold ? 'monoB' : 'mono';
   if (/serif|georgia|times|garamond/.test(fam) && !/sans/.test(fam)) {
     if (bold && italic) return 'serifBI';
@@ -223,7 +236,7 @@ function wrapPdfLines(
   paras.forEach((para, pi) => {
     if (pi > 0) yCursorPt += spaceAfterPt + spaceBeforePt;
     const insets = (isFirst: boolean) => {
-      const leftInsetPt = baseIndentPt + pLeftPt + (isFirst ? pFirstPt : 0);
+      const leftInsetPt = Math.max(0, baseIndentPt + pLeftPt + (isFirst ? pFirstPt : 0));
       const rightInsetPt = pRightPt;
       const boxWidthPt = outerWPt > 0 ? Math.max(1, outerWPt - leftInsetPt - rightInsetPt) : 0;
       return { leftInsetPt, rightInsetPt, boxWidthPt };
@@ -278,11 +291,12 @@ export async function exportDocToSearchablePdf(
   const stdFontCache = new Map<FontKey, PDFFont>();
   const embeddedCache = new Map<string, PDFFont | null>();
 
-  const getFont = async (layer: TextLayer): Promise<{ font: PDFFont; embedded: boolean }> => {
-    const key = pickFontKey(layer);
+  const getFont = async (layer: TextLayer, run?: TextRun): Promise<{ font: PDFFont; embedded: boolean }> => {
+    const key = pickFontKey(layer, run);
     const isSansNormal = key === 'sans' || key === 'sansB';
     if (isSansNormal) {
-      const weight = Math.min(900, Math.max(100, Math.round((layer.fontWeight || 400) / 100) * 100));
+      const baseW = run?.bold ? Math.max(700, layer.fontWeight || 400) : (layer.fontWeight || 400);
+      const weight = Math.min(900, Math.max(100, Math.round(baseW / 100) * 100));
       const cacheKey = `Inter:${weight}`;
       if (!embeddedCache.has(cacheKey)) {
         try {
@@ -370,17 +384,61 @@ export async function exportDocToSearchablePdf(
         const rgba = parseCssRgba(layer.color, [0.07, 0.07, 0.09, 1]);
         const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1) * rgba[3]));
         if (opacity <= 0) continue;
-        const color = rgb(rgba[0], rgba[1], rgba[2]);
+        const baseColor = rgb(rgba[0], rgba[1], rgba[2]);
         const layerXPt = (layer.x - pg.x) * PX_TO_PT;
         const topYPt = (pg.height - (layer.y - pg.y)) * PX_TO_PT;
         const spaceWPt = font.widthOfTextAtSize(' ', fontSizePt);
-        const isJustified = isJustifyAlign(layer.align);
+        const styled = hasStyledRuns(layer);
+        const thickPt = Math.max(0.75, fontSizePt / 16);
 
+        // Cache page font dict keys & opacity ExtGState keys once per page.
+        const pageNode = pdfPage.node as unknown as {
+          newFontDictionary(tag: string, ref: unknown): PDFName;
+          newExtGState(tag: string, dict: PDFDict): PDFName;
+        };
+        const pageFontKeys = new Map<PDFFont, PDFName>();
+        const fontKeyOf = (f: PDFFont): PDFName => {
+          let fk = pageFontKeys.get(f);
+          if (!fk) { fk = pageNode.newFontDictionary(f.name, f.ref); pageFontKeys.set(f, fk); }
+          return fk;
+        };
+        const pageGsKeys = new Map<string, PDFName>();
+        const gsKeyOf = (alpha: number): PDFName | null => {
+          if (alpha >= 0.999) return null;
+          const k = alpha.toFixed(3);
+          let gk = pageGsKeys.get(k);
+          if (!gk) {
+            gk = pageNode.newExtGState('GS', pdfDoc.context.obj({ Type: 'ExtGState', ca: alpha, CA: alpha }) as PDFDict);
+            pageGsKeys.set(k, gk);
+          }
+          return gk;
+        };
+
+        let searchFrom = 0;
         let drewLine = false;
         for (const lm of lines) {
           const line = lm.text;
           if (!line) continue;
-          const lw = font.widthOfTextAtSize(line, fontSizePt);
+          const skipPrefix = lm.isFirstLine ? listMarkerEnd(line, layer.listStyle) : 0;
+          const segs = styled
+            ? (() => {
+                const { lineOff, nextFrom } = lineOffsetInRaw(text, line, searchFrom);
+                searchFrom = nextFrom;
+                return splitLineRuns(line, lineOff, layer.runs!);
+              })()
+            : [{ text: line }];
+
+          const segResolved = await Promise.all(
+            segs.map(async (s) => {
+              const sf = s.run ? (await getFont(layer, s.run)).font : font;
+              const safeText = sf === font && embedded ? s.text : toWinAnsiSafe(s.text);
+              const sRgba = s.run?.color ? parseCssRgba(s.run.color, rgba) : rgba;
+              const sOpacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (s.run?.colorOpacity ?? layer.colorOpacity ?? 1) * sRgba[3]));
+              const w = sf.widthOfTextAtSize(safeText, fontSizePt);
+              return { text: safeText, run: s.run, font: sf, color: s.run?.color ? rgb(sRgba[0], sRgba[1], sRgba[2]) : baseColor, r: sRgba[0], g: sRgba[1], b: sRgba[2], opacity: sOpacity, width: w };
+            }),
+          );
+          const lw = segResolved.reduce((sum, s) => sum + s.width, 0);
           const targetWPt = lm.boxWidthPt > 0 ? lm.boxWidthPt : lw;
           const just = computeLineJustification({
             text: line,
@@ -391,53 +449,83 @@ export async function exportDocToSearchablePdf(
             justification: layer.justification,
             isLastLineOfParagraph: lm.isLastLine,
             fontSize: fontSizePt,
+            skipPrefix,
           });
           const xPt = layerXPt + lm.leftInsetPt + just.offsetX;
           const yPt = topYPt - fontSizePt * 0.85 - lm.yOffsetPt;
           if (yPt < -fontSizePt || yPt > hPt + fontSizePt || xPt + just.renderedWidth < 0 || xPt > wPt) continue;
 
-          const needsStretch = isJustified
-            && just.mode === 'justify'
-            && (Math.abs(just.extraWordSpace) > 1e-4 || Math.abs(just.extraLetterSpace) > 1e-4 || Math.abs(just.glyphScaleX - 1) > 1e-4);
+          const stretch = needsJustifyTransform(just);
+          if (!stretch && !styled) {
+            pdfPage.drawText(line, { x: xPt, y: yPt, size: fontSizePt, font, color: baseColor, opacity });
+            if (layer.underline || layer.href) pdfPage.drawRectangle({ x: xPt, y: yPt - fontSizePt * 0.1 - thickPt, width: lw, height: thickPt, color: baseColor, opacity });
+            if (layer.strike) pdfPage.drawRectangle({ x: xPt, y: yPt + fontSizePt * 0.25, width: lw, height: thickPt, color: baseColor, opacity });
+            drewLine = true;
+            continue;
+          }
 
-          if (!needsStretch) {
-            pdfPage.drawText(line, { x: xPt, y: yPt, size: fontSizePt, font, color, opacity });
-          } else {
-            const scaled = Math.abs(just.glyphScaleX - 1) > 1e-4;
-            if (scaled) {
-              pdfPage.pushOperators(
-                pushGraphicsState(),
-                concatTransformationMatrix(just.glyphScaleX, 0, 0, 1, xPt, yPt),
+          // Emit ONE BT...ET per line using Tc (extraLetterSpace), Tz (glyphScaleX * 100), and TJ (exact word spacing).
+          // Works uniformly for both 1-byte StandardFonts and 2-byte CID TrueType fonts (ISO 32000-1 §9.3.3/§9.4.4).
+          const ops: PDFOperator[] = [pushGraphicsState(), beginText()];
+          const baseGs = gsKeyOf(opacity);
+          if (baseGs) ops.push(setGraphicsState(baseGs));
+          if (Math.abs(just.extraLetterSpace) > 1e-4) ops.push(setCharacterSpacing(just.extraLetterSpace));
+          if (Math.abs(just.glyphScaleX - 1) > 1e-4) ops.push(setCharacterSqueeze(just.glyphScaleX * 100));
+          ops.push(setTextMatrix(1, 0, 0, 1, xPt, yPt));
+
+          let lastFont: PDFFont | null = null;
+          let lastColorKey = '';
+          let curUnscaledX = 0;
+          let baseOffset = 0;
+          const bars: Array<{ x: number; y: number; w: number; color: ReturnType<typeof rgb>; opacity: number }> = [];
+
+          segResolved.forEach((sr, si) => {
+            if (sr.font !== lastFont) {
+              ops.push(setFontAndSize(fontKeyOf(sr.font), fontSizePt));
+              lastFont = sr.font;
+            }
+            const cKey = `${sr.r.toFixed(3)},${sr.g.toFixed(3)},${sr.b.toFixed(3)}`;
+            if (cKey !== lastColorKey) {
+              ops.push(setFillingRgbColor(sr.r, sr.g, sr.b));
+              lastColorKey = cKey;
+            }
+            const segStart = curUnscaledX;
+            const tjItems: Array<ReturnType<PDFFont['encodeText']> | PDFNumber> = [];
+            if (Math.abs(just.extraWordSpace) <= 1e-4) {
+              tjItems.push(sr.font.encodeText(sr.text));
+              curUnscaledX += sr.width + Math.max(0, Array.from(sr.text).length - (si === segResolved.length - 1 ? 1 : 0)) * just.extraLetterSpace;
+            } else {
+              forEachSpacedPiece(
+                sr.text,
+                just.extraLetterSpace,
+                (piece) => {
+                  tjItems.push(sr.font.encodeText(piece.text));
+                  const pw = sr.font.widthOfTextAtSize(piece.text, fontSizePt);
+                  if (piece.spaceCount > 0) {
+                    const tjAdj = -((piece.spaceCount * just.extraWordSpace) / fontSizePt) * 1000;
+                    tjItems.push(PDFNumber.of(Math.round(tjAdj * 100) / 100));
+                  }
+                  curUnscaledX += pw + piece.spaceCount * just.extraWordSpace + (piece.isLastInLine ? 0 : just.extraLetterSpace);
+                },
+                { isSegmentEnd: si === segResolved.length - 1, baseOffset, skipPrefix },
               );
             }
-            const baseX = scaled ? 0 : xPt;
-            const baseY = scaled ? 0 : yPt;
-            let cursor = baseX;
-            if (Math.abs(just.extraLetterSpace) <= 1e-4) {
-              for (const tok of splitWordTokens(line)) {
-                const tw = font.widthOfTextAtSize(tok.text, fontSizePt);
-                if (!tok.isSpace) {
-                  pdfPage.drawText(tok.text, { x: cursor, y: baseY, size: fontSizePt, font, color, opacity });
-                  cursor += tw;
-                } else {
-                  cursor += tw + tok.text.length * just.extraWordSpace;
-                }
-              }
-            } else {
-              const chars = Array.from(line);
-              for (let ci = 0; ci < chars.length; ci++) {
-                const ch = chars[ci];
-                const isSpace = ch === ' ' || ch === '\u00a0';
-                const cw = font.widthOfTextAtSize(ch, fontSizePt);
-                if (!isSpace) {
-                  pdfPage.drawText(ch, { x: cursor, y: baseY, size: fontSizePt, font, color, opacity });
-                }
-                cursor += cw + (isSpace ? just.extraWordSpace : 0) + (ci < chars.length - 1 ? just.extraLetterSpace : 0);
-              }
+            baseOffset += sr.text.length;
+            ops.push(PDFOperator.of('TJ' as never, [pdfDoc.context.obj(tjItems)]));
+
+            const drawnW = (curUnscaledX - segStart) * just.glyphScaleX;
+            if (layer.underline || layer.href || sr.run?.underline || sr.run?.href) {
+              bars.push({ x: xPt + segStart * just.glyphScaleX, y: yPt - fontSizePt * 0.1 - thickPt, w: drawnW, color: sr.color, opacity: sr.opacity });
             }
-            if (scaled) {
-              pdfPage.pushOperators(popGraphicsState());
+            if (layer.strike || sr.run?.strike) {
+              bars.push({ x: xPt + segStart * just.glyphScaleX, y: yPt + fontSizePt * 0.25, w: drawnW, color: sr.color, opacity: sr.opacity });
             }
+          });
+
+          ops.push(endText(), popGraphicsState());
+          pdfPage.pushOperators(...ops);
+          for (const bar of bars) {
+            pdfPage.drawRectangle({ x: bar.x, y: bar.y, width: bar.w, height: thickPt, color: bar.color, opacity: bar.opacity });
           }
           drewLine = true;
         }
