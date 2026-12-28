@@ -234,24 +234,10 @@
   margin: 0.1875rem 0.25rem;
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
-.trb-just-link {
-  flex: 0 0 auto;
-  height: 1.75rem;
-  padding: 0 0.4375rem;
-  border: 0;
-  border-radius: var(--r-full);
-  background: transparent;
+.trb-just-menu-btn {
   color: var(--text-2);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
 }
-.trb-just-link:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
-}
-.trb-just-link.is-on {
+.trb-just-menu-btn.is-on {
   color: var(--accent-ui, var(--accent));
 }
 .trb-just-pop {
@@ -351,11 +337,20 @@
   padding-top: 0.5rem;
   border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
 }
-.para-head > h3 {
-  margin: 0;
+.para-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 0;
+  background: transparent;
+  padding: 0.125rem 0;
+  color: var(--text);
   font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--text);
+  cursor: pointer;
+}
+.para-toggle:hover {
+  color: var(--accent-ui, var(--accent));
 }
 .para-grid {
   display: grid;

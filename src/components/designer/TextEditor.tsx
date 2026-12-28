@@ -184,7 +184,7 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
       transform: `matrix(${layer.transform[0]}, ${layer.transform[1]}, ${layer.transform[2]}, ${layer.transform[3]}, ${layer.transform[4] * z}, ${layer.transform[5] * z})`,
       transformOrigin: `${-layer.x * z}px ${-layer.y * z}px`,
     } : {}),
-    width: Math.max(8, lay.width * z) + layer.fontSize * 0.3 * z,
+    width: Math.max(8, lay.width * z) + (layer.width > 0 ? 0 : layer.fontSize * 0.3 * z),
     height: lay.height * z + 2,
     paddingLeft: indentPx || undefined,
     paddingRight: indentRightPx || undefined,

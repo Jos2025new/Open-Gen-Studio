@@ -1,49 +1,91 @@
-import { useEffect, useState } from 'react';
-import type { SingleWordAlign, TextJustification, TextParagraphStyle } from '../../engine/shapeSpec';
+import { useEffect, useRef, useState } from 'react';
+import type { SingleWordAlign, TextJustification } from '../../engine/shapeSpec';
+import { openHistoryGroup } from '../../engine/design/history';
 import {
   cleanJustification,
-  cleanParagraph,
   isDefaultJustification,
-  isDefaultParagraph,
   resolveJustification,
-  resolveParagraph,
+  type ResolvedJustification,
 } from '../../engine/design/textJustify';
 import { Popover, usePopover } from '../ui/Popover';
 import './TextQuickBar.css';
 
 const SINGLE_WORD_OPTS: ReadonlyArray<{ value: SingleWordAlign; label: string }> = [
-  { value: 'left', label: 'Izq' },
-  { value: 'center', label: 'Centro' },
-  { value: 'right', label: 'Der' },
-  { value: 'full', label: 'Todo' },
+  { value: 'left', label: 'Left' },
+  { value: 'center', label: 'Center' },
+  { value: 'right', label: 'Right' },
+  { value: 'full', label: 'Full' },
 ];
 
-function NumCell({
+export interface HistorySession {
+  begin: () => void;
+  finish: (changed: boolean) => void;
+  cancel: (restore: () => void) => void;
+}
+
+/** Shared single-undo history session for a popover/section (reuses openHistoryGroup). */
+export function useEditHistory(docId?: string): HistorySession {
+  const grpRef = useRef<ReturnType<typeof openHistoryGroup> | null>(null);
+  useEffect(() => () => { grpRef.current?.close(); grpRef.current = null; }, [docId]);
+  return {
+    begin: () => {
+      if (!docId || grpRef.current) return;
+      grpRef.current = openHistoryGroup(docId);
+    },
+    finish: (changed) => {
+      const grp = grpRef.current;
+      grpRef.current = null;
+      if (!grp) return;
+      if (changed) grp.close();
+      else grp.revert();
+    },
+    cancel: (restore) => {
+      const grp = grpRef.current;
+      grpRef.current = null;
+      if (grp) grp.revert();
+      restore();
+    },
+  };
+}
+
+/** Controlled numeric cell with local draft while focused, no sibling clobbering, and true Escape revert. */
+export function NumCell({
   label,
   value,
   min,
   max,
   step = 1,
+  onFocusStart,
+  onPreview,
   onCommit,
+  onCancel,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
   step?: number;
-  onCommit: (v: number) => void;
+  onFocusStart?: () => void;
+  onPreview?: (v: number) => void;
+  onCommit: (v: number, changed: boolean) => void;
+  onCancel?: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  useEffect(() => { setDraft(null); }, [value]);
+  const focusedRef = useRef(false);
+  const cancelledRef = useRef(false);
+  const startValRef = useRef(value);
+  const dirtyRef = useRef(false);
 
-  const parseAndApply = (raw: string, clampFinal: boolean) => {
-    const trimmed = raw.trim();
-    if (!trimmed) return;
-    const n = Number(trimmed);
-    if (!Number.isFinite(n)) return;
-    if (clampFinal || (n >= min && n <= max)) {
-      onCommit(Math.max(min, Math.min(max, n)));
-    }
+  useEffect(() => {
+    if (!focusedRef.current) setDraft(null);
+  }, [value]);
+
+  const parseInRange = (raw: string): number | null => {
+    const t = raw.trim();
+    if (!t) return null;
+    const n = Number(t);
+    if (!Number.isFinite(n)) return null;
+    return n >= min && n <= max ? n : null;
   };
 
   return (
@@ -55,131 +97,193 @@ function NumCell({
       max={max}
       step={step}
       value={draft ?? value}
+      onFocus={() => {
+        focusedRef.current = true;
+        cancelledRef.current = false;
+        dirtyRef.current = false;
+        startValRef.current = value;
+        setDraft(String(value));
+        onFocusStart?.();
+      }}
       onChange={(e) => {
-        setDraft(e.target.value);
-        parseAndApply(e.target.value, false);
+        const raw = e.target.value;
+        setDraft(raw);
+        const valid = parseInRange(raw);
+        if (valid !== null) {
+          if (valid !== startValRef.current) dirtyRef.current = true;
+          onPreview?.(valid);
+        }
       }}
       onBlur={(e) => {
-        parseAndApply(e.target.value, true);
+        focusedRef.current = false;
+        if (cancelledRef.current) {
+          cancelledRef.current = false;
+          setDraft(null);
+          return;
+        }
+        const t = e.target.value.trim();
+        const n = t ? Number(t) : Number.NaN;
+        const finalVal = Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : startValRef.current;
+        const changed = dirtyRef.current || finalVal !== startValRef.current;
         setDraft(null);
+        onCommit(finalVal, changed);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); e.currentTarget.blur(); }
+        if (e.key === 'Enter') {
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          cancelledRef.current = true;
+          focusedRef.current = false;
+          dirtyRef.current = false;
+          setDraft(null);
+          onCancel?.();
+          e.currentTarget.blur();
+        }
       }}
     />
   );
 }
 
-/** Discreet "Justificación…" link + compact Illustrator-style popover (live preview, undoable). */
+type TripleKey = 'wordSpacing' | 'letterSpacing' | 'glyphScale';
+
+/** Nested "Justification…" trigger + popover rendered inside the Align popover footer (zero toolbar shift). */
 export function JustificationLink({
+  docId,
   value,
   onChange,
-  onAutoLeading,
 }: {
+  docId?: string;
   value?: TextJustification;
-  onChange: (next: TextJustification | undefined, extra?: { lineHeight?: number }) => void;
-  onAutoLeading?: boolean;
+  onChange: (next: TextJustification | undefined, opts?: { record?: boolean }) => void;
 }) {
   const pop = usePopover();
-  const cur = resolveJustification(value);
+  const history = useEditHistory(docId);
+  const [local, setLocal] = useState<ResolvedJustification>(() => resolveJustification(value));
+  const snapshotRef = useRef<TextJustification | undefined>(value);
+  const editingRef = useRef(false);
+
+  useEffect(() => {
+    if (!editingRef.current) setLocal(resolveJustification(value));
+  }, [value]);
+
   const modified = !isDefaultJustification(value);
 
-  const setTriple = (
-    key: 'wordSpacing' | 'letterSpacing' | 'glyphScale',
-    idx: 0 | 1 | 2,
-    num: number,
-  ) => {
-    const triple: [number, number, number] = [...cur[key]];
+  const beginEdit = () => {
+    if (!editingRef.current) {
+      snapshotRef.current = value;
+      editingRef.current = true;
+      history.begin();
+    }
+  };
+
+  // Preview writes raw triple without reordering siblings so typing "150" over "125" never clobbers min/opt.
+  const previewTriple = (key: TripleKey, idx: 0 | 1 | 2, num: number) => {
+    const triple: [number, number, number] = [...local[key]];
     triple[idx] = num;
-    const next = cleanJustification({ ...cur, [key]: triple });
+    const next: ResolvedJustification = { ...local, [key]: triple };
+    setLocal(next);
     onChange(next);
   };
+
+  const commitTriple = (key: TripleKey, idx: 0 | 1 | 2, num: number, changed: boolean) => {
+    const triple: [number, number, number] = [...local[key]];
+    triple[idx] = num;
+    const next = cleanJustification({ ...local, [key]: triple });
+    editingRef.current = false;
+    setLocal(resolveJustification(next));
+    if (changed) onChange(next);
+    history.finish(changed);
+  };
+
+  const cancelEdit = () => {
+    editingRef.current = false;
+    const prev = snapshotRef.current;
+    setLocal(resolveJustification(prev));
+    history.cancel(() => onChange(prev, { record: false }));
+  };
+
+  const renderRow = (label: string, name: string, key: TripleKey, min: number, max: number) => (
+    <>
+      <span className="trb-just-row-l">{label}</span>
+      {(['Min', 'Opt', 'Max'] as const).map((col, i) => {
+        const idx = i as 0 | 1 | 2;
+        return (
+          <NumCell
+            key={col}
+            label={`${name} ${col.toLowerCase()} (%)`}
+            value={local[key][idx]}
+            min={min}
+            max={max}
+            onFocusStart={beginEdit}
+            onPreview={(v) => previewTriple(key, idx, v)}
+            onCommit={(v, changed) => commitTriple(key, idx, v, changed)}
+            onCancel={cancelEdit}
+          />
+        );
+      })}
+    </>
+  );
 
   return (
     <>
       <button
         ref={pop.ref}
         type="button"
-        className={`trb-just-link${pop.open || modified ? ' is-on' : ''}`}
+        className={`trb-heading-opt trb-just-menu-btn${pop.open || modified ? ' is-on' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={pop.open}
-        data-tip="Ajustes de justificación"
         onMouseDown={(e) => e.preventDefault()}
         onClick={pop.toggle}
       >
-        Justificación…
+        <span className="trb-heading-label">Justification…</span>
       </button>
       <Popover
         open={pop.open}
         anchor={pop.ref}
         onClose={pop.close}
-        width={292}
+        width={284}
         align="start"
-        placement="top-start"
-        label="Justificación"
+        placement="right-start"
+        label="Justification"
       >
         <div className="trb-just-pop">
           <div className="trb-just-head">
-            <span className="trb-just-title">Justificación</span>
+            <span className="trb-just-title">Justification</span>
             {modified && (
               <button
                 type="button"
                 className="trb-just-reset"
                 onClick={() => onChange(undefined)}
               >
-                Restablecer
+                Reset
               </button>
             )}
           </div>
 
           <div className="trb-just-grid">
             <span className="trb-just-col-h" />
-            <span className="trb-just-col-h">Mín.</span>
-            <span className="trb-just-col-h">Ópt.</span>
-            <span className="trb-just-col-h">Máx.</span>
+            <span className="trb-just-col-h">Min</span>
+            <span className="trb-just-col-h">Opt</span>
+            <span className="trb-just-col-h">Max</span>
 
-            <span className="trb-just-row-l">Palabras (%)</span>
-            <NumCell label="Espacio entre palabras mínimo (%)" value={cur.wordSpacing[0]} min={0} max={1000} onCommit={(v) => setTriple('wordSpacing', 0, v)} />
-            <NumCell label="Espacio entre palabras óptimo (%)" value={cur.wordSpacing[1]} min={0} max={1000} onCommit={(v) => setTriple('wordSpacing', 1, v)} />
-            <NumCell label="Espacio entre palabras máximo (%)" value={cur.wordSpacing[2]} min={0} max={1000} onCommit={(v) => setTriple('wordSpacing', 2, v)} />
-
-            <span className="trb-just-row-l">Letras (%)</span>
-            <NumCell label="Espacio entre letras mínimo (%)" value={cur.letterSpacing[0]} min={-50} max={200} onCommit={(v) => setTriple('letterSpacing', 0, v)} />
-            <NumCell label="Espacio entre letras óptimo (%)" value={cur.letterSpacing[1]} min={-50} max={200} onCommit={(v) => setTriple('letterSpacing', 1, v)} />
-            <NumCell label="Espacio entre letras máximo (%)" value={cur.letterSpacing[2]} min={-50} max={200} onCommit={(v) => setTriple('letterSpacing', 2, v)} />
-
-            <span className="trb-just-row-l">Glifo (%)</span>
-            <NumCell label="Escala de glifo mínima (%)" value={cur.glyphScale[0]} min={10} max={400} onCommit={(v) => setTriple('glyphScale', 0, v)} />
-            <NumCell label="Escala de glifo óptima (%)" value={cur.glyphScale[1]} min={10} max={400} onCommit={(v) => setTriple('glyphScale', 1, v)} />
-            <NumCell label="Escala de glifo máxima (%)" value={cur.glyphScale[2]} min={10} max={400} onCommit={(v) => setTriple('glyphScale', 2, v)} />
+            {renderRow('Word spacing (%)', 'Word spacing', 'wordSpacing', 0, 1000)}
+            {renderRow('Letter spacing (%)', 'Letter spacing', 'letterSpacing', -50, 200)}
+            {renderRow('Glyph scale (%)', 'Glyph scale', 'glyphScale', 10, 400)}
           </div>
 
           <div className="trb-just-row">
-            <span className="trb-just-row-l">Interlineado auto. (%)</span>
-            <NumCell
-              label="Interlineado automático (%)"
-              value={cur.autoLeading}
-              min={50}
-              max={500}
-              onCommit={(v) => {
-                const next = cleanJustification({ ...cur, autoLeading: v });
-                onChange(next, onAutoLeading ? { lineHeight: Math.round(v) / 100 } : undefined);
-              }}
-            />
-          </div>
-
-          <div className="trb-just-row">
-            <span className="trb-just-row-l">Palabra única</span>
-            <div className="trb-just-seg" role="radiogroup" aria-label="Justificación de palabra única">
+            <span className="trb-just-row-l">Single word</span>
+            <div className="trb-just-seg" role="radiogroup" aria-label="Single word justification">
               {SINGLE_WORD_OPTS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
                   role="radio"
-                  aria-checked={cur.singleWord === opt.value}
-                  className={cur.singleWord === opt.value ? 'is-on' : ''}
-                  onClick={() => onChange(cleanJustification({ ...cur, singleWord: opt.value }))}
+                  aria-checked={local.singleWord === opt.value}
+                  className={local.singleWord === opt.value ? 'is-on' : ''}
+                  onClick={() => onChange(cleanJustification({ ...local, singleWord: opt.value }))}
                 >
                   {opt.label}
                 </button>
@@ -189,60 +293,5 @@ export function JustificationLink({
         </div>
       </Popover>
     </>
-  );
-}
-
-/** Paragraph indents & spacing section for PropertiesModule (shown only when a text layer is selected). */
-export function ParagraphSection({
-  value,
-  onChange,
-}: {
-  value?: TextParagraphStyle;
-  onChange: (next: TextParagraphStyle | undefined) => void;
-}) {
-  const cur = resolveParagraph(value);
-  const modified = !isDefaultParagraph(value);
-
-  const setField = (key: keyof TextParagraphStyle, num: number) => {
-    onChange(cleanParagraph({ ...cur, [key]: num }));
-  };
-
-  return (
-    <section className="para-section" aria-label="Párrafo">
-      <div className="para-head">
-        <h3>Párrafo (pt)</h3>
-        {modified && (
-          <button
-            type="button"
-            className="trb-just-reset"
-            onClick={() => onChange(undefined)}
-          >
-            Restablecer
-          </button>
-        )}
-      </div>
-      <div className="para-grid">
-        <label className="para-field">
-          <span>Sangría izq.</span>
-          <NumCell label="Sangría izquierda (pt)" value={cur.indentLeft} min={0} max={2000} step={1} onCommit={(v) => setField('indentLeft', v)} />
-        </label>
-        <label className="para-field">
-          <span>Sangría der.</span>
-          <NumCell label="Sangría derecha (pt)" value={cur.indentRight} min={0} max={2000} step={1} onCommit={(v) => setField('indentRight', v)} />
-        </label>
-        <label className="para-field">
-          <span>Primera línea</span>
-          <NumCell label="Sangría de primera línea (pt)" value={cur.firstLine} min={-2000} max={2000} step={1} onCommit={(v) => setField('firstLine', v)} />
-        </label>
-        <label className="para-field">
-          <span>Espacio antes</span>
-          <NumCell label="Espacio antes (pt)" value={cur.spaceBefore} min={0} max={2000} step={1} onCommit={(v) => setField('spaceBefore', v)} />
-        </label>
-        <label className="para-field">
-          <span>Espacio después</span>
-          <NumCell label="Espacio después (pt)" value={cur.spaceAfter} min={0} max={2000} step={1} onCommit={(v) => setField('spaceAfter', v)} />
-        </label>
-      </div>
-    </section>
   );
 }

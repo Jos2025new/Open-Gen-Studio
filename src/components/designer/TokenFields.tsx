@@ -5,7 +5,7 @@ import { putFonts } from '../../engine/ownFonts';
 import { Upload } from '../ui/icons';
 import { mutateDoc } from '../../engine/design/actions';
 import { FONT_NAMES, fontNames } from '../../engine/design/doc';
-import { TEXT_ALIGNS } from '../../engine/design/textJustify';
+import { TEXT_ALIGN_OPTIONS } from '../../engine/design/textJustify';
 import { docModes, familyPatch, tokenChoices, tokenOf, tokenPatch } from '../../engine/design/tokenBind';
 import type { KitTokenType, TokenRef } from '../../engine/libraryTypes';
 import type { DesignDoc, TextLayer, TextStyle } from '../../engine/types';
@@ -97,7 +97,7 @@ export function TextLayerFields({ layer, onChange }: { layer: TextLayer; onChang
     <InlineToggle label="Strikethrough" checked={!!layer.strike} onChange={(on) => onChange({ strike: on || undefined })} />
     <InlineToggle label="Italic" checked={!!layer.italic} onChange={(on) => onChange({ italic: on || undefined })} />
     <Field label="Text color"><InlineColor label="Text color" value={layer.color} colorValue={layer.colorValue} onColorValueChange={(colorValue, color) => onChange({ color, colorValue })} alpha={{ value: layer.colorOpacity ?? 1, onChange: (o) => onChange({ colorOpacity: o < 1 ? o : undefined }) }} token={tokenOf(layer, 'color')} onChange={(c, t, p) => onChange({ ...tokenPatch('color', c, t, p), colorValue: undefined })} /></Field>
-    <Field label="Alignment"><select value={layer.align} onChange={(e) => onChange({ align: e.target.value as TextLayer['align'] })}>{TEXT_ALIGNS.map((a) => <option key={a} value={a}>{a}</option>)}</select></Field>
+    <Field label="Alignment"><select value={layer.align} onChange={(e) => onChange({ align: e.target.value as TextLayer['align'] })}>{TEXT_ALIGN_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
   </>;
 }
 

@@ -15,7 +15,7 @@ import { getSelection, invertSelection, selectAll, selectionToLayer, setSelectio
 import { SelectionActions } from './SelectionActions';
 import { tokenPatch, tokenOf } from '../../engine/design/tokenBind';
 import { FontField, SizeTokenField } from './TokenFields';
-import { TEXT_ALIGNS } from '../../engine/design/textJustify';
+import { TEXT_ALIGN_OPTIONS } from '../../engine/design/textJustify';
 import { InlineColor, InlineSelect, InlineSlider, InlineToggle } from './InlineControls';
 import { AlignControls } from './AlignControls';
 import { requestInspectorFocus } from './inspectorBus';
@@ -198,7 +198,7 @@ export function TextStyleFields({ value, onChange, compact = false }: { value: T
     <SizeTokenField value={value} onChange={onChange} />
     <InlineSelect label="Weight" value={value.fontWeight} options={[100, 200, 300, 400, 500, 600, 700, 800, 900]} onChange={(v) => onChange({ fontWeight: v })} />
     <InlineColor label="Color" value={value.color} alpha={{ value: value.colorOpacity ?? 1, onChange: (o) => onChange({ colorOpacity: o < 1 ? o : undefined }) }} token={tokenOf(value, 'color')} onChange={(c, t, p) => onChange(tokenPatch('color', c, t, p))} />
-    <InlineSelect label="Align" value={value.align} options={[...TEXT_ALIGNS]} onChange={(v) => onChange({ align: v })} />
+    <InlineSelect label="Align" value={value.align} options={[...TEXT_ALIGN_OPTIONS]} onChange={(v) => onChange({ align: v })} />
     {!compact && <>
       <InlineSlider label="Line" min={0.5} max={3} step={0.1} value={value.lineHeight} onChange={(v) => onChange({ lineHeight: v })} />
       <InlineSlider label="Spacing" unit="px" min={-10} max={40} step={0.5} value={value.letterSpacing} onChange={(v) => onChange({ letterSpacing: v })} />

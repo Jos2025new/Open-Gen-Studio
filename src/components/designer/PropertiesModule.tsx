@@ -10,7 +10,7 @@ import { LayerGeometry } from './LayerGeometry';
 import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
 import { StrokeStyleFields } from './StrokeStyleFields';
 import { TextLayerFields, TokenModeField } from './TokenFields';
-import { ParagraphSection } from './JustificationPopover';
+import { ParagraphSection } from './ParagraphSection';
 import { requestInspectorFocus } from './inspectorBus';
 import { AlignPanelSection } from './PanelExtraModules';
 
@@ -25,8 +25,8 @@ export function PropertiesModule({
 }) {
   const layer = activeLayer(doc);
   const objPick = useObjectSelection((st) => st.byDoc[doc.id]);
-  const patch = (value: Partial<Layer>) => {
-    if (layer && !layer.locked) patchLayer(sessionId, doc.id, layer.id, value);
+  const patch = (value: Partial<Layer>, opts?: { record?: boolean }) => {
+    if (layer && !layer.locked) patchLayer(sessionId, doc.id, layer.id, value, opts);
   };
 
   if (!layer) return <p className="empty-block">Select a layer to see its properties.</p>;
@@ -61,7 +61,7 @@ export function PropertiesModule({
           {layer.type === 'text' && (
             <>
               <TextLayerFields layer={layer} onChange={patch} />
-              <ParagraphSection value={layer.paragraph} onChange={(paragraph) => patch({ paragraph })} />
+              <ParagraphSection docId={doc.id} value={layer.paragraph} onChange={(paragraph, opts) => patch({ paragraph }, opts)} />
             </>
           )}
           {layer.type === 'vector' && layer.strokes?.length ? (() => {
