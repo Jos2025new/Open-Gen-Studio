@@ -1,7 +1,7 @@
 import { clickPick, expandPicks } from '../../../engine/design/objectGroupTree';
 import type { DesignDoc, Layer, VectorLayer } from '../../../engine/types';
 import { nearStroke, strokeHandles } from '../../../engine/design/strokes';
-import { layerBox, hitTest, hitTestPixel, startDragPreview } from '../../../engine/design/render';
+import { layerBox, layoutText, hitTest, hitTestPixel, startDragPreview } from '../../../engine/design/render';
 import { scaleLayer, translateLayer, unionBox } from '../../../engine/design/doc';
 import { SNAP_PX, snapOptsFor } from '../../../engine/design/snap';
 import { snapSessionOf } from '../../../engine/design/snapSession';
@@ -74,7 +74,8 @@ function beginMove({ state, current, act, p, e }: PointerPress) {
   // Interactive checklist toggle: clicking directly on a ☐ / ☑ glyph in Edit mode toggles it.
   const checkHit = hitTest(current, p.x, p.y);
   if (checkHit?.type === 'text' && checkHit.visible && !checkHit.locked && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const toggled = toggleChecklistAtPoint(checkHit, p.x, p.y, layerBox(checkHit)?.w);
+    const lay = layoutText(checkHit);
+    const toggled = toggleChecklistAtPoint(checkHit, p.x, p.y, lay.width, lay.lineMeta);
     if (toggled !== null) {
       setActiveLayer(sessionId, doc.id, checkHit.id);
       patchLayer(sessionId, doc.id, checkHit.id, { text: toggled });

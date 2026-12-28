@@ -91,6 +91,41 @@ export interface ShapeSpec extends ObjectMeta {
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type TextListStyle = 'none' | 'bullet' | 'number' | 'check';
+export type TextAlign =
+  | 'left'
+  | 'center'
+  | 'right'
+  | 'justify-left'
+  | 'justify-center'
+  | 'justify-right'
+  | 'justify-all';
+export type SingleWordAlign = 'left' | 'center' | 'right' | 'full';
+
+/** Optional Illustrator-style justification settings (absent = implicit defaults). */
+export interface TextJustification {
+  /** Word spacing [min, opt, max] in % of natural space width (default [80, 100, 125]). */
+  wordSpacing?: [number, number, number];
+  /** Letter spacing [min, opt, max] in % of fontSize (default [-5, 0, 5]). */
+  letterSpacing?: [number, number, number];
+  /** Horizontal glyph scale [min, opt, max] in % (default [100, 100, 100]). */
+  glyphScale?: [number, number, number];
+  /** Single-word line alignment in justified paragraphs (default 'left'). */
+  singleWord?: SingleWordAlign;
+}
+
+/** Optional paragraph indents and spacing in pt (absent = all 0). */
+export interface TextParagraphStyle {
+  /** Left indent in pt. */
+  indentLeft?: number;
+  /** Right indent in pt. */
+  indentRight?: number;
+  /** First-line indent in pt (negative = hanging indent). */
+  firstLine?: number;
+  /** Space before paragraph in pt (between consecutive paragraphs). */
+  spaceBefore?: number;
+  /** Space after paragraph in pt (between consecutive paragraphs). */
+  spaceAfter?: number;
+}
 
 /** Optional text-style fields (absent = off / as typed, so older text is unchanged); see design/textLayout.ts. */
 export interface TextExtras {
@@ -106,6 +141,10 @@ export interface TextExtras {
   indent?: number;
   /** Interactive hyperlink (https://..., mailto:..., or #page:<pageId>) exported as PDF /Annot /Subtype /Link. */
   href?: string;
+  /** Optional justification limits (absent = Illustrator defaults). */
+  justification?: TextJustification;
+  /** Optional paragraph indents & spacing in pt (absent = 0). */
+  paragraph?: TextParagraphStyle;
   colorOpacity?: number;
   colorValue?: ColorValue;
   /** Styled character ranges addressable by stable id (T2). */

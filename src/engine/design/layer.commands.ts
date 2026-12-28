@@ -7,6 +7,7 @@ import * as A from './actions';
 import { docCommand, docOf, hasTarget, layerOf, layerRef } from './commandKit';
 import { getBuffer } from './raster';
 import { BLEND_MODES } from './render';
+import { TEXT_ALIGNS, cleanJustification, cleanParagraph } from './textJustify';
 import { tokenProblem, writtenStyle } from './tokenBind';
 
 /* The Designer's layers as commands (ADR 0030). Each wraps the action the interface already calls. */
@@ -14,14 +15,55 @@ import { tokenProblem, writtenStyle } from './tokenBind';
 const one = z.object({ layer: layerRef }).strict();
 const name = z.string().min(1).max(80);
 const asset = z.string().min(1).max(80);
+const tripleNum = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+const textJustification = z.object({
+  wordSpacing: tripleNum,
+  letterSpacing: tripleNum,
+  glyphScale: tripleNum,
+  singleWord: z.enum(['left', 'center', 'right', 'full']),
+}).partial().strict();
+const textParagraph = z.object({
+  indentLeft: z.number().finite(),
+  indentRight: z.number().finite(),
+  firstLine: z.number().finite(),
+  spaceBefore: z.number().finite(),
+  spaceAfter: z.number().finite(),
+}).partial().strict();
 const textStyle = z
-  .object({ fontFamily: z.string(), fontSize: z.number().positive().or(z.string()), fontWeight: z.number(), italic: z.boolean(), color: z.string(), align: z.enum(['left', 'center', 'right']), lineHeight: z.number().positive(), letterSpacing: z.number(), underline: z.boolean(), strike: z.boolean(), textCase: z.enum(['upper', 'lower', 'title']) })
+  .object({
+    fontFamily: z.string(),
+    fontSize: z.number().positive().or(z.string()),
+    fontWeight: z.number(),
+    italic: z.boolean(),
+    color: z.string(),
+    align: z.enum(TEXT_ALIGNS),
+    lineHeight: z.number().positive(),
+    letterSpacing: z.number(),
+    underline: z.boolean(),
+    strike: z.boolean(),
+    textCase: z.enum(['upper', 'lower', 'title']),
+    justification: textJustification.nullable(),
+    paragraph: textParagraph.nullable(),
+  })
   .partial()
   .strict();
 
-const styleIn = (on: { session: string; doc: string }, style?: z.infer<typeof textStyle>) => {
+const styleIn = (
+  on: { session: string; doc: string },
+  style?: z.infer<typeof textStyle>,
+  existing?: { justification?: import('../shapeSpec').TextJustification; paragraph?: import('../shapeSpec').TextParagraphStyle },
+) => {
+  if (!style) return {};
+  const { justification, paragraph, ...rest } = style;
   const doc = A.getDoc(on.session, on.doc);
-  return style ? writtenStyle(style, doc?.library?.subjectId, doc?.tokenMode) : {};
+  const out = writtenStyle(rest, doc?.library?.subjectId, doc?.tokenMode) as Record<string, unknown>;
+  if (justification !== undefined) {
+    out.justification = justification === null ? undefined : cleanJustification({ ...existing?.justification, ...justification });
+  }
+  if (paragraph !== undefined) {
+    out.paragraph = paragraph === null ? undefined : cleanParagraph({ ...existing?.paragraph, ...paragraph });
+  }
+  return out;
 };
 
 /** An action answers null when it did nothing and told the person with a notice; a command must say it to its caller. */
@@ -113,8 +155,10 @@ export const commands = [
       }
       if ((patch.text !== undefined || style !== undefined) && target.type !== 'text') throw new Error('Only a text layer has text or text style.');
       if ((patch.x !== undefined || patch.y !== undefined) && target.type !== 'raster' && target.type !== 'text') throw new Error('Only raster and text layers have x/y position.');
-      const merged = { ...patch, ...styleIn(on, style) };
-      if (!Object.values(merged).some((value) => value !== undefined)) throw new Error('Nothing to change: give at least one field.');
+      const merged = { ...patch, ...styleIn(on, style, target.type === 'text' ? target : undefined) };
+      if (!Object.keys(merged).some((key) => merged[key as keyof typeof merged] !== undefined || key === 'justification' || key === 'paragraph')) {
+        throw new Error('Nothing to change: give at least one field.');
+      }
       A.patchLayer(on.session, on.doc, layer, merged as Partial<Layer>);
     },
   }),

@@ -1,5 +1,6 @@
 import { parseTokenAlias } from '../libraryTokens';
 import { parsePath } from '../design/path';
+import { TEXT_ALIGNS, cleanJustification, cleanParagraph } from '../design/textJustify';
 import { tokenChoices, tokenProblem, writtenStyle } from '../design/tokenBind';
 import type { LayerStep, LayerType, ShapeSpec, StrokeSpec, TextStyle } from '../types';
 import { num } from './shared';
@@ -24,7 +25,15 @@ function normalizeTextStyle(s: Record<string, unknown> | undefined, own?: string
   if (typeof s.italic === 'boolean') out.italic = s.italic || undefined;
   const c = color(s.color, null);
   if (c) out.color = c;
-  if (s.align === 'left' || s.align === 'center' || s.align === 'right') out.align = s.align;
+  if (typeof s.align === 'string' && (TEXT_ALIGNS as readonly string[]).includes(s.align)) out.align = s.align as TextStyle['align'];
+  if (s.justification && typeof s.justification === 'object') {
+    const cleaned = cleanJustification(s.justification as TextStyle['justification']);
+    if (cleaned) out.justification = cleaned;
+  }
+  if (s.paragraph && typeof s.paragraph === 'object') {
+    const cleaned = cleanParagraph(s.paragraph as TextStyle['paragraph']);
+    if (cleaned) out.paragraph = cleaned;
+  }
   if (g('line_height', 'lineHeight') != null) out.lineHeight = Math.max(0.7, Math.min(3, num(g('line_height', 'lineHeight'), 1.15)));
   if (g('letter_spacing', 'letterSpacing') != null) out.letterSpacing = Math.max(-20, Math.min(80, num(g('letter_spacing', 'letterSpacing'), 0)));
   return out;

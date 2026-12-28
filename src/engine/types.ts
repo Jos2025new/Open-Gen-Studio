@@ -399,13 +399,13 @@ export interface TextStyle extends TextExtras {
   fontSize: number;
   fontWeight: number;
   color: string;
-  align: 'left' | 'center' | 'right';
+  align: TextAlign;
   lineHeight: number;
   letterSpacing: number;
 }
 
-import type { ShapeSpec, TextExtras } from './shapeSpec';
-export type { ShapeSpec };
+import type { ShapeSpec, TextAlign, TextExtras } from './shapeSpec';
+export type { ShapeSpec, TextAlign };
 
 // ---------------------------------------------------------------------------
 // Node graph

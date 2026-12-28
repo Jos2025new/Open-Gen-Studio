@@ -1,5 +1,14 @@
 import { unzlibSync } from 'fflate';
 import { buildSfnt } from './sfnt';
+import { indentOffsetPx } from './richText';
+import {
+  computeLineJustification,
+  defaultLineMeta,
+  forEachSpacedPiece,
+  listMarkerEnd,
+  needsJustifyTransform,
+  type LaidOutLine,
+} from './textJustify';
 import type { TextLayer } from '../types';
 import type { Font } from 'opentype.js';
 
@@ -94,17 +103,68 @@ export function fontFaceCss(fonts: Iterable<LoadedFont>): string {
 }
 
 /** Path data for each line of a laid-out text, placed exactly where the live text would be. */
-export async function textPathData(woff: Uint8Array, l: TextLayer, t: { lines: string[]; width: number; lineHeightPx: number }, ascent: number): Promise<string[]> {
+export async function textPathData(
+  woff: Uint8Array,
+  l: TextLayer,
+  t: { lines: string[]; width: number; lineHeightPx: number; lineMeta?: LaidOutLine[] },
+  ascent: number,
+): Promise<string[]> {
   const font = await parseFont(woff);
   const options = { kerning: true, letterSpacing: l.letterSpacing ? l.letterSpacing / l.fontSize : 0 };
   const pad = (t.lineHeightPx - l.fontSize) / 2, slanted = isSlanted(l.italic, woff);
-  const edge = l.align === 'center' ? l.x + t.width / 2 : l.align === 'right' ? l.x + t.width : l.x;
+  const spaceW = font.getAdvanceWidth(' ', l.fontSize, options);
+  const meta = t.lineMeta ?? defaultLineMeta(t.lines, t.width, t.lineHeightPx, indentOffsetPx(l));
+  const slantCmds = (cmds: Array<{ type: string; [k: string]: unknown }>, base: number) => {
+    if (!slanted) return;
+    for (const c of cmds) for (const k of ['', '1', '2']) if (`x${k}` in c) c[`x${k}`] = (c[`x${k}`] as number) + (base - (c[`y${k}`] as number)) / 4;
+  };
   return t.lines.map((line, i) => {
-    const w = font.getAdvanceWidth(line, l.fontSize, options);
-    const x = l.align === 'center' ? edge - w / 2 : l.align === 'right' ? edge - w : edge;
-    const base = l.y + i * t.lineHeightPx + pad + ascent, path = font.getPath(line, x, base, l.fontSize, options);
-    // The slant the browser gives a font without italics.
-    if (slanted) for (const c of path.commands) for (const k of ['', '1', '2']) if (`x${k}` in c) c[`x${k}`] += (base - c[`y${k}`]) / 4;
-    return path.toPathData(3);
+    if (!line.trim()) return '';
+    const m = meta[i];
+    const skipPrefix = m.isFirstLine ? listMarkerEnd(line, l.listStyle) : 0;
+    const natW = font.getAdvanceWidth(line, l.fontSize, options);
+    const targetW = Number.isFinite(m.availableWidth) ? m.availableWidth : Math.max(0, t.width - m.leftInset - m.rightInset);
+    const just = computeLineJustification({
+      text: line,
+      naturalWidth: natW,
+      spaceWidth: spaceW,
+      targetWidth: targetW,
+      align: l.align,
+      justification: l.justification,
+      isLastLineOfParagraph: m.isLastLine,
+      fontSize: l.fontSize,
+      skipPrefix,
+    });
+    const startX = l.x + m.leftInset + just.offsetX;
+    const base = l.y + m.yOffset + pad + ascent;
+    if (!needsJustifyTransform(just)) {
+      const path = font.getPath(line, startX, base, l.fontSize, options);
+      slantCmds(path.commands as unknown as Array<{ type: string; [k: string]: unknown }>, base);
+      return path.toPathData(3);
+    }
+    const combined = font.getPath('', startX, base, l.fontSize, options);
+    let cursor = 0;
+    forEachSpacedPiece(
+      line,
+      just.extraLetterSpace,
+      (piece) => {
+        if (!piece.isSpace) {
+          const p = font.getPath(piece.text, cursor, base, l.fontSize, options);
+          combined.commands.push(...p.commands);
+        }
+        cursor += font.getAdvanceWidth(piece.text, l.fontSize, options)
+          + piece.spaceCount * just.extraWordSpace
+          + (piece.isLastInLine ? 0 : just.extraLetterSpace);
+      },
+      { skipPrefix },
+    );
+    slantCmds(combined.commands as unknown as Array<{ type: string; [k: string]: unknown }>, base);
+    const sx = just.glyphScaleX;
+    for (const c of combined.commands as unknown as Array<{ type: string; [k: string]: unknown }>) {
+      for (const k of ['', '1', '2']) {
+        if (`x${k}` in c) c[`x${k}`] = startX + (c[`x${k}`] as number) * sx;
+      }
+    }
+    return combined.toPathData(3);
   }).filter(Boolean);
 }

@@ -4,8 +4,10 @@ import type { GradientPaint } from '../shapeSpec';
 import { getBuffer } from '../design/raster';
 import { activePageOf, hasMultiplePages, pagesOf } from '../design/pages';
 import { layerBox } from '../design/render';
-import { isSlanted, woffToSfnt } from '../design/exportText';
+import { textPathData, woffToSfnt } from '../design/exportText';
 import { loadBundledFont } from '../design/exportFontFiles';
+import { layoutText } from '../design/textLayout';
+import { PX_TO_PT, defaultLineMeta, type LaidOutLine } from '../design/textJustify';
 import { fxPlan } from '../fx/plan';
 import { rgbFloatToCmykFloat } from './lcmsEngine';
 import { DEFAULT_CMYK_PROFILE, colorValueToDisplayHex } from './paint';
@@ -52,7 +54,6 @@ export interface PdfX4Result {
   filename: string;
 }
 
-const PX_TO_PT = 72 / 96;
 const MM_TO_PT = 72 / 25.4;
 
 const PDF_BLEND: Record<BlendMode, string> = {
@@ -136,54 +137,34 @@ function paintOp(c: ResolvedPdfColor, stroke: boolean): string {
     : `/CSrgb cs ${c.values.map(pdfNum).join(' ')} scn`;
 }
 
-function textOutlineOps(layer: TextLayer, pageH: number, fontBytes?: Uint8Array | null): string {
-  const lines = layer.text.split('\n');
-  const lineH = layer.fontSize * (layer.lineHeight || 1.2);
+async function textOutlineOps(layer: TextLayer, pageH: number, fontBytes?: Uint8Array | null): Promise<string> {
   if (!fontBytes) throw new Error(`Cannot outline layer "${layer.name}" (${layer.id}): font "${layer.fontFamily}" weight ${layer.fontWeight} is unavailable.`);
+  if (!(layer.fontSize > 0)) return '';
   try {
-      const sfnt = woffToSfnt(fontBytes, ['GSUB']);
-      const copy = new Uint8Array(sfnt.byteLength);
-      copy.set(sfnt);
-      const font = parseFont(copy.buffer);
-      const ops: string[] = [];
-      lines.forEach((line, li) => {
-        if (!(layer.fontSize > 0)) return;
-        const baselineY = layer.y + layer.fontSize * 0.82 + li * lineH;
-        const glyphIdx = (font as unknown as { charToGlyphIndex?: (c: string) => number }).charToGlyphIndex;
-        for (const char of line) {
-          if (!/\s/u.test(char) && glyphIdx && glyphIdx.call(font, char) === 0) throw new Error(`missing glyph ${JSON.stringify(char)}`);
-        }
-        const path = font.getPath(line, layer.x, baselineY, layer.fontSize, { script: 'latn', letterSpacing: layer.letterSpacing / layer.fontSize } as Parameters<typeof font.getPath>[4]);
-        if (isSlanted(layer.italic, fontBytes)) {
-          for (const command of path.commands) {
-            const coordinates = command as unknown as Record<string, number>;
-            for (const suffix of ['', '1', '2']) {
-              if (coordinates[`x${suffix}`] !== undefined) coordinates[`x${suffix}`] += (baselineY - coordinates[`y${suffix}`]) / 4;
-            }
-          }
-        }
-        let cx = 0, cy = 0;
-        for (const cmd of path.commands as unknown as Array<{ type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }>) {
-          if (cmd.type === 'M' && cmd.x !== undefined && cmd.y !== undefined) {
-            cx = cmd.x; cy = cmd.y;
-            ops.push(`${pdfNum(cmd.x)} ${pdfNum(pageH - cmd.y)} m`);
-          } else if (cmd.type === 'L' && cmd.x !== undefined && cmd.y !== undefined) {
-            cx = cmd.x; cy = cmd.y;
-            ops.push(`${pdfNum(cmd.x)} ${pdfNum(pageH - cmd.y)} l`);
-          } else if (cmd.type === 'Q' && cmd.x !== undefined && cmd.y !== undefined && cmd.x1 !== undefined && cmd.y1 !== undefined) {
-            const c1x = cx + (2 / 3) * (cmd.x1 - cx), c1y = cy + (2 / 3) * (cmd.y1 - cy);
-            const c2x = cmd.x + (2 / 3) * (cmd.x1 - cmd.x), c2y = cmd.y + (2 / 3) * (cmd.y1 - cmd.y);
-            cx = cmd.x; cy = cmd.y;
-            ops.push(`${pdfNum(c1x)} ${pdfNum(pageH - c1y)} ${pdfNum(c2x)} ${pdfNum(pageH - c2y)} ${pdfNum(cmd.x)} ${pdfNum(pageH - cmd.y)} c`);
-          } else if (cmd.type === 'C' && cmd.x !== undefined && cmd.y !== undefined && cmd.x1 !== undefined && cmd.y1 !== undefined && cmd.x2 !== undefined && cmd.y2 !== undefined) {
-            cx = cmd.x; cy = cmd.y;
-            ops.push(`${pdfNum(cmd.x1)} ${pdfNum(pageH - cmd.y1)} ${pdfNum(cmd.x2)} ${pdfNum(pageH - cmd.y2)} ${pdfNum(cmd.x)} ${pdfNum(pageH - cmd.y)} c`);
-          } else if (cmd.type === 'Z') {
-            ops.push('h');
-          }
-        }
-      });
-      return ops.length ? `${ops.join('\n')}\nf` : '';
+    const sfnt = woffToSfnt(fontBytes, ['GSUB']);
+    const copy = new Uint8Array(sfnt.byteLength);
+    copy.set(sfnt);
+    const font = parseFont(copy.buffer);
+    const glyphIdx = (font as unknown as { charToGlyphIndex?: (c: string) => number }).charToGlyphIndex;
+    for (const char of layer.text) {
+      if (!/\s/u.test(char) && glyphIdx && glyphIdx.call(font, char) === 0) throw new Error(`missing glyph ${JSON.stringify(char)}`);
+    }
+    const lineH = layer.fontSize * (layer.lineHeight || 1.2);
+    let layout: { lines: string[]; width: number; lineHeightPx: number; lineMeta?: LaidOutLine[] };
+    try {
+      layout = layoutText(layer);
+    } catch {
+      const lines = layer.text.split('\n');
+      layout = { lines, width: layer.width, lineHeightPx: lineH, lineMeta: defaultLineMeta(lines, layer.width, lineH) };
+    }
+    const ascent = layer.fontSize * 0.82 - (lineH - layer.fontSize) / 2;
+    const paths = await textPathData(fontBytes, layer, layout, ascent);
+    const ops: string[] = [];
+    for (const d of paths) {
+      const s = shapePathOps({ id: layer.id, type: 'path', d, x: 0, y: 0, w: 0, h: 0, radius: 0, fill: null, stroke: null, strokeWidth: 0 }, pageH);
+      if (s) ops.push(s);
+    }
+    return ops.length ? `${ops.join('\n')}\nf` : '';
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Cannot outline layer "${layer.name}" (${layer.id}) with font "${layer.fontFamily}" weight ${layer.fontWeight}: ${reason}`);
@@ -389,7 +370,7 @@ export async function exportDocToPdfX4(doc: DesignDoc, opts: PdfX4Options): Prom
             inner.push(`/${ensureGs(textAlpha, 1, 'normal')} gs`);
           }
           const fontBytes = opts.fontBytes ?? await loadBundledFont(layer.fontFamily, layer.fontWeight);
-          inner.push(`${paintOp(c, false)}\n${textOutlineOps(layer, pageH, fontBytes)}`);
+          inner.push(`${paintOp(c, false)}\n${await textOutlineOps(layer, pageH, fontBytes)}`);
           inner.push('Q');
         }
       } else if (layer.type === 'raster') {

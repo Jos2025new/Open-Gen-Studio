@@ -159,7 +159,7 @@ export function parseCssRgba(
 }
 
 /** Word-wrap WinAnsi-sanitized text to fit `maxWidthPt` (0 = no wrap). */
-export function wrapPdfText(raw: string, font: PDFFont, fontSizePt: number, maxWidthPt: number): string[] {
+function wrapPdfText(raw: string, font: PDFFont, fontSizePt: number, maxWidthPt: number): string[] {
   const out: string[] = [];
   const paragraphs = toWinAnsiSafe(raw).split('\n');
   for (const para of paragraphs) {

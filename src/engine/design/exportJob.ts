@@ -360,7 +360,7 @@ async function renderOutput(doc: DesignDoc, settings: ExportSettings, target: Ex
       if (embeddedFallback > 0) deps.notice?.(`${embeddedFallback} brand logo${embeddedFallback > 1 ? 's' : ''} could not be verified on disk and were embedded in the SVG.`);
     }
     const svg = selection || options.mask ? await maskedSvg(renderDoc, options, ratio, settings.svg?.metadata !== false) : await docToSvg(renderDoc, pdfDeps, options, {
-      ...settings.svg, text: settings.text ?? 'fonts', ...(format === 'pdf' ? { hidden: false, filters: false, linkBrandAssets: false } : { verifiedBrandHrefs }), fontFaces: format === 'svg' && live ? fontFaceCss(found.values()) : undefined,
+      ...settings.svg, text: settings.text ?? 'fonts', ...(format === 'pdf' ? { hidden: false, filters: false, linkBrandAssets: false, justifyMode: 'tspan' as const } : { verifiedBrandHrefs }), fontFaces: format === 'svg' && live ? fontFaceCss(found.values()) : undefined,
     });
     signal?.throwIfAborted();
     bytes = format === 'pdf' ? await svgToPdf(svg, options.width, options.height, page, settings.print,

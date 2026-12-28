@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { DesignDoc, Layer, TextLayer, TextStyle } from '../../engine/types';
+import type { DesignDoc, Layer, TextAlign, TextLayer, TextStyle } from '../../engine/types';
 import type { HeadingLevel, TextListStyle } from '../../engine/shapeSpec';
 import { activeLayer } from '../../engine/design/doc';
 import { patchLayer } from '../../engine/design/actions';
 import { pagesOf } from '../../engine/design/pages';
+import { TEXT_ALIGN_OPTIONS, isJustifyAlign } from '../../engine/design/textJustify';
+import { JustificationLink } from './JustificationPopover';
 import {
   HEADING_PRESETS,
   MAX_TEXT_INDENT,
@@ -36,13 +38,25 @@ const BoldGlyph = () => <SvgIcon><path d="M6 4h8a4 4 0 0 1 0 8H6z" /><path d="M6
 const ItalicGlyph = () => <SvgIcon><line x1="19" y1="4" x2="10" y2="4" /><line x1="14" y1="20" x2="5" y2="20" /><line x1="15" y1="4" x2="9" y2="20" /></SvgIcon>;
 const UnderlineGlyph = () => <SvgIcon><path d="M6 4v6a6 6 0 0 0 12 0V4" /><line x1="4" y1="20" x2="20" y2="20" /></SvgIcon>;
 const StrikeGlyph = () => <SvgIcon><path d="M16 4H9a3 3 0 0 0-2.83 4" /><path d="M14 12a4 4 0 0 1 0 8H6" /><line x1="4" y1="12" x2="20" y2="12" /></SvgIcon>;
-const AlignGlyph = ({ align }: { align: 'left' | 'center' | 'right' }) => (
-  <SvgIcon>
-    <line x1="3" y1="6" x2="21" y2="6" />
-    {align === 'center' ? <line x1="6" y1="12" x2="18" y2="12" /> : align === 'right' ? <line x1="9" y1="12" x2="21" y2="12" /> : <line x1="3" y1="12" x2="15" y2="12" />}
-    {align === 'center' ? <line x1="5" y1="18" x2="19" y2="18" /> : align === 'right' ? <line x1="7" y1="18" x2="21" y2="18" /> : <line x1="3" y1="18" x2="17" y2="18" />}
-  </SvgIcon>
-);
+const ALIGN_GLYPH_LINES: Record<TextAlign, readonly [number, number, number, number]> = {
+  left: [3, 15, 3, 17],
+  center: [6, 18, 5, 19],
+  right: [9, 21, 7, 21],
+  'justify-left': [3, 21, 3, 14],
+  'justify-center': [3, 21, 7, 17],
+  'justify-right': [3, 21, 10, 21],
+  'justify-all': [3, 21, 3, 21],
+};
+const AlignGlyph = ({ align }: { align: TextAlign }) => {
+  const [x1, x2, x3, x4] = ALIGN_GLYPH_LINES[align];
+  return (
+    <SvgIcon>
+      <line x1="3" y1="6" x2="21" y2="6" />
+      <line x1={x1} y1="12" x2={x2} y2="12" />
+      <line x1={x3} y1="18" x2={x4} y2="18" />
+    </SvgIcon>
+  );
+};
 const BulletListGlyph = () => <SvgIcon><line x1="9" y1="6" x2="20" y2="6" /><line x1="9" y1="12" x2="20" y2="12" /><line x1="9" y1="18" x2="20" y2="18" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></SvgIcon>;
 const NumberListGlyph = () => <SvgIcon><line x1="10" y1="6" x2="21" y2="6" /><line x1="10" y1="12" x2="21" y2="12" /><line x1="10" y1="18" x2="21" y2="18" /><path d="M4 6h1v4" /><path d="M4 10h2" /><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" /></SvgIcon>;
 const IndentIncGlyph = () => <SvgIcon><polyline points="3 8 7 12 3 16" /><line x1="11" y1="6" x2="21" y2="6" /><line x1="11" y1="12" x2="21" y2="12" /><line x1="11" y1="18" x2="21" y2="18" /></SvgIcon>;
@@ -66,9 +80,9 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
     if (linkPop.open) setHrefDraft(cur.href ?? '');
   }, [linkPop.open, cur.href]);
 
-  const apply = (patch: Partial<TextStyle>) => {
+  const apply = (patch: Partial<TextStyle>, opts?: { record?: boolean }) => {
     if (selectedText) {
-      patchLayer(sessionId, doc.id, selectedText.id, patch as Partial<Layer>);
+      patchLayer(sessionId, doc.id, selectedText.id, patch as Partial<Layer>, opts);
     } else {
       setUi({
         text: { ...useStore.getState().ui.text, ...patch },
@@ -258,29 +272,37 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
       >
         <AlignGlyph align={cur.align} />
       </button>
-      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={144} align="start" placement="top-start" label="Text alignment">
+      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={172} align="start" placement="top-start" label="Text alignment">
         <div className="trb-heading-menu" role="menu">
-          {([
-            ['left', 'Align left'],
-            ['center', 'Align center'],
-            ['right', 'Align right'],
-          ] as const).map(([value, label]) => {
+          {TEXT_ALIGN_OPTIONS.map(({ value, label }) => {
             const on = cur.align === value;
             return (
-              <button
-                key={value}
-                type="button"
-                role="menuitemradio"
-                aria-checked={on}
-                className={`trb-heading-opt${on ? ' is-on' : ''}`}
-                onMouseDown={keepFocus}
-                onClick={() => { apply({ align: value }); alignPop.close(); }}
-              >
-                <AlignGlyph align={value} />
-                <span className="trb-heading-label">{label}</span>
-              </button>
+              <div key={value}>
+                {value === 'justify-left' && <div className="trb-menu-sep" role="separator" />}
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={on}
+                  className={`trb-heading-opt${on ? ' is-on' : ''}`}
+                  onMouseDown={keepFocus}
+                  onClick={() => { apply({ align: value }); if (!isJustifyAlign(value)) alignPop.close(); }}
+                >
+                  <AlignGlyph align={value} />
+                  <span className="trb-heading-label">{label}</span>
+                </button>
+              </div>
             );
           })}
+          {isJustifyAlign(cur.align) && (
+            <>
+              <div className="trb-menu-sep" role="separator" />
+              <JustificationLink
+                docId={selectedText ? doc.id : undefined}
+                value={cur.justification}
+                onChange={(justification, opts) => apply({ justification }, opts)}
+              />
+            </>
+          )}
         </div>
       </Popover>
       <button type="button" className={`trb-btn${cur.listStyle === 'bullet' ? ' is-on' : ''}`} aria-label="Bulleted list" aria-pressed={cur.listStyle === 'bullet'} data-tip="Bulleted list" onMouseDown={keepFocus} onClick={() => toggleList('bullet')}><BulletListGlyph /></button>

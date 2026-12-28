@@ -2,6 +2,7 @@ import type { DesignDoc, PageRole, TextLayer, TextStyle } from '../types';
 import type { HeadingLevel, TextListStyle } from '../shapeSpec';
 import type { TextRun } from '../color/paintTypes';
 import { pageAtPoint, pageNumbersOf, pagesOf } from './pages';
+import { PT_TO_PX, lastLineAlignOf, resolveParagraph, type LaidOutLine } from './textJustify';
 
 export interface HeadingPreset {
   level: HeadingLevel | null;
@@ -54,6 +55,8 @@ export function clearTextFormattingPatch(): Partial<TextStyle> {
     listStyle: undefined,
     indent: 0,
     href: undefined,
+    paragraph: undefined,
+    justification: undefined,
     runs: undefined,
   };
 }
@@ -403,6 +406,7 @@ export function toggleChecklistAtPoint(
   px: number,
   py: number,
   boxWidth?: number,
+  lineMeta?: readonly LaidOutLine[],
 ): string | null {
   const rawLines = layer.text.split('\n');
   const hasChecks = layer.listStyle === 'check' || rawLines.some((l) => /^[\t \u2003]*(?:☐|☑) /.test(l));
@@ -410,7 +414,10 @@ export function toggleChecklistAtPoint(
 
   const lineH = layer.fontSize * (layer.lineHeight || 1.2);
   if (!(lineH > 0)) return null;
-  const li = Math.floor((py - layer.y) / lineH);
+  const relY = py - layer.y;
+  const hitMeta = lineMeta?.find((m) => relY >= m.yOffset && relY < m.yOffset + lineH);
+  if (hitMeta && !hitMeta.isFirstLine) return null;
+  const li = hitMeta ? hitMeta.paraIndex : Math.floor(relY / lineH);
   if (li < 0 || li >= rawLines.length) return null;
 
   const line = rawLines[li];
@@ -420,15 +427,20 @@ export function toggleChecklistAtPoint(
   const isCheckLine = layer.listStyle === 'check' || body.startsWith('☐ ') || body.startsWith('☑ ');
   if (!isCheckLine) return null;
 
+  const para = resolveParagraph(layer.paragraph);
   const lineIndentPx = lead.length * layer.fontSize;
-  const indentPx = indentOffsetPx(layer) + lineIndentPx;
-  const totalW = boxWidth ?? (layer.width > 0 ? layer.width : Math.max(layer.fontSize * 2, body.length * layer.fontSize * 0.6 + indentPx));
+  const leftInset = hitMeta
+    ? hitMeta.leftInset + lineIndentPx
+    : Math.max(0, indentOffsetPx(layer) + para.indentLeft * PT_TO_PX + (li === 0 ? para.firstLine * PT_TO_PX : 0)) + lineIndentPx;
+  const rightInset = hitMeta ? hitMeta.rightInset : para.indentRight * PT_TO_PX;
+  const totalW = boxWidth ?? (layer.width > 0 ? layer.width : Math.max(layer.fontSize * 2, body.length * layer.fontSize * 0.6 + leftInset));
   const estLineW = Math.max(layer.fontSize, (body.startsWith('☐ ') || body.startsWith('☑ ') ? body.length : body.length + 2) * layer.fontSize * 0.58);
-  const startX = layer.align === 'center'
-    ? layer.x + Math.max(0, (totalW - estLineW) / 2)
-    : layer.align === 'right'
-      ? layer.x + Math.max(0, totalW - indentPx - estLineW)
-      : layer.x + indentPx;
+  const effAlign = lastLineAlignOf(layer.align);
+  const startX = effAlign === 'center'
+    ? layer.x + Math.max(0, (totalW - estLineW - rightInset) / 2)
+    : effAlign === 'right'
+      ? layer.x + Math.max(0, totalW - rightInset - estLineW)
+      : layer.x + leftInset;
 
   const hitW = Math.max(20, layer.fontSize * 1.25);
   if (px < startX - 6 || px > startX + hitW) return null;
