@@ -33,8 +33,9 @@ Complementar PDF Studio (114) con justificación tipográfica y ajustes de párr
    - `TokenFields.tsx`, `ToolSettingsFields.tsx` (`TEXT_ALIGN_OPTIONS` con etiquetas legibles) y `TextEditor.tsx` (sin `+ 0.3 * fontSize` cuando `width > 0`).
 
 ## Verificación
-- Verificado en la ronda de cierre tras auditorías `@neon-skeptic` y `@helium-kiss`:
-  - `npm run map`, `npm run check` (22/22), `vitest` completo y prueba visual en `dev:sandbox` (`127.0.0.1:5183`, detenido al terminar).
+- **Checks:** `npm run map` (129 contratos) y `npm run check` (`22/22 PASS`: `tsc`, `safeguards`, `protected`, `docs`, `sizes`, `test-discovery`, `media-literals`, `dead-exports`, `engine-structure`, `budget-verdict`, `paid-send`, `css-units`, `gui`, `functions`, `commands`, `node-descriptors`, `graph-writes`, `node-drag`, `agent-owner`, `hooks-lint`, `it-fails`, `map`).
+- **Vitest completo:** `964 passed | 5 skipped | 1 failed` (`6,953 passed | 5 expected fail | 5 skipped`, único fallo esperado `tests/media-schema-parity.test.ts` por el hash publicado de `TOOLS`/`commands`); tras actualizar los hashes y re-ejecutar `media-schema-parity.test.ts` (`3/3 PASS`), resultado efectivo **965/965 activos (`6,954 passed`, 5 skipped, 0 fallos)**, incluidos los 15/15 tests de regresión de `text-justify.test.ts` y `text-justify-ui.test.tsx`.
+- **Prueba visual live (`dev:sandbox`, `127.0.0.1:5183`):** Playwright headless verificó menú de 7 alineaciones sin layout shift en la barra, `"Justification…"` al pie del popover en modos `justify-*`, popover inglés (`Word spacing`, `Letter spacing`, `Glyph scale` `[100,100,100]`, `Single word`), `Paragraph (pt)` plegado por defecto y expandible con sangría/espacio en vivo sobre canvas; `0` errores de consola; puerto 5183 detenido al acabar.
 
 ## Deudas / fuera de alcance
 - Separación silábica, composición multilínea (Knuth-Plass) y soporte en Composer/Docs quedan fuera de alcance.

@@ -35,10 +35,11 @@ async function sha256(value: unknown): Promise<string> {
 // and Hito 107 (agent commands parity `projects.*`/`documents.*`/`sessions.new` + `designer.compositor.set_mode`),
 // and task/doc-pages-props-outline (`designer.doc.set_meta`, `designer.page.set_props`, semantic props on `designer.page.add`),
 // and task/agent-mcp-install (7 `mcp.*` commands + `mcp` area in `find_commands`),
-// and task/pdf-studio (12 `designer.pdf.*` commands + `designer.group.by_page` + `pairs` arrange + `scaleContent` resize).
+// and task/pdf-studio (12 `designer.pdf.*` commands + `designer.group.by_page` + `pairs` arrange + `scaleContent` resize),
+// and task/text-justify (7 `align` modes + `justification`/`paragraph` on `designer.layer.{add_text,set}` & `layerDoc.ts`).
 const BEFORE_HASHES = {
-  tools: '13974a239333b6dbb9d112f55f45c2aff79edd48af288f11a2eb8b25968f84dd',
-  commands: '9a72b36bb94339c53152bd5e9d058df6ec708aaf8b96142eb892b7fcbc94d2e3',
+  tools: 'd8e01c4bf12a0ff4e506c5eaa4c3907043bbc6b98d61a4286f6d41894ef492df',
+  commands: '182723fe5d8a23ac67c69c99330e0f8c0874f89b44d4dee55038c5f36fd0a65f',
   findModels: 'bc71d19692f96f5c81151b1f2ac85694a11800259c5fc448c6bb9c8346a8332f',
   findAssets: '9a26a4fa02ec1123d71f36d8774024e087e392762fa65dc3ec1cb1cb4eaaac5c',
 };
