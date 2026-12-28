@@ -3,6 +3,7 @@ import type { TextLayer } from '../../engine/types';
 import type { View } from '../../engine/design/viewCoordinates';
 import { layoutText } from '../../engine/design/render';
 import { fontStack } from '../../engine/design/doc';
+import { PT_TO_PX, isJustifyAlign, lastLineAlignOf, resolveParagraph } from '../../engine/design/textJustify';
 import {
   adjustRunsForTextEdit,
   applyAutoMarkdown,
@@ -158,7 +159,20 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
 
   const lay = layoutText({ ...layer, text, runs: localRuns });
   const z = view.zoom;
-  const indentPx = indentOffsetPx(layer) * z;
+  const para = resolveParagraph(layer.paragraph);
+  const indentPx = (indentOffsetPx(layer) + para.indentLeft * PT_TO_PX) * z;
+  const indentRightPx = para.indentRight * PT_TO_PX * z;
+  const firstLinePx = para.firstLine * PT_TO_PX * z;
+  const justified = isJustifyAlign(layer.align);
+  const lastAlign = lastLineAlignOf(layer.align);
+  const cssTextAlign: CSSProperties['textAlign'] = justified
+    ? 'justify'
+    : layer.align === 'center' || layer.align === 'right'
+      ? layer.align
+      : 'left';
+  const cssTextAlignLast: CSSProperties['textAlignLast'] = justified
+    ? (lastAlign === 'full' ? 'justify' : lastAlign)
+    : undefined;
   const textColor = hexShown(layer.color, layer.colorOpacity);
   const hasStyledRuns = Boolean(localRuns?.length && localRuns.some((r) => r.bold || r.italic || r.underline || r.strike || r.color || r.href));
 
@@ -173,6 +187,8 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
     width: Math.max(8, lay.width * z) + layer.fontSize * 0.3 * z,
     height: lay.height * z + 2,
     paddingLeft: indentPx || undefined,
+    paddingRight: indentRightPx || undefined,
+    textIndent: firstLinePx || undefined,
     whiteSpace: layer.width > 0 ? 'pre-wrap' : 'pre',
     wordBreak: 'break-word',
     fontFamily: fontStack(layer.fontFamily),
@@ -183,7 +199,8 @@ export function TextEditor({ layer, view, onDone, onPatch }: { layer: TextLayer;
     letterSpacing: `${layer.letterSpacing * z}px`,
     textTransform: layer.textCase === 'upper' ? 'uppercase' : layer.textCase === 'lower' ? 'lowercase' : layer.textCase === 'title' ? 'capitalize' : undefined,
     textDecoration: [layer.underline || layer.href ? 'underline' : '', layer.strike ? 'line-through' : ''].filter(Boolean).join(' ') || undefined,
-    textAlign: layer.align,
+    textAlign: cssTextAlign,
+    textAlignLast: cssTextAlignLast,
     paddingTop: ((layer.fontSize * layer.lineHeight - layer.fontSize) / 2) * z,
     boxSizing: 'border-box',
   };

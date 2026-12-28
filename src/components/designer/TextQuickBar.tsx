@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { DesignDoc, Layer, TextLayer, TextStyle } from '../../engine/types';
+import type { DesignDoc, Layer, TextAlign, TextLayer, TextStyle } from '../../engine/types';
 import type { HeadingLevel, TextListStyle } from '../../engine/shapeSpec';
 import { activeLayer } from '../../engine/design/doc';
 import { patchLayer } from '../../engine/design/actions';
 import { pagesOf } from '../../engine/design/pages';
+import { isJustifyAlign } from '../../engine/design/textJustify';
+import { JustificationLink } from './JustificationPopover';
 import {
   HEADING_PRESETS,
   MAX_TEXT_INDENT,
@@ -36,11 +38,56 @@ const BoldGlyph = () => <SvgIcon><path d="M6 4h8a4 4 0 0 1 0 8H6z" /><path d="M6
 const ItalicGlyph = () => <SvgIcon><line x1="19" y1="4" x2="10" y2="4" /><line x1="14" y1="20" x2="5" y2="20" /><line x1="15" y1="4" x2="9" y2="20" /></SvgIcon>;
 const UnderlineGlyph = () => <SvgIcon><path d="M6 4v6a6 6 0 0 0 12 0V4" /><line x1="4" y1="20" x2="20" y2="20" /></SvgIcon>;
 const StrikeGlyph = () => <SvgIcon><path d="M16 4H9a3 3 0 0 0-2.83 4" /><path d="M14 12a4 4 0 0 1 0 8H6" /><line x1="4" y1="12" x2="20" y2="12" /></SvgIcon>;
-const AlignGlyph = ({ align }: { align: 'left' | 'center' | 'right' }) => (
+const ALIGN_BASIC: ReadonlyArray<readonly [TextAlign, string]> = [
+  ['left', 'Align left'],
+  ['center', 'Align center'],
+  ['right', 'Align right'],
+];
+const ALIGN_JUSTIFY: ReadonlyArray<readonly [TextAlign, string]> = [
+  ['justify-left', 'Justify left'],
+  ['justify-center', 'Justify center'],
+  ['justify-right', 'Justify right'],
+  ['justify-all', 'Justify all lines'],
+];
+const AlignGlyph = ({ align }: { align: TextAlign }) => (
   <SvgIcon>
     <line x1="3" y1="6" x2="21" y2="6" />
-    {align === 'center' ? <line x1="6" y1="12" x2="18" y2="12" /> : align === 'right' ? <line x1="9" y1="12" x2="21" y2="12" /> : <line x1="3" y1="12" x2="15" y2="12" />}
-    {align === 'center' ? <line x1="5" y1="18" x2="19" y2="18" /> : align === 'right' ? <line x1="7" y1="18" x2="21" y2="18" /> : <line x1="3" y1="18" x2="17" y2="18" />}
+    {align === 'center' ? (
+      <>
+        <line x1="6" y1="12" x2="18" y2="12" />
+        <line x1="5" y1="18" x2="19" y2="18" />
+      </>
+    ) : align === 'right' ? (
+      <>
+        <line x1="9" y1="12" x2="21" y2="12" />
+        <line x1="7" y1="18" x2="21" y2="18" />
+      </>
+    ) : align === 'justify-left' ? (
+      <>
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="14" y2="18" />
+      </>
+    ) : align === 'justify-center' ? (
+      <>
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="7" y1="18" x2="17" y2="18" />
+      </>
+    ) : align === 'justify-right' ? (
+      <>
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="10" y1="18" x2="21" y2="18" />
+      </>
+    ) : align === 'justify-all' ? (
+      <>
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="21" y2="18" />
+      </>
+    ) : (
+      <>
+        <line x1="3" y1="12" x2="15" y2="12" />
+        <line x1="3" y1="18" x2="17" y2="18" />
+      </>
+    )}
   </SvgIcon>
 );
 const BulletListGlyph = () => <SvgIcon><line x1="9" y1="6" x2="20" y2="6" /><line x1="9" y1="12" x2="20" y2="12" /><line x1="9" y1="18" x2="20" y2="18" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></SvgIcon>;
@@ -258,13 +305,27 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
       >
         <AlignGlyph align={cur.align} />
       </button>
-      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={144} align="start" placement="top-start" label="Text alignment">
+      <Popover open={alignPop.open} anchor={alignPop.ref} onClose={alignPop.close} width={172} align="start" placement="top-start" label="Text alignment">
         <div className="trb-heading-menu" role="menu">
-          {([
-            ['left', 'Align left'],
-            ['center', 'Align center'],
-            ['right', 'Align right'],
-          ] as const).map(([value, label]) => {
+          {ALIGN_BASIC.map(([value, label]) => {
+            const on = cur.align === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                className={`trb-heading-opt${on ? ' is-on' : ''}`}
+                onMouseDown={keepFocus}
+                onClick={() => { apply({ align: value }); alignPop.close(); }}
+              >
+                <AlignGlyph align={value} />
+                <span className="trb-heading-label">{label}</span>
+              </button>
+            );
+          })}
+          <div className="trb-menu-sep" role="separator" />
+          {ALIGN_JUSTIFY.map(([value, label]) => {
             const on = cur.align === value;
             return (
               <button
@@ -283,6 +344,13 @@ export function TextQuickBar({ sessionId, doc, mode = 'text' }: { sessionId: str
           })}
         </div>
       </Popover>
+      {isJustifyAlign(cur.align) && (
+        <JustificationLink
+          value={cur.justification}
+          onAutoLeading
+          onChange={(justification, extra) => apply({ justification, ...extra })}
+        />
+      )}
       <button type="button" className={`trb-btn${cur.listStyle === 'bullet' ? ' is-on' : ''}`} aria-label="Bulleted list" aria-pressed={cur.listStyle === 'bullet'} data-tip="Bulleted list" onMouseDown={keepFocus} onClick={() => toggleList('bullet')}><BulletListGlyph /></button>
       <button type="button" className={`trb-btn${cur.listStyle === 'number' ? ' is-on' : ''}`} aria-label="Numbered list" aria-pressed={cur.listStyle === 'number'} data-tip="Numbered list" onMouseDown={keepFocus} onClick={() => toggleList('number')}><NumberListGlyph /></button>
       <button type="button" className={`trb-btn${cur.listStyle === 'check' ? ' is-on' : ''}`} aria-label="Checklist" aria-pressed={cur.listStyle === 'check'} data-tip="Checklist" onMouseDown={keepFocus} onClick={() => toggleList('check')}><CheckSquare size={15} /></button>

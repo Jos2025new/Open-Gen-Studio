@@ -10,6 +10,7 @@ import { LayerGeometry } from './LayerGeometry';
 import { ShapeLookFields, ShapeSizeFields } from './ShapeLookFields';
 import { StrokeStyleFields } from './StrokeStyleFields';
 import { TextLayerFields, TokenModeField } from './TokenFields';
+import { ParagraphSection } from './JustificationPopover';
 import { requestInspectorFocus } from './inspectorBus';
 import { AlignPanelSection } from './PanelExtraModules';
 
@@ -57,7 +58,12 @@ export function PropertiesModule({
           {layer.type === 'raster' && layer.sourceAssetId && (
             <InlineToggle label="Allow painting on this image" checked={!!layer.allowPaint} onChange={(v) => patch({ allowPaint: v })} />
           )}
-          {layer.type === 'text' && <TextLayerFields layer={layer} onChange={patch} />}
+          {layer.type === 'text' && (
+            <>
+              <TextLayerFields layer={layer} onChange={patch} />
+              <ParagraphSection value={layer.paragraph} onChange={(paragraph) => patch({ paragraph })} />
+            </>
+          )}
           {layer.type === 'vector' && layer.strokes?.length ? (() => {
             const pickedHere = layer.strokes.filter((st) => pickedIn(objPick, layer.id).includes(st.id));
             const targets = pickedHere.length ? pickedHere : layer.strokes;
