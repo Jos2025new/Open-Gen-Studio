@@ -9,10 +9,16 @@ import {
   barcodeToShapes,
   DEFAULT_BARCODE_PARAMS,
   DEFAULT_QR_PARAMS,
+  insertBarcodeToDoc,
   qrToShapes,
   renderBarcodeSvg,
   renderQrSvg,
+  updateBarcodeLayer,
 } from '../src/engine/design/codes/codeRender';
+import { createDoc } from '../src/engine/design/doc';
+import { addDoc, getDoc } from '../src/engine/design/docActions';
+import { useStore } from '../src/store/store';
+import type { TextLayer, VectorLayer } from '../src/engine/types';
 
 describe('ISO/IEC 18004 QR Encoder & Parametric Renderer', () => {
   it('encodes short UTF-8 payload into valid version 1 matrix with 3 finder patterns', () => {
@@ -187,5 +193,48 @@ describe('1D ISO/GS1 Barcodes & Payload Builders', () => {
     // 3. QR payload auto-classification
     expect(parseQrPayloadToFields('WIFI:T:WPA;S:Studio;P:secret;;')).toMatchObject({ kind: 'wifi', fields: { wifiSsid: 'Studio', wifiPassword: 'secret' } });
     expect(parseQrPayloadToFields('https://id.gs1.org/01/09506000134352/10/L42/21/S99?17=271231')).toMatchObject({ kind: 'gs1', fields: { gs1Gtin: '09506000134352', gs1Lot: 'L42', gs1Serial: 'S99', gs1Expiry: '271231' } });
+  });
+
+  it('syncs linked label TextLayer on updateBarcodeLayer (update, hide, re-show) and enforces ISO 15420 UPC-A tall bars', () => {
+    // 1. ISO/IEC 15420 UPC-A tall bars: 10 extended bars (guards + 1st & last digits) even when showText=false
+    const upc = encodeBarcode('upca', '03600029145');
+    expect(upc.bars.filter((b) => b.tall)).toHaveLength(10);
+    const upcNoText = barcodeToShapes({ ...DEFAULT_BARCODE_PARAMS, symbology: 'upca', data: '03600029145', showText: false });
+    expect(upcNoText.totalH).toBeGreaterThan(DEFAULT_BARCODE_PARAMS.barHeight + 24);
+    const upcWithText = barcodeToShapes({ ...DEFAULT_BARCODE_PARAMS, symbology: 'upca', data: '03600029145', showText: true, textGap: 2 });
+    expect(upcWithText.textY - upcWithText.textSize).toBeGreaterThan(12 + DEFAULT_BARCODE_PARAMS.barHeight + 6);
+
+    // 2. updateBarcodeLayer keeps sibling TextLayer synchronized
+    const sid = useStore.getState().activeSessionId;
+    const doc = createDoc('Barcode Update Sync', 800, 600);
+    addDoc(sid, doc);
+    const ins = insertBarcodeToDoc(sid, doc.id, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code128', data: 'OLD-001', showText: true });
+    expect(ins.textLayerId).toBeDefined();
+
+    // Update value + color -> linked TextLayer text & color must update
+    const upd = updateBarcodeLayer(sid, doc.id, ins.layerId, {
+      ...DEFAULT_BARCODE_PARAMS,
+      symbology: 'ean13',
+      data: '590123412345',
+      fgColor: '#0f766e',
+      showText: true,
+    });
+    const afterUpd = getDoc(sid, doc.id)!;
+    const vecLayer = afterUpd.layers.find((l): l is VectorLayer => l.id === ins.layerId && l.type === 'vector')!;
+    const txtLayer = afterUpd.layers.find((l): l is TextLayer => l.id === upd.textLayerId && l.type === 'text')!;
+    expect(vecLayer.name).toBe('EAN13');
+    expect(txtLayer.text).toBe('5 901234 123457');
+    expect(txtLayer.color).toBe('#0f766e');
+
+    // Toggle showText=false -> linked TextLayer removed
+    updateBarcodeLayer(sid, doc.id, ins.layerId, { ...DEFAULT_BARCODE_PARAMS, symbology: 'ean13', data: '590123412345', showText: false });
+    const afterHide = getDoc(sid, doc.id)!;
+    expect(afterHide.layers.some((l) => l.id === upd.textLayerId)).toBe(false);
+
+    // Toggle showText=true again -> linked TextLayer recreated with current payload
+    const reshown = updateBarcodeLayer(sid, doc.id, ins.layerId, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code39', data: 'BACK-99', showText: true });
+    const afterShow = getDoc(sid, doc.id)!;
+    const newTxt = afterShow.layers.find((l): l is TextLayer => l.id === reshown.textLayerId && l.type === 'text');
+    expect(newTxt?.text).toBe('*BACK-99*');
   });
 });

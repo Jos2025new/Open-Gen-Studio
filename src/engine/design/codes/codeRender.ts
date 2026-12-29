@@ -1,6 +1,6 @@
 import type { ShapeSpec, VectorLayer } from '../../types';
 import { uid } from '../../../lib/id';
-import { addTextLayer, addVectorLayer, patchLayer } from '../actions';
+import { addTextLayer, addVectorLayer, deleteLayer, patchLayer } from '../actions';
 import { activePageOf } from '../pages';
 import { getDoc } from '../docActions';
 import { encodeBarcode, type BarcodeResult, type BarcodeSymbology } from './barcodeEncoder';
@@ -344,10 +344,14 @@ function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: s
   const bw = bc.bearerBox ? Math.max(3, modW * 2) : 0;
   const basePadY = p.padY ?? 12;
   const padY = bc.bearerBox ? Math.max(basePadY, Math.ceil(bw) + 4) : basePadY;
+  const hasTall = bc.bars.some((b) => b.tall);
+  const textOnTop = p.showText && p.textPosition === 'top';
+  // ISO/IEC 15420 §4.3.3: guard bars (and 1st/last digit in UPC-A) extend downward by 5X
+  const guardExt = hasTall && !textOnTop ? Math.min(18, Math.max(6, Math.round(modW * 5))) : 0;
   const textSize = Math.max(8, Math.min(32, p.textSize ?? 14));
   const textGap = Math.max(2, Math.min(28, p.textGap ?? 8));
-  const textZone = p.showText ? textSize + textGap + 8 : 0;
-  const textOnTop = p.showText && p.textPosition === 'top';
+  const effectiveBottomGap = Math.max(textGap, guardExt + 2);
+  const textZone = p.showText ? textSize + (textOnTop ? textGap : effectiveBottomGap) + 6 : guardExt;
   const barsY = padY + (textOnTop ? textZone : 0);
   const totalH = padY * 2 + p.barHeight + textZone;
   const rr = Math.min(modW * 0.45, p.barRoundness * modW * 0.5);
@@ -367,10 +371,10 @@ function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: s
     const rawW = bar.w * modW;
     const w = Math.max(0.5, rawW * bwr);
     const x = padX + bar.x * modW + (rawW - w) / 2;
-    const h = bar.tall && p.showText && !textOnTop ? p.barHeight + 8 : p.barHeight;
+    const h = bar.tall && guardExt > 0 ? p.barHeight + guardExt : p.barHeight;
     parts.push(rectPath(x, barsY, w, h, rr));
   }
-  const textY = textOnTop ? padY + textSize : barsY + p.barHeight + textGap + textSize;
+  const textY = textOnTop ? padY + textSize : barsY + p.barHeight + effectiveBottomGap + textSize;
   return { d: parts.join(' '), totalW: p.width, totalH, padX, barsY, textY, textSize };
 }
 
@@ -471,7 +475,6 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
   const placedShapes = built.shapes.map((s) => ({ ...s, x: s.x + ox, y: s.y + oy }));
   const layerId = addVectorLayer(sessionId, docId, placedShapes, params.symbology.toUpperCase());
   if (!layerId) throw new Error('Could not insert barcode layer.');
-  patchLayer(sessionId, docId, layerId, { codeSpec: { kind: 'barcode', params: { ...params } } }, { record: false });
   let textLayerId: string | undefined;
   if (params.showText) {
     const { fg } = resolveCodeColors(params);
@@ -485,20 +488,63 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
     );
     if (tid) textLayerId = tid;
   }
+  patchLayer(
+    sessionId,
+    docId,
+    layerId,
+    { codeSpec: { kind: 'barcode', params: { ...params }, ...(textLayerId ? { textLayerId } : {}) } },
+    { record: false },
+  );
   return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
 }
 
-/** Updates an existing parametric 1D barcode vector layer in place, preserving its canvas position. */
-export function updateBarcodeLayer(sessionId: string, docId: string, layerId: string, params: BarcodeRenderParams): { layerId: string; displayText: string } {
+/** Updates an existing parametric 1D barcode vector layer (and its linked label text layer) in place. */
+export function updateBarcodeLayer(sessionId: string, docId: string, layerId: string, params: BarcodeRenderParams): { layerId: string; textLayerId?: string; displayText: string } {
   const doc = getDoc(sessionId, docId);
   const layer = doc?.layers.find((l): l is VectorLayer => l.id === layerId && l.type === 'vector');
   if (!layer) throw new Error('Barcode layer not found.');
   const ox = layer.shapes[0]?.x ?? 0;
   const oy = layer.shapes[0]?.y ?? 0;
   const built = barcodeToShapes(params, ox, oy);
+  const { fg } = resolveCodeColors(params);
+
+  let textLayerId = layer.codeSpec?.textLayerId;
+  const hasLinkedText = Boolean(textLayerId && doc?.layers.some((l) => l.id === textLayerId && l.type === 'text'));
+
+  if (params.showText) {
+    const textProps = {
+      name: `${params.symbology.toUpperCase()} Label`,
+      text: built.barcode.displayText,
+      x: ox,
+      y: Math.round(oy + built.textY - built.textSize),
+      width: built.totalW,
+      fontSize: built.textSize,
+      align: params.textAlign ?? 'center',
+      color: fg,
+      visible: true,
+    };
+    if (hasLinkedText && textLayerId) {
+      patchLayer(sessionId, docId, textLayerId, textProps);
+    } else {
+      const tid = addTextLayer(
+        sessionId,
+        docId,
+        built.barcode.displayText,
+        { x: textProps.x, y: textProps.y, width: textProps.width },
+        { fontFamily: 'Inter', fontSize: built.textSize, fontWeight: 500, align: params.textAlign ?? 'center', letterSpacing: 1.5, color: fg },
+        textProps.name,
+      );
+      textLayerId = tid ?? undefined;
+    }
+  } else if (hasLinkedText && textLayerId) {
+    deleteLayer(sessionId, docId, textLayerId);
+    textLayerId = undefined;
+  }
+
   patchLayer(sessionId, docId, layerId, {
+    name: params.symbology.toUpperCase(),
     shapes: built.shapes.map((s) => ({ ...s, id: uid('sh') })),
-    codeSpec: { kind: 'barcode', params: { ...params } },
+    codeSpec: { kind: 'barcode', params: { ...params }, ...(textLayerId ? { textLayerId } : {}) },
   });
-  return { layerId, displayText: built.barcode.displayText };
+  return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
 }
