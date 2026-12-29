@@ -79,6 +79,7 @@ export { IconFrame as Frame } from 'obra-icons-react';
 export { IconFilter as Funnel } from 'obra-icons-react';
 export { IconSpeedometer as Gauge } from 'obra-icons-react';
 export { IconCodeBranch as GitBranch } from 'obra-icons-react';
+export { IconGlobe as Globe } from 'obra-icons-react';
 export { IconGrid as Grid2X2 } from 'obra-icons-react';
 export { IconGrid as Grid2x2 } from 'obra-icons-react';
 export { IconGrid as Grid3X3 } from 'obra-icons-react';

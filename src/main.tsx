@@ -33,6 +33,7 @@ import './styles/composer.css';
 import './styles/media-capsule.css';
 import './styles/chat.css';
 import './styles/chat-cards.css';
+import './styles/web-research.css';
 import './styles/chat-profiles.css';
 import './styles/node.css';
 import './styles/node-system.css';

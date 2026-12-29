@@ -108,6 +108,7 @@ export const Funnel = makeIcon('lucide-funnel lucide-filter', LU.Funnel, PH.Funn
 export const GalleryVerticalEnd = makeIcon('lucide-gallery-vertical-end', LU.GalleryVerticalEnd, undefined, undefined);
 export const Gauge = makeIcon('lucide-gauge', LU.Gauge, PH.Gauge, OB.Gauge);
 export const GitBranch = makeIcon('lucide-git-branch', LU.GitBranch, PH.GitBranch, OB.GitBranch);
+export const Globe = makeIcon('lucide-globe', LU.Globe, PH.Globe, OB.Globe);
 export const Grid2X2 = makeIcon('lucide-grid-2x2 lucide-grid-2-x-2', LU.Grid2X2, PH.Grid2X2, OB.Grid2X2);
 export const Grid2x2 = makeIcon('lucide-grid-2x2 lucide-grid-2-x-2', LU.Grid2x2, PH.Grid2x2, OB.Grid2x2);
 export const Grid3X3 = makeIcon('lucide-grid-3x3 lucide-grid lucide-grid-3-x-3', LU.Grid3X3, PH.Grid3X3, OB.Grid3X3);

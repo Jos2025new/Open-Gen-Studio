@@ -89,6 +89,7 @@ export { FrameCornersIcon as Frame } from '@phosphor-icons/react';
 export { FunnelIcon as Funnel } from '@phosphor-icons/react';
 export { GaugeIcon as Gauge } from '@phosphor-icons/react';
 export { GitBranchIcon as GitBranch } from '@phosphor-icons/react';
+export { GlobeIcon as Globe } from '@phosphor-icons/react';
 export { GridFourIcon as Grid2X2 } from '@phosphor-icons/react';
 export { GridFourIcon as Grid2x2 } from '@phosphor-icons/react';
 export { GridNineIcon as Grid3X3 } from '@phosphor-icons/react';

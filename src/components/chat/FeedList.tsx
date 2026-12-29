@@ -23,8 +23,9 @@ import { CommandApprovalCard } from './CommandApprovalCard';
 import { ActivityBlock } from './ActivityBlock';
 import { QuestionsCard } from './QuestionsCard';
 import { SettingsCard } from './SettingsCard';
+import { WebResearchCard } from './WebResearchCard';
 
-type MetaFeedItem = Extract<FeedItem, { type: 'user' | 'assistant' | 'notice' | 'plan' | 'questions' | 'settings' | 'commands' }>;
+type MetaFeedItem = Extract<FeedItem, { type: 'user' | 'assistant' | 'notice' | 'plan' | 'questions' | 'settings' | 'commands' | 'web_research' }>;
 
 function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?: string }) {
   const s = buildMessageMetaSummary(item);
@@ -307,6 +308,13 @@ export const FeedItemView = memo(function FeedItemView({ item, sessionId, compac
     case 'generation':
       if (studio) return <StudioGeneration generationId={item.generationId} fallback={<GenerationCard generationId={item.generationId} compact={compact} initialOutputIndex={item.outputIndex} mirroredFrom={item.mirroredFrom} />} />;
       return <GenerationCard generationId={item.generationId} compact={compact} initialOutputIndex={item.outputIndex} mirroredFrom={item.mirroredFrom} />;
+    case 'web_research':
+      return (
+        <div className="feed-card-wrap">
+          <WebResearchCard item={item} sessionId={sessionId} />
+          <MessageMeta item={item} className="card-meta faint" />
+        </div>
+      );
     case 'notice':
       return <NoticeView item={item} sessionId={sessionId} />;
   }
@@ -320,6 +328,13 @@ export function matchesFeedSearch(item: FeedItem, query: string): boolean {
   }
   if (item.type === 'plan') {
     return item.plan.title.toLowerCase().includes(q) || (item.plan.summary ?? '').toLowerCase().includes(q);
+  }
+  if (item.type === 'web_research') {
+    return (
+      item.question.toLowerCase().includes(q) ||
+      item.queriesSent.some((x) => x.toLowerCase().includes(q)) ||
+      item.sources.some((s) => s.title.toLowerCase().includes(q) || s.domain.toLowerCase().includes(q))
+    );
   }
   return false;
 }

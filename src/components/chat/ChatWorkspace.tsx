@@ -42,6 +42,7 @@ export function ChatWorkspace() {
     const last = f?.[f.length - 1];
     if (!last) return '';
     if (last.type === 'assistant') return `${last.id}:${last.text.length}`;
+    if (last.type === 'web_research') return `${last.id}:${last.status}:${last.sources.length}`;
     if (last.type === 'activity') return `${last.id}:${last.entries.length}:${last.entries.reduce((n, e) => n + (e.kind === 'thinking' ? e.text.length : 0), 0)}:${last.endedAt ?? ''}`;
     return last.id;
   });

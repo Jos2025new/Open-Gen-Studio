@@ -10,6 +10,7 @@ import { AgentModelControls } from './AgentModelControls';
 import { MediaControls, ModelChip } from './MediaControls';
 import { ScrollRail } from './ScrollRail';
 import { StyleStripContent, StyleTabButton } from './StyleChip';
+import { WebResearchHint, WebToggle } from './WebToggle';
 
 export function AgentSend({ busy, canSend, submit, stop }: { busy: boolean; canSend: boolean; submit: () => void; stop: () => void }) {
   return busy ? (
@@ -44,9 +45,13 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
 
   if (agent) {
     return (
-      <div className="composer-media-bar is-agent-bar" aria-label="Mode settings" role="group">
-        {designer ? <span /> : <AgentMode />}
-        <div className="composer-agent-end">
+      <>
+        <div className="composer-media-bar is-agent-bar" aria-label="Mode settings" role="group">
+          <div className="composer-agent-start">
+            {designer ? null : <AgentMode />}
+            <WebToggle />
+          </div>
+          <div className="composer-agent-end">
           <button
             ref={optionsPop.ref}
             type="button"
@@ -90,6 +95,8 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
           {designer ? null : <AgentModelControls chatNodeId={chatNodeId} />}
         </div>
       </div>
+      <WebResearchHint />
+      </>
     );
   }
 
