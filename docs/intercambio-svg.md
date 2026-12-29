@@ -28,13 +28,13 @@ viaje no cambia nada; la imagen (resvg) es igual al píxel, con tolerancia de 1 
 | Puntas de flecha | `<marker data-ogs="tipo">` | Sí |
 | Rectángulo con rayas; esquinas suaves | `path` | Como trazado (misma imagen) |
 | Primitiva paramétrica (estrella…) | `path` con atributos de Inkscape | Como trazado; pierde los parámetros |
-| Texto | `<text>` o trazados | Como imagen |
+| Texto | `<text>`/`<tspan>` (+ `data-ogs-text` en vivo, `data-ogs="text-deco"` en barras) o trazados | Sí (editable con `runs[]`, `width`, `align`, `href`; como trazado si se exportó a curvas) |
+| QR y códigos de barras | `<path>` + `data-ogs-code` en la capa (+ etiqueta `<text>` enlazada) | Sí (`codeSpec` y `textLayerId` remapeado; paths compuestos > 20k se parten por subpath) |
 | Capa de píxeles | `<image>` | Como imagen |
 | Líneas de Lineart | Trazado relleno del contorno | Como trazado |
 | Máscara de píxeles, FX | `mask` (`mask-type="alpha"`), `filter`; destello de lente: imagen de lo que cubre, a 2×, con aviso | Como imagen |
 
-`data-ogs` no guarda datos: solo dice cómo leer la estructura estándar que lo acompaña. Si otro programa la cambia, el
-importador la lee como cualquier SVG. `minify` y PDF dejan fuera lo oculto y los atributos de editor.
+`data-ogs` marca estructura estándar (`shape`, `stroke-inside`, `stroke-outside`, `clip`, `text-deco`, marcadores); `data-ogs-text` y `data-ogs-code` conservan metadatos semánticos de ida y vuelta (texto enriquecido y receta paramétrica QR/barras). Si otro programa los omite o modifica, el importador lee el SVG estándar igualmente. `minify` y PDF dejan fuera lo oculto y los atributos de editor (`data-ogs*`).
 
 **Cambio visible:** el SVG normal ahora incluye lo oculto (como Inkscape e Illustrator). Antes se omitía.
 

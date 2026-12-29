@@ -5,7 +5,7 @@ import { transformShape } from '../affine';
 import { MAX_PATH_LENGTH } from '../path';
 import { pageBox } from '../shapeTransform';
 import { strokeReach, BLUR_MARGIN } from '../shapeLook';
-import { normalizePath } from './pathData';
+import { normalizePath, splitPathSubpaths } from './pathData';
 import { importGradient } from './gradients';
 import { numbers, parseLength } from './transforms';
 import { parseOpacity, parsePaint, type Paint, type Style } from './styles';
@@ -20,7 +20,7 @@ import { parseOpacity, parsePaint, type Paint, type Style } from './styles';
 type Box = { x: number; y: number; w: number; h: number };
 export interface ShapeCtx { ctm: Mat; ids: Map<string, Element>; vw: number; vh: number; fontSize: number }
 export type ShapeOutcome =
-  | { ok: true; shape: ShapeSpec; opacity: number; blend: BlendMode }
+  | { ok: true; shape: ShapeSpec; extraShapes?: ShapeSpec[]; opacity: number; blend: BlendMode }
   | { ok: false; reasons: string[]; hint: Box }
   | { ok: null };
 
@@ -54,9 +54,38 @@ export function buildShape(el: Element, style: Style, c: ShapeCtx): ShapeOutcome
   const len = (name: string, ref: number, fallback = 0) => parseLength(el.getAttribute(name), ref, c.fontSize) ?? fallback;
   const reasons: string[] = [];
   const fillPaint = parsePaint(style.fill ?? '#000000', style.color), strokePaint = parsePaint(style.stroke, style.color);
+
+  let rawPathD = '';
+  if (tag === 'polyline' || tag === 'polygon') {
+    const n = numbers(el.getAttribute('points'));
+    if (n.length < 4) return { ok: null };
+    rawPathD = Array.from({ length: Math.floor(n.length / 2) }, (_, i) => `${i ? 'L' : 'M'} ${n[2 * i]} ${n[2 * i + 1]}`).join(' ') + (tag === 'polygon' ? ' Z' : '');
+  } else if (tag === 'path') {
+    rawPathD = el.getAttribute('d') ?? '';
+  }
+
+  let localBbox: Box | null = null;
+  if (fillPaint.kind === 'ref' || strokePaint.kind === 'ref') {
+    if (tag === 'rect') {
+      const w = len('width', c.vw), h = len('height', c.vh);
+      if (w > 0 && h > 0) localBbox = { x: len('x', c.vw), y: len('y', c.vh), w, h };
+    } else if (tag === 'circle' || tag === 'ellipse') {
+      const r = len('r', Math.hypot(c.vw, c.vh) / Math.SQRT2);
+      const rxA = tag === 'circle' ? r : el.hasAttribute('rx') ? len('rx', c.vw) : null, ryA = tag === 'circle' ? r : el.hasAttribute('ry') ? len('ry', c.vh) : null;
+      const rx = rxA ?? ryA ?? 0, ry = ryA ?? rxA ?? 0;
+      if (rx > 0 && ry > 0) localBbox = { x: len('cx', c.vw) - rx, y: len('cy', c.vh) - ry, w: 2 * rx, h: 2 * ry };
+    } else if (tag === 'line') {
+      const x1 = len('x1', c.vw), y1 = len('y1', c.vh), x2 = len('x2', c.vw), y2 = len('y2', c.vh);
+      localBbox = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+    } else if (rawPathD) {
+      const lp = normalizePath(rawPathD);
+      if (lp) localBbox = lp.box;
+    }
+  }
+
   // A gradient the editor can hold is kept as an editable paint (gradients.ts); any other server is rasterized.
-  const fillGrad = fillPaint.kind === 'ref' ? importGradient(fillPaint.id, c) : null;
-  const strokeGrad = strokePaint.kind === 'ref' ? importGradient(strokePaint.id, c) : null;
+  const fillGrad = fillPaint.kind === 'ref' ? importGradient(fillPaint.id, c, localBbox) : null;
+  const strokeGrad = strokePaint.kind === 'ref' ? importGradient(strokePaint.id, c, localBbox) : null;
   for (const r of [fillGrad ? null : serverReason(fillPaint, c.ids), strokeGrad ? null : serverReason(strokePaint, c.ids)]) if (r && !reasons.includes(r)) reasons.push(r);
   const blur = blurOf(style, c.ids);
   if (blur === 'other') reasons.push('filter');
@@ -92,6 +121,7 @@ export function buildShape(el: Element, style: Style, c: ShapeCtx): ShapeOutcome
   if (!(k > 0)) return { ok: null };
 
   let shape: ShapeSpec;
+  let extraShapes: ShapeSpec[] | undefined;
   if (tag === 'rect') {
     const w = len('width', c.vw), h = len('height', c.vh);
     if (!(w > 0 && h > 0)) return { ok: null };
@@ -109,21 +139,28 @@ export function buildShape(el: Element, style: Style, c: ShapeCtx): ShapeOutcome
     const x1 = len('x1', c.vw), y1 = len('y1', c.vh);
     shape = transformShape({ type: 'line', x: x1, y: y1, w: len('x2', c.vw) - x1, h: len('y2', c.vh) - y1, ...base, fill: null } as ShapeSpec, c.ctm);
   } else {
-    let d = el.getAttribute('d') ?? '';
-    if (tag === 'polyline' || tag === 'polygon') {
-      const n = numbers(el.getAttribute('points'));
-      if (n.length < 4) return { ok: null };
-      d = Array.from({ length: Math.floor(n.length / 2) }, (_, i) => `${i ? 'L' : 'M'} ${n[2 * i]} ${n[2 * i + 1]}`).join(' ') + (tag === 'polygon' ? ' Z' : '');
-    }
-    const p = normalizePath(d, c.ctm);
+    const p = normalizePath(rawPathD, c.ctm);
     if (!p) return { ok: null };
-    if (p.d.length > MAX_PATH_LENGTH) reasons.push('long path');
-    const box = { x: p.box.x, y: p.box.y, w: Math.max(1, p.box.w), h: Math.max(1, p.box.h) };
-    shape = { type: 'path', d: p.d, box0: box, ...box, ...base, strokeWidth: sw * k, ...(typeof blur === 'number' ? { blur: blur * k } : {}) } as ShapeSpec;
+    const makePathShape = (dStr: string, b: Box): ShapeSpec => {
+      const box = { x: b.x, y: b.y, w: Math.max(1, b.w), h: Math.max(1, b.h) };
+      return { type: 'path', d: dStr, box0: box, ...box, ...base, strokeWidth: sw * k, ...(typeof blur === 'number' ? { blur: blur * k } : {}) } as ShapeSpec;
+    };
+    if (p.d.length > MAX_PATH_LENGTH) {
+      const chunks = p.subpaths > 1 ? splitPathSubpaths(p.d, MAX_PATH_LENGTH, style['fill-rule'] === 'evenodd') : null;
+      if (chunks && chunks.length > 0) {
+        shape = makePathShape(chunks[0].d, chunks[0].box);
+        if (chunks.length > 1) extraShapes = chunks.slice(1).map((ch) => makePathShape(ch.d, ch.box));
+      } else {
+        reasons.push('long path');
+        shape = makePathShape(p.d, p.box);
+      }
+    } else {
+      shape = makePathShape(p.d, p.box);
+    }
   }
   if (reasons.length) {
     const b = pageBox(shape), m = strokeReach(shape) + BLUR_MARGIN * (shape.blur ?? 0) + 1;
     return { ok: false, reasons, hint: { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m } };
   }
-  return { ok: true, shape, opacity: parseOpacity(style.opacity), blend: blendOf(style) };
+  return { ok: true, shape, ...(extraShapes ? { extraShapes } : {}), opacity: parseOpacity(style.opacity), blend: blendOf(style) };
 }

@@ -1,8 +1,8 @@
-import type { DesignDoc, Layer, LayerGroup, ObjectGroup, ShapeSpec, VectorLayer } from '../../types';
+import type { DesignDoc, Layer, LayerGroup, ObjectGroup, ShapeSpec, TextLayer, VectorLayer } from '../../types';
 import { uid } from '../../../lib/id';
 import { pinPaintMode } from '../paintMode';
 import { normalizeObjectTree } from '../objectTreeNormalize';
-import { createDoc, newRasterLayer, newVectorLayer } from '../doc';
+import { createDoc, newRasterLayer, newTextLayer, newVectorLayer } from '../doc';
 import { withPages } from '../pages';
 import { ARTBOARD_SELECTOR, fromIllustrator, isArtboardRect, parseSvgPages } from '../pagesSvg';
 import { sanitizeSvg } from './sanitize';
@@ -63,7 +63,18 @@ function vectorLayer(name: string, items: ShapeItem[]): VectorLayer {
     } as ShapeSpec;
   }));
   const p = items[0].place;
-  return normalizeObjectTree({ ...layer, visible: !p.hidden, locked: p.locked, opacity: p.opacity, blend: p.blend, ...(groups.length ? { objectGroups: groups } : {}) });
+  const codeSpec = p.codeSpec
+    ? { kind: p.codeSpec.kind, params: { ...(p.codeSpec.params ?? {}) }, ...(p.codeSpec.textLayerId ? { textLayerId: p.codeSpec.textLayerId } : {}) }
+    : undefined;
+  return normalizeObjectTree({
+    ...layer,
+    visible: !p.hidden,
+    locked: p.locked,
+    opacity: p.opacity,
+    blend: p.blend,
+    ...(groups.length ? { objectGroups: groups } : {}),
+    ...(codeSpec ? { codeSpec } : {}),
+  });
 }
 
 /** Parse, sanitize, walk and rasterize; the document is built here but not stored. */
@@ -85,15 +96,21 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
   }
   const report: ImportReport = { editable: 0, rasterized: 0, reasons: {}, removed: clean.stats, warnings: [...walked.warnings] };
   const doc = createDoc(name, walked.width, walked.height, null);
-  const layers: Layer[] = [], places: Place[] = [], buffers = new Map<string, HTMLCanvasElement>(), used = new Map<string, number>();
+  const layers: Layer[] = [], places: Place[] = [], rawPlaces: Place[] = [], buffers = new Map<string, HTMLCanvasElement>(), used = new Map<string, number>();
+  const sourceIdToLayerId = new Map<string, string>();
+  const placeTextLayerId = new Map<Place, string>();
   let pending: ShapeItem[] = [];
 
   const unique = (base: string) => { const n = (used.get(base) ?? 0) + 1; used.set(base, n); return n === 1 ? base : `${base} ${n}`; };
   const sub = new Set<Layer>();
-  const add = (layer: Layer, place: Place) => { layers.push(layer); places.push(top(place)); if (top(place) !== place) sub.add(layer); };
+  const add = (layer: Layer, place: Place) => { layers.push(layer); places.push(top(place)); rawPlaces.push(place); if (top(place) !== place) sub.add(layer); };
   const flush = () => {
     if (!pending.length) return;
-    add(vectorLayer(unique(pending[0].place.name ?? 'Shapes'), pending), pending[0].place);
+    const p = pending[0].place;
+    const defaultName = p.codeSpec?.kind === 'qr' ? 'QR Code' : p.codeSpec?.kind === 'barcode' ? 'Barcode' : 'Shapes';
+    const layer = vectorLayer(unique(p.name ?? defaultName), pending);
+    if (p.sourceId) sourceIdToLayerId.set(p.sourceId, layer.id);
+    add(layer, p);
     report.editable += pending.length;
     pending = [];
   };
@@ -126,6 +143,26 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
       pending.push(item);
       continue;
     }
+    if (item.kind === 'text') {
+      flush();
+      const base = item.label ?? (item.sourceId ? item.place.name : null) ?? 'Text';
+      const { x, y, width, text: content, transform, ...styleFields } = item.layer;
+      const baseLayer = newTextLayer(unique(base), content, { x, y, width }, styleFields);
+      const blend = item.blend !== 'normal' ? item.blend : [...item.groups].reverse().find((g) => g.blend !== 'normal')?.blend ?? item.place.blend;
+      const textLayer: TextLayer = {
+        ...baseLayer,
+        ...(transform ? { transform } : {}),
+        visible: !whole(item, 'hidden'),
+        locked: whole(item, 'locked'),
+        opacity: item.groups.reduce((o, g) => o * g.opacity, item.place.opacity * item.opacity),
+        blend,
+      };
+      if (item.sourceId) sourceIdToLayerId.set(item.sourceId, textLayer.id);
+      if (!placeTextLayerId.has(item.place)) placeTextLayerId.set(item.place, textLayer.id);
+      add(textLayer, item.place);
+      report.editable++;
+      continue;
+    }
     flush();
     const r = rasters.get(item);
     if (!r) { report.warnings.push(`${item.reasons[0]} element could not be drawn and was skipped`); continue; }
@@ -139,6 +176,24 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     for (const k of item.reasons) report.reasons[k] = (report.reasons[k] ?? 0) + 1;
   }
   flush();
+  // Remap parametric barcode textLayerId references to the newly imported TextLayer ids.
+  for (let i = 0; i < layers.length; i++) {
+    const l = layers[i];
+    if (l.type !== 'vector' || !l.codeSpec) continue;
+    const oldTextId = l.codeSpec.textLayerId;
+    if (oldTextId) {
+      const mapped = sourceIdToLayerId.get(oldTextId);
+      layers[i] = {
+        ...l,
+        codeSpec: mapped
+          ? { ...l.codeSpec, textLayerId: mapped }
+          : { kind: l.codeSpec.kind, params: l.codeSpec.params },
+      };
+    } else if (l.codeSpec.kind === 'barcode') {
+      const siblingText = placeTextLayerId.get(rawPlaces[i]);
+      if (siblingText) layers[i] = { ...l, codeSpec: { ...l.codeSpec, textLayerId: siblingText } };
+    }
+  }
   // An SVG layer that came out as several layers (pictures between its shapes) or that holds sublayers is a folder with its name.
   const groups: LayerGroup[] = [];
   const folders = new Map<Place, string>();

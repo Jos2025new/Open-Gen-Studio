@@ -108,23 +108,50 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
   if (!isSvgText(text)) return null;
   const res = await importSvg(text, 'Pasted', async () => null);
   if ('error' in res) throw new Error(`Could not paste the SVG: ${res.error}`);
-  const vecLayers = res.doc.layers.filter((l): l is VectorLayer => l.type === 'vector' && l.shapes.length > 0);
+  const editableLayers = res.doc.layers.filter((l) => (l.type === 'vector' && l.shapes.length > 0) || l.type === 'text');
+  if (!editableLayers.length) return null;
+  const vecLayers = editableLayers.filter((l): l is VectorLayer => l.type === 'vector');
+  const textLayers = editableLayers.filter((l) => l.type === 'text');
   const shapes = vecLayers.flatMap((l) => l.shapes);
-  const box = picksBox(shapes);
-  if (!box) return null;
+  const boxes: Array<{ x: number; y: number; w: number; h: number }> = [];
+  const sBox = picksBox(shapes);
+  if (sBox) boxes.push(sBox);
+  for (const tl of textLayers) {
+    const estW = tl.width > 0 ? tl.width : Math.max(tl.fontSize, tl.text.length * tl.fontSize * 0.56);
+    const estH = Math.max(1, tl.text.split('\n').length) * tl.fontSize * tl.lineHeight;
+    boxes.push({ x: tl.x, y: tl.y, w: estW, h: estH });
+  }
+  if (!boxes.length) return null;
+  const minX = Math.min(...boxes.map((b) => b.x)), minY = Math.min(...boxes.map((b) => b.y));
+  const box = { x: minX, y: minY, w: Math.max(...boxes.map((b) => b.x + b.w)) - minX, h: Math.max(...boxes.map((b) => b.y + b.h)) - minY };
   const [dx, dy] = !at.inPlace && at.view ? centerOn(box, at.view) : [0, 0];
-  const rich = vecLayers.length > 1 || vecLayers.some((l) => l.opacity < 1 || l.blend !== 'normal' || !l.visible || (l.objectGroups?.length ?? 0) > 0);
+  const rich = textLayers.length > 0 || vecLayers.length > 1 || vecLayers.some((l) => l.opacity < 1 || l.blend !== 'normal' || !l.visible || (l.objectGroups?.length ?? 0) > 0 || !!l.codeSpec);
   if (!rich) return insertShapes(sessionId, docId, shapes, dx, dy);
-  const addedLayers = vecLayers.map((src) => ({ ...(translateLayer(cloneLayer(src), dx, dy) as VectorLayer), name: src.name }));
-  const picks: ObjectPick[] = addedLayers.map((l) => ({ layerId: l.id, ids: l.shapes.map((s) => s.id) }));
+  const idMap = new Map<string, string>();
+  const addedLayers = editableLayers.map((src) => {
+    const cloned = translateLayer(cloneLayer(src), dx, dy);
+    idMap.set(src.id, cloned.id);
+    return { ...cloned, name: src.name };
+  });
+  for (let i = 0; i < addedLayers.length; i++) {
+    const src = editableLayers[i];
+    const dst = addedLayers[i];
+    if (src.type === 'vector' && src.codeSpec?.textLayerId && dst.type === 'vector' && dst.codeSpec) {
+      const mapped = idMap.get(src.codeSpec.textLayerId);
+      if (mapped) addedLayers[i] = { ...dst, codeSpec: { ...dst.codeSpec, textLayerId: mapped } };
+    }
+  }
+  const picks: ObjectPick[] = addedLayers
+    .filter((l): l is VectorLayer => l.type === 'vector')
+    .map((l) => ({ layerId: l.id, ids: l.shapes.map((s) => s.id) }));
   mutateDoc(sessionId, docId, (d) => ({
     ...d,
     layers: [...d.layers, ...addedLayers],
     activeLayerId: addedLayers[addedLayers.length - 1]?.id ?? d.activeLayerId,
     updatedAt: Date.now(),
   }));
-  setObjectPicks(docId, picks);
-  return picks.flatMap((p) => p.ids);
+  if (picks.length) setObjectPicks(docId, picks);
+  return addedLayers.flatMap((l) => (l.type === 'vector' ? l.shapes.map((s) => s.id) : [l.id]));
 }
 
 // ------------------------------------------------------------------ duplicate

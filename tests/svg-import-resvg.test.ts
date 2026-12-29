@@ -21,8 +21,10 @@ beforeAll(async () => {
 });
 
 describe('resvg rasterizer', () => {
-  it('draws the gradient shape alone at its own box, red on the left and blue on the right', async () => {
-    const clean = sanitizeSvg(readFileSync('tests/fixtures/inkscape-sample.svg', 'utf8'));
+  it('draws a non-editable gradient shape (spreadMethod=reflect) alone at its own box, red on the left and blue on the right', async () => {
+    const raw = readFileSync('tests/fixtures/inkscape-sample.svg', 'utf8')
+      .replace('<linearGradient id="grad1"', '<linearGradient id="grad1" spreadMethod="reflect"');
+    const clean = sanitizeSvg(raw);
     if ('error' in clean) throw new Error(clean.error);
     const walked = walkSvg(clean.root);
     const item = walked.items.find((i) => i.kind === 'raster' && i.reasons[0] === 'gradient');

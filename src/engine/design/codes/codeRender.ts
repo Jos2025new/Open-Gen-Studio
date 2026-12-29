@@ -94,13 +94,11 @@ export const DEFAULT_BARCODE_PARAMS: BarcodeRenderParams = {
   textPosition: 'bottom',
 };
 
-const SAFE_LOGO_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
+import { isSafeLogoDataUrl } from '../svgImport/codeMeta';
+export { isSafeLogoDataUrl };
+
 const KAPPA = 0.55228475; // cubic Bezier quarter-circle constant
 const MAX_QR_SHAPE_PATH = 18_000; // safely under OGS MAX_PATH_LENGTH (20_000)
-
-export function isSafeLogoDataUrl(url?: string): url is string {
-  return typeof url === 'string' && SAFE_LOGO_DATA_RE.test(url.trim());
-}
 
 function resolveCodeColors(p: { fgColor: string; bgColor: string; invertColors: boolean }): { fg: string; bg: string } {
   return {

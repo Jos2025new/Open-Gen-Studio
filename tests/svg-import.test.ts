@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { DesignDoc, RasterLayer, VectorLayer } from '../src/engine/types';
+import type { DesignDoc, VectorLayer } from '../src/engine/types';
 
 vi.mock('../src/lib/idb', () => ({ stateDb: { get: async () => undefined, set: async () => undefined }, cacheDb: { get: async () => undefined }, blobDb: { set: async () => undefined } }));
 
@@ -32,12 +32,12 @@ async function load(rasterizer = fakeRasterizer()) {
 const groupName = (d: DesignDoc, l: { groupId?: string }) => d.groups?.find((g) => g.id === l.groupId)?.name;
 
 describe('Inkscape SVG import: structure', () => {
-  it('page size comes from width/height; Inkscape layers are layers, in order; one split by pictures is a folder with its name', async () => {
+  it('page size comes from width/height; Inkscape layers are layers, in order; one split by text is a folder with its name', async () => {
     const { doc } = await load();
     expect([doc.width, doc.height]).toEqual([Math.round(210 * 96 / 25.4), Math.round(297 * 96 / 25.4)]);
-    // Paint order is the document order. Formas holds a blurred ellipse, a gradient picture, a text picture and a group.
+    // Paint order is the document order. Formas holds a blurred ellipse + objectBoundingBox gradient rect, an editable text layer, and a group.
     expect(doc.layers.map((l) => [l.type, l.name, groupName(doc, l)])).toEqual([
-      ['vector', 'Fondo', undefined], ['vector', 'Formas', 'Formas'], ['raster', 'gradrect', 'Formas'], ['raster', 'Text', 'Formas'], ['vector', 'Formas 2', 'Formas'],
+      ['vector', 'Fondo', undefined], ['vector', 'Formas', 'Formas'], ['text', 'Text', 'Formas'], ['vector', 'Formas 2', 'Formas'],
       ['vector', 'Oculta', undefined], ['vector', 'Bloqueada', undefined],
     ]);
     expect(doc.groups?.map((g) => g.name)).toEqual(['Formas']);
@@ -45,7 +45,7 @@ describe('Inkscape SVG import: structure', () => {
 
   it('a group is an object group inside its layer; shapes keep their name, not Inkscape\'s automatic ids', async () => {
     const { doc } = await load();
-    const after = doc.layers[4] as VectorLayer;
+    const after = doc.layers[3] as VectorLayer;
     expect(after.objectGroups?.map((g) => [g.name, g.parentId])).toEqual([['Grupo uno', undefined]]);
     expect(after.shapes.map((s) => [s.name, s.groupId])).toEqual([['special', after.objectGroups![0].id]]);
     // r1 and p1 are ids Inkscape gives by itself: no name.
@@ -65,7 +65,7 @@ describe('Inkscape SVG import: structure', () => {
     expect(by('Fondo').visible).toBe(true);
     expect(by('Bloqueada').locked).toBe(true);
     expect(by('Fondo').locked).toBe(false);
-    expect(doc.layers.filter((l) => groupName(doc, l) === 'Formas').map((l) => l.opacity)).toEqual([0.5, 0.5, 0.5, 0.5]);
+    expect(doc.layers.filter((l) => groupName(doc, l) === 'Formas').map((l) => l.opacity)).toEqual([0.5, 0.5, 0.5]);
     expect(by('Fondo').opacity).toBe(1);
   });
 });
@@ -108,36 +108,31 @@ describe('Inkscape SVG import: editable shapes', () => {
 
   it('circle: ellipse; an id rule from <style> gives its fill', async () => {
     const { doc } = await load();
-    const c = (doc.layers[4] as VectorLayer).shapes[0];
+    const c = (doc.layers[3] as VectorLayer).shapes[0];
     expect(c).toMatchObject({ type: 'ellipse', fill: '#ff00ff' });
     expect(c.w).toBeCloseTo(20 * K, 3);
   });
 });
 
-describe('Inkscape SVG import: what is rasterized', () => {
-  it('gradient fill and text become picture layers at their box and order, with the report to say so', async () => {
+describe('Inkscape SVG import: editable gradients & text + raster fallback', () => {
+  it('objectBoundingBox linear gradient and <text> import as editable shape & TextLayer with 0 rasterizations', async () => {
     const calls: Array<{ reasons: string[]; svg: string; text: boolean }> = [];
     const { doc, report } = await load(fakeRasterizer(calls));
-    const g = doc.layers[2] as RasterLayer, t = doc.layers[3] as RasterLayer;
-    expect([g.type, t.type]).toEqual(['raster', 'raster']);
-    expect(g.name).toBe('gradrect');
-    expect(g.x).toBeCloseTo(20 * K - 1, 1); // the box includes the stroke reach margin
-    expect(g.y).toBeCloseTo(150 * K - 1, 1);
-    expect(g.width).toBeCloseTo(40 * K + 2, 1);
-    expect(g.height).toBeCloseTo(20 * K + 2, 1);
-    expect(t.name).toBe('Text');
-    expect(t.x).toBeCloseTo(20 * K, 1);
-    expect(t.y).toBeLessThan(200 * K);
-    expect(t.y + t.height).toBeGreaterThan(200 * K);
-    expect(calls.map((c) => c.reasons)).toEqual([['gradient'], ['text']]);
-    expect(calls[1].text).toBe(true);
-    // Each standalone SVG carries the paint server it needs and its inherited style, but not the layer's opacity.
-    expect(calls[0].svg).toContain('<linearGradient id="grad1"');
-    expect(calls[0].svg).toContain('id="gradrect"');
-    expect(calls[1].svg).toContain('font-size:12px');
-    expect(calls[1].svg).not.toContain('opacity:0.5');
-    expect(report).toMatchObject({ editable: 6, rasterized: 2, reasons: { gradient: 1, text: 1 } });
-    expect(describeReport(report)).toBe('6 editable, 2 rasterized (gradient ×1, text ×1).');
+    const shapesLayer = doc.layers[1] as VectorLayer;
+    const gradRect = shapesLayer.shapes[1];
+    expect(gradRect.name).toBe('gradrect');
+    expect(gradRect.fillGradient?.kind).toBe('linear');
+    expect(gradRect.fillGradient?.x1).toBeCloseTo(20 * K, 1);
+    expect(gradRect.fillGradient?.x2).toBeCloseTo(60 * K, 1);
+    const textLayer = doc.layers[2];
+    expect(textLayer.type).toBe('text');
+    if (textLayer.type === 'text') {
+      expect(textLayer.text).toBe('Hola');
+      expect(textLayer.fontSize).toBeCloseTo(12 * K, 1);
+    }
+    expect(calls).toHaveLength(0);
+    expect(report).toMatchObject({ editable: 8, rasterized: 0, reasons: {} });
+    expect(describeReport(report)).toBe('8 editable, 0 rasterized.');
   });
 
   it('a clip-path on a group rasterizes the whole group once', async () => {

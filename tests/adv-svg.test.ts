@@ -138,7 +138,7 @@ describe('importar SVG: anidado y <use> repetido', () => {
 
   it('does not reject unused cyclic definitions beside raster content', async () => {
     const raster = vi.fn(fakeRaster);
-    const res = await importSvg(svgOf('<defs><g id="unused"><use href="#unused"/></g></defs><text x="10" y="30">Visible</text>'), 't', raster);
+    const res = await importSvg(svgOf('<defs><g id="unused"><use href="#unused"/></g><path id="tp" d="M0 10 L100 10"/></defs><text><textPath href="#tp">Visible</textPath></text>'), 't', raster);
     expect('doc' in res).toBe(true);
     expect(raster).toHaveBeenCalledTimes(1);
   });

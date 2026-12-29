@@ -9,8 +9,9 @@ import {
   computeGs1CheckDigit,
   type BarcodeSymbology,
 } from './barcodeEncoder';
-import { isSafeLogoDataUrl, type BarcodeRenderParams, type QrRenderParams } from './codeRender';
+import { type BarcodeRenderParams, type QrRenderParams } from './codeRender';
 import { DEFAULT_QR_PAYLOAD_FIELDS, parseQrPayloadToFields, type QrPayloadFields, type QrPayloadKind } from './payloads';
+import { decodeOgsSvgCodeDom } from '../svgImport/codeMeta';
 
 export { parseQrPayloadToFields };
 
@@ -25,119 +26,29 @@ export interface DecodedExternalCode {
   payloadFields?: Partial<QrPayloadFields>;
 }
 
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,6}$/;
-const QR_ECCS = new Set(['L', 'M', 'Q', 'H']);
-const QR_MODULES = new Set(['square', 'rounded', 'dots', 'diamond']);
-const QR_CORNERS = new Set(['square', 'rounded', 'dot']);
-const BC_SYMS = new Set<BarcodeSymbology>(['code128', 'ean13', 'upca', 'code39', 'itf14']);
-const BC_ALIGN = new Set(['left', 'center', 'right']);
-const BC_POS = new Set(['bottom', 'top']);
-
-const clampNum = (v: unknown, min: number, max: number): number | undefined =>
-  typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : undefined;
-const asBool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
-const asHex = (v: unknown): string | undefined => (typeof v === 'string' && HEX_COLOR_RE.test(v.trim()) ? v.trim() : undefined);
-
-function sanitizeQrMeta(raw: Record<string, unknown>): Partial<QrRenderParams> {
-  const out: Partial<QrRenderParams> = {};
-  if (typeof raw.data === 'string' && raw.data.length > 0 && raw.data.length <= 4296) out.data = raw.data;
-  if (typeof raw.ecc === 'string' && QR_ECCS.has(raw.ecc)) out.ecc = raw.ecc as QrRenderParams['ecc'];
-  if (typeof raw.moduleStyle === 'string' && QR_MODULES.has(raw.moduleStyle)) out.moduleStyle = raw.moduleStyle as QrRenderParams['moduleStyle'];
-  if (typeof raw.cornerStyle === 'string' && QR_CORNERS.has(raw.cornerStyle)) out.cornerStyle = raw.cornerStyle as QrRenderParams['cornerStyle'];
-  const size = clampNum(raw.size, 64, 4096); if (size !== undefined) out.size = size;
-  const qz = clampNum(raw.quietZone, 0, 16); if (qz !== undefined) out.quietZone = Math.round(qz);
-  const rd = clampNum(raw.roundness, 0, 1); if (rd !== undefined) out.roundness = rd;
-  const pr = clampNum(raw.plateRadius, 0, 128); if (pr !== undefined) out.plateRadius = pr;
-  const ls = clampNum(raw.logoScale, 0.1, 0.3); if (ls !== undefined) out.logoScale = ls;
-  const fg = asHex(raw.fgColor); if (fg) out.fgColor = fg;
-  const bg = asHex(raw.bgColor); if (bg) out.bgColor = bg;
-  const sb = asBool(raw.showBackground); if (sb !== undefined) out.showBackground = sb;
-  const inv = asBool(raw.invertColors); if (inv !== undefined) out.invertColors = inv;
-  const hide = asBool(raw.hideDotsBehindLogo); if (hide !== undefined) out.hideDotsBehindLogo = hide;
-  if (typeof raw.logoDataUrl === 'string' && isSafeLogoDataUrl(raw.logoDataUrl)) out.logoDataUrl = raw.logoDataUrl.trim();
-  return out;
-}
-
-function sanitizeBarcodeMeta(raw: Record<string, unknown>): Partial<BarcodeRenderParams> {
-  const out: Partial<BarcodeRenderParams> = {};
-  if (typeof raw.symbology === 'string' && BC_SYMS.has(raw.symbology as BarcodeSymbology)) out.symbology = raw.symbology as BarcodeSymbology;
-  if (typeof raw.data === 'string' && raw.data.length > 0 && raw.data.length <= 256) out.data = raw.data;
-  const width = clampNum(raw.width, 80, 4096); if (width !== undefined) out.width = width;
-  const bh = clampNum(raw.barHeight, 16, 1024); if (bh !== undefined) out.barHeight = bh;
-  const qz = clampNum(raw.quietZone, 0, 32); if (qz !== undefined) out.quietZone = Math.round(qz);
-  const br = clampNum(raw.barRoundness, 0, 1); if (br !== undefined) out.barRoundness = br;
-  const bwr = clampNum(raw.barWidthRatio, 0.7, 1.05); if (bwr !== undefined) out.barWidthRatio = bwr;
-  const pr = clampNum(raw.plateRadius, 0, 48); if (pr !== undefined) out.plateRadius = pr;
-  const py = clampNum(raw.padY, 0, 96); if (py !== undefined) out.padY = py;
-  const ts = clampNum(raw.textSize, 8, 48); if (ts !== undefined) out.textSize = ts;
-  const tg = clampNum(raw.textGap, 2, 48); if (tg !== undefined) out.textGap = tg;
-  const fg = asHex(raw.fgColor); if (fg) out.fgColor = fg;
-  const bg = asHex(raw.bgColor); if (bg) out.bgColor = bg;
-  const sb = asBool(raw.showBackground); if (sb !== undefined) out.showBackground = sb;
-  const inv = asBool(raw.invertColors); if (inv !== undefined) out.invertColors = inv;
-  const st = asBool(raw.showText); if (st !== undefined) out.showText = st;
-  if (typeof raw.textAlign === 'string' && BC_ALIGN.has(raw.textAlign)) out.textAlign = raw.textAlign as BarcodeRenderParams['textAlign'];
-  if (typeof raw.textPosition === 'string' && BC_POS.has(raw.textPosition)) out.textPosition = raw.textPosition as BarcodeRenderParams['textPosition'];
-  return out;
-}
-
-/** Extracts lossless parametric metadata (plus any external fill color edits) from an OGS-exported SVG. */
+/** Extracts lossless parametric metadata (plus any external fill color edits) from an OGS-exported SVG via DOMParser. */
 export function decodeOgsSvgCode(svgText: string): DecodedExternalCode | null {
-  const m = svgText.match(/data-ogs-code="([^"]+)"/);
-  if (!m) return null;
-  try {
-    const unescaped = m[1]
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&');
-    const meta = JSON.parse(unescaped) as {
-      mode?: 'qr' | 'barcode';
-      qr?: Record<string, unknown>;
-      barcode?: Record<string, unknown>;
+  const decoded = decodeOgsSvgCodeDom(svgText);
+  if (!decoded) return null;
+  if (decoded.mode === 'qr' && decoded.qrParams) {
+    const parsed = parseQrPayloadToFields(decoded.rawValue);
+    return {
+      mode: 'qr',
+      rawValue: decoded.rawValue,
+      source: 'ogs-svg',
+      qrParams: decoded.qrParams,
+      payloadKind: parsed.kind,
+      payloadFields: { ...DEFAULT_QR_PAYLOAD_FIELDS, ...parsed.fields },
     };
-    // Pick up external fill edits on background <rect> (ignoring logo backdrop) and <path>, plus safe raster logo <image>
-    const bgRectTag = [...svgText.matchAll(/<rect\b[^>]*>/gi)].find((r) => !/data-ogs-logo-bg=/i.test(r[0]))?.[0];
-    const rectFill = bgRectTag?.match(/\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
-    const pathFill = svgText.match(/<path\b[^>]*\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
-    const rawLogoHref = svgText.match(/<image\b[^>]*\bhref="([^"]+)"/i)?.[1];
-    const logoHref = isSafeLogoDataUrl(rawLogoHref) ? rawLogoHref.trim() : undefined;
-
-    if (meta.mode === 'qr' && meta.qr && typeof meta.qr === 'object') {
-      const qr = sanitizeQrMeta(meta.qr);
-      if (!qr.data) return null;
-      const bgFill = qr.showBackground === false ? undefined : rectFill;
-      const colors = qr.invertColors
-        ? { ...(bgFill ? { fgColor: bgFill } : {}), ...(pathFill ? { bgColor: pathFill } : {}) }
-        : { ...(pathFill ? { fgColor: pathFill } : {}), ...(bgFill ? { bgColor: bgFill } : {}) };
-      const parsed = parseQrPayloadToFields(qr.data);
-      return {
-        mode: 'qr',
-        rawValue: qr.data,
-        source: 'ogs-svg',
-        qrParams: { ...qr, ...colors, ...(logoHref ? { logoDataUrl: logoHref } : {}) },
-        payloadKind: parsed.kind,
-        payloadFields: { ...DEFAULT_QR_PAYLOAD_FIELDS, ...parsed.fields },
-      };
-    }
-    if (meta.mode === 'barcode' && meta.barcode && typeof meta.barcode === 'object') {
-      const bc = sanitizeBarcodeMeta(meta.barcode);
-      if (!bc.data || !bc.symbology) return null;
-      const bgFill = bc.showBackground === false ? undefined : rectFill;
-      const colors = bc.invertColors
-        ? { ...(bgFill ? { fgColor: bgFill } : {}), ...(pathFill ? { bgColor: pathFill } : {}) }
-        : { ...(pathFill ? { fgColor: pathFill } : {}), ...(bgFill ? { bgColor: bgFill } : {}) };
-      return {
-        mode: 'barcode',
-        symbology: bc.symbology,
-        rawValue: bc.data,
-        source: 'ogs-svg',
-        barcodeParams: { ...bc, ...colors },
-      };
-    }
-  } catch {
-    return null;
+  }
+  if (decoded.mode === 'barcode' && decoded.barcodeParams) {
+    return {
+      mode: 'barcode',
+      symbology: decoded.symbology,
+      rawValue: decoded.rawValue,
+      source: 'ogs-svg',
+      barcodeParams: decoded.barcodeParams,
+    };
   }
   return null;
 }

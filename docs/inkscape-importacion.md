@@ -21,18 +21,20 @@ El Designer importa `.svg` (botón «Import image») como un diseño nuevo; el �
 | `clip-path` rectangular que no corta nada (la página, un marco de Figma, la caja de Canva) | Se ignora; no rasteriza |
 | Formas consecutivas de la misma capa | Una capa vectorial |
 | rect (x, y, w, h, rx, ry), circle, ellipse, line, polyline, polygon | Rectángulo, elipse, línea o trazado editable |
-| path | Trazado con `d` completo (relativos, H, V, S, T y arcos pasan a M L C Q Z; los arcos, a Béziers). Más de 20 000 caracteres: se rasteriza |
+| path | Trazado con `d` completo (relativos, H, V, S, T y arcos pasan a M L C Q Z; los arcos, a Béziers). Paths compuestos > 20 000 caracteres se parten por subpath (conservando huecos `evenodd`); solo un subpath indivisible > 20 000 se rasteriza |
 | fill, stroke, stroke-width, linejoin, linecap, miterlimit, dasharray y dashoffset (en anchos de trazo), paint-order | Los mismos campos de la forma. Sin valor, SVG usa unión inglete y punta recta (no las de OGS) y se escriben así |
 | fill-opacity, stroke-opacity (y el alfa de rgba) | `fillOpacity`, `strokeOpacity` |
 | fill-rule evenodd | `fillRule: 'evenodd'` |
 | `filter` con un solo `feGaussianBlur` (σ igual en x e y) | `blur` (σ), como indica [inkscape-formas.md](inkscape-formas.md) |
 | transform | Escala y traslación van a la geometría; giro e inclinación de rect y elipse, a `rot`; en trazados, a los puntos |
-| `linearGradient` o `radialGradient` con `gradientUnits="userSpaceOnUse"`, `spreadMethod` pad (o ausente), paradas propias o heredadas por `xlink:href`, `gradientTransform` afín y foco sin mover | Degradado editable en coordenadas de página (`fillGradient`, `strokeGradient`; [gradients.ts](../src/engine/design/svgImport/gradients.ts)). Radial con `gradientTransform` no uniforme o con foco movido: se rasteriza |
+| `linearGradient` o `radialGradient` (`userSpaceOnUse` y `objectBoundingBox`), `spreadMethod` pad (o ausente), paradas propias o heredadas por `href`/`xlink:href`, `gradientTransform` afín y foco sin mover | Degradado editable en coordenadas de página (`fillGradient`, `strokeGradient`; [gradients.ts](../src/engine/design/svgImport/gradients.ts)). Radial no uniforme (caja no cuadrada o `gradientTransform` sesgado) o con foco movido: se rasteriza |
+| `<text>` y `<tspan>` (y capas OGS con `data-ogs-text`) | `TextLayer` editable con `runs[]`, multilínea, alineación, `letterSpacing`, enlaces y `transform` ([text.ts](../src/engine/design/svgImport/text.ts)). Solo `<textPath>`, escritura vertical, `flowRoot`, filtros/máscaras o métricas por glifo (`dx`/`dy` múltiples, `textLength`) caen a raster |
+| `<g>` o `<svg>` con `data-ogs-code` | `VectorLayer` paramétrico con `codeSpec` y enlace `textLayerId` remapeado ([codeMeta.ts](../src/engine/design/svgImport/codeMeta.ts)) |
 | `use` y `symbol` dentro del documento | Se expanden en su sitio (con `x`, `y`, `viewBox`) |
 
 ## Qué se rasteriza
 
-Solo ese elemento, con su estilo heredado, en su caja ya transformada, como capa de píxeles en su posición y orden: relleno o trazo con **gradiente** no convertible (`objectBoundingBox`, `spreadMethod` reflect o repeat, foco movido, `gradientTransform` que sesga un radial) o **pattern**, **texto** (`text`, `flowRoot`), **clip-path**, **mask**, **filtros** que no sean un desenfoque simple, **markers**, **image**, trazados de más de 20 000 caracteres. Un `<g>` con filtro, clip-path o máscara se rasteriza entero. Motor: resvg-wasm (MPL-2.0, carga diferida) y, para texto o si falla tras tres intentos, el navegador con el SVG saneado del elemento. resvg no trae fuentes, por eso el texto va por el navegador.
+Solo ese elemento, con su estilo heredado, en su caja ya transformada, como capa de píxeles en su posición y orden: relleno o trazo con **gradiente** no convertible (`spreadMethod` reflect o repeat, foco movido, radial no uniforme) o **pattern**, **texto no representable** (`textPath`, escritura vertical, `flowRoot`, métricas por glifo), **clip-path**, **mask**, **filtros** que no sean un desenfoque simple, **markers** externos, **image**, o un subpath indivisible de más de 20 000 caracteres. Un `<g>` con filtro, clip-path o máscara se rasteriza entero. Motor: resvg-wasm (MPL-2.0, carga diferida) y, para texto o si falla tras tres intentos, el navegador con el SVG saneado del elemento.
 
 ## Limitaciones
 

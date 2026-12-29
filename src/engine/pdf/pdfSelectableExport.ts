@@ -2,6 +2,7 @@ import fontkit from '@pdf-lib/fontkit';
 import {
   beginText,
   endText,
+  LineCapStyle,
   PDFDocument,
   PDFName,
   PDFNumber,
@@ -21,13 +22,18 @@ import {
   type PDFPage,
 } from 'pdf-lib';
 import type { TextRun } from '../color/paintTypes';
-import type { DesignDoc, RasterLayer, TextLayer, VectorLayer } from '../types';
+import type { DesignDoc, RasterLayer, TextLayer, VectorLayer, VectorShape } from '../types';
 import { loadBundledFont } from '../design/exportFontFiles';
 import { woffToSfnt } from '../design/exportText';
+import { IDENTITY, multiply } from '../design/matrix';
 import { partitionLayersByPage } from '../design/pageOps';
 import { activePageOf, pagesOf } from '../design/pages';
+import { pathTransform } from '../design/path';
 import { getBuffer } from '../design/raster';
 import { indentOffsetPx } from '../design/richText';
+import { cornerRadii, roundRectPath } from '../design/shapeLook';
+import { shapeMatrix } from '../design/shapeTransform';
+import { normalizePath } from '../design/svgImport/pathData';
 import { hasStyledRuns, lineOffsetInRaw, splitLineRuns } from '../design/textLayout';
 import {
   PX_TO_PT,
@@ -110,6 +116,20 @@ function intersectsPage(minX: number, minY: number, w: number, h: number, pageX:
   return minX + w >= pageX && minX <= pageX + pageW && minY + h >= pageY && minY <= pageY + pageH;
 }
 
+function pdfLineCap(cap: VectorShape['cap']): LineCapStyle {
+  if (cap === 'round') return LineCapStyle.Round;
+  if (cap === 'square') return LineCapStyle.Projecting;
+  return LineCapStyle.Butt;
+}
+
+function pdfDashOpts(s: VectorShape, borderWidth: number): { borderDashArray?: number[]; borderDashPhase?: number } {
+  if (!s.dash?.length || !(borderWidth > 0)) return {};
+  return {
+    borderDashArray: s.dash.map((d) => Math.max(0, d * borderWidth)),
+    ...(s.dashOffset ? { borderDashPhase: s.dashOffset * borderWidth } : {}),
+  };
+}
+
 function drawVectorLayerOnPdf(
   pdfPage: PDFPage,
   layer: VectorLayer,
@@ -136,16 +156,37 @@ function drawVectorLayerOnPdf(
     const minY = Math.min(s.y, s.y + s.h);
     const w = Math.abs(s.w);
     const h = Math.abs(s.h);
+    const dash = pdfDashOpts(s, borderWidth);
+    const cap = pdfLineCap(s.cap);
 
     if (s.type === 'rect') {
       if (w <= 0 || h <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
+      const radii = cornerRadii(s);
+      if (s.rot || radii.rx > 0 || radii.ry > 0) {
+        const rawD = roundRectPath({ x: minX, y: minY, w, h }, radii.rx, radii.ry, false, s.smooth);
+        const norm = normalizePath(rawD, s.rot ? shapeMatrix(s) : IDENTITY);
+        if (norm) {
+          try {
+            pdfPage.drawSvgPath(norm.d, {
+              x: -pageX * PX_TO_PT,
+              y: (pageH + pageY) * PX_TO_PT,
+              scale: PX_TO_PT,
+              ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
+              ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
+            });
+          } catch {
+            // Skip unsupported SVG path commands gracefully
+          }
+        }
+        continue;
+      }
       pdfPage.drawRectangle({
         x: (minX - pageX) * PX_TO_PT,
         y: (pageH - (minY - pageY) - h) * PX_TO_PT,
         width: w * PX_TO_PT,
         height: h * PX_TO_PT,
         ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
-        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
+        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
       });
     } else if (s.type === 'ellipse') {
       if (w <= 0 || h <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
@@ -155,7 +196,7 @@ function drawVectorLayerOnPdf(
         xScale: (w / 2) * PX_TO_PT,
         yScale: (h / 2) * PX_TO_PT,
         ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
-        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
+        ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
       });
     } else if (s.type === 'line') {
       if (!strokeRgb || borderWidth <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
@@ -165,16 +206,23 @@ function drawVectorLayerOnPdf(
         thickness: borderWidth,
         color: strokeRgb,
         opacity: strokeAlpha,
+        lineCap: cap,
+        ...(dash.borderDashArray ? { dashArray: dash.borderDashArray } : {}),
+        ...(dash.borderDashPhase != null ? { dashPhase: dash.borderDashPhase } : {}),
       });
     } else if (s.type === 'path' && s.d) {
       if (w > 0 && h > 0 && !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       try {
-        pdfPage.drawSvgPath(s.d, {
+        const t = pathTransform(s);
+        const m = multiply(s.rot ? shapeMatrix(s) : IDENTITY, [t.sx, 0, 0, t.sy, t.tx, t.ty]);
+        const norm = normalizePath(s.d, m);
+        const drawD = norm ? norm.d : s.d;
+        pdfPage.drawSvgPath(drawD, {
           x: -pageX * PX_TO_PT,
           y: (pageH + pageY) * PX_TO_PT,
           scale: PX_TO_PT,
           ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
-          ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha } : {}),
+          ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
         });
       } catch {
         // Skip unsupported SVG path commands gracefully

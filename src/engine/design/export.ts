@@ -24,6 +24,8 @@ import { fxFilter } from '../fx/svg';
 import { FX_DEFS } from '../fx/defs';
 import type { FxLayer } from '../fx/types';
 import { clipLookup, clipOf, clipPathOf } from './clipGeometry';
+import { encodeLayerCodeMeta } from './svgImport/codeMeta';
+import { encodeLayerTextMeta } from './svgImport/text';
 
 /*
  * Vector export. Each layer stays an editable object: shapes as SVG shapes, text as <text> (editable when the
@@ -169,7 +171,7 @@ export interface SvgViewport {
   background?: string | null;
 }
 
-const TEXT_ATTRS = new Set(['version', 'id', 'class', 'href', 'xlink:href', 'inkscape:label', 'font-family', 'aria-label', 'xml:space', 'encoding']);
+const TEXT_ATTRS = new Set(['version', 'id', 'class', 'href', 'xlink:href', 'inkscape:label', 'font-family', 'aria-label', 'xml:space', 'encoding', 'data-ogs-code', 'data-ogs-text']);
 /** Round every number with decimals inside attribute values (embedded images are left alone). */
 export function roundSvgNumbers(svg: string, decimals: number): string {
   // Names, ids, links and the XML declaration are text, not geometry: "Version 1.25" and version="1.0" stay as written.
@@ -177,9 +179,9 @@ export function roundSvgNumbers(svg: string, decimals: number): string {
     value.startsWith('data:') || TEXT_ATTRS.has(name) ? all : open + value.replace(/-?\d*\.\d+/g, (num) => String(+(+num).toFixed(decimals))) + close);
 }
 
-/** Smaller file: no editor-only attributes or namespaces, no whitespace between tags. */
+/** Smaller file: no editor-only attributes or namespaces, no whitespace between tags (drops round-trip `data-ogs*` metadata). */
 export function minifySvg(svg: string): string {
-  return svg.replace(/ (?:(?:inkscape|sodipodi):[\w-]+|data-ogs)="[^"]*"/g, '').replace(/ xmlns:(?:inkscape|sodipodi)="[^"]*"/g, '')
+  return svg.replace(/ (?:(?:inkscape|sodipodi):[\w-]+|data-ogs(?:-[\w-]+)?)="[^"]*"/g, '').replace(/ xmlns:(?:inkscape|sodipodi)="[^"]*"/g, '')
     // Only indentation (whitespace with a line break) goes: a lone space between tags can be text (xml:space).
     .replace(/>\s*\n\s*</g, '><').replace(/\n/g, '');
 }
@@ -339,7 +341,13 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
       );
       fadeAttr = ` mask="url(#fm-${fid})"`;
     }
-    body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}${fadeAttr}>${inner}</g>`);
+    let metaAttr = '';
+    if (!pic && l.type === 'vector' && l.codeSpec) {
+      metaAttr = ` data-ogs-code="${xmlEscape(encodeLayerCodeMeta(l.codeSpec))}"`;
+    } else if (!pic && l.type === 'text' && build.text !== 'paths' && step.t !== 'clip') {
+      metaAttr = ` data-ogs-text="${xmlEscape(encodeLayerTextMeta(l))}"`;
+    }
+    body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}${fadeAttr}${metaAttr}>${inner}</g>`);
   }
   closeFolder();
   if (pictured.length) deps.notice?.(`${kind} has no equivalent for ${noFilters ? 'blur and effects' : 'an effect'}, so these are pictures in this file: ${pictured.join('; ')}.`);

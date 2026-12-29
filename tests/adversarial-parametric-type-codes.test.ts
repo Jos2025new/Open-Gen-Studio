@@ -276,7 +276,7 @@ describe('1. Hard-data Round-Trip (export -> external edit -> re-import)', () =>
     expect(calls[0].reasons).toContain('image');
   });
 
-  it('Barcode SVG round-trip: bars are editable vectors; human-readable <text> is rasterized when showText=true', async () => {
+  it('Barcode SVG round-trip: bars are editable vectors with codeSpec; human-readable <text> stays editable TextLayer linked via textLayerId', async () => {
     const { svg: svgNoText } = renderBarcodeSvg({ ...DEFAULT_BARCODE_PARAMS, showText: false });
     const editedNoText = svgNoText.replace('fill="#111827"', 'fill="#0044aa"');
     const res1 = await importSvg(editedNoText, 'bc-notext', fakeRasterizer());
@@ -284,17 +284,21 @@ describe('1. Hard-data Round-Trip (export -> external edit -> re-import)', () =>
     if ('error' in res1) return;
     expect(res1.report.editable).toBe(2);
     expect(res1.report.rasterized).toBe(0);
-    expect((res1.doc.layers[0] as VectorLayer).shapes[1].fill).toBe('#0044aa');
+    const bcLayer1 = res1.doc.layers[0] as VectorLayer;
+    expect(bcLayer1.shapes[1].fill).toBe('#0044aa');
+    expect(bcLayer1.codeSpec?.kind).toBe('barcode');
 
     const { svg: svgWithText } = renderBarcodeSvg({ ...DEFAULT_BARCODE_PARAMS, showText: true });
     const calls: Array<{ reasons: string[]; text: boolean }> = [];
     const res2 = await importSvg(svgWithText, 'bc-withtext', fakeRasterizer(calls));
     expect('error' in res2).toBe(false);
     if ('error' in res2) return;
-    expect(res2.report.editable).toBe(2); // bg rect + bars path
-    expect(res2.report.rasterized).toBe(1); // <text> becomes raster layer
-    expect(calls[0]).toEqual({ reasons: ['text'], text: true });
-    expect(res2.doc.layers.some((l) => l.type === 'raster')).toBe(true);
+    expect(res2.report.editable).toBe(3); // bg rect + bars path + editable <text>
+    expect(res2.report.rasterized).toBe(0);
+    expect(calls).toHaveLength(0);
+    const textLayer = res2.doc.layers.find((l) => l.type === 'text');
+    expect(textLayer).toBeDefined();
+    expect((res2.doc.layers[0] as VectorLayer).codeSpec?.textLayerId).toBe(textLayer!.id);
   });
 });
 

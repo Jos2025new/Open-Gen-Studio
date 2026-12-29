@@ -1,4 +1,4 @@
-import type { BlendMode, ShapeSpec } from '../../types';
+import type { BlendMode, ShapeSpec, VectorLayer } from '../../types';
 import { mapBox, multiply, type Mat } from '../matrix';
 import { pageBox } from '../shapeTransform';
 import { BLUR_MARGIN, strokeReach } from '../shapeLook';
@@ -6,6 +6,8 @@ import { blendOf, blurOf, buildShape, SHAPE_TAGS, type ShapeCtx } from './shapes
 import { computeStyle, declarations, parseOpacity, parseSheets, type Sheet, type Style } from './styles';
 import { pageSetup, parseLength, parseTransform, numbers, viewBoxMatrix } from './transforms';
 import { normalizePath } from './pathData';
+import { decodeCodeMetaElement } from './codeMeta';
+import { buildExternalText, decodeLayerTextMeta, type ImportedTextProps } from './text';
 
 /*
  * Walk a sanitized SVG in paint order and say, for each drawable element, whether it becomes an editable shape or
@@ -18,12 +20,24 @@ export type Box = { x: number; y: number; w: number; h: number };
 /** What an element, a group or a layer sets by itself. */
 export interface Own { hidden: boolean; locked: boolean; opacity: number; blend: BlendMode }
 /** A layer, with what it and the layers above it set; `name` null is the page itself (content outside any layer). */
-export interface Place extends Own { id: number; name: string | null; parent: Place | null }
+export interface Place extends Own {
+  id: number;
+  name: string | null;
+  parent: Place | null;
+  sourceId?: string;
+  codeSpec?: VectorLayer['codeSpec'];
+}
 /** A group inside a layer. */
 export interface GroupNode extends Own { id: number; name: string }
 /** `groups` outermost first; hidden, locked, opacity and blend are the element's own. */
 interface Common extends Own { place: Place; groups: GroupNode[]; label: string | null }
 export interface ShapeItem extends Common { kind: 'shape'; shape: ShapeSpec }
+export interface TextItem extends Common {
+  kind: 'text';
+  layer: ImportedTextProps;
+  box: Box;
+  sourceId?: string;
+}
 export interface RasterItem extends Common {
   kind: 'raster';
   reasons: string[];
@@ -35,13 +49,13 @@ export interface RasterItem extends Common {
   svgFor: (box: Box, scale: number) => string;
 }
 export interface EmptyLayerItem { kind: 'empty-layer'; place: Place }
-export type Item = ShapeItem | RasterItem | EmptyLayerItem;
+export type Item = ShapeItem | TextItem | RasterItem | EmptyLayerItem;
 /** `toPage`: user units → page, the matrix every shape went through (pages use it too: pagesSvg.ts). */
 export interface Walked { width: number; height: number; items: Item[]; warnings: string[]; toPage: Mat }
 
 interface Wrap { tag: string; attrs: Array<[string, string]> }
 /** `filter` and `carry` come from the <g data-ogs="shape"> around one shape (how this app writes a shape with definitions): they are that shape's. */
-interface Ctx { style: Style; ctm: Mat; chain: Wrap[]; place: Place; groups: GroupNode[]; depth: number; uses: Set<Element>; filter?: string; carry?: Own & { label: string | null } }
+interface Ctx { style: Style; ctm: Mat; chain: Wrap[]; place: Place; groups: GroupNode[]; depth: number; uses: Set<Element>; filter?: string; carry?: Own & { label: string | null }; href?: string }
 
 const SKIP = new Set(['defs', 'metadata', 'title', 'desc', 'namedview', 'style', 'script', 'symbol', 'lineargradient', 'radialgradient', 'meshgradient', 'pattern', 'clippath', 'mask', 'marker', 'filter', 'font', 'cursor', 'view', 'perspective', 'color-profile']);
 const RESOURCES = 'defs,style,linearGradient,radialGradient,meshgradient,pattern,clipPath,mask,filter,marker,symbol';
@@ -66,9 +80,10 @@ export function nameOf(el: Element): string | null {
 const label = nameOf;
 const DRAWN = (el: Element) => !SKIP.has(lc(el));
 
-/** The page box a walked item covers (shape paint including stroke and blur margin, or the raster hint). */
-export function itemBox(i: ShapeItem | RasterItem): Box {
+/** The page box a walked item covers (shape paint including stroke and blur margin, text box, or raster hint). */
+export function itemBox(i: ShapeItem | TextItem | RasterItem): Box {
   if (i.kind === 'raster') return i.hint;
+  if (i.kind === 'text') return i.box;
   const b = pageBox(i.shape), m = strokeReach(i.shape) + BLUR_MARGIN * (i.shape.blur ?? 0);
   return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m };
 }
@@ -196,6 +211,7 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
   function walk(el: Element, ctx: Ctx, out: Item[]): void {
     const name = lc(el);
     if (SKIP.has(name)) return;
+    if (el.getAttribute('data-ogs') === 'text-deco') return;
     if (ctx.depth > MAX_DEPTH) {
       if (!warnings.includes('SVG nesting limit reached; content skipped')) warnings.push('SVG nesting limit reached; content skipped');
       return;
@@ -239,22 +255,42 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
         if (nvb.length === 4 && nvb.every(Number.isFinite) && nvb[2] > 0 && nvb[3] > 0 && nw && nh) gctm = multiply(gctm, viewBoxMatrix(nvb, nw, nh, el.getAttribute('preserveAspectRatio')));
         warnings.includes('nested svg: clip to its viewport ignored') || warnings.push('nested svg: clip to its viewport ignored');
       }
-      const down: Ctx = { ...inner, ctm: gctm, chain: [...ctx.chain, wrapOf(el)], filter: blurOne ? style.filter : undefined };
+      const linkHref = name === 'a' ? (el.getAttribute('href') ?? el.getAttribute('xlink:href') ?? undefined) : undefined;
+      const safeLink = linkHref && /^(?:https?:\/\/|mailto:|#page:)/i.test(linkHref) ? linkHref : ctx.href;
+      const down: Ctx = { ...inner, ctm: gctm, chain: [...ctx.chain, wrapOf(el)], filter: blurOne ? style.filter : undefined, href: safeLink };
       if (!gctm.every(Number.isFinite)) { warnings.push('element with non-finite transform was skipped'); return; }
       const sub: Item[] = [];
       // Layers: Inkscape's, and Illustrator's (a named group right on the page). Inside a group a layer is a group, as in Inkscape.
       const onPage = !ctx.groups.length && (el.getAttribute('inkscape:groupmode') === 'layer' || ctx.place.name === null);
       // A wrapper that says nothing (no name, look or state) around one thing, around layers, or cut by nothing, is no group.
       const plain = !named && !own.hidden && !own.locked && own.opacity >= 1 && own.blend === 'normal';
+      const textMeta = name === 'g' ? el.getAttribute('data-ogs-text') : null;
+      const decodedCode = name === 'g' ? decodeCodeMetaElement(el)?.codeSpec : undefined;
       if (name === 'g' && onPage && isLayerEl(el)) {
         const up = ctx.place;
-        const place: Place = { id: ++count, name: named ?? 'Layer', parent: up, hidden: up.hidden || own.hidden, locked: up.locked || own.locked, opacity: up.opacity * own.opacity, blend: own.blend !== 'normal' ? own.blend : up.blend };
-        walkChildren(el, { ...down, place }, sub);
-        if (!kids.length) sub.push({ kind: 'empty-layer', place });
+        const sourceId = el.getAttribute('id') ?? undefined;
+        const place: Place = {
+          id: ++count, name: named ?? 'Layer', parent: up,
+          hidden: up.hidden || own.hidden, locked: up.locked || own.locked,
+          opacity: up.opacity * own.opacity, blend: own.blend !== 'normal' ? own.blend : up.blend,
+          ...(sourceId ? { sourceId } : {}),
+          ...(decodedCode ? { codeSpec: decodedCode } : {}),
+        };
+        if (textMeta && !reasons.length) {
+          const decodedText = decodeLayerTextMeta(textMeta, gctm);
+          if (decodedText && finiteValues(decodedText.layer)) {
+            sub.push({ kind: 'text', layer: decodedText.layer, box: decodedText.box, place, groups: [], label: named, sourceId, hidden: false, locked: false, opacity: 1, blend: 'normal' });
+          } else {
+            walkChildren(el, { ...down, place }, sub);
+          }
+        } else {
+          walkChildren(el, { ...down, place }, sub);
+          if (!kids.length) sub.push({ kind: 'empty-layer', place });
+        }
       } else if (ogs === 'shape' && kids.length === 1) walkChildren(el, { ...down, carry: { ...own, label: named } }, sub);
       else if (name !== 'g' || (plain && (kids.length <= 1 || !!clip || (!ctx.groups.length && kids.every(isLayerEl))))) walkChildren(el, down, sub);
       else walkChildren(el, { ...down, groups: [...ctx.groups, { id: ++count, name: named ?? 'Group', ...own }] }, sub);
-      const inside = unionOf(sub.filter((i): i is ShapeItem | RasterItem => i.kind !== 'empty-layer').map(itemBox));
+      const inside = unionOf(sub.filter((i): i is ShapeItem | TextItem | RasterItem => i.kind !== 'empty-layer').map(itemBox));
       if (clip && inside && !covers(clip, { x: 0, y: 0, w: width, h: height }) && !covers(clip, inside)) reasons.push('clip-path');
       // A group with an effect over all its content is one picture: drawn alone, then placed.
       if (!reasons.length) out.push(...sub);
@@ -292,12 +328,27 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
     const common = { place: ctx.place, groups: ctx.groups, label: named };
     if (SHAPE_TAGS.has(name)) {
       const r = buildShape(el, style, shapeCtx);
-      if (r.ok === true && finiteValues(r.shape)) out.push({ kind: 'shape', shape: r.shape, ...common, ...own });
-      else if (r.ok === true) warnings.push('shape with non-finite values was skipped');
+      if (r.ok === true && finiteValues(r.shape)) {
+        out.push({ kind: 'shape', shape: r.shape, ...common, ...own });
+        if (r.extraShapes?.length) {
+          for (const extra of r.extraShapes) {
+            if (finiteValues(extra)) out.push({ kind: 'shape', shape: extra, ...common, ...own });
+          }
+        }
+      } else if (r.ok === true) warnings.push('shape with non-finite values was skipped');
       else if (r.ok === false) out.push(rasterItem(el, ctx, own, r.reasons, r.hint, false, named));
       return;
     }
-    if (name === 'text' || name === 'flowroot') {
+    if (name === 'text') {
+      const t = buildExternalText(el, style, ctm, sheet, vw, vh, ctx.href);
+      if (t.ok === true && finiteValues(t.layer)) {
+        out.push({ kind: 'text', layer: t.layer, box: t.box, ...common, ...own });
+      } else if (t.ok === false) {
+        out.push(rasterItem(el, ctx, own, t.reasons, textHint(el, style, ctm), true, named));
+      }
+      return;
+    }
+    if (name === 'flowroot') {
       out.push(rasterItem(el, ctx, own, ['text'], textHint(el, style, ctm), true, named));
       return;
     }
@@ -308,7 +359,13 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
     }
   }
 
-  const page: Place = { id: 0, name: null, parent: null, hidden: rootStyle.display === 'none', locked: root.getAttribute('sodipodi:insensitive') === 'true', opacity: parseOpacity(rootStyle.opacity), blend: 'normal' };
+  const rootCodeSpec = decodeCodeMetaElement(root)?.codeSpec;
+  const page: Place = {
+    id: 0, name: null, parent: null,
+    hidden: rootStyle.display === 'none', locked: root.getAttribute('sodipodi:insensitive') === 'true',
+    opacity: parseOpacity(rootStyle.opacity), blend: 'normal',
+    ...(rootCodeSpec ? { codeSpec: rootCodeSpec } : {}),
+  };
   const start: Ctx = { style: rootStyle, ctm: base, chain: [rootWrap], place: page, groups: [], depth: 0, uses: new Set() };
   walkChildren(root, start, items);
   return { width, height, items, warnings, toPage: base };

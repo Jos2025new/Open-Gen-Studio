@@ -40,7 +40,7 @@ describe('gradients: import', () => {
     near(s.fillGradient!.x2, 110);
   });
 
-  it('a gradient that inherits its stops by xlink:href is read; objectBoundingBox is rasterized as before', async () => {
+  it('a gradient that inherits its stops by xlink:href and objectBoundingBox are read as editable; spreadMethod=reflect is rasterized', async () => {
     const inherit = svgOf(`<defs><linearGradient id="base"><stop offset="0" stop-color="#123456"/><stop offset="1" stop-color="#abcdef"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0" xlink:href="#base"/></defs><rect width="200" height="200" fill="url(#g)"/>`);
     const a = await importSvg(inherit, 't', noRaster);
     if ('error' in a) throw new Error(a.error);
@@ -48,7 +48,11 @@ describe('gradients: import', () => {
     const bbox = svgOf(`<defs><linearGradient id="g"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="50" height="50" fill="url(#g)"/>`);
     const b = await importSvg(bbox, 't', noRaster);
     if ('error' in b) throw new Error(b.error);
-    expect(b.report).toMatchObject({ editable: 0, rasterized: 1, reasons: { gradient: 1 } });
+    expect(b.report).toMatchObject({ editable: 1, rasterized: 0 });
+    const reflect = svgOf(`<defs><linearGradient id="g" spreadMethod="reflect"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="50" height="50" fill="url(#g)"/>`);
+    const c = await importSvg(reflect, 't', noRaster);
+    if ('error' in c) throw new Error(c.error);
+    expect(c.report).toMatchObject({ editable: 0, rasterized: 1, reasons: { gradient: 1 } });
   });
 
   it('a radial with a moved focus is rasterized', async () => {
