@@ -7,17 +7,14 @@ import { addTextLayer } from '../../engine/design/actions';
 import { getDoc } from '../../engine/design/docActions';
 import { activePageOf } from '../../engine/design/pages';
 import {
-  createDefaultFontProject,
-  DEFAULT_FONT_PARAMS,
   GLYPH_ORDER,
-  type FontParams,
-  type FontProject,
   type GlyphDef,
 } from '../../engine/design/fonts/glyphModel';
 import { buildSpecimenSvg } from '../../engine/design/fonts/parametricOutline';
 import { compileParametricFont, downloadFontOtf, importFontBuffer, installParametricFontToOgs } from '../../engine/design/fonts/fontExport';
 import { traceImageFileToGlyphs } from '../../engine/design/fonts/imageToGlyphs';
 import { GlyphCanvasEditor } from './GlyphCanvasEditor';
+import { useTypeStudioStore } from './typeStudioStore';
 import './NewDocumentDialog.css';
 import './ParametricStudios.css';
 
@@ -28,9 +25,18 @@ interface FontStudioModalProps {
 }
 
 export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalProps) {
-  const [project, setProject] = useState<FontProject>(() => createDefaultFontProject('Parametric Sans'));
+  const project = useTypeStudioStore((s) => s.project);
+  const specimen = useTypeStudioStore((s) => s.specimen);
+  const customCharsList = useTypeStudioStore((s) => s.customChars);
+  const setProject = useTypeStudioStore((s) => s.setProject);
+  const patchParams = useTypeStudioStore((s) => s.patchParams);
+  const resetAxes = useTypeStudioStore((s) => s.resetAxes);
+  const setSpecimen = useTypeStudioStore((s) => s.setSpecimen);
+  const setCustomChars = useTypeStudioStore((s) => s.setCustomChars);
+  const onUpdateGlyph = useTypeStudioStore((s) => s.updateGlyph);
+  const resetGlyph = useTypeStudioStore((s) => s.resetGlyph);
+
   const [activeChar, setActiveChar] = useState('A');
-  const [specimen, setSpecimen] = useState('Open Gen Studio 0123');
   const [showGuides, setShowGuides] = useState(true);
   const [saveToLibrary, setSaveToLibrary] = useState(true);
   const [insertSample, setInsertSample] = useState(true);
@@ -38,7 +44,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
   const [traceThreshold, setTraceThreshold] = useState(160);
   const [traceInvert, setTraceInvert] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [customChars, setCustomChars] = useState<Set<string>>(() => new Set());
+  const customChars = useMemo(() => new Set(customCharsList), [customCharsList]);
 
   const fontInputRef = useRef<HTMLInputElement>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
@@ -52,25 +58,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
     isLowercase: activeChar >= 'a' && activeChar <= 'z',
   };
 
-  const patchParams = <K extends keyof FontParams>(k: K, v: FontParams[K]) =>
-    setProject((prev) => ({ ...prev, params: { ...prev.params, [k]: v } }));
-
-  const onUpdateGlyph = (next: GlyphDef) => {
-    setProject((prev) => ({ ...prev, glyphs: { ...prev.glyphs, [next.char]: next } }));
-    setCustomChars((prev) => new Set(prev).add(next.char));
-  };
-
-  const onResetGlyph = () => {
-    const fresh = createDefaultFontProject(project.familyName).glyphs[activeChar];
-    if (fresh) {
-      setProject((prev) => ({ ...prev, glyphs: { ...prev.glyphs, [activeChar]: fresh } }));
-      setCustomChars((prev) => {
-        const next = new Set(prev);
-        next.delete(activeChar);
-        return next;
-      });
-    }
-  };
+  const onResetGlyph = () => resetGlyph(activeChar);
 
   const onAttachFont = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
@@ -81,8 +69,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
       const buf = await file.arrayBuffer();
       const imported = importFontBuffer(buf, file.name.replace(/\.[^.]+$/, ''));
       setProject(imported);
-      const importedSet = new Set(Object.values(imported.glyphs).filter((g) => Boolean(g.contours?.length)).map((g) => g.char));
-      setCustomChars(importedSet);
+      setCustomChars(Object.values(imported.glyphs).filter((g) => Boolean(g.contours?.length)).map((g) => g.char));
       toast(`Imported "${imported.familyName}" — adjust any axis to remix all glyphs.`);
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), 'error');
@@ -108,11 +95,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
         for (const g of res.glyphs) nextGlyphs[g.char] = g;
         return { ...prev, glyphs: nextGlyphs };
       });
-      setCustomChars((prev) => {
-        const next = new Set(prev);
-        for (const g of res.glyphs) next.add(g.char);
-        return next;
-      });
+      setCustomChars([...new Set([...customCharsList, ...res.glyphs.map((g) => g.char)])]);
       setActiveChar(res.glyphs[0].char);
       toast(`Vectorized ${res.glyphs.length} glyph${res.glyphs.length === 1 ? '' : 's'} from image.`);
     } catch (err) {
@@ -169,6 +152,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
     [project.glyphs],
   );
   const contourOnlyMode = activeIsContourOnly && !anySkeletonGlyph;
+  const roundnessDisabled = contourOnlyMode && Math.abs(p.weight - 64) <= 2;
 
   return (
     <div className="pstudio-dialog">
@@ -216,14 +200,14 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
           <div className="pstudio-group">
             <div className="pstudio-group-head">
               <span className="pstudio-group-title">Global Axes</span>
-              <IconButton icon={RotateCcw} label="Reset axes" size="sm" onClick={() => setProject((prev) => ({ ...prev, params: { ...DEFAULT_FONT_PARAMS } }))} />
+              <IconButton icon={RotateCcw} label="Reset axes" size="sm" onClick={resetAxes} />
             </div>
             <InlineSlider label="Weight" value={p.weight} min={24} max={140} step={1} onChange={(v) => patchParams('weight', v)} />
             <InlineSlider label="Width" value={p.width} min={0.6} max={1.5} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('width', v)} />
             <InlineSlider label="Slant" value={p.slant} min={-20} max={20} step={1} unit="°" onChange={(v) => patchParams('slant', v)} />
             <InlineSlider label="x-Height" value={p.xHeight} min={0.75} max={1.25} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('xHeight', v)} />
             <InlineSlider label="Contrast" value={p.contrast} min={0} max={0.75} step={0.01} scale={100} unit="%" disabled={contourOnlyMode} tip={contourOnlyMode ? 'Applies to skeleton-drawn glyphs only' : undefined} onChange={(v) => patchParams('contrast', v)} />
-            <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" tip={activeIsContourOnly ? 'For imported contours, applies when Weight ≠ 64' : undefined} onChange={(v) => patchParams('roundness', v)} />
+            <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" disabled={roundnessDisabled} tip={roundnessDisabled ? 'For imported contours, change Weight (≠ 64) to adjust Roundness' : undefined} onChange={(v) => patchParams('roundness', v)} />
             <InlineSlider label="Serifs" value={p.serifSize} min={0} max={1} step={0.05} scale={100} unit="%" disabled={contourOnlyMode} tip={contourOnlyMode ? 'Applies to skeleton-drawn glyphs only' : undefined} onChange={(v) => patchParams('serifSize', v)} />
             <InlineSlider label="Tracking" value={p.tracking} min={-60} max={140} step={2} onChange={(v) => patchParams('tracking', v)} />
           </div>

@@ -7,12 +7,6 @@ import { addTextLayer, patchLayer } from '../../engine/design/actions';
 import { activeLayer } from '../../engine/design/doc';
 import { activePageOf } from '../../engine/design/pages';
 import { toast, useStore } from '../../store/store';
-import {
-  createDefaultFontProject,
-  DEFAULT_FONT_PARAMS,
-  type FontParams,
-  type FontProject,
-} from '../../engine/design/fonts/glyphModel';
 import { buildSpecimenSvg } from '../../engine/design/fonts/parametricOutline';
 import {
   compileParametricFont,
@@ -20,11 +14,18 @@ import {
   importFontBuffer,
   installParametricFontToOgs,
 } from '../../engine/design/fonts/fontExport';
+import { useTypeStudioStore } from './typeStudioStore';
 import './ParametricStudios.css';
 
 export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
-  const [project, setProject] = useState<FontProject>(() => createDefaultFontProject('Parametric Sans'));
-  const [specimen, setSpecimen] = useState('Open Gen 0123');
+  const project = useTypeStudioStore((s) => s.project);
+  const specimen = useTypeStudioStore((s) => s.specimen);
+  const setProject = useTypeStudioStore((s) => s.setProject);
+  const patchParams = useTypeStudioStore((s) => s.patchParams);
+  const resetAxes = useTypeStudioStore((s) => s.resetAxes);
+  const setSpecimen = useTypeStudioStore((s) => s.setSpecimen);
+  const setCustomChars = useTypeStudioStore((s) => s.setCustomChars);
+
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -43,10 +44,9 @@ export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: De
   const p = project.params;
   const anySkeleton = useMemo(() => Object.values(project.glyphs).some((g) => g.strokes.length > 0), [project.glyphs]);
   const contourOnly = !anySkeleton;
+  const roundnessDisabled = contourOnly && Math.abs(p.weight - 64) <= 2;
   const layer = activeLayer(doc);
-
-  const patchParams = <K extends keyof FontParams>(k: K, v: FontParams[K]) =>
-    setProject((prev) => ({ ...prev, params: { ...prev.params, [k]: v } }));
+  const canApplyToActive = Boolean(layer?.type === 'text' && !layer.locked);
 
   const onImportFont = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
@@ -56,6 +56,7 @@ export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: De
       setBusy(true);
       const imported = importFontBuffer(await file.arrayBuffer(), file.name.replace(/\.[^.]+$/, ''));
       setProject(imported);
+      setCustomChars(Object.values(imported.glyphs).filter((g) => Boolean(g.contours?.length)).map((g) => g.char));
       toast(`Imported "${imported.familyName}".`);
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), 'error');
@@ -139,15 +140,15 @@ export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: De
       <div className="pstudio-group">
         <div className="pstudio-group-head">
           <span className="pstudio-group-title">Parametric Axes</span>
-          <IconButton icon={RotateCcw} label="Reset axes" size="sm" onClick={() => setProject((prev) => ({ ...prev, params: { ...DEFAULT_FONT_PARAMS } }))} />
+          <IconButton icon={RotateCcw} label="Reset axes" size="sm" onClick={resetAxes} />
         </div>
         <InlineSlider label="Weight" value={p.weight} min={24} max={140} step={1} onChange={(v) => patchParams('weight', v)} />
         <InlineSlider label="Width" value={p.width} min={0.6} max={1.5} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('width', v)} />
         <InlineSlider label="Slant" value={p.slant} min={-20} max={20} step={1} unit="°" onChange={(v) => patchParams('slant', v)} />
         <InlineSlider label="x-Height" value={p.xHeight} min={0.75} max={1.25} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('xHeight', v)} />
-        <InlineSlider label="Contrast" value={p.contrast} min={0} max={0.75} step={0.01} scale={100} unit="%" disabled={contourOnly} tip={contourOnly ? 'Skeleton glyphs only' : undefined} onChange={(v) => patchParams('contrast', v)} />
-        <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => patchParams('roundness', v)} />
-        <InlineSlider label="Serifs" value={p.serifSize} min={0} max={1} step={0.05} scale={100} unit="%" disabled={contourOnly} tip={contourOnly ? 'Skeleton glyphs only' : undefined} onChange={(v) => patchParams('serifSize', v)} />
+        <InlineSlider label="Contrast" value={p.contrast} min={0} max={0.75} step={0.01} scale={100} unit="%" disabled={contourOnly} tip={contourOnly ? 'Applies to skeleton-drawn glyphs only' : undefined} onChange={(v) => patchParams('contrast', v)} />
+        <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" disabled={roundnessDisabled} tip={roundnessDisabled ? 'For imported contours, change Weight (≠ 64) to adjust Roundness' : undefined} onChange={(v) => patchParams('roundness', v)} />
+        <InlineSlider label="Serifs" value={p.serifSize} min={0} max={1} step={0.05} scale={100} unit="%" disabled={contourOnly} tip={contourOnly ? 'Applies to skeleton-drawn glyphs only' : undefined} onChange={(v) => patchParams('serifSize', v)} />
         <InlineSlider label="Tracking" value={p.tracking} min={-60} max={140} step={2} onChange={(v) => patchParams('tracking', v)} />
         <InlineToggle label="Monospace" checked={p.monospace} onChange={(v) => patchParams('monospace', v)} />
         <InlineToggle label="Optical overshoot" checked={p.opticalOvershoot} onChange={(v) => patchParams('opticalOvershoot', v)} />
@@ -156,7 +157,7 @@ export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: De
       <input ref={fileRef} type="file" accept=".ttf,.otf" hidden onChange={(e) => void onImportFont(e)} />
       <div className="pstudio-grid-2">
         <Button size="sm" variant="primary" icon={Plus} disabled={busy} onClick={() => void onInstall()}>
-          {layer?.type === 'text' ? 'Install & Apply' : 'Install .OTF'}
+          {canApplyToActive ? 'Install & Apply' : 'Install & Insert'}
         </Button>
         <Button size="sm" variant="secondary" icon={PenTool} onClick={() => window.dispatchEvent(new Event('ogs:designer-fonts'))}>
           Glyph Studio
