@@ -83,6 +83,8 @@ export interface ComposerState {
   videoCameraMove?: import('../components/composer/videoDirector').CameraMoveId | null;
   editing: { generationId: string } | null;
   designerTarget: 'new' | 'replace';
+  /** Ephemeral per-session toggle for research_web (always starts off, never persisted on). */
+  webResearch?: boolean;
 }
 
 export type CatalogStatus = 'idle' | 'loading' | 'ready' | 'error';

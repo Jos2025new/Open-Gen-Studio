@@ -17,6 +17,7 @@ import { keepConfirmed, switchSection } from './switchModel';
 import { askQuestionsSchema, confirmSettingsSchema, formatZodError, parseToolArgs } from './tools';
 import { executeMcpToolCall, isMcpToolAllowed, isMcpToolName, type McpToolLookup } from '../mcp/mcpClient';
 import { awaitMcpToolApproval } from '../mcp/toolGate';
+import { executeWebResearch, untrustedWebBlockReason } from '../webResearch';
 import type { TurnGuard } from './turnGuard';
 import type { TurnUsageTracker } from './turnUsage';
 
@@ -61,6 +62,8 @@ export async function runTurnToolLoop(opts: {
   textItemId: string | null;
   hasTextBubble: () => boolean;
   mcpLookup?: McpToolLookup;
+  untrustedWeb?: boolean;
+  onUntrustedWeb?: () => void;
   until: <T>(work: Promise<T>) => Promise<T>;
   signal: AbortSignal;
   log: ReturnType<typeof activityLog>;
@@ -71,8 +74,9 @@ export async function runTurnToolLoop(opts: {
   planState: ProposePlanState;
   deps: TurnToolLoopDeps;
 }): Promise<{ stop: boolean; workspace: Workspace; roundBack?: boolean }> {
-  const { sessionId, owner, onWorkspace, textOnly, result, textItemId, hasTextBubble, mcpLookup, until, signal, log, clockElapsed, turnMeta, guard, usage, planState, deps } = opts;
+  const { sessionId, owner, onWorkspace, textOnly, result, textItemId, hasTextBubble, mcpLookup, untrustedWeb, onUntrustedWeb, until, signal, log, clockElapsed, turnMeta, guard, usage, planState, deps } = opts;
   let workspace = opts.workspace;
+  let untrusted = Boolean(untrustedWeb);
 
   // The wrap-up after a plan (S4) is text only: a tool call there is answered as ignored and nothing runs.
   if (textOnly) {
@@ -166,6 +170,36 @@ export async function runTurnToolLoop(opts: {
       return { stop: true, workspace };
     }
 
+    if (call.name === 'research_web') {
+      const webRes = await until(executeWebResearch({
+        sessionId,
+        workspace: deps.rowCanvas(workspace),
+        args: parsed.value,
+        signal,
+        meta: usage.pendingMeta(turnMeta(), hasTextBubble()),
+      }));
+      if (webRes.ran) {
+        untrusted = true;
+        onUntrustedWeb?.();
+        log.action({
+          icon: 'search',
+          label: webRes.canceled ? 'Web search canceled' : `Searched the web (${webRes.sourcesCount})`,
+          detail: webRes.queriesSent.join(' · ') || undefined,
+        });
+      }
+      respond(webRes.text);
+      continue;
+    }
+
+    if (untrusted) {
+      const blocked = untrustedWebBlockReason(call.name, parsed.value);
+      if (blocked) {
+        log.action({ icon: 'fix', label: `Blocked by untrustedWeb: ${call.name}` });
+        respond(blocked);
+        continue;
+      }
+    }
+
     if (isMcpToolName(call.name)) {
       const mcpServers = deps.get().settings.mcpServers;
       const ref = mcpLookup?.get(call.name);
@@ -247,6 +281,7 @@ export async function runTurnToolLoop(opts: {
         usage,
         state: planState,
         deps,
+        untrustedWeb: untrusted,
       });
       if (planRes.roundBack) roundBack = true;
       if (planRes.status === 'stop') return { stop: true, workspace, roundBack };

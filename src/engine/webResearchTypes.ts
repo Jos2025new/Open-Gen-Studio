@@ -1,0 +1,44 @@
+export type ResearchIntent = 'general' | 'docs' | 'news' | 'science' | 'product';
+export type ResearchDepth = 'quick' | 'deep';
+export type SourceReadState = 'snippet' | 'partial' | 'complete' | 'failed';
+
+export interface ResearchWebInput {
+  question: string;
+  queries: string[];
+  intent?: ResearchIntent;
+  depth?: ResearchDepth;
+}
+
+export interface WebResearchSource {
+  id: number;
+  title: string;
+  url: string;
+  domain: string;
+  publishedAt?: string;
+  snippet: string;
+  state: SourceReadState;
+  queryIndex: number;
+  used?: boolean;
+  reason?: string;
+}
+
+export type WebResearchErrorCode =
+  | 'rate_limit'
+  | 'upstream_error'
+  | 'timeout'
+  | 'aborted'
+  | 'invalid_request';
+
+export interface WebResearchResult {
+  provider: 'tavily-keyless';
+  scope: 'snippets-only';
+  queriesSent: string[];
+  cachedCount: number;
+  sources: WebResearchSource[];
+  warning?: string;
+  error?: {
+    code: WebResearchErrorCode;
+    message: string;
+  };
+  elapsedMs: number;
+}

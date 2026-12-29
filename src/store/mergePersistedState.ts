@@ -55,6 +55,7 @@ export function mergePersistedState(
       ...p.composer,
       text: p.composer?.text && !p.composer.text.trim() ? '' : (p.composer?.text ?? current.composer.text),
       editing: null,
+      webResearch: false,
     },
     ui,
   };

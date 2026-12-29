@@ -348,6 +348,7 @@ export async function presentPlan(
   /** The turn's signal: a plan checked after Stop is dropped */
   signal?: AbortSignal,
   meta?: ChatMessageMeta,
+  untrustedWeb = false,
 ): Promise<{ errors: string[]; itemId?: string; settingsNeeded?: string }> {
   const started = Date.now();
   const planId = uid('pln');
@@ -412,7 +413,7 @@ export async function presentPlan(
     const models = [...new Set(plan.steps.flatMap((st) => ('modelRef' in st && st.modelRef ? [st.modelRef] : [])))];
     recordMetric(sessionId, { type: 'plan', ms: agentMs, revision: replaced, models, usd: total.usd, checkMs: Date.now() - started });
   }
-  if (autoApproves(style, total, prepared?.estimate)) {
+  if (autoApproves(style, total, prepared?.estimate, untrustedWeb)) {
     void approvePlan(sessionId, item.id);
   } else if (get().ui.workspace !== 'chat') {
     setThreadOpen(true);
@@ -420,8 +421,9 @@ export async function presentPlan(
   return { errors: [], itemId: item.id };
 }
 
-/** Auto style approves a plan by itself only when it costs nothing. A Nodes plan's price is the prepared one (it adds the upstream nodes it must update), not the sum of its own steps. */
-export function autoApproves(style: string, planTotal: Estimate, preparedTotal?: Estimate): boolean {
+/** Auto style approves a plan by itself only when it costs nothing and was not derived from untrusted web results. */
+export function autoApproves(style: string, planTotal: Estimate, preparedTotal?: Estimate, untrustedWeb = false): boolean {
+  if (untrustedWeb) return false;
   return style === 'auto' && !needsSpendCheck(preparedTotal ?? planTotal);
 }
 

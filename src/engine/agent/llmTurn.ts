@@ -18,6 +18,7 @@ import { activityLog } from './activityLog';
 import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
 import { getActiveMcpTools, type McpToolLookup } from '../mcp/mcpClient';
+import { RESEARCH_WEB_TOOL, markUsedWebSources } from '../webResearch';
 import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, turnStyle } from './runtimeShared';
 import { turnProfile } from '../../store/chatProfiles';
 import { agentOf } from './lanes';
@@ -52,10 +53,11 @@ export function resolveTurnTools(
   modelSupportsTools: boolean,
   mcpServers: ReturnType<typeof get>['settings']['mcpServers'],
   allowMcp = modelSupportsTools,
+  webResearchEnabled = false,
 ): { tools: typeof TOOLS; mcpLookup: McpToolLookup } {
   if (!modelSupportsTools) return { tools: [], mcpLookup: new Map() };
   const mcp = allowMcp ? getActiveMcpTools(mcpServers) : { specs: [], lookup: new Map() };
-  return { tools: [...toolsFor(style, functions), ...mcp.specs], mcpLookup: mcp.lookup };
+  return { tools: [...toolsFor(style, functions), ...(webResearchEnabled ? [RESEARCH_WEB_TOOL] : []), ...mcp.specs], mcpLookup: mcp.lookup };
 }
 
 let systemCache: string | undefined;
@@ -123,19 +125,22 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
       if (!session(sessionId) || !mayStartWork() || (waitForPrice && !guardBudget())) { guard.setOutcome('canceled'); return; }
     }
     let roundBacks = 0;
+    let untrustedWeb = false;
     for (let iteration = 0; iteration < 5; iteration++) {
       if (guard.checkOverCap()) return;
       if (iteration > 0 && !guardBudget()) { guard.setOutcome('canceled'); return; }
       const activeModel = get().catalog.llm[engine.provider]?.find((m) => m.id === engine.model);
       const supportsTools = activeModel?.tools !== false;
       // Fail-closed for MCP tools on local_gateway if the model metadata hasn't confirmed tool support yet.
-      const allowMcp = supportsTools && (engine.provider !== 'local_gateway' || activeModel?.tools === true);
+      const allowMcp = !untrustedWeb && supportsTools && (engine.provider !== 'local_gateway' || activeModel?.tools === true);
+      const webResearchEnabled = Boolean(get().composer.webResearch);
       const { tools: turnTools, mcpLookup } = resolveTurnTools(
         turnStyle(sessionId, owner),
         turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions,
         supportsTools,
         get().settings.mcpServers,
         allowMcp,
+        webResearchEnabled,
       );
       const callOutcome = await runTurnModelCall({
         sessionId,
@@ -177,7 +182,16 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
       });
       if (callOutcome.stop) {
         if (callOutcome.retryTurn) return callOutcome.retryTurn;
+        if (untrustedWeb) {
+          const lastMsg = mine().history.at(-1);
+          if (lastMsg?.role === 'assistant' && typeof lastMsg.content === 'string' && lastMsg.content.trim()) {
+            markUsedWebSources(sessionId, runId, lastMsg.content);
+          }
+        }
         return;
+      }
+      if (untrustedWeb && callOutcome.result.text.trim()) {
+        markUsedWebSources(sessionId, runId, callOutcome.result.text);
       }
 
       const loopOutcome = await runTurnToolLoop({
@@ -190,6 +204,8 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         textItemId: callOutcome.textItemId,
         hasTextBubble: callOutcome.hasTextBubble,
         mcpLookup,
+        untrustedWeb,
+        onUntrustedWeb: () => { untrustedWeb = true; },
         until,
         signal,
         log,

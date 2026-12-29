@@ -149,7 +149,7 @@ export interface MessageMetaSummary {
 }
 
 export function buildMessageMetaSummary(item: {
-  type: 'user' | 'assistant' | 'notice' | 'plan' | 'questions' | 'settings' | 'commands';
+  type: 'user' | 'assistant' | 'notice' | 'plan' | 'questions' | 'settings' | 'commands' | 'web_research';
   createdAt: number;
   workspace: Workspace;
   engine?: string;

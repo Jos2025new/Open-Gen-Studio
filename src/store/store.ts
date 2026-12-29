@@ -255,6 +255,7 @@ const initial: AppState = {
     videoCameraMove: null,
     editing: null,
     designerTarget: 'new',
+    webResearch: false,
   },
   catalog: {
     models: {},
@@ -299,7 +300,7 @@ export const useStore = create<AppState>()(
       projects: s.projects,
       documents: s.documents,
       chatProfiles: s.chatProfiles,
-      composer: { ...s.composer, editing: undefined } as Omit<ComposerState, 'editing'>,
+      composer: { ...s.composer, editing: undefined, webResearch: undefined } as Omit<ComposerState, 'editing'>,
       ui: pickUi(s.ui),
     }),
     merge: (persisted, current) => mergePersistedState(persisted, current, DEFAULT_SETTINGS, loadedSession),
@@ -502,7 +503,7 @@ export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni
     sessions: { ...st.sessions, [s.id]: s },
     projects: touchProject(st.projects),
     activeSessionId: s.id,
-    composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null },
+    composer: { ...st.composer, videoLastFrame: null, videoCameraMove: null, webResearch: false },
     ui: {
       ...st.ui,
       home: false,
@@ -515,7 +516,12 @@ export function newSession(opts?: { space?: 'chat' | 'node' | 'designer' | 'omni
 }
 
 export function selectSession(id: string): void {
-  if (get().sessions[id]) set({ activeSessionId: id });
+  if (get().sessions[id]) {
+    set((st) => ({
+      activeSessionId: id,
+      ...(st.composer.webResearch ? { composer: { ...st.composer, webResearch: false } } : {}),
+    }));
+  }
 }
 
 export function renameSession(id: string, title: string): void {

@@ -36,7 +36,7 @@ export interface ProposePlanDeps {
   inferChoices: (sessionId: string, owner: string, where: string, items: Array<{ kind?: string; model?: string; user_requested?: boolean }>) => void;
   modelsNeedSettings: (sessionId: string, owner: string, steps: Parameters<typeof partsOfSteps>[0]) => Promise<boolean>;
   settingsForPlan: (sessionId: string, owner: string, workspace: Workspace, toolCallId: string, steps: Parameters<typeof partsOfSteps>[0], until: <T>(work: Promise<T>) => Promise<T>, log: ReturnType<typeof activityLog>, meta?: ChatMessageMeta) => Promise<string | null>;
-  presentPlan: (sessionId: string, workspace: Workspace, raw: RawPlan, toolCallId: string | null, owner: string, revision: boolean, agentMs: number, signal: AbortSignal, meta?: ChatMessageMeta) => Promise<{ errors: string[]; itemId?: string; settingsNeeded?: string }>;
+  presentPlan: (sessionId: string, workspace: Workspace, raw: RawPlan, toolCallId: string | null, owner: string, revision: boolean, agentMs: number, signal: AbortSignal, meta?: ChatMessageMeta, untrustedWeb?: boolean) => Promise<{ errors: string[]; itemId?: string; settingsNeeded?: string }>;
 }
 
 /** Validates, checks settings gates, and presents a propose_plan tool call. */
@@ -61,8 +61,9 @@ export async function handleProposePlanCall(opts: {
   usage: TurnUsageTracker;
   state: ProposePlanState;
   deps: ProposePlanDeps;
+  untrustedWeb?: boolean;
 }): Promise<{ status: 'continue' | 'stop'; roundBack?: boolean }> {
-  const { sessionId, owner, workspace, callId, parsedValue, index, textItemId, hasTextBubble, toolResults, respond, ignoreRest, until, signal, log, clockElapsed, turnMeta, guard, usage, state, deps } = opts;
+  const { sessionId, owner, workspace, callId, parsedValue, index, textItemId, hasTextBubble, toolResults, respond, ignoreRest, until, signal, log, clockElapsed, turnMeta, guard, usage, state, deps, untrustedWeb } = opts;
 
   const v = proposePlanSchema.safeParse(parsedValue);
   // The same broken plan twice (DeepSeek repeating a plan with no prompt): stop and say so. The model stays.
@@ -121,7 +122,7 @@ export async function handleProposePlanCall(opts: {
 
   deps.patchAgent(sessionId, { phase: 'checking' }, owner);
   const waits = waitHooks({ patch: (fn) => deps.patchAgent(sessionId, fn, owner), action: (entry) => log.action(entry) });
-  const presented = await checkingPlan(sessionId, owner, signal, () => deps.presentPlan(sessionId, workspace, toRawPlan(v.data), callId, owner, v.data.revision === true, clockElapsed(), signal, usage.pendingMeta(turnMeta(), hasTextBubble())), waits);
+  const presented = await checkingPlan(sessionId, owner, signal, () => deps.presentPlan(sessionId, workspace, toRawPlan(v.data), callId, owner, v.data.revision === true, clockElapsed(), signal, usage.pendingMeta(turnMeta(), hasTextBubble()), untrustedWeb), waits);
   if (presented.settingsNeeded) {
     // Same as a blocked plan: what the agent wrote before it is dropped; the user sees no card.
     if (textItemId) removeFeedItem(sessionId, textItemId);
