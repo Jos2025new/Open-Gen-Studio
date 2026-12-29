@@ -75,38 +75,22 @@ export function importGradient(id: string, c: ShapeCtx, localBbox?: Box | null):
   if (!stops) return null;
 
   const isLinear = el.localName.startsWith('linear') || /^linear/i.test(chain[chain.length - 1].localName);
-
-  if (isUser) {
-    const len = (name: string, ref: number, fallback: string) => parseLength(attr(name) ?? fallback, ref, c.fontSize) ?? 0;
-    const diag = Math.hypot(c.vw, c.vh) / Math.SQRT2;
-    const M = multiply(c.ctm, G);
-
-    if (isLinear) {
-      return mapLinearGradient(M, len('x1', c.vw, '0'), len('y1', c.vh, '0'), len('x2', c.vw, '100%'), len('y2', c.vh, '0'), stops);
-    }
-    const cx = len('cx', c.vw, '50%'), cy = len('cy', c.vh, '50%'), r = len('r', diag, '50%');
-    const fx = attr('fx'), fy = attr('fy');
-    if ((fx != null && Math.abs(len('fx', c.vw, '0') - cx) > 1e-9) || (fy != null && Math.abs(len('fy', c.vh, '0') - cy) > 1e-9)) return null;
-    if (!uniform(M) || !(r > 0)) return null;
-    const p1 = apply(M, cx, cy), p2 = apply(M, cx + r, cy);
-    return { kind: 'radial', x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stops };
-  }
-
-  // objectBoundingBox (default SVG 1.1/2): coordinates in [0..1] mapped onto M = c.ctm * B * G.
-  const b = localBbox!;
-  const frac = (name: string, fallback: string) => parseLength(attr(name) ?? fallback, 1, 1) ?? 0;
-  const B: Mat = [b.w, 0, 0, b.h, b.x, b.y];
-  const fullMat = multiply(c.ctm, multiply(B, G));
+  const M: Mat = isUser
+    ? multiply(c.ctm, G)
+    : multiply(c.ctm, multiply([localBbox!.w, 0, 0, localBbox!.h, localBbox!.x, localBbox!.y], G));
+  const rx = isUser ? c.vw : 1;
+  const ry = isUser ? c.vh : 1;
+  const rr = isUser ? Math.hypot(c.vw, c.vh) / Math.SQRT2 : 1;
+  const em = isUser ? c.fontSize : 1;
+  const coord = (name: string, ref: number, fallback: string) => parseLength(attr(name) ?? fallback, ref, em) ?? 0;
 
   if (isLinear) {
-    return mapLinearGradient(fullMat, frac('x1', '0%'), frac('y1', '0%'), frac('x2', '100%'), frac('y2', '0%'), stops);
+    return mapLinearGradient(M, coord('x1', rx, '0%'), coord('y1', ry, '0%'), coord('x2', rx, '100%'), coord('y2', ry, '0%'), stops);
   }
-
-  const cx = frac('cx', '50%'), cy = frac('cy', '50%'), r = frac('r', '50%');
+  const cx = coord('cx', rx, '50%'), cy = coord('cy', ry, '50%'), r = coord('r', rr, '50%');
   const fx = attr('fx'), fy = attr('fy');
-  if ((fx != null && Math.abs(frac('fx', '50%') - cx) > 1e-9) || (fy != null && Math.abs(frac('fy', '50%') - cy) > 1e-9)) return null;
-  if (!uniform(fullMat) || !(r > 0)) return null;
-  const p1 = apply(fullMat, cx, cy);
-  const p2 = apply(fullMat, cx + r, cy);
+  if ((fx != null && Math.abs(coord('fx', rx, '50%') - cx) > 1e-9) || (fy != null && Math.abs(coord('fy', ry, '50%') - cy) > 1e-9)) return null;
+  if (!uniform(M) || !(r > 0)) return null;
+  const p1 = apply(M, cx, cy), p2 = apply(M, cx + r, cy);
   return { kind: 'radial', x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stops };
 }

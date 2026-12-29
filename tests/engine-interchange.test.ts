@@ -26,6 +26,7 @@ import { createDoc, newTextLayer, newVectorLayer } from '../src/engine/design/do
 import { barcodeToShapes, DEFAULT_BARCODE_PARAMS, DEFAULT_QR_PARAMS, qrToShapes } from '../src/engine/design/codes/codeRender';
 import { exportDocToSearchablePdf } from '../src/engine/pdf/pdfSelectableExport';
 import { decodeOgsSvgCode } from '../src/engine/design/codes/codeImport';
+import { decodeLayerTextMeta } from '../src/engine/design/svgImport/textMeta';
 import { hasStyledRuns } from '../src/engine/design/textLayout';
 import { formatListParagraph } from '../src/engine/design/richText';
 
@@ -395,5 +396,55 @@ describe('Engine interchange: lossless OGS -> SVG -> OGS round-trip', () => {
     const tBase = impYdy.doc.layers[0] as TextLayer;
     const tComb = impYdy.doc.layers[1] as TextLayer;
     expect(tComb.y - tBase.y).toBeCloseTo(30, 1);
+  });
+
+  it('hardens adversarial red-team vectors (XML comment before data-ogs-code, self/vector textLayerId, 1e308 font-size, deep tspan, unsafe colors)', async () => {
+    // 1. Pure-Node XML comment containing fake data-ogs-code before real element
+    const origDomParser = globalThis.DOMParser;
+    // @ts-expect-error simulating pure-Node without DOMParser
+    globalThis.DOMParser = undefined;
+    try {
+      const commentSvg = `<svg xmlns="http://www.w3.org/2000/svg"><!-- data-ogs-code="fake" --><g data-ogs-code='{"v":1,"mode":"qr","qr":{"data":"REAL_DATA"}}'><rect fill="#ffffff"/><path fill="#000000"/></g></svg>`;
+      expect(decodeOgsSvgCode(commentSvg)?.rawValue).toBe('REAL_DATA');
+    } finally {
+      globalThis.DOMParser = origDomParser;
+    }
+
+    // 2. codeSpec.textLayerId pointing to self or vector layer is never remapped to non-text
+    const selfLinkSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+      <g id="bc1" data-name="Barcode" data-ogs-code='{"v":1,"mode":"barcode","barcode":{"symbology":"code128","data":"12345"},"textLayerId":"bc1"}'><rect width="100" height="40" fill="#000"/></g>
+      <g id="vec2" data-name="Vector"><rect width="20" height="20" fill="#f00"/></g>
+      <g id="bc2" data-name="Barcode2" data-ogs-code='{"v":1,"mode":"barcode","barcode":{"symbology":"code128","data":"67890"},"textLayerId":"vec2"}'><rect width="100" height="40" fill="#000"/></g>
+    </svg>`;
+    const impLinks = await importSvg(selfLinkSvg, 'self-link', fakeRasterizer());
+    expect('error' in impLinks).toBe(false);
+    if ('error' in impLinks) return;
+    expect((impLinks.doc.layers[0] as VectorLayer).codeSpec?.textLayerId).toBeUndefined();
+    expect((impLinks.doc.layers[2] as VectorLayer).codeSpec?.textLayerId).toBeUndefined();
+
+    // 3. Extreme font-size="1e308" clamped to finite bounds; 4. Deep >16 nested <tspan> falls back to raster
+    const deepOpen = '<tspan>'.repeat(22);
+    const deepClose = '</tspan>'.repeat(22);
+    const advTextSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+      <text x="10" y="50" font-size="1e308" fill="#000">Huge</text>
+      <text x="10" y="100" font-size="16" fill="#000">${deepOpen}DEEP${deepClose}</text>
+    </svg>`;
+    const calls: Array<{ reasons: string[]; text: boolean }> = [];
+    const impAdv = await importSvg(advTextSvg, 'adv-text', fakeRasterizer(calls));
+    expect('error' in impAdv).toBe(false);
+    if ('error' in impAdv) return;
+    const huge = impAdv.doc.layers[0] as TextLayer;
+    expect(Number.isFinite(huge.fontSize) && huge.fontSize <= 10_000).toBe(true);
+    expect(impAdv.report.rasterized).toBe(1);
+    expect(calls[0].reasons).toEqual(['text']);
+
+    // 5. decodeLayerTextMeta sanitizes CSS-injection / javascript: colors
+    const dec = decodeLayerTextMeta(JSON.stringify({
+      text: 'Safe',
+      color: 'red; background:url(javascript:1)',
+      runs: [{ start: 0, end: 4, color: 'url(javascript:alert(1))' }],
+    }), [1, 0, 0, 1, 0, 0]);
+    expect(dec?.layer.color).toBe('#111115');
+    expect(dec?.layer.runs?.[0]?.color).toBeUndefined();
   });
 });

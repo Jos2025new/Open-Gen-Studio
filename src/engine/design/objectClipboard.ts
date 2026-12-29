@@ -6,6 +6,7 @@ import { toast } from '../../store/store';
 import { shapeSvg, n } from './export';
 import { allClosed, outlineOf } from './shapeBoolean';
 import { importSvg } from './svgImport';
+import { estimateTextBox } from './svgImport/textMeta';
 
 /*
  * Copy, paste and "copy properties" of picked vector shapes, plus the pure geometry the object menu needs (fit a
@@ -116,16 +117,9 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
   const boxes: Array<{ x: number; y: number; w: number; h: number }> = [];
   const sBox = picksBox(shapes);
   if (sBox) boxes.push(sBox);
-  for (const tl of textLayers) {
-    const lines = tl.text.split('\n');
-    const maxCols = Math.max(1, ...lines.map((ln) => ln.length));
-    const estW = tl.width > 0 ? tl.width : Math.max(tl.fontSize, maxCols * tl.fontSize * 0.56);
-    const estH = Math.max(1, lines.length) * tl.fontSize * tl.lineHeight;
-    boxes.push({ x: tl.x, y: tl.y, w: estW, h: estH });
-  }
-  if (!boxes.length) return null;
-  const minX = Math.min(...boxes.map((b) => b.x)), minY = Math.min(...boxes.map((b) => b.y));
-  const box = { x: minX, y: minY, w: Math.max(...boxes.map((b) => b.x + b.w)) - minX, h: Math.max(...boxes.map((b) => b.y + b.h)) - minY };
+  for (const tl of textLayers) boxes.push(estimateTextBox(tl));
+  const box = unionBox(boxes);
+  if (!box) return null;
   const [dx, dy] = !at.inPlace && at.view ? centerOn(box, at.view) : [0, 0];
   const rich = textLayers.length > 0 || vecLayers.length > 1 || vecLayers.some((l) => l.opacity < 1 || l.blend !== 'normal' || !l.visible || (l.objectGroups?.length ?? 0) > 0 || !!l.codeSpec);
   if (!rich) return insertShapes(sessionId, docId, shapes, dx, dy);

@@ -7,7 +7,8 @@ import { computeStyle, declarations, parseOpacity, parseSheets, type Sheet, type
 import { pageSetup, parseLength, parseTransform, numbers, viewBoxMatrix } from './transforms';
 import { normalizePath } from './pathData';
 import { decodeCodeMetaElement } from './codeMeta';
-import { buildExternalText, decodeLayerTextMeta, textMetaMatchesDom, type ImportedTextProps } from './text';
+import { buildExternalText } from './text';
+import { decodeLayerTextMeta, SAFE_HREF_RE, textMetaMatchesDom, type ImportedTextProps } from './textMeta';
 
 /*
  * Walk a sanitized SVG in paint order and say, for each drawable element, whether it becomes an editable shape or
@@ -256,7 +257,7 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
         warnings.includes('nested svg: clip to its viewport ignored') || warnings.push('nested svg: clip to its viewport ignored');
       }
       const linkHref = name === 'a' ? (el.getAttribute('href') ?? el.getAttribute('xlink:href') ?? undefined) : undefined;
-      const safeLink = linkHref && /^(?:https?:\/\/|mailto:|#page:)/i.test(linkHref) ? linkHref : ctx.href;
+      const safeLink = linkHref && SAFE_HREF_RE.test(linkHref) ? linkHref : ctx.href;
       const down: Ctx = { ...inner, ctm: gctm, chain: [...ctx.chain, wrapOf(el)], filter: blurOne ? style.filter : undefined, href: safeLink };
       if (!gctm.every(Number.isFinite)) { warnings.push('element with non-finite transform was skipped'); return; }
       const sub: Item[] = [];
@@ -341,7 +342,7 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
     }
     if (name === 'text') {
       const t = buildExternalText(el, style, ctm, sheet, vw, vh, ctx.href);
-      if (t.ok === true && finiteValues(t.layer)) {
+      if (t.ok === true && finiteValues(t.layer) && finiteValues(t.box)) {
         out.push({ kind: 'text', layer: t.layer, box: t.box, ...common, ...own, ...(ctx.place.sourceId ? { sourceId: ctx.place.sourceId } : {}) });
       } else if (t.ok === false) {
         out.push(rasterItem(el, ctx, own, t.reasons, textHint(el, style, ctm), true, named));

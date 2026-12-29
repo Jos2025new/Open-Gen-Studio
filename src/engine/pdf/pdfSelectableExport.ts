@@ -159,26 +159,28 @@ function drawVectorLayerOnPdf(
     const dash = pdfDashOpts(s, borderWidth);
     const cap = pdfLineCap(s.cap);
 
+    const drawNormalizedPath = (rawD: string, pageMat: [number, number, number, number, number, number], strokePt: number) => {
+      // Pre-scale path geometry to PDF pt so drawSvgPath runs at scale=1 (prevents pdf-lib double-scaling w and d by PX_TO_PT^2).
+      const norm = normalizePath(rawD, multiply([PX_TO_PT, 0, 0, PX_TO_PT, 0, 0], pageMat));
+      if (!norm) return;
+      const strokeDash = pdfDashOpts(s, strokePt);
+      try {
+        pdfPage.drawSvgPath(norm.d, {
+          x: -pageX * PX_TO_PT,
+          y: (pageH + pageY) * PX_TO_PT,
+          ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
+          ...(strokeRgb && strokePt > 0 ? { borderColor: strokeRgb, borderWidth: strokePt, borderOpacity: strokeAlpha, borderLineCap: cap, ...strokeDash } : {}),
+        });
+      } catch {
+        // Skip unsupported SVG path commands gracefully
+      }
+    };
+
     if (s.type === 'rect') {
       if (w <= 0 || h <= 0 || !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       const radii = cornerRadii(s);
       if (s.rot || radii.rx > 0 || radii.ry > 0) {
-        const rawD = roundRectPath({ x: minX, y: minY, w, h }, radii.rx, radii.ry, false, s.smooth);
-        // Pre-scale path geometry to PDF pt so drawSvgPath runs at scale=1 (prevents pdf-lib double-scaling w and d by PX_TO_PT^2).
-        const ptMat = multiply([PX_TO_PT, 0, 0, PX_TO_PT, 0, 0], s.rot ? shapeMatrix(s) : IDENTITY);
-        const norm = normalizePath(rawD, ptMat);
-        if (norm) {
-          try {
-            pdfPage.drawSvgPath(norm.d, {
-              x: -pageX * PX_TO_PT,
-              y: (pageH + pageY) * PX_TO_PT,
-              ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
-              ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
-            });
-          } catch {
-            // Skip unsupported SVG path commands gracefully
-          }
-        }
+        drawNormalizedPath(roundRectPath({ x: minX, y: minY, w, h }, radii.rx, radii.ry, false, s.smooth), s.rot ? shapeMatrix(s) : IDENTITY, borderWidth);
         continue;
       }
       pdfPage.drawRectangle({
@@ -213,26 +215,10 @@ function drawVectorLayerOnPdf(
       });
     } else if (s.type === 'path' && s.d) {
       if (w > 0 && h > 0 && !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
-      try {
-        const t = pathTransform(s);
-        const pageMat = multiply(s.rot ? shapeMatrix(s) : IDENTITY, [t.sx, 0, 0, t.sy, t.tx, t.ty]);
-        // Pre-scale to PDF pt and call drawSvgPath with scale=1 so strokeWidth and dashArray are not scaled twice by pdf-lib.
-        const ptMat = multiply([PX_TO_PT, 0, 0, PX_TO_PT, 0, 0], pageMat);
-        const norm = normalizePath(s.d, ptMat);
-        const scaleFactor = s.scaleStroke ? Math.sqrt(Math.abs(t.sx * t.sy)) : 1;
-        const pathBorderWidth = borderWidth * scaleFactor;
-        const pathDash = pdfDashOpts(s, pathBorderWidth);
-        if (norm) {
-          pdfPage.drawSvgPath(norm.d, {
-            x: -pageX * PX_TO_PT,
-            y: (pageH + pageY) * PX_TO_PT,
-            ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
-            ...(strokeRgb && pathBorderWidth > 0 ? { borderColor: strokeRgb, borderWidth: pathBorderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...pathDash } : {}),
-          });
-        }
-      } catch {
-        // Skip unsupported SVG path commands gracefully
-      }
+      const t = pathTransform(s);
+      const pageMat = multiply(s.rot ? shapeMatrix(s) : IDENTITY, [t.sx, 0, 0, t.sy, t.tx, t.ty]);
+      const scaleFactor = s.scaleStroke ? Math.sqrt(Math.abs(t.sx * t.sy)) : 1;
+      drawNormalizedPath(s.d, pageMat, borderWidth * scaleFactor);
     }
   }
 }

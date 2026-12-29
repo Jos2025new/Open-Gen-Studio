@@ -25,7 +25,7 @@ import { FX_DEFS } from '../fx/defs';
 import type { FxLayer } from '../fx/types';
 import { clipLookup, clipOf, clipPathOf } from './clipGeometry';
 import { encodeLayerCodeMeta } from './svgImport/codeMeta';
-import { encodeLayerTextMeta } from './svgImport/text';
+import { encodeLayerTextMeta } from './svgImport/textMeta';
 
 /*
  * Vector export. Each layer stays an editable object: shapes as SVG shapes, text as <text> (editable when the

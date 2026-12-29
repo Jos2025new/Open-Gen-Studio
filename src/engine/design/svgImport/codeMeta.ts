@@ -2,6 +2,7 @@ import type { VectorLayer } from '../../types';
 import type { BarcodeSymbology } from '../codes/barcodeEncoder';
 import type { BarcodeRenderParams, QrRenderParams } from '../codes/codeRender';
 import { declarations } from './styles';
+import { unescapeXml } from './textMeta';
 
 const SAFE_LOGO_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
 
@@ -159,23 +160,15 @@ export function decodeCodeMetaElement(el: Element): DecodedLayerCodeMeta | null 
   return buildDecodedMeta(rawAttr, rectFill, pathFill, rawLogoHref);
 }
 
-function unescapeXmlAttr(v: string): string {
-  return v
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
-}
-
 function readTagAttr(tagMarkup: string, attrName: string): string | undefined {
   const re = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
   const m = re.exec(tagMarkup);
-  return m ? unescapeXmlAttr(m[1] ?? m[2] ?? '') : undefined;
+  return m ? unescapeXml(m[1] ?? m[2] ?? '') : undefined;
 }
 
 /** Extracts the balanced XML subtree of the first element carrying `data-ogs-code` (for pure-Node fallback). */
-function extractTaggedSubtree(svgText: string): string | null {
+function extractTaggedSubtree(rawSvg: string): string | null {
+  const svgText = rawSvg.replace(/<!--[\s\S]*?-->/g, '');
   const attrPos = svgText.indexOf('data-ogs-code');
   if (attrPos < 0) return null;
   const openStart = svgText.lastIndexOf('<', attrPos);

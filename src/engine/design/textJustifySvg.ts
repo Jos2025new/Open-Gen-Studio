@@ -142,6 +142,18 @@ function justifiedTextSvg(
       ? ` word-spacing="${n(just.extraWordSpace)}"`
       : '';
 
+    const pushRunBars = (barX: number, drawnW: number, run: TextRun | undefined) => {
+      const barColor = xmlEscape(run?.color ?? l.color);
+      const effBarOp = run?.colorOpacity ?? l.colorOpacity ?? 1;
+      const barFo = effBarOp < 1 ? ` fill-opacity="${n(Math.max(0, effBarOp))}"` : '';
+      if (l.underline || l.href || run?.underline || run?.href) {
+        runBars.push(`<rect data-ogs="text-deco" x="${n(barX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
+      }
+      if (l.strike || run?.strike) {
+        runBars.push(`<rect data-ogs="text-deco" x="${n(barX)}" y="${n(baseY - l.fontSize * 0.3 - thick / 2)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
+      }
+    };
+
     let content: string;
     if (useTspan) {
       let curX = 0;
@@ -163,18 +175,7 @@ function justifiedTextSvg(
           },
           { isSegmentEnd: si === segs.length - 1, baseOffset, skipPrefix },
         );
-        if (styled) {
-          const drawnW = (curX - segStart) * just.glyphScaleX;
-          const barColor = xmlEscape(s.run?.color ?? l.color);
-          const effBarOp = s.run?.colorOpacity ?? l.colorOpacity ?? 1;
-          const barFo = effBarOp < 1 ? ` fill-opacity="${n(Math.max(0, effBarOp))}"` : '';
-          if (l.underline || l.href || s.run?.underline || s.run?.href) {
-            runBars.push(`<rect data-ogs="text-deco" x="${n(x + segStart * just.glyphScaleX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
-          }
-          if (l.strike || s.run?.strike) {
-            runBars.push(`<rect data-ogs="text-deco" x="${n(x + segStart * just.glyphScaleX)}" y="${n(baseY - l.fontSize * 0.3 - thick / 2)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
-          }
-        }
+        if (styled) pushRunBars(x + segStart * just.glyphScaleX, (curX - segStart) * just.glyphScaleX, s.run);
         baseOffset += s.text.length;
       });
       ctx.font = baseFont;
@@ -199,15 +200,7 @@ function justifiedTextSvg(
         );
         baseOffset += s.text.length;
         const drawnW = segUnscaled * just.glyphScaleX;
-        const barColor = xmlEscape(s.run?.color ?? l.color);
-        const effBarOp = s.run?.colorOpacity ?? l.colorOpacity ?? 1;
-        const barFo = effBarOp < 1 ? ` fill-opacity="${n(Math.max(0, effBarOp))}"` : '';
-        if (l.underline || l.href || s.run?.underline || s.run?.href) {
-          runBars.push(`<rect data-ogs="text-deco" x="${n(x + curX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
-        }
-        if (l.strike || s.run?.strike) {
-          runBars.push(`<rect data-ogs="text-deco" x="${n(x + curX)}" y="${n(baseY - l.fontSize * 0.3 - thick / 2)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
-        }
+        pushRunBars(x + curX, drawnW, s.run);
         curX += drawnW;
         const attrs = runTspanAttrs(l, s.run, xmlEscape, n);
         return attrs ? `<tspan${attrs}>${xmlEscape(s.text)}</tspan>` : xmlEscape(s.text);

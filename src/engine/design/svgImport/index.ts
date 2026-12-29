@@ -97,7 +97,7 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
   const report: ImportReport = { editable: 0, rasterized: 0, reasons: {}, removed: clean.stats, warnings: [...walked.warnings] };
   const doc = createDoc(name, walked.width, walked.height, null);
   const layers: Layer[] = [], places: Place[] = [], rawPlaces: Place[] = [], buffers = new Map<string, HTMLCanvasElement>(), used = new Map<string, number>();
-  const sourceIdToLayerId = new Map<string, string>();
+  const sourceIdToTextLayerId = new Map<string, string>();
   const placeTextLayerId = new Map<Place, string>();
   let pending: ShapeItem[] = [];
 
@@ -109,7 +109,6 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     const p = pending[0].place;
     const defaultName = p.codeSpec?.kind === 'qr' ? 'QR Code' : p.codeSpec?.kind === 'barcode' ? 'Barcode' : 'Shapes';
     const layer = vectorLayer(unique(p.name ?? defaultName), pending);
-    if (p.sourceId) sourceIdToLayerId.set(p.sourceId, layer.id);
     add(layer, p);
     report.editable += pending.length;
     pending = [];
@@ -157,7 +156,7 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
         opacity: item.groups.reduce((o, g) => o * g.opacity, item.place.opacity * item.opacity),
         blend,
       };
-      if (item.sourceId) sourceIdToLayerId.set(item.sourceId, textLayer.id);
+      if (item.sourceId) sourceIdToTextLayerId.set(item.sourceId, textLayer.id);
       if (!placeTextLayerId.has(item.place)) placeTextLayerId.set(item.place, textLayer.id);
       add(textLayer, item.place);
       report.editable++;
@@ -176,13 +175,13 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     for (const k of item.reasons) report.reasons[k] = (report.reasons[k] ?? 0) + 1;
   }
   flush();
-  // Remap parametric barcode textLayerId references to the newly imported TextLayer ids.
+  // Remap parametric barcode textLayerId references strictly to newly imported TextLayer ids (never vector/self).
   for (let i = 0; i < layers.length; i++) {
     const l = layers[i];
     if (l.type !== 'vector' || !l.codeSpec) continue;
     const oldTextId = l.codeSpec.textLayerId;
     if (oldTextId) {
-      const mapped = sourceIdToLayerId.get(oldTextId);
+      const mapped = sourceIdToTextLayerId.get(oldTextId);
       layers[i] = {
         ...l,
         codeSpec: mapped
