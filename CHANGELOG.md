@@ -8,7 +8,7 @@ Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desd
 
 ### Parametric Type Studio, QR & Barcode Studio y hub Tools (2026-12-29) · [116](docs/history/116-parametric-type-codes.md)
 - **Parametric Type Studio (`.otf`):** crea, dibuja, vectoriza desde imágenes o importa fuentes `.ttf`/`.otf` (`U+0020–U+024F` + `€`), deriva todos los glifos en tiempo real con 8 ejes globales (`weight`, `width`, `slant`, `xHeight`, `contrast`, `roundness`, `serifSize`, `tracking`), exporta `.otf` e instálala directo en Designer/Library.
-- **Parametric QR & Barcode Studio:** genera QR (ISO/IEC 18004, plantillas URL/Wi-Fi/vCard/Email/GS1 Digital Link) y códigos 1D (`Code 128`, `EAN-13`, `UPC-A`, `Code 39`, `ITF-14`) como capas vectoriales re-editables (`codeSpec`, undo atómico con etiqueta vinculada, importación externa y paths fragmentados `< 20k` para reimportación SVG 100 % editable).
+- **Parametric QR & Barcode Studio:** genera QR (ISO/IEC 18004, plantillas URL/Wi-Fi/vCard/Email/GS1 Digital Link) y códigos 1D (`Code 128`, `EAN-13`, `UPC-A`, `Code 39`, `ITF-14`) como capas vectoriales re-editables (`codeSpec`, undo atómico con etiqueta vinculada, importación externa y chunking de paths `<= 18 000` chars en canvas y SVG para conservar todos los paths QR como vectores editables al reimportar).
 - **Hub lateral `Tools` y paridad de agente:** agrupa **AI Tools**, **Type Studio** y **QR & Barcode** bajo una barra de píldoras y acordeones en el Panel Rail, más los comandos `designer.code.insert_qr`, `designer.code.insert_barcode` y `designer.font.create_parametric`.
 
 ### Justificación y párrafo estilo Illustrator + paridad de texto del agente (2026-12-27) · [115](docs/history/115-text-justify-paragraph.md)
