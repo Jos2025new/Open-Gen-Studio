@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encodeQr } from '../src/engine/design/codes/qrEncoder';
 import { computeGs1CheckDigit, encodeBarcode } from '../src/engine/design/codes/barcodeEncoder';
 import { buildQrPayload, DEFAULT_QR_PAYLOAD_FIELDS } from '../src/engine/design/codes/payloads';
+import { decodeBarcode1DFromImageData, decodeOgsSvgCode, parseQrPayloadToFields } from '../src/engine/design/codes/codeImport';
 import {
   auditBarcodeScannability,
   auditQrScannability,
@@ -135,5 +136,56 @@ describe('1D ISO/GS1 Barcodes & Payload Builders', () => {
     const vcard = buildQrPayload('vcard', DEFAULT_QR_PAYLOAD_FIELDS);
     expect(vcard).toContain('BEGIN:VCARD');
     expect(vcard).toContain('VERSION:3.0');
+  });
+
+  it('auto-detects and round-trips external OGS SVGs (including external color edits) and 1D barcode bitmaps', () => {
+    // 1. OGS SVG lossless round-trip + external fill edit detection
+    const { svg: bcSvg } = renderBarcodeSvg({
+      ...DEFAULT_BARCODE_PARAMS,
+      symbology: 'ean13',
+      data: '590123412345',
+      textSize: 18,
+      textPosition: 'top',
+      plateRadius: 10,
+      barWidthRatio: 0.92,
+    });
+    const externallyEdited = bcSvg.replace('fill="#111827"', 'fill="#0f766e"');
+    const restored = decodeOgsSvgCode(externallyEdited);
+    expect(restored?.mode).toBe('barcode');
+    expect(restored?.symbology).toBe('ean13');
+    expect(restored?.barcodeParams?.fgColor).toBe('#0f766e');
+    expect(restored?.barcodeParams?.textSize).toBe(18);
+    expect(restored?.barcodeParams?.textPosition).toBe('top');
+    expect(restored?.barcodeParams?.plateRadius).toBe(10);
+
+    // 2. Pure-TS 1D scanline decoder on synthesized pixel bitmaps (EAN-13, UPC-A, Code 128, Code 39)
+    const rasterize1D = (sym: 'ean13' | 'upca' | 'code128' | 'code39', val: string) => {
+      const bc = encodeBarcode(sym, val);
+      const scale = 3;
+      const qz = 10;
+      const w = (bc.totalModules + qz * 2) * scale;
+      const h = 40;
+      const rgba = new Uint8ClampedArray(w * h * 4).fill(255);
+      for (const bar of bc.bars) {
+        const x0 = (qz + bar.x) * scale;
+        const x1 = (qz + bar.x + bar.w) * scale;
+        for (let y = 5; y < 35; y++) {
+          for (let x = x0; x < x1; x++) {
+            const idx = (y * w + x) * 4;
+            rgba[idx] = 0; rgba[idx + 1] = 0; rgba[idx + 2] = 0;
+          }
+        }
+      }
+      return decodeBarcode1DFromImageData(rgba, w, h);
+    };
+
+    expect(rasterize1D('ean13', '590123412345')).toMatchObject({ mode: 'barcode', symbology: 'ean13', rawValue: '5901234123457' });
+    expect(rasterize1D('upca', '03600029145')).toMatchObject({ mode: 'barcode', symbology: 'upca', rawValue: '036000291452' });
+    expect(rasterize1D('code128', 'OGS-2026')).toMatchObject({ mode: 'barcode', symbology: 'code128', rawValue: 'OGS-2026' });
+    expect(rasterize1D('code39', 'HELLO-42')).toMatchObject({ mode: 'barcode', symbology: 'code39', rawValue: 'HELLO-42' });
+
+    // 3. QR payload auto-classification
+    expect(parseQrPayloadToFields('WIFI:T:WPA;S:Studio;P:secret;;')).toMatchObject({ kind: 'wifi', fields: { wifiSsid: 'Studio', wifiPassword: 'secret' } });
+    expect(parseQrPayloadToFields('https://id.gs1.org/01/09506000134352/10/L42/21/S99?17=271231')).toMatchObject({ kind: 'gs1', fields: { gs1Gtin: '09506000134352', gs1Lot: 'L42', gs1Serial: 'S99', gs1Expiry: '271231' } });
   });
 });

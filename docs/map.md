@@ -29,7 +29,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [doc.ts](../src/engine/design/doc.ts) | 105 | 187 |
 | [id.ts](../src/lib/id.ts) | 88 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 51 |
-| [media.ts](../src/lib/media.ts) | 77 | 103 |
+| [media.ts](../src/lib/media.ts) | 78 | 103 |
 | [raster.ts](../src/engine/design/raster.ts) | 68 | 52 |
 | [InlineControls.tsx](../src/components/designer/InlineControls.tsx) | 63 | 3 |
 | [pages.ts](../src/engine/design/pages.ts) | 63 | 27 |
@@ -62,7 +62,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/agent` | 69 | 197 |
 | `src/engine/color` | 24 | 32 |
 | `src/engine/commands` | 7 | 85 |
-| `src/engine/design` | 247 | 390 |
+| `src/engine/design` | 248 | 390 |
 | `src/engine/flow` | 23 | 123 |
 | `src/engine/fx` | 8 | 17 |
 | `src/engine/gpu` | 7 | 2 |
@@ -79,7 +79,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/lib` | 51 | 626 |
 | `src/store` | 26 | 567 |
 
-347 de 1115 módulos no tienen ningún test que los importe directamente.
+347 de 1116 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 

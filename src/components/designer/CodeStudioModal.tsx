@@ -4,6 +4,7 @@ import { Button, IconButton } from '../ui/primitives';
 import { InlineChoice, InlineColor, InlineSlider, InlineToggle } from './InlineControls';
 import { blobToDataUrl, downloadBlob } from '../../lib/media';
 import { toast } from '../../store/store';
+import { importExternalCodeFile } from '../../engine/design/codes/codeImport';
 import { BARCODE_SYMBOLOGIES, type BarcodeSymbology } from '../../engine/design/codes/barcodeEncoder';
 import {
   DEFAULT_BARCODE_PARAMS,
@@ -61,7 +62,33 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
   const [qrParams, setQrParams] = useState<QrRenderParams>(DEFAULT_QR_PARAMS);
   const [autoEccForLogo, setAutoEccForLogo] = useState(true);
   const [bcParams, setBcParams] = useState<BarcodeRenderParams>(DEFAULT_BARCODE_PARAMS);
+  const [importing, setImporting] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const codeImportRef = useRef<HTMLInputElement>(null);
+
+  const onImportExternalCode = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    try {
+      setImporting(true);
+      const decoded = await importExternalCodeFile(file);
+      setMode(decoded.mode);
+      if (decoded.mode === 'qr') {
+        if (decoded.payloadKind) setPayloadKind(decoded.payloadKind);
+        if (decoded.payloadFields) setFields((prev) => ({ ...prev, ...decoded.payloadFields }));
+        if (decoded.qrParams) setQrParams((prev) => ({ ...prev, ...decoded.qrParams }));
+        toast(`Detected QR (${decoded.source === 'ogs-svg' ? 'parametric SVG' : decoded.payloadKind ?? 'text'}): ${decoded.rawValue.slice(0, 40)}`);
+      } else {
+        if (decoded.barcodeParams) setBcParams((prev) => ({ ...prev, ...decoded.barcodeParams }));
+        toast(`Detected ${(decoded.symbology ?? 'barcode').toUpperCase()}: ${decoded.rawValue}`);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const resolvedQrData = useMemo(() => buildQrPayload(payloadKind, fields), [payloadKind, fields]);
   const effectiveQr: QrRenderParams = useMemo(() => {
@@ -131,7 +158,13 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
             <button type="button" role="tab" aria-selected={mode === 'barcode'} className={`new-doc-mode-tab${mode === 'barcode' ? ' is-active' : ''}`} onClick={() => setMode('barcode')}>Barcode 1D</button>
           </div>
         </div>
-        <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
+        <div className="pstudio-row">
+          <input ref={codeImportRef} type="file" accept="image/*,.svg" hidden onChange={(e) => void onImportExternalCode(e)} />
+          <Button size="sm" variant="secondary" icon={Upload} loading={importing} onClick={() => codeImportRef.current?.click()}>
+            Import code
+          </Button>
+          <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
+        </div>
       </div>
 
       <div className="pstudio-body">
@@ -223,6 +256,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                 <InlineChoice label="ECC" value={effectiveQr.ecc} options={ECC_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, ecc: v }))} />
                 <InlineSlider label="Size" value={qrParams.size} min={128} max={1024} step={16} unit="px" onChange={(v) => setQrParams((p) => ({ ...p, size: v }))} />
                 <InlineSlider label="Quiet zone" value={qrParams.quietZone} min={0} max={8} step={1} unit="m" onChange={(v) => setQrParams((p) => ({ ...p, quietZone: v }))} />
+                <InlineSlider label="Plate radius" value={qrParams.plateRadius ?? 0} min={0} max={32} step={1} unit="px" onChange={(v) => setQrParams((p) => ({ ...p, plateRadius: v }))} />
                 {qrParams.moduleStyle === 'rounded' && (
                   <InlineSlider label="Roundness" value={qrParams.roundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => setQrParams((p) => ({ ...p, roundness: v }))} />
                 )}
@@ -262,13 +296,24 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                 </div>
                 <InlineSlider label="Width" value={bcParams.width} min={180} max={960} step={10} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, width: v }))} />
                 <InlineSlider label="Bar height" value={bcParams.barHeight} min={40} max={280} step={5} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, barHeight: v }))} />
+                <InlineSlider label="Bar width" value={bcParams.barWidthRatio ?? 1} min={0.7} max={1.05} step={0.01} scale={100} unit="%" onChange={(v) => setBcParams((p) => ({ ...p, barWidthRatio: v }))} />
                 <InlineSlider label="Quiet zone" value={bcParams.quietZone} min={0} max={20} step={1} unit="m" onChange={(v) => setBcParams((p) => ({ ...p, quietZone: v }))} />
+                <InlineSlider label="Vertical pad" value={bcParams.padY ?? 12} min={4} max={32} step={1} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, padY: v }))} />
                 <InlineSlider label="Roundness" value={bcParams.barRoundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => setBcParams((p) => ({ ...p, barRoundness: v }))} />
+                <InlineSlider label="Plate radius" value={bcParams.plateRadius ?? 0} min={0} max={24} step={1} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, plateRadius: v }))} />
                 <div className="pstudio-grid-2">
                   <InlineColor label="Bars" value={bcParams.fgColor} opaque onChange={(fgColor) => setBcParams((p) => ({ ...p, fgColor }))} />
                   <InlineColor label="Plate" value={bcParams.bgColor} opaque onChange={(bgColor) => setBcParams((p) => ({ ...p, bgColor }))} />
                 </div>
                 <InlineToggle label="Human-readable text" checked={bcParams.showText} onChange={(v) => setBcParams((p) => ({ ...p, showText: v }))} />
+                {bcParams.showText && (
+                  <>
+                    <InlineSlider label="Text size" value={bcParams.textSize ?? 14} min={10} max={28} step={1} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, textSize: v }))} />
+                    <InlineSlider label="Text gap" value={bcParams.textGap ?? 8} min={2} max={24} step={1} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, textGap: v }))} />
+                    <InlineChoice label="Position" value={bcParams.textPosition ?? 'bottom'} options={[{ value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }]} onChange={(v) => setBcParams((p) => ({ ...p, textPosition: v }))} />
+                    <InlineChoice label="Align" value={bcParams.textAlign ?? 'center'} options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }]} onChange={(v) => setBcParams((p) => ({ ...p, textAlign: v }))} />
+                  </>
+                )}
                 <InlineToggle label="Background plate" checked={bcParams.showBackground} onChange={(v) => setBcParams((p) => ({ ...p, showBackground: v }))} />
                 <InlineToggle label="Invert colors" checked={bcParams.invertColors} onChange={(v) => setBcParams((p) => ({ ...p, invertColors: v }))} />
               </div>

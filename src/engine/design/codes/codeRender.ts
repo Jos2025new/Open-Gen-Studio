@@ -18,6 +18,8 @@ export interface QrRenderParams {
   roundness: number; // 0..1
   fgColor: string;
   bgColor: string;
+  finderColor?: string;
+  plateRadius?: number;
   showBackground: boolean;
   invertColors: boolean;
   logoDataUrl?: string;
@@ -37,6 +39,13 @@ export interface BarcodeRenderParams {
   invertColors: boolean;
   showText: boolean;
   barRoundness: number; // 0..1
+  barWidthRatio?: number; // 0.7..1.05 print-gain BWR compensation
+  plateRadius?: number; // 0..24 px
+  padY?: number; // 4..32 px
+  textSize?: number; // 10..28 px
+  textGap?: number; // 2..24 px
+  textAlign?: 'left' | 'center' | 'right';
+  textPosition?: 'bottom' | 'top';
 }
 
 export interface ScannabilityAudit {
@@ -55,6 +64,7 @@ export const DEFAULT_QR_PARAMS: QrRenderParams = {
   roundness: 0.35,
   fgColor: '#111827',
   bgColor: '#ffffff',
+  plateRadius: 0,
   showBackground: true,
   invertColors: false,
   logoScale: 0.2,
@@ -73,6 +83,13 @@ export const DEFAULT_BARCODE_PARAMS: BarcodeRenderParams = {
   invertColors: false,
   showText: true,
   barRoundness: 0,
+  barWidthRatio: 1,
+  plateRadius: 0,
+  padY: 12,
+  textSize: 14,
+  textGap: 8,
+  textAlign: 'center',
+  textPosition: 'bottom',
 };
 
 const SAFE_LOGO_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i;
@@ -261,7 +278,8 @@ export function renderQrSvg(p: QrRenderParams): { svg: string; qr: QrMatrixResul
   const qr = encodeQr(p.data, p.ecc);
   const { fg, bg } = resolveCodeColors(p);
   const { d, totalSize } = buildQrCompoundPath(qr, p);
-  const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalSize)}" height="${fmt(totalSize)}" fill="${escXml(bg)}" />` : '';
+  const pr = Math.max(0, Math.min(totalSize / 4, p.plateRadius ?? 0));
+  const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalSize)}" height="${fmt(totalSize)}"${pr > 0 ? ` rx="${fmt(pr)}" ry="${fmt(pr)}"` : ''} fill="${escXml(bg)}" />` : '';
   let logoEl = '';
   if (isSafeLogoDataUrl(p.logoDataUrl)) {
     const logoSize = totalSize * (qr.size / (qr.size + p.quietZone * 2)) * p.logoScale;
@@ -271,7 +289,10 @@ export function renderQrSvg(p: QrRenderParams): { svg: string; qr: QrMatrixResul
       `<rect x="${fmt(pos - pad)}" y="${fmt(pos - pad)}" width="${fmt(logoSize + pad * 2)}" height="${fmt(logoSize + pad * 2)}" rx="${fmt(pad * 1.5)}" fill="${escXml(bg)}" />` +
       `<image href="${escXml(p.logoDataUrl.trim())}" x="${fmt(pos)}" y="${fmt(pos)}" width="${fmt(logoSize)}" height="${fmt(logoSize)}" preserveAspectRatio="xMidYMid meet" />`;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(totalSize)} ${fmt(totalSize)}" width="${fmt(totalSize)}" height="${fmt(totalSize)}">${bgEl}<path d="${d}" fill="${escXml(fg)}" fill-rule="evenodd" />${logoEl}</svg>`;
+  const { logoDataUrl: _omitLogo, ...metaQr } = p;
+  void _omitLogo;
+  const metaAttr = escXml(JSON.stringify({ mode: 'qr', qr: metaQr }));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-ogs-code="${metaAttr}" viewBox="0 0 ${fmt(totalSize)} ${fmt(totalSize)}" width="${fmt(totalSize)}" height="${fmt(totalSize)}">${bgEl}<path d="${d}" fill="${escXml(fg)}" fill-rule="evenodd" />${logoEl}</svg>`;
   return { svg, qr, audit: auditQrScannability(p) };
 }
 
@@ -280,6 +301,7 @@ export function qrToShapes(p: QrRenderParams, offsetX = 0, offsetY = 0): { shape
   const qr = encodeQr(p.data, p.ecc);
   const { fg, bg } = resolveCodeColors(p);
   const { d, totalSize } = buildQrCompoundPath(qr, p);
+  const pr = Math.max(0, Math.min(totalSize / 4, p.plateRadius ?? 0));
   const shapes: ShapeSpec[] = [];
   if (p.showBackground) {
     shapes.push({
@@ -292,7 +314,8 @@ export function qrToShapes(p: QrRenderParams, offsetX = 0, offsetY = 0): { shape
       fill: bg,
       stroke: null,
       strokeWidth: 0,
-      radius: 0,
+      radius: pr,
+      ...(pr > 0 ? { rx: pr, ry: pr } : {}),
     });
   }
   shapes.push({
@@ -313,51 +336,65 @@ export function qrToShapes(p: QrRenderParams, offsetX = 0, offsetY = 0): { shape
   return { shapes, qr };
 }
 
-function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: string; totalW: number; totalH: number; padY: number; textY: number } {
+function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: string; totalW: number; totalH: number; padX: number; barsY: number; textY: number; textSize: number } {
   const totalMods = bc.totalModules + p.quietZone * 2;
   const modW = p.width / totalMods;
   const padX = p.quietZone * modW;
   const bw = bc.bearerBox ? Math.max(3, modW * 2) : 0;
-  const padY = bc.bearerBox ? Math.max(14, Math.ceil(bw) + 4) : 12;
-  const textZone = p.showText ? 30 : 0;
+  const basePadY = p.padY ?? 12;
+  const padY = bc.bearerBox ? Math.max(basePadY, Math.ceil(bw) + 4) : basePadY;
+  const textSize = Math.max(8, Math.min(32, p.textSize ?? 14));
+  const textGap = Math.max(2, Math.min(28, p.textGap ?? 8));
+  const textZone = p.showText ? textSize + textGap + 8 : 0;
+  const textOnTop = p.showText && p.textPosition === 'top';
+  const barsY = padY + (textOnTop ? textZone : 0);
   const totalH = padY * 2 + p.barHeight + textZone;
   const rr = Math.min(modW * 0.45, p.barRoundness * modW * 0.5);
+  const bwr = Math.max(0.7, Math.min(1.05, p.barWidthRatio ?? 1));
   const parts: string[] = [];
 
   if (bc.bearerBox) {
     const bearerX = Math.max(2, padX - bw);
     const bearerW = Math.min(p.width - bearerX * 2, bc.totalModules * modW + bw * 2);
     parts.push(
-      rectPath(bearerX, padY - bw, bearerW, bw, 0),
-      rectPath(bearerX, padY + p.barHeight, bearerW, bw, 0),
+      rectPath(bearerX, barsY - bw, bearerW, bw, 0),
+      rectPath(bearerX, barsY + p.barHeight, bearerW, bw, 0),
     );
   }
 
   for (const bar of bc.bars) {
-    const x = padX + bar.x * modW;
-    const w = bar.w * modW;
-    const h = bar.tall && p.showText ? p.barHeight + 8 : p.barHeight;
-    parts.push(rectPath(x, padY, w, h, rr));
+    const rawW = bar.w * modW;
+    const w = Math.max(0.5, rawW * bwr);
+    const x = padX + bar.x * modW + (rawW - w) / 2;
+    const h = bar.tall && p.showText && !textOnTop ? p.barHeight + 8 : p.barHeight;
+    parts.push(rectPath(x, barsY, w, h, rr));
   }
-  return { d: parts.join(' '), totalW: p.width, totalH, padY, textY: padY + p.barHeight + 23 };
+  const textY = textOnTop ? padY + textSize : barsY + p.barHeight + textGap + textSize;
+  return { d: parts.join(' '), totalW: p.width, totalH, padX, barsY, textY, textSize };
 }
 
 export function renderBarcodeSvg(p: BarcodeRenderParams): { svg: string; barcode: BarcodeResult; audit: ScannabilityAudit } {
   const barcode = encodeBarcode(p.symbology, p.data);
   const { fg, bg } = resolveCodeColors(p);
-  const { d, totalW, totalH, textY } = buildBarcodeBarsPath(barcode, p);
-  const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalW)}" height="${fmt(totalH)}" fill="${escXml(bg)}" />` : '';
+  const { d, totalW, totalH, padX, textY, textSize } = buildBarcodeBarsPath(barcode, p);
+  const pr = Math.max(0, Math.min(totalH / 3, p.plateRadius ?? 0));
+  const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalW)}" height="${fmt(totalH)}"${pr > 0 ? ` rx="${fmt(pr)}" ry="${fmt(pr)}"` : ''} fill="${escXml(bg)}" />` : '';
+  const align = p.textAlign ?? 'center';
+  const anchor = align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle';
+  const tx = align === 'left' ? padX : align === 'right' ? totalW - padX : totalW / 2;
   const txtEl = p.showText
-    ? `<text x="${fmt(totalW / 2)}" y="${fmt(textY)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" letter-spacing="1.5" fill="${escXml(fg)}">${escXml(barcode.displayText)}</text>`
+    ? `<text x="${fmt(tx)}" y="${fmt(textY)}" text-anchor="${anchor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${fmt(textSize)}" letter-spacing="1.5" fill="${escXml(fg)}">${escXml(barcode.displayText)}</text>`
     : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(totalW)} ${fmt(totalH)}" width="${fmt(totalW)}" height="${fmt(totalH)}">${bgEl}<path d="${d}" fill="${escXml(fg)}" />${txtEl}</svg>`;
+  const metaAttr = escXml(JSON.stringify({ mode: 'barcode', barcode: p }));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-ogs-code="${metaAttr}" viewBox="0 0 ${fmt(totalW)} ${fmt(totalH)}" width="${fmt(totalW)}" height="${fmt(totalH)}">${bgEl}<path d="${d}" fill="${escXml(fg)}" />${txtEl}</svg>`;
   return { svg, barcode, audit: auditBarcodeScannability(p) };
 }
 
-export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0): { shapes: ShapeSpec[]; barcode: BarcodeResult; totalW: number; totalH: number; padY: number } {
+export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0): { shapes: ShapeSpec[]; barcode: BarcodeResult; totalW: number; totalH: number; textY: number; textSize: number } {
   const barcode = encodeBarcode(p.symbology, p.data);
   const { fg, bg } = resolveCodeColors(p);
-  const { d, totalW, totalH, padY } = buildBarcodeBarsPath(barcode, p);
+  const { d, totalW, totalH, textY, textSize } = buildBarcodeBarsPath(barcode, p);
+  const pr = Math.max(0, Math.min(totalH / 3, p.plateRadius ?? 0));
   const shapes: ShapeSpec[] = [];
   if (p.showBackground) {
     shapes.push({
@@ -370,7 +407,8 @@ export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0
       fill: bg,
       stroke: null,
       strokeWidth: 0,
-      radius: 0,
+      radius: pr,
+      ...(pr > 0 ? { rx: pr, ry: pr } : {}),
     });
   }
   shapes.push({
@@ -387,7 +425,7 @@ export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0
     strokeWidth: 0,
     radius: 0,
   });
-  return { shapes, barcode, totalW, totalH, padY };
+  return { shapes, barcode, totalW, totalH, textY, textSize };
 }
 
 /** Inserts a parametric QR code as an editable vector layer centered on the active page. */
@@ -423,8 +461,8 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
       sessionId,
       docId,
       built.barcode.displayText,
-      { x: ox, y: oy + built.padY + params.barHeight + 10, width: built.totalW },
-      { fontFamily: 'Inter', fontSize: 14, fontWeight: 500, align: 'center', letterSpacing: 1.5, color: fg },
+      { x: ox, y: Math.round(oy + built.textY - built.textSize), width: built.totalW },
+      { fontFamily: 'Inter', fontSize: built.textSize, fontWeight: 500, align: params.textAlign ?? 'center', letterSpacing: 1.5, color: fg },
       `${params.symbology.toUpperCase()} Label`,
     );
     if (tid) textLayerId = tid;
