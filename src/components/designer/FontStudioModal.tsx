@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Plus, RotateCcw, Upload, X } from '../ui/icons';
-import { Button } from '../ui/primitives';
+import { Button, IconButton } from '../ui/primitives';
+import { InlineSlider, InlineToggle } from './InlineControls';
 import { toast } from '../../store/store';
 import { addTextLayer } from '../../engine/design/actions';
 import { getDoc } from '../../engine/design/docActions';
@@ -17,6 +18,7 @@ import { buildSpecimenSvg } from '../../engine/design/fonts/parametricOutline';
 import { compileParametricFont, downloadFontOtf, importFontBuffer, installParametricFontToOgs } from '../../engine/design/fonts/fontExport';
 import { traceImageFileToGlyphs } from '../../engine/design/fonts/imageToGlyphs';
 import { GlyphCanvasEditor } from './GlyphCanvasEditor';
+import './NewDocumentDialog.css';
 import './ParametricStudios.css';
 
 interface FontStudioModalProps {
@@ -81,7 +83,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
       setProject(imported);
       const importedSet = new Set(Object.values(imported.glyphs).filter((g) => Boolean(g.contours?.length)).map((g) => g.char));
       setCustomChars(importedSet);
-      toast(`Imported "${imported.familyName}" — drag any slider to remix all glyphs.`);
+      toast(`Imported "${imported.familyName}" — adjust any axis to remix all glyphs.`);
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), 'error');
     } finally {
@@ -164,138 +166,77 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
 
   return (
     <div className="pstudio-dialog">
-      <div className="pstudio-head">
-        <div>
-          <div className="pstudio-head-title">Parametric Type Studio</div>
-          <div className="pstudio-head-sub">Attach · Draw · Design · Derive » Generate (.OTF OpenType)</div>
+      <div className="new-doc-head">
+        <div className="pstudio-title-group">
+          <span className="pstudio-title">Type Studio</span>
+          <span className="pstudio-sub">OpenType (.OTF) parametric editor</span>
         </div>
-        <Button size="sm" variant="ghost" aria-label="Close" onClick={onClose}><X size={15} /></Button>
+        <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
       </div>
 
       <div className="pstudio-body">
         <div className="pstudio-controls">
-          <div className="pstudio-section">
-            <div className="pstudio-section-title">1. Attach · Font or Image</div>
+          <div className="pstudio-group">
+            <div className="pstudio-group-head">
+              <span className="pstudio-group-title">Source</span>
+            </div>
             <input ref={fontInputRef} type="file" accept=".ttf,.otf" hidden onChange={(e) => void onAttachFont(e)} />
             <input ref={imgInputRef} type="file" accept="image/*" hidden onChange={(e) => void onAttachImage(e)} />
             <div className="pstudio-grid-2">
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => fontInputRef.current?.click()}>
-                <Upload size={13} /> Import .TTF/.OTF
+              <Button size="sm" variant="secondary" icon={Upload} disabled={busy} onClick={() => fontInputRef.current?.click()}>
+                Font .TTF/.OTF
               </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => imgInputRef.current?.click()}>
-                <Upload size={13} /> Trace image
+              <Button size="sm" variant="secondary" icon={Upload} disabled={busy} onClick={() => imgInputRef.current?.click()}>
+                Trace image
               </Button>
             </div>
             <div className="pstudio-grid-2">
-              <input
-                className="pstudio-input"
-                aria-label="Target characters for image trace"
-                placeholder="Trace chars (e.g. A or ABC)"
-                value={traceChars}
-                onChange={(e) => setTraceChars(e.target.value)}
-              />
-              <label className="pstudio-check">
-                <input type="checkbox" checked={traceInvert} onChange={(e) => setTraceInvert(e.target.checked)} />
-                Invert image
-              </label>
+              <input className="pstudio-input" aria-label="Target characters for image trace" placeholder="Chars (A or ABC)" value={traceChars} onChange={(e) => setTraceChars(e.target.value)} />
+              <InlineSlider label="Thresh" value={traceThreshold} min={40} max={230} step={1} onChange={setTraceThreshold} />
             </div>
-            <label className="pstudio-slider-row">
-              <span>Threshold</span>
-              <input type="range" min={40} max={230} value={traceThreshold} onChange={(e) => setTraceThreshold(Number(e.target.value))} />
-              <span className="pstudio-slider-val">{traceThreshold}</span>
-            </label>
+            <InlineToggle label="Invert image" checked={traceInvert} onChange={setTraceInvert} />
           </div>
 
-          <div className="pstudio-section">
-            <div className="pstudio-section-title">2. Design · Identity</div>
+          <div className="pstudio-group">
+            <div className="pstudio-group-head">
+              <span className="pstudio-group-title">Identity</span>
+            </div>
             <div className="pstudio-grid-2">
               <input className="pstudio-input" aria-label="Font family name" value={project.familyName} placeholder="Family name" onChange={(e) => setProject((prev) => ({ ...prev, familyName: e.target.value }))} />
               <input className="pstudio-input" aria-label="Style name" value={project.styleName} placeholder="Regular" onChange={(e) => setProject((prev) => ({ ...prev, styleName: e.target.value }))} />
             </div>
           </div>
 
-          <div className="pstudio-section">
-            <div className="pstudio-row" style={{ justifyContent: 'space-between' }}>
-              <div className="pstudio-section-title">3. Derive · Global Axes</div>
-              <Button size="sm" variant="ghost" onClick={() => setProject((prev) => ({ ...prev, params: { ...DEFAULT_FONT_PARAMS } }))}>
-                <RotateCcw size={12} /> Reset
-              </Button>
+          <div className="pstudio-group">
+            <div className="pstudio-group-head">
+              <span className="pstudio-group-title">Global Axes</span>
+              <IconButton icon={RotateCcw} label="Reset axes" size="sm" onClick={() => setProject((prev) => ({ ...prev, params: { ...DEFAULT_FONT_PARAMS } }))} />
             </div>
-            <label className="pstudio-slider-row">
-              <span>Weight (wght)</span>
-              <input type="range" min={24} max={140} value={p.weight} onChange={(e) => patchParams('weight', Number(e.target.value))} />
-              <span className="pstudio-slider-val">{p.weight}</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>Width (wdth)</span>
-              <input type="range" min={60} max={150} value={Math.round(p.width * 100)} onChange={(e) => patchParams('width', Number(e.target.value) / 100)} />
-              <span className="pstudio-slider-val">{Math.round(p.width * 100)}%</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>Slant (slnt)</span>
-              <input type="range" min={-20} max={20} value={p.slant} onChange={(e) => patchParams('slant', Number(e.target.value))} />
-              <span className="pstudio-slider-val">{p.slant}°</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>x-Height</span>
-              <input type="range" min={75} max={125} value={Math.round(p.xHeight * 100)} onChange={(e) => patchParams('xHeight', Number(e.target.value) / 100)} />
-              <span className="pstudio-slider-val">{Math.round(p.xHeight * 100)}%</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>Contrast</span>
-              <input type="range" min={0} max={75} value={Math.round(p.contrast * 100)} onChange={(e) => patchParams('contrast', Number(e.target.value) / 100)} />
-              <span className="pstudio-slider-val">{Math.round(p.contrast * 100)}%</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>Roundness</span>
-              <input type="range" min={0} max={100} value={Math.round(p.roundness * 100)} onChange={(e) => patchParams('roundness', Number(e.target.value) / 100)} />
-              <span className="pstudio-slider-val">{Math.round(p.roundness * 100)}%</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>Serifs</span>
-              <input type="range" min={0} max={100} value={Math.round(p.serifSize * 100)} onChange={(e) => patchParams('serifSize', Number(e.target.value) / 100)} />
-              <span className="pstudio-slider-val">{Math.round(p.serifSize * 100)}%</span>
-            </label>
-            <label className="pstudio-slider-row">
-              <span>Tracking</span>
-              <input type="range" min={-60} max={140} value={p.tracking} onChange={(e) => patchParams('tracking', Number(e.target.value))} />
-              <span className="pstudio-slider-val">{p.tracking}</span>
-            </label>
-            <div className="pstudio-grid-2">
-              <label className="pstudio-check">
-                <input type="checkbox" checked={p.monospace} onChange={(e) => patchParams('monospace', e.target.checked)} />
-                Monospace
-              </label>
-              <label className="pstudio-check">
-                <input type="checkbox" checked={p.opticalOvershoot} onChange={(e) => patchParams('opticalOvershoot', e.target.checked)} />
-                Optical overshoot
-              </label>
-              <label className="pstudio-check">
-                <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} />
-                Show guides
-              </label>
-              <label className="pstudio-check">
-                <input type="checkbox" checked={saveToLibrary} onChange={(e) => setSaveToLibrary(e.target.checked)} />
-                Save to Library
-              </label>
-            </div>
-            <label className="pstudio-check">
-              <input type="checkbox" checked={insertSample} onChange={(e) => setInsertSample(e.target.checked)} />
-              Insert specimen text layer on canvas
-            </label>
+            <InlineSlider label="Weight" value={p.weight} min={24} max={140} step={1} onChange={(v) => patchParams('weight', v)} />
+            <InlineSlider label="Width" value={p.width} min={0.6} max={1.5} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('width', v)} />
+            <InlineSlider label="Slant" value={p.slant} min={-20} max={20} step={1} unit="°" onChange={(v) => patchParams('slant', v)} />
+            <InlineSlider label="x-Height" value={p.xHeight} min={0.75} max={1.25} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('xHeight', v)} />
+            <InlineSlider label="Contrast" value={p.contrast} min={0} max={0.75} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('contrast', v)} />
+            <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => patchParams('roundness', v)} />
+            <InlineSlider label="Serifs" value={p.serifSize} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => patchParams('serifSize', v)} />
+            <InlineSlider label="Tracking" value={p.tracking} min={-60} max={140} step={2} onChange={(v) => patchParams('tracking', v)} />
+          </div>
+
+          <div className="pstudio-group">
+            <InlineToggle label="Monospace" checked={p.monospace} onChange={(v) => patchParams('monospace', v)} />
+            <InlineToggle label="Optical overshoot" checked={p.opticalOvershoot} onChange={(v) => patchParams('opticalOvershoot', v)} />
+            <InlineToggle label="Show guides" checked={showGuides} onChange={setShowGuides} />
+            <InlineToggle label="Save to Library" checked={saveToLibrary} onChange={setSaveToLibrary} />
+            <InlineToggle label="Insert sample on canvas" checked={insertSample} onChange={setInsertSample} />
           </div>
         </div>
 
         <div className="pstudio-stage">
-          <div className="pstudio-section">
-            <div className="pstudio-section-title">Global live preview (all glyphs update together)</div>
-            <input
-              className="pstudio-input"
-              aria-label="Live specimen preview text"
-              value={specimen}
-              placeholder="Type to preview all glyphs live…"
-              onChange={(e) => setSpecimen(e.target.value)}
-            />
+          <div className="pstudio-group">
+            <div className="pstudio-group-head">
+              <span className="pstudio-group-title">Live Specimen</span>
+            </div>
+            <input className="pstudio-input" aria-label="Live specimen preview text" value={specimen} placeholder="Type to preview all glyphs…" onChange={(e) => setSpecimen(e.target.value)} />
             <div className="pstudio-specimen">
               <svg viewBox={`0 0 ${specimenSvg.width} 1100`} aria-label="Font specimen preview">
                 <path d={specimenSvg.d} fill="currentColor" fillRule="nonzero" />
@@ -311,8 +252,10 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
             onResetGlyph={onResetGlyph}
           />
 
-          <div className="pstudio-section">
-            <div className="pstudio-section-title">Glyphs ({GLYPH_ORDER.length})</div>
+          <div className="pstudio-group">
+            <div className="pstudio-group-head">
+              <span className="pstudio-group-title">Glyphs ({GLYPH_ORDER.length})</span>
+            </div>
             <div className="pstudio-glyph-grid" role="listbox" aria-label="Glyph selector">
               {GLYPH_ORDER.split('').map((ch) => (
                 <button
@@ -332,13 +275,13 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
       </div>
 
       <div className="pstudio-foot">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onDownloadOtf}>
-          <Download size={14} /> Download .OTF
+        <Button size="sm" variant="ghost" icon={Download} disabled={busy} onClick={onDownloadOtf}>
+          Download .OTF
         </Button>
         <div className="pstudio-row">
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" disabled={busy} onClick={() => void onInstallFont()}>
-            <Plus size={14} /> Install Font in Designer
+          <Button size="sm" variant="primary" icon={Plus} disabled={busy} onClick={() => void onInstallFont()}>
+            Install Font in Designer
           </Button>
         </div>
       </div>

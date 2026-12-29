@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { RotateCcw, Trash2, Undo2 } from '../ui/icons';
-import { Button } from '../ui/primitives';
+import { IconButton } from '../ui/primitives';
 import type { FontParams, FontPoint, GlyphDef, SkeletonStroke } from '../../engine/design/fonts/glyphModel';
 import { buildGlyphOutline, contoursToSvgPath } from '../../engine/design/fonts/parametricOutline';
 
@@ -27,10 +27,18 @@ export function GlyphCanvasEditor({ glyph, params, showGuides, onChangeGlyph, on
   const clientToFont = (e: ReactPointerEvent<SVGSVGElement>): FontPoint => {
     const svg = svgRef.current;
     if (!svg) return { x: 0, y: 0 };
-    const rect = svg.getBoundingClientRect();
-    const sx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * VIEW_W;
-    const sy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * VIEW_H;
-    // Invert slant/width so drawing aligns visually with guides
+    const ctm = svg.getScreenCTM();
+    let sx: number;
+    let sy: number;
+    if (ctm) {
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      sx = pt.x;
+      sy = pt.y;
+    } else {
+      const rect = svg.getBoundingClientRect();
+      sx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * VIEW_W;
+      sy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * VIEW_H;
+    }
     const y = ASCENDER - sy;
     const xRaw = sx - PAD_X;
     const xUnslanted = params.slant !== 0 ? xRaw - y * Math.tan((params.slant * Math.PI) / 180) : xRaw;
@@ -80,21 +88,15 @@ export function GlyphCanvasEditor({ glyph, params, showGuides, onChangeGlyph, on
   const xHeightY = Math.round(500 * params.xHeight);
 
   return (
-    <div className="pstudio-glyph-editor">
-      <div className="pstudio-row" style={{ justifyContent: 'space-between' }}>
-        <div className="pstudio-head-sub">
-          Glyph <strong>“{glyph.char}”</strong> (U+{glyph.unicode.toString(16).toUpperCase().padStart(4, '0')}) · Drag to draw skeleton strokes
-        </div>
+    <div className="pstudio-group pstudio-glyph-editor">
+      <div className="pstudio-group-head">
+        <span className="pstudio-group-title">
+          Glyph “{glyph.char}” (U+{glyph.unicode.toString(16).toUpperCase().padStart(4, '0')}) · Drag to draw
+        </span>
         <div className="pstudio-row">
-          <Button size="sm" variant="ghost" disabled={glyph.strokes.length === 0} onClick={onUndoStroke} aria-label="Undo stroke">
-            <Undo2 size={13} />
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onClearGlyph} aria-label="Clear glyph">
-            <Trash2 size={13} />
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onResetGlyph} aria-label="Reset glyph">
-            <RotateCcw size={13} />
-          </Button>
+          <IconButton icon={Undo2} label="Undo stroke" size="sm" disabled={glyph.strokes.length === 0} onClick={onUndoStroke} />
+          <IconButton icon={Trash2} label="Clear glyph" size="sm" onClick={onClearGlyph} />
+          <IconButton icon={RotateCcw} label="Reset glyph" size="sm" onClick={onResetGlyph} />
         </div>
       </div>
 

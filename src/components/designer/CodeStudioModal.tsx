@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Plus, Trash2, Upload, X } from '../ui/icons';
-import { Button, Segmented } from '../ui/primitives';
+import { Button, IconButton } from '../ui/primitives';
+import { InlineChoice, InlineColor, InlineSlider, InlineToggle } from './InlineControls';
 import { blobToDataUrl, downloadBlob } from '../../lib/media';
 import { toast } from '../../store/store';
 import { BARCODE_SYMBOLOGIES, type BarcodeSymbology } from '../../engine/design/codes/barcodeEncoder';
@@ -24,6 +25,7 @@ import {
   type QrPayloadKind,
 } from '../../engine/design/codes/payloads';
 import type { QrEccLevel } from '../../engine/design/codes/qrEncoder';
+import './NewDocumentDialog.css';
 import './ParametricStudios.css';
 
 interface CodeStudioModalProps {
@@ -31,6 +33,26 @@ interface CodeStudioModalProps {
   docId: string;
   onClose: () => void;
 }
+
+const MODULE_OPTIONS: Array<{ value: QrModuleStyle; label: string }> = [
+  { value: 'square', label: 'Square' },
+  { value: 'rounded', label: 'Round' },
+  { value: 'dots', label: 'Dots' },
+  { value: 'diamond', label: 'Diamond' },
+];
+
+const CORNER_OPTIONS: Array<{ value: QrCornerStyle; label: string }> = [
+  { value: 'square', label: 'Square' },
+  { value: 'rounded', label: 'Round' },
+  { value: 'dot', label: 'Circle' },
+];
+
+const ECC_OPTIONS: Array<{ value: QrEccLevel; label: string }> = [
+  { value: 'L', label: 'L' },
+  { value: 'M', label: 'M' },
+  { value: 'Q', label: 'Q' },
+  { value: 'H', label: 'H' },
+];
 
 export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalProps) {
   const [mode, setMode] = useState<'qr' | 'barcode'>('qr');
@@ -101,36 +123,28 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
 
   return (
     <div className="pstudio-dialog">
-      <div className="pstudio-head">
-        <div>
-          <div className="pstudio-head-title">QR &amp; Barcode Studio</div>
-          <div className="pstudio-head-sub">Attach · Design · Derive » Generate (ISO/IEC 18004 &amp; GS1)</div>
+      <div className="new-doc-head">
+        <div className="pstudio-title-group">
+          <span className="pstudio-title">QR &amp; Barcodes</span>
+          <div className="new-doc-mode-tabs" role="tablist" aria-label="Code type">
+            <button type="button" role="tab" aria-selected={mode === 'qr'} className={`new-doc-mode-tab${mode === 'qr' ? ' is-active' : ''}`} onClick={() => setMode('qr')}>QR Code</button>
+            <button type="button" role="tab" aria-selected={mode === 'barcode'} className={`new-doc-mode-tab${mode === 'barcode' ? ' is-active' : ''}`} onClick={() => setMode('barcode')}>Barcode 1D</button>
+          </div>
         </div>
-        <div className="pstudio-row">
-          <Segmented
-            value={mode}
-            onChange={(v) => setMode(v as 'qr' | 'barcode')}
-            options={[{ value: 'qr', label: 'QR Code' }, { value: 'barcode', label: 'Barcode 1D' }]}
-          />
-          <Button size="sm" variant="ghost" aria-label="Close" onClick={onClose}><X size={15} /></Button>
-        </div>
+        <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
       </div>
 
       <div className="pstudio-body">
         <div className="pstudio-controls">
           {mode === 'qr' ? (
             <>
-              <div className="pstudio-section">
-                <div className="pstudio-section-title">1. Design · Payload</div>
-                <select
-                  className="pstudio-select"
-                  aria-label="Payload template"
-                  value={payloadKind}
-                  onChange={(e) => setPayloadKind(e.target.value as QrPayloadKind)}
-                >
+              <div className="pstudio-group">
+                <div className="pstudio-group-head">
+                  <span className="pstudio-group-title">Payload</span>
+                </div>
+                <select className="pstudio-select" aria-label="Payload template" value={payloadKind} onChange={(e) => setPayloadKind(e.target.value as QrPayloadKind)}>
                   {QR_PAYLOAD_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
                 </select>
-
                 {payloadKind === 'url' && (
                   <input className="pstudio-input" value={fields.url} placeholder="https://example.com" onChange={(e) => patchField('url', e.target.value)} />
                 )}
@@ -141,17 +155,8 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                   <>
                     <input className="pstudio-input" value={fields.wifiSsid} placeholder="Network SSID" onChange={(e) => patchField('wifiSsid', e.target.value)} />
                     <input className="pstudio-input" value={fields.wifiPassword} placeholder="Password" onChange={(e) => patchField('wifiPassword', e.target.value)} />
-                    <div className="pstudio-grid-2">
-                      <select className="pstudio-select" value={fields.wifiAuth} onChange={(e) => patchField('wifiAuth', e.target.value as QrPayloadFields['wifiAuth'])}>
-                        <option value="WPA">WPA / WPA2</option>
-                        <option value="WEP">WEP</option>
-                        <option value="nopass">Open</option>
-                      </select>
-                      <label className="pstudio-check">
-                        <input type="checkbox" checked={fields.wifiHidden} onChange={(e) => patchField('wifiHidden', e.target.checked)} />
-                        Hidden SSID
-                      </label>
-                    </div>
+                    <InlineChoice label="Security" value={fields.wifiAuth} options={[{ value: 'WPA', label: 'WPA' }, { value: 'WEP', label: 'WEP' }, { value: 'nopass', label: 'Open' }]} onChange={(v) => patchField('wifiAuth', v)} />
+                    <InlineToggle label="Hidden SSID" checked={fields.wifiHidden} onChange={(v) => patchField('wifiHidden', v)} />
                   </>
                 )}
                 {payloadKind === 'vcard' && (
@@ -177,108 +182,64 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                     <input className="pstudio-input" value={fields.gs1Domain} placeholder="https://id.gs1.org" onChange={(e) => patchField('gs1Domain', e.target.value)} />
                     <input className="pstudio-input" value={fields.gs1Gtin} placeholder="GTIN-14 (01)" onChange={(e) => patchField('gs1Gtin', e.target.value)} />
                     <div className="pstudio-grid-2">
-                      <input className="pstudio-input" value={fields.gs1Lot} placeholder="Lot / Batch (10)" onChange={(e) => patchField('gs1Lot', e.target.value)} />
-                      <input className="pstudio-input" value={fields.gs1Expiry} placeholder="Expiry YYMMDD (17)" onChange={(e) => patchField('gs1Expiry', e.target.value)} />
+                      <input className="pstudio-input" value={fields.gs1Lot} placeholder="Lot (10)" onChange={(e) => patchField('gs1Lot', e.target.value)} />
+                      <input className="pstudio-input" value={fields.gs1Expiry} placeholder="Expiry YYMMDD" onChange={(e) => patchField('gs1Expiry', e.target.value)} />
                     </div>
                     <input className="pstudio-input" value={fields.gs1Serial} placeholder="Serial (21)" onChange={(e) => patchField('gs1Serial', e.target.value)} />
                   </>
                 )}
               </div>
 
-              <div className="pstudio-section">
-                <div className="pstudio-section-title">2. Attach · Center Logo (SVG export)</div>
+              <div className="pstudio-group">
+                <div className="pstudio-group-head">
+                  <span className="pstudio-group-title">Center Logo (SVG)</span>
+                </div>
                 <input ref={logoInputRef} type="file" accept="image/*,.svg" hidden onChange={(e) => void onAttachLogo(e)} />
                 <div className="pstudio-row">
-                  <Button size="sm" variant="ghost" onClick={() => logoInputRef.current?.click()}>
-                    <Upload size={13} /> {qrParams.logoDataUrl ? 'Change logo' : 'Attach logo'}
+                  <Button size="sm" variant="secondary" icon={Upload} onClick={() => logoInputRef.current?.click()}>
+                    {qrParams.logoDataUrl ? 'Change logo' : 'Attach logo'}
                   </Button>
                   {qrParams.logoDataUrl && (
-                    <Button size="sm" variant="ghost" onClick={() => setQrParams((p) => ({ ...p, logoDataUrl: undefined }))}>
-                      <Trash2 size={13} /> Remove
+                    <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setQrParams((p) => ({ ...p, logoDataUrl: undefined }))}>
+                      Remove
                     </Button>
                   )}
                 </div>
                 {qrParams.logoDataUrl && (
                   <>
-                    <label className="pstudio-slider-row">
-                      <span>Logo scale</span>
-                      <input type="range" min={10} max={30} value={Math.round(qrParams.logoScale * 100)} onChange={(e) => setQrParams((p) => ({ ...p, logoScale: Number(e.target.value) / 100 }))} />
-                      <span className="pstudio-slider-val">{Math.round(qrParams.logoScale * 100)}%</span>
-                    </label>
-                    <label className="pstudio-check">
-                      <input type="checkbox" checked={qrParams.hideDotsBehindLogo} onChange={(e) => setQrParams((p) => ({ ...p, hideDotsBehindLogo: e.target.checked }))} />
-                      Clear modules behind logo
-                    </label>
-                    <label className="pstudio-check">
-                      <input type="checkbox" checked={autoEccForLogo} onChange={(e) => setAutoEccForLogo(e.target.checked)} />
-                      Auto-upgrade ECC to H for logo
-                    </label>
+                    <InlineSlider label="Logo scale" value={qrParams.logoScale} min={0.1} max={0.3} step={0.01} scale={100} unit="%" onChange={(v) => setQrParams((p) => ({ ...p, logoScale: v }))} />
+                    <InlineToggle label="Clear behind logo" checked={qrParams.hideDotsBehindLogo} onChange={(v) => setQrParams((p) => ({ ...p, hideDotsBehindLogo: v }))} />
+                    <InlineToggle label="Auto ECC H" checked={autoEccForLogo} onChange={setAutoEccForLogo} />
                   </>
                 )}
               </div>
 
-              <div className="pstudio-section">
-                <div className="pstudio-section-title">3. Derive · Parameters</div>
-                <div className="pstudio-grid-2">
-                  <select className="pstudio-select" aria-label="Module style" value={qrParams.moduleStyle} onChange={(e) => setQrParams((p) => ({ ...p, moduleStyle: e.target.value as QrModuleStyle }))}>
-                    <option value="square">Modules: Square</option>
-                    <option value="rounded">Modules: Rounded</option>
-                    <option value="dots">Modules: Dots</option>
-                    <option value="diamond">Modules: Diamond</option>
-                  </select>
-                  <select className="pstudio-select" aria-label="Corner style" value={qrParams.cornerStyle} onChange={(e) => setQrParams((p) => ({ ...p, cornerStyle: e.target.value as QrCornerStyle }))}>
-                    <option value="square">Finders: Square</option>
-                    <option value="rounded">Finders: Rounded</option>
-                    <option value="dot">Finders: Circle</option>
-                  </select>
+              <div className="pstudio-group">
+                <div className="pstudio-group-head">
+                  <span className="pstudio-group-title">Parameters</span>
                 </div>
-                <select className="pstudio-select" aria-label="Error correction" value={effectiveQr.ecc} onChange={(e) => setQrParams((p) => ({ ...p, ecc: e.target.value as QrEccLevel }))}>
-                  <option value="L">ECC L (7% recovery)</option>
-                  <option value="M">ECC M (15% recovery)</option>
-                  <option value="Q">ECC Q (25% recovery)</option>
-                  <option value="H">ECC H (30% recovery)</option>
-                </select>
-                <label className="pstudio-slider-row">
-                  <span>Size</span>
-                  <input type="range" min={128} max={1024} step={16} value={qrParams.size} onChange={(e) => setQrParams((p) => ({ ...p, size: Number(e.target.value) }))} />
-                  <span className="pstudio-slider-val">{qrParams.size}</span>
-                </label>
-                <label className="pstudio-slider-row">
-                  <span>Quiet zone</span>
-                  <input type="range" min={0} max={8} value={qrParams.quietZone} onChange={(e) => setQrParams((p) => ({ ...p, quietZone: Number(e.target.value) }))} />
-                  <span className="pstudio-slider-val">{qrParams.quietZone}m</span>
-                </label>
+                <InlineChoice label="Modules" value={qrParams.moduleStyle} options={MODULE_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, moduleStyle: v }))} />
+                <InlineChoice label="Finders" value={qrParams.cornerStyle} options={CORNER_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, cornerStyle: v }))} />
+                <InlineChoice label="ECC" value={effectiveQr.ecc} options={ECC_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, ecc: v }))} />
+                <InlineSlider label="Size" value={qrParams.size} min={128} max={1024} step={16} unit="px" onChange={(v) => setQrParams((p) => ({ ...p, size: v }))} />
+                <InlineSlider label="Quiet zone" value={qrParams.quietZone} min={0} max={8} step={1} unit="m" onChange={(v) => setQrParams((p) => ({ ...p, quietZone: v }))} />
                 {qrParams.moduleStyle === 'rounded' && (
-                  <label className="pstudio-slider-row">
-                    <span>Roundness</span>
-                    <input type="range" min={0} max={100} value={Math.round(qrParams.roundness * 100)} onChange={(e) => setQrParams((p) => ({ ...p, roundness: Number(e.target.value) / 100 }))} />
-                    <span className="pstudio-slider-val">{Math.round(qrParams.roundness * 100)}%</span>
-                  </label>
+                  <InlineSlider label="Roundness" value={qrParams.roundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => setQrParams((p) => ({ ...p, roundness: v }))} />
                 )}
                 <div className="pstudio-grid-2">
-                  <label className="pstudio-color-row">
-                    <input type="color" value={qrParams.fgColor} onChange={(e) => setQrParams((p) => ({ ...p, fgColor: e.target.value }))} />
-                    <span>Foreground</span>
-                  </label>
-                  <label className="pstudio-color-row">
-                    <input type="color" value={qrParams.bgColor} onChange={(e) => setQrParams((p) => ({ ...p, bgColor: e.target.value }))} />
-                    <span>Background</span>
-                  </label>
+                  <InlineColor label="Ink" value={qrParams.fgColor} opaque onChange={(fgColor) => setQrParams((p) => ({ ...p, fgColor }))} />
+                  <InlineColor label="Plate" value={qrParams.bgColor} opaque onChange={(bgColor) => setQrParams((p) => ({ ...p, bgColor }))} />
                 </div>
-                <label className="pstudio-check">
-                  <input type="checkbox" checked={qrParams.showBackground} onChange={(e) => setQrParams((p) => ({ ...p, showBackground: e.target.checked }))} />
-                  Include background plate
-                </label>
-                <label className="pstudio-check">
-                  <input type="checkbox" checked={qrParams.invertColors} onChange={(e) => setQrParams((p) => ({ ...p, invertColors: e.target.checked }))} />
-                  Invert colors
-                </label>
+                <InlineToggle label="Background plate" checked={qrParams.showBackground} onChange={(v) => setQrParams((p) => ({ ...p, showBackground: v }))} />
+                <InlineToggle label="Invert colors" checked={qrParams.invertColors} onChange={(v) => setQrParams((p) => ({ ...p, invertColors: v }))} />
               </div>
             </>
           ) : (
             <>
-              <div className="pstudio-section">
-                <div className="pstudio-section-title">1. Design · Symbology &amp; Value</div>
+              <div className="pstudio-group">
+                <div className="pstudio-group-head">
+                  <span className="pstudio-group-title">Symbology &amp; Value</span>
+                </div>
                 <select
                   className="pstudio-select"
                   aria-label="Barcode symbology"
@@ -291,59 +252,25 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                 >
                   {BARCODE_SYMBOLOGIES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
-                <div className="pstudio-head-sub">{BARCODE_SYMBOLOGIES.find((s) => s.id === bcParams.symbology)?.hint}</div>
-                <input
-                  className="pstudio-input"
-                  aria-label="Barcode value"
-                  value={bcParams.data}
-                  onChange={(e) => setBcParams((p) => ({ ...p, data: e.target.value }))}
-                />
+                <span className="pstudio-sub">{BARCODE_SYMBOLOGIES.find((s) => s.id === bcParams.symbology)?.hint}</span>
+                <input className="pstudio-input" aria-label="Barcode value" value={bcParams.data} onChange={(e) => setBcParams((p) => ({ ...p, data: e.target.value }))} />
               </div>
 
-              <div className="pstudio-section">
-                <div className="pstudio-section-title">2. Derive · Parameters</div>
-                <label className="pstudio-slider-row">
-                  <span>Width</span>
-                  <input type="range" min={180} max={960} step={10} value={bcParams.width} onChange={(e) => setBcParams((p) => ({ ...p, width: Number(e.target.value) }))} />
-                  <span className="pstudio-slider-val">{bcParams.width}</span>
-                </label>
-                <label className="pstudio-slider-row">
-                  <span>Bar height</span>
-                  <input type="range" min={40} max={280} step={5} value={bcParams.barHeight} onChange={(e) => setBcParams((p) => ({ ...p, barHeight: Number(e.target.value) }))} />
-                  <span className="pstudio-slider-val">{bcParams.barHeight}</span>
-                </label>
-                <label className="pstudio-slider-row">
-                  <span>Quiet zone</span>
-                  <input type="range" min={0} max={20} value={bcParams.quietZone} onChange={(e) => setBcParams((p) => ({ ...p, quietZone: Number(e.target.value) }))} />
-                  <span className="pstudio-slider-val">{bcParams.quietZone}m</span>
-                </label>
-                <label className="pstudio-slider-row">
-                  <span>Roundness</span>
-                  <input type="range" min={0} max={100} value={Math.round(bcParams.barRoundness * 100)} onChange={(e) => setBcParams((p) => ({ ...p, barRoundness: Number(e.target.value) / 100 }))} />
-                  <span className="pstudio-slider-val">{Math.round(bcParams.barRoundness * 100)}%</span>
-                </label>
-                <div className="pstudio-grid-2">
-                  <label className="pstudio-color-row">
-                    <input type="color" value={bcParams.fgColor} onChange={(e) => setBcParams((p) => ({ ...p, fgColor: e.target.value }))} />
-                    <span>Bars</span>
-                  </label>
-                  <label className="pstudio-color-row">
-                    <input type="color" value={bcParams.bgColor} onChange={(e) => setBcParams((p) => ({ ...p, bgColor: e.target.value }))} />
-                    <span>Background</span>
-                  </label>
+              <div className="pstudio-group">
+                <div className="pstudio-group-head">
+                  <span className="pstudio-group-title">Parameters</span>
                 </div>
-                <label className="pstudio-check">
-                  <input type="checkbox" checked={bcParams.showText} onChange={(e) => setBcParams((p) => ({ ...p, showText: e.target.checked }))} />
-                  Human-readable text
-                </label>
-                <label className="pstudio-check">
-                  <input type="checkbox" checked={bcParams.showBackground} onChange={(e) => setBcParams((p) => ({ ...p, showBackground: e.target.checked }))} />
-                  Include background plate
-                </label>
-                <label className="pstudio-check">
-                  <input type="checkbox" checked={bcParams.invertColors} onChange={(e) => setBcParams((p) => ({ ...p, invertColors: e.target.checked }))} />
-                  Invert colors
-                </label>
+                <InlineSlider label="Width" value={bcParams.width} min={180} max={960} step={10} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, width: v }))} />
+                <InlineSlider label="Bar height" value={bcParams.barHeight} min={40} max={280} step={5} unit="px" onChange={(v) => setBcParams((p) => ({ ...p, barHeight: v }))} />
+                <InlineSlider label="Quiet zone" value={bcParams.quietZone} min={0} max={20} step={1} unit="m" onChange={(v) => setBcParams((p) => ({ ...p, quietZone: v }))} />
+                <InlineSlider label="Roundness" value={bcParams.barRoundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => setBcParams((p) => ({ ...p, barRoundness: v }))} />
+                <div className="pstudio-grid-2">
+                  <InlineColor label="Bars" value={bcParams.fgColor} opaque onChange={(fgColor) => setBcParams((p) => ({ ...p, fgColor }))} />
+                  <InlineColor label="Plate" value={bcParams.bgColor} opaque onChange={(bgColor) => setBcParams((p) => ({ ...p, bgColor }))} />
+                </div>
+                <InlineToggle label="Human-readable text" checked={bcParams.showText} onChange={(v) => setBcParams((p) => ({ ...p, showText: v }))} />
+                <InlineToggle label="Background plate" checked={bcParams.showBackground} onChange={(v) => setBcParams((p) => ({ ...p, showBackground: v }))} />
+                <InlineToggle label="Invert colors" checked={bcParams.invertColors} onChange={(v) => setBcParams((p) => ({ ...p, invertColors: v }))} />
               </div>
             </>
           )}
@@ -369,13 +296,13 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
       </div>
 
       <div className="pstudio-foot">
-        <Button size="sm" variant="ghost" disabled={!preview.svg} onClick={onDownloadSvg}>
-          <Download size={14} /> Download SVG
+        <Button size="sm" variant="ghost" icon={Download} disabled={!preview.svg} onClick={onDownloadSvg}>
+          Download SVG
         </Button>
         <div className="pstudio-row">
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" disabled={Boolean(preview.error)} onClick={onInsert}>
-            <Plus size={14} /> Insert as Vector Layer
+          <Button size="sm" variant="primary" icon={Plus} disabled={Boolean(preview.error)} onClick={onInsert}>
+            Insert as Vector Layer
           </Button>
         </div>
       </div>
