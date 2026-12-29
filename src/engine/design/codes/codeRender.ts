@@ -438,7 +438,7 @@ export function insertQrToDoc(sessionId: string, docId: string, params: QrRender
   const oy = Math.round(page.y + (page.height - params.size) / 2);
   const vecParams = params.logoDataUrl ? { ...params, logoDataUrl: undefined } : params;
   const { shapes, qr } = qrToShapes(vecParams, ox, oy);
-  const layerId = addVectorLayer(sessionId, docId, shapes, `QR · ${params.data.slice(0, 24)}`);
+  const layerId = addVectorLayer(sessionId, docId, shapes, 'QR Code');
   if (!layerId) throw new Error('Could not insert QR layer.');
   patchLayer(sessionId, docId, layerId, { codeSpec: { kind: 'qr', params: { ...vecParams } } }, { record: false });
   return { layerId, version: qr.version, size: qr.size };
@@ -454,7 +454,6 @@ export function updateQrLayer(sessionId: string, docId: string, layerId: string,
   const vecParams = params.logoDataUrl ? { ...params, logoDataUrl: undefined } : params;
   const { shapes, qr } = qrToShapes(vecParams, ox, oy);
   patchLayer(sessionId, docId, layerId, {
-    name: `QR · ${params.data.slice(0, 24)}`,
     shapes: shapes.map((s) => ({ ...s, id: uid('sh') })),
     codeSpec: { kind: 'qr', params: { ...vecParams } },
   });
@@ -470,7 +469,7 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
   const ox = Math.round(page.x + (page.width - built.totalW) / 2);
   const oy = Math.round(page.y + (page.height - built.totalH) / 2);
   const placedShapes = built.shapes.map((s) => ({ ...s, x: s.x + ox, y: s.y + oy }));
-  const layerId = addVectorLayer(sessionId, docId, placedShapes, `${params.symbology.toUpperCase()} · ${built.barcode.displayText}`);
+  const layerId = addVectorLayer(sessionId, docId, placedShapes, params.symbology.toUpperCase());
   if (!layerId) throw new Error('Could not insert barcode layer.');
   patchLayer(sessionId, docId, layerId, { codeSpec: { kind: 'barcode', params: { ...params } } }, { record: false });
   let textLayerId: string | undefined;
@@ -498,7 +497,6 @@ export function updateBarcodeLayer(sessionId: string, docId: string, layerId: st
   const oy = layer.shapes[0]?.y ?? 0;
   const built = barcodeToShapes(params, ox, oy);
   patchLayer(sessionId, docId, layerId, {
-    name: `${params.symbology.toUpperCase()} · ${built.barcode.displayText}`,
     shapes: built.shapes.map((s) => ({ ...s, id: uid('sh') })),
     codeSpec: { kind: 'barcode', params: { ...params } },
   });
