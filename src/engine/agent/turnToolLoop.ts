@@ -48,6 +48,7 @@ export interface TurnToolLoopDeps extends ProposePlanDeps {
   }) => Promise<{ handled: boolean; stop?: boolean; workspace: Workspace }>;
   getLastBlock: () => string | undefined;
   setLastBlock: (next: string | undefined) => void;
+  stopTurn?: (sessionId: string, owner: string) => void;
 }
 
 /** Dispatches tool calls returned by one LLM call (settings, questions, canvas tools, propose_plan). */
@@ -177,6 +178,7 @@ export async function runTurnToolLoop(opts: {
         args: parsed.value,
         signal,
         meta: usage.pendingMeta(turnMeta(), hasTextBubble()),
+        onStopTurn: () => deps.stopTurn?.(sessionId, owner),
       }));
       if (webRes.ran) {
         untrusted = true;
@@ -188,6 +190,12 @@ export async function runTurnToolLoop(opts: {
         });
       }
       respond(webRes.text);
+      if (webRes.canceled) {
+        ignoreRest(index);
+        deps.flushToolResults(sessionId, toolResults, owner);
+        guard.setOutcome('canceled');
+        return { stop: true, workspace };
+      }
       continue;
     }
 

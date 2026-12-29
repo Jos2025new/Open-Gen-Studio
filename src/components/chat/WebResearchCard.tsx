@@ -100,7 +100,7 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
                   )}
                   {usageKnown ? (
                     <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
-                      {isUsed ? 'Usada' : 'No utilizada'}
+                      {isUsed ? 'Citada' : 'No citada'}
                     </span>
                   ) : null}
                 </div>

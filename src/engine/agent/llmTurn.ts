@@ -19,7 +19,7 @@ import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
 import { getActiveMcpTools, type McpToolLookup } from '../mcp/mcpClient';
 import { RESEARCH_WEB_TOOL, markUsedWebSources } from '../webResearch';
-import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, turnStyle } from './runtimeShared';
+import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, stopAgent, turnStyle } from './runtimeShared';
 import { turnProfile } from '../../store/chatProfiles';
 import { agentOf } from './lanes';
 import { CONVERTED_CALL, flushToolResults, pushHistory, repairHistory } from './conversation';
@@ -236,6 +236,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
           runCanvasCall,
           getLastBlock: () => lastBlock,
           setLastBlock: (next) => { lastBlock = next; },
+          stopTurn: stopAgent,
         },
       });
       workspace = loopOutcome.workspace;

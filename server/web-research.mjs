@@ -25,13 +25,14 @@ const ERROR_MESSAGES = {
   body_too_large: 'La solicitud de búsqueda supera el límite permitido (8 KiB).',
   forbidden: 'Solo se permiten peticiones locales desde la aplicación.',
   method_not_allowed: 'Método no permitido.',
-  rate_limit: 'Límite temporal de búsquedas sin clave alcanzado. Espera unos minutos e inténtalo de nuevo.',
+  rate_limit: 'Se alcanzó el límite del acceso sin clave; inténtalo más tarde.',
   keyless_denied: 'El acceso sin clave del buscador no está disponible en este momento.',
   upstream_error: 'El buscador web no pudo completar la consulta en este momento.',
   upstream_too_large: 'La respuesta del buscador superó el límite permitido.',
   timeout: 'La búsqueda web superó el tiempo límite de espera (10 s).',
   aborted: 'Búsqueda web cancelada.',
   partial_warning: 'Algunas consultas no se completaron; se muestran resultados parciales.',
+  deep_fallback: 'Modo profundo todavía no disponible; se muestran resultados rápidos.',
 };
 
 const isLoopback = (addr) => typeof addr === 'string' && (addr === '::1' || /^(::ffff:)?127\.\d+\.\d+\.\d+$/.test(addr));
@@ -269,7 +270,7 @@ function parseValidatedBody(raw) {
   if (!queries.length) {
     return { ok: false, message: ERROR_MESSAGES.invalid_request };
   }
-  return { ok: true, queries };
+  return { ok: true, queries, depth: parsed.depth ?? 'quick' };
 }
 
 function classifyUpstreamStatus(status) {
@@ -280,7 +281,7 @@ function classifyUpstreamStatus(status) {
 
 /** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/cache/clock for tests. */
 export function createWebResearchMiddleware({
-  fetchImpl = globalThis.fetch,
+  fetchImpl,
   now = () => Date.now(),
   cache = createMemoryLruCache({ now }),
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -392,7 +393,8 @@ export function createWebResearchMiddleware({
             include_answer: false,
             include_raw_content: false,
           };
-          const upstream = await fetchImpl(TAVILY_SEARCH_URL, {
+          const doFetch = fetchImpl ?? globalThis.fetch;
+          const upstream = await doFetch(TAVILY_SEARCH_URL, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -470,6 +472,7 @@ export function createWebResearchMiddleware({
 
       const sources = postProcessSources(collected);
       const elapsedMs = Math.max(0, now() - startedAt);
+      const deepWarning = validated.depth === 'deep' ? ERROR_MESSAGES.deep_fallback : undefined;
 
       if (!sources.length && errors.length === queriesSent.length) {
         const primary = errors[0];
@@ -477,16 +480,22 @@ export function createWebResearchMiddleware({
           queriesSent,
           cachedCount,
           sources: [],
+          ...(deepWarning ? { warning: deepWarning } : {}),
           error: { code: primary.code, message: primary.message },
           elapsedMs,
         }));
       }
 
+      const warnings = [];
+      if (deepWarning) warnings.push(deepWarning);
+      if (errors.length) warnings.push(ERROR_MESSAGES.partial_warning);
+      const warning = warnings.length ? warnings.join(' ') : undefined;
+
       return sendJson(res, 200, resultPayload({
         queriesSent,
         cachedCount,
         sources,
-        ...(errors.length ? { warning: ERROR_MESSAGES.partial_warning } : {}),
+        ...(warning ? { warning } : {}),
         elapsedMs,
       }));
     } finally {
