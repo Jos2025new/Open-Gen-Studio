@@ -14,7 +14,7 @@ Guía para quien usa el Designer, sin rutas de código. Los nombres de botones y
 - [[#Selección]]
 - [[#Efectos]]
 - [[#Tamaño del lienzo]]
-- [[#Menú del objeto y recorte]], [[#Cuchillo y Shape Builder]], [[#Páginas del documento]], [[#Plantillas y paletas]], [[#Reglas, guías y cuadrícula]]
+- [[#Menú del objeto y recorte]], [[#Cuchillo y Shape Builder]], [[#Páginas del documento, papelera y PDF Studio]], [[#Plantillas y paletas]], [[#Reglas, guías y cuadrícula]]
 - [[#Exportar y guardar en Library]]
 - [[#Atajos de teclado]]
 - [[#Consejos]]
@@ -151,9 +151,11 @@ Técnico: [[regla]]; [[designer-tecnico#Lineart y Ruler]].
 
 ## Text (texto)
 
-**Qué hace**: crea una capa de texto. **Cuándo usarla**: títulos, rótulos. Tecla: T. Haz clic en el lienzo y escribe.
+**Qué hace**: crea una capa de texto enriquecido o párrafo editorial. **Cuándo usarla**: títulos, bloques de cuerpo, listas, enlaces y documentos multipágina. Tecla: T. Haz clic en el lienzo (o arrastra para fijar el ancho de caja) y escribe.
 
-Ajustes: `Font` (Inter, Grotesk, Serif, Display, Condensed, Mono), `Size`, `Weight`, `Color`, `Align` y, en la pestaña `Tool`, `Line` (interlineado) y `Spacing` (entre letras). Estos ajustes valen para el **texto siguiente**; un texto ya creado se cambia en `Properties` (texto, fuente, tamaño, peso, color, alineación). Hoy el interlineado y el espaciado de un texto ya creado no se pueden editar.
+- **Formato enriquecido por selección:** selecciona cualquier tramo de texto para aplicar **negrita, cursiva, subrayado, tachado (`B/I/U/S`)**, color o enlaces (`https://`, `mailto:`, `#page:`) solo a ese rango. También soporta encabezados (`H1–H6`, conectados al panel `Outline` y a los marcadores PDF), listas con viñetas, numeradas y checklists clicables, sangría y Auto-Markdown en vivo.
+- **Justificación y párrafo estilo Illustrator:** el menú de alineación ofrece 7 modos (`Left`, `Center`, `Right`, `Justify Left`, `Justify Center`, `Justify Right`, `Justify All`). En modos justificados, el pie del popover abre **`Justification…`** (espaciado de palabras, letras, escala horizontal de glifo y palabra suelta). En `Properties`, la sección **`Paragraph (pt)`** ajusta sangría izquierda, derecha, primera línea y espacio antes/después del párrafo.
+- **Edición posterior completa:** texto, fuente, tamaño, peso, color, alineación, interlineado, espaciado, justificación, párrafo y ancho de caja se pueden editar en cualquier momento desde la barra contextual y `Properties`.
 
 Técnico: [[texto]]; [[designer-tecnico#Text]].
 
@@ -247,16 +249,20 @@ Técnico: [designer-menus](features/designer-menus.md).
 - `Knife` (Shift+K): arrastra una línea sobre los objetos elegidos (si no hay, sobre la capa activa) y los corta en un solo paso; Shift fuerza línea recta. Con `Cut the document` la línea parte la página en dos documentos. `Gap` deja un hueco entre las piezas (el mismo valor que el modo Cut de la edición de nodos).
 - `Shape Builder` (Shift+M): con las formas elegidas (de una o varias capas), arrastra sobre las zonas para unirlas (`Merge`) o borrarlas (`Delete`; Alt invierte el modo un momento); una caja sobre espacio vacío elige formas. Sin formas elegidas, trabaja con las de la capa activa. El color sale del objeto de arriba, el de abajo o el color actual. No deja fragmentos finos sueltos. Escape sale.
 
-## Páginas del documento
+## Páginas del documento, papelera y PDF Studio
 
-Arriba a la derecha de la page activa hay dos iconos: `+` añade una page nueva y `…` abre el menú de page (`Rename`, `Size, preset & template…`, `Duplicate`, `Move / resize pages`, `Fit to content`, fondo transparente, `Copy page as PNG` y `Delete page` con deshacer). El menú `Document` de la barra superior agrupa las acciones del documento (`New document…`, `New document like this`, `Properties`, `Copy document`, `Duplicate` y `Delete document` con confirmación a la papelera).
+- **Pages (lienzo infinito):** pulsa `+` arriba a la derecha de la página para añadir una page (20 px a la derecha), o abre `… → Pages` para renombrar, duplicar (con o sin objetos), ajustar al contenido, cambiar fondo, activar **Clip view to pages**, ocultar páginas o pulsar **Edit pages** para mover/redimensionar páginas arrastrando en el lienzo (con **`Scale content`** activo por defecto para escalar proporcionalmente texto, vectores y ráster). Desde el panel `Pages` puedes usar **`Arrange pages`** (`Side by side`, `Horizontal stack`, `Magazine spreads`, `Grid`, `Vertical stack`) y en `Layers` agrupar con **`Group by page`**. El menú `Document` agrupa `New document…`, `Properties`, `Duplicate` y `Delete document` (envía a **Trash**, restaurable desde `DocumentPicker`). Exporta una página, todas o los objetos seleccionados desde **Pages & Objects Export** (compatible con `<inkscape:page>` y artboards de Illustrator en SVG).
+- **PDF Studio integrado:** al importar un PDF puedes inspeccionar páginas, texto extraído y marcadores (`Info & Outline`), dividir por secciones o rangos sin recomprimir, abrir páginas como capas editables en Designer y exportar **PDF multipágina buscable** con fuente `Inter` embebida.
+- **Aceleración GPU opcional (`Auto / GPU / CPU`):** en escritorio (Windows y Linux) puedes elegir el modo de compositor en Ajustes para aprovechar la GPU dedicada con capas, modos de fusión y efectos FX.
+- **Pathfinder y máscaras:** además de Union/Subtract/Intersect/Exclude/Divide, el menú suma **Trim**, **Minus Back**, **Crop**, **Outline**, **Divide objects below** e **Invert clipping**.
+- **Paletas, recoloreo y cuadrículas:** importa paletas `.gpl`/`.json`/hex y previsualiza **Recolor** antes de aplicarlo; en *Guides & rulers* añade cuadrículas de columnas/filas, color de guías y guías desde la selección.
 
 ## Plantillas y paletas
 
-- `Save as Template` guarda el documento en la Library; `New > From template` abre una copia (cada plantilla muestra su miniatura y su tamaño de página, también en la lista de plantillas de guías). Las guías también se guardan como plantilla (`Save guides as template`, en el menú de reglas y guías o en `Guides & rulers`) y se aplican a otro documento.
-- Selector de color: bajo `Hex` aparecen secciones plegables: `Document colors` (los colores que ya usa el documento, sin repetir), `Brand` (los tokens de tu kit de marca, si hay uno en uso) y una sección por paleta, incorporada o guardada. Las secciones abiertas se recuerdan. Ya no hay «paleta activa».
-- Paletas: en `Color` aparecen todas, cada una con su menú `…`: `Apply to document`, `Apply to layer`, `Apply to selection` (solo las formas elegidas), `Edit`, `Rename`, `Delete` (pide confirmación) y `Export` (archivo `.gpl` de GIMP, Inkscape y Krita). `Edit` abre la paleta: `Add current color`, `Eyedropper` (si el navegador lo tiene), clic derecho para quitar un color y arrastrar para reordenar; `Save changes` la sobrescribe. `Palette from…` la extrae de una imagen, un asset o el documento y la guardas con nombre (guardar no cambia nada más). Los botones de `Apply palette to…` abren la lista de paletas para elegir cuál aplicar. Una paleta guardada **no es una marca**: no sustituye a tu kit de marca ni cambia los colores de las formas nuevas.
-- En la Library, los filtros `Templates` y `Palettes` los listan. Cada tarjeta muestra su contenido: la página, las líneas de guía o las bandas de color. Su menú `⋮` actúa: una paleta, `Apply to document` y `Edit`; una plantilla de documento, `New from template`; una plantilla de guías, `Apply to document` (las dos `Apply` piden un diseño abierto en el Designer). `Remove` la borra.
+- `Save as Template` guarda el documento en la Library; `New > From template` abre una copia con su miniatura y tamaño. Las guías también se guardan como plantilla (`Save guides as template`) y se aplican a otros documentos.
+- Selector de color: bajo `Hex` aparecen `Document colors`, `Brand` (tokens de marca) y cada paleta incorporada o guardada.
+- Paletas: cada paleta ofrece `Apply to document`, `Apply to layer`, `Apply to selection`, `Edit`, `Rename`, `Delete` y `Export` (`.gpl`). `Palette from…` extrae una paleta de una imagen, asset o documento. Una paleta guardada no sustituye a tu kit de marca.
+- En Library, los filtros `Templates` y `Palettes` listan y aplican plantillas de documento, guías y paletas desde su menú `⋮`.
 
 ## Reglas, guías y cuadrícula
 
@@ -273,22 +279,9 @@ Técnico: [designer-menus](features/designer-menus.md); ver [[guias]].
 
 Técnico: [[designer-tecnico#Importar y exportar]].
 
-## Pages, papelera y herramientas avanzadas
-
-- **Pages (lienzo infinito):** pulsa `+` arriba a la derecha de la página para añadir una page (20 px a la derecha), o abre `… → Pages` para renombrar, duplicar (con o sin objetos), ajustar al contenido, cambiar fondo, activar **Clip view to pages**, ocultar páginas o pulsar **Edit pages** para mover/redimensionar páginas arrastrando en el lienzo. Los objetos pueden vivir fuera de cualquier página y cada cambio es un paso de `Ctrl+Z`. Exporta una página, todas o los objetos seleccionados desde la sección **Pages & Objects Export** del panel Exportar (compatible con `<inkscape:page>` y artboards de Illustrator en SVG).
-- **Papelera de documentos:** borrar un documento lo mueve a **Trash** en el selector de documentos (`DocumentPicker`), desde donde puedes restaurarlo intacto o vaciarlo con confirmación.
-- **Pathfinder y máscaras:** además de Union/Subtract/Intersect/Exclude/Divide, el menú suma **Trim**, **Minus Back**, **Crop**, **Outline**, **Divide objects below** (con una forma seleccionada) e **Invert clipping**.
-- **Paletas, recoloreo y cuadrículas:** en Palettes puedes importar archivos `.gpl`/`.json`/hex y previsualizar/ajustar el mapa de **Recolor** antes de aplicarlo; en *Guides & rulers* puedes añadir cuadrículas de columnas/filas, definir cuadrícula por documento, cambiar el color de guías y crear guías desde la selección.
-
 ## Atajos de teclado
 
-**Herramientas**: V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler, Shift+M Shape Builder, Shift+K Knife. Polygon, Star, Sector, Arc, Chord, Curve y Arrow no tienen tecla.
-
-**Generales**: Ctrl+S guardar, Ctrl+Z deshacer, Ctrl+Shift+Z o Ctrl+Y rehacer, Shift+R reglas y guías, Ctrl+G agrupar capas, Ctrl+E fusionar hacia abajo, Ctrl+A / Ctrl+Shift+A o Esc / Ctrl+Shift+I / Ctrl+J para la selección de píxeles, Ctrl+D duplicar, Ctrl+Shift+V pegar en el sitio, Ctrl+Alt+V pegar propiedades, flechas para mover (Shift: 10 px). Espacio mantenido desplaza la vista. Alt-clic con Brush o Fill toma un color. Los atajos no actúan mientras escribes en un campo.
-
-**Nodos de un camino**: Shift+C / S / Y cambian el tipo de nodo; Shift+L / U vuelven rectos o curvos los segmentos; Shift+J y Alt+J unen; Shift+B rompe; Delete borra el nodo.
-
-Tabla completa: [[atajos]]; [[designer-tecnico-2#Atajos]].
+**Herramientas:** V Edit, H Pan, M Select pixels, I Eyedropper, B Brush, G Fill, U Gradient, P Lineart, E Eraser, R Rectangle, O Ellipse, L Line, T Text, K Ruler, Shift+M Shape Builder, Shift+K Knife. **Generales:** Ctrl+S guardar, Ctrl+Z / Ctrl+Shift+Z deshacer/rehacer, Shift+R reglas, Ctrl+G agrupar, Ctrl+E fusionar abajo, Ctrl+D duplicar, Ctrl+Shift+V pegar en el sitio, Ctrl+Alt+V pegar propiedades, flechas mover (Shift: 10 px), Espacio pan, Alt-clic cuentagotas. **Nodos:** Shift+C/S/Y tipo, Shift+L/U recto/curvo, Shift+J/Alt+J unir, Shift+B romper, Delete borrar. Tabla completa: [[atajos]]; [[designer-tecnico-2#Atajos]].
 
 ## Consejos
 
@@ -297,5 +290,4 @@ Tabla completa: [[atajos]]; [[designer-tecnico-2#Atajos]].
 - Para trazos que quieras seguir ajustando, pinta en Design o usa Lineart; para pintura libre, Drawing.
 - Para una línea recta con el pincel, coloca una regla con Ruler y activa `Follow stroke ruler`.
 - Alt mientras arrastras desactiva el imán en ese movimiento.
-- Un texto con el interlineado equivocado hoy se rehace; no se puede editar después.
 - Si aparece "History trimmed", deshacer ya no llega tan atrás.

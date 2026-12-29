@@ -325,4 +325,88 @@ describe('the agent: find_commands and run_commands', () => {
     expect(cropRes.ok).toBe(true);
     expect(actions.getDoc(sid, 'doc_legacy_big')?.width).toBe(4000);
   });
+
+  it('supports rich text runs, heading/list/indent/href, text width updates and typography summary in designer.doc.read', async () => {
+    const added = await run({
+      cmd: 'designer.layer.add_text',
+      args: {
+        text: 'Hello bold world',
+        x: 20,
+        y: 40,
+        width: 0,
+        style: {
+          headingLevel: 2,
+          listStyle: 'bullet',
+          indent: 1,
+          href: 'https://example.com',
+          runs: [{ start: 6, end: 10, bold: true, color: '#ff0000' }],
+        },
+      },
+      on: on(),
+    }, { caller: 'agent' });
+    expect(added.ok).toBe(true);
+    const layerId = (added.results[0] as { layer: string }).layer;
+
+    const read1 = await run({ cmd: 'designer.doc.read', args: {}, on: on() }, { caller: 'agent' });
+    expect(read1.ok).toBe(true);
+    const layers1 = (read1.results[0] as { layers: Array<Record<string, unknown>> }).layers;
+    const brief1 = layers1.find((l) => l.id === layerId);
+    expect(brief1).toMatchObject({
+      width: 0,
+      align: 'left',
+      headingLevel: 2,
+      listStyle: 'bullet',
+      indent: 1,
+      href: 'https://example.com',
+      runsCount: 1,
+    });
+
+    const updated = await run({
+      cmd: 'designer.layer.set',
+      args: {
+        layer: layerId,
+        width: 480,
+        style: { align: 'justify-left', headingLevel: null, listStyle: null, href: null, runs: null },
+      },
+      on: on(),
+    }, { caller: 'agent' });
+    expect(updated.ok).toBe(true);
+
+    const read2 = await run({ cmd: 'designer.doc.read', args: {}, on: on() }, { caller: 'agent' });
+    expect(read2.ok).toBe(true);
+    const brief2 = (read2.results[0] as { layers: Array<Record<string, unknown>> }).layers.find((l) => l.id === layerId);
+    expect(brief2).toMatchObject({ width: 480, align: 'justify-left' });
+    expect(brief2?.headingLevel).toBeUndefined();
+    expect(brief2?.listStyle).toBeUndefined();
+    expect(brief2?.href).toBeUndefined();
+    expect(brief2?.runsCount).toBeUndefined();
+
+    // Adversarial checks: unsafe href, inverted run range, and text width on non-text layer
+    const badHref = await run({ cmd: 'designer.layer.set', args: { layer: layerId, style: { href: 'javascript:alert(1)' } }, on: on() }, { caller: 'agent' });
+    expect(badHref.ok).toBe(false);
+    const badRun = await run({ cmd: 'designer.layer.set', args: { layer: layerId, style: { runs: [{ start: 5, end: 5, bold: true }] } }, on: on() }, { caller: 'agent' });
+    expect(badRun.ok).toBe(false);
+    const vecLayer = (invoke(command('designer.layer.add_shapes')!, { shapes: [rect] }, on()) as { layer: string }).layer;
+    const widthOnVec = await run({ cmd: 'designer.layer.set', args: { layer: vecLayer, width: 300 }, on: on() }, { caller: 'agent' });
+    expect(widthOnVec.ok).toBe(false);
+  });
+
+  it('keeps TextStyle engine fields aligned with designer.layer.{add_text,set} schemas', () => {
+    // Compile-time bidirectional completeness check: tsc fails if TextStyle adds a field missing in layer.commands.ts
+    // (unless explicitly excluded as paint/token-managed) or if layer.commands.ts invents a key not in TextStyle.
+    type EngineTextStyle = import('../src/engine/types').TextStyle;
+    type CommandTextStyle = import('../src/engine/design/layer.commands').TextStyleCommandInput;
+    type ExcludedKeys = 'colorOpacity' | 'colorValue' | 'colorToken' | 'fontFamilyToken' | 'fontSizeToken';
+    type MissingInCommand = Exclude<keyof EngineTextStyle, keyof CommandTextStyle | ExcludedKeys>;
+    type ExtraInCommand = Exclude<keyof CommandTextStyle, keyof EngineTextStyle>;
+    const assertNever = <T extends never>(..._args: T[]) => undefined;
+    assertNever<MissingInCommand>();
+    assertNever<ExtraInCommand>();
+
+    // Runtime sanity: both commands expose the exact same published style schema keys.
+    const addKeys = Object.keys((argsSchema(command('designer.layer.add_text')!) as { properties: { style: { properties: Record<string, unknown> } } }).properties.style.properties).sort();
+    const setKeys = Object.keys((argsSchema(command('designer.layer.set')!) as { properties: { style: { properties: Record<string, unknown> } } }).properties.style.properties).sort();
+    expect(addKeys).toEqual(setKeys);
+    expect(addKeys).toEqual(expect.arrayContaining(['runs', 'headingLevel', 'listStyle', 'indent', 'href', 'justification', 'paragraph']));
+  });
 });

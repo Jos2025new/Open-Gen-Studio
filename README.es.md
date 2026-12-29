@@ -2,51 +2,77 @@
 
 > **Language:** [English](README.md) · **Español**
 
-[![Versión](https://img.shields.io/badge/versión-v0.6.0-111827?style=flat-square)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versión-v0.6.0+-111827?style=flat-square)](CHANGELOG.md)
 [![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-2563eb?style=flat-square)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-22+-16a34a?style=flat-square)](#o-ejecutarla-desde-el-código-fuente)
-[![Mobile & Desktop](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#experiencia-móvil-y-tablet)
+[![Escritorio](https://img.shields.io/badge/escritorio-Windows%20%26%20Linux-16a34a?style=flat-square)](#descargar-e-instalar-windows-y-linux)
+[![UI](https://img.shields.io/badge/UI-Desktop%20%26%20Mobile-7c3aed?style=flat-square)](#experiencia-móvil-y-tablet)
 
-**Estudio creativo multimodal con IA, local y de código abierto — para escritorio, tablet y móvil.** Une en una sola sesión tres formas de trabajar que normalmente viven en plataformas separadas: **producción y edición automatizada con agente**, **lienzo visual de flujos nodales** y **edición directa por capas para el acabado final**.
+**Deja de saltar entre herramientas. Crea, dirige y termina en un solo estudio de IA local-first.**  
+Chat/Agente, Nodos visuales, Designer multipágina y PDF Studio en un mismo espacio de trabajo — **empieza gratis en 1–2 clics, usa modelos locales, reutiliza tus propias suscripciones o trae tus claves API**, siempre con aprobación explícita de coste antes de gastar un solo centavo.
 
-Genera, dirige y edita imagen, vídeo, voz, efectos de sonido, música y 3D con tus propias claves de **OpenRouter, fal.ai, NanoGPT y Atlas Cloud** — sin suscripciones cerradas ni cajas negras de créditos, y con aprobación explícita de coste antes de gastar un solo centavo. Sin claves también arranca con modelos de demostración gratuitos.
+👉 [**Descargar para Windows y Linux**](#descargar-e-instalar-windows-y-linux) · [**Ejecutar desde el código fuente**](#o-ejecutarla-desde-el-código-fuente) · [**Novedades**](#qué-hay-de-nuevo)
 
 ---
 
-## Qué hace Open Gen Studio
+## Empieza gratis, usa tus propias suscripciones o trae tus claves
 
-Toda la app se organiza en tres pilares consistentes en escritorio y móvil (**`Studio`**, **`Create`** y **`Library`**). Dentro de cada sesión trabajas sobre **tres motores integrados** que comparten galería, biblioteca de personajes/marca y contexto sin volver a generar nada:
+Sin candados de créditos ni pagar dos veces por cuentas de IA que ya tienes:
 
-### 1. Producción y edición automatizada con agente (`Studio` / `Chat`)
-Pensado para pasar de una idea a piezas completas sin saltar entre diez herramientas:
-- **Encargos completos de principio a fin:** sesiones de producto, vídeos cortos/UGC, storyboards, secuencias de planos encadenados, historias/series con continuidad, tours arquitectónicos, hojas de personaje y pósteres.
-- **Edición multimodal dirigida:** cambia iluminación (*Relight*), ángulo de cámara, fondo o regiones pintadas, anima imágenes, continúa planos, extiende o edita vídeos por instrucciones, une clips con música, genera narración con control de tono (*Delivery*), efectos de sonido o transcribe audio.
-- **Consistencia y control de costes:** guarda personajes, productos o kits de marca y llámalos con `@Nombre` en cualquier paso; el agente propone el plan, los modelos y el presupuesto exacto, y **nunca ejecuta un paso de pago sin tu aprobación**.
+- **Gratis en 1–2 clics:** conecta **OpenRouter Free** con inicio de sesión guiado en un clic o añade **NVIDIA NIM** para empezar a crear al instante sin gastar nada.
+- **Reutiliza tus propias suscripciones:** conecta tus cuentas activas de **Claude**, **Codex** o **Antigravity** desde Ajustes en lugar de comprar otra bolsa opaca de créditos.
+- **Modelos locales o BYOK:** conecta servidores locales compatibles con OpenAI (**Ollama**, **LM Studio**, **vLLM**) en tu propio equipo, o usa tus claves de **OpenRouter**, **fal.ai**, **NanoGPT** y **Atlas Cloud** — con detección rápida de claves desde tu entorno.
+- **Control real de gasto:** cada paso de pago muestra una estimación exacta y espera tu aprobación explícita antes de ejecutarse.
 
-### 2. Lienzo visual y pipelines nodales (`Node` y `Omnicanvas`)
-Pensado para idear, iterar y construir flujos visuales repetibles:
-- **Grafos multimodales conectados:** enlaza modelos de imagen, vídeo, audio y 3D con nodos de edición, referencias y variaciones dentro de un tablero infinito.
-- **Iteración no destructiva por pasos:** cada nodo guarda sus propios ajustes y resultados; cambia un modelo, ajusta un parámetro, ramifica una variante o re-ejecuta un único paso sin rehacer el resto del flujo.
-- **Escala y fluidez:** grupos anidados, selección múltiple, corte rápido de conexiones, varios agentes trabajando en paralelo y persistencia exacta de posición y vista.
+---
 
-### 3. Edición directa y acabado profesional (`Designer`)
-Pensado para terminar, maquetar y retocar tus piezas a mano dentro de la misma sesión:
-- **Capas ráster, vectoriales y texto enriquecido:** pinceles y lápices, pluma Bézier, operaciones booleanas, máscaras de recorte, cuchillo, Shape Builder, **Rich Text** (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checkboxes clicables y enlaces) y panel **`Outline`** navegable.
-- **Composición, color y exportación:** páginas infinitas, **`Frames & Layouts`**, biblioteca **`Elements`** 2×2 (formas, diagramas, flechas e importación SVG/JSON), modos de vista no destructivos (`Wireframe`, `FX`, `Overlays`, `Ruler`), revelado fotográfico no destructivo, capas **FX**, perfiles ICC, Papelera y exportación a PNG, JPG, SVG, **PDF interactivo** y **PDF/X‑4 multipágina**.
+## Tus proyectos y documentos, listos para continuar
 
-Puedes pedirle al agente que mueva el trabajo entre espacios («llévalo a nodos», «mándalo al Designer», «vuelve al chat»): tus archivos, referencias y sesiones viajan contigo.
+Mantén todo tu flujo creativo en un solo entorno en lugar de repartir archivos entre cinco aplicaciones:
+
+- **Organiza por Proyectos (`Projects`):** agrupa sesiones, assets generados, elementos de Library y documentos fuente dentro de cada proyecto.
+- **Importa tus documentos y sigue trabajando:** trae archivos **PDF, DOCX, Markdown, TXT y SVG**, inspecciónalos o edítalos, abre PDFs como páginas editables en Designer o pásalos directamente al Chat y a tus flujos de Nodos sin perder contexto.
+- **Studio Board integrado:** alterna lado a lado entre `Chat`, `Generations`, `Nodes` y `Designer` dentro de la misma sesión; tus assets, personajes y kits de marca viajan contigo automáticamente.
+
+---
+
+## Cuatro motores creativos integrados
+
+### 1. Producción con Agente y MCP (`Studio / Chat`)
+Convierte ideas en lenguaje natural en entregables completos y conecta tus propias herramientas:
+- **Flujos de producción de principio a fin:** sesiones de producto, vídeos verticales UGC, storyboards, secuencias encadenadas, historias multiescena con continuidad de personaje, recorridos arquitectónicos, hojas de personaje y pósteres por capas.
+- **Edición multimodal dirigida:** cambia iluminación o ángulo de cámara, sustituye fondos, edita regiones o borra objetos, anima imágenes, continúa o extiende clips, une vídeos con música, genera voces con tono (*Delivery*), efectos de sonido y transcripción.
+- **Soporte MCP integrado:** conecta servidores **Model Context Protocol (MCP)** externos o locales para que el agente use tus herramientas con consentimiento explícito por servidor y por llamada.
+- **Consistencia de personajes y marca:** guarda personajes, productos, escenarios o kits de marca en **Library** e invócalos con `@Nombre` en cada paso.
+
+### 2. Flujos visuales por nodos (`Nodes`)
+Conecta modelos de imagen, vídeo, audio y 3D en pipelines visuales repetibles y no destructivos:
+- **Iteración paso a paso:** cambia modelos, ajusta parámetros, ramifica variaciones o relanza un solo nodo sin rehacer todo el grafo.
+- **Pensado para escalar:** grupos anidados, selección múltiple, corte rápido de conexiones, hilos paralelos de agente y posición/zoom persistentes.
+
+### 3. Designer multipágina y tipografía editorial (`Designer`)
+Retoca, maqueta y remata piezas a mano sin salir de tu sesión:
+- **Edición ráster, vectorial y texto enriquecido:** pinceles y lápices, pluma Bézier, booleanas, máscaras de recorte, Cuchillo, Shape Builder, **formato enriquecido por selección** (`B/I/U/S` y color por rango), encabezados (`H1–H6`), listas, checklists clicables, enlaces y panel **`Outline`** navegable.
+- **Justificación y párrafo estilo Illustrator:** 7 modos de alineación (incluyendo justificado izquierda/centro/derecha/completo), control de espaciado de palabras/letras y escala de glifo, y sangrías/espaciado de párrafo en puntos — coherentes en lienzo, SVG y exportación PDF.
+- **Maquetación multipágina, color y salida de imprenta:** páginas infinitas con escalado proporcional de contenido, reorganización de páginas (pares, pliegos, cuadrícula, fila/columna), agrupación de capas por página, librería vectorial reutilizable, Photo Develop y capas FX no destructivas, perfiles ICC, Papelera y exportación a PNG, JPG, WebP, SVG, PDF buscable/interactivo y **PDF/X-4 multipágina**.
+- **Aceleración GPU opcional (`Auto / GPU / CPU`):** aprovecha la GPU dedicada de tu PC en escritorio (Windows y Linux) para mover capas, modos de fusión y efectos con mayor soltura.
+
+### 4. PDF Studio local (`PDF Studio`)
+Trabaja con PDFs directamente en tu equipo sin subir archivos a servicios web externos:
+- **Visor e inspector integrado:** revisa páginas, extrae texto en orden de lectura, navega marcadores y detecta secciones automáticamente.
+- **Operaciones sin pérdida (sin recomprimir):** divide por secciones o rangos, une documentos, reordena/rota/duplica/elimina páginas, aplica sellos vectoriales, edita metadatos y genera índices (TOC).
+- **Edición en Designer y exportación buscable:** abre páginas PDF como capas editables en Designer y exporta **PDFs multipágina con texto seleccionable y fuente TrueType embebida**.
 
 ---
 
 ## Descargar e instalar (Windows y Linux)
 
-La forma más rápida, sin instalar Node.js ni usar terminal:
+No necesitas Node.js ni terminal:
 
-1. Entra a [**GitHub Releases**](https://github.com/Jos2025new/Open-Gen-Studio/releases/latest).
+1. Ve a [**GitHub Releases**](https://github.com/Jos2025new/Open-Gen-Studio/releases/latest).
 2. Descarga el instalador para tu sistema:
-   - **Windows:** `.exe` (instalador) o `.msi` *(si Windows SmartScreen muestra aviso por ser una app open-source sin firma comercial, pulsa **Más información → Ejecutar de todas formas**)*.
-   - **Linux:** `.AppImage` (portable, dale permiso de ejecución) o `.deb` (Ubuntu / Debian).
-3. Abre **Open Gen Studio**, ve a **Settings** (el engranaje) y pega tu clave API — o pruébala gratis con los modelos de demostración.
+   - **Windows:** `.exe` (instalador NSIS) o `.msi` *(si Windows SmartScreen muestra un aviso por ser software abierto sin firma comercial, pulsa **Más información → Ejecutar de todas formas**)*.
+   - **Linux:** `.AppImage` (portable — márcalo como ejecutable) o `.deb` (Ubuntu / Debian).
+3. Abre **Open Gen Studio**, entra en **Settings** y conecta un proveedor gratuito, tu suscripción existente, un modelo local o una clave API.
 
 ### O ejecutarla desde el código fuente
 
@@ -56,53 +82,61 @@ npm run dev
 ```
 
 1. Abre <http://localhost:5173>.
-2. En **Settings** (el engranaje), pega la clave de al menos un proveedor.
-3. Escribe en el cuadro de abajo lo que quieres crear y pulsa **Enter**.
+2. En **Settings** (rueda dentada), elige un proveedor gratuito, un gateway local, tu suscripción o una clave API.
+3. Describe lo que quieres crear y pulsa **Enter**.
 
-Necesitas Node.js 22. Para compilar los instaladores de escritorio localmente (Tauri v2, requiere Rust): `npm run desktop:prepare && npm run desktop:build`.
+Requiere Node.js 22. Para compilar instaladores de escritorio en local (Tauri v2, requiere Rust): `npm run desktop:prepare && npm run desktop:build`.
 
 ---
 
 ## Experiencia móvil y tablet
 
-La interfaz está diseñada para usarse también en pantallas pequeñas (`≤ 767 px`) y tablets sin perder herramientas:
+Diseñada para trabajar con soltura en teléfonos (`≤ 767 px`) y tablets sin recortar herramientas:
 
-- **Navegación inferior unificada:** barra **`Studio | Create | Library`** con acceso directo y pestañas `Chat | Board` en Studio.
-- **Barra superior flotante de 1 fila en Designer:** cápsulas traslúcidas (`← 📄 | Designs` a la izquierda; `Undo/Redo`, imán/estabilizador contextual, `Viewport %` con zoom integrado y menú `☰` a la derecha) dejando el máximo lienzo libre.
-- **Toolbox personalizable + `Create` / `Chat` integrados:** reordena y fija herramientas desde `⋮`, cambia entre disposición horizontal o lateral y abre `Create` o `Chat` sin salir del lienzo.
-- **Hoja inferior táctil y `Layers` de 2 columnas:** `MobileBottomSheet` con arrastre libre de altura (sin rebote), plegado rápido en `×` conservando la barra flotante `Panels`, y panel `Layers` de 2 columnas con acabado *frosted glass*, menú compacto `+ Add`, `Merge down` y `Group/Ungroup` al alcance del pulgar.
-- **`Color Picker` sobre lienzo real y bottom sheets nativos:** fondo sin oscurecer detrás del selector para evaluar colores reales, valores `H/S/L/A` en columna junto a cada deslizador y popovers convertidos automáticamente en hojas táctiles.
+- **Navegación inferior unificada:** barra **`Studio | Create | Library`** con pestañas `Chat | Board` dentro de Studio.
+- **Barra superior flotante de 1 fila en Designer:** cápsulas translúcidas que maximizan el lienzo con zoom integrado y menú rápido.
+- **Toolbox personalizable + `Create` / `Chat` integrados:** fija y reordena herramientas desde `⋮` y elige disposición horizontal o lateral.
+- **Hojas inferiores de arrastre libre y `Layers` en 2 columnas *frosted glass*:** ajuste libre de altura, plegado rápido y `Color Picker` transparente para evaluar colores directamente sobre tu diseño.
 
 ---
 
-## El agente, en tres modos
+## Modos del agente y control de coste
 
-Eliges el modo junto al cuadro de texto. Cambia cuánto te pregunta, nunca lo que se gasta sin tu permiso.
+Elige el modo junto al cuadro del prompt. Controla cuánto pregunta el agente — nunca cuánto gasta sin tu permiso.
 
 | Modo | Cómo trabaja | Cuándo usarlo |
 | --- | --- | --- |
-| **Auto** | Decide por ti. Solo pregunta si falta algo que cambia el resultado, como la foto de tu producto. Confirma el modelo una vez por sesión. | El día a día. |
-| **Guided** | Siempre te hace unas preguntas antes del plan y te ofrece opciones creativas. Confirmas los ajustes en cada petición. | Cuando quieres decidir los detalles. |
-| **Direct** | No pregunta nada: usa los modelos que elegiste en el selector. Lo único que apruebas es el plan. | Cuando ya sabes exactamente qué quieres. |
+| **Auto** | Decide por ti. Solo pregunta si falta algo tuyo (foto de producto, personaje, texto). Confirma el modelo una vez por sesión. | Producción diaria. |
+| **Guided** | Hace siempre preguntas breves y propone direcciones creativas antes de armar el plan. | Dirección creativa fina. |
+| **Direct** | Sin preguntas: usa directamente los modelos elegidos en el selector. Solo apruebas el plan. | Cuando ya sabes la configuración exacta. |
 
-### Cómo avanza una petición
-
-```
-Tu mensaje
-  → preguntas (solo si falta algo tuyo: tu producto, tu personaje, tu texto)
+```text
+Tu prompt
+  → preguntas (solo si falta algo tuyo)
   → tarjeta de ajustes (modelo, resolución, duración, formato)
-  → plan con su coste
-  → apruebas
+  → plan con estimación exacta de coste
+  → tú apruebas
   → resultados
 ```
 
-**El dinero nunca se gasta solo.** Todo plan con coste espera tu aprobación, también en Auto. Ajustas un límite de gasto en Settings, y si un paso se va a encarecer antes de enviarse, la app se detiene y te pregunta.
+**Nunca se gasta dinero automáticamente.** Todo plan de pago espera tu aprobación, incluso en modo Auto. Puedes fijar un límite de gasto en Settings y, si algún precio sube antes de enviarse, la app se detiene y vuelve a preguntarte.
 
 ---
 
-## Herramientas sobre tus resultados
+## Voz, efectos de sonido y música
 
-Sobre cualquier imagen o vídeo puedes pedir, con palabras o desde el menú, una de estas operaciones. Las que dicen «gratis, local» no llaman a ningún proveedor. Si pides algo que una herramienta no alcanza, por ejemplo 8K con upscale, la tarjeta del plan te lo dice antes de aprobar.
+Desde el modo **Audio** del compositor, o pidiéndoselo al agente:
+
+- **Voz (TTS):** escribe el guion exacto, elige una voz y guía el tono en **Delivery** (*"cálida, pausada"*). Soporta **Gemini 3.8 Flash TTS**, GPT-4o mini TTS, ElevenLabs v4 y MiniMax Speech 2.8.
+- **Efectos de sonido:** describe el sonido (*"olas suaves en la orilla"*) con **ElevenLabs Sound Effects v2** (con tope seguro de 22 s).
+- **Música:** MiniMax en Atlas Cloud, con recorte local de WAV y unión de vídeo + música.
+
+---
+
+## Herramientas, flujos de producción y atajos
+
+<details>
+<summary><strong>Herramientas integradas y operaciones de edición (23 herramientas — las locales son siempre gratis)</strong></summary>
 
 <!-- tools:start -->
 | Herramienta | De → a | Qué hace |
@@ -132,9 +166,10 @@ Sobre cualquier imagen o vídeo puedes pedir, con palabras o desde el menú, una
 | Filters & effects | imagen → imagen · gratis, local | Un filtro (brillo, saturación, tono, blanco y negro, desenfoque…) o un efecto (glow, sombra, destello) en una imagen nueva; en el Designer son capas FX editables. |
 <!-- tools:end -->
 
-## Flujos listos
+</details>
 
-Encargos completos que el agente sabe organizar paso a paso. Pídelos con tus palabras («hazme un tour de esta casa») o elígelos en el compositor.
+<details>
+<summary><strong>Flujos de producción listos para usar (13 flujos multipaso)</strong></summary>
 
 <!-- flows:start -->
 | Flujo | Qué produce |
@@ -154,24 +189,12 @@ Encargos completos que el agente sabe organizar paso a paso. Pídelos con tus pa
 | Poster layout | Póster por capas: fondo, titular y acentos editables. |
 <!-- flows:end -->
 
-## Voz y efectos de sonido
+</details>
 
-En el modo **Audio** del compositor, o pidiéndoselo al agente:
+<details>
+<summary><strong>Atajos de teclado (también en Settings → Shortcuts)</strong></summary>
 
-- **Voz:** escribe exactamente lo que se dice. Elige la voz y, con Gemini o GPT-4o mini, describe el tono en **Delivery** («cálida, pausada»). Si no eliges modelo, se usa **Gemini 3.8 Flash TTS**, uno de los mejor valorados, a 0,05 USD por cada 1000 caracteres. También están GPT-4o mini TTS (el más barato), ElevenLabs v4 y MiniMax Speech 2.8.
-- **Efectos:** describe el sonido («olas suaves en la orilla»). Se usa **ElevenLabs Sound Effects v2**. Como la duración la decide el modelo, el coste se presupuesta a su máximo, 22 s.
-
-Funcionan con una clave de **NanoGPT**. La música sigue con MiniMax en Atlas Cloud.
-
-## Tus personajes y productos, siempre iguales
-
-Guarda un personaje, un producto o un lugar en la **biblioteca** con un nombre y llámalo con `@Nombre` en cualquier sesión. La app envía su imagen a cada paso que lo menciona, para que no cambie de un plano a otro. Una imagen que solo usas como referencia no se guarda en la biblioteca si no lo pides.
-
----
-
-## Atajos de teclado
-
-También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mientras escribes en un campo, los atajos no se activan.
+Pulsa `Ctrl` + `+` / `-` / `0` fuera del lienzo de Designer para escalar el tamaño de texto de la interfaz.
 
 <!-- shortcuts:start -->
 **Testing**
@@ -292,76 +315,53 @@ También están en **Settings → Shortcuts**. «Mod» es Ctrl, o ⌘ en Mac. Mi
 | Esc | Close |
 <!-- shortcuts:end -->
 
----
-
-## Dónde quedan tus datos
-
-La app se ejecuta en tu navegador. Mientras corre `npm run dev`, el servidor local guarda además una copia en la carpeta **`data/`**:
-
-- `data/ogs.sqlite` (en carpetas nuevas) o `data/store-v2/` (JSON por sesiones en carpetas existentes, con `data/state.json` heredado): sesiones, ajustes, historial y biblioteca. **No incluyen tus claves**: viven en el llavero del sistema (`secret-tool`). Si tu sistema no lo tiene o falla, se guardan en `data/keys.json` (permisos 600) y Settings → Providers te lo avisa.
-- `data/asset/`: tus imágenes y vídeos como archivos normales.
-- `data/raster/`: las capas del Designer.
-
-Si borras el almacenamiento del navegador, todo vuelve desde `data/` al recargar. Para hacer una copia de seguridad, copia esa carpeta, o descárgala desde **Settings → Download all as ZIP** (sale sin tus claves). «Wipe all data» no la borra: la aparta como `data.bak-<fecha>`. La app también guarda copias automáticas y rechaza un guardado que perdería de golpe gran parte de tus sesiones.
-
-`data/` está fuera de git. Si venías de una versión anterior, la primera vez que arranca mueve tus claves al llavero y deja copias (`*.bak-keys-<fecha>`, `backups/`, `data.bak-*` e instantáneas de `store-v2`) que **todavía pueden contener las claves antiguas**: bórralas a mano cuando verifiques que todo funciona.
+</details>
 
 ---
 
-## Qué hay de nuevo en v0.6.0
+## Almacenamiento local, privacidad y seguridad
 
-- **Rich Text, `Outline` y PDF interactivo:** texto enriquecido (`H1–H6`, `B/I/U/S`, listas, Auto-Markdown en vivo, checklists clicables), navegación por encabezados y exportación PDF con enlaces y marcadores.
-- **Móvil renovado:** navegación `Studio | Create | Library`, topbar flotante de 1 fila, `MobileBottomSheet` con arrastre libre, `Layers` en 2 columnas *frosted glass* y `Color Picker` sin oscurecer el lienzo.
-- **Designer más completo y rápido:** modos de viewport no destructivos (`Wireframe`/`FX`/`Overlays`), `Elements` 2×2 con diagramas e importación SVG/JSON, `Frames & Layouts`, páginas infinitas, Papelera, PDF/X‑4 multipágina, caché vectorial y guardado en *Web Worker*.
+Tu estudio corre en local en tu máquina. Tanto la app de escritorio como `npm run dev` mantienen copia en **`data/`**:
 
-Consulta el detalle por entrega en el [**CHANGELOG**](CHANGELOG.md).
+- `data/ogs.sqlite` (instalaciones nuevas) o `data/store-v2/` (JSON por sesión): sesiones, proyectos, ajustes, historial y biblioteca. **Tus claves API nunca van al estado de sesión** — viven en el llavero del sistema (`secret-tool` en Linux; respaldo `data/keys.json` con permisos `600`).
+- `data/asset/`: tus imágenes, vídeos, audio y modelos 3D como archivos normales.
+- `data/raster/`: las capas ráster del Designer.
+
+Puedes respaldar todo en cualquier momento desde **Settings → Download all as ZIP** (sin tus claves). Las copias automáticas y guardas de guardado rechazan escrituras que pudieran borrar sesiones existentes por error.
+
+### Arquitectura de seguridad
+- **Claves fuera del navegador:** las llamadas a proveedores pasan por un proxy local con lista cerrada de hosts; OpenRouter Free usa OAuth PKCE y los gateways locales quedan restringidos exclusivamente a loopback.
+- **MCP con protección por llamada:** los servidores MCP HTTP/SSE y locales `stdio` siguen el protocolo `2026-07-28` con consentimiento explícito al instalar/conectar/cambiar permisos y verificación anti-rug-pull antes de ejecutar herramientas externas.
+- **Aislamiento local:** otra web que visites no puede leer ni borrar tus datos, y con `--host` ningún otro dispositivo de tu red puede tocarlos: el almacén solo responde a tu propio ordenador.
+- Modelo completo de seguridad y pruebas: [docs/seguridad.md](docs/seguridad.md).
 
 ---
 
-## Probar sin tocar tus datos
+## Qué hay de nuevo
+
+- **Proveedores gratis, gateways locales y tus propias suscripciones:** OpenRouter Free en un clic, NVIDIA NIM, gateways locales compatibles con OpenAI (Ollama, LM Studio, vLLM), suscripciones del host (`Claude`, `Codex`, `Antigravity`) y detección rápida de claves de entorno.
+- **Soporte MCP integrado:** conecta servidores MCP HTTP/SSE y locales `stdio` con consentimiento granular por herramienta e integración completa con el agente.
+- **PDF Studio local:** visor/inspector, operaciones sin pérdida (dividir, unir, organizar/rotar, sellar, TOC, metadatos), importación editable en Designer y exportación de PDF buscable con fuente TrueType embebida.
+- **Justificación, Párrafo estilo Illustrator y formato enriquecido por selección:** 7 modos de alineación, popover `Justification…`, `Paragraph (pt)`, formato `B/I/U/S` por rango seleccionado, `Scale content`, `Arrange pages` y `Group by page`.
+- **Projects, Documents, Studio Board y GPU opcional:** organización por proyectos, importación de `PDF/DOCX/MD/TXT/SVG`, tablero pizarra en Studio y aceleración GPU opcional (`Auto / GPU / CPU`) en escritorio.
+
+Consulta el historial completo en [**CHANGELOG.md**](CHANGELOG.md).
+
+---
+
+## Para desarrolladores
 
 ```bash
-npm run dev:sandbox
+npm run dev:sandbox   # Sandbox aislado en http://localhost:5183 (.sandbox/data)
+npm test              # 22 salvaguardas + suite completa de Vitest
+npm run typecheck     # Comprobación de TypeScript
+npm run build         # Build de producción
 ```
 
-Arranca una copia aislada en <http://localhost:5183> con su propia carpeta, `.sandbox/data`. Es el lugar para probar cambios y automatizaciones: lo que pase ahí no llega a tus sesiones reales.
+- [**Mapa del código**](docs/map.md) · [**CHANGELOG**](CHANGELOG.md) · [**Documentación**](docs/README.md) · [**AGENTS.md**](AGENTS.md)
 
-Solo en el sandbox hay un **CLI externo** (piloto): `npm run cli -- --help` (`find`, `run`, `status`, `fetch`, `upload`) deja que un agente de fuera use los mismos comandos que el agente interno, sobre una pestaña que tú vinculas y con tu aprobación para escribir, gastar o borrar ([ADR 0030](docs/decisions/0030-nucleo-de-comandos.md)).
-
----
-
-## Para quien lee o cambia el código
-
-| Comando | Qué hace |
-| --- | --- |
-| `npm test` | Salvaguardas, documentación, tamaños, mapa del código y la suite completa. |
-| `npm run test:related` | Solo los tests que alcanzan los archivos que cambiaste. |
-| `npm run typecheck` | Comprueba los tipos. |
-| `npm run build` | Compila; `npm run preview` sirve la versión compilada. |
-
-Por dónde empezar:
-
-- [**Mapa del código**](docs/map.md): qué depende de qué y qué lugares deben decir lo mismo. Léelo antes de cambiar nada.
-- [**CHANGELOG**](CHANGELOG.md): qué cambió y cuándo, en lenguaje de usuario.
-- [**Documentación**](docs/README.md): cada función con su código y su test, las decisiones tomadas y el historial.
-- [**AGENTS.md**](AGENTS.md): las reglas para agentes de IA que trabajan en este repositorio.
-
-Hecho con React 19, Vite, TypeScript, zustand, @xyflow/react, IndexedDB, zod y Vitest.
-
-## Seguridad, en corto
-
-- **Tus claves están en el llavero del sistema**, no en `data/state.json` ni en la página (que solo guarda un marcador `ogs:****1234`). Las llamadas a los proveedores pasan por un proxy local con lista cerrada de hosts. Sin llavero, quedan en `data/keys.json` con permisos 600. Como siempre, conviene no compartir `data/` ni sus copias.
-- **Otra web que visites no puede leer ni borrar tus datos**, y con `--host` ningún otro dispositivo de tu red puede tocarlos: el almacén solo responde a tu propio ordenador.
-- El detalle, con la prueba de cada punto, está en [docs/seguridad.md](docs/seguridad.md).
-
-## Alcance y límites
-
-- **Hecha para trabajar en tu ordenador, tú solo.** Por eso no pide usuarios ni contraseña. Si la publicas como web estática, pierdes la copia en disco y las rutas auxiliares `/x/*`.
-- **Precios de Atlas Cloud:** antes de generar, la app pide a Atlas el precio exacto. Si esa consulta falla, muestra un mínimo (`≥`) y el plan sigue esperando tu aprobación: un mínimo nunca se toma como precio cerrado.
-- **Vídeos de entrada grandes:** fal y NanoGPT los reciben embebidos, así que conviene usar clips ligeros.
+Hecho con React 19, Vite, TypeScript, Tauri v2 (Rust), Zustand, `@xyflow/react`, `pdf-lib`, `pdfjs-dist`, IndexedDB, SQLite, Zod y Vitest.
 
 ## Licencia
 
-[Apache License 2.0](LICENSE). Puedes usar, modificar y distribuir la app, también con fines comerciales, si conservas el aviso de copyright y el archivo [`NOTICE`](NOTICE) e indicas los cambios. La licencia no permite usar el nombre del proyecto ni del autor para promocionar derivados.
-
-Copyright 2026 Samuel.
+[Apache License 2.0](LICENSE). Copyright 2026 Samuel. Ver [`NOTICE`](NOTICE).

@@ -1,12 +1,15 @@
 import { z } from 'zod';
+import { uid } from '../../lib/id';
 import { useStore } from '../../store/store';
 import { LAYER_DOC } from '../agent/layerDoc';
+import type { TextRun } from '../color/paintTypes';
 import { normalizeShapes } from '../planSteps/layer';
 import type { BlendMode, Layer } from '../types';
 import * as A from './actions';
 import { docCommand, docOf, hasTarget, layerOf, layerRef } from './commandKit';
 import { getBuffer } from './raster';
 import { BLEND_MODES } from './render';
+import { normalizeHref } from './richText';
 import { TEXT_ALIGNS, cleanJustification, cleanParagraph } from './textJustify';
 import { tokenProblem, writtenStyle } from './tokenBind';
 
@@ -16,6 +19,19 @@ const one = z.object({ layer: layerRef }).strict();
 const name = z.string().min(1).max(80);
 const asset = z.string().min(1).max(80);
 const tripleNum = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+const safeHref = z.string().min(1).max(2000).refine((v) => normalizeHref(v) !== undefined, 'Expected an http(s)://, mailto:, or #page:<id> link.');
+const textRun = z.object({
+  id: z.string().min(1).max(80).optional(),
+  start: z.number().int().min(0),
+  end: z.number().int().min(1),
+  color: z.string().min(1).max(40).optional(),
+  colorOpacity: z.number().finite().min(0).max(1).optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
+  href: safeHref.optional(),
+}).strict().refine((r) => r.end > r.start, 'run.end must be greater than run.start.');
 const textJustification = z.object({
   wordSpacing: tripleNum,
   letterSpacing: tripleNum,
@@ -42,11 +58,20 @@ const textStyle = z
     underline: z.boolean(),
     strike: z.boolean(),
     textCase: z.enum(['upper', 'lower', 'title']),
+    headingLevel: z.number().int().min(1).max(6).nullable(),
+    listStyle: z.enum(['none', 'bullet', 'number', 'check']).nullable(),
+    indent: z.number().int().min(0).max(6),
+    href: safeHref.nullable(),
+    runs: z.array(textRun).max(200).nullable(),
     justification: textJustification.nullable(),
     paragraph: textParagraph.nullable(),
   })
   .partial()
   .strict();
+
+export type TextStyleCommandInput = z.infer<typeof textStyle>;
+
+const CLEARABLE_STYLE_KEYS = new Set(['justification', 'paragraph', 'headingLevel', 'listStyle', 'href', 'runs']);
 
 const styleIn = (
   on: { session: string; doc: string },
@@ -54,9 +79,21 @@ const styleIn = (
   existing?: { justification?: import('../shapeSpec').TextJustification; paragraph?: import('../shapeSpec').TextParagraphStyle },
 ) => {
   if (!style) return {};
-  const { justification, paragraph, ...rest } = style;
+  const { justification, paragraph, headingLevel, listStyle, href, runs, ...rest } = style;
   const doc = A.getDoc(on.session, on.doc);
   const out = writtenStyle(rest, doc?.library?.subjectId, doc?.tokenMode) as Record<string, unknown>;
+  if (headingLevel !== undefined) out.headingLevel = headingLevel === null ? undefined : headingLevel;
+  if (listStyle !== undefined) out.listStyle = listStyle === null || listStyle === 'none' ? undefined : listStyle;
+  if (href !== undefined) out.href = href === null ? undefined : normalizeHref(href);
+  if (runs !== undefined) {
+    out.runs = runs === null || runs.length === 0
+      ? undefined
+      : runs.map((r): TextRun => ({
+          ...r,
+          id: r.id ?? uid('run'),
+          ...(r.href !== undefined ? { href: normalizeHref(r.href) } : {}),
+        }));
+  }
   if (justification !== undefined) {
     out.justification = justification === null ? undefined : cleanJustification({ ...existing?.justification, ...justification });
   }
@@ -143,20 +180,20 @@ export const commands = [
   docCommand({
     id: 'designer.layer.set',
     title: 'Change layer',
-    description: 'Name, visibility, lock, opacity (0..1), blend, position (x, y for raster/text), or text and text style.',
+    description: 'Name, visibility, lock, opacity (0..1), blend, position (x, y for raster/text), text wrap width (for text), or text and text style.',
     args: z
-      .object({ layer: layerRef, name: name.optional(), visible: z.boolean().optional(), locked: z.boolean().optional(), opacity: z.number().min(0).max(1).optional(), blend: z.enum(BLEND_MODES as [BlendMode, ...BlendMode[]]).optional(), text: z.string().max(4000).optional(), x: z.number().optional(), y: z.number().optional(), style: textStyle.optional() })
+      .object({ layer: layerRef, name: name.optional(), visible: z.boolean().optional(), locked: z.boolean().optional(), opacity: z.number().min(0).max(1).optional(), blend: z.enum(BLEND_MODES as [BlendMode, ...BlendMode[]]).optional(), text: z.string().max(4000).optional(), x: z.number().optional(), y: z.number().optional(), width: z.number().finite().min(0).optional(), style: textStyle.optional() })
       .strict(),
     effect: 'write',
     run: (on, { layer, style, ...patch }) => {
       const target = layerOf(on, layer);
-      if (target.locked && patch.locked !== false && (patch.x !== undefined || patch.y !== undefined || style !== undefined || patch.text !== undefined)) {
+      if (target.locked && patch.locked !== false && (patch.x !== undefined || patch.y !== undefined || patch.width !== undefined || style !== undefined || patch.text !== undefined)) {
         throw new Error(`"${target.name}" is locked. Unlock it first.`);
       }
-      if ((patch.text !== undefined || style !== undefined) && target.type !== 'text') throw new Error('Only a text layer has text or text style.');
+      if ((patch.text !== undefined || patch.width !== undefined || style !== undefined) && target.type !== 'text') throw new Error('Only a text layer has text, text width or text style.');
       if ((patch.x !== undefined || patch.y !== undefined) && target.type !== 'raster' && target.type !== 'text') throw new Error('Only raster and text layers have x/y position.');
       const merged = { ...patch, ...styleIn(on, style, target.type === 'text' ? target : undefined) };
-      if (!Object.keys(merged).some((key) => merged[key as keyof typeof merged] !== undefined || key === 'justification' || key === 'paragraph')) {
+      if (!Object.keys(merged).some((key) => merged[key as keyof typeof merged] !== undefined || CLEARABLE_STYLE_KEYS.has(key))) {
         throw new Error('Nothing to change: give at least one field.');
       }
       A.patchLayer(on.session, on.doc, layer, merged as Partial<Layer>);

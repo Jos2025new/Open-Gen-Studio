@@ -29,7 +29,18 @@ const brief = (l: Layer) => {
   return {
     id: l.id, name: l.name, type: l.type, visible: l.visible, locked: l.locked, opacity: l.opacity, blend: l.blend,
     ...(l.groupId ? { group: l.groupId } : {}), ...(box ? { box } : {}),
-    ...(l.type === 'text' ? { text: l.text.length > 120 ? `${l.text.slice(0, 120)}…` : l.text } : {}),
+    ...(l.type === 'text' ? {
+      text: l.text.length > 120 ? `${l.text.slice(0, 120)}…` : l.text,
+      width: l.width,
+      align: l.align,
+      ...(l.headingLevel ? { headingLevel: l.headingLevel } : {}),
+      ...(l.listStyle && l.listStyle !== 'none' ? { listStyle: l.listStyle } : {}),
+      ...(l.indent ? { indent: l.indent } : {}),
+      ...(l.href ? { href: l.href } : {}),
+      ...(l.runs?.length ? { runsCount: l.runs.length } : {}),
+      ...(l.justification ? { hasJustification: true } : {}),
+      ...(l.paragraph ? { hasParagraph: true } : {}),
+    } : {}),
     ...(color ? { color } : {}),
   };
 };
