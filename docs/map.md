@@ -12,7 +12,7 @@ Generado por `node scripts/map.mjs --write` desde [map-contracts.mjs](../scripts
 
 ## Contratos que el compilador no ve
 
-Las tablas de contratos [1](map-contracts.md), [2](map-contracts-2.md) y [3](map-contracts-3.md) incluyen todos sus archivos, anclas y tests. Se generan y comprueban junto a este índice.
+Las tablas de contratos [1](map-contracts.md), [2](map-contracts-2.md), [3](map-contracts-3.md) y [4](map-contracts-4.md) incluyen todos sus archivos, anclas y tests. Se generan y comprueban junto a este índice.
 
 ## Módulos centrales
 
@@ -20,14 +20,14 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
-| [types.ts](../src/engine/types.ts) | 623 | 500 |
-| [store.ts](../src/store/store.ts) | 454 | 564 |
-| [icons.tsx](../src/components/ui/icons.tsx) | 241 | 2 |
-| [primitives.tsx](../src/components/ui/primitives.tsx) | 181 | 1 |
+| [types.ts](../src/engine/types.ts) | 624 | 501 |
+| [store.ts](../src/store/store.ts) | 456 | 566 |
+| [icons.tsx](../src/components/ui/icons.tsx) | 243 | 2 |
+| [primitives.tsx](../src/components/ui/primitives.tsx) | 182 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 122 | 139 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 108 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 107 | 191 |
-| [id.ts](../src/lib/id.ts) | 91 | 0 |
+| [id.ts](../src/lib/id.ts) | 92 | 0 |
 | [objectSelection.ts](../src/engine/design/objectSelection.ts) | 80 | 51 |
 | [media.ts](../src/lib/media.ts) | 78 | 105 |
 | [raster.ts](../src/engine/design/raster.ts) | 68 | 52 |
@@ -47,8 +47,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | --- | --- | --- |
 | `src` | 2 | 0 |
 | `src/components/assets` | 18 | 14 |
-| `src/components/chat` | 29 | 32 |
-| `src/components/composer` | 20 | 28 |
+| `src/components/chat` | 30 | 33 |
+| `src/components/composer` | 21 | 29 |
 | `src/components/designer` | 199 | 127 |
 | `src/components/gallery` | 16 | 17 |
 | `src/components/node` | 35 | 50 |
@@ -58,8 +58,8 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 9 | 12 |
 | `src/components/ui` | 34 | 43 |
-| `src/engine` | 118 | 607 |
-| `src/engine/agent` | 69 | 197 |
+| `src/engine` | 120 | 609 |
+| `src/engine/agent` | 69 | 198 |
 | `src/engine/color` | 24 | 32 |
 | `src/engine/commands` | 7 | 85 |
 | `src/engine/design` | 251 | 393 |
@@ -76,10 +76,10 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/planSteps` | 19 | 5 |
 | `src/engine/providers` | 19 | 109 |
 | `src/engine/skills` | 8 | 17 |
-| `src/lib` | 51 | 629 |
-| `src/store` | 26 | 570 |
+| `src/lib` | 51 | 631 |
+| `src/store` | 26 | 572 |
 
-348 de 1122 módulos no tienen ningún test que los importe directamente.
+348 de 1126 módulos no tienen ningún test que los importe directamente.
 
 ## Sin ningún test que los alcance
 
