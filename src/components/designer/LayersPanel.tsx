@@ -47,6 +47,7 @@ import { ColorModule } from './ColorModule';
 import { AiOpsModule, FxModule, GuidesModule, ToolModule, TransformModule } from './PanelExtraModules';
 import { MobileBottomSheet, type SheetDetent } from './MobileBottomSheet';
 import { FramesCard } from './FramesCard';
+import { TypePanelModule } from './TypePanelModule';
 
 const MIN_W = 248;
 const MAX_W = 540;
@@ -310,6 +311,7 @@ export function LayersPanel({
       case 'color': return <ColorModule doc={doc} />;
       case 'transform': return <TransformModule sessionId={sessionId} doc={doc} />;
       case 'guides': return <GuidesModule sessionId={sessionId} doc={doc} />;
+      case 'type': return <TypePanelModule sessionId={sessionId} doc={doc} />;
       case 'ai': return <AiOpsModule sessionId={sessionId} doc={doc} />;
       case 'fx': return <FxModule sessionId={sessionId} doc={doc} />;
       case 'props': {

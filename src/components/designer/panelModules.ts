@@ -11,7 +11,8 @@ export type PanelModuleId =
   | 'tool'
   | 'color'
   | 'transform'
-  | 'guides';
+  | 'guides'
+  | 'type';
 
 export type RailSide = 'inner' | 'outer';
 export type PanelSide = 'right' | 'left';
@@ -60,6 +61,7 @@ export const PANEL_MODULES: readonly PanelModuleMeta[] = [
   { id: 'fx', label: 'Fx', shortLabel: 'Fx', tip: 'Effects & filters · non-destructive FX layers', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 290, h: 340 } },
   { id: 'ai', label: 'AI Tools', shortLabel: 'AI', tip: 'AI Tools · relight, upscale, remove background…', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 300, h: 360 } },
   { id: 'uploads', label: 'Uploads', shortLabel: 'Uploads', tip: 'Uploads · add files and insert images onto the canvas', group: 2, essential: true, defaultHeight: 260, defaultFloating: { w: 290, h: 360 } },
+  { id: 'type', label: 'Type & Fonts', shortLabel: 'Type', tip: 'Type & Fonts · parametric font axes, specimen, glyph studio & installed fonts', group: 2, essential: true, defaultHeight: 340, defaultFloating: { w: 300, h: 460 } },
   { id: 'props', label: 'Properties', shortLabel: 'Props', tip: 'Layer properties · geometry, text, vector & tokens', group: 3, essential: false, defaultHeight: 240, defaultFloating: { w: 290, h: 360 } },
   { id: 'tool', label: 'Tool', shortLabel: 'Tool', tip: 'Tool settings · active tool options', group: 3, essential: false, defaultHeight: 220, defaultFloating: { w: 280, h: 320 } },
   { id: 'color', label: 'Color', shortLabel: 'Color', tip: 'Color · wheel, channels, Lab & CMYK', group: 3, essential: false, defaultHeight: 280, defaultFloating: { w: 280, h: 340 } },
