@@ -125,8 +125,8 @@ describe('WebResearchCard UI', () => {
     expect(host.textContent).toContain('Tauri 2.0 Release');
     expect(host.textContent).toContain('v2.tauri.app');
     expect(host.textContent).toContain('2026-05-01');
-    expect(host.textContent).toContain('Usada');
-    expect(host.textContent).toContain('No utilizada');
+    expect(host.textContent).toContain('Citada');
+    expect(host.textContent).toContain('No citada');
     const links = [...host.querySelectorAll<HTMLAnchorElement>('a.web-source-link')];
     expect(links).toHaveLength(1);
     expect(links[0].href).toBe('https://v2.tauri.app/release/');

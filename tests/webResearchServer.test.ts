@@ -296,7 +296,7 @@ describe('error translation, upstream limits, abort & standalone parity', () => 
     expect(res.status).toBe(429);
     const err = res.json?.error as { code: string; message: string };
     expect(err.code).toBe('rate_limit');
-    expect(err.message).toContain('Límite temporal');
+    expect(err.message).toBe('Se alcanzó el límite del acceso sin clave; inténtalo más tarde.');
     expect(res.text).not.toContain('IGNORE PREVIOUS INSTRUCTIONS');
     expect(res.text).not.toContain('credit card');
     expect(res.text).not.toContain('mcp_tool');
@@ -359,7 +359,42 @@ describe('error translation, upstream limits, abort & standalone parity', () => 
     expect(res.status === 499 || res.status === 0).toBe(true);
   });
 
-  it('mounts /x/web-research in server/standalone.mjs with identical X-OGS and Origin guards', async () => {
+  it('returns explicit deep_fallback warning when depth is deep (and combines with partial_warning)', async () => {
+    const okMw = createWebResearchMiddleware({
+      fetchImpl: async () => new Response(JSON.stringify({
+        results: [{ title: 'Quick Result', url: 'https://example.org/quick', content: 'Fast snippet' }],
+      }), { status: 200 }),
+    });
+    const deepRes = await callMw(okMw, {
+      headers: { 'x-ogs': '1', origin: 'http://127.0.0.1:5173' },
+      body: JSON.stringify({ queries: ['deep test'], depth: 'deep' }),
+    });
+    expect(deepRes.status).toBe(200);
+    expect(deepRes.json?.warning).toBe('Modo profundo todavía no disponible; se muestran resultados rápidos.');
+
+    let idx = 0;
+    const partialMw = createWebResearchMiddleware({
+      fetchImpl: async () => {
+        idx++;
+        if (idx === 1) {
+          return new Response(JSON.stringify({
+            results: [{ title: 'One OK', url: 'https://example.org/ok', content: 'Ok' }],
+          }), { status: 200 });
+        }
+        return new Response('boom', { status: 502 });
+      },
+    });
+    const combinedRes = await callMw(partialMw, {
+      headers: { 'x-ogs': '1', origin: 'http://127.0.0.1:5173' },
+      body: JSON.stringify({ queries: ['q1', 'q2'], depth: 'deep' }),
+    });
+    expect(combinedRes.status).toBe(200);
+    expect(combinedRes.json?.warning).toBe(
+      'Modo profundo todavía no disponible; se muestran resultados rápidos. Algunas consultas no se completaron; se muestran resultados parciales.',
+    );
+  });
+
+  it('mounts /x/web-research in server/standalone.mjs with identical guards and 200 normalized results', async () => {
     const tmpRoot = mkdtempSync(join(tmpdir(), 'ogs-web-standalone-'));
     cleanDirs.push(tmpRoot);
     const dataDir = join(tmpRoot, 'data');
@@ -369,31 +404,71 @@ describe('error translation, upstream limits, abort & standalone parity', () => 
       dataDir,
       port: 0,
     });
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) === TAVILY_SEARCH_URL) {
+        return new Response(JSON.stringify({
+          results: [
+            {
+              title: 'Standalone Doc',
+              url: 'https://docs.example.org/guide?utm_source=test#top',
+              content: 'Normalized snippet from standalone',
+              published_date: '2026-03-14',
+            },
+          ],
+        }), { status: 200 });
+      }
+      return origFetch(input, init);
+    };
     try {
-      const noHeader = await fetch(`${url}/x/web-research`, {
+      const noHeader = await origFetch(`${url}/x/web-research`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ queries: ['test'] }),
       });
       expect(noHeader.status).toBe(403);
 
-      const badOrigin = await fetch(`${url}/x/web-research`, {
+      const badOrigin = await origFetch(`${url}/x/web-research`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OGS': '1', Origin: 'https://evil.example' },
         body: JSON.stringify({ queries: ['test'] }),
       });
       expect(badOrigin.status).toBe(403);
 
-      const badBody = await fetch(`${url}/x/web-research`, {
+      const badBody = await origFetch(`${url}/x/web-research`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OGS': '1', Origin: url },
         body: JSON.stringify({ queries: [] }),
       });
       expect(badBody.status).toBe(400);
 
+      const okRes = await origFetch(`${url}/x/web-research`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-OGS': '1', Origin: url },
+        body: JSON.stringify({ question: 'standalone ok', queries: ['standalone query'], intent: 'docs' }),
+      });
+      expect(okRes.status).toBe(200);
+      const okJson = await okRes.json();
+      expect(okJson.provider).toBe('tavily-keyless');
+      expect(okJson.scope).toBe('snippets-only');
+      expect(okJson.queriesSent).toEqual(['standalone query']);
+      expect(okJson.sources).toEqual([
+        {
+          id: 1,
+          title: 'Standalone Doc',
+          url: 'https://docs.example.org/guide',
+          domain: 'docs.example.org',
+          publishedAt: '2026-03-14',
+          snippet: 'Normalized snippet from standalone',
+          state: 'snippet',
+          queryIndex: 0,
+        },
+      ]);
+
       // Ephemeral cache never creates data/ files
       expect(!existsSync(dataDir) || readdirSync(dataDir).length === 0).toBe(true);
     } finally {
+      globalThis.fetch = origFetch;
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
