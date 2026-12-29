@@ -2,6 +2,7 @@ import type { TextRun } from '../../color/paintTypes';
 import type { TextAlign, TextLayer } from '../../types';
 import { uid } from '../../../lib/id';
 import { apply, multiply, type Mat } from '../matrix';
+import { applyTextCase } from '../textLayout';
 import { computeStyle, declarations, parseOpacity, parsePaint, type Sheet, type Style } from './styles';
 import { numbers, parseLength } from './transforms';
 
@@ -188,6 +189,20 @@ interface Segment {
   href?: string;
 }
 
+/**
+ * Checks whether the visible `<text>` markup inside a layer `<g data-ogs-text>` still matches the metadata.
+ * If another editor (Inkscape, Illustrator, manual XML edit) changed the visible text, the stale metadata is ignored
+ * so the standard SVG `<text>` is imported instead.
+ */
+export function textMetaMatchesDom(gEl: Element, decoded: ImportedTextProps): boolean {
+  const textEls = Array.from(gEl.getElementsByTagName('text'));
+  if (!textEls.length) return false;
+  const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const visible = norm(textEls.map((t) => t.textContent ?? '').join(' '));
+  const expected = norm(applyTextCase(decoded.text, decoded.textCase));
+  return visible === expected;
+}
+
 /** Parses an external SVG `<text>` element into an editable TextLayer, or returns fallback reasons when unrepresentable. */
 export function buildExternalText(
   el: Element,
@@ -212,20 +227,30 @@ export function buildExternalText(
   if (fillPaint.kind === 'ref') reasons.push('gradient');
   const strokePaint = parsePaint(style.stroke, style.color);
   const strokeW = parseLength(style['stroke-width'], Math.hypot(vw, vh) / Math.SQRT2, 16) ?? 0;
-  if (strokePaint.kind !== 'none' && strokeW > 0) reasons.push('text');
+  const hasVisibleStroke = strokePaint.kind !== 'none' && strokeW > 0;
+  if (hasVisibleStroke) reasons.push('text');
+
+  // W3C SVG 2 Painting: fill="none" with no visible stroke paints nothing (unless a descendant <tspan> sets a fill).
+  const rootHasNoFill = fillPaint.kind === 'none';
 
   const baseFontSize = Math.max(1, parseLength(style['font-size'], vh, 16) ?? 16);
   const baseWeight = parseFontWeight(style['font-weight']);
   const baseItalic = /italic|oblique/i.test(style['font-style'] ?? '');
   const baseColor = fillPaint.kind === 'color' ? fillPaint.color : '#000000';
-  const baseFillOpacity = parseOpacity(style['fill-opacity']) * (fillPaint.kind === 'color' ? fillPaint.alpha : 1);
+  const baseFillOpacity = rootHasNoFill ? 0 : parseOpacity(style['fill-opacity']) * (fillPaint.kind === 'color' ? fillPaint.alpha : 1);
   const baseDeco = (style['text-decoration'] ?? '').toLowerCase();
   const baseUnderline = baseDeco.includes('underline');
   const baseStrike = baseDeco.includes('line-through');
 
   const rootXList = numbers(el.getAttribute('x'));
   const rootYList = numbers(el.getAttribute('y'));
-  if (rootXList.length > 1 || rootYList.length > 1 || numbers(el.getAttribute('dx')).length > 1 || numbers(el.getAttribute('dy')).length > 1) {
+  const rootDxList = numbers(el.getAttribute('dx'));
+  const rootDyList = numbers(el.getAttribute('dy'));
+  if (
+    rootXList.length > 1 || rootYList.length > 1
+    || rootDxList.some((v) => Math.abs(v) > 1e-4)
+    || rootDyList.some((v) => Math.abs(v) > 1e-4)
+  ) {
     reasons.push('text');
   }
   if (reasons.length) return { ok: false, reasons: [...new Set(reasons)] };
@@ -244,10 +269,10 @@ export function buildExternalText(
     if (node.nodeType === 3) {
       const raw = node.textContent ?? '';
       if (!raw) return;
-      const fp = parsePaint(curStyle.fill ?? baseColor, curStyle.color);
+      const fp = parsePaint(curStyle.fill ?? (rootHasNoFill ? 'none' : baseColor), curStyle.color);
       if (fp.kind === 'ref') { unrepresentable = true; return; }
       const color = fp.kind === 'color' ? fp.color : baseColor;
-      const fo = parseOpacity(curStyle['fill-opacity']) * (fp.kind === 'color' ? fp.alpha : 1);
+      const fo = fp.kind === 'none' ? 0 : parseOpacity(curStyle['fill-opacity']) * fp.alpha;
       const deco = (curStyle['text-decoration'] ?? '').toLowerCase();
       segs.push({
         text: raw,
@@ -270,14 +295,19 @@ export function buildExternalText(
     const cy = numbers(child.getAttribute('y'));
     const cdx = numbers(child.getAttribute('dx'));
     const cdy = numbers(child.getAttribute('dy'));
-    if (cx.length > 1 || cy.length > 1 || cdx.length > 1 || cdy.length > 1) { unrepresentable = true; return; }
+    // W3C SVG 2: any non-zero dx shifts the current text position and cannot be dropped silently.
+    if (cx.length > 1 || cy.length > 1 || cdx.some((v) => Math.abs(v) > 1e-4) || cdy.length > 1) {
+      unrepresentable = true;
+      return;
+    }
 
     const childStyle = computeStyle(child, sheet, curStyle);
+    const childStroke = parsePaint(childStyle.stroke, childStyle.color);
+    const childStrokeW = parseLength(childStyle['stroke-width'], Math.hypot(vw, vh) / Math.SQRT2, 16) ?? 0;
+    if (childStroke.kind !== 'none' && childStrokeW > 0) { unrepresentable = true; return; }
+
     const childFs = parseLength(childStyle['font-size'], vh, baseFontSize) ?? baseFontSize;
     if (Math.abs(childFs - baseFontSize) > 0.5) { unrepresentable = true; return; }
-
-    const nextX = cx.length === 1 ? cx[0] : null;
-    if (firstX === null && nextX !== null) firstX = nextX;
 
     let newLine = false;
     if (cy.length === 1) {
@@ -296,6 +326,25 @@ export function buildExternalText(
         if (dyVal > 0) lineDys.push(dyVal);
         curY += dyVal;
         newLine = segs.length > 0;
+      } else if (Math.abs(dyVal) > 1e-4) {
+        // Sub-line baseline shift (e.g. subscript/superscript via small dy) -> raster fallback
+        unrepresentable = true;
+        return;
+      }
+    }
+
+    // W3C SVG 2: an explicit `x` repositions the segment horizontally.
+    // Allowed only for the first position or matching line-start `x` on a new line; any other `x` falls back to raster.
+    const nextX = cx.length === 1 ? cx[0] : null;
+    if (nextX !== null) {
+      if (firstX === null) {
+        firstX = nextX;
+      } else if (!newLine && segs.some((s) => s.text.trim().length > 0)) {
+        unrepresentable = true;
+        return;
+      } else if (newLine && Math.abs(nextX - firstX) > 0.5) {
+        unrepresentable = true;
+        return;
       }
     }
     if (newLine) {
@@ -308,6 +357,9 @@ export function buildExternalText(
 
   for (const child of Array.from(el.childNodes)) walkNode(child, style, parentHref, 0);
   if (unrepresentable) return { ok: false, reasons: ['text'] };
+
+  // If no segment paints anything (e.g. fill="none" everywhere), skip rather than turning it black.
+  if (!segs.some((s) => s.text.trim().length > 0 && s.colorOpacity > 0)) return { ok: null };
 
   // Normalize whitespace unless xml:space="preserve", dropping indentation whitespace adjacent to line breaks.
   const preserve = el.getAttribute('xml:space') === 'preserve' || style['white-space'] === 'pre' || style['white-space'] === 'pre-wrap';

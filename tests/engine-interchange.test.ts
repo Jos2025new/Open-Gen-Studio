@@ -30,6 +30,8 @@ import { addDoc, getDoc } from '../src/engine/design/docActions';
 import { useStore } from '../src/store/store';
 import { exportDocToSearchablePdf } from '../src/engine/pdf/pdfSelectableExport';
 import { decodeOgsSvgCode } from '../src/engine/design/codes/codeImport';
+import { PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import { unzlibSync } from 'fflate';
 
 function fakeRasterizer(calls: Array<{ reasons: string[]; text: boolean }> = []): Rasterizer {
   return async (item) => {
@@ -88,19 +90,45 @@ describe('Engine interchange: editable SVG text & fallbacks', () => {
     expect(t2.transform).toBeDefined();
   });
 
-  it('falls back to raster only for unrepresentable text (textPath, vertical writing-mode, per-glyph dx)', async () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+  it('falls back to raster only for unrepresentable text (textPath, vertical writing-mode, per-glyph dx, single tspan dx, inline tspan x)', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="260">
       <defs><path id="arc" d="M 10 100 Q 150 20 290 100"/></defs>
       <text><textPath href="#arc">Curved</textPath></text>
       <text x="50" y="50" style="writing-mode:vertical-rl">Vertical</text>
       <text x="10" y="150" dx="0 5 10">Kerned</text>
+      <text x="10" y="190">AB<tspan dx="80">CD</tspan></text>
+      <text x="10" y="230">AB<tspan x="120">CD</tspan></text>
     </svg>`;
     const calls: Array<{ reasons: string[]; text: boolean }> = [];
     const res = await importSvg(svg, 'fallback-text', fakeRasterizer(calls));
     expect('error' in res).toBe(false);
     if ('error' in res) return;
-    expect(res.report.rasterized).toBe(3);
-    expect(calls.map((c) => c.reasons[0])).toEqual(['textPath', 'vertical text', 'text']);
+    expect(res.report.rasterized).toBe(5);
+    expect(calls.map((c) => c.reasons[0])).toEqual(['textPath', 'vertical text', 'text', 'text', 'text']);
+  });
+
+  it('omits fill="none" text instead of rendering it black (W3C SVG 2 Painting)', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
+      <text fill="none" x="10" y="40">Invisible</text>
+    </svg>`;
+    const res = await importSvg(svg, 'none-text', fakeRasterizer());
+    expect('error' in res).toBe(false);
+    if ('error' in res) return;
+    expect(res.doc.layers).toHaveLength(0);
+    expect(res.report.editable).toBe(0);
+    expect(res.report.rasterized).toBe(0);
+  });
+
+  it('honors external edits to <text> when data-ogs-text metadata is stale', async () => {
+    const doc = createDoc('StaleMeta', 400, 200, null);
+    doc.layers = [newTextLayer('Label', 'ORIGINAL', { x: 20, y: 30, width: 200 }, { fontSize: 24, color: '#111111' })];
+    const svg = await docToSvg(doc, exportDeps);
+    const externallyEdited = svg.replace('>ORIGINAL<', '>EDITED<');
+    const imported = await importSvg(externallyEdited, 'stale-reimport', fakeRasterizer());
+    expect('error' in imported).toBe(false);
+    if ('error' in imported) return;
+    const tl = imported.doc.layers.find((l): l is TextLayer => l.type === 'text');
+    expect(tl?.text).toBe('EDITED');
   });
 });
 
@@ -206,6 +234,62 @@ describe('Engine interchange: long external QR paths & objectBoundingBox gradien
     }
   });
 
+  it('keeps nonzero opposite-winding outer+hole subpaths atomic when splitting > 20k compound paths', async () => {
+    // Outer square at (0,0)-(40,40), 600 disjoint filler squares to exceed 20k chars, then opposite-winding hole at (10,10)-(30,30)
+    const parts: string[] = ['M 0 0 L 40 0 L 40 40 L 0 40 Z'];
+    for (let i = 0; i < 600; i++) {
+      const x = 60 + (i % 30) * 12;
+      const y = Math.floor(i / 30) * 12;
+      parts.push(`M ${x} ${y} L ${x + 8} ${y} L ${x + 8} ${y + 8} L ${x} ${y + 8} Z`);
+    }
+    const hole = 'M 10 10 L 10 30 L 30 30 L 30 10 Z';
+    parts.push(hole);
+    const bigD = parts.join(' ');
+    expect(bigD.length).toBeGreaterThan(MAX_PATH_LENGTH);
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><path d="${bigD}" fill="#000000"/></svg>`;
+    const res = await importSvg(svg, 'nonzero-hole', fakeRasterizer());
+    expect('error' in res).toBe(false);
+    if ('error' in res) return;
+    expect(res.report.rasterized).toBe(0);
+    const vec = res.doc.layers[0] as VectorLayer;
+    expect(vec.shapes.length).toBeGreaterThan(1);
+    // Outer contour and its opposite-winding hole MUST live in the exact same chunk
+    const outerChunk = vec.shapes.find((s) => (s.d ?? '').includes('M 0 0 L 40 0'));
+    expect(outerChunk).toBeDefined();
+    expect(outerChunk!.d).toContain('M 10 10 L 10 30 L 30 30 L 30 10 Z');
+  });
+
+  it('handles large evenodd QR (> 100 KB, ~2500 subpaths + concentric finders) quickly in O(n log n)', async () => {
+    const parts: string[] = [
+      // Concentric finder pattern
+      'M 0 0 L 70 0 L 70 70 L 0 70 Z',
+      'M 10 10 L 60 10 L 60 60 L 10 60 Z',
+      'M 20 20 L 50 20 L 50 50 L 20 50 Z',
+    ];
+    for (let r = 0; r < 52; r++) {
+      for (let c = 0; c < 52; c++) {
+        if (r < 8 && c < 8) continue;
+        const x = c * 10, y = r * 10;
+        parts.push(`M ${x} ${y} L ${x + 8} ${y} L ${x + 8} ${y + 8} L ${x} ${y + 8} Z`);
+      }
+    }
+    const hugeD = parts.join(' ');
+    expect(hugeD.length).toBeGreaterThan(100_000);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="520"><path d="${hugeD}" fill="#000000" fill-rule="evenodd"/></svg>`;
+    const t0 = performance.now();
+    const res = await importSvg(svg, 'huge-evenodd-qr', fakeRasterizer());
+    const elapsedMs = performance.now() - t0;
+    expect('error' in res).toBe(false);
+    if ('error' in res) return;
+    expect(res.report.rasterized).toBe(0);
+    expect(elapsedMs).toBeLessThan(500);
+    const vec = res.doc.layers[0] as VectorLayer;
+    const finderChunk = vec.shapes.find((s) => (s.d ?? '').includes('M 0 0 L 70 0'));
+    expect(finderChunk?.d).toContain('M 10 10 L 60 10');
+    expect(finderChunk?.d).toContain('M 20 20 L 50 20');
+  });
+
   it('imports objectBoundingBox linear (including diagonal on non-square) and square radial gradients as editable', async () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300">
       <defs>
@@ -265,27 +349,72 @@ describe('Engine interchange: clipboard paste & selectable PDF pathTransform', (
     expect(textLayer?.text).toBe('Pasted Copy');
   });
 
-  it('exportDocToSearchablePdf applies pathTransform, dash, and cap without throwing', async () => {
+  it('exportDocToSearchablePdf emits transformed path coordinates, rotated rounded rect curves, dash array, and round cap', async () => {
     const doc = createDoc('PdfPath', 400, 300, '#ffffff');
-    // Moved path: box0 at (0,0,50,50), actual placement at (120, 80, 100, 100)
-    const vec = newVectorLayer('MovedPath', [{
-      type: 'path',
-      d: 'M 0 0 L 50 0 L 50 50 L 0 50 Z',
-      box0: { x: 0, y: 0, w: 50, h: 50 },
-      x: 120,
-      y: 80,
-      w: 100,
-      h: 100,
-      fill: '#111827',
-      stroke: '#ef4444',
-      strokeWidth: 2,
-      dash: [4, 2],
-      cap: 'round',
-      radius: 0,
-    }]);
+    const deg45 = Math.SQRT1_2;
+    const vec = newVectorLayer('PdfGeom', [
+      // Moved & scaled path: box0 at (0,0,50,50), actual placement at (120, 80, 100, 100)
+      {
+        type: 'path',
+        d: 'M 0 0 L 50 0 L 50 50 L 0 50 Z',
+        box0: { x: 0, y: 0, w: 50, h: 50 },
+        x: 120,
+        y: 80,
+        w: 100,
+        h: 100,
+        fill: '#111827',
+        stroke: '#ef4444',
+        strokeWidth: 2,
+        dash: [4, 2],
+        cap: 'round',
+        radius: 0,
+      },
+      // Rotated rounded rectangle (45 deg, rx=12)
+      {
+        type: 'rect',
+        x: 240,
+        y: 60,
+        w: 80,
+        h: 50,
+        rx: 12,
+        ry: 12,
+        rot: [deg45, deg45, -deg45, deg45],
+        fill: '#2563eb',
+        stroke: null,
+        strokeWidth: 0,
+        radius: 0,
+      },
+    ]);
     doc.layers = [vec];
     const pdfRes = await exportDocToSearchablePdf(doc);
     expect(pdfRes.bytes.byteLength).toBeGreaterThan(400);
     expect(new TextDecoder('latin1').decode(pdfRes.bytes.slice(0, 5))).toBe('%PDF-');
+
+    // Decode PDF page content stream(s) and verify real PDF operators
+    const loaded = await PDFDocument.load(pdfRes.bytes);
+    const page = loaded.getPage(0);
+    const contentsObj = page.node.lookup(PDFName.of('Contents'));
+    const streams: PDFRawStream[] = [];
+    if (contentsObj instanceof PDFRawStream) {
+      streams.push(contentsObj);
+    } else if (contentsObj instanceof PDFArray) {
+      for (let i = 0; i < contentsObj.size(); i++) {
+        const s = contentsObj.lookup(i);
+        if (s instanceof PDFRawStream) streams.push(s);
+      }
+    }
+    expect(streams.length).toBeGreaterThan(0);
+    const ops = streams.map((st) => {
+      const isFlate = st.dict.get(PDFName.of('Filter'))?.toString().includes('FlateDecode');
+      return new TextDecoder('latin1').decode(isFlate ? unzlibSync(st.contents) : st.contents);
+    }).join('\n');
+    // Transformed path coordinates: x=120px, y=80px..180px, width 100px (scaled by PX_TO_PT inside pdf-lib's cm)
+    expect(ops).toContain('120');
+    expect(ops).toContain('220');
+    // Dash array [4*1.5, 2*1.5] = [6, 3] and round line cap (1 J)
+    expect(ops).toMatch(/\[\s*6(?:\.0+)?\s+3(?:\.0+)?\s*\]\s+0\s+d/);
+    expect(ops).toMatch(/\b1\s+J\b/);
+    // Rounded rotated rect emits cubic Bézier curves ('c' operator)
+    expect(ops).toMatch(/\bc\b/);
   });
 });

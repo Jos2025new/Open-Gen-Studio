@@ -7,7 +7,7 @@ import { computeStyle, declarations, parseOpacity, parseSheets, type Sheet, type
 import { pageSetup, parseLength, parseTransform, numbers, viewBoxMatrix } from './transforms';
 import { normalizePath } from './pathData';
 import { decodeCodeMetaElement } from './codeMeta';
-import { buildExternalText, decodeLayerTextMeta, type ImportedTextProps } from './text';
+import { buildExternalText, decodeLayerTextMeta, textMetaMatchesDom, type ImportedTextProps } from './text';
 
 /*
  * Walk a sanitized SVG in paint order and say, for each drawable element, whether it becomes an editable shape or
@@ -278,7 +278,7 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
         };
         if (textMeta && !reasons.length) {
           const decodedText = decodeLayerTextMeta(textMeta, gctm);
-          if (decodedText && finiteValues(decodedText.layer)) {
+          if (decodedText && finiteValues(decodedText.layer) && textMetaMatchesDom(el, decodedText.layer)) {
             sub.push({ kind: 'text', layer: decodedText.layer, box: decodedText.box, place, groups: [], label: named, sourceId, hidden: false, locked: false, opacity: 1, blend: 'normal' });
           } else {
             walkChildren(el, { ...down, place }, sub);

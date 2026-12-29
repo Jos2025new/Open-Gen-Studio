@@ -108,10 +108,11 @@ export function normalizePath(d: string, m: Mat = [1, 0, 0, 1, 0, 0]): NormalPat
 
 /**
  * Splits a normalized absolute path (`M L C Q Z`) into chunks each `<= maxLen` chars by subpath boundaries.
- * When `preserveOverlaps` is true (e.g. `evenodd`), subpaths whose bounding boxes overlap are kept in the same chunk
- * so cutouts/holes stay intact. Returns `null` if any single inseparable group exceeds `maxLen`.
+ * Subpaths whose bounding boxes overlap are ALWAYS kept in the same atomic unit (via sweep-line + Union-Find in
+ * O(n log n)) so both `evenodd` and `nonzero` opposite-winding holes stay intact with their outer contour.
+ * Returns `null` if any single inseparable component exceeds `maxLen`.
  */
-export function splitPathSubpaths(d: string, maxLen: number, preserveOverlaps = false): Array<{ d: string; box: Box }> | null {
+export function splitPathSubpaths(d: string, maxLen: number): Array<{ d: string; box: Box }> | null {
   const rawSubs = d.split(/(?=\bM )/).map((s) => s.trim()).filter(Boolean);
   if (rawSubs.length <= 1) return null;
 
@@ -130,42 +131,61 @@ export function splitPathSubpaths(d: string, maxLen: number, preserveOverlaps = 
     return Number.isFinite(minX) ? { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) } : { x: 0, y: 0, w: 1, h: 1 };
   };
 
-  const union = (a: Box, b: Box): Box => {
+  const unionBox = (a: Box, b: Box): Box => {
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
     return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
   };
 
-  const units: Array<{ d: string; box: Box }> = rawSubs.map((s) => ({ d: s, box: boxOfSub(s) }));
+  const n = rawSubs.length;
+  const boxes = rawSubs.map(boxOfSub);
 
-  // For evenodd, merge any subpaths with overlapping bounding boxes into atomic units so holes never detach.
-  const atomic: Array<{ d: string; box: Box }> = [];
-  if (preserveOverlaps) {
-    const used = new Uint8Array(units.length);
-    const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-    for (let i = 0; i < units.length; i++) {
-      if (used[i]) continue;
-      used[i] = 1;
-      const parts = [units[i].d];
-      let box = units[i].box;
-      let changed = true;
-      while (changed) {
-        changed = false;
-        for (let j = i + 1; j < units.length; j++) {
-          if (used[j] || !overlaps(box, units[j].box)) continue;
-          used[j] = 1;
-          parts.push(units[j].d);
-          box = union(box, units[j].box);
-          changed = true;
-        }
-      }
-      const joined = parts.join(' ');
-      if (joined.length > maxLen) return null;
-      atomic.push({ d: joined, box });
+  // Disjoint-set (Union-Find) + X-axis sweep-line to group overlapping bounding boxes in O(n log n + k).
+  const parent = new Int32Array(n);
+  for (let i = 0; i < n; i++) parent[i] = i;
+  const find = (i: number): number => {
+    let r = i;
+    while (parent[r] !== r) r = parent[r];
+    while (parent[i] !== r) { const p = parent[i]; parent[i] = r; i = p; }
+    return r;
+  };
+  const unite = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => boxes[a].x - boxes[b].x);
+  const active: number[] = [];
+  for (const idx of order) {
+    const b = boxes[idx];
+    const bx1 = b.x;
+    const by1 = b.y;
+    const by2 = b.y + b.h;
+    let write = 0;
+    for (let k = 0; k < active.length; k++) {
+      const other = active[k];
+      const ob = boxes[other];
+      if (ob.x + ob.w <= bx1) continue; // strictly to the left, drop from active set
+      active[write++] = other;
+      if (ob.y < by2 && ob.y + ob.h > by1) unite(idx, other);
     }
-  } else {
-    for (const u of units) {
-      if (u.d.length > maxLen) return null;
-      atomic.push(u);
+    active.length = write;
+    active.push(idx);
+  }
+
+  const groups = new Map<number, { parts: string[]; len: number; box: Box }>();
+  for (let i = 0; i < n; i++) {
+    const root = find(i);
+    const sub = rawSubs[i];
+    const g = groups.get(root);
+    if (!g) {
+      if (sub.length > maxLen) return null;
+      groups.set(root, { parts: [sub], len: sub.length, box: boxes[i] });
+    } else {
+      const nextLen = g.len + 1 + sub.length;
+      if (nextLen > maxLen) return null;
+      g.parts.push(sub);
+      g.len = nextLen;
+      g.box = unionBox(g.box, boxes[i]);
     }
   }
 
@@ -173,17 +193,18 @@ export function splitPathSubpaths(d: string, maxLen: number, preserveOverlaps = 
   let curParts: string[] = [];
   let curLen = 0;
   let curBox: Box | null = null;
-  for (const u of atomic) {
-    const addLen = curParts.length ? u.d.length + 1 : u.d.length;
+  for (const g of groups.values()) {
+    const joined = g.parts.join(' ');
+    const addLen = curParts.length ? joined.length + 1 : joined.length;
     if (curParts.length && curLen + addLen > maxLen) {
       chunks.push({ d: curParts.join(' '), box: curBox! });
-      curParts = [u.d];
-      curLen = u.d.length;
-      curBox = u.box;
+      curParts = [joined];
+      curLen = joined.length;
+      curBox = g.box;
     } else {
-      curParts.push(u.d);
+      curParts.push(joined);
       curLen += addLen;
-      curBox = curBox ? union(curBox, u.box) : u.box;
+      curBox = curBox ? unionBox(curBox, g.box) : g.box;
     }
   }
   if (curParts.length && curBox) chunks.push({ d: curParts.join(' '), box: curBox });
