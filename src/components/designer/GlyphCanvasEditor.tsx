@@ -142,7 +142,10 @@ export function GlyphCanvasEditor({ glyph, params, showGuides, onChangeGlyph, on
 
         {draft && draft.length > 1 && (
           <polyline
-            points={draft.map((p) => `${(PAD_X + p.x * params.width).toFixed(1)},${guideY(p.y).toFixed(1)}`).join(' ')}
+            points={draft.map((p) => {
+              const x = PAD_X + p.x * params.width + (params.slant ? p.y * Math.tan((params.slant * Math.PI) / 180) : 0);
+              return `${x.toFixed(1)},${guideY(p.y).toFixed(1)}`;
+            }).join(' ')}
             fill="none"
             stroke="var(--accent)"
             strokeWidth={Math.max(10, params.weight * 0.6)}

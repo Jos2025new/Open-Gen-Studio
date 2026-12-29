@@ -1,30 +1,39 @@
 import { Font, Glyph, Path, parse } from 'opentype.js';
 import type { KitFont } from '../../libraryTypes';
+import { downloadBlob } from '../../../lib/media';
 import { keepInLibrary, keepInSession, storeFonts } from '../../fontFiles';
-import { createDefaultFontProject, type FontPoint, type FontProject, type GlyphDef } from './glyphModel';
-import { buildGlyphOutline } from './parametricOutline';
+import { createDefaultFontProject, postScriptGlyphName, ROUND_CHARS, type FontPoint, type FontProject, type GlyphDef } from './glyphModel';
+import { buildGlyphOutline, calcAdvanceWidth } from './parametricOutline';
+
+const safeFontFilename = (familyName: string) => `${(familyName || 'ParametricSans').replace(/[^a-zA-Z0-9_-]+/g, '-')}.otf`;
+
+function weightClassOf(weight: number): number {
+  // Maps parametric weight (24..140) to standard OpenType OS/2 usWeightClass (100..900)
+  const norm = Math.max(0, Math.min(1, (weight - 24) / (140 - 24)));
+  return Math.max(100, Math.min(900, Math.round((1 + norm * 8) * 100 / 100) * 100));
+}
 
 /** Converts a FontProject + its live FontParams into a valid binary OpenType (.otf) buffer. */
 export function compileParametricFont(project: FontProject): Uint8Array {
   const otGlyphs: Glyph[] = [];
 
-  // Required .notdef glyph (index 0)
+  // Required .notdef glyph (index 0) — CFF winding: outer CCW, inner hole CW
   const notdefPath = new Path();
   notdefPath.moveTo(80, 0);
-  notdefPath.lineTo(80, 700);
-  notdefPath.lineTo(520, 700);
   notdefPath.lineTo(520, 0);
+  notdefPath.lineTo(520, 700);
+  notdefPath.lineTo(80, 700);
   notdefPath.close();
   notdefPath.moveTo(140, 60);
-  notdefPath.lineTo(460, 60);
-  notdefPath.lineTo(460, 640);
   notdefPath.lineTo(140, 640);
+  notdefPath.lineTo(460, 640);
+  notdefPath.lineTo(460, 60);
   notdefPath.close();
   otGlyphs.push(new Glyph({ name: '.notdef', unicode: 0, advanceWidth: 600, path: notdefPath }));
 
   // Space glyph
   const spaceDef = project.glyphs[' '];
-  const spaceAdv = Math.max(140, Math.round((project.params.monospace ? 600 : (spaceDef?.advanceWidth ?? 280) * project.params.width) + project.params.tracking));
+  const spaceAdv = calcAdvanceWidth(spaceDef?.advanceWidth ?? 280, project.params);
   otGlyphs.push(new Glyph({ name: 'space', unicode: 32, advanceWidth: spaceAdv, path: new Path() }));
 
   // All defined glyphs
@@ -41,7 +50,7 @@ export function compileParametricFont(project: FontProject): Uint8Array {
       p.close();
     }
     otGlyphs.push(new Glyph({
-      name: glyph.name || `u${glyph.unicode.toString(16)}`,
+      name: postScriptGlyphName(glyph.char, glyph.unicode),
       unicode: glyph.unicode,
       advanceWidth: built.advanceWidth,
       path: p,
@@ -54,6 +63,8 @@ export function compileParametricFont(project: FontProject): Uint8Array {
     unitsPerEm: project.unitsPerEm || 1000,
     ascender: project.ascender || 800,
     descender: project.descender || -200,
+    weightClass: weightClassOf(project.params.weight),
+    italicAngle: project.params.slant !== 0 ? -project.params.slant : 0,
     glyphs: otGlyphs,
   });
 
@@ -117,13 +128,26 @@ function flattenOtPath(path: Path, scale: number): FontPoint[][] {
   return contours;
 }
 
+function readNameEntry(parsed: Font, field: 'fontFamily' | 'fontSubfamily'): string | undefined {
+  const tables = [parsed.names?.windows, parsed.names?.macintosh, parsed.names?.unicode, parsed.names];
+  for (const tbl of tables) {
+    const rec = tbl?.[field];
+    if (!rec) continue;
+    const val = rec.en ?? Object.values(rec)[0];
+    if (val && val.trim()) return val.trim();
+  }
+  return undefined;
+}
+
 /** Imports an existing .ttf/.otf ArrayBuffer into a parametrically editable FontProject. */
 export function importFontBuffer(buffer: ArrayBuffer, fallbackName = 'Imported Font'): FontProject {
   const parsed = parse(buffer);
-  const base = createDefaultFontProject(parsed.names?.fontFamily?.en || fallbackName);
-  base.styleName = parsed.names?.fontSubfamily?.en || 'Regular';
+  const base = createDefaultFontProject(readNameEntry(parsed, 'fontFamily') || fallbackName);
+  base.styleName = readNameEntry(parsed, 'fontSubfamily') || 'Regular';
   const upm = parsed.unitsPerEm || 1000;
   const scale = 1000 / upm;
+  if (parsed.ascender) base.ascender = Math.round(parsed.ascender * scale);
+  if (parsed.descender) base.descender = Math.round(parsed.descender * scale);
 
   const imported: Record<string, GlyphDef> = { ...base.glyphs };
   for (let i = 0; i < parsed.glyphs.length; i++) {
@@ -140,11 +164,12 @@ export function importFontBuffer(buffer: ArrayBuffer, fallbackName = 'Imported F
       imported[ch] = {
         char: ch,
         unicode: code,
-        name: g.name || ch,
+        name: postScriptGlyphName(ch, code),
         advanceWidth: Math.max(160, Math.round((g.advanceWidth || 560) * scale)),
         strokes: [],
         contours,
         isLowercase: ch >= 'a' && ch <= 'z',
+        isRound: ROUND_CHARS.has(ch),
       };
     }
   }
@@ -159,8 +184,7 @@ export async function installParametricFontToOgs(
   saveToLibrary = true,
 ): Promise<{ font: KitFont; bytes: Uint8Array }> {
   const bytes = compileParametricFont(project);
-  const safeName = `${(project.familyName || 'ParametricSans').replace(/[^a-zA-Z0-9_-]+/g, '-')}.otf`;
-  const file = new File([bytes.slice()], safeName, { type: 'font/otf' });
+  const file = new File([bytes.slice()], safeFontFilename(project.familyName), { type: 'font/otf' });
   const [stored] = await storeFonts([file]);
   if (!stored) throw new Error('Could not store compiled font.');
   keepInSession(sessionId, [stored]);
@@ -170,11 +194,5 @@ export async function installParametricFontToOgs(
 
 /** Triggers a browser download for a compiled .otf font. */
 export function downloadFontOtf(bytes: Uint8Array, familyName: string): void {
-  const safeName = `${(familyName || 'ParametricSans').replace(/[^a-zA-Z0-9_-]+/g, '-')}.otf`;
-  const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'font/otf' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = safeName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(new Blob([bytes.slice()], { type: 'font/otf' }), safeFontFilename(familyName));
 }

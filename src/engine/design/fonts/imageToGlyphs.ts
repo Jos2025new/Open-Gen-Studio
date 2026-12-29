@@ -1,4 +1,7 @@
-import type { FontPoint, GlyphDef } from './glyphModel';
+import { blobToImage } from '../../../lib/media';
+import { postScriptGlyphName, type FontPoint, type GlyphDef } from './glyphModel';
+
+const MAX_TRACE_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export interface ImageTraceOptions {
   /** Luminance threshold (0..255, default 160). Pixels darker than threshold become ink. */
@@ -190,7 +193,7 @@ export function traceImageDataToGlyphs(
   const threshold = options.threshold ?? 160;
   const invert = options.invert ?? false;
   const simplifyEps = options.simplifyEps ?? 6;
-  const targetChars = (options.chars?.trim() || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ').split('');
+  const targetChars = Array.from(options.chars?.trim() || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
 
   const mask = new Uint8Array(width * height);
   for (let i = 0; i < width * height; i++) {
@@ -255,8 +258,8 @@ export function traceImageDataToGlyphs(
     if (contours.length > 0) {
       glyphs.push({
         char: ch,
-        unicode: ch.charCodeAt(0),
-        name: ch,
+        unicode: ch.codePointAt(0) ?? ch.charCodeAt(0),
+        name: postScriptGlyphName(ch, ch.codePointAt(0) ?? ch.charCodeAt(0)),
         advanceWidth: Math.max(220, Math.round(bw * scale + sideBearing * 2)),
         strokes: [],
         contours,
@@ -270,29 +273,22 @@ export function traceImageDataToGlyphs(
 
 /** Browser helper: decodes an uploaded image File into ImageData and traces glyphs. */
 export async function traceImageFileToGlyphs(file: File, options: ImageTraceOptions = {}): Promise<TracedGlyphResult> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(`Could not decode image "${file.name}".`));
-      el.src = url;
-    });
-    const maxDim = 1200;
-    const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight, 1));
-    const w = Math.max(1, Math.round(img.naturalWidth * ratio));
-    const h = Math.max(1, Math.round(img.naturalHeight * ratio));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D context unavailable.');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    const imgData = ctx.getImageData(0, 0, w, h);
-    return traceImageDataToGlyphs(imgData.data, w, h, options);
-  } finally {
-    URL.revokeObjectURL(url);
+  if (file.size > MAX_TRACE_IMAGE_BYTES) {
+    throw new Error(`Image "${file.name}" exceeds 10 MB limit.`);
   }
+  const img = await blobToImage(file);
+  const maxDim = 1200;
+  const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight, 1));
+  const w = Math.max(1, Math.round(img.naturalWidth * ratio));
+  const h = Math.max(1, Math.round(img.naturalHeight * ratio));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+  ctx.fillStyle = options.invert ? '#000000' : '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  return traceImageDataToGlyphs(imgData.data, w, h, options);
 }

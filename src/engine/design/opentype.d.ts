@@ -46,10 +46,22 @@ declare module 'opentype.js' {
     unitsPerEm: number;
     ascender: number;
     descender: number;
+    weightClass?: number;
+    italicAngle?: number;
     glyphs: Glyph[];
   }
+  export interface FontNameTable {
+    fontFamily?: Record<string, string>;
+    fontSubfamily?: Record<string, string>;
+  }
   export class Font {
-    names: { fontFamily?: { en?: string }; fontSubfamily?: { en?: string } };
+    names: {
+      windows?: FontNameTable;
+      macintosh?: FontNameTable;
+      unicode?: FontNameTable;
+      fontFamily?: Record<string, string>;
+      fontSubfamily?: Record<string, string>;
+    };
     unitsPerEm: number;
     ascender: number;
     descender: number;

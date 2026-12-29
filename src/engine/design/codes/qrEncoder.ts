@@ -263,6 +263,22 @@ function penaltyScore(modules: boolean[][]): number {
       }
     }
   }
+  // Rule 3: finder-like 1:1:3:1:1 patterns preceded or followed by 4 light modules
+  const matchFinderLike = (line: boolean[]): number => {
+    let hits = 0;
+    for (let i = 0; i <= line.length - 11; i++) {
+      const a = line[i] && !line[i + 1] && line[i + 2] && line[i + 3] && line[i + 4] && !line[i + 5] && line[i + 6] && !line[i + 7] && !line[i + 8] && !line[i + 9] && !line[i + 10];
+      const b = !line[i] && !line[i + 1] && !line[i + 2] && !line[i + 3] && line[i + 4] && !line[i + 5] && line[i + 6] && line[i + 7] && line[i + 8] && !line[i + 9] && line[i + 10];
+      if (a || b) hits++;
+    }
+    return hits * 40;
+  };
+  for (let y = 0; y < size; y++) result += matchFinderLike(modules[y]);
+  for (let x = 0; x < size; x++) {
+    const col: boolean[] = [];
+    for (let y = 0; y < size; y++) col.push(modules[y][x]);
+    result += matchFinderLike(col);
+  }
   // Rule 4: dark/light balance
   let dark = 0;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (modules[y][x]) dark++;

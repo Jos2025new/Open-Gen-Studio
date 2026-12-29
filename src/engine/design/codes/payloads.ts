@@ -38,7 +38,7 @@ export const DEFAULT_QR_PAYLOAD_FIELDS: QrPayloadFields = {
   vcardOrg: 'Open Gen Studio',
   vcardPhone: '+1-555-0100',
   vcardEmail: 'hello@example.com',
-  vcardUrl: 'https://opengeneration.studio',
+  vcardUrl: '',
   emailTo: 'hello@example.com',
   emailSubject: 'Hello',
   emailBody: '',
@@ -51,6 +51,10 @@ export const DEFAULT_QR_PAYLOAD_FIELDS: QrPayloadFields = {
 
 function escapeWifi(s: string): string {
   return s.replace(/([\\;,:"])/g, '\\$1');
+}
+
+function escapeVcard(s: string): string {
+  return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
 
 export function buildQrPayload(kind: QrPayloadKind, f: QrPayloadFields): string {
@@ -66,24 +70,30 @@ export function buildQrPayload(kind: QrPayloadKind, f: QrPayloadFields): string 
       return `WIFI:T:${f.wifiAuth};S:${escapeWifi(f.wifiSsid)};P:${f.wifiAuth === 'nopass' ? '' : escapeWifi(f.wifiPassword)};${f.wifiHidden ? 'H:true;' : ''};`;
     case 'vcard': {
       const lines = ['BEGIN:VCARD', 'VERSION:3.0'];
-      if (f.vcardName.trim()) lines.push(`FN:${f.vcardName.trim()}`);
-      if (f.vcardOrg.trim()) lines.push(`ORG:${f.vcardOrg.trim()}`);
-      if (f.vcardPhone.trim()) lines.push(`TEL:${f.vcardPhone.trim()}`);
-      if (f.vcardEmail.trim()) lines.push(`EMAIL:${f.vcardEmail.trim()}`);
-      if (f.vcardUrl.trim()) lines.push(`URL:${f.vcardUrl.trim()}`);
+      const fn = f.vcardName.trim();
+      if (fn) {
+        const parts = fn.split(/\s+/);
+        const last = parts.length > 1 ? parts.pop()! : '';
+        lines.push(`N:${escapeVcard(last)};${escapeVcard(parts.join(' '))};;;`);
+        lines.push(`FN:${escapeVcard(fn)}`);
+      }
+      if (f.vcardOrg.trim()) lines.push(`ORG:${escapeVcard(f.vcardOrg.trim())}`);
+      if (f.vcardPhone.trim()) lines.push(`TEL:${escapeVcard(f.vcardPhone.trim())}`);
+      if (f.vcardEmail.trim()) lines.push(`EMAIL:${escapeVcard(f.vcardEmail.trim())}`);
+      if (f.vcardUrl.trim()) lines.push(`URL:${escapeVcard(f.vcardUrl.trim())}`);
       lines.push('END:VCARD');
-      return lines.join('\n');
+      return lines.join('\r\n');
     }
     case 'email': {
-      const params = new URLSearchParams();
-      if (f.emailSubject.trim()) params.set('subject', f.emailSubject.trim());
-      if (f.emailBody.trim()) params.set('body', f.emailBody.trim());
-      const q = params.toString();
-      return `mailto:${f.emailTo.trim()}${q ? `?${q}` : ''}`;
+      const pairs: string[] = [];
+      if (f.emailSubject.trim()) pairs.push(`subject=${encodeURIComponent(f.emailSubject.trim())}`);
+      if (f.emailBody.trim()) pairs.push(`body=${encodeURIComponent(f.emailBody.trim())}`);
+      return `mailto:${f.emailTo.trim()}${pairs.length ? `?${pairs.join('&')}` : ''}`;
     }
     case 'gs1': {
       const base = (f.gs1Domain.trim() || 'https://id.gs1.org').replace(/\/+$/, '');
-      const gtin = f.gs1Gtin.replace(/\D/g, '').padStart(14, '0').slice(0, 14);
+      const digits = f.gs1Gtin.replace(/\D/g, '');
+      const gtin = digits.length >= 14 ? digits.slice(-14) : digits.padStart(14, '0');
       let uri = `${base}/01/${gtin}`;
       if (f.gs1Lot.trim()) uri += `/10/${encodeURIComponent(f.gs1Lot.trim())}`;
       if (f.gs1Serial.trim()) uri += `/21/${encodeURIComponent(f.gs1Serial.trim())}`;

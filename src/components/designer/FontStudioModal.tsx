@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Plus, RotateCcw, Upload, X } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import { toast } from '../../store/store';
@@ -13,7 +13,7 @@ import {
   type FontProject,
   type GlyphDef,
 } from '../../engine/design/fonts/glyphModel';
-import { buildGlyphOutline, contoursToSvgPath } from '../../engine/design/fonts/parametricOutline';
+import { buildSpecimenSvg } from '../../engine/design/fonts/parametricOutline';
 import { compileParametricFont, downloadFontOtf, importFontBuffer, installParametricFontToOgs } from '../../engine/design/fonts/fontExport';
 import { traceImageFileToGlyphs } from '../../engine/design/fonts/imageToGlyphs';
 import { GlyphCanvasEditor } from './GlyphCanvasEditor';
@@ -79,7 +79,8 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
       const buf = await file.arrayBuffer();
       const imported = importFontBuffer(buf, file.name.replace(/\.[^.]+$/, ''));
       setProject(imported);
-      setCustomChars(new Set(Object.keys(imported.glyphs)));
+      const importedSet = new Set(Object.values(imported.glyphs).filter((g) => Boolean(g.contours?.length)).map((g) => g.char));
+      setCustomChars(importedSet);
       toast(`Imported "${imported.familyName}" — drag any slider to remix all glyphs.`);
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), 'error');
@@ -119,29 +120,8 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
     }
   };
 
-  const specimenSvg = useMemo(() => {
-    const text = specimen || 'Abc 123';
-    let cursorX = 40;
-    const paths: string[] = [];
-    for (const ch of text) {
-      if (ch === ' ') {
-        const sp = project.glyphs[' '];
-        cursorX += Math.max(140, Math.round((project.params.monospace ? 600 : (sp?.advanceWidth ?? 280) * project.params.width) + project.params.tracking));
-        continue;
-      }
-      const g = project.glyphs[ch];
-      if (!g) {
-        cursorX += 320;
-        continue;
-      }
-      const built = buildGlyphOutline(g, project.params);
-      const d = contoursToSvgPath(built.contours, 850, cursorX, 1);
-      if (d) paths.push(d);
-      cursorX += built.advanceWidth;
-    }
-    const width = Math.max(600, cursorX + 60);
-    return { width, d: paths.join(' ') };
-  }, [specimen, project]);
+  const deferredProject = useDeferredValue(project);
+  const specimenSvg = useMemo(() => buildSpecimenSvg(deferredProject, specimen), [deferredProject, specimen]);
 
   const onDownloadOtf = () => {
     try {
@@ -187,7 +167,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
       <div className="pstudio-head">
         <div>
           <div className="pstudio-head-title">Parametric Type Studio</div>
-          <div className="pstudio-head-sub">Adjuntar · Dibujar · Diseñar · Derivar » Generar (.OTF OpenType)</div>
+          <div className="pstudio-head-sub">Attach · Draw · Design · Derive » Generate (.OTF OpenType)</div>
         </div>
         <Button size="sm" variant="ghost" aria-label="Close" onClick={onClose}><X size={15} /></Button>
       </div>
@@ -195,7 +175,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
       <div className="pstudio-body">
         <div className="pstudio-controls">
           <div className="pstudio-section">
-            <div className="pstudio-section-title">1. Adjuntar · Fuente o Imagen</div>
+            <div className="pstudio-section-title">1. Attach · Font or Image</div>
             <input ref={fontInputRef} type="file" accept=".ttf,.otf" hidden onChange={(e) => void onAttachFont(e)} />
             <input ref={imgInputRef} type="file" accept="image/*" hidden onChange={(e) => void onAttachImage(e)} />
             <div className="pstudio-grid-2">
@@ -227,7 +207,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
           </div>
 
           <div className="pstudio-section">
-            <div className="pstudio-section-title">2. Diseñar · Identidad</div>
+            <div className="pstudio-section-title">2. Design · Identity</div>
             <div className="pstudio-grid-2">
               <input className="pstudio-input" aria-label="Font family name" value={project.familyName} placeholder="Family name" onChange={(e) => setProject((prev) => ({ ...prev, familyName: e.target.value }))} />
               <input className="pstudio-input" aria-label="Style name" value={project.styleName} placeholder="Regular" onChange={(e) => setProject((prev) => ({ ...prev, styleName: e.target.value }))} />
@@ -236,7 +216,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
 
           <div className="pstudio-section">
             <div className="pstudio-row" style={{ justifyContent: 'space-between' }}>
-              <div className="pstudio-section-title">3. Derivar · Ejes globales</div>
+              <div className="pstudio-section-title">3. Derive · Global Axes</div>
               <Button size="sm" variant="ghost" onClick={() => setProject((prev) => ({ ...prev, params: { ...DEFAULT_FONT_PARAMS } }))}>
                 <RotateCcw size={12} /> Reset
               </Button>
@@ -308,7 +288,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
 
         <div className="pstudio-stage">
           <div className="pstudio-section">
-            <div className="pstudio-section-title">Vista previa global (todas las letras cambian juntas)</div>
+            <div className="pstudio-section-title">Global live preview (all glyphs update together)</div>
             <input
               className="pstudio-input"
               aria-label="Live specimen preview text"
@@ -332,7 +312,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
           />
 
           <div className="pstudio-section">
-            <div className="pstudio-section-title">Glifos ({GLYPH_ORDER.length})</div>
+            <div className="pstudio-section-title">Glyphs ({GLYPH_ORDER.length})</div>
             <div className="pstudio-glyph-grid" role="listbox" aria-label="Glyph selector">
               {GLYPH_ORDER.split('').map((ch) => (
                 <button

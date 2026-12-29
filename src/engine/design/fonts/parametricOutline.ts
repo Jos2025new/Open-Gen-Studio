@@ -1,19 +1,30 @@
 import { EndType, FillRule, JoinType, inflatePaths, union } from 'clipper2-ts';
 import type { Path64, Paths64 } from 'clipper2-ts';
-import type { FontParams, FontPoint, GlyphDef, SkeletonStroke } from './glyphModel';
+import type { FontParams, FontPoint, FontProject, GlyphDef, SkeletonStroke } from './glyphModel';
 
 const SCALE = 10; // integer precision multiplier for Clipper2
+const MAX_COORD = 1e6;
 
 export interface BuiltGlyphOutline {
-  /** Closed polygon contours in font units (Y-up: 0 = baseline, 700 = cap). */
+  /** Closed polygon contours in font units (Y-up: 0 = baseline, 700 = cap, CFF CCW outer / CW hole). */
   contours: FontPoint[][];
   /** Computed advance width after width/tracking/monospace. */
   advanceWidth: number;
 }
 
+export function calcAdvanceWidth(baseAdvance: number, params: FontParams): number {
+  const base = params.monospace ? 600 : baseAdvance * params.width;
+  return Math.max(140, Math.round(base + params.tracking));
+}
+
+function clampCoord(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(-MAX_COORD, Math.min(MAX_COORD, v));
+}
+
 function transformPoint(pt: FontPoint, glyph: GlyphDef, params: FontParams): FontPoint {
-  let x = pt.x * params.width;
-  let y = pt.y;
+  let x = clampCoord(pt.x) * params.width;
+  let y = clampCoord(pt.y);
 
   // Lowercase x-height scaling (anchors baseline at 0, preserves ascenders/descenders proportionally)
   if (glyph.isLowercase && params.xHeight !== 1) {
@@ -36,11 +47,11 @@ function transformPoint(pt: FontPoint, glyph: GlyphDef, params: FontParams): Fon
     x += y * Math.tan((params.slant * Math.PI) / 180);
   }
 
-  return { x, y };
+  return { x: clampCoord(x), y: clampCoord(y) };
 }
 
 function toPath64(pts: FontPoint[]): Path64 {
-  return pts.map((p) => ({ x: Math.round(p.x * SCALE), y: Math.round(p.y * SCALE) }));
+  return pts.map((p) => ({ x: Math.round(clampCoord(p.x) * SCALE), y: Math.round(clampCoord(p.y) * SCALE) }));
 }
 
 function fromPaths64(paths: Paths64): FontPoint[][] {
@@ -78,7 +89,7 @@ function expandStroke(stroke: SkeletonStroke, glyph: GlyphDef, params: FontParam
   return sol;
 }
 
-/** Synthesizes parametric slab/bracket serifs on vertical open-stroke terminals. */
+/** Synthesizes parametric slab/bracket serifs on vertical open-stroke terminals (skips punctuation dots). */
 function buildSerifPaths(strokes: SkeletonStroke[], glyph: GlyphDef, params: FontParams): Paths64 {
   const out: Paths64 = [];
   if (params.serifSize <= 0.02) return out;
@@ -96,7 +107,7 @@ function buildSerifPaths(strokes: SkeletonStroke[], glyph: GlyphDef, params: Fon
       const dx = tip.x - prev.x;
       const dy = tip.y - prev.y;
       const len = Math.hypot(dx, dy);
-      if (len < 20) continue;
+      if (len < 80) continue; // skip short punctuation dots (., !, ?, :, ;, i, j)
       if (Math.abs(dy) < Math.abs(dx) * 1.1) continue;
       const isTop = dy > 0;
       const cy = isTop ? tip.y - serifHalfH : tip.y + serifHalfH;
@@ -112,12 +123,11 @@ function buildSerifPaths(strokes: SkeletonStroke[], glyph: GlyphDef, params: Fon
 }
 
 /**
- * Generates clean, unified OpenType contours for a glyph under the given global `FontParams`.
+ * Generates clean, unified OpenType contours (CFF CCW outer / CW hole) for a glyph under global `FontParams`.
  * Works identically for skeleton-drawn glyphs AND imported/traced contour glyphs.
  */
 export function buildGlyphOutline(glyph: GlyphDef, params: FontParams): BuiltGlyphOutline {
-  const baseAdvance = params.monospace ? 600 : glyph.advanceWidth * params.width;
-  const advanceWidth = Math.max(140, Math.round(baseAdvance + params.tracking));
+  const advanceWidth = calcAdvanceWidth(glyph.advanceWidth, params);
 
   // Case 1: Imported / image-traced contour glyph
   if (glyph.contours && glyph.contours.length > 0 && glyph.strokes.length === 0) {
@@ -126,14 +136,16 @@ export function buildGlyphOutline(glyph: GlyphDef, params: FontParams): BuiltGly
       if (c.length < 3) continue;
       transformed.push(toPath64(c.map((p) => transformPoint(p, glyph, params))));
     }
+    // Canonicalize winding (CCW outer / CW hole for CFF/OTF) via Clipper2 Union EvenOdd
+    const normalized = union(transformed, [], FillRule.EvenOdd);
     const delta = (params.weight - 64) * 0.45;
     if (Math.abs(delta) > 1) {
       const jt = params.roundness > 0.5 ? JoinType.Round : JoinType.Miter;
-      const sol = inflatePaths(transformed, delta * SCALE, jt, EndType.Polygon, 2.5, 4);
+      const sol = inflatePaths(normalized, delta * SCALE, jt, EndType.Polygon, 2.5, 4);
       const contours = fromPaths64(sol);
-      return { contours: contours.length > 0 ? contours : fromPaths64(transformed), advanceWidth };
+      return { contours: contours.length > 0 ? contours : fromPaths64(normalized), advanceWidth };
     }
-    return { contours: fromPaths64(transformed), advanceWidth };
+    return { contours: fromPaths64(normalized), advanceWidth };
   }
 
   // Case 2: Skeleton-based parametric glyph
@@ -164,4 +176,28 @@ export function contoursToSvgPath(contours: FontPoint[][], ascender = 800, offse
     parts.push('Z');
   }
   return parts.join(' ');
+}
+
+/** Builds a single compound SVG specimen preview string for a FontProject. */
+export function buildSpecimenSvg(project: FontProject, text: string): { width: number; d: string } {
+  const sample = text || 'Abc 123';
+  let cursorX = 40;
+  const paths: string[] = [];
+  for (const ch of sample) {
+    if (ch === ' ') {
+      const sp = project.glyphs[' '];
+      cursorX += calcAdvanceWidth(sp?.advanceWidth ?? 280, project.params);
+      continue;
+    }
+    const g = project.glyphs[ch];
+    if (!g) {
+      cursorX += 320;
+      continue;
+    }
+    const built = buildGlyphOutline(g, project.params);
+    const d = contoursToSvgPath(built.contours, 850, cursorX, 1);
+    if (d) paths.push(d);
+    cursorX += built.advanceWidth;
+  }
+  return { width: Math.max(600, cursorX + 60), d: paths.join(' ') };
 }

@@ -21,7 +21,7 @@ export interface QrRenderParams {
   showBackground: boolean;
   invertColors: boolean;
   logoDataUrl?: string;
-  logoScale: number; // 0.1..0.32
+  logoScale: number; // 0.1..0.3
   hideDotsBehindLogo: boolean;
 }
 
@@ -75,6 +75,20 @@ export const DEFAULT_BARCODE_PARAMS: BarcodeRenderParams = {
   barRoundness: 0,
 };
 
+const SAFE_LOGO_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i;
+const KAPPA = 0.55228475; // cubic Bezier quarter-circle constant
+
+function isSafeLogoDataUrl(url?: string): url is string {
+  return typeof url === 'string' && SAFE_LOGO_DATA_RE.test(url.trim());
+}
+
+function resolveCodeColors(p: { fgColor: string; bgColor: string; invertColors: boolean }): { fg: string; bg: string } {
+  return {
+    fg: p.invertColors ? p.bgColor : p.fgColor,
+    bg: p.invertColors ? p.fgColor : p.bgColor,
+  };
+}
+
 function parseHexRgb(hex: string): [number, number, number] {
   const clean = hex.trim().replace(/^#/, '');
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
@@ -99,14 +113,14 @@ export function contrastRatio(fg: string, bg: string): number {
 }
 
 export function auditQrScannability(p: QrRenderParams): ScannabilityAudit {
-  const fg = p.invertColors ? p.bgColor : p.fgColor;
-  const bg = p.invertColors ? p.fgColor : p.bgColor;
+  const { fg, bg } = resolveCodeColors(p);
   const ratio = contrastRatio(fg, bg);
   const warnings: string[] = [];
   if (ratio < 4.5) warnings.push(`Low contrast (${ratio}:1 · ISO/WCAG recommends ≥ 4.5:1).`);
   if (relLuminance(parseHexRgb(fg)) > relLuminance(parseHexRgb(bg))) {
     warnings.push('Light foreground on dark background may fail on older scanners.');
   }
+  if (!p.showBackground) warnings.push('Background plate disabled: ensure canvas provides high contrast.');
   if (p.quietZone < 4) warnings.push(`Quiet zone is ${p.quietZone} modules (ISO/IEC 18004 recommends ≥ 4).`);
   if (p.logoDataUrl && p.logoScale > 0.16 && (p.ecc === 'L' || p.ecc === 'M')) {
     warnings.push('Logo enabled with low ECC: switch to Q or H for reliable scanning.');
@@ -115,13 +129,16 @@ export function auditQrScannability(p: QrRenderParams): ScannabilityAudit {
 }
 
 export function auditBarcodeScannability(p: BarcodeRenderParams): ScannabilityAudit {
-  const fg = p.invertColors ? p.bgColor : p.fgColor;
-  const bg = p.invertColors ? p.fgColor : p.bgColor;
+  const { fg, bg } = resolveCodeColors(p);
   const ratio = contrastRatio(fg, bg);
   const warnings: string[] = [];
   if (ratio < 4.5) warnings.push(`Low contrast (${ratio}:1 · ISO 15416 recommends ≥ 4.5:1).`);
+  if (relLuminance(parseHexRgb(fg)) > relLuminance(parseHexRgb(bg))) {
+    warnings.push('Inverted light bars on dark background fail on laser scanners.');
+  }
   if (p.quietZone < 10) warnings.push(`Quiet zone is ${p.quietZone} modules (GS1/ISO recommends ≥ 10).`);
   if (p.barHeight < 40) warnings.push('Bar height is very short for optical scanners.');
+  if (p.barRoundness > 0.2) warnings.push('Rounded bars may reduce GS1 print-grade scannability.');
   return { ok: warnings.length === 0, contrastRatio: ratio, warnings };
 }
 
@@ -138,6 +155,53 @@ function isBehindLogo(x: number, y: number, n: number, logoScale: number): boole
 const fmt = (v: number) => Number(v.toFixed(2));
 const escXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** Emits pure absolute M/L/C/Z rect (optional corner radius and winding) compatible with OGS path.ts. */
+function rectPath(x: number, y: number, w: number, h: number, r = 0, ccw = false): string {
+  const x2 = x + w;
+  const y2 = y + h;
+  const rr = Math.min(Math.max(0, r), w / 2, h / 2);
+  if (rr <= 0.05) {
+    return ccw
+      ? `M ${fmt(x)} ${fmt(y)} L ${fmt(x)} ${fmt(y2)} L ${fmt(x2)} ${fmt(y2)} L ${fmt(x2)} ${fmt(y)} Z`
+      : `M ${fmt(x)} ${fmt(y)} L ${fmt(x2)} ${fmt(y)} L ${fmt(x2)} ${fmt(y2)} L ${fmt(x)} ${fmt(y2)} Z`;
+  }
+  const k = rr * KAPPA;
+  if (!ccw) {
+    return [
+      `M ${fmt(x + rr)} ${fmt(y)}`,
+      `L ${fmt(x2 - rr)} ${fmt(y)}`,
+      `C ${fmt(x2 - rr + k)} ${fmt(y)} ${fmt(x2)} ${fmt(y + rr - k)} ${fmt(x2)} ${fmt(y + rr)}`,
+      `L ${fmt(x2)} ${fmt(y2 - rr)}`,
+      `C ${fmt(x2)} ${fmt(y2 - rr + k)} ${fmt(x2 - rr + k)} ${fmt(y2)} ${fmt(x2 - rr)} ${fmt(y2)}`,
+      `L ${fmt(x + rr)} ${fmt(y2)}`,
+      `C ${fmt(x + rr - k)} ${fmt(y2)} ${fmt(x)} ${fmt(y2 - rr + k)} ${fmt(x)} ${fmt(y2 - rr)}`,
+      `L ${fmt(x)} ${fmt(y + rr)}`,
+      `C ${fmt(x)} ${fmt(y + rr - k)} ${fmt(x + rr - k)} ${fmt(y)} ${fmt(x + rr)} ${fmt(y)} Z`,
+    ].join(' ');
+  }
+  return [
+    `M ${fmt(x + rr)} ${fmt(y)}`,
+    `C ${fmt(x + rr - k)} ${fmt(y)} ${fmt(x)} ${fmt(y + rr - k)} ${fmt(x)} ${fmt(y + rr)}`,
+    `L ${fmt(x)} ${fmt(y2 - rr)}`,
+    `C ${fmt(x)} ${fmt(y2 - rr + k)} ${fmt(x + rr - k)} ${fmt(y2)} ${fmt(x + rr)} ${fmt(y2)}`,
+    `L ${fmt(x2 - rr)} ${fmt(y2)}`,
+    `C ${fmt(x2 - rr + k)} ${fmt(y2)} ${fmt(x2)} ${fmt(y2 - rr + k)} ${fmt(x2)} ${fmt(y2 - rr)}`,
+    `L ${fmt(x2)} ${fmt(y + rr)}`,
+    `C ${fmt(x2)} ${fmt(y + rr - k)} ${fmt(x2 - rr + k)} ${fmt(y)} ${fmt(x2 - rr)} ${fmt(y)} Z`,
+  ].join(' ');
+}
+
+function circlePath(cx: number, cy: number, r: number): string {
+  const k = r * KAPPA;
+  return [
+    `M ${fmt(cx)} ${fmt(cy - r)}`,
+    `C ${fmt(cx + k)} ${fmt(cy - r)} ${fmt(cx + r)} ${fmt(cy - k)} ${fmt(cx + r)} ${fmt(cy)}`,
+    `C ${fmt(cx + r)} ${fmt(cy + k)} ${fmt(cx + k)} ${fmt(cy + r)} ${fmt(cx)} ${fmt(cy + r)}`,
+    `C ${fmt(cx - k)} ${fmt(cy + r)} ${fmt(cx - r)} ${fmt(cy + k)} ${fmt(cx - r)} ${fmt(cy)}`,
+    `C ${fmt(cx - r)} ${fmt(cy - k)} ${fmt(cx - k)} ${fmt(cy - r)} ${fmt(cx)} ${fmt(cy - r)} Z`,
+  ].join(' ');
+}
+
 function finderPathD(ox: number, oy: number, cell: number, style: QrCornerStyle): string {
   const w7 = cell * 7;
   const w5 = cell * 5;
@@ -145,18 +209,6 @@ function finderPathD(ox: number, oy: number, cell: number, style: QrCornerStyle)
   const rOut = style === 'dot' ? w7 / 2 : style === 'rounded' ? cell * 1.4 : 0;
   const rIn = style === 'dot' ? w5 / 2 : style === 'rounded' ? cell * 0.9 : 0;
   const rDot = style === 'dot' ? w3 / 2 : style === 'rounded' ? cell * 0.65 : 0;
-  const rectPath = (x: number, y: number, w: number, h: number, r: number, ccw = false) => {
-    const rr = Math.min(r, w / 2, h / 2);
-    if (rr <= 0.01) {
-      return ccw
-        ? `M ${fmt(x)} ${fmt(y)} L ${fmt(x)} ${fmt(y + h)} L ${fmt(x + w)} ${fmt(y + h)} L ${fmt(x + w)} ${fmt(y)} Z`
-        : `M ${fmt(x)} ${fmt(y)} L ${fmt(x + w)} ${fmt(y)} L ${fmt(x + w)} ${fmt(y + h)} L ${fmt(x)} ${fmt(y + h)} Z`;
-    }
-    if (!ccw) {
-      return `M ${fmt(x + rr)} ${fmt(y)} L ${fmt(x + w - rr)} ${fmt(y)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x + w)} ${fmt(y + rr)} L ${fmt(x + w)} ${fmt(y + h - rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x + w - rr)} ${fmt(y + h)} L ${fmt(x + rr)} ${fmt(y + h)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x)} ${fmt(y + h - rr)} L ${fmt(x)} ${fmt(y + rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x + rr)} ${fmt(y)} Z`;
-    }
-    return `M ${fmt(x + rr)} ${fmt(y)} A ${fmt(rr)} ${fmt(rr)} 0 0 0 ${fmt(x)} ${fmt(y + rr)} L ${fmt(x)} ${fmt(y + h - rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 0 ${fmt(x + rr)} ${fmt(y + h)} L ${fmt(x + w - rr)} ${fmt(y + h)} A ${fmt(rr)} ${fmt(rr)} 0 0 0 ${fmt(x + w)} ${fmt(y + h - rr)} L ${fmt(x + w)} ${fmt(y + rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 0 ${fmt(x + w - rr)} ${fmt(y)} Z`;
-  };
   return [
     rectPath(ox, oy, w7, w7, rOut, false),
     rectPath(ox + cell, oy + cell, w5, w5, rIn, true),
@@ -164,33 +216,30 @@ function finderPathD(ox: number, oy: number, cell: number, style: QrCornerStyle)
   ].join(' ');
 }
 
-function buildQrCompoundPath(qr: QrMatrixResult, p: QrRenderParams): { d: string; cell: number; totalSize: number } {
+function buildQrCompoundPath(qr: QrMatrixResult, p: QrRenderParams): { d: string; totalSize: number } {
   const n = qr.size;
   const totalMods = n + p.quietZone * 2;
   const cell = p.size / totalMods;
   const pad = p.quietZone * cell;
-  const parts: string[] = [];
+  const parts: string[] = [
+    finderPathD(pad, pad, cell, p.cornerStyle),
+    finderPathD(pad + (n - 7) * cell, pad, cell, p.cornerStyle),
+    finderPathD(pad, pad + (n - 7) * cell, cell, p.cornerStyle),
+  ];
 
-  // 3 Finder patterns
-  parts.push(finderPathD(pad, pad, cell, p.cornerStyle));
-  parts.push(finderPathD(pad + (n - 7) * cell, pad, cell, p.cornerStyle));
-  parts.push(finderPathD(pad, pad + (n - 7) * cell, cell, p.cornerStyle));
-
-  const useLogoMask = Boolean(p.logoDataUrl && p.hideDotsBehindLogo);
+  const hasValidLogo = isSafeLogoDataUrl(p.logoDataUrl);
+  const useLogoMask = hasValidLogo && p.hideDotsBehindLogo;
   const r = p.moduleStyle === 'rounded' ? Math.max(0, Math.min(0.5, p.roundness * 0.5)) * cell : 0;
 
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
-      if (!qr.modules[y][x]) continue;
-      if (isInFinder(x, y, n)) continue;
-      if (useLogoMask && isBehindLogo(x, y, n, p.logoScale)) continue;
+      if (!qr.modules[y][x] || isInFinder(x, y, n)) continue;
+      // Never erase functional patterns (alignment / timing / format / version) behind logo
+      if (useLogoMask && !qr.isFunction[y][x] && isBehindLogo(x, y, n, p.logoScale)) continue;
       const px = pad + x * cell;
       const py = pad + y * cell;
       if (p.moduleStyle === 'dots') {
-        const rad = cell * 0.44;
-        const cx = px + cell / 2;
-        const cy = py + cell / 2;
-        parts.push(`M ${fmt(cx - rad)} ${fmt(cy)} A ${fmt(rad)} ${fmt(rad)} 0 1 0 ${fmt(cx + rad)} ${fmt(cy)} A ${fmt(rad)} ${fmt(rad)} 0 1 0 ${fmt(cx - rad)} ${fmt(cy)} Z`);
+        parts.push(circlePath(px + cell / 2, py + cell / 2, cell * 0.44));
       } else if (p.moduleStyle === 'diamond') {
         const cx = px + cell / 2;
         const cy = py + cell / 2;
@@ -198,42 +247,38 @@ function buildQrCompoundPath(qr: QrMatrixResult, p: QrRenderParams): { d: string
         parts.push(`M ${fmt(cx)} ${fmt(cy - h)} L ${fmt(cx + h)} ${fmt(cy)} L ${fmt(cx)} ${fmt(cy + h)} L ${fmt(cx - h)} ${fmt(cy)} Z`);
       } else if (r > 0.1) {
         const inset = cell * 0.04;
-        const w = cell - inset * 2;
-        const rr = Math.min(r, w / 2);
-        const rx = px + inset;
-        const ry = py + inset;
-        parts.push(`M ${fmt(rx + rr)} ${fmt(ry)} L ${fmt(rx + w - rr)} ${fmt(ry)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(rx + w)} ${fmt(ry + rr)} L ${fmt(rx + w)} ${fmt(ry + w - rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(rx + w - rr)} ${fmt(ry + w)} L ${fmt(rx + rr)} ${fmt(ry + w)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(rx)} ${fmt(ry + w - rr)} L ${fmt(rx)} ${fmt(ry + rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(rx + rr)} ${fmt(ry)} Z`);
+        parts.push(rectPath(px + inset, py + inset, cell - inset * 2, cell - inset * 2, r));
       } else {
-        parts.push(`M ${fmt(px)} ${fmt(py)} h ${fmt(cell)} v ${fmt(cell)} h ${fmt(-cell)} Z`);
+        parts.push(rectPath(px, py, cell, cell, 0));
       }
     }
   }
-  return { d: parts.join(' '), cell, totalSize: p.size };
+  return { d: parts.join(' '), totalSize: p.size };
 }
 
 export function renderQrSvg(p: QrRenderParams): { svg: string; qr: QrMatrixResult; audit: ScannabilityAudit } {
-  const qr = encodeQr(p.data || ' ', p.ecc);
-  const fg = p.invertColors ? p.bgColor : p.fgColor;
-  const bg = p.invertColors ? p.fgColor : p.bgColor;
+  if (!p.data.length) throw new Error('QR payload cannot be empty.');
+  const qr = encodeQr(p.data, p.ecc);
+  const { fg, bg } = resolveCodeColors(p);
   const { d, totalSize } = buildQrCompoundPath(qr, p);
   const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalSize)}" height="${fmt(totalSize)}" fill="${escXml(bg)}" />` : '';
   let logoEl = '';
-  if (p.logoDataUrl) {
+  if (isSafeLogoDataUrl(p.logoDataUrl)) {
     const logoSize = totalSize * (qr.size / (qr.size + p.quietZone * 2)) * p.logoScale;
-    const lx = (totalSize - logoSize) / 2;
+    const pos = (totalSize - logoSize) / 2;
     const pad = logoSize * 0.1;
     logoEl =
-      `<rect x="${fmt(lx - pad)}" y="${fmt(lx - pad)}" width="${fmt(logoSize + pad * 2)}" height="${fmt(logoSize + pad * 2)}" rx="${fmt(pad * 1.5)}" fill="${escXml(bg)}" />` +
-      `<image href="${escXml(p.logoDataUrl)}" x="${fmt(lx)}" y="${fmt(lx)}" width="${fmt(logoSize)}" height="${fmt(logoSize)}" preserveAspectRatio="xMidYMid meet" />`;
+      `<rect x="${fmt(pos - pad)}" y="${fmt(pos - pad)}" width="${fmt(logoSize + pad * 2)}" height="${fmt(logoSize + pad * 2)}" rx="${fmt(pad * 1.5)}" fill="${escXml(bg)}" />` +
+      `<image href="${escXml(p.logoDataUrl.trim())}" x="${fmt(pos)}" y="${fmt(pos)}" width="${fmt(logoSize)}" height="${fmt(logoSize)}" preserveAspectRatio="xMidYMid meet" />`;
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(totalSize)} ${fmt(totalSize)}" width="${fmt(totalSize)}" height="${fmt(totalSize)}">${bgEl}<path d="${d}" fill="${escXml(fg)}" fill-rule="evenodd" />${logoEl}</svg>`;
   return { svg, qr, audit: auditQrScannability(p) };
 }
 
 export function qrToShapes(p: QrRenderParams, offsetX = 0, offsetY = 0): { shapes: ShapeSpec[]; qr: QrMatrixResult } {
-  const qr = encodeQr(p.data || ' ', p.ecc);
-  const fg = p.invertColors ? p.bgColor : p.fgColor;
-  const bg = p.invertColors ? p.fgColor : p.bgColor;
+  if (!p.data.length) throw new Error('QR payload cannot be empty.');
+  const qr = encodeQr(p.data, p.ecc);
+  const { fg, bg } = resolveCodeColors(p);
   const { d, totalSize } = buildQrCompoundPath(qr, p);
   const shapes: ShapeSpec[] = [];
   if (p.showBackground) {
@@ -268,21 +313,23 @@ export function qrToShapes(p: QrRenderParams, offsetX = 0, offsetY = 0): { shape
   return { shapes, qr };
 }
 
-function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: string; totalW: number; totalH: number; textY: number } {
+function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: string; totalW: number; totalH: number; padY: number; textY: number } {
   const totalMods = bc.totalModules + p.quietZone * 2;
   const modW = p.width / totalMods;
   const padX = p.quietZone * modW;
-  const padY = 12;
-  const textZone = p.showText ? 26 : 0;
+  const bw = bc.bearerBox ? Math.max(3, modW * 2) : 0;
+  const padY = bc.bearerBox ? Math.max(14, Math.ceil(bw) + 4) : 12;
+  const textZone = p.showText ? 30 : 0;
   const totalH = padY * 2 + p.barHeight + textZone;
   const rr = Math.min(modW * 0.45, p.barRoundness * modW * 0.5);
   const parts: string[] = [];
 
   if (bc.bearerBox) {
-    const bw = Math.max(3, modW * 2);
+    const bearerX = Math.max(2, padX - bw);
+    const bearerW = Math.min(p.width - bearerX * 2, bc.totalModules * modW + bw * 2);
     parts.push(
-      `M ${fmt(padX - bw)} ${fmt(padY - bw)} h ${fmt(bc.totalModules * modW + bw * 2)} v ${fmt(bw)} h ${fmt(-(bc.totalModules * modW + bw * 2))} Z`,
-      `M ${fmt(padX - bw)} ${fmt(padY + p.barHeight)} h ${fmt(bc.totalModules * modW + bw * 2)} v ${fmt(bw)} h ${fmt(-(bc.totalModules * modW + bw * 2))} Z`,
+      rectPath(bearerX, padY - bw, bearerW, bw, 0),
+      rectPath(bearerX, padY + p.barHeight, bearerW, bw, 0),
     );
   }
 
@@ -290,19 +337,14 @@ function buildBarcodeBarsPath(bc: BarcodeResult, p: BarcodeRenderParams): { d: s
     const x = padX + bar.x * modW;
     const w = bar.w * modW;
     const h = bar.tall && p.showText ? p.barHeight + 8 : p.barHeight;
-    if (rr > 0.15) {
-      parts.push(`M ${fmt(x + rr)} ${fmt(padY)} L ${fmt(x + w - rr)} ${fmt(padY)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x + w)} ${fmt(padY + rr)} L ${fmt(x + w)} ${fmt(padY + h - rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x + w - rr)} ${fmt(padY + h)} L ${fmt(x + rr)} ${fmt(padY + h)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x)} ${fmt(padY + h - rr)} L ${fmt(x)} ${fmt(padY + rr)} A ${fmt(rr)} ${fmt(rr)} 0 0 1 ${fmt(x + rr)} ${fmt(padY)} Z`);
-    } else {
-      parts.push(`M ${fmt(x)} ${fmt(padY)} h ${fmt(w)} v ${fmt(h)} h ${fmt(-w)} Z`);
-    }
+    parts.push(rectPath(x, padY, w, h, rr));
   }
-  return { d: parts.join(' '), totalW: p.width, totalH, textY: padY + p.barHeight + 19 };
+  return { d: parts.join(' '), totalW: p.width, totalH, padY, textY: padY + p.barHeight + 23 };
 }
 
 export function renderBarcodeSvg(p: BarcodeRenderParams): { svg: string; barcode: BarcodeResult; audit: ScannabilityAudit } {
   const barcode = encodeBarcode(p.symbology, p.data);
-  const fg = p.invertColors ? p.bgColor : p.fgColor;
-  const bg = p.invertColors ? p.fgColor : p.bgColor;
+  const { fg, bg } = resolveCodeColors(p);
   const { d, totalW, totalH, textY } = buildBarcodeBarsPath(barcode, p);
   const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalW)}" height="${fmt(totalH)}" fill="${escXml(bg)}" />` : '';
   const txtEl = p.showText
@@ -312,11 +354,10 @@ export function renderBarcodeSvg(p: BarcodeRenderParams): { svg: string; barcode
   return { svg, barcode, audit: auditBarcodeScannability(p) };
 }
 
-export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0): { shapes: ShapeSpec[]; barcode: BarcodeResult; totalW: number; totalH: number } {
+export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0): { shapes: ShapeSpec[]; barcode: BarcodeResult; totalW: number; totalH: number; padY: number } {
   const barcode = encodeBarcode(p.symbology, p.data);
-  const fg = p.invertColors ? p.bgColor : p.fgColor;
-  const bg = p.invertColors ? p.fgColor : p.bgColor;
-  const { d, totalW, totalH } = buildBarcodeBarsPath(barcode, p);
+  const { fg, bg } = resolveCodeColors(p);
+  const { d, totalW, totalH, padY } = buildBarcodeBarsPath(barcode, p);
   const shapes: ShapeSpec[] = [];
   if (p.showBackground) {
     shapes.push({
@@ -346,7 +387,7 @@ export function barcodeToShapes(p: BarcodeRenderParams, offsetX = 0, offsetY = 0
     strokeWidth: 0,
     radius: 0,
   });
-  return { shapes, barcode, totalW, totalH };
+  return { shapes, barcode, totalW, totalH, padY };
 }
 
 /** Inserts a parametric QR code as an editable vector layer centered on the active page. */
@@ -356,7 +397,9 @@ export function insertQrToDoc(sessionId: string, docId: string, params: QrRender
   const page = activePageOf(doc);
   const ox = Math.round(page.x + (page.width - params.size) / 2);
   const oy = Math.round(page.y + (page.height - params.size) / 2);
-  const { shapes, qr } = qrToShapes(params, ox, oy);
+  // Vector layers do not embed raster logos: keep all modules intact when inserting vector-only QR
+  const vecParams = params.logoDataUrl ? { ...params, logoDataUrl: undefined } : params;
+  const { shapes, qr } = qrToShapes(vecParams, ox, oy);
   const layerId = addVectorLayer(sessionId, docId, shapes, `QR · ${params.data.slice(0, 24)}`);
   if (!layerId) throw new Error('Could not insert QR layer.');
   return { layerId, version: qr.version, size: qr.size };
@@ -367,24 +410,24 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
   const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error('No active document.');
   const page = activePageOf(doc);
-  const { barcode, totalW, totalH } = barcodeToShapes(params, 0, 0);
-  const ox = Math.round(page.x + (page.width - totalW) / 2);
-  const oy = Math.round(page.y + (page.height - totalH) / 2);
-  const placed = barcodeToShapes(params, ox, oy);
-  const layerId = addVectorLayer(sessionId, docId, placed.shapes, `${params.symbology.toUpperCase()} · ${barcode.displayText}`);
+  const built = barcodeToShapes(params, 0, 0);
+  const ox = Math.round(page.x + (page.width - built.totalW) / 2);
+  const oy = Math.round(page.y + (page.height - built.totalH) / 2);
+  const placedShapes = built.shapes.map((s) => ({ ...s, x: s.x + ox, y: s.y + oy }));
+  const layerId = addVectorLayer(sessionId, docId, placedShapes, `${params.symbology.toUpperCase()} · ${built.barcode.displayText}`);
   if (!layerId) throw new Error('Could not insert barcode layer.');
   let textLayerId: string | undefined;
   if (params.showText) {
-    const fg = params.invertColors ? params.bgColor : params.fgColor;
+    const { fg } = resolveCodeColors(params);
     const tid = addTextLayer(
       sessionId,
       docId,
-      barcode.displayText,
-      { x: ox, y: oy + 12 + params.barHeight + 4, width: totalW },
+      built.barcode.displayText,
+      { x: ox, y: oy + built.padY + params.barHeight + 10, width: built.totalW },
       { fontFamily: 'Inter', fontSize: 14, fontWeight: 500, align: 'center', letterSpacing: 1.5, color: fg },
       `${params.symbology.toUpperCase()} Label`,
     );
     if (tid) textLayerId = tid;
   }
-  return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: barcode.displayText };
+  return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
 }

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Plus, Trash2, Upload, X } from '../ui/icons';
 import { Button, Segmented } from '../ui/primitives';
+import { blobToDataUrl, downloadBlob } from '../../lib/media';
 import { toast } from '../../store/store';
 import { BARCODE_SYMBOLOGIES, type BarcodeSymbology } from '../../engine/design/codes/barcodeEncoder';
 import {
@@ -43,7 +44,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
   const resolvedQrData = useMemo(() => buildQrPayload(payloadKind, fields), [payloadKind, fields]);
   const effectiveQr: QrRenderParams = useMemo(() => {
     const ecc: QrEccLevel = qrParams.logoDataUrl && autoEccForLogo && (qrParams.ecc === 'L' || qrParams.ecc === 'M') ? 'H' : qrParams.ecc;
-    return { ...qrParams, data: resolvedQrData || ' ', ecc };
+    return { ...qrParams, data: resolvedQrData, ecc };
   }, [qrParams, resolvedQrData, autoEccForLogo]);
 
   const preview = useMemo(() => {
@@ -59,17 +60,20 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
     }
   }, [mode, effectiveQr, bcParams]);
 
-  const onAttachLogo = (e: ChangeEvent<HTMLInputElement>) => {
+  const onAttachLogo = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
     e.currentTarget.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setQrParams((p) => ({ ...p, logoDataUrl: reader.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 2 * 1024 * 1024) {
+      toast('Logo image exceeds 2 MB limit.', 'error');
+      return;
+    }
+    try {
+      const dataUrl = await blobToDataUrl(file);
+      setQrParams((p) => ({ ...p, logoDataUrl: dataUrl }));
+    } catch {
+      toast('Could not read logo image.', 'error');
+    }
   };
 
   const onInsert = () => {
@@ -89,12 +93,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
 
   const onDownloadSvg = () => {
     if (!preview.svg) return;
-    const url = URL.createObjectURL(new Blob([preview.svg], { type: 'image/svg+xml' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = mode === 'qr' ? 'qr-code.svg' : `${bcParams.symbology}-barcode.svg`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(new Blob([preview.svg], { type: 'image/svg+xml' }), mode === 'qr' ? 'qr-code.svg' : `${bcParams.symbology}-barcode.svg`);
   };
 
   const patchField = <K extends keyof QrPayloadFields>(k: K, v: QrPayloadFields[K]) =>
@@ -105,7 +104,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
       <div className="pstudio-head">
         <div>
           <div className="pstudio-head-title">QR &amp; Barcode Studio</div>
-          <div className="pstudio-head-sub">Adjuntar · Diseñar · Derivar » Generar (ISO/IEC 18004 &amp; GS1)</div>
+          <div className="pstudio-head-sub">Attach · Design · Derive » Generate (ISO/IEC 18004 &amp; GS1)</div>
         </div>
         <div className="pstudio-row">
           <Segmented
@@ -122,7 +121,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
           {mode === 'qr' ? (
             <>
               <div className="pstudio-section">
-                <div className="pstudio-section-title">1. Diseñar · Contenido</div>
+                <div className="pstudio-section-title">1. Design · Payload</div>
                 <select
                   className="pstudio-select"
                   aria-label="Payload template"
@@ -163,12 +162,14 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                       <input className="pstudio-input" value={fields.vcardPhone} placeholder="Phone" onChange={(e) => patchField('vcardPhone', e.target.value)} />
                       <input className="pstudio-input" value={fields.vcardEmail} placeholder="Email" onChange={(e) => patchField('vcardEmail', e.target.value)} />
                     </div>
+                    <input className="pstudio-input" value={fields.vcardUrl} placeholder="Website URL (optional)" onChange={(e) => patchField('vcardUrl', e.target.value)} />
                   </>
                 )}
                 {payloadKind === 'email' && (
                   <>
                     <input className="pstudio-input" value={fields.emailTo} placeholder="recipient@example.com" onChange={(e) => patchField('emailTo', e.target.value)} />
                     <input className="pstudio-input" value={fields.emailSubject} placeholder="Subject" onChange={(e) => patchField('emailSubject', e.target.value)} />
+                    <textarea className="pstudio-textarea" value={fields.emailBody} placeholder="Message body (optional)" onChange={(e) => patchField('emailBody', e.target.value)} />
                   </>
                 )}
                 {payloadKind === 'gs1' && (
@@ -185,8 +186,8 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
               </div>
 
               <div className="pstudio-section">
-                <div className="pstudio-section-title">2. Adjuntar · Logo central</div>
-                <input ref={logoInputRef} type="file" accept="image/*,.svg" hidden onChange={onAttachLogo} />
+                <div className="pstudio-section-title">2. Attach · Center Logo (SVG export)</div>
+                <input ref={logoInputRef} type="file" accept="image/*,.svg" hidden onChange={(e) => void onAttachLogo(e)} />
                 <div className="pstudio-row">
                   <Button size="sm" variant="ghost" onClick={() => logoInputRef.current?.click()}>
                     <Upload size={13} /> {qrParams.logoDataUrl ? 'Change logo' : 'Attach logo'}
@@ -217,7 +218,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
               </div>
 
               <div className="pstudio-section">
-                <div className="pstudio-section-title">3. Derivar · Parámetros</div>
+                <div className="pstudio-section-title">3. Derive · Parameters</div>
                 <div className="pstudio-grid-2">
                   <select className="pstudio-select" aria-label="Module style" value={qrParams.moduleStyle} onChange={(e) => setQrParams((p) => ({ ...p, moduleStyle: e.target.value as QrModuleStyle }))}>
                     <option value="square">Modules: Square</option>
@@ -231,7 +232,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
                     <option value="dot">Finders: Circle</option>
                   </select>
                 </div>
-                <select className="pstudio-select" aria-label="Error correction" value={qrParams.ecc} onChange={(e) => setQrParams((p) => ({ ...p, ecc: e.target.value as QrEccLevel }))}>
+                <select className="pstudio-select" aria-label="Error correction" value={effectiveQr.ecc} onChange={(e) => setQrParams((p) => ({ ...p, ecc: e.target.value as QrEccLevel }))}>
                   <option value="L">ECC L (7% recovery)</option>
                   <option value="M">ECC M (15% recovery)</option>
                   <option value="Q">ECC Q (25% recovery)</option>
@@ -277,7 +278,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
           ) : (
             <>
               <div className="pstudio-section">
-                <div className="pstudio-section-title">1. Diseñar · Simbología y valor</div>
+                <div className="pstudio-section-title">1. Design · Symbology &amp; Value</div>
                 <select
                   className="pstudio-select"
                   aria-label="Barcode symbology"
@@ -300,7 +301,7 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
               </div>
 
               <div className="pstudio-section">
-                <div className="pstudio-section-title">2. Derivar · Parámetros</div>
+                <div className="pstudio-section-title">2. Derive · Parameters</div>
                 <label className="pstudio-slider-row">
                   <span>Width</span>
                   <input type="range" min={180} max={960} step={10} value={bcParams.width} onChange={(e) => setBcParams((p) => ({ ...p, width: Number(e.target.value) }))} />

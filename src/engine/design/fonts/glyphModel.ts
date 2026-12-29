@@ -80,7 +80,20 @@ export const DEFAULT_FONT_PARAMS: FontParams = {
 export const GLYPH_ORDER =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?-+:;/&()@';
 
-const ROUND_CHARS = new Set(['C', 'G', 'O', 'Q', 'S', 'U', 'c', 'e', 'g', 'o', 's', '0', '3', '6', '8', '9']);
+export const ROUND_CHARS = new Set(['C', 'G', 'O', 'Q', 'S', 'U', 'c', 'e', 'g', 'o', 's', '0', '3', '6', '8', '9']);
+
+/** Adobe Glyph List PostScript names for non-alphanumeric punctuation (avoids illegal PostScript delimiters). */
+const AGL_GLYPH_NAMES: Record<string, string> = {
+  ' ': 'space', '.': 'period', ',': 'comma', '!': 'exclam', '?': 'question',
+  '-': 'hyphen', '+': 'plus', ':': 'colon', ';': 'semicolon', '/': 'slash',
+  '&': 'ampersand', '(': 'parenleft', ')': 'parenright', '@': 'at',
+};
+
+export function postScriptGlyphName(ch: string, unicode: number): string {
+  if (AGL_GLYPH_NAMES[ch]) return AGL_GLYPH_NAMES[ch];
+  if (/^[A-Za-z0-9]$/.test(ch)) return ch;
+  return `uni${unicode.toString(16).toUpperCase().padStart(4, '0')}`;
+}
 
 function arc(cx: number, cy: number, rx: number, ry: number, a0Deg: number, a1Deg: number, steps = 14): FontPoint[] {
   const pts: FontPoint[] = [];
@@ -200,7 +213,7 @@ export function createDefaultFontProject(familyName = 'Parametric Sans'): FontPr
     glyphs[ch] = {
       char: ch,
       unicode: ch.charCodeAt(0),
-      name: ch,
+      name: postScriptGlyphName(ch, ch.charCodeAt(0)),
       advanceWidth: entry[0],
       strokes: entry[1],
       isLowercase: isLower,

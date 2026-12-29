@@ -1,5 +1,11 @@
-.pstudio-dialog {
+.new-doc-dialog.pstudio-modal-shell {
   width: min(58rem, 94vw);
+  max-width: 94vw;
+  padding: 0;
+}
+
+.pstudio-dialog {
+  width: 100%;
   max-height: 88vh;
   display: flex;
   flex-direction: column;
@@ -238,9 +244,10 @@
 
 .pstudio-specimen svg {
   display: block;
-  height: 4.25rem;
-  width: auto;
-  max-width: none;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 4.5rem;
 }
 
 .pstudio-glyph-grid {

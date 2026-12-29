@@ -300,7 +300,7 @@ export function DesignerWorkspace() {
           <div
             ref={studioDialogRef}
             tabIndex={-1}
-            className="new-doc-dialog"
+            className="new-doc-dialog pstudio-modal-shell"
             role="dialog"
             aria-modal="true"
             aria-label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'}
