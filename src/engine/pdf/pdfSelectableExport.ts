@@ -462,7 +462,8 @@ export async function exportDocToSearchablePdf(
         }
         const rgba = parseCssRgba(layer.color, [0.07, 0.07, 0.09, 1]);
         const opacity = Math.max(0, Math.min(1, (layer.opacity ?? 1) * (layer.colorOpacity ?? 1) * rgba[3]));
-        if (opacity <= 0) continue;
+        const hasVisibleRun = Boolean(layer.runs?.some((r) => (layer.opacity ?? 1) * (r.colorOpacity ?? layer.colorOpacity ?? 1) > 0));
+        if (opacity <= 0 && !hasVisibleRun) continue;
         const baseColor = rgb(rgba[0], rgba[1], rgba[2]);
         const layerXPt = (layer.x - pg.x) * PX_TO_PT;
         const topYPt = (pg.height - (layer.y - pg.y)) * PX_TO_PT;

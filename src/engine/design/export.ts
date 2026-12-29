@@ -345,7 +345,7 @@ async function buildSvg(doc: DesignDoc, deps: SvgDeps, viewport: SvgViewport | u
     if (!pic && l.type === 'vector' && l.codeSpec) {
       metaAttr = ` data-ogs-code="${xmlEscape(encodeLayerCodeMeta(l.codeSpec))}"`;
     } else if (!pic && l.type === 'text' && build.text !== 'paths' && step.t !== 'clip') {
-      metaAttr = ` data-ogs-text="${xmlEscape(encodeLayerTextMeta(l))}"`;
+      metaAttr = ` data-ogs-text="${xmlEscape(encodeLayerTextMeta(l, inner))}"`;
     }
     body.push(`<g id="${xmlEscape(l.id)}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(l.name)}"${opacity}${style}${fadeAttr}${metaAttr}>${inner}</g>`);
   }

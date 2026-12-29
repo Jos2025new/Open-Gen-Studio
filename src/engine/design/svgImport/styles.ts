@@ -4,6 +4,8 @@
  * selectors are not evaluated: the rule is skipped and counted so the report can say so.
  */
 
+import { parseLength } from './transforms';
+
 export type Style = Record<string, string>;
 
 const INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'paint-order', 'color', 'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-anchor', 'text-decoration', 'writing-mode', 'white-space', 'marker-start', 'marker-mid', 'marker-end'];
@@ -73,6 +75,12 @@ export function computeStyle(el: Element, sheet: Sheet, parent: Style): Style {
   for (const [k, v] of Object.entries(own)) {
     if (!PROPS.has(k)) continue;
     if (v === 'inherit') { if (parent[k] !== undefined) out[k] = parent[k]; } else out[k] = v;
+  }
+  // W3C CSS/SVG: font-size inherits as a computed pixel length, never as a raw relative `%`/`em` string.
+  if (own['font-size'] && own['font-size'] !== 'inherit') {
+    const parentPx = parseLength(parent['font-size'], 16, 16) ?? 16;
+    const resolved = parseLength(own['font-size'], parentPx, parentPx);
+    if (resolved !== null && resolved > 0) out['font-size'] = `${resolved}px`;
   }
   return out;
 }

@@ -278,7 +278,7 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
         };
         if (textMeta && !reasons.length) {
           const decodedText = decodeLayerTextMeta(textMeta, gctm);
-          if (decodedText && finiteValues(decodedText.layer) && textMetaMatchesDom(el, decodedText.layer)) {
+          if (decodedText && finiteValues(decodedText.layer) && textMetaMatchesDom(el, decodedText.fp, serializer)) {
             sub.push({ kind: 'text', layer: decodedText.layer, box: decodedText.box, place, groups: [], label: named, sourceId, hidden: false, locked: false, opacity: 1, blend: 'normal' });
           } else {
             walkChildren(el, { ...down, place }, sub);
@@ -340,8 +340,7 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
       return;
     }
     if (name === 'text') {
-      const parentFs = parseLength(ctx.style['font-size'], 16, 16) ?? 16;
-      const t = buildExternalText(el, style, ctm, sheet, vw, vh, parentFs, ctx.href);
+      const t = buildExternalText(el, style, ctm, sheet, vw, vh, ctx.href);
       if (t.ok === true && finiteValues(t.layer)) {
         out.push({ kind: 'text', layer: t.layer, box: t.box, ...common, ...own, ...(ctx.place.sourceId ? { sourceId: ctx.place.sourceId } : {}) });
       } else if (t.ok === false) {

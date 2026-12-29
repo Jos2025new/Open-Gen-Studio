@@ -66,7 +66,7 @@ function runTspanAttrs(l: TextLayer, run: TextRun | undefined, xmlEscape: (s: st
     run.bold ? ` font-weight="${fw}"` : '',
     run.italic !== undefined ? ` font-style="${run.italic ? 'italic' : 'normal'}"` : '',
     run.color ? ` fill="${xmlEscape(run.color)}"` : '',
-    run.colorOpacity != null && run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, run.colorOpacity))}"` : '',
+    run.colorOpacity != null && Math.abs(run.colorOpacity - (l.colorOpacity ?? 1)) > 1e-4 ? ` fill-opacity="${n(Math.max(0, Math.min(1, run.colorOpacity)))}"` : '',
   ].join('');
 }
 
