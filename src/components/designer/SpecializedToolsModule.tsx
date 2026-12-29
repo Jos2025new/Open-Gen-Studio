@@ -144,62 +144,50 @@ export function SpecializedToolsModule({ sessionId, doc }: { sessionId: string; 
         ))}
       </div>
 
-      {showSection('ai') && (
-        <div className="pstudio-accordion" data-testid="tools-section-ai">
-          {tab === 'all' && (
-            <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('ai')} onClick={() => toggle('ai')}>
-              <span className="pstudio-row">
-                <Sparkles size={13} />
-                <span>AI Tools</span>
-              </span>
-              {isExpanded('ai') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            </button>
-          )}
-          {isExpanded('ai') && (
-            <div className="pstudio-accordion-body">
-              <AiOpsModule sessionId={sessionId} doc={doc} />
-            </div>
-          )}
+      <div className="pstudio-accordion" data-testid="tools-section-ai" hidden={!showSection('ai')}>
+        {tab === 'all' && (
+          <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('ai')} onClick={() => toggle('ai')}>
+            <span className="pstudio-row">
+              <Sparkles size={13} />
+              <span>AI Tools</span>
+            </span>
+            {isExpanded('ai') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          </button>
+        )}
+        <div className="pstudio-accordion-body" hidden={!isExpanded('ai')}>
+          <AiOpsModule sessionId={sessionId} doc={doc} />
         </div>
-      )}
+      </div>
 
-      {showSection('type') && (
-        <div className="pstudio-accordion" data-testid="tools-section-type">
-          {tab === 'all' && (
-            <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('type')} onClick={() => toggle('type')}>
-              <span className="pstudio-row">
-                <TypeIcon size={13} />
-                <span>Type Studio</span>
-              </span>
-              {isExpanded('type') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            </button>
-          )}
-          {isExpanded('type') && (
-            <div className="pstudio-accordion-body">
-              <TypePanelModule sessionId={sessionId} doc={doc} />
-            </div>
-          )}
+      <div className="pstudio-accordion" data-testid="tools-section-type" hidden={!showSection('type')}>
+        {tab === 'all' && (
+          <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('type')} onClick={() => toggle('type')}>
+            <span className="pstudio-row">
+              <TypeIcon size={13} />
+              <span>Type Studio</span>
+            </span>
+            {isExpanded('type') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          </button>
+        )}
+        <div className="pstudio-accordion-body" hidden={!isExpanded('type')}>
+          <TypePanelModule sessionId={sessionId} doc={doc} />
         </div>
-      )}
+      </div>
 
-      {showSection('codes') && (
-        <div className="pstudio-accordion" data-testid="tools-section-codes">
-          {tab === 'all' && (
-            <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('codes')} onClick={() => toggle('codes')}>
-              <span className="pstudio-row">
-                <Grid2X2 size={13} />
-                <span>QR &amp; Barcode</span>
-              </span>
-              {isExpanded('codes') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            </button>
-          )}
-          {isExpanded('codes') && (
-            <div className="pstudio-accordion-body">
-              <QuickCodesSection sessionId={sessionId} doc={doc} />
-            </div>
-          )}
+      <div className="pstudio-accordion" data-testid="tools-section-codes" hidden={!showSection('codes')}>
+        {tab === 'all' && (
+          <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('codes')} onClick={() => toggle('codes')}>
+            <span className="pstudio-row">
+              <Grid2X2 size={13} />
+              <span>QR &amp; Barcode</span>
+            </span>
+            {isExpanded('codes') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          </button>
+        )}
+        <div className="pstudio-accordion-body" hidden={!isExpanded('codes')}>
+          <QuickCodesSection sessionId={sessionId} doc={doc} />
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -12,12 +12,13 @@ vi.mock('../src/lib/media', async (orig) => {
 import { TypePanelModule } from '../src/components/designer/TypePanelModule';
 import { FontStudioModal } from '../src/components/designer/FontStudioModal';
 import { SpecializedToolsModule } from '../src/components/designer/SpecializedToolsModule';
+import { requestInspectorFocus } from '../src/components/designer/inspectorBus';
 import { useTypeStudioStore } from '../src/components/designer/typeStudioStore';
-import { addTextLayer, patchLayer, setActiveLayer } from '../src/engine/design/actions';
+import { addEmptyLayer, addTextLayer, patchLayer, setActiveLayer } from '../src/engine/design/actions';
 import { createDoc } from '../src/engine/design/doc';
 import { addDoc, getDoc } from '../src/engine/design/docActions';
 import { useStore } from '../src/store/store';
-import type { TextLayer } from '../src/engine/types';
+import type { TextLayer, VectorLayer } from '../src/engine/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -162,7 +163,27 @@ describe('TypePanelModule & Glyph Studio integration', () => {
     panel.unmount();
   });
 
-  it('SpecializedToolsModule navigates All | AI Tools | Type Studio | QR & Barcode pills and collapsible sections', () => {
+  it('SpecializedToolsModule forwards aiOp deep-links from Type/QR tabs to AI Tools and opens .op-form', () => {
+    const doc = createDoc('Tools AI Deep-Link', 800, 600);
+    addDoc(sid, doc);
+    const rasterId = addEmptyLayer(sid, doc.id, 'raster')!;
+    setActiveLayer(sid, doc.id, rasterId);
+
+    const hub = mount(createElement(SpecializedToolsModule, { sessionId: sid, doc: getDoc(sid, doc.id)! }));
+    const typePill = [...hub.host.querySelectorAll('[role="tab"]')].find((el) => el.textContent === 'Type Studio') as HTMLButtonElement;
+    act(() => { typePill.click(); });
+    expect((hub.host.querySelector('[data-testid="tools-section-ai"]') as HTMLElement).hidden).toBe(true);
+
+    // Deep-link aiOp while on Type Studio -> switches to AI Tools AND opens .op-form for remove_bg
+    act(() => { requestInspectorFocus('ai', { aiOp: 'remove_bg' }); });
+    const aiSection = hub.host.querySelector('[data-testid="tools-section-ai"]') as HTMLElement;
+    expect(aiSection.hidden).toBe(false);
+    expect(hub.host.querySelector('.op-form')).not.toBeNull();
+
+    hub.unmount();
+  });
+
+  it('SpecializedToolsModule navigates pills, toggles accordions, preserves drafts, inserts Quick QR/Barcode, and opens codeSpec edit', () => {
     const doc = createDoc('Tools Hub', 800, 600);
     addDoc(sid, doc);
 
@@ -170,26 +191,57 @@ describe('TypePanelModule & Glyph Studio integration', () => {
     const tabs = [...hub.host.querySelectorAll('[role="tab"]')].map((el) => el.textContent);
     expect(tabs).toEqual(['All', 'AI Tools', 'Type Studio', 'QR & Barcode']);
 
-    // Default All view shows all 3 collapsible sections (AI expanded, Type & Codes collapsed)
-    expect(hub.host.querySelector('[data-testid="tools-section-ai"]')).not.toBeNull();
-    expect(hub.host.querySelector('[data-testid="tools-section-type"]')).not.toBeNull();
-    expect(hub.host.querySelector('[data-testid="tools-section-codes"]')).not.toBeNull();
-    expect(hub.host.querySelector('[data-testid="type-panel-module"]')).toBeNull();
+    // Default All view: Type & Codes collapsed (kept mounted & hidden)
+    const typeSection = hub.host.querySelector('[data-testid="tools-section-type"]') as HTMLElement;
+    const typeBody = typeSection.querySelector('.pstudio-accordion-body') as HTMLElement;
+    expect(typeBody.hidden).toBe(true);
 
-    // Clicking Type Studio pill focuses and expands TypePanelModule
-    const typePill = [...hub.host.querySelectorAll('[role="tab"]')].find((el) => el.textContent === 'Type Studio') as HTMLButtonElement;
-    act(() => { typePill.click(); });
-    expect(hub.host.querySelector('[data-testid="type-panel-module"]')).not.toBeNull();
-    expect(hub.host.querySelector('[data-testid="tools-section-ai"]')).toBeNull();
+    // Accordion expand & collapse in All view
+    const typeHead = typeSection.querySelector('.pstudio-accordion-head') as HTMLButtonElement;
+    act(() => { typeHead.click(); });
+    expect(typeBody.hidden).toBe(false);
+    act(() => { typeHead.click(); });
+    expect(typeBody.hidden).toBe(true);
 
-    // Clicking QR & Barcode pill shows QuickCodesSection and Insert QR adds a parametric QR layer
+    // Edit draft in QR & Barcode, switch to Type Studio, return -> draft preserved
     const codesPill = [...hub.host.querySelectorAll('[role="tab"]')].find((el) => el.textContent === 'QR & Barcode') as HTMLButtonElement;
+    const typePill = [...hub.host.querySelectorAll('[role="tab"]')].find((el) => el.textContent === 'Type Studio') as HTMLButtonElement;
     act(() => { codesPill.click(); });
-    expect(hub.host.querySelector('[data-testid="tools-codes-section"]')).not.toBeNull();
+    const qrInput = hub.host.querySelector('input[aria-label="Quick QR payload"]') as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setter.call(qrInput, 'https://example.test/custom-draft');
+      qrInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(qrInput.value).toBe('https://example.test/custom-draft');
+
+    act(() => { typePill.click(); });
+    act(() => { codesPill.click(); });
+    expect((hub.host.querySelector('input[aria-label="Quick QR payload"]') as HTMLInputElement).value).toBe('https://example.test/custom-draft');
+
+    // Quick QR & Quick Barcode insertion
     const insertQrBtn = [...hub.host.querySelectorAll('button')].find((b) => b.textContent?.includes('Insert QR'))!;
     act(() => { insertQrBtn.click(); });
-    const updated = getDoc(sid, doc.id)!;
-    expect(updated.layers.some((l) => l.type === 'vector' && l.codeSpec?.kind === 'qr')).toBe(true);
+    const insertBcBtn = [...hub.host.querySelectorAll('button')].find((b) => b.textContent?.includes('Insert Barcode'))!;
+    act(() => { insertBcBtn.click(); });
+
+    const afterInsert = getDoc(sid, doc.id)!;
+    const qrLayer = afterInsert.layers.find((l): l is VectorLayer => l.type === 'vector' && l.codeSpec?.kind === 'qr');
+    const bcLayer = afterInsert.layers.find((l): l is VectorLayer => l.type === 'vector' && l.codeSpec?.kind === 'barcode');
+    expect(qrLayer).toBeDefined();
+    expect(qrLayer!.codeSpec?.kind === 'qr' && qrLayer!.codeSpec.params.data).toBe('https://example.test/custom-draft');
+    expect(bcLayer).toBeDefined();
+
+    // Active codeSpec layer exposes "Edit parameters" dispatching ogs:designer-codes with its layerId
+    setActiveLayer(sid, doc.id, qrLayer!.id);
+    hub.rerender(createElement(SpecializedToolsModule, { sessionId: sid, doc: getDoc(sid, doc.id)! }));
+    const events: Array<{ layerId?: string }> = [];
+    const onCodeEvt = (e: Event) => events.push((e as CustomEvent<{ layerId?: string }>).detail);
+    window.addEventListener('ogs:designer-codes', onCodeEvt);
+    const editBtn = [...hub.host.querySelectorAll('button')].find((b) => b.textContent === 'Edit parameters')!;
+    act(() => { editBtn.click(); });
+    window.removeEventListener('ogs:designer-codes', onCodeEvt);
+    expect(events[0]?.layerId).toBe(qrLayer!.id);
 
     hub.unmount();
   });
