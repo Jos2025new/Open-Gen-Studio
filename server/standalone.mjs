@@ -8,6 +8,7 @@ import { localColorIo } from './color-io.mjs';
 import { localStore } from './local-store.js';
 import { brandExport } from './brand-export.js';
 import { mediaRelayMiddleware, staticProxyMiddleware } from './media-relay.mjs';
+import { webResearchPlugin } from './web-research.mjs';
 
 const HERE = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const ROOT = resolve(process.env.OGS_ROOT || join(HERE, '..'));
@@ -66,6 +67,7 @@ export function startStandaloneServer({ root = ROOT, distDir = DIST_DIR, dataDir
   if (process.cwd() !== root && existsSync(root)) process.chdir(root);
 
   localColorIo.configurePreviewServer(fakeViteServer);
+  webResearchPlugin().configurePreviewServer(fakeViteServer);
   localStore(root, dataDir).configurePreviewServer(fakeViteServer);
   brandExport(dataDir).configurePreviewServer(fakeViteServer);
 

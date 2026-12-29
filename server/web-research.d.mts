@@ -1,0 +1,71 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Plugin } from 'vite';
+
+export interface WebResearchServerSource {
+  id: number;
+  title: string;
+  url: string;
+  domain: string;
+  publishedAt?: string;
+  snippet: string;
+  state: 'snippet';
+  queryIndex: number;
+}
+
+export interface WebResearchServerResponse {
+  provider: 'tavily-keyless';
+  scope: 'snippets-only';
+  queriesSent: string[];
+  cachedCount: number;
+  sources: WebResearchServerSource[];
+  warning?: string;
+  error?: {
+    code: 'rate_limit' | 'upstream_error' | 'timeout' | 'aborted' | 'invalid_request';
+    message: string;
+  };
+  elapsedMs: number;
+}
+
+export interface MemoryLruCache<T = unknown[]> {
+  get(key: string): T | null;
+  set(key: string, value: T): void;
+  size(): number;
+  clear(): void;
+}
+
+export interface WebResearchMiddlewareOptions {
+  fetchImpl?: typeof fetch;
+  now?: () => number;
+  cache?: MemoryLruCache;
+  timeoutMs?: number;
+  maxBodyBytes?: number;
+  maxUpstreamBytes?: number;
+}
+
+export const TAVILY_SEARCH_URL: string;
+export const WEB_RESEARCH_PATH: string;
+export const MAX_BODY_BYTES: number;
+export const MAX_UPSTREAM_BYTES: number;
+export const DEFAULT_TIMEOUT_MS: number;
+export const MAX_QUERIES: number;
+export const MAX_RESULTS_PER_QUERY: number;
+export const MAX_PER_DOMAIN: number;
+export const MAX_SOURCES: number;
+export const CACHE_MAX_ENTRIES: number;
+export const CACHE_TTL_MS: number;
+
+export function sanitizeWebText(raw: unknown, maxLen?: number): string;
+export function normalizeWebQuery(raw: unknown): string;
+export function canonicalizeWebUrl(rawUrl: string): { url: string; domain: string; dedupKey: string } | null;
+export function createMemoryLruCache(opts?: { maxEntries?: number; ttlMs?: number; now?: () => number }): MemoryLruCache;
+export function postProcessSources(
+  rawItems: Array<{ title?: unknown; url?: unknown; snippet?: unknown; content?: unknown; publishedAt?: unknown; published_date?: unknown; queryIndex?: number }>,
+  opts?: { maxPerDomain?: number; maxSources?: number },
+): WebResearchServerSource[];
+
+export function createWebResearchMiddleware(
+  options?: WebResearchMiddlewareOptions,
+): (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>;
+
+export const webResearchMiddleware: (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>;
+export function webResearchPlugin(options?: WebResearchMiddlewareOptions): Plugin;

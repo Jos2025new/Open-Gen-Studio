@@ -3,6 +3,7 @@ import { localColorIo } from './server/color-io.mjs';
 import { localStore } from './server/local-store.js';
 import { brandExport } from './server/brand-export.js';
 import { mediaRelayMiddleware, staticProxyMiddleware } from './server/media-relay.mjs';
+import { webResearchPlugin } from './server/web-research.mjs';
 import react from '@vitejs/plugin-react';
 
 // Relays CORS-less provider schemas (/x/atlas-static, /x/fal-web) and media (/x/media) with
@@ -23,7 +24,7 @@ function mediaRelay(): Plugin {
 
 export default defineConfig({
   // localStore: disk copy of state and media in ./data (dev/preview only; the app has no backend).
-  plugins: [react(), mediaRelay(), localColorIo, localStore(undefined, process.env.DATA_DIR), brandExport(process.env.DATA_DIR)],
+  plugins: [react(), mediaRelay(), localColorIo, webResearchPlugin(), localStore(undefined, process.env.DATA_DIR), brandExport(process.env.DATA_DIR)],
   // data/ (state with the API keys, media, backups) lives in the project folder: never serve it as a static file.
   // Vite's own defaults are kept (the list replaces them).
   server: { port: 5173, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**', '**/data.bak-*/**', '**/external-cli.json*'] } },
