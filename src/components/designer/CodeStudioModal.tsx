@@ -280,7 +280,7 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
 
               <div className="pstudio-group">
                 <div className="pstudio-group-head">
-                  <span className="pstudio-group-title">Center Logo (SVG)</span>
+                  <span className="pstudio-group-title">Center Logo (PNG/JPG/WebP/GIF)</span>
                 </div>
                 <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => void onAttachLogo(e)} />
                 <div className="pstudio-row">

@@ -269,7 +269,7 @@ describe('1D ISO/GS1 Barcodes & Payload Builders', () => {
   });
 
   it('keeps every QR shape under MAX_PATH_LENGTH, safely parses malformed URIs, sanitizes SVG metadata, and honors locked/clone/history contracts', () => {
-    // 1. Complex v9 QR in every moduleStyle stays strictly below MAX_PATH_LENGTH per shape and parses cleanly
+    // 1. Complex v9+ QR (incl. 1200-byte ECC H dots) stays strictly below MAX_PATH_LENGTH in BOTH qrToShapes AND exported SVG <path>s
     const longData = 'https://opengeneration.studio/products/01/09506000134352/10/LOT2026/21/SERIAL-000123456';
     for (const moduleStyle of ['square', 'rounded', 'dots', 'diamond'] as const) {
       const { shapes } = qrToShapes({ ...DEFAULT_QR_PARAMS, data: longData, ecc: 'H', moduleStyle });
@@ -279,6 +279,14 @@ describe('1D ISO/GS1 Barcodes & Payload Builders', () => {
         expect(ps.d!.length).toBeLessThanOrEqual(MAX_PATH_LENGTH);
         expect('error' in parsePath(ps.d!)).toBe(false);
       }
+    }
+    const hugeSvg = renderQrSvg({ ...DEFAULT_QR_PARAMS, data: 'X'.repeat(1200), ecc: 'H', moduleStyle: 'dots' });
+    expect(hugeSvg.qr.version).toBeGreaterThan(9);
+    const svgPaths = [...hugeSvg.svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+    expect(svgPaths.length).toBeGreaterThan(1);
+    for (const d of svgPaths) {
+      expect(d.length).toBeLessThanOrEqual(MAX_PATH_LENGTH);
+      expect('error' in parsePath(d)).toBe(false);
     }
 
     // 2. Malformed % in mailto/GS1 never throws URIError; Wi-Fi SSID with "H:true" is not misparsed as hidden
@@ -327,12 +335,20 @@ describe('1D ISO/GS1 Barcodes & Payload Builders', () => {
     expect(cloned.codeSpec?.kind).toBe('barcode');
     expect(cloned.codeSpec?.textLayerId).toBeUndefined();
 
-    // Lock linked text -> updateBarcodeLayer with showText=false must NOT delete locked text
+    // Lock linked text -> updateBarcodeLayer rejects BOTH data change AND showText=false atomically (no desync!)
     patchLayer(sid, doc.id, ins.textLayerId!, { locked: true });
-    updateBarcodeLayer(sid, doc.id, ins.layerId, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code128', data: 'ORIG-2', showText: false });
-    expect(getDoc(sid, doc.id)!.layers.some((l) => l.id === ins.textLayerId)).toBe(true);
+    expect(() => updateBarcodeLayer(sid, doc.id, ins.layerId, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code128', data: 'NEW-42', showText: true })).toThrow(/locked/i);
+    expect(() => updateBarcodeLayer(sid, doc.id, ins.layerId, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code128', data: 'ORIG-1', showText: false })).toThrow(/locked/i);
+    const afterReject = getDoc(sid, doc.id)!;
+    const vecStill = afterReject.layers.find((l): l is VectorLayer => l.id === ins.layerId && l.type === 'vector')!;
+    const txtStill = afterReject.layers.find((l): l is TextLayer => l.id === ins.textLayerId && l.type === 'text')!;
+    expect(vecStill.codeSpec?.params.data).toBe('ORIG-1');
+    expect(vecStill.codeSpec?.params.showText).toBe(true);
+    expect(txtStill.text).toBe('ORIG-1');
+    expect(txtStill.visible).toBe(true);
 
     // Lock barcode & QR layers -> update throws
+    patchLayer(sid, doc.id, ins.textLayerId!, { locked: false });
     patchLayer(sid, doc.id, ins.layerId, { locked: true });
     patchLayer(sid, doc.id, qrIns.layerId, { locked: true });
     expect(() => updateBarcodeLayer(sid, doc.id, ins.layerId, { ...DEFAULT_BARCODE_PARAMS, data: 'BLOCKED' })).toThrow(/locked/i);

@@ -324,7 +324,9 @@ export function renderQrSvg(p: QrRenderParams, precomputedQr?: QrMatrixResult): 
   const qr = precomputedQr ?? encodeQr(p.data, p.ecc);
   const { fg, bg } = resolveCodeColors(p);
   const { parts, totalSize } = buildQrModuleParts(qr, p);
-  const d = parts.join(' ');
+  const pathEls = chunkPathParts(parts)
+    .map((d) => `<path d="${d}" fill="${escXml(fg)}" fill-rule="evenodd" />`)
+    .join('');
   const pr = Math.max(0, Math.min(totalSize / 4, p.plateRadius ?? 0));
   const bgEl = p.showBackground ? `<rect x="0" y="0" width="${fmt(totalSize)}" height="${fmt(totalSize)}"${pr > 0 ? ` rx="${fmt(pr)}" ry="${fmt(pr)}"` : ''} fill="${escXml(bg)}" />` : '';
   let logoEl = '';
@@ -339,7 +341,7 @@ export function renderQrSvg(p: QrRenderParams, precomputedQr?: QrMatrixResult): 
   const { logoDataUrl: _omitLogo, ...metaQr } = p;
   void _omitLogo;
   const metaAttr = escXml(JSON.stringify({ mode: 'qr', qr: metaQr }));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-ogs-code="${metaAttr}" viewBox="0 0 ${fmt(totalSize)} ${fmt(totalSize)}" width="${fmt(totalSize)}" height="${fmt(totalSize)}">${bgEl}<path d="${d}" fill="${escXml(fg)}" fill-rule="evenodd" />${logoEl}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-ogs-code="${metaAttr}" viewBox="0 0 ${fmt(totalSize)} ${fmt(totalSize)}" width="${fmt(totalSize)}" height="${fmt(totalSize)}">${bgEl}${pathEls}${logoEl}</svg>`;
   return { svg, qr, audit: auditQrScannability(p) };
 }
 
@@ -567,6 +569,9 @@ export function updateBarcodeLayer(sessionId: string, docId: string, layerId: st
   let textLayerId = layer.codeSpec?.textLayerId;
   const linkedText = textLayerId ? doc?.layers.find((l) => l.id === textLayerId && l.type === 'text') : undefined;
   const hasLinkedText = Boolean(linkedText);
+  if (linkedText?.locked) {
+    throw new Error('Cannot update barcode while its linked label layer is locked.');
+  }
 
   const group = openHistoryGroup(docId, { join: true });
   try {
@@ -583,7 +588,7 @@ export function updateBarcodeLayer(sessionId: string, docId: string, layerId: st
         visible: true,
       };
       if (hasLinkedText && textLayerId) {
-        if (!linkedText!.locked) patchLayer(sessionId, docId, textLayerId, textProps);
+        patchLayer(sessionId, docId, textLayerId, textProps);
       } else {
         const tid = addTextLayer(
           sessionId,
@@ -596,10 +601,8 @@ export function updateBarcodeLayer(sessionId: string, docId: string, layerId: st
         textLayerId = tid ?? undefined;
       }
     } else if (hasLinkedText && textLayerId) {
-      if (!linkedText!.locked) {
-        deleteLayer(sessionId, docId, textLayerId);
-        textLayerId = undefined;
-      }
+      deleteLayer(sessionId, docId, textLayerId);
+      textLayerId = undefined;
     }
 
     patchLayer(sessionId, docId, layerId, {

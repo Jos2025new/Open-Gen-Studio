@@ -245,15 +245,15 @@ describe('1. Hard-data Round-Trip (export -> external edit -> re-import)', () =>
     const resRnd = await importSvg(editedRnd, 'qr-roundtrip-rnd', fakeRasterizer());
     expect('error' in resRnd).toBe(false);
     if ('error' in resRnd) return;
+    // Chunked SVG paths stay below MAX_PATH_LENGTH so even rounded QRs re-import 100% editable (zero rasterized / zero 'long path')
+    expect(resRnd.report.editable).toBeGreaterThanOrEqual(2);
     expect({
-      editable: resRnd.report.editable,
       rasterized: resRnd.report.rasterized,
       reasons: resRnd.report.reasons,
       warnings: resRnd.report.warnings,
     }).toEqual({
-      editable: 1,
-      rasterized: 1,
-      reasons: { 'long path': 1 },
+      rasterized: 0,
+      reasons: {},
       warnings: [],
     });
   });
