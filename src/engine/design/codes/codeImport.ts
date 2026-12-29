@@ -361,34 +361,44 @@ export async function importExternalCodeFile(file: File): Promise<DecodedExterna
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(img, 0, 0, w, h);
 
-  // 3. Try native browser BarcodeDetector API (handles QR + all 1D formats in Chromium/Tauri)
-  type DetectorCtor = new (opts?: { formats?: string[] }) => { detect(src: ImageBitmapSource): Promise<Array<{ format: string; rawValue: string }>> };
+  // 3. Try native browser BarcodeDetector API (querying getSupportedFormats() per MDN spec)
+  type DetectorCtor = {
+    new (opts?: { formats?: string[] }): { detect(src: ImageBitmapSource): Promise<Array<{ format: string; rawValue: string }>> };
+    getSupportedFormats?: () => Promise<string[]>;
+  };
   const BarcodeDetectorCtor = (globalThis as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
   if (typeof BarcodeDetectorCtor === 'function') {
     try {
-      const detector = new BarcodeDetectorCtor({ formats: ['qr_code', 'ean_13', 'upc_a', 'code_128', 'code_39', 'itf'] });
-      const hits = await detector.detect(canvas);
-      const hit = hits[0];
-      if (hit?.rawValue) {
-        if (hit.format === 'qr_code') {
-          const parsed = parseQrPayloadToFields(hit.rawValue);
+      const wanted = ['qr_code', 'ean_13', 'upc_a', 'code_128', 'code_39', 'itf'];
+      const supported = typeof BarcodeDetectorCtor.getSupportedFormats === 'function'
+        ? await BarcodeDetectorCtor.getSupportedFormats()
+        : wanted;
+      const formats = wanted.filter((f) => supported.includes(f));
+      if (formats.length > 0) {
+        const detector = new BarcodeDetectorCtor({ formats });
+        const hits = await detector.detect(canvas);
+        const hit = hits[0];
+        if (hit?.rawValue) {
+          if (hit.format === 'qr_code') {
+            const parsed = parseQrPayloadToFields(hit.rawValue);
+            return {
+              mode: 'qr',
+              rawValue: hit.rawValue,
+              source: 'barcode-detector',
+              qrParams: { data: hit.rawValue },
+              payloadKind: parsed.kind,
+              payloadFields: { ...DEFAULT_QR_PAYLOAD_FIELDS, ...parsed.fields },
+            };
+          }
+          const sym = DETECTOR_MAP[hit.format] ?? 'code128';
           return {
-            mode: 'qr',
+            mode: 'barcode',
+            symbology: sym,
             rawValue: hit.rawValue,
             source: 'barcode-detector',
-            qrParams: { data: hit.rawValue },
-            payloadKind: parsed.kind,
-            payloadFields: { ...DEFAULT_QR_PAYLOAD_FIELDS, ...parsed.fields },
+            barcodeParams: { symbology: sym, data: hit.rawValue },
           };
         }
-        const sym = DETECTOR_MAP[hit.format] ?? 'code128';
-        return {
-          mode: 'barcode',
-          symbology: sym,
-          rawValue: hit.rawValue,
-          source: 'barcode-detector',
-          barcodeParams: { symbology: sym, data: hit.rawValue },
-        };
       }
     } catch {
       // Fall through to pure-TS scanline decoder

@@ -1,9 +1,9 @@
 /**
  * Standards-compliant 1D Barcode encoders:
- * - Code 128 (ISO/IEC 15417, auto Code B/C + mod-103 check digit)
+ * - Code 128 (ISO/IEC 15417, printable ASCII 32–126, Code B/C + mod-103 check digit)
  * - EAN-13 (ISO/IEC 15420, auto check digit + L/G/R parity)
- * - UPC-A (ISO/IEC 15420, 11/12 digits + check digit)
- * - Code 39 (ISO/IEC 16388, alphanumeric + optional mod-43 check digit)
+ * - UPC-A (ISO/IEC 15420, 11/12 digits + check digit + 5X extended guard/edge digits)
+ * - Code 39 (ISO/IEC 16388, uppercase alphanumeric)
  * - ITF-14 (GS1 Interleaved 2 of 5, 13/14 digits + bearer bars)
  */
 
@@ -242,7 +242,7 @@ export function encodeBarcode(symbology: BarcodeSymbology, data: string): Barcod
 }
 
 export const BARCODE_SYMBOLOGIES: ReadonlyArray<{ id: BarcodeSymbology; label: string; sample: string; hint: string }> = [
-  { id: 'code128', label: 'Code 128', sample: 'OGS-2026-001', hint: 'ISO 15417 · Full ASCII logistics & labels' },
+  { id: 'code128', label: 'Code 128', sample: 'OGS-2026-001', hint: 'ISO 15417 · Printable ASCII (32–126), Code B/C' },
   { id: 'ean13', label: 'EAN-13', sample: '590123412345', hint: 'ISO 15420 · 12–13 digits retail (auto check digit)' },
   { id: 'upca', label: 'UPC-A', sample: '03600029145', hint: 'ISO 15420 · 11–12 digits North America retail' },
   { id: 'code39', label: 'Code 39', sample: 'STUDIO-42', hint: 'ISO 16388 · Uppercase alphanumeric + symbols' },

@@ -368,7 +368,7 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
               {preview.audit && (
                 <div className={`pstudio-audit ${preview.audit.ok ? 'is-ok' : 'is-warn'}`}>
                   <div>
-                    <strong>{preview.audit.ok ? 'Scan-ready' : 'Scan warning'}</strong> · Contrast {preview.audit.contrastRatio}:1 · {preview.meta}
+                    <strong>{preview.audit.ok ? 'Checks passed' : 'Heuristic warning'}</strong> · Contrast {preview.audit.contrastRatio}:1 · {preview.meta}
                   </div>
                   {preview.audit.warnings.map((w, i) => <div key={i}>• {w}</div>)}
                 </div>

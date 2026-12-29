@@ -153,8 +153,9 @@ export function importFontBuffer(buffer: ArrayBuffer, fallbackName = 'Imported F
   for (let i = 0; i < parsed.glyphs.length; i++) {
     const g = parsed.glyphs.get(i);
     const code = g.unicode;
-    if (!code || code < 32 || code > 126) continue;
-    const ch = String.fromCharCode(code);
+    // Support ASCII + Latin-1/Extended (áéíóúñü¿¡, European) + Euro sign
+    if (!code || code < 32 || (code > 0x024f && code !== 0x20ac)) continue;
+    const ch = String.fromCodePoint(code);
     if (ch === ' ') {
       imported[' '] = { char: ' ', unicode: 32, name: 'space', advanceWidth: Math.round((g.advanceWidth || 280) * scale), strokes: [] };
       continue;

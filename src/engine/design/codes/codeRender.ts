@@ -3,7 +3,7 @@ import { uid } from '../../../lib/id';
 import { addTextLayer, addVectorLayer, deleteLayer, patchLayer } from '../actions';
 import { activePageOf } from '../pages';
 import { getDoc } from '../docActions';
-import { encodeBarcode, type BarcodeResult, type BarcodeSymbology } from './barcodeEncoder';
+import { computeGs1CheckDigit, encodeBarcode, type BarcodeResult, type BarcodeSymbology } from './barcodeEncoder';
 import { encodeQr, type QrEccLevel, type QrMatrixResult } from './qrEncoder';
 
 export type QrModuleStyle = 'square' | 'rounded' | 'dots' | 'diamond';
@@ -142,6 +142,14 @@ export function auditQrScannability(p: QrRenderParams): ScannabilityAudit {
   if (p.quietZone < 4) warnings.push(`Quiet zone is ${p.quietZone} modules (ISO/IEC 18004 recommends ≥ 4).`);
   if (p.logoDataUrl && p.logoScale > 0.16 && (p.ecc === 'L' || p.ecc === 'M')) {
     warnings.push('Logo enabled with low ECC: switch to Q or H for reliable scanning.');
+  }
+  const gs1GtinMatch = p.data.match(/\/01\/(\d{14})(?:\/|\?|$)/);
+  if (gs1GtinMatch) {
+    const gtin = gs1GtinMatch[1];
+    const expected = computeGs1CheckDigit(gtin.slice(0, 13));
+    if (expected !== Number(gtin[13])) {
+      warnings.push(`GS1 GTIN-14 check digit mismatch (expected ${expected}, got ${gtin[13]}).`);
+    }
   }
   return { ok: warnings.length === 0, contrastRatio: ratio, warnings };
 }

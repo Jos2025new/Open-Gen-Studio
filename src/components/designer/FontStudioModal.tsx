@@ -163,6 +163,12 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
   };
 
   const p = project.params;
+  const activeIsContourOnly = Boolean(activeGlyph.contours?.length && activeGlyph.strokes.length === 0);
+  const anySkeletonGlyph = useMemo(
+    () => Object.values(project.glyphs).some((g) => g.strokes.length > 0),
+    [project.glyphs],
+  );
+  const contourOnlyMode = activeIsContourOnly && !anySkeletonGlyph;
 
   return (
     <div className="pstudio-dialog">
@@ -216,9 +222,9 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
             <InlineSlider label="Width" value={p.width} min={0.6} max={1.5} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('width', v)} />
             <InlineSlider label="Slant" value={p.slant} min={-20} max={20} step={1} unit="°" onChange={(v) => patchParams('slant', v)} />
             <InlineSlider label="x-Height" value={p.xHeight} min={0.75} max={1.25} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('xHeight', v)} />
-            <InlineSlider label="Contrast" value={p.contrast} min={0} max={0.75} step={0.01} scale={100} unit="%" onChange={(v) => patchParams('contrast', v)} />
-            <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => patchParams('roundness', v)} />
-            <InlineSlider label="Serifs" value={p.serifSize} min={0} max={1} step={0.05} scale={100} unit="%" onChange={(v) => patchParams('serifSize', v)} />
+            <InlineSlider label="Contrast" value={p.contrast} min={0} max={0.75} step={0.01} scale={100} unit="%" disabled={contourOnlyMode} tip={contourOnlyMode ? 'Applies to skeleton-drawn glyphs only' : undefined} onChange={(v) => patchParams('contrast', v)} />
+            <InlineSlider label="Roundness" value={p.roundness} min={0} max={1} step={0.05} scale={100} unit="%" tip={activeIsContourOnly ? 'For imported contours, applies when Weight ≠ 64' : undefined} onChange={(v) => patchParams('roundness', v)} />
+            <InlineSlider label="Serifs" value={p.serifSize} min={0} max={1} step={0.05} scale={100} unit="%" disabled={contourOnlyMode} tip={contourOnlyMode ? 'Applies to skeleton-drawn glyphs only' : undefined} onChange={(v) => patchParams('serifSize', v)} />
             <InlineSlider label="Tracking" value={p.tracking} min={-60} max={140} step={2} onChange={(v) => patchParams('tracking', v)} />
           </div>
 
