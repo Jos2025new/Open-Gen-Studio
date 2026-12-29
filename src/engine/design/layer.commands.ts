@@ -69,6 +69,8 @@ const textStyle = z
   .partial()
   .strict();
 
+export type TextStyleCommandInput = z.infer<typeof textStyle>;
+
 const CLEARABLE_STYLE_KEYS = new Set(['justification', 'paragraph', 'headingLevel', 'listStyle', 'href', 'runs']);
 
 const styleIn = (

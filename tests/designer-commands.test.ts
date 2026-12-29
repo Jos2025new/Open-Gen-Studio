@@ -392,20 +392,21 @@ describe('the agent: find_commands and run_commands', () => {
   });
 
   it('keeps TextStyle engine fields aligned with designer.layer.{add_text,set} schemas', () => {
-    // Exhaustive compile-time map of TextStyle keys so any new engine text field must be exposed or explicitly excluded.
-    const allTextStyleKeys: Record<keyof import('../src/engine/types').TextStyle, true> = {
-      fontFamily: true, fontSize: true, fontWeight: true, color: true, align: true, lineHeight: true, letterSpacing: true,
-      italic: true, underline: true, strike: true, textCase: true,
-      headingLevel: true, listStyle: true, indent: true, href: true, runs: true,
-      justification: true, paragraph: true,
-      colorOpacity: true, colorValue: true,
-      colorToken: true, fontFamilyToken: true, fontSizeToken: true,
-    };
-    const excluded = new Set(['colorOpacity', 'colorValue', 'colorToken', 'fontFamilyToken', 'fontSizeToken']);
-    const expected = Object.keys(allTextStyleKeys).filter((k) => !excluded.has(k)).sort();
-    for (const id of ['designer.layer.add_text', 'designer.layer.set'] as const) {
-      const schema = argsSchema(command(id)!) as { properties: { style: { properties: Record<string, unknown> } } };
-      expect(Object.keys(schema.properties.style.properties).sort()).toEqual(expected);
-    }
+    // Compile-time bidirectional completeness check: tsc fails if TextStyle adds a field missing in layer.commands.ts
+    // (unless explicitly excluded as paint/token-managed) or if layer.commands.ts invents a key not in TextStyle.
+    type EngineTextStyle = import('../src/engine/types').TextStyle;
+    type CommandTextStyle = import('../src/engine/design/layer.commands').TextStyleCommandInput;
+    type ExcludedKeys = 'colorOpacity' | 'colorValue' | 'colorToken' | 'fontFamilyToken' | 'fontSizeToken';
+    type MissingInCommand = Exclude<keyof EngineTextStyle, keyof CommandTextStyle | ExcludedKeys>;
+    type ExtraInCommand = Exclude<keyof CommandTextStyle, keyof EngineTextStyle>;
+    const assertNever = <T extends never>(..._args: T[]) => undefined;
+    assertNever<MissingInCommand>();
+    assertNever<ExtraInCommand>();
+
+    // Runtime sanity: both commands expose the exact same published style schema keys.
+    const addKeys = Object.keys((argsSchema(command('designer.layer.add_text')!) as { properties: { style: { properties: Record<string, unknown> } } }).properties.style.properties).sort();
+    const setKeys = Object.keys((argsSchema(command('designer.layer.set')!) as { properties: { style: { properties: Record<string, unknown> } } }).properties.style.properties).sort();
+    expect(addKeys).toEqual(setKeys);
+    expect(addKeys).toEqual(expect.arrayContaining(['runs', 'headingLevel', 'listStyle', 'indent', 'href', 'justification', 'paragraph']));
   });
 });
