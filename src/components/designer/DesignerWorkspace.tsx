@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Download, Redo2, Undo2 } from '../ui/icons';
+import { Download, Grid2X2, Redo2, Type, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
 import { isDesignerDoc } from '../../engine/design/docActions';
@@ -28,6 +28,8 @@ import { useDialogFocus } from '../ui/useDialogFocus';
 import { KIT_KIND_LIST } from '../../engine/libraryTypes';
 import { KIT_META, useNewKit } from '../gallery/newKit';
 import { ExportPanel } from './ExportPanel';
+import { CodeStudioModal } from './CodeStudioModal';
+import { FontStudioModal } from './FontStudioModal';
 import { DocumentMenu } from './DocumentMenu';
 import { SnapControl } from './SnapControl';
 import { STABILIZER_TOOLS, StabilizerControl } from './StabilizerControl';
@@ -90,6 +92,10 @@ export function DesignerWorkspace() {
   const docId = doc?.id;
   const newKit = useNewKit(sessionId, 'designer');
   const [exportOpen, setExportOpen] = useState(false);
+  const [studioModal, setStudioModal] = useState<'codes' | 'fonts' | null>(null);
+  const studioDialogRef = useRef<HTMLDivElement>(null);
+  const codesBtnRef = useRef<HTMLButtonElement>(null);
+  const fontsBtnRef = useRef<HTMLButtonElement>(null);
   const docBtnRef = useRef<HTMLButtonElement | null>(null);
   const zoomPlace = useZoomControlPlace();
   const tool = useStore((s) => s.ui.tool);
@@ -127,6 +133,30 @@ export function DesignerWorkspace() {
   const exportBtnRef = useRef<HTMLButtonElement>(null);
   const exportDialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(Boolean(doc && exportOpen), exportDialogRef, exportBtnRef);
+  useDialogFocus(Boolean(doc && studioModal), studioDialogRef, studioModal === 'fonts' ? fontsBtnRef : codesBtnRef);
+  useEffect(() => {
+    if (!docId) return;
+    const onCodes = () => setStudioModal('codes');
+    const onFonts = () => setStudioModal('fonts');
+    window.addEventListener('ogs:designer-codes', onCodes);
+    window.addEventListener('ogs:designer-fonts', onFonts);
+    return () => {
+      window.removeEventListener('ogs:designer-codes', onCodes);
+      window.removeEventListener('ogs:designer-fonts', onFonts);
+    };
+  }, [docId]);
+  useEffect(() => {
+    if (!doc || !studioModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.popover')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setStudioModal(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [doc, studioModal]);
   useEffect(() => {
     if (!docId || busy) return;
     const open = () => {
@@ -215,6 +245,34 @@ export function DesignerWorkspace() {
         <>
           <span className="topbar-group-sep" aria-hidden="true" />
           <button
+            ref={codesBtnRef}
+            type="button"
+            className={`icon-btn is-sm${studioModal === 'codes' ? ' is-open' : ''}`}
+            data-testid="designer-codes-btn"
+            aria-label="QR & Barcodes"
+            aria-haspopup="dialog"
+            aria-expanded={studioModal === 'codes'}
+            data-tip="QR & Barcodes"
+            disabled={busy}
+            onClick={() => setStudioModal((m) => (m === 'codes' ? null : 'codes'))}
+          >
+            <Grid2X2 size={15} aria-hidden="true" />
+          </button>
+          <button
+            ref={fontsBtnRef}
+            type="button"
+            className={`icon-btn is-sm${studioModal === 'fonts' ? ' is-open' : ''}`}
+            data-testid="designer-fonts-btn"
+            aria-label="Parametric Type Studio"
+            aria-haspopup="dialog"
+            aria-expanded={studioModal === 'fonts'}
+            data-tip="Type Studio"
+            disabled={busy}
+            onClick={() => setStudioModal((m) => (m === 'fonts' ? null : 'fonts'))}
+          >
+            <Type size={15} aria-hidden="true" />
+          </button>
+          <button
             ref={exportBtnRef}
             type="button"
             className={`icon-btn is-sm designer-export-btn${exportOpen ? ' is-open' : ''}`}
@@ -229,6 +287,34 @@ export function DesignerWorkspace() {
           </button>
           <span className="topbar-group-sep" aria-hidden="true" />
         </>
+      )}
+      {doc && studioModal && createPortal(
+        <div
+          className="new-doc-backdrop"
+          role="presentation"
+          onPointerDown={(e) => {
+            if (document.querySelector('.popover')) return;
+            if (e.target === e.currentTarget) setStudioModal(null);
+          }}
+        >
+          <div
+            ref={studioDialogRef}
+            tabIndex={-1}
+            className="new-doc-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'}
+          >
+            <ErrorBoundary label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'} onClose={() => setStudioModal(null)}>
+              {studioModal === 'codes' ? (
+                <CodeStudioModal sessionId={sessionId} docId={doc.id} onClose={() => setStudioModal(null)} />
+              ) : (
+                <FontStudioModal sessionId={sessionId} docId={doc.id} onClose={() => setStudioModal(null)} />
+              )}
+            </ErrorBoundary>
+          </div>
+        </div>,
+        document.body,
       )}
       {doc && exportOpen && createPortal(
         <div
