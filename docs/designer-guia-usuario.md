@@ -291,3 +291,4 @@ Técnico: [[designer-tecnico#Importar y exportar]].
 - Para una línea recta con el pincel, coloca una regla con Ruler y activa `Follow stroke ruler`.
 - Alt mientras arrastras desactiva el imán en ese movimiento.
 - Si aparece "History trimmed", deshacer ya no llega tan atrás.
+- Para **Type Studio** (`.otf` paramétrico), **QR & Barcode Studio** y el hub **Tools**, consulta [docs/designer-parametric-studios.md](designer-parametric-studios.md).

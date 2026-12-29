@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Grid2X2, Plus, Sparkles, Type as TypeIcon } from '../ui/icons';
+import { ChevronDown, ChevronRight, Grid2X2, Plus, Type as TypeIcon, Wrench } from '../ui/icons';
 import { Button } from '../ui/primitives';
 import type { DesignDoc } from '../../engine/types';
 import { activeLayer } from '../../engine/design/doc';
@@ -148,7 +148,7 @@ export function SpecializedToolsModule({ sessionId, doc }: { sessionId: string; 
         {tab === 'all' && (
           <button type="button" className="pstudio-accordion-head" aria-expanded={isExpanded('ai')} onClick={() => toggle('ai')}>
             <span className="pstudio-row">
-              <Sparkles size={13} />
+              <Wrench size={13} />
               <span>AI Tools</span>
             </span>
             {isExpanded('ai') ? <ChevronDown size={13} /> : <ChevronRight size={13} />}

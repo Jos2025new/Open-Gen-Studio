@@ -116,6 +116,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [113: Instalación asistida de MCPs por el agente desde el chat (`Preparar → Aprobar`), `McpConsentCard` con secretos directo al servidor y `stdio` persistente con `configHash` (2026-12-27)](113-agent-mcp-install.md).
 - [114: PDF Studio — motor PDF lossless, importación editable en Designer, exportación buscable con Inter embebida, 12 comandos `designer.pdf.*`, Arrange/Resize/Group-by-page y formato rico por selección (2026-12-27)](114-pdf-studio.md).
 - [115: Designer — justificación y párrafo estilo Illustrator (7 alineaciones, límites mín/ópt/máx, sangrías/espacios pt, paridad canvas/SVG/PDF, UI contextual) (2026-12-27)](115-text-justify-paragraph.md).
+- [116: Designer — Parametric Type Studio (.otf), QR & Barcode Studio (ISO/GS1, importación y re-edición), hub lateral Tools y 3 comandos de agente (2026-12-29)](116-parametric-type-codes.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 
