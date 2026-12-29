@@ -97,7 +97,8 @@ describe('Hostile multi-page fixture & Opus KISS P0/P1 invariants', () => {
         <inkscape:page id="p1" x="0" y="0" width="200" height="200"/>
         <inkscape:page id="p2" x="820" y="0" width="200" height="200"/>
       </sodipodi:namedview>
-      <text x="860" y="60">Page 2 Title</text>
+      <defs><path id="p2arc" d="M 860 60 L 980 60"/></defs>
+      <text><textPath href="#p2arc">Page 2 Title</textPath></text>
     </svg>`;
     const seenBounds: Array<{ x?: number; y?: number; width: number; height: number }> = [];
     try {

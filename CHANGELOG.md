@@ -1,10 +1,14 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [116](docs/history/116-parametric-type-codes.md) (`v0.6.0+`, 2026-12-29).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [117](docs/history/117-engine-interchange.md) (`v0.6.0+`, 2026-12-29).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## En preparación (tras `v0.6.0`)
+
+### Motor de intercambio SVG/PDF pro: texto editable, códigos paramétricos y gradientes `objectBoundingBox` (2026-12-29) · [117](docs/history/117-engine-interchange.md)
+- **Texto SVG editable y round-trip lossless:** importar o pegar SVGs conserva `<text>`/`<tspan>` como capas de texto editables (`runs[]`, multilínea, alineación, enlaces y `transform`) con huella canónica `fp` en `data-ogs-text` que respeta ediciones externas y omite barras de subrayado/tachado (`data-ogs="text-deco"`).
+- **QR/barras y gradientes `objectBoundingBox` sin rasterizar:** `docToSvg` e `importSvg` preservan `codeSpec` y el enlace `textLayerId` mediante `DOMParser`, dividen paths compuestos > 20k por subpath conservando huecos (`nonzero`/`evenodd`), soportan gradientes `objectBoundingBox` (default SVG 1.1/2) y corrigen `pathTransform`, rotación y paridad de trazo/dash en PDF buscable.
 
 ### Parametric Type Studio, QR & Barcode Studio y hub Tools (2026-12-29) · [116](docs/history/116-parametric-type-codes.md)
 - **Parametric Type Studio (`.otf`):** crea, dibuja, vectoriza desde imágenes o importa fuentes `.ttf`/`.otf` (`U+0020–U+024F` + `€`), deriva todos los glifos en tiempo real con 8 ejes globales (`weight`, `width`, `slant`, `xHeight`, `contrast`, `roundness`, `serifSize`, `tracking`), exporta `.otf` e instálala directo en Designer/Library.
