@@ -11,6 +11,7 @@ vi.mock('../src/lib/media', async (orig) => {
 
 import { TypePanelModule } from '../src/components/designer/TypePanelModule';
 import { FontStudioModal } from '../src/components/designer/FontStudioModal';
+import { SpecializedToolsModule } from '../src/components/designer/SpecializedToolsModule';
 import { useTypeStudioStore } from '../src/components/designer/typeStudioStore';
 import { addTextLayer, patchLayer, setActiveLayer } from '../src/engine/design/actions';
 import { createDoc } from '../src/engine/design/doc';
@@ -159,5 +160,37 @@ describe('TypePanelModule & Glyph Studio integration', () => {
     expect(downloadSpy.mock.calls[0][1]).toBe('Parametric-Sans.otf');
 
     panel.unmount();
+  });
+
+  it('SpecializedToolsModule navigates All | AI Tools | Type Studio | QR & Barcode pills and collapsible sections', () => {
+    const doc = createDoc('Tools Hub', 800, 600);
+    addDoc(sid, doc);
+
+    const hub = mount(createElement(SpecializedToolsModule, { sessionId: sid, doc: getDoc(sid, doc.id)! }));
+    const tabs = [...hub.host.querySelectorAll('[role="tab"]')].map((el) => el.textContent);
+    expect(tabs).toEqual(['All', 'AI Tools', 'Type Studio', 'QR & Barcode']);
+
+    // Default All view shows all 3 collapsible sections (AI expanded, Type & Codes collapsed)
+    expect(hub.host.querySelector('[data-testid="tools-section-ai"]')).not.toBeNull();
+    expect(hub.host.querySelector('[data-testid="tools-section-type"]')).not.toBeNull();
+    expect(hub.host.querySelector('[data-testid="tools-section-codes"]')).not.toBeNull();
+    expect(hub.host.querySelector('[data-testid="type-panel-module"]')).toBeNull();
+
+    // Clicking Type Studio pill focuses and expands TypePanelModule
+    const typePill = [...hub.host.querySelectorAll('[role="tab"]')].find((el) => el.textContent === 'Type Studio') as HTMLButtonElement;
+    act(() => { typePill.click(); });
+    expect(hub.host.querySelector('[data-testid="type-panel-module"]')).not.toBeNull();
+    expect(hub.host.querySelector('[data-testid="tools-section-ai"]')).toBeNull();
+
+    // Clicking QR & Barcode pill shows QuickCodesSection and Insert QR adds a parametric QR layer
+    const codesPill = [...hub.host.querySelectorAll('[role="tab"]')].find((el) => el.textContent === 'QR & Barcode') as HTMLButtonElement;
+    act(() => { codesPill.click(); });
+    expect(hub.host.querySelector('[data-testid="tools-codes-section"]')).not.toBeNull();
+    const insertQrBtn = [...hub.host.querySelectorAll('button')].find((b) => b.textContent?.includes('Insert QR'))!;
+    act(() => { insertQrBtn.click(); });
+    const updated = getDoc(sid, doc.id)!;
+    expect(updated.layers.some((l) => l.type === 'vector' && l.codeSpec?.kind === 'qr')).toBe(true);
+
+    hub.unmount();
   });
 });

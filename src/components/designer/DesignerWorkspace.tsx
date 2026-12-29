@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { chatImagesNotInDesigner, chatToDesigner } from '../../engine/design/fromChat';
 import { ImportFromChat } from '../ui/ImportFromChat';
 import { AspectGlyph } from '../composer/MediaControls';
-import { Download, Grid2X2, Redo2, Type, Undo2 } from '../ui/icons';
+import { Download, Redo2, Undo2 } from '../ui/icons';
 import { setUi, useStore } from '../../store/store';
 import { getDoc, newBlankDoc, redoDoc, restoreTrashedDoc, undoDoc } from '../../engine/design/actions';
 import { isDesignerDoc } from '../../engine/design/docActions';
@@ -95,8 +95,6 @@ export function DesignerWorkspace() {
   const [studioModal, setStudioModal] = useState<'codes' | 'fonts' | null>(null);
   const [editCodeLayerId, setEditCodeLayerId] = useState<string | undefined>(undefined);
   const studioDialogRef = useRef<HTMLDivElement>(null);
-  const codesBtnRef = useRef<HTMLButtonElement>(null);
-  const fontsBtnRef = useRef<HTMLButtonElement>(null);
   const docBtnRef = useRef<HTMLButtonElement | null>(null);
   const zoomPlace = useZoomControlPlace();
   const tool = useStore((s) => s.ui.tool);
@@ -134,7 +132,7 @@ export function DesignerWorkspace() {
   const exportBtnRef = useRef<HTMLButtonElement>(null);
   const exportDialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(Boolean(doc && exportOpen), exportDialogRef, exportBtnRef);
-  useDialogFocus(Boolean(doc && studioModal), studioDialogRef, studioModal === 'fonts' ? fontsBtnRef : codesBtnRef);
+  useDialogFocus(Boolean(doc && studioModal), studioDialogRef);
   useEffect(() => {
     if (!docId) return;
     const onCodes = (e: Event) => {
@@ -249,38 +247,6 @@ export function DesignerWorkspace() {
       {doc && (
         <>
           <span className="topbar-group-sep" aria-hidden="true" />
-          <button
-            ref={codesBtnRef}
-            type="button"
-            className={`icon-btn is-sm${studioModal === 'codes' ? ' is-open' : ''}`}
-            data-testid="designer-codes-btn"
-            aria-label="QR & Barcodes"
-            aria-haspopup="dialog"
-            aria-expanded={studioModal === 'codes'}
-            data-tip="QR & Barcodes"
-            disabled={busy}
-            onClick={() => {
-              const cur = doc?.layers.find((l) => l.id === doc.activeLayerId);
-              setEditCodeLayerId(cur?.type === 'vector' && cur.codeSpec ? cur.id : undefined);
-              setStudioModal((m) => (m === 'codes' ? null : 'codes'));
-            }}
-          >
-            <Grid2X2 size={15} aria-hidden="true" />
-          </button>
-          <button
-            ref={fontsBtnRef}
-            type="button"
-            className={`icon-btn is-sm${studioModal === 'fonts' ? ' is-open' : ''}`}
-            data-testid="designer-fonts-btn"
-            aria-label="Parametric Type Studio"
-            aria-haspopup="dialog"
-            aria-expanded={studioModal === 'fonts'}
-            data-tip="Type Studio"
-            disabled={busy}
-            onClick={() => setStudioModal((m) => (m === 'fonts' ? null : 'fonts'))}
-          >
-            <Type size={15} aria-hidden="true" />
-          </button>
           <button
             ref={exportBtnRef}
             type="button"
