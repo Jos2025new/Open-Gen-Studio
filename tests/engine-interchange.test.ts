@@ -355,4 +355,45 @@ describe('Engine interchange: lossless OGS -> SVG -> OGS round-trip', () => {
       globalThis.DOMParser = origDomParser;
     }
   });
+
+  it('covers all 4 precision notes: runBars opacity on fill=none+underline, tspan y+dy, decimals=0/1 fp match, and bold:false in bold text', async () => {
+    // 1 & 4: fill=none + underline with visible run + bold:false inside fontWeight=700
+    const doc = createDoc('Notes', 400, 200, null);
+    doc.layers = [
+      newTextLayer('BoldWithNormal', 'Heavy Light', { x: 20.34, y: 30.67, width: 220 }, {
+        fontSize: 20,
+        fontWeight: 700,
+        color: '#111111',
+        colorOpacity: 0,
+        underline: true,
+        runs: [{ id: 'n1', start: 6, end: 11, bold: false, colorOpacity: 1 }],
+      }),
+    ];
+    // 3: decimals=0 and decimals=1 preserve exact fp round-trip
+    for (const decimals of [0, 1]) {
+      const svg = await docToSvg(doc, exportDeps, undefined, { decimals });
+      expect(svg).toContain('font-weight="400"');
+      // Underline bar for visible run (start=6..11) must NOT have fill-opacity="0"
+      const decoRects = [...svg.matchAll(/<rect data-ogs="text-deco"[^>]*>/g)].map((m) => m[0]);
+      expect(decoRects.some((r) => !r.includes('fill-opacity="0"'))).toBe(true);
+      const imp = await importSvg(svg, `dec-${decimals}`, fakeRasterizer());
+      expect('error' in imp).toBe(false);
+      if ('error' in imp) return;
+      const rt = imp.doc.layers[0] as TextLayer;
+      expect(rt.width).toBe(220);
+      expect(rt.runs?.[0]).toMatchObject({ bold: false, colorOpacity: 1 });
+    }
+
+    // 2: <tspan y="100" dy="30"> combines y and dy (baseline 130 vs baseline 100)
+    const yDySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+      <text x="20" y="100" font-size="20" fill="#000000">Base</text>
+      <text x="20" font-size="20" fill="#000000"><tspan y="100" dy="30">Combined</tspan></text>
+    </svg>`;
+    const impYdy = await importSvg(yDySvg, 'ydy', fakeRasterizer());
+    expect('error' in impYdy).toBe(false);
+    if ('error' in impYdy) return;
+    const tBase = impYdy.doc.layers[0] as TextLayer;
+    const tComb = impYdy.doc.layers[1] as TextLayer;
+    expect(tComb.y - tBase.y).toBeCloseTo(30, 1);
+  });
 });

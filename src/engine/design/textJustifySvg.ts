@@ -61,9 +61,9 @@ export function renderTextSvg(
 
 function runTspanAttrs(l: TextLayer, run: TextRun | undefined, xmlEscape: (s: string) => string, n: (v: number) => string): string {
   if (!run) return '';
-  const fw = run.bold ? Math.max(700, l.fontWeight) : l.fontWeight;
+  const fw = run.bold === true ? Math.max(700, l.fontWeight) : run.bold === false ? 400 : l.fontWeight;
   return [
-    run.bold ? ` font-weight="${fw}"` : '',
+    run.bold !== undefined && fw !== l.fontWeight ? ` font-weight="${fw}"` : '',
     run.italic !== undefined ? ` font-style="${run.italic ? 'italic' : 'normal'}"` : '',
     run.color ? ` fill="${xmlEscape(run.color)}"` : '',
     run.colorOpacity != null && Math.abs(run.colorOpacity - (l.colorOpacity ?? 1)) > 1e-4 ? ` fill-opacity="${n(Math.max(0, Math.min(1, run.colorOpacity)))}"` : '',
@@ -166,7 +166,8 @@ function justifiedTextSvg(
         if (styled) {
           const drawnW = (curX - segStart) * just.glyphScaleX;
           const barColor = xmlEscape(s.run?.color ?? l.color);
-          const barFo = s.run?.colorOpacity != null && s.run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, s.run.colorOpacity))}"` : fo;
+          const effBarOp = s.run?.colorOpacity ?? l.colorOpacity ?? 1;
+          const barFo = effBarOp < 1 ? ` fill-opacity="${n(Math.max(0, effBarOp))}"` : '';
           if (l.underline || l.href || s.run?.underline || s.run?.href) {
             runBars.push(`<rect data-ogs="text-deco" x="${n(x + segStart * just.glyphScaleX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
           }
@@ -199,7 +200,8 @@ function justifiedTextSvg(
         baseOffset += s.text.length;
         const drawnW = segUnscaled * just.glyphScaleX;
         const barColor = xmlEscape(s.run?.color ?? l.color);
-        const barFo = s.run?.colorOpacity != null && s.run.colorOpacity < 1 ? ` fill-opacity="${n(Math.max(0, s.run.colorOpacity))}"` : fo;
+        const effBarOp = s.run?.colorOpacity ?? l.colorOpacity ?? 1;
+        const barFo = effBarOp < 1 ? ` fill-opacity="${n(Math.max(0, effBarOp))}"` : '';
         if (l.underline || l.href || s.run?.underline || s.run?.href) {
           runBars.push(`<rect data-ogs="text-deco" x="${n(x + curX)}" y="${n(baseY + l.fontSize * 0.1)}" width="${n(drawnW)}" height="${n(thick)}" fill="${barColor}"${barFo}/>`);
         }

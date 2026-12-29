@@ -411,12 +411,13 @@ export function buildExternalText(
     const hasPriorContent = segs.some((s) => s.text.trim().length > 0);
     let newLine = false;
 
-    if (cy.length === 1) {
+    if (cy.length === 1 || cdy.length === 1) {
+      const targetY = (cy.length === 1 ? cy[0] : curY) + (cdy.length === 1 ? cdy[0] : 0);
       if (!hasPriorContent) {
-        firstY = cy[0];
-        curY = cy[0];
+        firstY = targetY;
+        curY = targetY;
       } else {
-        const delta = cy[0] - curY;
+        const delta = targetY - curY;
         if (Math.abs(delta) > baseFontSize * 0.25) {
           // Moving upward or shifting Y without returning X to line-start (staircase) is unrepresentable.
           if (delta < 0 || nextX === null || (firstX !== null && Math.abs(nextX - firstX) > 0.5)) {
@@ -424,31 +425,12 @@ export function buildExternalText(
             return;
           }
           lineDys.push(delta);
-          curY = cy[0];
+          curY = targetY;
           newLine = true;
         } else if (Math.abs(delta) > 1e-4) {
           unrepresentable = true;
           return;
         }
-      }
-    } else if (cdy.length === 1) {
-      const dyVal = cdy[0];
-      if (!hasPriorContent) {
-        // Initial dy before any visible glyph simply shifts the starting baseline.
-        curY += dyVal;
-        firstY = curY;
-      } else if (Math.abs(dyVal) > baseFontSize * 0.25) {
-        // Negative dy (upward) or dy without explicit x matching line-start (staircase) is unrepresentable.
-        if (dyVal < 0 || nextX === null || (firstX !== null && Math.abs(nextX - firstX) > 0.5)) {
-          unrepresentable = true;
-          return;
-        }
-        lineDys.push(dyVal);
-        curY += dyVal;
-        newLine = true;
-      } else if (Math.abs(dyVal) > 1e-4) {
-        unrepresentable = true;
-        return;
       }
     }
 
