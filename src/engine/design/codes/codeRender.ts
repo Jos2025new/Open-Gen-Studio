@@ -1,5 +1,6 @@
-import type { ShapeSpec } from '../../types';
-import { addTextLayer, addVectorLayer } from '../actions';
+import type { ShapeSpec, VectorLayer } from '../../types';
+import { uid } from '../../../lib/id';
+import { addTextLayer, addVectorLayer, patchLayer } from '../actions';
 import { activePageOf } from '../pages';
 import { getDoc } from '../docActions';
 import { encodeBarcode, type BarcodeResult, type BarcodeSymbology } from './barcodeEncoder';
@@ -435,11 +436,28 @@ export function insertQrToDoc(sessionId: string, docId: string, params: QrRender
   const page = activePageOf(doc);
   const ox = Math.round(page.x + (page.width - params.size) / 2);
   const oy = Math.round(page.y + (page.height - params.size) / 2);
-  // Vector layers do not embed raster logos: keep all modules intact when inserting vector-only QR
   const vecParams = params.logoDataUrl ? { ...params, logoDataUrl: undefined } : params;
   const { shapes, qr } = qrToShapes(vecParams, ox, oy);
   const layerId = addVectorLayer(sessionId, docId, shapes, `QR · ${params.data.slice(0, 24)}`);
   if (!layerId) throw new Error('Could not insert QR layer.');
+  patchLayer(sessionId, docId, layerId, { codeSpec: { kind: 'qr', params: { ...vecParams } } }, { record: false });
+  return { layerId, version: qr.version, size: qr.size };
+}
+
+/** Updates an existing parametric QR vector layer in place, preserving its canvas position. */
+export function updateQrLayer(sessionId: string, docId: string, layerId: string, params: QrRenderParams): { layerId: string; version: number; size: number } {
+  const doc = getDoc(sessionId, docId);
+  const layer = doc?.layers.find((l): l is VectorLayer => l.id === layerId && l.type === 'vector');
+  if (!layer) throw new Error('QR layer not found.');
+  const ox = layer.shapes[0]?.x ?? 0;
+  const oy = layer.shapes[0]?.y ?? 0;
+  const vecParams = params.logoDataUrl ? { ...params, logoDataUrl: undefined } : params;
+  const { shapes, qr } = qrToShapes(vecParams, ox, oy);
+  patchLayer(sessionId, docId, layerId, {
+    name: `QR · ${params.data.slice(0, 24)}`,
+    shapes: shapes.map((s) => ({ ...s, id: uid('sh') })),
+    codeSpec: { kind: 'qr', params: { ...vecParams } },
+  });
   return { layerId, version: qr.version, size: qr.size };
 }
 
@@ -454,6 +472,7 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
   const placedShapes = built.shapes.map((s) => ({ ...s, x: s.x + ox, y: s.y + oy }));
   const layerId = addVectorLayer(sessionId, docId, placedShapes, `${params.symbology.toUpperCase()} · ${built.barcode.displayText}`);
   if (!layerId) throw new Error('Could not insert barcode layer.');
+  patchLayer(sessionId, docId, layerId, { codeSpec: { kind: 'barcode', params: { ...params } } }, { record: false });
   let textLayerId: string | undefined;
   if (params.showText) {
     const { fg } = resolveCodeColors(params);
@@ -468,4 +487,20 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
     if (tid) textLayerId = tid;
   }
   return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
+}
+
+/** Updates an existing parametric 1D barcode vector layer in place, preserving its canvas position. */
+export function updateBarcodeLayer(sessionId: string, docId: string, layerId: string, params: BarcodeRenderParams): { layerId: string; displayText: string } {
+  const doc = getDoc(sessionId, docId);
+  const layer = doc?.layers.find((l): l is VectorLayer => l.id === layerId && l.type === 'vector');
+  if (!layer) throw new Error('Barcode layer not found.');
+  const ox = layer.shapes[0]?.x ?? 0;
+  const oy = layer.shapes[0]?.y ?? 0;
+  const built = barcodeToShapes(params, ox, oy);
+  patchLayer(sessionId, docId, layerId, {
+    name: `${params.symbology.toUpperCase()} · ${built.barcode.displayText}`,
+    shapes: built.shapes.map((s) => ({ ...s, id: uid('sh') })),
+    codeSpec: { kind: 'barcode', params: { ...params } },
+  });
+  return { layerId, displayText: built.barcode.displayText };
 }

@@ -4,8 +4,9 @@ import { Button, IconButton } from '../ui/primitives';
 import { InlineChoice, InlineColor, InlineSlider, InlineToggle } from './InlineControls';
 import { blobToDataUrl, downloadBlob } from '../../lib/media';
 import { toast } from '../../store/store';
-import { importExternalCodeFile } from '../../engine/design/codes/codeImport';
+import { importExternalCodeFile, parseQrPayloadToFields } from '../../engine/design/codes/codeImport';
 import { BARCODE_SYMBOLOGIES, type BarcodeSymbology } from '../../engine/design/codes/barcodeEncoder';
+import { getDoc } from '../../engine/design/docActions';
 import {
   DEFAULT_BARCODE_PARAMS,
   DEFAULT_QR_PARAMS,
@@ -13,6 +14,8 @@ import {
   insertQrToDoc,
   renderBarcodeSvg,
   renderQrSvg,
+  updateBarcodeLayer,
+  updateQrLayer,
   type BarcodeRenderParams,
   type QrCornerStyle,
   type QrModuleStyle,
@@ -32,6 +35,7 @@ import './ParametricStudios.css';
 interface CodeStudioModalProps {
   sessionId: string;
   docId: string;
+  editLayerId?: string;
   onClose: () => void;
 }
 
@@ -55,13 +59,29 @@ const ECC_OPTIONS: Array<{ value: QrEccLevel; label: string }> = [
   { value: 'H', label: 'H' },
 ];
 
-export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalProps) {
-  const [mode, setMode] = useState<'qr' | 'barcode'>('qr');
-  const [payloadKind, setPayloadKind] = useState<QrPayloadKind>('url');
-  const [fields, setFields] = useState<QrPayloadFields>(DEFAULT_QR_PAYLOAD_FIELDS);
-  const [qrParams, setQrParams] = useState<QrRenderParams>(DEFAULT_QR_PARAMS);
+export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: CodeStudioModalProps) {
+  const initialSpec = useMemo(() => {
+    if (!editLayerId) return null;
+    const doc = getDoc(sessionId, docId);
+    const layer = doc?.layers.find((l) => l.id === editLayerId);
+    return layer?.type === 'vector' ? layer.codeSpec ?? null : null;
+  }, [sessionId, docId, editLayerId]);
+
+  const initialQrParsed = useMemo(() => {
+    if (initialSpec?.kind !== 'qr' || typeof initialSpec.params.data !== 'string') return null;
+    return parseQrPayloadToFields(initialSpec.params.data);
+  }, [initialSpec]);
+
+  const [mode, setMode] = useState<'qr' | 'barcode'>(() => initialSpec?.kind ?? 'qr');
+  const [payloadKind, setPayloadKind] = useState<QrPayloadKind>(() => initialQrParsed?.kind ?? 'url');
+  const [fields, setFields] = useState<QrPayloadFields>(() => ({ ...DEFAULT_QR_PAYLOAD_FIELDS, ...(initialQrParsed?.fields ?? {}) }));
+  const [qrParams, setQrParams] = useState<QrRenderParams>(() =>
+    initialSpec?.kind === 'qr' ? { ...DEFAULT_QR_PARAMS, ...(initialSpec.params as Partial<QrRenderParams>) } : DEFAULT_QR_PARAMS,
+  );
   const [autoEccForLogo, setAutoEccForLogo] = useState(true);
-  const [bcParams, setBcParams] = useState<BarcodeRenderParams>(DEFAULT_BARCODE_PARAMS);
+  const [bcParams, setBcParams] = useState<BarcodeRenderParams>(() =>
+    initialSpec?.kind === 'barcode' ? { ...DEFAULT_BARCODE_PARAMS, ...(initialSpec.params as Partial<BarcodeRenderParams>) } : DEFAULT_BARCODE_PARAMS,
+  );
   const [importing, setImporting] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const codeImportRef = useRef<HTMLInputElement>(null);
@@ -122,6 +142,24 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
       setQrParams((p) => ({ ...p, logoDataUrl: dataUrl }));
     } catch {
       toast('Could not read logo image.', 'error');
+    }
+  };
+
+  const canUpdate = Boolean(editLayerId && initialSpec && initialSpec.kind === mode);
+
+  const onUpdateExisting = () => {
+    if (!editLayerId) return;
+    try {
+      if (mode === 'qr') {
+        updateQrLayer(sessionId, docId, editLayerId, effectiveQr);
+        toast('QR layer updated.');
+      } else {
+        updateBarcodeLayer(sessionId, docId, editLayerId, bcParams);
+        toast('Barcode layer updated.');
+      }
+      onClose();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
     }
   };
 
@@ -346,8 +384,19 @@ export function CodeStudioModal({ sessionId, docId, onClose }: CodeStudioModalPr
         </Button>
         <div className="pstudio-row">
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" icon={Plus} disabled={Boolean(preview.error)} onClick={onInsert}>
-            Insert as Vector Layer
+          {canUpdate && (
+            <Button size="sm" variant="secondary" icon={Plus} disabled={Boolean(preview.error)} onClick={onInsert}>
+              Insert as New
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="primary"
+            icon={canUpdate ? undefined : Plus}
+            disabled={Boolean(preview.error)}
+            onClick={canUpdate ? onUpdateExisting : onInsert}
+          >
+            {canUpdate ? 'Update Layer' : 'Insert as Vector Layer'}
           </Button>
         </div>
       </div>

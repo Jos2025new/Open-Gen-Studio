@@ -49,6 +49,22 @@ export function PropertiesModule({
               <button type="button" className="link" onClick={() => requestInspectorFocus('adjust')}>Open Adjust</button>
             </div>
           )}
+          {layer.type === 'vector' && layer.codeSpec && (
+            <div className="panel-props-delegated" data-testid="parametric-code-props">
+              <span>
+                {layer.codeSpec.kind === 'qr'
+                  ? 'Parametric QR Code'
+                  : `Parametric Barcode (${String(layer.codeSpec.params.symbology ?? '1D').toUpperCase()})`}
+              </span>
+              <button
+                type="button"
+                className="link"
+                onClick={() => window.dispatchEvent(new CustomEvent('ogs:designer-codes', { detail: { layerId: layer.id } }))}
+              >
+                Edit parameters
+              </button>
+            </div>
+          )}
           <fieldset className="layer-properties-lock form-stack" disabled={layer.locked}>
           {layer.type === 'fx' ? (
             !delegatedFx && <FxEditor key={layer.id} sessionId={sessionId} doc={doc} layer={layer} />

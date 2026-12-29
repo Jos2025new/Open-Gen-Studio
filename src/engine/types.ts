@@ -504,6 +504,8 @@ export interface VectorLayer extends LayerBase {
   objectGroups?: ObjectGroup[];
   /** Editable pressure strokes (Lineart tool), drawn above the shapes. */
   strokes?: Stroke[];
+  /** Parametric QR/Barcode recipe for non-destructive re-editing in Code Studio. */
+  codeSpec?: { kind: 'qr' | 'barcode'; params: Record<string, unknown> };
 }
 
 export interface TextLayer extends LayerBase, TextStyle {

@@ -93,6 +93,7 @@ export function DesignerWorkspace() {
   const newKit = useNewKit(sessionId, 'designer');
   const [exportOpen, setExportOpen] = useState(false);
   const [studioModal, setStudioModal] = useState<'codes' | 'fonts' | null>(null);
+  const [editCodeLayerId, setEditCodeLayerId] = useState<string | undefined>(undefined);
   const studioDialogRef = useRef<HTMLDivElement>(null);
   const codesBtnRef = useRef<HTMLButtonElement>(null);
   const fontsBtnRef = useRef<HTMLButtonElement>(null);
@@ -136,7 +137,11 @@ export function DesignerWorkspace() {
   useDialogFocus(Boolean(doc && studioModal), studioDialogRef, studioModal === 'fonts' ? fontsBtnRef : codesBtnRef);
   useEffect(() => {
     if (!docId) return;
-    const onCodes = () => setStudioModal('codes');
+    const onCodes = (e: Event) => {
+      const detail = (e as CustomEvent<{ layerId?: string }>).detail;
+      setEditCodeLayerId(detail?.layerId);
+      setStudioModal('codes');
+    };
     const onFonts = () => setStudioModal('fonts');
     window.addEventListener('ogs:designer-codes', onCodes);
     window.addEventListener('ogs:designer-fonts', onFonts);
@@ -254,7 +259,11 @@ export function DesignerWorkspace() {
             aria-expanded={studioModal === 'codes'}
             data-tip="QR & Barcodes"
             disabled={busy}
-            onClick={() => setStudioModal((m) => (m === 'codes' ? null : 'codes'))}
+            onClick={() => {
+              const cur = doc?.layers.find((l) => l.id === doc.activeLayerId);
+              setEditCodeLayerId(cur?.type === 'vector' && cur.codeSpec ? cur.id : undefined);
+              setStudioModal((m) => (m === 'codes' ? null : 'codes'));
+            }}
           >
             <Grid2X2 size={15} aria-hidden="true" />
           </button>
@@ -307,7 +316,12 @@ export function DesignerWorkspace() {
           >
             <ErrorBoundary label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'} onClose={() => setStudioModal(null)}>
               {studioModal === 'codes' ? (
-                <CodeStudioModal sessionId={sessionId} docId={doc.id} onClose={() => setStudioModal(null)} />
+                <CodeStudioModal
+                  sessionId={sessionId}
+                  docId={doc.id}
+                  editLayerId={editCodeLayerId}
+                  onClose={() => { setStudioModal(null); setEditCodeLayerId(undefined); }}
+                />
               ) : (
                 <FontStudioModal sessionId={sessionId} docId={doc.id} onClose={() => setStudioModal(null)} />
               )}
