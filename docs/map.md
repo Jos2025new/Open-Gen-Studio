@@ -24,7 +24,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | [store.ts](../src/store/store.ts) | 453 | 562 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 240 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 180 | 1 |
-| [actions.ts](../src/engine/design/actions.ts) | 122 | 137 |
+| [actions.ts](../src/engine/design/actions.ts) | 122 | 138 |
 | [Popover.tsx](../src/components/ui/Popover.tsx) | 108 | 10 |
 | [doc.ts](../src/engine/design/doc.ts) | 106 | 188 |
 | [id.ts](../src/lib/id.ts) | 89 | 0 |

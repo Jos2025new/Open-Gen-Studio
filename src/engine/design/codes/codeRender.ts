@@ -3,6 +3,7 @@ import { uid } from '../../../lib/id';
 import { addTextLayer, addVectorLayer, deleteLayer, patchLayer } from '../actions';
 import { activePageOf } from '../pages';
 import { getDoc } from '../docActions';
+import { openHistoryGroup } from '../history';
 import { computeGs1CheckDigit, encodeBarcode, type BarcodeResult, type BarcodeSymbology } from './barcodeEncoder';
 import { encodeQr, type QrEccLevel, type QrMatrixResult } from './qrEncoder';
 
@@ -472,7 +473,7 @@ export function updateQrLayer(sessionId: string, docId: string, layerId: string,
   return { layerId, version: qr.version, size: qr.size };
 }
 
-/** Inserts a parametric 1D barcode as an editable vector layer (+ optional human-readable text layer). */
+/** Inserts a parametric 1D barcode as an editable vector layer (+ optional human-readable text layer) as one atomic undo step. */
 export function insertBarcodeToDoc(sessionId: string, docId: string, params: BarcodeRenderParams): { layerId: string; textLayerId?: string; displayText: string } {
   const doc = getDoc(sessionId, docId);
   if (!doc) throw new Error('No active document.');
@@ -481,32 +482,37 @@ export function insertBarcodeToDoc(sessionId: string, docId: string, params: Bar
   const ox = Math.round(page.x + (page.width - built.totalW) / 2);
   const oy = Math.round(page.y + (page.height - built.totalH) / 2);
   const placedShapes = built.shapes.map((s) => ({ ...s, x: s.x + ox, y: s.y + oy }));
-  const layerId = addVectorLayer(sessionId, docId, placedShapes, params.symbology.toUpperCase());
-  if (!layerId) throw new Error('Could not insert barcode layer.');
-  let textLayerId: string | undefined;
-  if (params.showText) {
-    const { fg } = resolveCodeColors(params);
-    const tid = addTextLayer(
+  const group = openHistoryGroup(docId);
+  try {
+    const layerId = addVectorLayer(sessionId, docId, placedShapes, params.symbology.toUpperCase());
+    if (!layerId) throw new Error('Could not insert barcode layer.');
+    let textLayerId: string | undefined;
+    if (params.showText) {
+      const { fg } = resolveCodeColors(params);
+      const tid = addTextLayer(
+        sessionId,
+        docId,
+        built.barcode.displayText,
+        { x: ox, y: Math.round(oy + built.textY - built.textSize), width: built.totalW },
+        { fontFamily: 'Inter', fontSize: built.textSize, fontWeight: 500, align: params.textAlign ?? 'center', letterSpacing: 1.5, color: fg },
+        `${params.symbology.toUpperCase()} Label`,
+      );
+      if (tid) textLayerId = tid;
+    }
+    patchLayer(
       sessionId,
       docId,
-      built.barcode.displayText,
-      { x: ox, y: Math.round(oy + built.textY - built.textSize), width: built.totalW },
-      { fontFamily: 'Inter', fontSize: built.textSize, fontWeight: 500, align: params.textAlign ?? 'center', letterSpacing: 1.5, color: fg },
-      `${params.symbology.toUpperCase()} Label`,
+      layerId,
+      { codeSpec: { kind: 'barcode', params: { ...params }, ...(textLayerId ? { textLayerId } : {}) } },
+      { record: false },
     );
-    if (tid) textLayerId = tid;
+    return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
+  } finally {
+    group.close();
   }
-  patchLayer(
-    sessionId,
-    docId,
-    layerId,
-    { codeSpec: { kind: 'barcode', params: { ...params }, ...(textLayerId ? { textLayerId } : {}) } },
-    { record: false },
-  );
-  return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
 }
 
-/** Updates an existing parametric 1D barcode vector layer (and its linked label text layer) in place. */
+/** Updates an existing parametric 1D barcode vector layer (and its linked label text layer) in one atomic undo step. */
 export function updateBarcodeLayer(sessionId: string, docId: string, layerId: string, params: BarcodeRenderParams): { layerId: string; textLayerId?: string; displayText: string } {
   const doc = getDoc(sessionId, docId);
   const layer = doc?.layers.find((l): l is VectorLayer => l.id === layerId && l.type === 'vector');
@@ -519,40 +525,45 @@ export function updateBarcodeLayer(sessionId: string, docId: string, layerId: st
   let textLayerId = layer.codeSpec?.textLayerId;
   const hasLinkedText = Boolean(textLayerId && doc?.layers.some((l) => l.id === textLayerId && l.type === 'text'));
 
-  if (params.showText) {
-    const textProps = {
-      name: `${params.symbology.toUpperCase()} Label`,
-      text: built.barcode.displayText,
-      x: ox,
-      y: Math.round(oy + built.textY - built.textSize),
-      width: built.totalW,
-      fontSize: built.textSize,
-      align: params.textAlign ?? 'center',
-      color: fg,
-      visible: true,
-    };
-    if (hasLinkedText && textLayerId) {
-      patchLayer(sessionId, docId, textLayerId, textProps);
-    } else {
-      const tid = addTextLayer(
-        sessionId,
-        docId,
-        built.barcode.displayText,
-        { x: textProps.x, y: textProps.y, width: textProps.width },
-        { fontFamily: 'Inter', fontSize: built.textSize, fontWeight: 500, align: params.textAlign ?? 'center', letterSpacing: 1.5, color: fg },
-        textProps.name,
-      );
-      textLayerId = tid ?? undefined;
+  const group = openHistoryGroup(docId);
+  try {
+    if (params.showText) {
+      const textProps = {
+        name: `${params.symbology.toUpperCase()} Label`,
+        text: built.barcode.displayText,
+        x: ox,
+        y: Math.round(oy + built.textY - built.textSize),
+        width: built.totalW,
+        fontSize: built.textSize,
+        align: params.textAlign ?? 'center',
+        color: fg,
+        visible: true,
+      };
+      if (hasLinkedText && textLayerId) {
+        patchLayer(sessionId, docId, textLayerId, textProps);
+      } else {
+        const tid = addTextLayer(
+          sessionId,
+          docId,
+          built.barcode.displayText,
+          { x: textProps.x, y: textProps.y, width: textProps.width },
+          { fontFamily: 'Inter', fontSize: built.textSize, fontWeight: 500, align: params.textAlign ?? 'center', letterSpacing: 1.5, color: fg },
+          textProps.name,
+        );
+        textLayerId = tid ?? undefined;
+      }
+    } else if (hasLinkedText && textLayerId) {
+      deleteLayer(sessionId, docId, textLayerId);
+      textLayerId = undefined;
     }
-  } else if (hasLinkedText && textLayerId) {
-    deleteLayer(sessionId, docId, textLayerId);
-    textLayerId = undefined;
-  }
 
-  patchLayer(sessionId, docId, layerId, {
-    name: params.symbology.toUpperCase(),
-    shapes: built.shapes.map((s) => ({ ...s, id: uid('sh') })),
-    codeSpec: { kind: 'barcode', params: { ...params }, ...(textLayerId ? { textLayerId } : {}) },
-  });
-  return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
+    patchLayer(sessionId, docId, layerId, {
+      name: params.symbology.toUpperCase(),
+      shapes: built.shapes.map((s) => ({ ...s, id: uid('sh') })),
+      codeSpec: { kind: 'barcode', params: { ...params }, ...(textLayerId ? { textLayerId } : {}) },
+    });
+    return { layerId, ...(textLayerId ? { textLayerId } : {}), displayText: built.barcode.displayText };
+  } finally {
+    group.close();
+  }
 }

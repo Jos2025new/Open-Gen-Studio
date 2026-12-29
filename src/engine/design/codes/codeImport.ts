@@ -98,9 +98,10 @@ export function decodeOgsSvgCode(svgText: string): DecodedExternalCode | null {
       qr?: Partial<QrRenderParams>;
       barcode?: Partial<BarcodeRenderParams>;
     };
-    // Also pick up external fill edits on <rect> (background) and <path> (foreground)
+    // Also pick up external fill edits on <rect> (background) and <path> (foreground), plus embedded logo <image>
     const rectFill = svgText.match(/<rect\b[^>]*\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
     const pathFill = svgText.match(/<path\b[^>]*\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
+    const logoHref = svgText.match(/<image\b[^>]*\bhref="(data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+)"/i)?.[1];
 
     if (meta.mode === 'qr' && meta.qr?.data) {
       const parsed = parseQrPayloadToFields(meta.qr.data);
@@ -112,6 +113,7 @@ export function decodeOgsSvgCode(svgText: string): DecodedExternalCode | null {
           ...meta.qr,
           ...(pathFill ? { fgColor: pathFill } : {}),
           ...(rectFill ? { bgColor: rectFill } : {}),
+          ...(logoHref ? { logoDataUrl: logoHref } : {}),
         },
         payloadKind: parsed.kind,
         payloadFields: { ...DEFAULT_QR_PAYLOAD_FIELDS, ...parsed.fields },

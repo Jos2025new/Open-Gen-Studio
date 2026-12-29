@@ -15,6 +15,7 @@ import {
   renderQrSvg,
   updateBarcodeLayer,
 } from '../src/engine/design/codes/codeRender';
+import { undoDoc } from '../src/engine/design/actions';
 import { createDoc } from '../src/engine/design/doc';
 import { addDoc, getDoc } from '../src/engine/design/docActions';
 import { useStore } from '../src/store/store';
@@ -236,5 +237,24 @@ describe('1D ISO/GS1 Barcodes & Payload Builders', () => {
     const afterShow = getDoc(sid, doc.id)!;
     const newTxt = afterShow.layers.find((l): l is TextLayer => l.id === reshown.textLayerId && l.type === 'text');
     expect(newTxt?.text).toBe('*BACK-99*');
+
+    // Atomic 1-step undo: update OLD-123 -> NEW-42 -> single undoDoc reverts BOTH bars & label atomically
+    const ins2 = insertBarcodeToDoc(sid, doc.id, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code128', data: 'OLD-123', showText: true });
+    updateBarcodeLayer(sid, doc.id, ins2.layerId, { ...DEFAULT_BARCODE_PARAMS, symbology: 'code128', data: 'NEW-42', showText: true });
+    undoDoc(sid, doc.id);
+    const afterUndo = getDoc(sid, doc.id)!;
+    const vecReverted = afterUndo.layers.find((l): l is VectorLayer => l.id === ins2.layerId && l.type === 'vector')!;
+    const txtReverted = afterUndo.layers.find((l): l is TextLayer => l.id === ins2.textLayerId && l.type === 'text')!;
+    expect(vecReverted.codeSpec?.params.data).toBe('OLD-123');
+    expect(txtReverted.text).toBe('OLD-123');
+
+    // Lossless QR SVG round-trip preserves logoDataUrl + GS1 GTIN check digit audit warning
+    const sampleLogo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const { svg: qrWithLogo } = renderQrSvg({ ...DEFAULT_QR_PARAMS, data: 'https://id.gs1.org/01/09506000134359', ecc: 'H', logoDataUrl: sampleLogo });
+    const decodedQr = decodeOgsSvgCode(qrWithLogo);
+    expect(decodedQr?.qrParams?.logoDataUrl).toBe(sampleLogo);
+    const gs1Bad = auditQrScannability({ ...DEFAULT_QR_PARAMS, data: 'https://id.gs1.org/01/09506000134359' });
+    expect(gs1Bad.ok).toBe(false);
+    expect(gs1Bad.warnings.some((w) => /GTIN-14 check digit/i.test(w))).toBe(true);
   });
 });

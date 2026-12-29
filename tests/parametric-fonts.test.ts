@@ -60,12 +60,20 @@ describe('Parametric Font Engine & OpenType Compilation', () => {
     expect(parsed.unitsPerEm).toBe(1000);
     expect(parsed.glyphs.length).toBeGreaterThanOrEqual(60);
 
-    // Re-import into editable FontProject and verify imported contours respond to parametric sliders
+    // Re-import into editable FontProject and verify imported contours + Latin-1/Extended glyphs respond to parametric sliders
     const reimported = importFontBuffer(bytes.slice().buffer);
     expect(reimported.glyphs['A'].contours?.length).toBeGreaterThan(0);
     const remixed = buildGlyphOutline(reimported.glyphs['A'], { ...DEFAULT_FONT_PARAMS, weight: 96, width: 1.3 });
     expect(remixed.contours.length).toBeGreaterThan(0);
     expect(remixed.advanceWidth).toBeGreaterThan(reimported.glyphs['A'].advanceWidth);
+
+    // Verify Latin-1/Extended ('ñ' U+00F1, '€' U+20AC) survive compile -> importFontBuffer round-trip
+    project.glyphs['ñ'] = { ...project.glyphs['n'], char: 'ñ', unicode: 0x00f1, name: 'ntilde' };
+    project.glyphs['€'] = { ...project.glyphs['E'], char: '€', unicode: 0x20ac, name: 'Euro' };
+    const latinBytes = compileParametricFont(project);
+    const latinImported = importFontBuffer(latinBytes.slice().buffer);
+    expect(latinImported.glyphs['ñ']?.contours?.length).toBeGreaterThan(0);
+    expect(latinImported.glyphs['€']?.contours?.length).toBeGreaterThan(0);
   });
 
   it('vectorizes a bitmap image with multiple letters (including holes) into normalized glyphs', () => {
