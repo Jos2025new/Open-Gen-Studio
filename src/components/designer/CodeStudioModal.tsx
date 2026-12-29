@@ -4,7 +4,7 @@ import { Button, IconButton } from '../ui/primitives';
 import { InlineChoice, InlineColor, InlineSlider, InlineToggle } from './InlineControls';
 import { blobToDataUrl, downloadBlob } from '../../lib/media';
 import { toast } from '../../store/store';
-import { importExternalCodeFile, parseQrPayloadToFields } from '../../engine/design/codes/codeImport';
+import { importExternalCodeFile } from '../../engine/design/codes/codeImport';
 import { BARCODE_SYMBOLOGIES, type BarcodeSymbology } from '../../engine/design/codes/barcodeEncoder';
 import { getDoc } from '../../engine/design/docActions';
 import {
@@ -12,6 +12,7 @@ import {
   DEFAULT_QR_PARAMS,
   insertBarcodeToDoc,
   insertQrToDoc,
+  isSafeLogoDataUrl,
   renderBarcodeSvg,
   renderQrSvg,
   updateBarcodeLayer,
@@ -24,11 +25,12 @@ import {
 import {
   buildQrPayload,
   DEFAULT_QR_PAYLOAD_FIELDS,
+  parseQrPayloadToFields,
   QR_PAYLOAD_KINDS,
   type QrPayloadFields,
   type QrPayloadKind,
 } from '../../engine/design/codes/payloads';
-import type { QrEccLevel } from '../../engine/design/codes/qrEncoder';
+import { encodeQr, type QrEccLevel } from '../../engine/design/codes/qrEncoder';
 import './NewDocumentDialog.css';
 import './ParametricStudios.css';
 
@@ -96,11 +98,11 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
       setMode(decoded.mode);
       if (decoded.mode === 'qr') {
         if (decoded.payloadKind) setPayloadKind(decoded.payloadKind);
-        if (decoded.payloadFields) setFields((prev) => ({ ...prev, ...decoded.payloadFields }));
-        if (decoded.qrParams) setQrParams((prev) => ({ ...prev, ...decoded.qrParams }));
+        if (decoded.payloadFields) setFields({ ...DEFAULT_QR_PAYLOAD_FIELDS, ...decoded.payloadFields });
+        if (decoded.qrParams) setQrParams({ ...DEFAULT_QR_PARAMS, ...decoded.qrParams });
         toast(`Detected QR (${decoded.source === 'ogs-svg' ? 'parametric SVG' : decoded.payloadKind ?? 'text'}): ${decoded.rawValue.slice(0, 40)}`);
       } else {
-        if (decoded.barcodeParams) setBcParams((prev) => ({ ...prev, ...decoded.barcodeParams }));
+        if (decoded.barcodeParams) setBcParams({ ...DEFAULT_BARCODE_PARAMS, ...decoded.barcodeParams });
         toast(`Detected ${(decoded.symbology ?? 'barcode').toUpperCase()}: ${decoded.rawValue}`);
       }
     } catch (err) {
@@ -116,10 +118,21 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
     return { ...qrParams, data: resolvedQrData, ecc };
   }, [qrParams, resolvedQrData, autoEccForLogo]);
 
+  const encodedQr = useMemo(() => {
+    if (mode !== 'qr') return { qr: null, error: null as string | null };
+    if (!resolvedQrData.length) return { qr: null, error: 'QR payload cannot be empty.' };
+    try {
+      return { qr: encodeQr(resolvedQrData, effectiveQr.ecc), error: null as string | null };
+    } catch (err) {
+      return { qr: null, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [mode, resolvedQrData, effectiveQr.ecc]);
+
   const preview = useMemo(() => {
     try {
       if (mode === 'qr') {
-        const res = renderQrSvg(effectiveQr);
+        if (encodedQr.error || !encodedQr.qr) return { svg: '', audit: null, meta: '', error: encodedQr.error ?? 'QR payload cannot be empty.' };
+        const res = renderQrSvg(effectiveQr, encodedQr.qr);
         return { svg: res.svg, audit: res.audit, meta: `ISO/IEC 18004 · v${res.qr.version} (${res.qr.size}×${res.qr.size}) · ECC ${res.qr.ecc}`, error: null as string | null };
       }
       const res = renderBarcodeSvg(bcParams);
@@ -127,7 +140,7 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
     } catch (err) {
       return { svg: '', audit: null, meta: '', error: err instanceof Error ? err.message : String(err) };
     }
-  }, [mode, effectiveQr, bcParams]);
+  }, [mode, effectiveQr, encodedQr, bcParams]);
 
   const onAttachLogo = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
@@ -139,6 +152,10 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
     }
     try {
       const dataUrl = await blobToDataUrl(file);
+      if (!isSafeLogoDataUrl(dataUrl)) {
+        toast('Logo must be a PNG, JPEG, WebP, or GIF image.', 'error');
+        return;
+      }
       setQrParams((p) => ({ ...p, logoDataUrl: dataUrl }));
     } catch {
       toast('Could not read logo image.', 'error');
@@ -152,7 +169,7 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
     try {
       if (mode === 'qr') {
         updateQrLayer(sessionId, docId, editLayerId, effectiveQr);
-        toast('QR layer updated.');
+        toast(effectiveQr.logoDataUrl ? 'QR layer updated (center logo is included in SVG export only).' : 'QR layer updated.');
       } else {
         updateBarcodeLayer(sessionId, docId, editLayerId, bcParams);
         toast('Barcode layer updated.');
@@ -167,7 +184,7 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
     try {
       if (mode === 'qr') {
         insertQrToDoc(sessionId, docId, effectiveQr);
-        toast('QR vector layer added to canvas.');
+        toast(effectiveQr.logoDataUrl ? 'QR vector layer added (center logo is included in SVG export only).' : 'QR vector layer added to canvas.');
       } else {
         insertBarcodeToDoc(sessionId, docId, bcParams);
         toast('Barcode vector layer added to canvas.');
@@ -265,7 +282,7 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
                 <div className="pstudio-group-head">
                   <span className="pstudio-group-title">Center Logo (SVG)</span>
                 </div>
-                <input ref={logoInputRef} type="file" accept="image/*,.svg" hidden onChange={(e) => void onAttachLogo(e)} />
+                <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => void onAttachLogo(e)} />
                 <div className="pstudio-row">
                   <Button size="sm" variant="secondary" icon={Upload} onClick={() => logoInputRef.current?.click()}>
                     {qrParams.logoDataUrl ? 'Change logo' : 'Attach logo'}
@@ -291,7 +308,15 @@ export function CodeStudioModal({ sessionId, docId, editLayerId, onClose }: Code
                 </div>
                 <InlineChoice label="Modules" value={qrParams.moduleStyle} options={MODULE_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, moduleStyle: v }))} />
                 <InlineChoice label="Finders" value={qrParams.cornerStyle} options={CORNER_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, cornerStyle: v }))} />
-                <InlineChoice label="ECC" value={effectiveQr.ecc} options={ECC_OPTIONS} onChange={(v) => setQrParams((p) => ({ ...p, ecc: v }))} />
+                <InlineChoice
+                  label="ECC"
+                  value={effectiveQr.ecc}
+                  options={ECC_OPTIONS}
+                  onChange={(v) => {
+                    if (qrParams.logoDataUrl && autoEccForLogo && (v === 'L' || v === 'M')) setAutoEccForLogo(false);
+                    setQrParams((p) => ({ ...p, ecc: v }));
+                  }}
+                />
                 <InlineSlider label="Size" value={qrParams.size} min={128} max={1024} step={16} unit="px" onChange={(v) => setQrParams((p) => ({ ...p, size: v }))} />
                 <InlineSlider label="Quiet zone" value={qrParams.quietZone} min={0} max={8} step={1} unit="m" onChange={(v) => setQrParams((p) => ({ ...p, quietZone: v }))} />
                 <InlineSlider label="Plate radius" value={qrParams.plateRadius ?? 0} min={0} max={32} step={1} unit="px" onChange={(v) => setQrParams((p) => ({ ...p, plateRadius: v }))} />

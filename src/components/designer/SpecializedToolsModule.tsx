@@ -170,7 +170,7 @@ export function SpecializedToolsModule({ sessionId, doc }: { sessionId: string; 
           </button>
         )}
         <div className="pstudio-accordion-body" hidden={!isExpanded('type')}>
-          <TypePanelModule sessionId={sessionId} doc={doc} />
+          <TypePanelModule sessionId={sessionId} doc={doc} visible={showSection('type') && isExpanded('type')} />
         </div>
       </div>
 

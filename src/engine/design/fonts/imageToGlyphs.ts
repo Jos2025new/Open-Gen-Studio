@@ -193,7 +193,7 @@ export function traceImageDataToGlyphs(
   const threshold = options.threshold ?? 160;
   const invert = options.invert ?? false;
   const simplifyEps = options.simplifyEps ?? 6;
-  const targetChars = Array.from(options.chars?.trim() || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  const targetChars = Array.from(options.chars?.trim() || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ').filter((c) => !/\s/.test(c));
 
   const mask = new Uint8Array(width * height);
   for (let i = 0; i < width * height; i++) {

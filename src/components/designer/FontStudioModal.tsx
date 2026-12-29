@@ -7,6 +7,7 @@ import { addTextLayer } from '../../engine/design/actions';
 import { getDoc } from '../../engine/design/docActions';
 import { activePageOf } from '../../engine/design/pages';
 import {
+  DEFAULT_FONT_PARAMS,
   GLYPH_ORDER,
   type GlyphDef,
 } from '../../engine/design/fonts/glyphModel';
@@ -51,7 +52,7 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
 
   const activeGlyph: GlyphDef = project.glyphs[activeChar] ?? {
     char: activeChar,
-    unicode: activeChar.charCodeAt(0),
+    unicode: activeChar.codePointAt(0) ?? 0,
     name: activeChar,
     advanceWidth: 560,
     strokes: [],
@@ -146,13 +147,12 @@ export function FontStudioModal({ sessionId, docId, onClose }: FontStudioModalPr
   };
 
   const p = project.params;
-  const activeIsContourOnly = Boolean(activeGlyph.contours?.length && activeGlyph.strokes.length === 0);
   const anySkeletonGlyph = useMemo(
     () => Object.values(project.glyphs).some((g) => g.strokes.length > 0),
     [project.glyphs],
   );
-  const contourOnlyMode = activeIsContourOnly && !anySkeletonGlyph;
-  const roundnessDisabled = contourOnlyMode && Math.abs(p.weight - 64) <= 2;
+  const contourOnlyMode = !anySkeletonGlyph;
+  const roundnessDisabled = contourOnlyMode && Math.abs(p.weight - DEFAULT_FONT_PARAMS.weight) <= 2;
 
   return (
     <div className="pstudio-dialog">

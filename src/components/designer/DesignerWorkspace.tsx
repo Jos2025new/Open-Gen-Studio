@@ -148,14 +148,19 @@ export function DesignerWorkspace() {
       window.removeEventListener('ogs:designer-fonts', onFonts);
     };
   }, [docId]);
+  const closeStudio = () => {
+    setStudioModal(null);
+    setEditCodeLayerId(undefined);
+  };
   useEffect(() => {
     if (!doc || !studioModal) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (document.querySelector('.popover')) return;
+      if (e.target instanceof HTMLInputElement && e.target.closest('.inline-slider')) return;
       e.preventDefault();
       e.stopPropagation();
-      setStudioModal(null);
+      closeStudio();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -269,7 +274,7 @@ export function DesignerWorkspace() {
           role="presentation"
           onPointerDown={(e) => {
             if (document.querySelector('.popover')) return;
-            if (e.target === e.currentTarget) setStudioModal(null);
+            if (e.target === e.currentTarget) closeStudio();
           }}
         >
           <div
@@ -280,16 +285,17 @@ export function DesignerWorkspace() {
             aria-modal="true"
             aria-label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'}
           >
-            <ErrorBoundary label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'} onClose={() => setStudioModal(null)}>
+            <ErrorBoundary label={studioModal === 'codes' ? 'QR & Barcode Studio' : 'Parametric Type Studio'} onClose={closeStudio}>
               {studioModal === 'codes' ? (
                 <CodeStudioModal
+                  key={`${doc.id}:${editCodeLayerId ?? 'new'}`}
                   sessionId={sessionId}
                   docId={doc.id}
                   editLayerId={editCodeLayerId}
-                  onClose={() => { setStudioModal(null); setEditCodeLayerId(undefined); }}
+                  onClose={closeStudio}
                 />
               ) : (
-                <FontStudioModal sessionId={sessionId} docId={doc.id} onClose={() => setStudioModal(null)} />
+                <FontStudioModal sessionId={sessionId} docId={doc.id} onClose={closeStudio} />
               )}
             </ErrorBoundary>
           </div>

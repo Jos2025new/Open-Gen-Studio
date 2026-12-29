@@ -65,8 +65,10 @@ export async function storeFonts(files: readonly File[]): Promise<KitFont[]> {
 /** Fonts given in a session (attached to a message): usable in its designs without being in Library. */
 export function keepInSession(sessionId: string, fonts: readonly KitFont[]): void {
   useStore.setState((st) => {
-    const s = st.sessions[sessionId], add = fonts.filter((f) => !s?.fonts?.some((x) => x.id === f.id));
-    return s && add.length ? { sessions: { ...st.sessions, [sessionId]: { ...s, fonts: [...(s.fonts ?? []), ...add] } } } : st;
+    const s = st.sessions[sessionId];
+    if (!s || !fonts.length) return st;
+    const next = withFonts(s.fonts, fonts);
+    return { sessions: { ...st.sessions, [sessionId]: { ...s, fonts: next } } };
   });
   showFonts();
 }

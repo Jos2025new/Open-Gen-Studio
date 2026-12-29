@@ -113,3 +113,80 @@ export const QR_PAYLOAD_KINDS: ReadonlyArray<{ id: QrPayloadKind; label: string 
   { id: 'email', label: 'Email' },
   { id: 'gs1', label: 'GS1 Link' },
 ];
+
+function safeDecodeURIComponent(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+/** Auto-classifies a decoded QR string into the right novice/pro template + fields. */
+export function parseQrPayloadToFields(raw: string): { kind: QrPayloadKind; fields: Partial<QrPayloadFields> } {
+  const s = raw.trim();
+  if (/^WIFI:/i.test(s)) {
+    const body = s.slice(5);
+    const get = (tag: string) => {
+      const m = body.match(new RegExp(`(?:^|;)${tag}:((?:\\\\.|[^;])*)`, 'i'));
+      return m ? m[1].replace(/\\([\\;,:"])/g, '$1') : '';
+    };
+    const authRaw = get('T').toUpperCase();
+    const wifiAuth: QrPayloadFields['wifiAuth'] = authRaw === 'WEP' ? 'WEP' : authRaw === 'NOPASS' ? 'nopass' : 'WPA';
+    return {
+      kind: 'wifi',
+      fields: {
+        wifiSsid: get('S'),
+        wifiPassword: get('P'),
+        wifiAuth,
+        wifiHidden: /^true$/i.test(get('H')),
+      },
+    };
+  }
+  if (/^BEGIN:VCARD/i.test(s)) {
+    const line = (k: string) => {
+      const m = s.match(new RegExp(`^${k}(?:;[^:]*)?:(.*)$`, 'im'));
+      return m ? m[1].trim().replace(/\\([\\;,n])/g, (_, c) => (c === 'n' ? '\n' : c)) : '';
+    };
+    return {
+      kind: 'vcard',
+      fields: {
+        vcardName: line('FN'),
+        vcardOrg: line('ORG'),
+        vcardPhone: line('TEL'),
+        vcardEmail: line('EMAIL'),
+        vcardUrl: line('URL'),
+      },
+    };
+  }
+  if (/^mailto:/i.test(s)) {
+    const [addrPart, queryPart = ''] = s.slice(7).split('?');
+    const params = new URLSearchParams(queryPart);
+    return {
+      kind: 'email',
+      fields: {
+        emailTo: safeDecodeURIComponent(addrPart),
+        emailSubject: params.get('subject') ?? '',
+        emailBody: params.get('body') ?? '',
+      },
+    };
+  }
+  const gs1Match = s.match(/^(https?:\/\/[^/]+)\/01\/(\d{14})(?:\/10\/([^/?]+))?(?:\/21\/([^/?]+))?(?:\?(.*))?$/i);
+  if (gs1Match) {
+    const qs = new URLSearchParams(gs1Match[5] ?? '');
+    return {
+      kind: 'gs1',
+      fields: {
+        gs1Domain: gs1Match[1],
+        gs1Gtin: gs1Match[2],
+        gs1Lot: gs1Match[3] ? safeDecodeURIComponent(gs1Match[3]) : '',
+        gs1Serial: gs1Match[4] ? safeDecodeURIComponent(gs1Match[4]) : '',
+        gs1Expiry: qs.get('17') ?? '',
+      },
+    };
+  }
+  if (/^https?:\/\//i.test(s)) {
+    return { kind: 'url', fields: { url: s } };
+  }
+  return { kind: 'raw', fields: { raw } };
+}

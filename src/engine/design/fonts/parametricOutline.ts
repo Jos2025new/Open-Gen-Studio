@@ -1,9 +1,27 @@
 import { EndType, FillRule, JoinType, inflatePaths, union } from 'clipper2-ts';
 import type { Path64, Paths64 } from 'clipper2-ts';
-import type { FontParams, FontPoint, FontProject, GlyphDef, SkeletonStroke } from './glyphModel';
+import { DEFAULT_FONT_PARAMS, type FontParams, type FontPoint, type FontProject, type GlyphDef, type SkeletonStroke } from './glyphModel';
 
 const SCALE = 10; // integer precision multiplier for Clipper2
 const MAX_COORD = 1e6;
+
+const safeNum = (v: number, fallback: number, min: number, max: number): number =>
+  Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+
+function sanitizeFontParams(params: FontParams): FontParams {
+  return {
+    weight: safeNum(params.weight, DEFAULT_FONT_PARAMS.weight, 16, 200),
+    width: safeNum(params.width, DEFAULT_FONT_PARAMS.width, 0.5, 1.8),
+    slant: safeNum(params.slant, DEFAULT_FONT_PARAMS.slant, -25, 25),
+    xHeight: safeNum(params.xHeight, DEFAULT_FONT_PARAMS.xHeight, 0.7, 1.3),
+    contrast: safeNum(params.contrast, DEFAULT_FONT_PARAMS.contrast, 0, 0.9),
+    roundness: safeNum(params.roundness, DEFAULT_FONT_PARAMS.roundness, 0, 1),
+    serifSize: safeNum(params.serifSize, DEFAULT_FONT_PARAMS.serifSize, 0, 1),
+    tracking: safeNum(params.tracking, DEFAULT_FONT_PARAMS.tracking, -200, 400),
+    monospace: Boolean(params.monospace),
+    opticalOvershoot: Boolean(params.opticalOvershoot),
+  };
+}
 
 export interface BuiltGlyphOutline {
   /** Closed polygon contours in font units (Y-up: 0 = baseline, 700 = cap, CFF CCW outer / CW hole). */
@@ -13,8 +31,10 @@ export interface BuiltGlyphOutline {
 }
 
 export function calcAdvanceWidth(baseAdvance: number, params: FontParams): number {
-  const base = params.monospace ? 600 : baseAdvance * params.width;
-  return Math.max(140, Math.round(base + params.tracking));
+  const sp = sanitizeFontParams(params);
+  const adv = Number.isFinite(baseAdvance) ? baseAdvance : 560;
+  const base = sp.monospace ? 600 : adv * sp.width;
+  return Math.max(140, Math.round(base + sp.tracking));
 }
 
 function clampCoord(v: number): number {
@@ -126,7 +146,8 @@ function buildSerifPaths(strokes: SkeletonStroke[], glyph: GlyphDef, params: Fon
  * Generates clean, unified OpenType contours (CFF CCW outer / CW hole) for a glyph under global `FontParams`.
  * Works identically for skeleton-drawn glyphs AND imported/traced contour glyphs.
  */
-export function buildGlyphOutline(glyph: GlyphDef, params: FontParams): BuiltGlyphOutline {
+export function buildGlyphOutline(glyph: GlyphDef, rawParams: FontParams): BuiltGlyphOutline {
+  const params = sanitizeFontParams(rawParams);
   const advanceWidth = calcAdvanceWidth(glyph.advanceWidth, params);
 
   // Case 1: Imported / image-traced contour glyph
@@ -138,7 +159,7 @@ export function buildGlyphOutline(glyph: GlyphDef, params: FontParams): BuiltGly
     }
     // Canonicalize winding (CCW outer / CW hole for CFF/OTF) via Clipper2 Union EvenOdd
     const normalized = union(transformed, [], FillRule.EvenOdd);
-    const delta = (params.weight - 64) * 0.45;
+    const delta = (params.weight - DEFAULT_FONT_PARAMS.weight) * 0.45;
     if (Math.abs(delta) > 1) {
       const jt = params.roundness > 0.5 ? JoinType.Round : JoinType.Miter;
       const sol = inflatePaths(normalized, delta * SCALE, jt, EndType.Polygon, 2.5, 4);

@@ -112,5 +112,15 @@ describe('Parametric Font Engine & OpenType Compilation', () => {
     for (const g of traced.glyphs) proj.glyphs[g.char] = g;
     const otf = compileParametricFont(proj);
     expect(otf.byteLength).toBeGreaterThan(2000);
+
+    // Spaces inside options.chars are skipped instead of mapping a traced glyph to space (" ")
+    const tracedWithSpace = traceImageDataToGlyphs(rgba, w, h, { chars: 'I O', threshold: 140 });
+    expect(tracedWithSpace.glyphs.map((g) => g.char)).toEqual(['I', 'O']);
+
+    // NaN/Infinity in FontParams are safely sanitized so compileParametricFont never fails
+    const nanProj = createDefaultFontProject('Safe NaN');
+    nanProj.params = { ...nanProj.params, weight: Number.NaN, tracking: Number.POSITIVE_INFINITY, width: Number.NaN };
+    const safeOtf = compileParametricFont(nanProj);
+    expect(safeOtf.byteLength).toBeGreaterThan(2000);
   });
 });

@@ -8,6 +8,7 @@ import { activeLayer } from '../../engine/design/doc';
 import { activePageOf } from '../../engine/design/pages';
 import { toast, useStore } from '../../store/store';
 import { buildSpecimenSvg } from '../../engine/design/fonts/parametricOutline';
+import { DEFAULT_FONT_PARAMS } from '../../engine/design/fonts/glyphModel';
 import {
   compileParametricFont,
   downloadFontOtf,
@@ -17,7 +18,7 @@ import {
 import { useTypeStudioStore } from './typeStudioStore';
 import './ParametricStudios.css';
 
-export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: DesignDoc }) {
+export function TypePanelModule({ sessionId, doc, visible = true }: { sessionId: string; doc: DesignDoc; visible?: boolean }) {
   const project = useTypeStudioStore((s) => s.project);
   const specimen = useTypeStudioStore((s) => s.specimen);
   const setProject = useTypeStudioStore((s) => s.setProject);
@@ -39,12 +40,15 @@ export function TypePanelModule({ sessionId, doc }: { sessionId: string; doc: De
   }, [sessionFonts, library]);
 
   const deferredProject = useDeferredValue(project);
-  const specimenSvg = useMemo(() => buildSpecimenSvg(deferredProject, specimen), [deferredProject, specimen]);
+  const specimenSvg = useMemo(
+    () => (visible ? buildSpecimenSvg(deferredProject, specimen) : { width: 1000, d: '' }),
+    [visible, deferredProject, specimen],
+  );
 
   const p = project.params;
   const anySkeleton = useMemo(() => Object.values(project.glyphs).some((g) => g.strokes.length > 0), [project.glyphs]);
   const contourOnly = !anySkeleton;
-  const roundnessDisabled = contourOnly && Math.abs(p.weight - 64) <= 2;
+  const roundnessDisabled = contourOnly && Math.abs(p.weight - DEFAULT_FONT_PARAMS.weight) <= 2;
   const layer = activeLayer(doc);
   const canApplyToActive = Boolean(layer?.type === 'text' && !layer.locked);
 

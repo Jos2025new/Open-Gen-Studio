@@ -55,17 +55,19 @@ export function PropertiesModule({
                 <span>
                   {layer.codeSpec.kind === 'qr'
                     ? 'Parametric QR Code'
-                    : `Parametric Barcode (${String(layer.codeSpec.params.symbology ?? '1D').toUpperCase()})`}
+                    : `Parametric Barcode (${String(layer.codeSpec.params?.symbology ?? '1D').toUpperCase()})`}
                 </span>
                 <button
                   type="button"
                   className="link"
+                  disabled={layer.locked}
+                  title={layer.locked ? 'Unlock layer to edit parameters' : undefined}
                   onClick={() => window.dispatchEvent(new CustomEvent('ogs:designer-codes', { detail: { layerId: layer.id } }))}
                 >
                   Edit parameters
                 </button>
               </div>
-              {typeof layer.codeSpec.params.data === 'string' && layer.codeSpec.params.data && (
+              {typeof layer.codeSpec.params?.data === 'string' && layer.codeSpec.params.data && (
                 <label className="field">
                   <span className="field-label">Code value</span>
                   <input className="pstudio-input" readOnly value={layer.codeSpec.params.data} aria-label="Encoded code value" />

@@ -1,7 +1,18 @@
 import { blobToImage } from '../../../lib/media';
-import { computeGs1CheckDigit, type BarcodeSymbology } from './barcodeEncoder';
-import type { BarcodeRenderParams, QrRenderParams } from './codeRender';
-import { DEFAULT_QR_PAYLOAD_FIELDS, type QrPayloadFields, type QrPayloadKind } from './payloads';
+import {
+  CODE128_PATTERNS,
+  CODE39_MAP,
+  EAN_G,
+  EAN_L,
+  EAN_PARITY,
+  EAN_R,
+  computeGs1CheckDigit,
+  type BarcodeSymbology,
+} from './barcodeEncoder';
+import { isSafeLogoDataUrl, type BarcodeRenderParams, type QrRenderParams } from './codeRender';
+import { DEFAULT_QR_PAYLOAD_FIELDS, parseQrPayloadToFields, type QrPayloadFields, type QrPayloadKind } from './payloads';
+
+export { parseQrPayloadToFields };
 
 export interface DecodedExternalCode {
   mode: 'qr' | 'barcode';
@@ -14,72 +25,60 @@ export interface DecodedExternalCode {
   payloadFields?: Partial<QrPayloadFields>;
 }
 
-/** Auto-classifies a decoded QR string into the right novice/pro template + fields. */
-export function parseQrPayloadToFields(raw: string): { kind: QrPayloadKind; fields: Partial<QrPayloadFields> } {
-  const s = raw.trim();
-  if (/^WIFI:/i.test(s)) {
-    const get = (tag: string) => {
-      const m = s.match(new RegExp(`${tag}:((?:\\\\.|[^;])*)`, 'i'));
-      return m ? m[1].replace(/\\([\\;,:"])/g, '$1') : '';
-    };
-    const authRaw = get('T').toUpperCase();
-    const wifiAuth: QrPayloadFields['wifiAuth'] = authRaw === 'WEP' ? 'WEP' : authRaw === 'NOPASS' ? 'nopass' : 'WPA';
-    return {
-      kind: 'wifi',
-      fields: {
-        wifiSsid: get('S'),
-        wifiPassword: get('P'),
-        wifiAuth,
-        wifiHidden: /^true$/i.test(get('H')),
-      },
-    };
-  }
-  if (/^BEGIN:VCARD/i.test(s)) {
-    const line = (k: string) => {
-      const m = s.match(new RegExp(`^${k}(?:;[^:]*)?:(.*)$`, 'im'));
-      return m ? m[1].trim().replace(/\\([\\;,n])/g, (_, c) => (c === 'n' ? '\n' : c)) : '';
-    };
-    return {
-      kind: 'vcard',
-      fields: {
-        vcardName: line('FN'),
-        vcardOrg: line('ORG'),
-        vcardPhone: line('TEL'),
-        vcardEmail: line('EMAIL'),
-        vcardUrl: line('URL'),
-      },
-    };
-  }
-  if (/^mailto:/i.test(s)) {
-    const [addrPart, queryPart = ''] = s.slice(7).split('?');
-    const params = new URLSearchParams(queryPart);
-    return {
-      kind: 'email',
-      fields: {
-        emailTo: decodeURIComponent(addrPart),
-        emailSubject: params.get('subject') ?? '',
-        emailBody: params.get('body') ?? '',
-      },
-    };
-  }
-  const gs1Match = s.match(/^(https?:\/\/[^/]+)\/01\/(\d{14})(?:\/10\/([^/?]+))?(?:\/21\/([^/?]+))?(?:\?(.*))?$/i);
-  if (gs1Match) {
-    const qs = new URLSearchParams(gs1Match[5] ?? '');
-    return {
-      kind: 'gs1',
-      fields: {
-        gs1Domain: gs1Match[1],
-        gs1Gtin: gs1Match[2],
-        gs1Lot: gs1Match[3] ? decodeURIComponent(gs1Match[3]) : '',
-        gs1Serial: gs1Match[4] ? decodeURIComponent(gs1Match[4]) : '',
-        gs1Expiry: qs.get('17') ?? '',
-      },
-    };
-  }
-  if (/^https?:\/\//i.test(s)) {
-    return { kind: 'url', fields: { url: s } };
-  }
-  return { kind: 'raw', fields: { raw } };
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,6}$/;
+const QR_ECCS = new Set(['L', 'M', 'Q', 'H']);
+const QR_MODULES = new Set(['square', 'rounded', 'dots', 'diamond']);
+const QR_CORNERS = new Set(['square', 'rounded', 'dot']);
+const BC_SYMS = new Set<BarcodeSymbology>(['code128', 'ean13', 'upca', 'code39', 'itf14']);
+const BC_ALIGN = new Set(['left', 'center', 'right']);
+const BC_POS = new Set(['bottom', 'top']);
+
+const clampNum = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : undefined;
+const asBool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
+const asHex = (v: unknown): string | undefined => (typeof v === 'string' && HEX_COLOR_RE.test(v.trim()) ? v.trim() : undefined);
+
+function sanitizeQrMeta(raw: Record<string, unknown>): Partial<QrRenderParams> {
+  const out: Partial<QrRenderParams> = {};
+  if (typeof raw.data === 'string' && raw.data.length > 0 && raw.data.length <= 4296) out.data = raw.data;
+  if (typeof raw.ecc === 'string' && QR_ECCS.has(raw.ecc)) out.ecc = raw.ecc as QrRenderParams['ecc'];
+  if (typeof raw.moduleStyle === 'string' && QR_MODULES.has(raw.moduleStyle)) out.moduleStyle = raw.moduleStyle as QrRenderParams['moduleStyle'];
+  if (typeof raw.cornerStyle === 'string' && QR_CORNERS.has(raw.cornerStyle)) out.cornerStyle = raw.cornerStyle as QrRenderParams['cornerStyle'];
+  const size = clampNum(raw.size, 64, 4096); if (size !== undefined) out.size = size;
+  const qz = clampNum(raw.quietZone, 0, 16); if (qz !== undefined) out.quietZone = Math.round(qz);
+  const rd = clampNum(raw.roundness, 0, 1); if (rd !== undefined) out.roundness = rd;
+  const pr = clampNum(raw.plateRadius, 0, 128); if (pr !== undefined) out.plateRadius = pr;
+  const ls = clampNum(raw.logoScale, 0.1, 0.3); if (ls !== undefined) out.logoScale = ls;
+  const fg = asHex(raw.fgColor); if (fg) out.fgColor = fg;
+  const bg = asHex(raw.bgColor); if (bg) out.bgColor = bg;
+  const sb = asBool(raw.showBackground); if (sb !== undefined) out.showBackground = sb;
+  const inv = asBool(raw.invertColors); if (inv !== undefined) out.invertColors = inv;
+  const hide = asBool(raw.hideDotsBehindLogo); if (hide !== undefined) out.hideDotsBehindLogo = hide;
+  if (typeof raw.logoDataUrl === 'string' && isSafeLogoDataUrl(raw.logoDataUrl)) out.logoDataUrl = raw.logoDataUrl.trim();
+  return out;
+}
+
+function sanitizeBarcodeMeta(raw: Record<string, unknown>): Partial<BarcodeRenderParams> {
+  const out: Partial<BarcodeRenderParams> = {};
+  if (typeof raw.symbology === 'string' && BC_SYMS.has(raw.symbology as BarcodeSymbology)) out.symbology = raw.symbology as BarcodeSymbology;
+  if (typeof raw.data === 'string' && raw.data.length > 0 && raw.data.length <= 256) out.data = raw.data;
+  const width = clampNum(raw.width, 80, 4096); if (width !== undefined) out.width = width;
+  const bh = clampNum(raw.barHeight, 16, 1024); if (bh !== undefined) out.barHeight = bh;
+  const qz = clampNum(raw.quietZone, 0, 32); if (qz !== undefined) out.quietZone = Math.round(qz);
+  const br = clampNum(raw.barRoundness, 0, 1); if (br !== undefined) out.barRoundness = br;
+  const bwr = clampNum(raw.barWidthRatio, 0.7, 1.05); if (bwr !== undefined) out.barWidthRatio = bwr;
+  const pr = clampNum(raw.plateRadius, 0, 48); if (pr !== undefined) out.plateRadius = pr;
+  const py = clampNum(raw.padY, 0, 96); if (py !== undefined) out.padY = py;
+  const ts = clampNum(raw.textSize, 8, 48); if (ts !== undefined) out.textSize = ts;
+  const tg = clampNum(raw.textGap, 2, 48); if (tg !== undefined) out.textGap = tg;
+  const fg = asHex(raw.fgColor); if (fg) out.fgColor = fg;
+  const bg = asHex(raw.bgColor); if (bg) out.bgColor = bg;
+  const sb = asBool(raw.showBackground); if (sb !== undefined) out.showBackground = sb;
+  const inv = asBool(raw.invertColors); if (inv !== undefined) out.invertColors = inv;
+  const st = asBool(raw.showText); if (st !== undefined) out.showText = st;
+  if (typeof raw.textAlign === 'string' && BC_ALIGN.has(raw.textAlign)) out.textAlign = raw.textAlign as BarcodeRenderParams['textAlign'];
+  if (typeof raw.textPosition === 'string' && BC_POS.has(raw.textPosition)) out.textPosition = raw.textPosition as BarcodeRenderParams['textPosition'];
+  return out;
 }
 
 /** Extracts lossless parametric metadata (plus any external fill color edits) from an OGS-exported SVG. */
@@ -95,41 +94,46 @@ export function decodeOgsSvgCode(svgText: string): DecodedExternalCode | null {
       .replace(/&amp;/g, '&');
     const meta = JSON.parse(unescaped) as {
       mode?: 'qr' | 'barcode';
-      qr?: Partial<QrRenderParams>;
-      barcode?: Partial<BarcodeRenderParams>;
+      qr?: Record<string, unknown>;
+      barcode?: Record<string, unknown>;
     };
-    // Also pick up external fill edits on <rect> (background) and <path> (foreground), plus embedded logo <image>
-    const rectFill = svgText.match(/<rect\b[^>]*\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
+    // Pick up external fill edits on background <rect> (ignoring logo backdrop) and <path>, plus safe raster logo <image>
+    const bgRectTag = [...svgText.matchAll(/<rect\b[^>]*>/gi)].find((r) => !/data-ogs-logo-bg=/i.test(r[0]))?.[0];
+    const rectFill = bgRectTag?.match(/\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
     const pathFill = svgText.match(/<path\b[^>]*\bfill="(#[0-9a-fA-F]{3,6})"/i)?.[1];
-    const logoHref = svgText.match(/<image\b[^>]*\bhref="(data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+)"/i)?.[1];
+    const rawLogoHref = svgText.match(/<image\b[^>]*\bhref="([^"]+)"/i)?.[1];
+    const logoHref = isSafeLogoDataUrl(rawLogoHref) ? rawLogoHref.trim() : undefined;
 
-    if (meta.mode === 'qr' && meta.qr?.data) {
-      const parsed = parseQrPayloadToFields(meta.qr.data);
+    if (meta.mode === 'qr' && meta.qr && typeof meta.qr === 'object') {
+      const qr = sanitizeQrMeta(meta.qr);
+      if (!qr.data) return null;
+      const bgFill = qr.showBackground === false ? undefined : rectFill;
+      const colors = qr.invertColors
+        ? { ...(bgFill ? { fgColor: bgFill } : {}), ...(pathFill ? { bgColor: pathFill } : {}) }
+        : { ...(pathFill ? { fgColor: pathFill } : {}), ...(bgFill ? { bgColor: bgFill } : {}) };
+      const parsed = parseQrPayloadToFields(qr.data);
       return {
         mode: 'qr',
-        rawValue: meta.qr.data,
+        rawValue: qr.data,
         source: 'ogs-svg',
-        qrParams: {
-          ...meta.qr,
-          ...(pathFill ? { fgColor: pathFill } : {}),
-          ...(rectFill ? { bgColor: rectFill } : {}),
-          ...(logoHref ? { logoDataUrl: logoHref } : {}),
-        },
+        qrParams: { ...qr, ...colors, ...(logoHref ? { logoDataUrl: logoHref } : {}) },
         payloadKind: parsed.kind,
         payloadFields: { ...DEFAULT_QR_PAYLOAD_FIELDS, ...parsed.fields },
       };
     }
-    if (meta.mode === 'barcode' && meta.barcode?.data && meta.barcode?.symbology) {
+    if (meta.mode === 'barcode' && meta.barcode && typeof meta.barcode === 'object') {
+      const bc = sanitizeBarcodeMeta(meta.barcode);
+      if (!bc.data || !bc.symbology) return null;
+      const bgFill = bc.showBackground === false ? undefined : rectFill;
+      const colors = bc.invertColors
+        ? { ...(bgFill ? { fgColor: bgFill } : {}), ...(pathFill ? { bgColor: pathFill } : {}) }
+        : { ...(pathFill ? { fgColor: pathFill } : {}), ...(bgFill ? { bgColor: bgFill } : {}) };
       return {
         mode: 'barcode',
-        symbology: meta.barcode.symbology,
-        rawValue: meta.barcode.data,
+        symbology: bc.symbology,
+        rawValue: bc.data,
         source: 'ogs-svg',
-        barcodeParams: {
-          ...meta.barcode,
-          ...(pathFill ? { fgColor: pathFill } : {}),
-          ...(rectFill ? { bgColor: rectFill } : {}),
-        },
+        barcodeParams: { ...bc, ...colors },
       };
     }
   } catch {
@@ -139,37 +143,8 @@ export function decodeOgsSvgCode(svgText: string): DecodedExternalCode | null {
 }
 
 // --- Pure-TS 1D Barcode Scanline Decoder (EAN-13, UPC-A, Code 128, Code 39) ---
-const EAN_L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
-const EAN_G = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0000101', '0010001', '0001001', '0010111'];
-const EAN_R = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
-const EAN_PARITY = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
-
-const CODE128_PATTERNS: readonly string[] = [
-  '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
-  '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
-  '221231', '213212', '223112', '312131', '311222', '321122', '321221', '312212', '322112', '322211',
-  '212123', '212321', '232121', '111323', '131123', '131321', '112313', '132113', '132311', '211313',
-  '231113', '231311', '112133', '112331', '132131', '113123', '113321', '133121', '313121', '211331',
-  '231131', '213113', '213311', '213131', '311123', '311321', '331121', '312113', '312311', '332111',
-  '314111', '221411', '431111', '111224', '111422', '121124', '121421', '141122', '141221', '112214',
-  '112412', '122114', '122411', '142112', '142211', '241211', '221114', '413111', '241112', '134111',
-  '111242', '121142', '121241', '114212', '124112', '124211', '411212', '421112', '421211', '212141',
-  '214121', '412121', '111143', '111341', '131141', '114113', '114311', '411113', '411311', '113141',
-  '114131', '311141', '411131', '211412', '211214', '211232', '2331112',
-];
 const CODE128_BY_PAT = new Map<string, number>(CODE128_PATTERNS.map((p, i) => [p, i]));
-
-const CODE39_REV = new Map<string, string>([
-  ['nnnwwnwnn', '0'], ['wnnwnnnnw', '1'], ['nnwwnnnnw', '2'], ['wnwwnnnnn', '3'], ['nnnwwnnnw', '4'],
-  ['wnnwwnnnn', '5'], ['nnwwwnnnn', '6'], ['nnnwnnwnw', '7'], ['wnnwnnwnn', '8'], ['nnwwnnwnn', '9'],
-  ['wnnnnwnnw', 'A'], ['nnwnnwnnw', 'B'], ['wnwnnwnnn', 'C'], ['nnnnwwnnw', 'D'], ['wnnnwwnnn', 'E'],
-  ['nnwnwwnnn', 'F'], ['nnnnnwwnw', 'G'], ['wnnnnwwnn', 'H'], ['nnwnnwwnn', 'I'], ['nnnnwwwnn', 'J'],
-  ['wnnnnnnww', 'K'], ['nnwnnnnww', 'L'], ['wnwnnnnwn', 'M'], ['nnnnwnnww', 'N'], ['wnnnwnnwn', 'O'],
-  ['nnwnwnnwn', 'P'], ['nnnnnnwww', 'Q'], ['wnnnnnwwn', 'R'], ['nnwnnnwwn', 'S'], ['nnnnwnwwn', 'T'],
-  ['wwnnnnnnw', 'U'], ['nwwnnnnnw', 'V'], ['wwwnnnnnn', 'W'], ['nwnnwnnnw', 'X'], ['wwnnwnnnn', 'Y'],
-  ['nwwnwnnnn', 'Z'], ['nwnnnnwnw', '-'], ['wwnnnnwnn', '.'], ['nwwnnnwnn', ' '], ['nwnwnwnnn', '$'],
-  ['nwnwnnnwn', '/'], ['nwnnnwnwn', '+'], ['nnnwnwnwn', '%'], ['nwnnwnwnn', '*'],
-]);
+const CODE39_REV = new Map<string, string>(Object.entries(CODE39_MAP).map(([ch, pat]) => [pat, ch]));
 
 function extractRuns(rgba: Uint8ClampedArray, w: number, y: number): number[] {
   let minL = 255;
