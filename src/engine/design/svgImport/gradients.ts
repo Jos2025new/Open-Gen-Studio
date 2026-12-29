@@ -41,6 +41,22 @@ function stopsOf(chain: Element[]): GradientStop[] | null {
   return out.length ? out : null;
 }
 
+/** Maps a linear gradient vector (u1 -> u2) through full affine matrix M preserving exact isoline direction. */
+function mapLinearGradient(M: Mat, x1: number, y1: number, x2: number, y2: number, stops: GradientStop[]): GradientPaint | null {
+  const p1 = apply(M, x1, y1);
+  const dx = x2 - x1, dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (!(lenSq > 1e-12)) return { kind: 'linear', x1: p1[0], y1: p1[1], x2: p1[0], y2: p1[1], stops };
+  const det = M[0] * M[3] - M[2] * M[1];
+  if (Math.abs(det) < 1e-12) return null;
+  // Gradient of t(X) in page space is (L^-1)^T * (d / |d|^2); p2 = p1 + g / |g|^2.
+  const gx = (M[3] * dx - M[1] * dy) / (det * lenSq);
+  const gy = (-M[2] * dx + M[0] * dy) / (det * lenSq);
+  const gSq = gx * gx + gy * gy;
+  if (!(gSq > 1e-18)) return null;
+  return { kind: 'linear', x1: p1[0], y1: p1[1], x2: p1[0] + gx / gSq, y2: p1[1] + gy / gSq, stops };
+}
+
 /** The gradient a `url(#id)` paint refers to, in page coordinates, or null when it has to be rasterized. */
 export function importGradient(id: string, c: ShapeCtx, localBbox?: Box | null): GradientPaint | null {
   const el = c.ids.get(id);
@@ -63,45 +79,27 @@ export function importGradient(id: string, c: ShapeCtx, localBbox?: Box | null):
   if (isUser) {
     const len = (name: string, ref: number, fallback: string) => parseLength(attr(name) ?? fallback, ref, c.fontSize) ?? 0;
     const diag = Math.hypot(c.vw, c.vh) / Math.SQRT2;
-    const toPage = (x: number, y: number): [number, number] => apply(c.ctm, ...apply(G, x, y));
+    const M = multiply(c.ctm, G);
 
     if (isLinear) {
-      const p1 = toPage(len('x1', c.vw, '0'), len('y1', c.vh, '0'));
-      const p2 = toPage(len('x2', c.vw, '100%'), len('y2', c.vh, '0'));
-      return { kind: 'linear', x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stops };
+      return mapLinearGradient(M, len('x1', c.vw, '0'), len('y1', c.vh, '0'), len('x2', c.vw, '100%'), len('y2', c.vh, '0'), stops);
     }
     const cx = len('cx', c.vw, '50%'), cy = len('cy', c.vh, '50%'), r = len('r', diag, '50%');
     const fx = attr('fx'), fy = attr('fy');
     if ((fx != null && Math.abs(len('fx', c.vw, '0') - cx) > 1e-9) || (fy != null && Math.abs(len('fy', c.vh, '0') - cy) > 1e-9)) return null;
-    const full: Mat = [c.ctm[0], c.ctm[1], c.ctm[2], c.ctm[3], 0, 0];
-    if (!uniform(G) || !uniform(full) || !(r > 0)) return null;
-    const p1 = toPage(cx, cy), p2 = toPage(cx + r, cy);
+    if (!uniform(M) || !(r > 0)) return null;
+    const p1 = apply(M, cx, cy), p2 = apply(M, cx + r, cy);
     return { kind: 'radial', x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stops };
   }
 
-  // objectBoundingBox (default SVG 1.1/2): coordinates in [0..1] mapped onto localBbox, then c.ctm.
+  // objectBoundingBox (default SVG 1.1/2): coordinates in [0..1] mapped onto M = c.ctm * B * G.
   const b = localBbox!;
   const frac = (name: string, fallback: string) => parseLength(attr(name) ?? fallback, 1, 1) ?? 0;
   const B: Mat = [b.w, 0, 0, b.h, b.x, b.y];
   const fullMat = multiply(c.ctm, multiply(B, G));
 
   if (isLinear) {
-    const u1 = apply(G, frac('x1', '0%'), frac('y1', '0%'));
-    const u2 = apply(G, frac('x2', '100%'), frac('y2', '0%'));
-    const dx = u2[0] - u1[0], dy = u2[1] - u1[1];
-    const lenSq = dx * dx + dy * dy;
-    if (!(lenSq > 1e-12)) {
-      const p1 = apply(c.ctm, b.x + u1[0] * b.w, b.y + u1[1] * b.h);
-      return { kind: 'linear', x1: p1[0], y1: p1[1], x2: p1[0], y2: p1[1], stops };
-    }
-    // Preserve exact isoline angle under non-square objectBoundingBox scaling.
-    const gx = dx / (b.w * lenSq), gy = dy / (b.h * lenSq);
-    const gSq = gx * gx + gy * gy;
-    const lx1 = b.x + u1[0] * b.w, ly1 = b.y + u1[1] * b.h;
-    const lx2 = lx1 + gx / gSq, ly2 = ly1 + gy / gSq;
-    const p1 = apply(c.ctm, lx1, ly1);
-    const p2 = apply(c.ctm, lx2, ly2);
-    return { kind: 'linear', x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stops };
+    return mapLinearGradient(fullMat, frac('x1', '0%'), frac('y1', '0%'), frac('x2', '100%'), frac('y2', '0%'), stops);
   }
 
   const cx = frac('cx', '50%'), cy = frac('cy', '50%'), r = frac('r', '50%');

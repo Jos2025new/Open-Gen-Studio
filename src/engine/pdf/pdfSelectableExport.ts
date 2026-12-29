@@ -164,13 +164,14 @@ function drawVectorLayerOnPdf(
       const radii = cornerRadii(s);
       if (s.rot || radii.rx > 0 || radii.ry > 0) {
         const rawD = roundRectPath({ x: minX, y: minY, w, h }, radii.rx, radii.ry, false, s.smooth);
-        const norm = normalizePath(rawD, s.rot ? shapeMatrix(s) : IDENTITY);
+        // Pre-scale path geometry to PDF pt so drawSvgPath runs at scale=1 (prevents pdf-lib double-scaling w and d by PX_TO_PT^2).
+        const ptMat = multiply([PX_TO_PT, 0, 0, PX_TO_PT, 0, 0], s.rot ? shapeMatrix(s) : IDENTITY);
+        const norm = normalizePath(rawD, ptMat);
         if (norm) {
           try {
             pdfPage.drawSvgPath(norm.d, {
               x: -pageX * PX_TO_PT,
               y: (pageH + pageY) * PX_TO_PT,
-              scale: PX_TO_PT,
               ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
               ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
             });
@@ -214,16 +215,21 @@ function drawVectorLayerOnPdf(
       if (w > 0 && h > 0 && !intersectsPage(minX, minY, w, h, pageX, pageY, pageW, pageH)) continue;
       try {
         const t = pathTransform(s);
-        const m = multiply(s.rot ? shapeMatrix(s) : IDENTITY, [t.sx, 0, 0, t.sy, t.tx, t.ty]);
-        const norm = normalizePath(s.d, m);
-        const drawD = norm ? norm.d : s.d;
-        pdfPage.drawSvgPath(drawD, {
-          x: -pageX * PX_TO_PT,
-          y: (pageH + pageY) * PX_TO_PT,
-          scale: PX_TO_PT,
-          ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
-          ...(strokeRgb && borderWidth > 0 ? { borderColor: strokeRgb, borderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...dash } : {}),
-        });
+        const pageMat = multiply(s.rot ? shapeMatrix(s) : IDENTITY, [t.sx, 0, 0, t.sy, t.tx, t.ty]);
+        // Pre-scale to PDF pt and call drawSvgPath with scale=1 so strokeWidth and dashArray are not scaled twice by pdf-lib.
+        const ptMat = multiply([PX_TO_PT, 0, 0, PX_TO_PT, 0, 0], pageMat);
+        const norm = normalizePath(s.d, ptMat);
+        const scaleFactor = s.scaleStroke ? Math.sqrt(Math.abs(t.sx * t.sy)) : 1;
+        const pathBorderWidth = borderWidth * scaleFactor;
+        const pathDash = pdfDashOpts(s, pathBorderWidth);
+        if (norm) {
+          pdfPage.drawSvgPath(norm.d, {
+            x: -pageX * PX_TO_PT,
+            y: (pageH + pageY) * PX_TO_PT,
+            ...(fillRgb ? { color: fillRgb, opacity: fillAlpha } : {}),
+            ...(strokeRgb && pathBorderWidth > 0 ? { borderColor: strokeRgb, borderWidth: pathBorderWidth, borderOpacity: strokeAlpha, borderLineCap: cap, ...pathDash } : {}),
+          });
+        }
       } catch {
         // Skip unsupported SVG path commands gracefully
       }

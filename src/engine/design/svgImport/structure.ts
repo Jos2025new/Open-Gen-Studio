@@ -340,9 +340,10 @@ export function walkSvg(root: Element, maxSide = 8192): Walked {
       return;
     }
     if (name === 'text') {
-      const t = buildExternalText(el, style, ctm, sheet, vw, vh, ctx.href);
+      const parentFs = parseLength(ctx.style['font-size'], 16, 16) ?? 16;
+      const t = buildExternalText(el, style, ctm, sheet, vw, vh, parentFs, ctx.href);
       if (t.ok === true && finiteValues(t.layer)) {
-        out.push({ kind: 'text', layer: t.layer, box: t.box, ...common, ...own });
+        out.push({ kind: 'text', layer: t.layer, box: t.box, ...common, ...own, ...(ctx.place.sourceId ? { sourceId: ctx.place.sourceId } : {}) });
       } else if (t.ok === false) {
         out.push(rasterItem(el, ctx, own, t.reasons, textHint(el, style, ctm), true, named));
       }

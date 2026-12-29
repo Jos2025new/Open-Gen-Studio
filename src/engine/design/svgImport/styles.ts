@@ -6,7 +6,7 @@
 
 export type Style = Record<string, string>;
 
-const INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'paint-order', 'color', 'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-anchor', 'marker-start', 'marker-mid', 'marker-end'];
+const INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'paint-order', 'color', 'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-anchor', 'text-decoration', 'writing-mode', 'white-space', 'marker-start', 'marker-mid', 'marker-end'];
 const OWN = ['opacity', 'display', 'filter', 'clip-path', 'mask', 'mix-blend-mode', 'isolation'];
 const PROPS = new Set([...INHERITED, ...OWN]);
 

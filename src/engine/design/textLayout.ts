@@ -28,14 +28,15 @@ export function fontFor(l: Pick<TextLayer, 'fontWeight' | 'fontSize' | 'fontFami
 }
 
 export function hasStyledRuns(l: Pick<TextLayer, 'runs'>): boolean {
-  return Boolean(l.runs?.length && l.runs.some((r) => r.bold || r.italic || r.underline || r.strike || r.color || r.href));
+  return Boolean(l.runs?.length && l.runs.some((r) => r.bold !== undefined || r.italic !== undefined || r.underline || r.strike || r.color || r.colorOpacity != null || r.href));
 }
 
 export function runFont(l: Pick<TextLayer, 'fontFamily' | 'fontSize' | 'fontWeight' | 'italic'>, run?: TextRun): string {
+  const weight = run?.bold === true ? Math.max(700, l.fontWeight) : run?.bold === false ? 400 : l.fontWeight;
   return fontFor({
     fontFamily: l.fontFamily,
     fontSize: l.fontSize,
-    fontWeight: run?.bold ? Math.max(700, l.fontWeight) : l.fontWeight,
+    fontWeight: weight,
     italic: run?.italic ?? l.italic,
   });
 }

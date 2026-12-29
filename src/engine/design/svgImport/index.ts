@@ -145,7 +145,7 @@ export async function importSvg(text: string, name: string, rasterizer: Rasteriz
     }
     if (item.kind === 'text') {
       flush();
-      const base = item.label ?? (item.sourceId ? item.place.name : null) ?? 'Text';
+      const base = item.label ?? 'Text';
       const { x, y, width, text: content, transform, ...styleFields } = item.layer;
       const baseLayer = newTextLayer(unique(base), content, { x, y, width }, styleFields);
       const blend = item.blend !== 'normal' ? item.blend : [...item.groups].reverse().find((g) => g.blend !== 'normal')?.blend ?? item.place.blend;

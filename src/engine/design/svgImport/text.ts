@@ -1,10 +1,11 @@
 import type { TextRun } from '../../color/paintTypes';
 import type { TextAlign, TextLayer } from '../../types';
 import { uid } from '../../../lib/id';
-import { apply, multiply, type Mat } from '../matrix';
-import { applyTextCase } from '../textLayout';
+import { apply, mapBox, multiply, type Mat } from '../matrix';
+import { formatListParagraph } from '../richText';
+import { applyTextCase, fontFor } from '../textLayout';
 import { computeStyle, declarations, parseOpacity, parsePaint, type Sheet, type Style } from './styles';
-import { numbers, parseLength } from './transforms';
+import { parseLength } from './transforms';
 
 export type ImportedTextProps = Omit<
   TextLayer,
@@ -170,9 +171,11 @@ export function decodeLayerTextMeta(raw: string, ctm: Mat): { layer: ImportedTex
       ...(finalTransform ? { transform: finalTransform } : {}),
     };
     const estLines = Math.max(1, m.text.split('\n').length);
-    const estW = finalW > 0 ? finalW : Math.max(finalSize, m.text.length * finalSize * 0.55);
+    const estW = finalW > 0 ? finalW : Math.max(finalSize, Math.max(...m.text.split('\n').map((ln) => ln.length)) * finalSize * 0.55);
     const estH = estLines * finalSize * lineHeight;
-    return { layer, box: { x: finalX, y: finalY, w: estW, h: estH } };
+    const rawBox = { x: finalX, y: finalY, w: estW, h: estH };
+    const box = finalTransform ? mapBox(finalTransform, rawBox) : rawBox;
+    return { layer, box };
   } catch {
     return null;
   }
@@ -189,18 +192,116 @@ interface Segment {
   href?: string;
 }
 
+const NON_TEXT_DRAW_TAGS = new Set(['path', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'image', 'use']);
+
+function parseLengthList(raw: string | null, ref: number, em: number): number[] {
+  if (!raw) return [];
+  const toks = raw.trim().split(/[\s,]+/).filter(Boolean);
+  const out: number[] = [];
+  for (const tok of toks) {
+    const v = parseLength(tok, ref, em);
+    if (v !== null && Number.isFinite(v)) out.push(v);
+  }
+  return out;
+}
+
+let measureTextCtx: CanvasRenderingContext2D | null | undefined;
+function measureTextLineWidth(text: string, font: string, letterSpacing: number): number | null {
+  if (measureTextCtx === undefined) {
+    try {
+      const c = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+      measureTextCtx = c?.getContext('2d') ?? null;
+    } catch {
+      measureTextCtx = null;
+    }
+  }
+  if (!measureTextCtx) return null;
+  measureTextCtx.font = font;
+  const ctx = measureTextCtx as CanvasRenderingContext2D & { letterSpacing?: string };
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${letterSpacing}px`;
+  const w = measureTextCtx.measureText(text).width;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  // If letterSpacing isn't supported on canvas (e.g. older mocks), add inter-char spacing manually
+  const extra = !('letterSpacing' in ctx) && letterSpacing ? Math.max(0, text.length - 1) * letterSpacing : 0;
+  return Number.isFinite(w) && w > 0 ? w + extra : null;
+}
+
 /**
  * Checks whether the visible `<text>` markup inside a layer `<g data-ogs-text>` still matches the metadata.
- * If another editor (Inkscape, Illustrator, manual XML edit) changed the visible text, the stale metadata is ignored
- * so the standard SVG `<text>` is imported instead.
+ * Rejects stale metadata if an external editor changed characters, fill color, font-size, font-weight, font-style,
+ * position, added a transform on `<text>`, or inserted extra shapes inside the layer `<g>`.
  */
 export function textMetaMatchesDom(gEl: Element, decoded: ImportedTextProps): boolean {
+  // 1. Reject if any non-text / non-decoration shape was added inside the <g>
+  for (const el of Array.from(gEl.getElementsByTagName('*'))) {
+    const tag = el.localName.toLowerCase();
+    if (NON_TEXT_DRAW_TAGS.has(tag)) return false;
+    if (tag === 'rect' && el.getAttribute('data-ogs') !== 'text-deco') return false;
+  }
+
   const textEls = Array.from(gEl.getElementsByTagName('text'));
   if (!textEls.length) return false;
+
+  // 2. Compare visible characters (formatting list markers identically to textLayout/textJustifySvg)
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const visible = norm(textEls.map((t) => t.textContent ?? '').join(' '));
-  const expected = norm(applyTextCase(decoded.text, decoded.textCase));
-  return visible === expected;
+  const visibleParts: string[] = [];
+  for (const t of textEls) {
+    const directTspans = Array.from(t.children).filter((c) => c.localName.toLowerCase() === 'tspan');
+    if (directTspans.length > 1) {
+      visibleParts.push(directTspans.map((sp) => sp.textContent ?? '').join(' '));
+    } else {
+      visibleParts.push(t.textContent ?? '');
+    }
+  }
+  const visible = norm(visibleParts.join(' '));
+  const cased = applyTextCase(decoded.text, decoded.textCase);
+  const expectedText = decoded.listStyle && decoded.listStyle !== 'none'
+    ? cased.split('\n').map((p, idx) => formatListParagraph(p, decoded.listStyle, idx)).join(' ')
+    : cased;
+  if (visible !== norm(expectedText)) return false;
+
+  // 3. Reject if any <text> has a direct transform (OGS only puts layer transform on a wrapper <g>)
+  for (const t of textEls) {
+    if (t.hasAttribute('transform')) return false;
+  }
+
+  // 4. Verify primary <text> style attributes still match decoded metadata
+  const first = textEls[0];
+  const inline = declarations(first.getAttribute('style') ?? '');
+  const fillRaw = inline.fill ?? first.getAttribute('fill');
+  if (fillRaw != null) {
+    const fp = parsePaint(fillRaw);
+    const expFp = parsePaint(decoded.color);
+    if (fp.kind !== 'color' || expFp.kind !== 'color' || fp.color.toLowerCase() !== expFp.color.toLowerCase()) return false;
+  }
+  const fsRaw = inline['font-size'] ?? first.getAttribute('font-size');
+  if (fsRaw != null) {
+    const fsVal = parseLength(fsRaw, decoded.fontSize, decoded.fontSize);
+    if (fsVal === null || Math.abs(fsVal - decoded.fontSize) > 0.75) return false;
+  }
+  const fwRaw = inline['font-weight'] ?? first.getAttribute('font-weight');
+  if (fwRaw != null && parseFontWeight(fwRaw) !== decoded.fontWeight) return false;
+  const fstRaw = inline['font-style'] ?? first.getAttribute('font-style');
+  const isItalic = /italic|oblique/i.test(fstRaw ?? '');
+  if (isItalic !== Boolean(decoded.italic)) return false;
+
+  // 5. Verify first positioned coordinate wasn't moved outside the expected layer box (when unrotated)
+  if (!decoded.transform) {
+    const firstTspan = first.getElementsByTagName('tspan')[0];
+    const xRaw = firstTspan?.getAttribute('x') ?? first.getAttribute('x');
+    const yRaw = firstTspan?.getAttribute('y') ?? first.getAttribute('y');
+    if (xRaw != null) {
+      const xv = parseLength(xRaw, 0, decoded.fontSize);
+      const maxW = decoded.width > 0 ? decoded.width : Math.max(decoded.fontSize * 2, decoded.text.length * decoded.fontSize * 1.3);
+      if (xv !== null && (xv < decoded.x - 8 || xv > decoded.x + maxW + 8)) return false;
+    }
+    if (yRaw != null) {
+      const yv = parseLength(yRaw, 0, decoded.fontSize);
+      const linePx = decoded.fontSize * decoded.lineHeight;
+      if (yv !== null && (yv < decoded.y - 4 || yv > decoded.y + linePx * 1.5 + 8)) return false;
+    }
+  }
+  return true;
 }
 
 /** Parses an external SVG `<text>` element into an editable TextLayer, or returns fallback reasons when unrepresentable. */
@@ -211,6 +312,7 @@ export function buildExternalText(
   sheet: Sheet,
   vw: number,
   vh: number,
+  parentFontSize = 16,
   parentHref?: string,
 ): ExternalTextOutcome {
   const reasons: string[] = [];
@@ -226,26 +328,27 @@ export function buildExternalText(
   const fillPaint = parsePaint(style.fill ?? '#000000', style.color);
   if (fillPaint.kind === 'ref') reasons.push('gradient');
   const strokePaint = parsePaint(style.stroke, style.color);
-  const strokeW = parseLength(style['stroke-width'], Math.hypot(vw, vh) / Math.SQRT2, 16) ?? 0;
+  const strokeW = parseLength(style['stroke-width'], Math.hypot(vw, vh) / Math.SQRT2, parentFontSize) ?? 0;
   const hasVisibleStroke = strokePaint.kind !== 'none' && strokeW > 0;
   if (hasVisibleStroke) reasons.push('text');
 
   // W3C SVG 2 Painting: fill="none" with no visible stroke paints nothing (unless a descendant <tspan> sets a fill).
   const rootHasNoFill = fillPaint.kind === 'none';
 
-  const baseFontSize = Math.max(1, parseLength(style['font-size'], vh, 16) ?? 16);
+  // W3C CSS/SVG: font-size in % or em is relative to the parent's computed font-size, never viewport height.
+  const baseFontSize = Math.max(1, parseLength(style['font-size'], parentFontSize, parentFontSize) ?? parentFontSize);
   const baseWeight = parseFontWeight(style['font-weight']);
   const baseItalic = /italic|oblique/i.test(style['font-style'] ?? '');
   const baseColor = fillPaint.kind === 'color' ? fillPaint.color : '#000000';
   const baseFillOpacity = rootHasNoFill ? 0 : parseOpacity(style['fill-opacity']) * (fillPaint.kind === 'color' ? fillPaint.alpha : 1);
-  const baseDeco = (style['text-decoration'] ?? '').toLowerCase();
+  const baseDeco = (style['text-decoration'] ?? inlineDecl['text-decoration'] ?? el.getAttribute('text-decoration') ?? '').toLowerCase();
   const baseUnderline = baseDeco.includes('underline');
   const baseStrike = baseDeco.includes('line-through');
 
-  const rootXList = numbers(el.getAttribute('x'));
-  const rootYList = numbers(el.getAttribute('y'));
-  const rootDxList = numbers(el.getAttribute('dx'));
-  const rootDyList = numbers(el.getAttribute('dy'));
+  const rootXList = parseLengthList(el.getAttribute('x'), vw, baseFontSize);
+  const rootYList = parseLengthList(el.getAttribute('y'), vh, baseFontSize);
+  const rootDxList = parseLengthList(el.getAttribute('dx'), vw, baseFontSize);
+  const rootDyList = parseLengthList(el.getAttribute('dy'), vh, baseFontSize);
   if (
     rootXList.length > 1 || rootYList.length > 1
     || rootDxList.some((v) => Math.abs(v) > 1e-4)
@@ -264,9 +367,10 @@ export function buildExternalText(
   const segs: Segment[] = [];
   let unrepresentable = false;
 
-  const walkNode = (node: Node, curStyle: Style, href?: string, depth = 0): void => {
+  const walkNode = (node: Node, curStyle: Style, curFontSize: number, href?: string, depth = 0): void => {
     if (unrepresentable || depth > 16) return;
     if (node.nodeType === 3) {
+      if (curStyle.visibility === 'hidden' || curStyle.visibility === 'collapse') return;
       const raw = node.textContent ?? '';
       if (!raw) return;
       const fp = parsePaint(curStyle.fill ?? (rootHasNoFill ? 'none' : baseColor), curStyle.color);
@@ -290,26 +394,32 @@ export function buildExternalText(
     const child = node as Element;
     const tag = child.localName.toLowerCase();
     if (tag !== 'tspan' && tag !== 'a') return;
+
+    const childStyle = computeStyle(child, sheet, curStyle);
+    if (childStyle.display === 'none') return;
+
     if (child.hasAttribute('textLength') || child.hasAttribute('rotate')) { unrepresentable = true; return; }
-    const cx = numbers(child.getAttribute('x'));
-    const cy = numbers(child.getAttribute('y'));
-    const cdx = numbers(child.getAttribute('dx'));
-    const cdy = numbers(child.getAttribute('dy'));
+    const childFs = Math.max(1, parseLength(childStyle['font-size'], curFontSize, curFontSize) ?? curFontSize);
+    if (Math.abs(childFs - baseFontSize) > 0.5) { unrepresentable = true; return; }
+
+    const cx = parseLengthList(child.getAttribute('x'), vw, childFs);
+    const cy = parseLengthList(child.getAttribute('y'), vh, childFs);
+    const cdx = parseLengthList(child.getAttribute('dx'), vw, childFs);
+    const cdy = parseLengthList(child.getAttribute('dy'), vh, childFs);
     // W3C SVG 2: any non-zero dx shifts the current text position and cannot be dropped silently.
     if (cx.length > 1 || cy.length > 1 || cdx.some((v) => Math.abs(v) > 1e-4) || cdy.length > 1) {
       unrepresentable = true;
       return;
     }
 
-    const childStyle = computeStyle(child, sheet, curStyle);
     const childStroke = parsePaint(childStyle.stroke, childStyle.color);
-    const childStrokeW = parseLength(childStyle['stroke-width'], Math.hypot(vw, vh) / Math.SQRT2, 16) ?? 0;
+    const childStrokeW = parseLength(childStyle['stroke-width'], Math.hypot(vw, vh) / Math.SQRT2, childFs) ?? 0;
     if (childStroke.kind !== 'none' && childStrokeW > 0) { unrepresentable = true; return; }
 
-    const childFs = parseLength(childStyle['font-size'], vh, baseFontSize) ?? baseFontSize;
-    if (Math.abs(childFs - baseFontSize) > 0.5) { unrepresentable = true; return; }
-
+    const nextX = cx.length === 1 ? cx[0] : null;
+    const hasPriorContent = segs.some((s) => s.text.trim().length > 0);
     let newLine = false;
+
     if (cy.length === 1) {
       if (firstY === null) {
         firstY = cy[0];
@@ -318,28 +428,30 @@ export function buildExternalText(
         const delta = cy[0] - curY;
         if (delta > 0) lineDys.push(delta);
         curY = cy[0];
-        newLine = segs.length > 0;
+        newLine = hasPriorContent;
       }
-    } else if (child.hasAttribute('dy')) {
-      const dyVal = parseLength(child.getAttribute('dy'), vh, childFs) ?? 0;
+    } else if (cdy.length === 1) {
+      const dyVal = cdy[0];
       if (Math.abs(dyVal) > baseFontSize * 0.25) {
+        // W3C SVG 2: dy without an explicit x matching line-start continues horizontally (staircase), not a carriage return.
+        if (hasPriorContent && (nextX === null || (firstX !== null && Math.abs(nextX - firstX) > 0.5))) {
+          unrepresentable = true;
+          return;
+        }
         if (dyVal > 0) lineDys.push(dyVal);
         curY += dyVal;
-        newLine = segs.length > 0;
+        newLine = hasPriorContent;
       } else if (Math.abs(dyVal) > 1e-4) {
-        // Sub-line baseline shift (e.g. subscript/superscript via small dy) -> raster fallback
         unrepresentable = true;
         return;
       }
     }
 
-    // W3C SVG 2: an explicit `x` repositions the segment horizontally.
-    // Allowed only for the first position or matching line-start `x` on a new line; any other `x` falls back to raster.
-    const nextX = cx.length === 1 ? cx[0] : null;
+    // W3C SVG 2: explicit `x` repositions horizontally; allowed only for first position or matching line-start on a new line.
     if (nextX !== null) {
       if (firstX === null) {
         firstX = nextX;
-      } else if (!newLine && segs.some((s) => s.text.trim().length > 0)) {
+      } else if (!newLine && hasPriorContent) {
         unrepresentable = true;
         return;
       } else if (newLine && Math.abs(nextX - firstX) > 0.5) {
@@ -352,10 +464,10 @@ export function buildExternalText(
     }
     const rawHref = tag === 'a' ? (child.getAttribute('href') ?? child.getAttribute('xlink:href') ?? undefined) : undefined;
     const nextHref = rawHref && SAFE_HREF_RE.test(rawHref) ? rawHref : href;
-    for (const grand of Array.from(child.childNodes)) walkNode(grand, childStyle, nextHref, depth + 1);
+    for (const grand of Array.from(child.childNodes)) walkNode(grand, childStyle, childFs, nextHref, depth + 1);
   };
 
-  for (const child of Array.from(el.childNodes)) walkNode(child, style, parentHref, 0);
+  for (const child of Array.from(el.childNodes)) walkNode(child, style, baseFontSize, parentHref, 0);
   if (unrepresentable) return { ok: false, reasons: ['text'] };
 
   // If no segment paints anything (e.g. fill="none" everywhere), skip rather than turning it black.
@@ -441,7 +553,12 @@ export function buildExternalText(
   const pad = Math.max(0, (baseFontSize * lineHeight - baseFontSize) / 2);
   const localTopY = localBaseY - (baseFontSize * 0.8 + pad);
   const lines = fullText.split('\n');
-  const estLocalW = Math.max(baseFontSize, Math.max(...lines.map((l) => l.length)) * baseFontSize * 0.56);
+  const family = cleanFontFamily(style['font-family']);
+  const fontSpec = fontFor({ fontFamily: family, fontSize: baseFontSize, fontWeight: baseWeight, italic: baseItalic });
+  const measuredWidths = lines.map((ln) => measureTextLineWidth(ln, fontSpec, letterSpacing));
+  const estLocalW = measuredWidths.every((w): w is number => w !== null)
+    ? Math.max(baseFontSize, ...measuredWidths)
+    : Math.max(baseFontSize, Math.max(...lines.map((l) => l.length)) * baseFontSize * 0.56 + Math.max(0, Math.max(...lines.map((l) => l.length)) - 1) * letterSpacing);
   const localLeftX = align === 'center' ? localBaseX - estLocalW / 2 : align === 'right' ? localBaseX - estLocalW : localBaseX;
 
   let x = localLeftX;
@@ -464,7 +581,7 @@ export function buildExternalText(
     x,
     y,
     width: 0,
-    fontFamily: cleanFontFamily(style['font-family']),
+    fontFamily: family,
     fontSize,
     fontWeight: baseWeight,
     lineHeight,
@@ -482,5 +599,7 @@ export function buildExternalText(
 
   const estW = isPlainTranslateScale(ctm) ? estLocalW * ctm[0] : estLocalW;
   const estH = lines.length * fontSize * lineHeight;
-  return { ok: true, layer, box: { x, y, w: estW, h: estH } };
+  const rawBox = { x, y, w: estW, h: estH };
+  const box = transform ? mapBox(transform, rawBox) : rawBox;
+  return { ok: true, layer, box };
 }

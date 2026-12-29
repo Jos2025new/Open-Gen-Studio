@@ -30,6 +30,8 @@ import { addDoc, getDoc } from '../src/engine/design/docActions';
 import { useStore } from '../src/store/store';
 import { exportDocToSearchablePdf } from '../src/engine/pdf/pdfSelectableExport';
 import { decodeOgsSvgCode } from '../src/engine/design/codes/codeImport';
+import { hasStyledRuns } from '../src/engine/design/textLayout';
+import { formatListParagraph } from '../src/engine/design/richText';
 import { PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { unzlibSync } from 'fflate';
 
@@ -45,7 +47,7 @@ function fakeRasterizer(calls: Array<{ reasons: string[]; text: boolean }> = [])
 const exportDeps = {
   rasterHref: async () => null,
   layout: (l: TextLayer) => ({
-    lines: l.text.split('\n'),
+    lines: l.text.split('\n').map((p, idx) => (l.listStyle && l.listStyle !== 'none' ? formatListParagraph(p, l.listStyle, idx) : p)),
     width: l.width > 0 ? l.width : Math.max(40, l.text.length * l.fontSize * 0.6),
     lineHeightPx: l.fontSize * l.lineHeight,
   }),
@@ -119,16 +121,70 @@ describe('Engine interchange: editable SVG text & fallbacks', () => {
     expect(res.report.rasterized).toBe(0);
   });
 
-  it('honors external edits to <text> when data-ogs-text metadata is stale', async () => {
+  it('honors external edits to <text> (characters, fill, font-size, transform) when data-ogs-text is stale, and round-trips listStyle', async () => {
     const doc = createDoc('StaleMeta', 400, 200, null);
-    doc.layers = [newTextLayer('Label', 'ORIGINAL', { x: 20, y: 30, width: 200 }, { fontSize: 24, color: '#111111' })];
+    doc.layers = [
+      newTextLayer('Label', 'ORIGINAL', { x: 20, y: 30, width: 200 }, { fontSize: 24, color: '#111111' }),
+      newTextLayer('Bullets', 'Item A\nItem B', { x: 20, y: 100, width: 200 }, { fontSize: 16, color: '#222222', listStyle: 'bullet' }),
+    ];
     const svg = await docToSvg(doc, exportDeps);
-    const externallyEdited = svg.replace('>ORIGINAL<', '>EDITED<');
-    const imported = await importSvg(externallyEdited, 'stale-reimport', fakeRasterizer());
-    expect('error' in imported).toBe(false);
-    if ('error' in imported) return;
-    const tl = imported.doc.layers.find((l): l is TextLayer => l.type === 'text');
-    expect(tl?.text).toBe('EDITED');
+
+    // 1. Intact round-trip preserves listStyle: 'bullet'
+    const intact = await importSvg(svg, 'intact-list', fakeRasterizer());
+    expect('error' in intact).toBe(false);
+    if ('error' in intact) return;
+    const rtList = intact.doc.layers[1] as TextLayer;
+    expect(rtList.listStyle).toBe('bullet');
+    expect(rtList.text).toBe('Item A\nItem B');
+
+    // 2. External character edit
+    const charEdited = svg.replace('>ORIGINAL<', '>EDITED<');
+    const impChar = await importSvg(charEdited, 'char-edit', fakeRasterizer());
+    expect('error' in impChar).toBe(false);
+    if ('error' in impChar) return;
+    expect((impChar.doc.layers[0] as TextLayer).text).toBe('EDITED');
+
+    // 3. External style/size/transform edit without changing characters
+    const styleEdited = svg
+      .replace('fill="#111111"', 'fill="#ff0000"')
+      .replace('font-size="24"', 'font-size="64"')
+      .replace('<text xml:space="preserve"', '<text transform="translate(100 80) rotate(45)" xml:space="preserve"');
+    const impStyle = await importSvg(styleEdited, 'style-edit', fakeRasterizer());
+    expect('error' in impStyle).toBe(false);
+    if ('error' in impStyle) return;
+    const tl = impStyle.doc.layers[0] as TextLayer;
+    expect(tl.color).toBe('#ff0000');
+    expect(tl.fontSize).toBeCloseTo(64, 1);
+    expect(tl.transform).toBeDefined();
+  });
+
+  it('handles SVG 2 text units (% font-size/x), hidden tspans, CSS writing-mode/text-decoration, dy staircase, and fill=none + visible tspan', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">
+      <style>.vert { writing-mode: vertical-rl; }</style>
+      <text x="50%" y="50" font-size="100%" text-decoration="underline line-through" fill="#111111">Visible<tspan display="none">SECRET</tspan><tspan visibility="hidden">HIDDEN</tspan></text>
+      <text class="vert" x="50" y="100">VertCSS</text>
+      <text x="20" y="200">Hello <tspan dy="30">Stair</tspan></text>
+      <text fill="none" x="20" y="260">Ghost<tspan fill="#000000">Ink</tspan></text>
+    </svg>`;
+    const calls: Array<{ reasons: string[]; text: boolean }> = [];
+    const res = await importSvg(svg, 'svg2-text-edges', fakeRasterizer(calls));
+    expect('error' in res).toBe(false);
+    if ('error' in res) return;
+    // vert CSS + dy staircase rasterize; first and last stay editable
+    expect(res.report.rasterized).toBe(2);
+    expect(calls.map((c) => c.reasons[0])).toEqual(['vertical text', 'text']);
+
+    const t1 = res.doc.layers[0] as TextLayer;
+    expect(t1.text).toBe('Visible');
+    expect(t1.fontSize).toBeCloseTo(16, 1);
+    expect(t1.x).toBeCloseTo(300, 1);
+    expect(t1.underline).toBe(true);
+    expect(t1.strike).toBe(true);
+
+    const t4 = res.doc.layers[3] as TextLayer;
+    expect(t4.colorOpacity).toBe(0);
+    expect(t4.runs?.[0]).toMatchObject({ colorOpacity: 1 });
+    expect(hasStyledRuns(t4)).toBe(true);
   });
 });
 
@@ -207,6 +263,35 @@ describe('Engine interchange: lossless OGS -> SVG -> OGS round-trip', () => {
     expect(rtBc.codeSpec?.params.data).toBe('OGS-2026');
     expect(rtBc.codeSpec?.textLayerId).toBe(rtBcText.id);
     expect(rtBcText.id).not.toBe(bcText.id);
+
+    // Even if the barcode label <text> is edited externally (stale data-ogs-text), textLayerId STILL remaps!
+    const editedLabelSvg = svg.replace(`>${bc.barcode.displayText}<`, '>EDITED-LABEL<');
+    const impEdited = await importSvg(editedLabelSvg, 'RT-edited-label', fakeRasterizer());
+    expect('error' in impEdited).toBe(false);
+    if ('error' in impEdited) return;
+    const impBc = impEdited.doc.layers[2] as VectorLayer;
+    const impBcTxt = impEdited.doc.layers[3] as TextLayer;
+    expect(impBcTxt.text).toBe('EDITED-LABEL');
+    expect(impBc.codeSpec?.textLayerId).toBe(impBcTxt.id);
+  });
+
+  it('pure-Node decodeOgsSvgCode scopes color/logo extraction strictly to the data-ogs-code element', () => {
+    const origDomParser = globalThis.DOMParser;
+    // @ts-expect-error simulating pure-Node environment without DOMParser
+    globalThis.DOMParser = undefined;
+    try {
+      const multiLayerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">
+        <g id="layer1"><rect width="400" height="400" fill="#ff0000"/><path d="M0 0 L10 10" fill="#ff0000"/><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" width="10" height="10"/></g>
+        <g id="qrLayer" data-ogs-code="{&quot;mode&quot;:&quot;qr&quot;,&quot;qr&quot;:{&quot;data&quot;:&quot;SCOPED&quot;,&quot;fgColor&quot;:&quot;#111111&quot;,&quot;bgColor&quot;:&quot;#ffffff&quot;,&quot;showBackground&quot;:true}}"><rect width="100" height="100" fill="#eeeeee"/><path d="M0 0 L5 5" fill="#123456"/></g>
+      </svg>`;
+      const decoded = decodeOgsSvgCode(multiLayerSvg);
+      expect(decoded?.mode).toBe('qr');
+      expect(decoded?.qrParams?.fgColor).toBe('#123456');
+      expect(decoded?.qrParams?.bgColor).toBe('#eeeeee');
+      expect(decoded?.qrParams?.logoDataUrl).toBeUndefined();
+    } finally {
+      globalThis.DOMParser = origDomParser;
+    }
   });
 });
 
@@ -288,6 +373,53 @@ describe('Engine interchange: long external QR paths & objectBoundingBox gradien
     const finderChunk = vec.shapes.find((s) => (s.d ?? '').includes('M 0 0 L 70 0'));
     expect(finderChunk?.d).toContain('M 10 10 L 60 10');
     expect(finderChunk?.d).toContain('M 20 20 L 50 20');
+  });
+
+  it('preserves full raster hint box when a > 20k compound path has a clip-path', async () => {
+    const parts: string[] = [];
+    for (let r = 0; r < 25; r++) {
+      for (let c = 0; c < 25; c++) {
+        const x = c * 10, y = r * 10;
+        parts.push(`M ${x} ${y} L ${x + 8} ${y} L ${x + 8} ${y + 8} L ${x} ${y + 8} Z`);
+      }
+    }
+    const bigD = parts.join(' ');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">
+      <defs><clipPath id="cp"><circle cx="125" cy="125" r="120"/></clipPath></defs>
+      <path d="${bigD}" fill="#000000" clip-path="url(#cp)"/>
+    </svg>`;
+    const boxes: Array<{ w: number; h: number }> = [];
+    const res = await importSvg(svg, 'clipped-big-path', async (item) => {
+      boxes.push({ w: item.hint.w, h: item.hint.h });
+      return { box: item.hint, canvas: { width: 16, height: 16 } as HTMLCanvasElement, engine: 'browser' };
+    });
+    expect('error' in res).toBe(false);
+    if ('error' in res) return;
+    expect(res.report.rasterized).toBe(1);
+    // Full path is 248x248 (+ stroke margin >= 248), never truncated to chunks[0] (~210)
+    expect(boxes[0].w).toBeGreaterThanOrEqual(248);
+    expect(boxes[0].h).toBeGreaterThanOrEqual(248);
+  });
+
+  it('computes exact objectBoundingBox linear gradient angle under non-uniform ctm scale(4 1)', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="200">
+      <defs>
+        <linearGradient id="diag" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ff0000"/>
+          <stop offset="100%" stop-color="#0000ff"/>
+        </linearGradient>
+      </defs>
+      <rect width="100" height="100" transform="scale(4 1)" fill="url(#diag)"/>
+    </svg>`;
+    const res = await importSvg(svg, 'obb-ctm-scale', fakeRasterizer());
+    expect('error' in res).toBe(false);
+    if ('error' in res) return;
+    const g = (res.doc.layers[0] as VectorLayer).shapes[0].fillGradient!;
+    expect(g.kind).toBe('linear');
+    expect(g.x1).toBeCloseTo(0, 2);
+    expect(g.y1).toBeCloseTo(0, 2);
+    expect(g.x2).toBeCloseTo(800 / 17, 1); // 47.06
+    expect(g.y2).toBeCloseTo(3200 / 17, 1); // 188.24
   });
 
   it('imports objectBoundingBox linear (including diagonal on non-square) and square radial gradients as editable', async () => {
@@ -408,13 +540,17 @@ describe('Engine interchange: clipboard paste & selectable PDF pathTransform', (
       const isFlate = st.dict.get(PDFName.of('Filter'))?.toString().includes('FlateDecode');
       return new TextDecoder('latin1').decode(isFlate ? unzlibSync(st.contents) : st.contents);
     }).join('\n');
-    // Transformed path coordinates: x=120px, y=80px..180px, width 100px (scaled by PX_TO_PT inside pdf-lib's cm)
-    expect(ops).toContain('120');
-    expect(ops).toContain('220');
-    // Dash array [4*1.5, 2*1.5] = [6, 3] and round line cap (1 J)
+    // drawSvgPath must NOT emit 0.75 scaling in cm (prevents double-scaling w and d by 0.75^2)
+    expect(ops).not.toMatch(/0\.75\s+0\s+0\s+-0\.75\s+0\s+0\s+cm/);
+    // Pre-scaled transformed path vertices in PDF points: (120px, 80px) -> (90pt, 60pt); (220px, 180px) -> (165pt, 135pt)
+    expect(ops).toMatch(/\b90\s+60\s+m\b/);
+    expect(ops).toMatch(/\b165\s+60\s+l\b/);
+    expect(ops).toMatch(/\b165\s+135\s+l\b/);
+    // Exact stroke width 2px * 0.75 = 1.5pt, dash array [4*1.5, 2*1.5] = [6, 3] pt, and round cap (1 J)
+    expect(ops).toMatch(/\b1\.5\s+w\b/);
     expect(ops).toMatch(/\[\s*6(?:\.0+)?\s+3(?:\.0+)?\s*\]\s+0\s+d/);
     expect(ops).toMatch(/\b1\s+J\b/);
-    // Rounded rotated rect emits cubic Bézier curves ('c' operator)
-    expect(ops).toMatch(/\bc\b/);
+    // Rounded rotated rect emits cubic Bézier curves ('c' operator with 6 numeric args)
+    expect(ops).toMatch(/-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+c\b/);
   });
 });

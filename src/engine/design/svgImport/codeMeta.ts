@@ -1,6 +1,7 @@
 import type { VectorLayer } from '../../types';
 import type { BarcodeSymbology } from '../codes/barcodeEncoder';
 import type { BarcodeRenderParams, QrRenderParams } from '../codes/codeRender';
+import { declarations } from './styles';
 
 const SAFE_LOGO_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
 
@@ -17,7 +18,7 @@ export interface DecodedLayerCodeMeta {
   barcodeParams?: Partial<BarcodeRenderParams>;
 }
 
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,6}$/;
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const QR_ECCS = new Set(['L', 'M', 'Q', 'H']);
 const QR_MODULES = new Set(['square', 'rounded', 'dots', 'diamond']);
 const QR_CORNERS = new Set(['square', 'rounded', 'dot']);
@@ -87,7 +88,8 @@ export function encodeLayerCodeMeta(codeSpec: NonNullable<VectorLayer['codeSpec'
 
 function readDomHexFill(el: Element | null | undefined): string | undefined {
   if (!el) return undefined;
-  return asHex(el.getAttribute('fill'));
+  const styleFill = declarations(el.getAttribute('style') ?? '').fill;
+  return asHex(styleFill ?? el.getAttribute('fill'));
 }
 
 function buildDecodedMeta(
@@ -172,7 +174,41 @@ function readTagAttr(tagMarkup: string, attrName: string): string | undefined {
   return m ? unescapeXmlAttr(m[1] ?? m[2] ?? '') : undefined;
 }
 
-/** Parses an SVG string via DOMParser (with pure-Node fallback when DOMParser is absent) and decodes `data-ogs-code`. */
+/** Extracts the balanced XML subtree of the first element carrying `data-ogs-code` (for pure-Node fallback). */
+function extractTaggedSubtree(svgText: string): string | null {
+  const attrPos = svgText.indexOf('data-ogs-code');
+  if (attrPos < 0) return null;
+  const openStart = svgText.lastIndexOf('<', attrPos);
+  if (openStart < 0) return null;
+  const tagMatch = /^<([A-Za-z_][\w:-]*)\b/.exec(svgText.slice(openStart));
+  if (!tagMatch) return null;
+  const tagName = tagMatch[1];
+  // Find end of opening tag respecting quoted attribute values
+  let i = openStart + tagMatch[0].length;
+  let quote = '';
+  while (i < svgText.length) {
+    const ch = svgText[i];
+    if (quote) { if (ch === quote) quote = ''; }
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '>') break;
+    i++;
+  }
+  if (i >= svgText.length) return null;
+  if (svgText[i - 1] === '/') return svgText.slice(openStart, i + 1);
+  // Walk balanced open/close tags of `tagName`
+  const tokenRe = new RegExp(`<(/?)${tagName}\\b[^>]*?(/?)>`, 'gi');
+  tokenRe.lastIndex = i + 1;
+  let depth = 1;
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(svgText)) !== null) {
+    if (m[1] === '/') depth--;
+    else if (m[2] !== '/') depth++;
+    if (depth === 0) return svgText.slice(openStart, m.index + m[0].length);
+  }
+  return svgText.slice(openStart);
+}
+
+/** Parses an SVG string via DOMParser (with scoped pure-Node fallback when DOMParser is absent) and decodes `data-ogs-code`. */
 export function decodeOgsSvgCodeDom(svgText: string): DecodedLayerCodeMeta | null {
   if (!svgText.includes('data-ogs-code')) return null;
   if (typeof DOMParser !== 'undefined') {
@@ -188,15 +224,22 @@ export function decodeOgsSvgCodeDom(svgText: string): DecodedLayerCodeMeta | nul
       return null;
     }
   }
-  // Pure-Node fallback (CLI / non-jsdom tests)
-  const rawAttr = readTagAttr(svgText, 'data-ogs-code');
+  // Pure-Node fallback scoped strictly to the element owning `data-ogs-code`
+  const scope = extractTaggedSubtree(svgText);
+  if (!scope) return null;
+  const rawAttr = readTagAttr(scope, 'data-ogs-code');
   if (!rawAttr) return null;
-  const rectTags = [...svgText.matchAll(/<rect\b[^>]*>/gi)].map((m) => m[0]);
+  const rectTags = [...scope.matchAll(/<rect\b[^>]*>/gi)].map((m) => m[0]);
   const bgRect = rectTags.find((t) => !/\bdata-ogs-logo-bg\s*=/i.test(t) && readTagAttr(t, 'data-ogs') !== 'text-deco');
-  const rectFill = asHex(bgRect ? readTagAttr(bgRect, 'fill') : undefined);
-  const pathTag = /<path\b[^>]*>/i.exec(svgText)?.[0];
-  const pathFill = asHex(pathTag ? readTagAttr(pathTag, 'fill') : undefined);
-  const imgTag = /<image\b[^>]*>/i.exec(svgText)?.[0];
+  const readTagFill = (t: string | undefined) => {
+    if (!t) return undefined;
+    const st = readTagAttr(t, 'style');
+    return asHex((st ? declarations(st).fill : undefined) ?? readTagAttr(t, 'fill'));
+  };
+  const rectFill = readTagFill(bgRect);
+  const pathTag = /<path\b[^>]*>/i.exec(scope)?.[0];
+  const pathFill = readTagFill(pathTag);
+  const imgTag = /<image\b[^>]*>/i.exec(scope)?.[0];
   const rawLogoHref = imgTag ? (readTagAttr(imgTag, 'href') ?? readTagAttr(imgTag, 'xlink:href')) : undefined;
   return buildDecodedMeta(rawAttr, rectFill, pathFill, rawLogoHref);
 }

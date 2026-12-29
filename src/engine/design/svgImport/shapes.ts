@@ -146,12 +146,14 @@ export function buildShape(el: Element, style: Style, c: ShapeCtx): ShapeOutcome
       return { type: 'path', d: dStr, box0: box, ...box, ...base, strokeWidth: sw * k, ...(typeof blur === 'number' ? { blur: blur * k } : {}) } as ShapeSpec;
     };
     if (p.d.length > MAX_PATH_LENGTH) {
-      const chunks = p.subpaths > 1 ? splitPathSubpaths(p.d, MAX_PATH_LENGTH) : null;
+      // Only split when the element will stay editable (no raster reasons, no blur/markers that change under splitting).
+      const canSplit = !reasons.length && p.subpaths > 1 && typeof blur !== 'number' && !ends.markerStart && !ends.markerEnd;
+      const chunks = canSplit ? splitPathSubpaths(p.d, MAX_PATH_LENGTH) : null;
       if (chunks && chunks.length > 0) {
         shape = makePathShape(chunks[0].d, chunks[0].box);
         if (chunks.length > 1) extraShapes = chunks.slice(1).map((ch) => makePathShape(ch.d, ch.box));
       } else {
-        reasons.push('long path');
+        if (!reasons.length) reasons.push('long path');
         shape = makePathShape(p.d, p.box);
       }
     } else {

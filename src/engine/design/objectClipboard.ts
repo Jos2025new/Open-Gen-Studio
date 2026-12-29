@@ -117,8 +117,10 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
   const sBox = picksBox(shapes);
   if (sBox) boxes.push(sBox);
   for (const tl of textLayers) {
-    const estW = tl.width > 0 ? tl.width : Math.max(tl.fontSize, tl.text.length * tl.fontSize * 0.56);
-    const estH = Math.max(1, tl.text.split('\n').length) * tl.fontSize * tl.lineHeight;
+    const lines = tl.text.split('\n');
+    const maxCols = Math.max(1, ...lines.map((ln) => ln.length));
+    const estW = tl.width > 0 ? tl.width : Math.max(tl.fontSize, maxCols * tl.fontSize * 0.56);
+    const estH = Math.max(1, lines.length) * tl.fontSize * tl.lineHeight;
     boxes.push({ x: tl.x, y: tl.y, w: estW, h: estH });
   }
   if (!boxes.length) return null;
@@ -138,7 +140,12 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
     const dst = addedLayers[i];
     if (src.type === 'vector' && src.codeSpec?.textLayerId && dst.type === 'vector' && dst.codeSpec) {
       const mapped = idMap.get(src.codeSpec.textLayerId);
-      if (mapped) addedLayers[i] = { ...dst, codeSpec: { ...dst.codeSpec, textLayerId: mapped } };
+      addedLayers[i] = {
+        ...dst,
+        codeSpec: mapped
+          ? { ...dst.codeSpec, textLayerId: mapped }
+          : { kind: dst.codeSpec.kind, params: dst.codeSpec.params },
+      };
     }
   }
   const picks: ObjectPick[] = addedLayers
@@ -150,7 +157,7 @@ export async function pasteSvgText(sessionId: string, docId: string, text: strin
     activeLayerId: addedLayers[addedLayers.length - 1]?.id ?? d.activeLayerId,
     updatedAt: Date.now(),
   }));
-  if (picks.length) setObjectPicks(docId, picks);
+  setObjectPicks(docId, picks);
   return addedLayers.flatMap((l) => (l.type === 'vector' ? l.shapes.map((s) => s.id) : [l.id]));
 }
 
