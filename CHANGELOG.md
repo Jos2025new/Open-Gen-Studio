@@ -1,10 +1,36 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [099](docs/history/099-desktop-tauri-settings-welcome-seo.md) (`v0.6.0+`, 2026-12-20).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [115](docs/history/115-text-justify-paragraph.md) (`v0.6.0+`, 2026-12-27).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## En preparación (tras `v0.6.0`)
+
+### Justificación y párrafo estilo Illustrator + paridad de texto del agente (2026-12-27) · [115](docs/history/115-text-justify-paragraph.md)
+- **Justificación tipográfica y ajustes de párrafo:** 7 modos de alineación (`left`, `center`, `right`, `justify-left`, `justify-center`, `justify-right`, `justify-all`), popover `Justification…` (espaciado de palabras, letras, escala horizontal de glifo y última línea / palabra suelta) y sección plegable `Paragraph (pt)` (sangrías izquierda/derecha/primera línea y espacio antes/después), coherentes en lienzo, SVG, PDF/X-4 y PDF buscable (`TJ/Tc/Tz` en bloque único).
+- **Paridad completa del agente en texto:** `designer.layer.add_text` y `designer.layer.set` soportan formato enriquecido por rango (`runs`), encabezados (`headingLevel`), listas (`listStyle`), sangría (`indent`), enlaces (`href`) y cambio de ancho de caja (`width`), y `designer.doc.read` expone el resumen tipográfico de cada capa de texto.
+
+### PDF Studio local, formato enriquecido por selección y mejoras de Designer (2026-12-27) · [114](docs/history/114-pdf-studio.md)
+- **PDF Studio 100 % local (sin recomprimir):** visor e inspector PDF integrado (`Page`, `Text`, `Info & Outline`), división por secciones o rangos, unión, reorden/rotación/duplicado/eliminación de páginas, sellos vectoriales, edición de metadatos, generación de índice (TOC) y 12 comandos `designer.pdf.*` para el agente.
+- **Ida y vuelta editable y PDF buscable:** apertura de páginas PDF como capas editables en Designer y exportación de PDF multipágina con texto real seleccionable y fuente TrueType `Inter` embebida.
+- **Formato enriquecido por selección y maquetación:** `B/I/U/S` aplicado por rango seleccionado (`runs[]`), `Scale content` al redimensionar páginas, `Arrange pages` en 5 disposiciones (`Side by side`, `Horizontal stack`, `Magazine spreads`, `Grid`, `Vertical stack`) y `Group by page`.
+
+### MCP integrado con consentimiento granular y detección de claves de entorno (2026-12-26/27) · [112](docs/history/112-env-keys-mcp-consent.md), [113](docs/history/113-agent-mcp-install.md)
+- **Soporte MCP (HTTP/SSE y `stdio` local):** conecta servidores MCP propios o de terceros alineados al protocolo `2026-07-28`, con consentimiento explícito al instalar/conectar/cambiar herramientas, verificación anti-rug-pull por llamada y 7 comandos `mcp.*` para el agente.
+- **Detección rápida de claves:** botón `Detect` para importar claves ya configuradas en tu entorno local sin copiarlas a mano.
+
+### Proveedores gratis en 1–2 clics, gateways locales y tus propias suscripciones (2026-12-26) · [110](docs/history/110-models-access-free-gateways.md), [111](docs/history/111-wave2-host-subscriptions.md)
+- **Inicio sin fricción:** conexión guiada en un clic a **OpenRouter Free** (OAuth PKCE) y soporte para **NVIDIA NIM**.
+- **Gateways locales y tus suscripciones:** conecta modelos locales compatibles con OpenAI (**Ollama**, **LM Studio**, **vLLM** en loopback) y reutiliza tus cuentas activas de **Claude**, **Codex** o **Antigravity** desde **Settings → Models & Access**.
+
+### Studio Board pizarra, propiedades de documento/página y aceleración GPU opcional (2026-12-24/25) · [107](docs/history/107-agent-commands-desktop-gpu.md), [108](docs/history/108-studio-board-whiteboard-nodes.md), [109](docs/history/109-doc-pages-props-outline.md)
+- **Aceleración GPU opcional (`Auto / GPU / CPU`):** aprovecha la GPU dedicada en escritorio (Windows/Linux) para capas, modos de fusión y efectos en Designer.
+- **Studio Board renovado:** Designer embebido en modo pizarra vectorial con lienzo infinito y borrador vectorial, Nodes embebido con historial compartido y exportación simple multipágina.
+- **Propiedades semánticas y Outline jerárquico:** metadatos de documento, roles de página (`cover`, `toc`, `section`, `body`, `appendix`, `back-cover`) sincronizados con el panel `Outline` y marcadores PDF.
+
+### Projects, importación de documentos, perfiles de chat y Export Pro (2026-12-21 a 2026-12-24) · [100](docs/history/100-projects-documents-browse-save-recovery.md)–[106](docs/history/106-studio-icons-sidebar.md)
+- **Projects y Documents:** organiza sesiones, assets, Library y archivos (`PDF`, `DOCX`, `MD`, `TXT`, `SVG`) por proyecto, con gestor `Browse`, recuperación de guardado y comandos `projects.*` / `documents.*` para el agente.
+- **Perfiles de chat, presets y pulido UX:** nuevos presets de documento (incluido A4 300 dpi), importación ZIP, mejoras de Export Pro, barra lateral y accesibilidad visual.
 
 ### Desktop Tauri v2, Settings centrado, Sidebar redimensionable, Welcome launcher y README bilingüe (2026-12-19/20) · [099](docs/history/099-desktop-tauri-settings-welcome-seo.md)
 - **Instaladores de escritorio (Tauri v2):** servidor local autónomo sin Vite (`server/standalone.mjs`) y empaquetado con Node 22 + `sharp` para **Windows** (`.exe` NSIS / `.msi`) y **Linux** (`.AppImage` / `.deb`), con workflow automático en GitHub Actions.
