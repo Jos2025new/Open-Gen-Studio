@@ -28,8 +28,10 @@ import { WebResearchCard } from './WebResearchCard';
 type MetaFeedItem = Extract<FeedItem, { type: 'user' | 'assistant' | 'notice' | 'plan' | 'questions' | 'settings' | 'commands' | 'web_research' }>;
 
 function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?: string }) {
+  const [open, setOpen] = useState(false);
   const s = buildMessageMetaSummary(item);
   const shortTime = formatMessageTimeShort(item.createdAt, item.meta?.timeZone);
+  const detailText = s.detailParts.join(' · ');
   return (
     <div className={`msg-meta ${className}`.trim()} data-tip={s.tooltip} title={s.tooltip}>
       <span className="ws-badge">{s.spaceLabel}</span>
@@ -39,7 +41,21 @@ function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?:
       <time className="msg-time msg-time-short num" dateTime={new Date(item.createdAt).toISOString()}>
         {shortTime}
       </time>
-      {s.detailParts.length ? <span className="msg-meta-detail">{s.detailParts.join(' · ')}</span> : null}
+      {detailText ? (
+        <>
+          <button
+            type="button"
+            className={`msg-meta-more${open ? ' is-open' : ''}`}
+            aria-expanded={open}
+            aria-label={open ? 'Ocultar detalles del turno' : 'Mostrar detalles del turno'}
+            data-tip={detailText}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? '−' : '+'}
+          </button>
+          <span className={`msg-meta-detail${open ? '' : ' is-collapsed'}`}>{detailText}</span>
+        </>
+      ) : null}
     </div>
   );
 }

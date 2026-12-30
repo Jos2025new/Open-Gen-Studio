@@ -179,3 +179,30 @@
 /* Folded turn: one line, what it did after the time (ADR 0024 M). */
 .act-sum { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 32.5rem; }
 .act-sum::before { content: '·'; margin-right: 0.4375rem; }
+
+.msg-meta-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 999rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink-3, var(--ink-2));
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.msg-meta-more:hover,
+.msg-meta-more.is-open {
+  color: var(--ink);
+  border-color: var(--ink-3, var(--border));
+}
+
+.msg-meta-detail.is-collapsed {
+  display: none;
+}
