@@ -196,13 +196,32 @@ function UserMessage({ item, sessionId, onOpenProfile }: { item: Extract<FeedIte
 
 const ERROR_PROVIDERS = new Set(['OpenRouter', 'NanoGPT', 'Atlas Cloud', 'NVIDIA NIM', 'Local Gateway', 'Account']);
 
-function splitErrorNotice(text: string): { title: string; cause: string } {
+function splitCauseDetail(cause: string): { summary: string; extended?: string } {
+  const clean = cause.trim();
+  const nl = clean.indexOf('\n');
+  if (nl >= 0) {
+    const first = clean.slice(0, nl).trim();
+    return { summary: first.length > 90 ? `${first.slice(0, 87).trimEnd()}…` : first, extended: clean };
+  }
+  if (clean.length <= 90) return { summary: clean };
+  const sepMatch = clean.match(/^(.{20,85}?)(?:\.\s+|;\s+|:\s+|\s+—\s+)(.+)$/);
+  if (sepMatch) return { summary: sepMatch[1], extended: clean };
+  const cut = clean.slice(0, 87);
+  const space = cut.lastIndexOf(' ');
+  return { summary: `${(space > 40 ? cut.slice(0, space) : cut).trimEnd()}…`, extended: clean };
+}
+
+function splitErrorNotice(text: string): { title: string; cause: string; extended?: string } {
   const idx = text.indexOf(': ');
   if (idx > 0 && idx < 30) {
     const head = text.slice(0, idx);
-    if (ERROR_PROVIDERS.has(head)) return { title: `${head} request failed`, cause: text.slice(idx + 2) };
+    if (ERROR_PROVIDERS.has(head)) {
+      const { summary, extended } = splitCauseDetail(text.slice(idx + 2));
+      return { title: `${head} request failed`, cause: summary, ...(extended ? { extended } : {}) };
+    }
   }
-  return { title: 'Request failed', cause: text };
+  const { summary, extended } = splitCauseDetail(text);
+  return { title: 'Request failed', cause: summary, ...(extended ? { extended } : {}) };
 }
 
 export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionId: string }) {
@@ -221,6 +240,7 @@ export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionI
   const uncertain = useStore((s) => Boolean(ticketId && s.tickets[ticketId]?.sends.some((send) => send.status === 'uncertain') &&
     (item.uncertainTicketId || item.uncertainLlmTicketId || !s.sessions[sessionId]?.feed.some((f) => f.type === 'notice' && f.uncertainTicketId === ticketId))));
   const errorParts = item.level === 'error' ? splitErrorNotice(item.text) : null;
+  const moreDetail = item.detail || errorParts?.extended;
   return (
     <div className={`notice notice-${item.level}`}>
       <div className="notice-main">
@@ -264,6 +284,12 @@ export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionI
           ) : null}
         </div>
       </div>
+      {moreDetail ? (
+        <details className="notice-more">
+          <summary className="notice-more-toggle">Mostrar más</summary>
+          <div className="notice-more-body">{moreDetail}</div>
+        </details>
+      ) : null}
       {uncertain && ticketId && item.level === 'error' ? (
         <div className="notice-unknown">
           <button type="button" className="notice-unknown-toggle" aria-expanded={unknownOpen} onClick={() => setUnknownOpen((v) => !v)}>

@@ -33,6 +33,7 @@ import { addReplyToRequest, agentChoice, agentEngine, agentOf, agentNodeOf, chat
 import { findInvokedProfile } from '../../store/chatProfiles';
 import { uid } from '../../lib/id';
 import { offlineTurn } from './offlineTurn';
+import { webSearchUnavailableNotice } from './webSearchNotice';
 import { removeDraftNodes } from './planRun';
 import { llmTurn } from './llmTurn';
 import { claimLaneOfItem, enterLane, laneOfItem, laneState } from './lanes';
@@ -152,6 +153,10 @@ async function deliver(text: string, opts: { attachments?: string[]; agentNodeId
     if (choice.provider !== 'offline') {
       const why = hasLlmAccess(st, choice.provider) ? `No agent model is chosen for ${LLM_LABELS[choice.provider]}` : `${LLM_LABELS[choice.provider]} is not connected`;
       notice(sessionId, workspace, `${why}, so the local planner answers. Fix it in Settings → Models & Access.`, 'info', undefined, { runId });
+    }
+    if (get().composer.webResearch) {
+      const msg = webSearchUnavailableNotice({ provider: choice.provider, reason: 'offline' });
+      notice(sessionId, workspace, msg.text, 'info', undefined, { runId }, { detail: msg.detail });
     }
     await offlineTurn(sessionId, to.id, workspace, 'new', runId);
     return;

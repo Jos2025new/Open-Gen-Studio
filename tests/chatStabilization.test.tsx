@@ -17,10 +17,13 @@ vi.mock('../src/engine/catalog', async (orig) => ({
 }));
 
 import { NoticeView } from '../src/components/chat/FeedList';
+import { resolveProfileModelSubtitle } from '../src/components/chat/ChatHeader';
+import { AgentModelControls } from '../src/components/composer/AgentModelControls';
 import { SendDirect } from '../src/components/composer/SendDirect';
 import { ConnectedProviders } from '../src/components/shell/ConnectedProviders';
 import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import { SpendConfirm } from '../src/components/ui/SpendConfirm';
+import { createDefaultProfile } from '../src/store/chatProfiles';
 import { sendAgentMessage, retryAgentTurn } from '../src/engine/agent/conversation';
 import { llmTurn } from '../src/engine/agent/llmTurn';
 import { useAlerts } from '../src/engine/alerts';
@@ -342,5 +345,65 @@ describe('3. Connection & Models & Access hierarchy', () => {
     const apiSection = host.querySelector('section[aria-label="API keys"]')!;
     expect(apiSection.textContent).toContain('OpenRouter connected in AI access');
     expect(apiSection.textContent).not.toContain('No extra keys saved');
+  });
+
+  it('auto-activates a newly saved LLM API key when starting from Local offline and updates ChatHeader + AgentModelControls immediately', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ mask: 'sk-or-****abcd' }), { status: 200 }));
+    setSettings({
+      keys: { openrouter: '', fal: '', nanogpt: '', atlas: '', nvidia: '' },
+      agent: { ...useStore.getState().settings.agent, provider: 'offline', model: '' },
+    });
+    useStore.setState((s) => ({
+      catalog: {
+        ...s.catalog,
+        llm: {
+          ...s.catalog.llm,
+          openrouter: [{ id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', tools: true, vision: true }],
+        },
+      },
+    }));
+
+    render(createElement(ConnectedProviders, { providers: ['openrouter'], onAdd: () => undefined }));
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="OpenRouter API key"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-or-new-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const after = useStore.getState().settings;
+    expect(after.agent.provider).toBe('openrouter');
+    expect(after.agent.model).toBe('openai/gpt-6-luna');
+    const sub = resolveProfileModelSubtitle(createDefaultProfile(), after.agent, (p) => Boolean(after.keys[p as keyof typeof after.keys]));
+    expect(sub).not.toContain('Local offline');
+    expect(sub).toBe('gpt-6-luna · Composer');
+
+    render(createElement(AgentModelControls));
+    const chip = host.querySelector('button.models-chip') as HTMLButtonElement;
+    act(() => chip.click());
+    expect(document.body.textContent).toContain('GPT-6 Luna');
+  });
+
+  it('collapses long technical error diagnostics and web-search incompatibility details inside <details> Mostrar más', () => {
+    const sid = useStore.getState().activeSessionId;
+    const longErr: NoticeFeedItem = {
+      id: 'fd-long',
+      createdAt: 1,
+      workspace: 'chat',
+      type: 'notice',
+      level: 'error',
+      text: 'Account: Claude Code sign-in check failed. CLI process exited with code 1 and stderr details about expired local token path',
+    };
+    render(createElement(NoticeView, { item: longErr, sessionId: sid }));
+    expect(host.querySelector('.notice-title')?.textContent).toBe('Account request failed');
+    expect(host.querySelector('.notice-cause')?.textContent).toBe('Claude Code sign-in check failed');
+    const details = host.querySelector('details.notice-more')!;
+    expect(details).toBeTruthy();
+    expect(details.querySelector('summary')?.textContent).toBe('Mostrar más');
+    expect(details.querySelector('.notice-more-body')?.textContent).toContain('expired local token path');
   });
 });

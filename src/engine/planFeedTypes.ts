@@ -319,6 +319,8 @@ export interface NoticeFeedItem extends FeedBase {
   garbledItemId?: string;
   /** Real cost of an unpriced run passed the limit. */
   overLimitFor?: { gen: string; ignored?: boolean };
+  /** Extended technical detail hidden behind a collapsible "Mostrar más" toggle. */
+  detail?: string;
 }
 
 /** One thing the agent did during a turn, shown in its activity block (L3). */

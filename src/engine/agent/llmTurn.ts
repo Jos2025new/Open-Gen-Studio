@@ -19,6 +19,7 @@ import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
 import { getActiveMcpTools, type McpToolLookup } from '../mcp/mcpClient';
 import { RESEARCH_WEB_TOOL, markUsedWebSources } from '../webResearch';
+import { webSearchUnavailableNotice } from './webSearchNotice';
 import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, stopAgent, turnStyle } from './runtimeShared';
 import { turnProfile } from '../../store/chatProfiles';
 import { agentOf } from './lanes';
@@ -134,6 +135,10 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
       // Fail-closed for MCP tools on local_gateway if the model metadata hasn't confirmed tool support yet.
       const allowMcp = !untrustedWeb && supportsTools && (engine.provider !== 'local_gateway' || activeModel?.tools === true);
       const webResearchEnabled = Boolean(get().composer.webResearch);
+      if (iteration === 0 && webResearchEnabled && !supportsTools) {
+        const msg = webSearchUnavailableNotice({ provider: engine.provider, model: engine.model, modelName: activeModel?.name, reason: 'no-tools' });
+        notice(sessionId, workspace, msg.text, 'info', undefined, { runId }, { detail: msg.detail });
+      }
       const { tools: turnTools, mcpLookup } = resolveTurnTools(
         turnStyle(sessionId, owner),
         turnProfile(get(), sessionId, agentOf(sessionId, owner).draft?.request).functions,

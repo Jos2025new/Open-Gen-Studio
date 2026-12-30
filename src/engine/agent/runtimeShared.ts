@@ -139,7 +139,7 @@ export function notice(
   level: 'info' | 'error' = 'error',
   retry?: NoticeFeedItem['retry'],
   meta?: Partial<ChatMessageMeta>,
-  extra?: Pick<NoticeFeedItem, 'uncertainTicketId' | 'uncertainLlmTicketId'>,
+  extra?: Pick<NoticeFeedItem, 'uncertainTicketId' | 'uncertainLlmTicketId' | 'detail'>,
 ): void {
   const itemMeta: ChatMessageMeta = {
     timeZone: localTimeZone(),

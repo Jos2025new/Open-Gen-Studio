@@ -15,7 +15,7 @@ import { resolveTurnTools } from '../src/engine/agent/llmTurn';
 import { sendAgentMessage, stopAgent } from '../src/engine/agent/runtime';
 import { RESEARCH_WEB_TOOL, formatUntrustedResultsForAgent, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
-import type { PlanFeedItem } from '../src/engine/types';
+import type { NoticeFeedItem, PlanFeedItem } from '../src/engine/types';
 import { DEFAULT_SETTINGS, loadedSession, newSession, selectSession, useStore } from '../src/store/store';
 import { mergePersistedState } from '../src/store/mergePersistedState';
 import { mainThread } from './helpers/threads';
@@ -459,5 +459,38 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     const card = useStore.getState().sessions[sid()].feed.find((f): f is WebResearchFeedItem => f.type === 'web_research');
     expect(card?.provider).toBe('tavily');
     expect(sentHistories[1]).toContain('provider=\\"tavily\\"');
+  });
+
+  it('emits short notice + collapsible detail when Web is ON with Local offline or a model with tools=false', async () => {
+    setWebResearch(true);
+
+    // 1. Local offline
+    useStore.setState((st) => ({
+      settings: { ...st.settings, agent: { ...st.settings.agent, provider: 'offline', model: '' } },
+    }));
+    await sendAgentMessage('Busca algo offline');
+    const offlineNotice = useStore.getState().sessions[sid()].feed.find(
+      (f): f is NoticeFeedItem => f.type === 'notice' && f.text.includes('Conecta un proveedor o suscripción para usar búsqueda web'),
+    );
+    expect(offlineNotice).toBeDefined();
+    expect(offlineNotice?.detail).toContain('Local offline');
+
+    // 2. Model with tools === false
+    useStore.setState((st) => ({
+      settings: { ...st.settings, agent: { ...st.settings.agent, provider: 'nanogpt', model: 'no-tools-model' } },
+      catalog: {
+        ...st.catalog,
+        llmStatus: { ...st.catalog.llmStatus, nanogpt: 'ready' },
+        llm: { ...st.catalog.llm, nanogpt: [{ id: 'no-tools-model', name: 'No Tools', tools: false }] },
+      },
+    }));
+    llmReplies = [textReply('Respuesta sin herramientas.')];
+    await sendAgentMessage('Busca algo sin tools');
+    const noToolsNotice = useStore.getState().sessions[sid()].feed.find(
+      (f): f is NoticeFeedItem => f.type === 'notice' && f.text.includes('La búsqueda web no está disponible con este modelo'),
+    );
+    expect(noToolsNotice).toBeDefined();
+    expect(noToolsNotice?.detail).toContain('No Tools');
+    expect(noToolsNotice?.detail).toContain('tools: false');
   });
 });
