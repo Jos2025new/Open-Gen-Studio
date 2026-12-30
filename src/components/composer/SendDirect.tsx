@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { ArrowUp, Zap } from '../ui/icons';
 import { sendSessionId, ensureSendSession } from '../../store/spaceSession';
 import { toast, useStore } from '../../store/store';
 import { checkDirect, generateDirect } from '../../engine/actions';
-import type { BudgetPass } from '../../engine/budget';
+import { subscribeUntilNextSession, untilNextSessionActive, type BudgetPass } from '../../engine/budget';
+import { noAskDurable } from '../../engine/noAsk';
 import type { MediaKind } from '../../engine/types';
 import { Popover, usePopover } from '../ui/Popover';
 import { costLabel } from '../ui/primitives';
@@ -21,10 +22,12 @@ export function SendDirect({ kind, onLaunch, compact = false, showCost = true }:
   const workspace = useStore((s) => s.ui.workspace);
   const models = useStore((s) => s.catalog.models);
   const quotes = useStore((s) => s.quotes);
+  const untilNext = useSyncExternalStore(subscribeUntilNextSession, untilNextSessionActive, untilNextSessionActive);
   // Recompute whenever any input of the check changes (an Atlas quote arriving included).
-  const check = useMemo(() => checkDirect(kind), [kind, composer, schema, assets, spent, budget, sid, noAsk, workspace, models, quotes]);
+  const check = useMemo(() => checkDirect(kind), [kind, composer, schema, assets, spent, budget, sid, noAsk, untilNext, workspace, models, quotes]);
   const pop = usePopover();
-  const unknown = check.estimate.usd == null;
+  const quiet = noAskDurable(useStore.getState(), sid);
+  const unknown = check.estimate.usd == null && !quiet;
   const launch = (pass?: BudgetPass) => { onLaunch?.(useStore.getState().composer.text); return pass ? generateDirect(kind, pass) : generateDirect(kind); };
   const onClick = () => {
     if (!check.ok) {

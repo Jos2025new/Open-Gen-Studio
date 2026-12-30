@@ -34,7 +34,7 @@ export function SpendConfirm({
   resolveSessionId?: () => string | undefined;
 }) {
   const sid = sessionId ?? useStore.getState().activeSessionId;
-  const verdict = useBudgetVerdict(estimate, sid);
+  const verdict = useBudgetVerdict(estimate, sid, '');
   const remaining = verdict.remaining;
   const over = verdict.over;
   return (
@@ -53,7 +53,7 @@ export function SpendConfirm({
       {children}
       <div className="spend-meta">
         {estimate.usd == null ? (
-          <span>The provider bills the actual cost; it is not published in advance.{remaining != null ? ' With your limit on, it cannot be checked beforehand and the real cost can pass it.' : ''}</span>
+          <span>Unpublished price — billed by provider.</span>
         ) : estimate.approximate || estimate.lowerBound ? (
           <span>{estimate.note ?? 'Estimate from provider prices.'}</span>
         ) : (

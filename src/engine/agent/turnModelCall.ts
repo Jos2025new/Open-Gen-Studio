@@ -23,7 +23,7 @@ export interface TurnModelCallDeps {
   pushHistory: (sessionId: string, msg: LlmMessage, owner: string) => void;
   repairHistory: (history: LlmMessage[]) => LlmMessage[];
   convertedCallPrefix: string;
-  notice: (sessionId: string, workspace: Workspace, text: string, level: 'info' | 'error', retry?: NoticeFeedItem['retry'], meta?: Partial<ChatMessageMeta>) => void;
+  notice: (sessionId: string, workspace: Workspace, text: string, level: 'info' | 'error', retry?: NoticeFeedItem['retry'], meta?: Partial<ChatMessageMeta>, extra?: Pick<NoticeFeedItem, 'uncertainTicketId' | 'uncertainLlmTicketId'>) => void;
   messageMeta: (workspace: Workspace, extra: Partial<ChatMessageMeta>, sessionId: string, owner: string) => ChatMessageMeta;
   feedBase: (workspace: Workspace) => { id: string; createdAt: number; workspace: Workspace };
   engineLabel: (sessionId: string, owner: string) => string;
@@ -87,6 +87,7 @@ export async function runTurnModelCall(opts: {
       effort: deps.get().settings.agent.effort,
       showReasoning: showThinking,
       budgetPass,
+      deferUncertainNotice: true,
       computeUsd: (u) => deps.llmCallUsd(engine.provider, engine.model, u),
       onNotice: (text) => !guard.isDone() && deps.notice(sessionId, workspace, text, 'info', undefined, turnMeta()),
       onReasoning: showThinking ? (_d, full) => !guard.isDone() && (guard.armSilence(), log.thinking(full)) : undefined,
@@ -121,7 +122,8 @@ export async function runTurnModelCall(opts: {
       return { stop: true };
     }
     if (isAbort(err)) {
-      guard.handleAbort(() => deps.notice(sessionId, workspace, 'Stopped.', 'info', undefined, turnMeta()));
+      const uncertainExtra = hasLlmPossibleCharge(runId) ? { uncertainLlmTicketId: `llm:${runId}` } : undefined;
+      guard.handleAbort(() => deps.notice(sessionId, workspace, 'Stopped.', 'info', undefined, turnMeta(), uncertainExtra));
       return { stop: true };
     }
     const possibleCharge = hasLlmPossibleCharge(runId);
@@ -141,7 +143,15 @@ export async function runTurnModelCall(opts: {
     // The call happened and cost time: it is a call in the metrics even though it produced nothing (T2).
     recordMetric(sessionId, { type: 'failedCall', error: (err as Error).message, ms: clockElapsed() });
     guard.setOutcome('error');
-    deps.notice(sessionId, workspace, `${LLM_LABELS[engine.provider]}: ${(err as Error).message}`, 'error', retry, usage.takePendingMeta(turnMeta(), hasTextBubble()));
+    deps.notice(
+      sessionId,
+      workspace,
+      `${LLM_LABELS[engine.provider]}: ${(err as Error).message}`,
+      'error',
+      retry,
+      usage.takePendingMeta(turnMeta(), hasTextBubble()),
+      possibleCharge ? { uncertainLlmTicketId: `llm:${runId}` } : undefined,
+    );
     return { stop: true };
   }
 
@@ -212,7 +222,7 @@ export async function runTurnModelCall(opts: {
       deps.notice(
         sessionId,
         workspace,
-        possibleCharge ? reason + ' This request may have been charged. Retrying may charge you again.' : reason,
+        reason,
         'error',
         { possibleCharge },
         usage.takePendingMeta(turnMeta(), hasTextBubble()),

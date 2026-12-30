@@ -55,8 +55,10 @@ function refreshCatalogsForProviders(providers: KeyProviderId[], opts: { connect
   }
 }
 
-export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; autoFocus?: boolean }) {
+export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id: KeyProviderId; autoFocus?: boolean; showAgentUse?: boolean }) {
   const saved = useStore((s) => s.settings.keys[id] ?? '');
+  const agentProvider = useStore((s) => s.settings.agent.provider);
+  const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
   const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
   const error = useStore((s) => (id === 'nvidia' ? undefined : s.catalog.errors[id]));
   const count = useStore((s) =>
@@ -69,6 +71,8 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
   useEffect(() => setValue(saved), [saved]);
 
   const meta = providerMeta(id);
+  const isAgentLlm = id !== 'fal';
+  const isInUse = isAgentLlm && agentProvider === id;
 
   const commit = async () => {
     const v = value.trim();
@@ -80,16 +84,43 @@ export function ProviderRow({ id, autoFocus = false }: { id: KeyProviderId; auto
     toast(v ? `${label} key saved` : `${label} disconnected`, 'success');
   };
 
-  const dot = !saved ? 'off' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'busy';
+  const useProvider = () => {
+    if (id === 'fal') return;
+    if (id === 'openrouter' && openrouterFreeOnly) {
+      activateOpenRouterFreeAgent();
+      toast('OpenRouter Free is active for your agent', 'success');
+    } else {
+      activateLlmProvider(id);
+      toast(`${meta.label.replace(' (Dev credits)', '')} is active for your agent`, 'success');
+    }
+  };
+
+  const dot = !saved ? 'off' : status === 'error' ? 'error' : isAgentLlm && !isInUse ? 'standby' : status === 'ready' ? 'ready' : 'busy';
   return (
     <div className="prov-row" data-provider={id}>
       <div className="prov-head">
         <span className={`dot dot-${dot}`} />
         <span className="prov-name">{meta.label}</span>
         <AccessBadge kind={meta.accessKind} />
+        {saved && isAgentLlm ? (
+          <span className={`acc-status ${isInUse ? 'is-in-use' : 'is-standby'}`}>
+            {isInUse ? 'In use' : 'Connected'}
+          </span>
+        ) : null}
         <span className="prov-status faint">
-          {!saved ? 'Not connected' : status === 'ready' ? `Connected · ${count} models` : status === 'error' ? 'Catalog error' : 'Loading…'}
+          {!saved
+            ? 'Not connected'
+            : status === 'ready'
+              ? (isAgentLlm ? `${count} models` : `Connected · ${count} models`)
+              : status === 'error'
+                ? 'Catalog error'
+                : 'Loading…'}
         </span>
+        {showAgentUse && saved && isAgentLlm && !isInUse ? (
+          <Button size="sm" variant={agentProvider === 'offline' ? 'primary' : 'secondary'} onClick={useProvider}>
+            Use
+          </Button>
+        ) : null}
         <a className="prov-link" href={meta.keysUrl} target="_blank" rel="noreferrer" data-tip={meta.tip} aria-label={`${meta.label} keys page`}>
           <ExternalLink size={13} />
         </a>
@@ -195,6 +226,10 @@ export function ProvidersTab() {
   const hasActiveAgent = settings.agent.provider !== 'offline';
   const nvidiaKey = settings.keys.nvidia?.trim() ?? '';
   const isNvidiaActive = settings.agent.provider === 'nvidia';
+  const connectedAbove = [
+    ...(orKey ? ['OpenRouter'] : []),
+    ...(nvidiaKey ? ['NVIDIA NIM'] : []),
+  ];
 
   const activeAgentSummary = (() => {
     const p = settings.agent.provider;
@@ -268,7 +303,11 @@ export function ProvidersTab() {
               <div className="acc-slot-title">
                 <span className="prov-name">OpenRouter</span>
                 <AccessBadge kind={settings.openrouterFreeOnly ? 'free' : 'api'} />
-                {orKey ? <span className="acc-status is-connected">Connected</span> : null}
+                {orKey ? (
+                  <span className={`acc-status ${isOrActive ? 'is-in-use' : 'is-standby'}`}>
+                    {isOrActive ? 'In use' : 'Connected'}
+                  </span>
+                ) : null}
               </div>
               {orQuotaText || !orKey ? (
                 <span className="acc-slot-detail faint" data-testid={orQuotaText ? 'or-free-quota' : undefined}>
@@ -300,7 +339,7 @@ export function ProvidersTab() {
                 Use
               </Button>
             ) : (
-              <span className="acc-active-note">Active</span>
+              <span className="acc-active-note">In use</span>
             )}
             <Button size="sm" variant="ghost" onClick={() => setManageOr((v) => !v)}>
               {manageOr ? 'Done' : orKey ? 'Manage' : 'API key'}
@@ -309,7 +348,8 @@ export function ProvidersTab() {
 
           <div className="prov-sub-toggle" title="Keeps your agent on $0 models (image/video billing unchanged)">
             <div className="prov-sub-copy">
-              <span className="prov-sub-label">Free agent models only</span>
+              <span className="prov-sub-label">Free agent models only <span className="faint">(optional filter)</span></span>
+              <span className="acc-slot-detail faint">Optional filter for OpenRouter models — does not connect or activate your API key.</span>
             </div>
             <Toggle
               checked={Boolean(settings.openrouterFreeOnly)}
@@ -325,7 +365,7 @@ export function ProvidersTab() {
 
           {manageOr ? (
             <div className="acc-keys-list">
-              <ProviderRow id="openrouter" autoFocus={!orKey} />
+              <ProviderRow id="openrouter" autoFocus={!orKey} showAgentUse={false} />
               {orKey ? (
                 <div className="gw-actions">
                   <Button size="sm" variant="ghost" icon={Link2} onClick={startOpenRouterOAuth}>
@@ -356,7 +396,11 @@ export function ProvidersTab() {
               <div className="acc-slot-title">
                 <span className="prov-name">NVIDIA NIM</span>
                 <AccessBadge kind="free" />
-                {nvidiaKey ? <span className="acc-status is-connected">Connected</span> : null}
+                {nvidiaKey ? (
+                  <span className={`acc-status ${isNvidiaActive ? 'is-in-use' : 'is-standby'}`}>
+                    {isNvidiaActive ? 'In use' : 'Connected'}
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -377,7 +421,7 @@ export function ProvidersTab() {
                 Add key
               </Button>
             ) : (
-              <span className="acc-active-note">Active</span>
+              <span className="acc-active-note">In use</span>
             )}
             {nvidiaKey ? (
               <Button
@@ -408,11 +452,18 @@ export function ProvidersTab() {
             Using local keys.json (system keyring unavailable)
           </div>
         ) : null}
+        {connectedExtra.length > 0 && connectedAbove.length > 0 ? (
+          <p className="set-note">Connected in AI access above: {connectedAbove.join(', ')}.</p>
+        ) : null}
         {connectedExtra.length === 0 && !editingKey && !pickerOpen && !(envState === 'done' && envFound.length > 0) && envState !== 'error' ? (
           <p className="set-note">
             {envState === 'done' && envFound.length === 0
-              ? 'No keys found in environment'
-              : 'No extra keys saved · Scan environment or add a provider'}
+              ? (connectedAbove.length
+                ? `${connectedAbove.join(', ')} connected in AI access · No extra keys found in environment`
+                : 'No keys found in environment')
+              : (connectedAbove.length
+                ? `${connectedAbove.join(', ')} connected in AI access · No other provider keys saved`
+                : 'No API keys saved · Scan environment or add a provider')}
           </p>
         ) : null}
         {connectedExtra.map((p) => {
@@ -457,7 +508,7 @@ export function ProvidersTab() {
 
         {editingKey && !connectedExtra.includes(editingKey) ? (
           <div className="gw-row">
-            <ProviderRow id={editingKey} autoFocus />
+            <ProviderRow id={editingKey} autoFocus showAgentUse={editingKey !== 'nvidia'} />
             <div className="gw-form-actions">
               <Button size="sm" variant="ghost" onClick={() => setEditingKey(null)}>Cancel</Button>
             </div>

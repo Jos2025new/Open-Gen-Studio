@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check, ChevronDown, KeyRound, Plus, Settings, Users, X } from '../ui/icons';
 import type { RemoteProviderId } from '../../engine/types';
-import { WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
-import { activateHostAccount, deactivateHostAccount } from '../../engine/llmCatalog';
+import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
+import { activateHostAccount, deactivateHostAccount, stopActiveAgent } from '../../engine/llmCatalog';
 import { fetchHostAccounts, getCachedHostAccounts, getHostAccountHealth, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
+import { LLM_LABELS } from '../../engine/providers/llm';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../engine/providers/types';
 import { setUi, useStore } from '../../store/store';
@@ -13,8 +14,8 @@ import { ProviderRow } from './settings/ProvidersTab';
 import './ConnectedProviders.css';
 
 const SUB_BADGE: Record<HostAccountSlot['status'], string> = {
-  available: 'Ready',
-  connected: 'Active',
+  available: 'Connected',
+  connected: 'In use',
   login_required: 'Sign in',
   expired: 'Expired',
   not_detected: 'Not installed',
@@ -33,7 +34,8 @@ export function ConnectedProviders({
   const chooser = usePopover();
   const subChooser = usePopover();
   const activeHostId = useStore((s) => s.settings.activeHostAccountId);
-  const agentProvider = useStore((s) => s.settings.agent.provider);
+  const settings = useStore((s) => s.settings);
+  const agentProvider = settings.agent.provider;
   const [slots, setSlots] = useState<HostAccountSlot[]>(() => getCachedHostAccounts() ?? WAVE2_ACCOUNT_SLOTS);
   const [probing, setProbing] = useState(() => !getCachedHostAccounts());
   const health = useSyncExternalStore(
@@ -62,6 +64,13 @@ export function ConnectedProviders({
   const activeSlot = agentProvider === 'host_account' && activeHostId
     ? slots.find((s) => s.id === activeHostId) ?? WAVE2_ACCOUNT_SLOTS.find((s) => s.id === activeHostId)
     : undefined;
+  const activeAgentLabel = agentProvider === 'host_account'
+    ? activeSlot?.label ?? 'Account'
+    : agentProvider === 'local_gateway'
+      ? activeLocalGateway(settings)?.name ?? LLM_LABELS.local_gateway
+      : agentProvider !== 'offline'
+        ? LLM_LABELS[agentProvider]
+        : 'Local offline';
 
   const openModelsAccess = () => {
     onDone?.();
@@ -70,14 +79,29 @@ export function ConnectedProviders({
   };
 
   return <div className="pool-details provider-connections">
-      {activeSlot && (
-        <div className="provider-sub-active" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.35rem 0.5rem', borderRadius: '0.5rem', background: 'var(--bg-2, rgba(255,255,255,0.04))' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-            <span className={`pool-dot ${health === 'error' ? '' : 'is-on'}`} style={health === 'error' ? { background: 'var(--warn, #e5993e)' } : undefined} aria-hidden="true" />
-            <span>{activeSlot.label}</span>
-            <span className="faint" style={{ fontSize: '0.72rem' }}>{health === 'error' ? 'Needs attention' : health === 'ok' ? 'Active' : 'Selected'}</span>
+      {agentProvider === 'offline' ? (
+        <div className="conn-agent-banner is-offline">
+          <span className="conn-agent-lead">
+            <span className="pool-dot" aria-hidden="true" />
+            <span className="faint">Agent:</span>
+            <span className="conn-agent-name">Local offline</span>
           </span>
-          <Button size="sm" variant="ghost" onClick={deactivateHostAccount} aria-label={`Stop using ${activeSlot.label}`}>
+        </div>
+      ) : (
+        <div className="conn-agent-banner is-active">
+          <span className="conn-agent-lead">
+            <span className={`pool-dot ${agentProvider === 'host_account' && health === 'error' ? 'is-warn' : 'is-on'}`} aria-hidden="true" />
+            <span className="conn-agent-name">{activeAgentLabel}</span>
+            <span className={`acc-status ${agentProvider === 'host_account' && health === 'error' ? '' : 'is-in-use'}`}>
+              {agentProvider === 'host_account' && health === 'error' ? 'Needs attention' : 'In use'}
+            </span>
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={agentProvider === 'host_account' ? deactivateHostAccount : stopActiveAgent}
+            aria-label={`Stop using ${activeAgentLabel}`}
+          >
             <X size={12} />
           </Button>
         </div>

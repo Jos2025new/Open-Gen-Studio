@@ -7,7 +7,6 @@ import { uid } from '../../lib/id';
 import { journeyIdFor, recordJourneyEvent } from '../../lib/journeyTrace';
 import { ratioOf } from '../params';
 import { needsSpendCheck } from '../pricing';
-import { pushAlert } from '../alerts';
 import { normalizePlan, type RawPlan } from '../plan';
 import { carryOverRevision } from '../planRevision';
 import { offerRequest, userRequest } from '../modelNamed';
@@ -140,15 +139,14 @@ export function notice(
   level: 'info' | 'error' = 'error',
   retry?: NoticeFeedItem['retry'],
   meta?: Partial<ChatMessageMeta>,
+  extra?: Pick<NoticeFeedItem, 'uncertainTicketId' | 'uncertainLlmTicketId'>,
 ): void {
   const itemMeta: ChatMessageMeta = {
     timeZone: localTimeZone(),
     space: placeFor(get().ui, workspace),
     ...meta,
   };
-  appendFeed(sessionId, { ...feedBase(workspace), type: 'notice', level, text, ...(retry ? { retry } : {}), meta: itemMeta });
-  // Errors also show above the prompt box, where they are seen.
-  if (level === 'error') pushAlert({ level: 'error', text });
+  appendFeed(sessionId, { ...feedBase(workspace), type: 'notice', level, text, ...(retry ? { retry } : {}), ...extra, meta: itemMeta });
   if (level === 'error' && get().ui.workspace !== 'chat') setThreadOpen(true);
 }
 

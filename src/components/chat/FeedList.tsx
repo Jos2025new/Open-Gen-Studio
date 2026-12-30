@@ -194,6 +194,17 @@ function UserMessage({ item, sessionId, onOpenProfile }: { item: Extract<FeedIte
   );
 }
 
+const ERROR_PROVIDERS = new Set(['OpenRouter', 'NanoGPT', 'Atlas Cloud', 'NVIDIA NIM', 'Local Gateway', 'Account']);
+
+function splitErrorNotice(text: string): { title: string; cause: string } {
+  const idx = text.indexOf(': ');
+  if (idx > 0 && idx < 30) {
+    const head = text.slice(0, idx);
+    if (ERROR_PROVIDERS.has(head)) return { title: `${head} request failed`, cause: text.slice(idx + 2) };
+  }
+  return { title: 'Request failed', cause: text };
+}
+
 export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionId: string }) {
   // Retry only on the latest item: after a new message it would answer out of order.
   // Latest of its own agent's conversation: another agent's newer row does not hide it (read from the end, no copy).
@@ -205,38 +216,69 @@ export function NoticeView({ item, sessionId }: { item: NoticeFeedItem; sessionI
     return false;
   });
   const busy = useThread(sessionId, owner, (a) => a.busy, false);
+  const [unknownOpen, setUnknownOpen] = useState(false);
   const ticketId = item.uncertainTicketId ?? item.uncertainLlmTicketId ?? (item.meta?.runId ? `llm:${item.meta.runId}` : undefined);
   const uncertain = useStore((s) => Boolean(ticketId && s.tickets[ticketId]?.sends.some((send) => send.status === 'uncertain') &&
     (item.uncertainTicketId || item.uncertainLlmTicketId || !s.sessions[sessionId]?.feed.some((f) => f.type === 'notice' && f.uncertainTicketId === ticketId))));
+  const errorParts = item.level === 'error' ? splitErrorNotice(item.text) : null;
   return (
     <div className={`notice notice-${item.level}`}>
-      {item.level === 'error' ? <CircleAlert size={14} /> : <Info size={14} />}
-      <span>{item.text}</span>
-      {item.undoNodes && !item.undone ? <button type="button" className="notice-retry" onClick={() => undoNodeDeletion(sessionId, item.id)}>Undo</button> : null}
-      {item.garbledItemId !== undefined && isLast ? (
-        <button type="button" className="notice-retry" disabled={busy} onClick={() => deleteGarbled(sessionId, item.id)}>
-          Delete
-        </button>
-      ) : null}
-      {item.overLimitFor && !item.overLimitFor.ignored ? (
-        <>
-          <button type="button" className="notice-retry" onClick={openBudgetSettings}>Review limit</button>
-          <button type="button" className="notice-retry" onClick={() => ignoreExcess(sessionId, item.id)}>Ignore</button>
-        </>
-      ) : null}
-      {uncertain && ticketId ? (
-        <button type="button" className="notice-retry" title="Release the reservation and keep the charge recorded as unknown" onClick={() => reconcileUnknownCharge(sessionId, ticketId)}>
-          Record unknown charge
-        </button>
-      ) : null}
-      {item.retry && isLast ? (
-        <button type="button" className="notice-retry" disabled={busy} onClick={() => void retryAgentTurn(sessionId, item.id)}>
-          <RotateCw size={13} />
-          Retry
-        </button>
-      ) : null}
-      {!uncertain && !(item.overLimitFor && !item.overLimitFor.ignored) ? (
-        <IconButton icon={X} label="Dismiss notice" size="sm" onClick={() => removeFeedItem(sessionId, item.id)} />
+      <div className="notice-main">
+        {item.level === 'error' ? <CircleAlert size={14} /> : <Info size={14} />}
+        <div className="notice-copy">
+          {errorParts ? (
+            <>
+              <strong className="notice-title">{errorParts.title}</strong>
+              <span className="notice-cause">{errorParts.cause}</span>
+            </>
+          ) : (
+            <span>{item.text}</span>
+          )}
+        </div>
+        <div className="notice-actions">
+          {item.undoNodes && !item.undone ? <button type="button" className="notice-retry" onClick={() => undoNodeDeletion(sessionId, item.id)}>Undo</button> : null}
+          {item.garbledItemId !== undefined && isLast ? (
+            <button type="button" className="notice-retry" disabled={busy} onClick={() => deleteGarbled(sessionId, item.id)}>
+              Delete
+            </button>
+          ) : null}
+          {item.overLimitFor && !item.overLimitFor.ignored ? (
+            <>
+              <button type="button" className="notice-retry" onClick={openBudgetSettings}>Review limit</button>
+              <button type="button" className="notice-retry" onClick={() => ignoreExcess(sessionId, item.id)}>Ignore</button>
+            </>
+          ) : null}
+          {uncertain && ticketId && item.level !== 'error' ? (
+            <button type="button" className="notice-retry" title="Release the reservation and keep the charge recorded as unknown" onClick={() => reconcileUnknownCharge(sessionId, ticketId)}>
+              Record unknown charge
+            </button>
+          ) : null}
+          {item.retry && isLast ? (
+            <button type="button" className="notice-retry" disabled={busy} onClick={() => void retryAgentTurn(sessionId, item.id)}>
+              <RotateCw size={13} />
+              Retry
+            </button>
+          ) : null}
+          {!uncertain && !(item.overLimitFor && !item.overLimitFor.ignored) ? (
+            <IconButton icon={X} label="Dismiss notice" size="sm" onClick={() => removeFeedItem(sessionId, item.id)} />
+          ) : null}
+        </div>
+      </div>
+      {uncertain && ticketId && item.level === 'error' ? (
+        <div className="notice-unknown">
+          <button type="button" className="notice-unknown-toggle" aria-expanded={unknownOpen} onClick={() => setUnknownOpen((v) => !v)}>
+            <ChevronDown size={13} className={unknownOpen ? '' : 'is-closed'} />
+            <span>Possible unknown charge</span>
+          </button>
+          {unknownOpen ? (
+            <div className="notice-unknown-body">
+              <span className="faint">This interrupted request may have been charged an unknown amount.</span>
+              <button type="button" className="notice-retry" title="Release the reservation and keep the charge recorded as unknown" onClick={() => reconcileUnknownCharge(sessionId, ticketId)}>
+                Record unknown charge
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : null}
       <MessageMeta item={item} className="notice-meta faint" />
     </div>

@@ -52,6 +52,16 @@ function projectTicketToGeneration(genId: string, sends: readonly TicketSend[]):
   patchGeneration(genId, patch);
 }
 
+const deferredUncertainNotices = new Set<string>();
+export async function withDeferredUncertainNotice<T>(ticketId: string, work: () => Promise<T>): Promise<T> {
+  deferredUncertainNotices.add(ticketId);
+  try { return await work(); } finally { deferredUncertainNotices.delete(ticketId); }
+}
+export function ensureUncertainNoticeForTicket(ticketId: string | undefined): void {
+  const ticket = ticketId ? storeTickets.get(ticketId) : undefined;
+  if (ticket) ensureUncertainChargeNotice(ticket);
+}
+
 export const storeTickets: TicketAccess = {
   get: (id) => get().tickets[id],
   list: () => { const { tickets, sessions } = get(); return ticketsInSessions(tickets, sessions); },
@@ -62,7 +72,7 @@ export const storeTickets: TicketAccess = {
     const legacyId = generationIdFromTicket(ticket.id);
     const changed = new Set(ticket.sends.flatMap((s, i) => { const gId = s.generationId ?? legacyId; return gId && s !== prev?.sends[i] ? [gId] : []; }));
     for (const gId of changed) projectTicketToGeneration(gId, sendsForGeneration(ticket, gId));
-    if (ticket.sends.some((s, i) => s.status === 'uncertain' && s !== prev?.sends[i])) ensureUncertainChargeNotice(ticket);
+    if (!deferredUncertainNotices.has(ticket.id) && ticket.sends.some((s, i) => s.status === 'uncertain' && s !== prev?.sends[i])) ensureUncertainChargeNotice(ticket);
   },
 };
 

@@ -1,4 +1,4 @@
-import { hasLlmPossibleCharge } from '../money/storeBridge';
+import { ensureUncertainNoticeForTicket, hasLlmPossibleCharge } from '../money/storeBridge';
 import { dismissAlert, pushAlert } from '../alerts';
 import { carried, confirmedSections } from './draftActions';
 import { agentAccepts } from './agentUtils';
@@ -347,6 +347,7 @@ export async function retryAgentTurn(sessionId: string, noticeId: string, confir
   }
   if (item.retry.partialItemId) removeFeedItem(sessionId, item.retry.partialItemId);
   removeFeedItem(sessionId, noticeId);
+  ensureUncertainNoticeForTicket(item.uncertainTicketId ?? item.uncertainLlmTicketId ?? (item.meta?.runId ? `llm:${item.meta.runId}` : undefined));
   await llmTurn(sessionId, turnCanvas(item.workspace), { route: 'retry', agentNodeId: owner });
 }
 

@@ -108,12 +108,13 @@ export function assertWithinLimit(e: Estimate, sessionId: string, approvedByPlan
   throw new OverLimitError(e);
 }
 
-export function overLimitText(e: Estimate, choices = '“Continue once” lets only this run through; “Don\u2019t ask again” stops asking in this session. Nothing running is stopped.'): string {
+export function overLimitText(e: Estimate, choices = '“Continue once” runs once; “Don\u2019t ask again” stops asking in this session. Nothing running is stopped.'): string {
   const { budgetUsd } = get().settings, left = Math.max(0, remainingBudget() ?? 0);
-  if (e.usd == null) return `The price of this run is unknown, so it cannot be checked against your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left). The real cost can pass it. ${choices}`;
-  if (e.unbounded) return `This run is estimated at ${formatUsd(e.usd)} without a verifiable maximum. It can pass your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left). ${choices}`;
-  if (e.lowerBound && e.usd <= left + 1e-9) return `Only a minimum price (${formatUsd(e.usd)}) is published, so it cannot be checked against your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left). The real cost can pass it. ${choices}`;
-  return `Goes over your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left, this costs ${formatUsd(e.usd)}). ${choices}`;
+  const tail = choices ? ` ${choices}` : '';
+  if (e.usd == null) return `The price of this run is unknown (limit ${formatUsd(budgetUsd)}, ${formatUsd(left)} left); real cost may exceed it.${tail}`;
+  if (e.unbounded) return `Est. ${formatUsd(e.usd)} without max cap (limit ${formatUsd(budgetUsd)}, ${formatUsd(left)} left).${tail}`;
+  if (e.lowerBound && e.usd <= left + 1e-9) return `Only a minimum price (${formatUsd(e.usd)}) is published (limit ${formatUsd(budgetUsd)}, ${formatUsd(left)} left).${tail}`;
+  return `Exceeds your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left, est. ${formatUsd(e.usd)}).${tail}`;
 }
 
 export function withOncePass<T>(sessionId: string, action: (pass: BudgetPass) => T, approvedUsd: number | null, lowerBound = false): T {
@@ -202,8 +203,10 @@ export const ignoreExcess = (sessionId: string, itemId: string): void => { updat
 export const rerunNote = (e: Estimate, sessionId?: string): string => budgetVerdict(e, { sessionId }).text ?? 'The execution changed. Review and approve again.';
 
 export function llmCallEstimate(provider: LlmProviderId, model: string): Estimate {
+  // Host subscription accounts and local gateways are included/local and do not bill against the API budget.
+  if (provider === 'host_account' || provider === 'local_gateway') return { usd: 0, approximate: false };
   const m = get().catalog.llm[provider]?.find((x) => x.id === model);
+  if (m?.inputPrice === 0 && m?.outputPrice === 0) return { usd: 0, approximate: false };
   if (m?.inputPrice == null || m.outputPrice == null || !Number.isFinite(m.inputPrice) || !Number.isFinite(m.outputPrice)) return { usd: null, approximate: true };
-  if (m.inputPrice === 0 && m.outputPrice === 0) return { usd: 0, approximate: false };
   return { usd: Math.max(0.0001, Math.round(((m.inputPrice * 1000 + m.outputPrice * 500) / 1_000_000) * 10000) / 10000), approximate: true, unbounded: true };
 }

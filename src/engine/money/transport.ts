@@ -15,7 +15,7 @@ import { nanogpt } from '../providers/nanogpt';
 import { openrouter } from '../providers/openrouter';
 import type { GenBuildRequest, GenResult, MediaInput, PreparedRequest, ProviderAdapter, RequestEncoder, TranscribeRequest } from '../providers/types';
 import { paidSend, PaidSendBlockedError, sendFree } from './paidSend';
-import { budgetSnapshotFor, canWriteTicket, grantTicketPass, legacyPaidSendError, saveTicketMark, sendGenerationViaPaidGate, storeTickets, type GenerationPaidSendOpts } from './storeBridge';
+import { budgetSnapshotFor, canWriteTicket, grantTicketPass, legacyPaidSendError, saveTicketMark, sendGenerationViaPaidGate, storeTickets, withDeferredUncertainNotice, type GenerationPaidSendOpts } from './storeBridge';
 import { createTicket, isFreePrice, priceFromEstimate, type ApprovalTicket, type MoneyPrice } from './ticket';
 
 type PaidMethod = 'generate' | 'transcribe' | 'createStyle' | 'createVoice';
@@ -108,7 +108,7 @@ export function sendMediaViaPaidGate({ provider, adapter, chunkIndex = 0, reques
 export interface LlmPaidSendOpts {
   readonly ticketId: string; readonly sessionId: string; readonly provider: LlmProviderId; readonly apiKey: string; readonly model: string;
   readonly system: string; readonly messages: LlmMessage[]; readonly tools: ToolSpec[]; readonly effort?: ReasoningEffort; readonly showReasoning?: boolean;
-  readonly signal: AbortSignal; readonly budgetPass?: boolean; readonly computeUsd: (usage: ChatResult['usage']) => number;
+  readonly signal: AbortSignal; readonly budgetPass?: boolean; readonly deferUncertainNotice?: boolean; readonly computeUsd: (usage: ChatResult['usage']) => number;
   readonly onText?: (delta: string, full: string) => void; readonly onReasoning?: (delta: string, full: string) => void;
   readonly onToolCall?: () => void; readonly onNotice?: (text: string) => void;
 }
@@ -125,7 +125,7 @@ function ensureLlmTicket(opts: LlmPaidSendOpts, sendId: string, price: MoneyPric
 export async function sendLlmViaPaidGate(opts: LlmPaidSendOpts): Promise<LlmPaidSendOutcome> {
   const estimate = llmCallEstimate(opts.provider, opts.model), price = priceFromEstimate(estimate), sendId = uid('llm');
   const st = useStore.getState().settings;
-  const { ticketId, sessionId, budgetPass: _bp, computeUsd, ...baseChatOptions } = opts;
+  const { ticketId, sessionId, budgetPass: _bp, deferUncertainNotice, computeUsd, ...baseChatOptions } = opts;
   const chatOptions = {
     ...baseChatOptions,
     openrouterFreeOnly: Boolean(st.openrouterFreeOnly),
@@ -142,12 +142,13 @@ export async function sendLlmViaPaidGate(opts: LlmPaidSendOpts): Promise<LlmPaid
       return { ...outcome, costUsd: outcome.value.usage?.costUsd ?? 0 };
     }
     const ticket = ensureLlmTicket(opts, sendId, price, estimate);
-    const outcome = await paidSend<ChatResult>({
+    const runSend = () => paidSend<ChatResult>({
       ticketId: ticket.id, prepare: { id: sendId, slotKey: `${ticket.id}:${sendId}`, stepKey: sendId, price }, tickets: storeTickets,
       getBudget: () => budgetSnapshotFor(sessionId), save: saveTicketMark, canWrite: canWriteTicket, onBookSpend: (b) => { book(b.usd, b.estimated); },
       send: async () => { const value = await chat(chatOptions), est = value.usage?.costUsd == null; return { value, costUsd: value.usage && (!est || price.kind !== 'unknown') ? computeUsd(value.usage) : null, estimated: est }; },
       signal: opts.signal, isRetryable: (err) => err instanceof HttpError && err.status === 400 && /reason|effort|think/i.test(err.message),
     }).finally(() => { const cur = storeTickets.get(ticket.id); if (cur?.pass) storeTickets.put({ ...cur, pass: undefined }); });
+    const outcome = await (deferUncertainNotice ? withDeferredUncertainNotice(ticket.id, runSend) : runSend());
     return { sendId: outcome.sendId, value: outcome.value, costUsd: outcome.settled?.ticket.sends.find((s) => s.id === sendId)?.settledUsd ?? null };
   } catch (err) { throw legacyPaidSendError(err, price); }
 }

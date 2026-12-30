@@ -186,6 +186,8 @@
   white-space: nowrap;
 }
 .acc-status.is-connected { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.acc-status.is-in-use { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); font-weight: 600; }
+.acc-status.is-standby { color: var(--text-2); border-color: var(--border-strong); background: transparent; }
 
 .acc-keys-list > * { border-top: 1px solid color-mix(in srgb, var(--border) 24%, transparent); }
 
