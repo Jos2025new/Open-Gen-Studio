@@ -50,12 +50,14 @@ export const DEFAULT_TIMEOUT_MS = 10_000;
 export const DEFAULT_DEADLINE_MS = 20_000;
 export const MAX_QUERIES = 2;
 export const MAX_RESULTS_PER_QUERY = 8;
+export const MIN_CONFIGURABLE_SOURCES = 4;
+export const MAX_CONFIGURABLE_SOURCES = 20;
 export const CACHE_MAX_ENTRIES = 80;
 export const CACHE_TTL_MS = 10 * 60 * 1000;
 
 const ALLOWED_INTENTS = new Set(['general', 'docs', 'news', 'science', 'product']);
 const ALLOWED_DEPTHS = new Set(['quick', 'deep']);
-const ALLOWED_BODY_KEYS = new Set(['question', 'queries', 'intent', 'depth']);
+const ALLOWED_BODY_KEYS = new Set(['question', 'queries', 'intent', 'depth', 'maxSources']);
 
 const ERROR_MESSAGES = {
   invalid_request: 'La solicitud de búsqueda web no es válida.',
@@ -247,7 +249,14 @@ function parseValidatedBody(raw) {
   if (!queries.length) {
     return { ok: false, message: ERROR_MESSAGES.invalid_request };
   }
-  return { ok: true, queries, intent: parsed.intent ?? 'general', depth: parsed.depth ?? 'quick' };
+  let maxSources = MAX_SOURCES;
+  if (parsed.maxSources !== undefined) {
+    if (typeof parsed.maxSources !== 'number' || !Number.isInteger(parsed.maxSources)) {
+      return { ok: false, message: ERROR_MESSAGES.invalid_request };
+    }
+    maxSources = Math.max(MIN_CONFIGURABLE_SOURCES, Math.min(MAX_CONFIGURABLE_SOURCES, parsed.maxSources));
+  }
+  return { ok: true, queries, intent: parsed.intent ?? 'general', depth: parsed.depth ?? 'quick', maxSources };
 }
 
 function classifyUpstreamStatus(status) {
@@ -257,7 +266,7 @@ function classifyUpstreamStatus(status) {
   return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
 }
 
-async function runSingleProvider({ spec, query, intent, clientSignal, doFetch, timeoutMs, maxUpstreamBytes }) {
+async function runSingleProvider({ spec, query, intent, maxResults, clientSignal, doFetch, timeoutMs, maxUpstreamBytes }) {
   const attemptAbort = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -271,7 +280,7 @@ async function runSingleProvider({ spec, query, intent, clientSignal, doFetch, t
     const { url, init } = spec.buildRequest({
       query,
       intent,
-      maxResults: MAX_RESULTS_PER_QUERY,
+      maxResults,
       apiKey: spec.apiKey,
       signal: attemptAbort.signal,
     });
@@ -422,6 +431,7 @@ export function createWebResearchMiddleware({
       const keyPairs = await Promise.all(AUTH_SEARCH_PROVIDERS.map(async (id) => [id, await readOptionalKey(id)]));
       const activeKeys = Object.fromEntries(keyPairs);
       const { specs: cascadeSpecs, tier } = buildProviderCascade({ intent: validated.intent, keys: activeKeys });
+      const maxResults = Math.max(MAX_RESULTS_PER_QUERY, validated.maxSources);
       const newsAwareAuth = validated.intent === 'news' && Boolean(activeKeys.langsearch || activeKeys.tavily);
 
       for (let queryIndex = 0; queryIndex < queriesSent.length; queryIndex++) {
@@ -430,7 +440,7 @@ export function createWebResearchMiddleware({
         const query = queriesSent[queryIndex];
         const cacheKey = JSON.stringify({
           q: query.toLowerCase(),
-          max_results: MAX_RESULTS_PER_QUERY,
+          max_results: maxResults,
           tier,
           ...(newsAwareAuth ? { intent: 'news' } : {}),
         });
@@ -463,6 +473,7 @@ export function createWebResearchMiddleware({
             spec,
             query,
             intent: validated.intent,
+            maxResults,
             clientSignal: clientAbort.signal,
             doFetch,
             timeoutMs: Math.min(timeoutMs, remaining),
@@ -512,7 +523,12 @@ export function createWebResearchMiddleware({
 
       if (clientAbort.signal.aborted) return sendAborted();
 
-      const sources = postProcessSources(collected, { queries: queriesSent });
+      const maxPerDomain = validated.maxSources >= 16 ? 4 : undefined;
+      const sources = postProcessSources(collected, {
+        queries: queriesSent,
+        maxSources: validated.maxSources,
+        ...(maxPerDomain ? { maxPerDomain } : {}),
+      });
       const sourceProviders = [...new Set(sources.map((s) => s.provider).filter(Boolean))];
       const uniqueResponding = [...new Set(respondingProviders.filter(Boolean))];
       const providers = sourceProviders.length ? sourceProviders : uniqueResponding;

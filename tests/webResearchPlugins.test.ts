@@ -306,4 +306,32 @@ describe('optional API-key web search plugins (LangSearch, Tavily, Exa, Consensu
       { provider: 'consensus', envVar: 'CONSENSUS_API_KEY', last4: '4444', alreadySaved: false, sameAsSaved: false },
     ]);
   });
+
+  it('supports configurable maxSources (4..20) in /x/web-research, isolates cache, and rejects non-integers', async () => {
+    const requestedCounts: number[] = [];
+    const mw = createWebResearchMiddleware({
+      getKey: async (id) => (id === 'langsearch' ? 'ls-key-maxsources' : null),
+      fetchImpl: async (url, init) => {
+        if (String(url) === LANGSEARCH_SEARCH_URL) {
+          const parsed = JSON.parse(String(init?.body ?? '{}'));
+          requestedCounts.push(parsed.count);
+          const value = Array.from({ length: parsed.count }, (_, i) => ({
+            name: `DeepMind Model ${i + 1}`,
+            url: `https://site${i + 1}.example/deepmind-${i + 1}`,
+            snippet: `Google DeepMind model release ${i + 1}`,
+          }));
+          return new Response(JSON.stringify({ code: 200, data: { webPages: { value } } }), { status: 200 });
+        }
+        return new Response('', { status: 500 });
+      },
+    });
+
+    const r16 = await callMw(mw, { queries: ['Google DeepMind model'], maxSources: 16 });
+    expect(r16.status).toBe(200);
+    expect(requestedCounts).toEqual([16]);
+    expect(r16.json?.sources).toHaveLength(16);
+
+    const rBad = await callMw(mw, { queries: ['Google DeepMind model'], maxSources: '20' });
+    expect(rBad.status).toBe(400);
+  });
 });

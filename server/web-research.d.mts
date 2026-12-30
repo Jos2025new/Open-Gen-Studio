@@ -76,6 +76,8 @@ export const DEFAULT_TIMEOUT_MS: number;
 export const DEFAULT_DEADLINE_MS: number;
 export const MAX_QUERIES: number;
 export const MAX_RESULTS_PER_QUERY: number;
+export const MIN_CONFIGURABLE_SOURCES: number;
+export const MAX_CONFIGURABLE_SOURCES: number;
 export const MAX_PER_DOMAIN: number;
 export const MAX_SOURCES: number;
 export const CACHE_MAX_ENTRIES: number;

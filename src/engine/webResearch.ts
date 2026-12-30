@@ -19,6 +19,24 @@ import {
 } from './webResearchTypes';
 
 const WEB_RESEARCH_ROUTE = '/x/web-research';
+const MAX_SOURCES_STORAGE_KEY = 'ogs:web-search-max-sources';
+export const WEB_SEARCH_MAX_SOURCES_OPTIONS = [8, 12, 16, 20] as const;
+
+export function getWebSearchMaxSources(): number {
+  try {
+    const raw = Number(globalThis.localStorage?.getItem(MAX_SOURCES_STORAGE_KEY));
+    if (Number.isInteger(raw) && raw >= 4 && raw <= 20) return raw;
+  } catch { /* storage unavailable */ }
+  return 8;
+}
+
+export function setWebSearchMaxSources(n: number): number {
+  const clamped = Math.max(4, Math.min(20, Math.round(n)));
+  try {
+    globalThis.localStorage?.setItem(MAX_SOURCES_STORAGE_KEY, String(clamped));
+  } catch { /* storage unavailable */ }
+  return clamped;
+}
 export const WEB_RESEARCH_NOTICE = 'Basado en extractos del buscador; páginas no leídas completas.';
 export const WEB_TOGGLE_HINT =
   'Las consultas visibles se envían a buscadores públicos, que pueden registrar la consulta y tu IP. No uses información confidencial.';
@@ -454,12 +472,14 @@ export async function executeWebResearch(opts: {
   if (budget) budget.used += reservedQueries;
 
   try {
-    // Strictly send only question, queries (<= 2), intent, and optional depth — never attachments, history, keys, or system prompt.
+    // Strictly send only question, queries (<= 2), intent, and optional depth/maxSources — never attachments, history, keys, or system prompt.
+    const maxSources = getWebSearchMaxSources();
     const payload = {
       question: cleanQuestion,
       queries: cleanQueries,
       intent,
       ...(parsed.data.depth ? { depth: parsed.data.depth } : {}),
+      ...(maxSources !== 8 ? { maxSources } : {}),
     };
     const res = await fetch(WEB_RESEARCH_ROUTE, {
       method: 'POST',

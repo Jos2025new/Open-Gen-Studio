@@ -4,6 +4,11 @@ import {
   WEB_SEARCH_KEY_PROVIDERS,
   type WebSearchKeyProvider,
 } from '../../../engine/webResearchTypes';
+import {
+  WEB_SEARCH_MAX_SOURCES_OPTIONS,
+  getWebSearchMaxSources,
+  setWebSearchMaxSources,
+} from '../../../engine/webResearch';
 import { LOCAL_WRITE } from '../../../lib/disk';
 import { toast } from '../../../store/store';
 import { Button } from '../../ui/primitives';
@@ -58,6 +63,7 @@ function parseProvidersStatus(raw: unknown): PluginKeyState {
 /** Settings -> Models & Access: collapsible optional API-key search plugins (zero keys required). */
 export function WebSearchPluginsSection() {
   const [open, setOpen] = useState(false);
+  const [maxSources, setMaxSources] = useState<number>(getWebSearchMaxSources);
   const [status, setStatus] = useState<PluginKeyState>(EMPTY_STATE);
   const [editing, setEditing] = useState<WebSearchKeyProvider | null>(null);
   const [draft, setDraft] = useState('');
@@ -235,6 +241,29 @@ export function WebSearchPluginsSection() {
           <p className="set-note">
             Web search works free without keys (Scaff → FreeSerp → Tavily). Optional API keys run first in priority order with automatic keyless fallback.
           </p>
+
+          <div className="acc-slot-row" data-web-search-max-sources="">
+            <div className="acc-slot-lead">
+              <div className="acc-slot-main">
+                <span className="prov-name">Results per search</span>
+                <span className="acc-slot-detail faint">More sources give broader coverage; default 8 keeps turns fast.</span>
+              </div>
+            </div>
+            <div className="searches-filter" role="radiogroup" aria-label="Results per web search">
+              {WEB_SEARCH_MAX_SOURCES_OPTIONS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={maxSources === n}
+                  className={`searches-filter-btn${maxSources === n ? ' is-active' : ''}`}
+                  onClick={() => setMaxSources(setWebSearchMaxSources(n))}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {WEB_PLUGINS.map((plugin) => {
             const st = status[plugin.id];
