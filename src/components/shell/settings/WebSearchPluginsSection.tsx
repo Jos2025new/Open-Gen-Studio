@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, Globe } from '../../ui/icons';
+import { ChevronDown, ChevronUp, ExternalLink, Eye, EyeOff, Globe } from '../../ui/icons';
 import {
   WEB_SEARCH_KEY_PROVIDERS,
   type WebSearchKeyProvider,
@@ -15,13 +15,14 @@ interface PluginMeta {
   label: string;
   envVar: string;
   hint: string;
+  keyUrl: string;
 }
 
 const WEB_PLUGINS: readonly PluginMeta[] = [
-  { id: 'langsearch', priority: 1, label: '1. LangSearch', envVar: 'LANGSEARCH_API_KEY', hint: 'General web search with highlights' },
-  { id: 'tavily', priority: 2, label: '2. Tavily', envVar: 'TAVILY_API_KEY', hint: 'Web & news search (replaces Tavily keyless)' },
-  { id: 'exa', priority: 3, label: '3. Exa', envVar: 'EXA_API_KEY', hint: 'Neural search with highlights' },
-  { id: 'consensus', priority: 4, label: '4. Consensus · Science', envVar: 'CONSENSUS_API_KEY', hint: 'Academic papers (#1 for science queries)' },
+  { id: 'langsearch', priority: 1, label: '1. LangSearch', envVar: 'LANGSEARCH_API_KEY', hint: 'General web search with highlights', keyUrl: 'https://langsearch.com/api-keys' },
+  { id: 'tavily', priority: 2, label: '2. Tavily', envVar: 'TAVILY_API_KEY', hint: 'Web & news search (replaces Tavily keyless)', keyUrl: 'https://app.tavily.com/home' },
+  { id: 'exa', priority: 3, label: '3. Exa', envVar: 'EXA_API_KEY', hint: 'Neural search with highlights', keyUrl: 'https://dashboard.exa.ai/api-keys' },
+  { id: 'consensus', priority: 4, label: '4. Consensus · Science', envVar: 'CONSENSUS_API_KEY', hint: 'Academic papers (#1 for science queries)', keyUrl: 'https://consensus.app/home/api/' },
 ];
 
 type PluginKeyState = Record<WebSearchKeyProvider, { set: boolean; last4: string }>;
@@ -255,6 +256,18 @@ export function WebSearchPluginsSection() {
                     </div>
                   </div>
                   <div className="gw-actions">
+                    {!st.set ? (
+                      <a
+                        className="btn btn-sm btn-ghost web-plugin-getkey"
+                        href={plugin.keyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Sign in or get a free ${plugin.label} API key`}
+                      >
+                        Get key
+                        <ExternalLink size={11} aria-hidden />
+                      </a>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="ghost"

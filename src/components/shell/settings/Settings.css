@@ -363,6 +363,25 @@
   .set-group + .set-group { margin-top: 1.75rem; }
 }
 
+.web-plugin-getkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.web-plugin-getkey:hover {
+  color: var(--accent);
+}
+
+.gw-form-actions > .set-input {
+  flex: 1;
+  min-width: 0;
+}
+
 @media (max-width: 767px) {
   .settings-modal-backdrop { padding: 0; align-items: end; }
   .settings-modal { width: 100vw !important; max-width: 100vw; height: 90dvh; border-radius: 1rem 1rem 0 0; border-bottom: 0; }
