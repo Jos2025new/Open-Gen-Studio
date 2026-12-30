@@ -12,11 +12,12 @@ const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
   'tavily-keyless': 'Tavily keyless',
 };
 
-/** Studio Board tab showing all web searches in the active session with clickable outline and cited/all filter. */
+/** Studio Board tab with two clean views: grouped Searches (by question) and hierarchical Outline diagram. */
 export function SearchesBoard() {
   const sessionId = useStore((s) => s.activeSessionId);
   const feed = useStore((s) => s.sessions[s.activeSessionId]?.feed ?? []);
   const { focusSearchId } = useStudioBoard();
+  const [view, setView] = useState<'searches' | 'outline'>('searches');
   const [filter, setFilter] = useState<'all' | 'cited'>('all');
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -49,6 +50,15 @@ export function SearchesBoard() {
     setOpenIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const jumpToSearch = (id: string) => {
+    setStudioBoard({ focusSearchId: id });
+    setView('searches');
+    setOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    requestAnimationFrame(() => {
+      cardRefs.current[id]?.scrollIntoView?.({ block: 'nearest' });
+    });
+  };
+
   if (!searches.length) {
     return (
       <div className="searches-board is-empty">
@@ -66,9 +76,27 @@ export function SearchesBoard() {
   return (
     <div className="searches-board">
       <div className="searches-toolbar">
-        <span className="searches-count faint num">
-          {searches.length} búsqueda{searches.length === 1 ? '' : 's'}
-        </span>
+        <div className="searches-view-tabs" role="tablist" aria-label="Vista de búsquedas">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'searches'}
+            className={`searches-view-tab${view === 'searches' ? ' is-active' : ''}`}
+            onClick={() => setView('searches')}
+          >
+            Searches
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'outline'}
+            className={`searches-view-tab${view === 'outline' ? ' is-active' : ''}`}
+            onClick={() => setView('outline')}
+          >
+            Outline
+          </button>
+        </div>
+
         <div className="searches-filter" role="group" aria-label="Filtrar fuentes">
           <button
             type="button"
@@ -89,31 +117,67 @@ export function SearchesBoard() {
         </div>
       </div>
 
-      <nav className="searches-outline" aria-label="Índice de búsquedas">
-        {searches.map((s, idx) => {
-          const isFocused = s.id === activeId;
-          const num = searches.length - idx;
-          const label = s.queriesSent[0] || s.question;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              className={`searches-outline-item${isFocused ? ' is-active' : ''}`}
-              onClick={() => {
-                setStudioBoard({ focusSearchId: s.id });
-                cardRefs.current[s.id]?.scrollIntoView?.({ block: 'nearest' });
-              }}
-            >
-              <span className="searches-outline-query"><span className="faint num">#{num}</span> {label}</span>
-              <span className="searches-outline-meta faint num">
-                {PROVIDER_LABELS[s.provider] ?? 'Scaff'} · {s.status === 'running' ? '…' : `${s.sources.length}`}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+      {view === 'outline' ? (
+        <nav className="searches-diagram" aria-label="Esquema de búsquedas">
+          {searches.map((s, idx) => {
+            const num = searches.length - idx;
+            const isFocused = s.id === activeId;
+            const citedSet = Array.isArray(s.citedIds) ? new Set(s.citedIds) : null;
+            const usageKnown = s.sources.some((src) => typeof src.used === 'boolean') || citedSet !== null;
+            const visibleSources = filter === 'cited'
+              ? s.sources.filter((src) => (typeof src.used === 'boolean' ? src.used : Boolean(citedSet?.has(src.id))))
+              : s.sources;
 
-      <div className="searches-list">
+            return (
+              <section key={s.id} className={`searches-tree-group${isFocused ? ' is-active' : ''}`}>
+                <button
+                  type="button"
+                  className={`searches-tree-node${isFocused ? ' is-active' : ''}`}
+                  onClick={() => jumpToSearch(s.id)}
+                >
+                  <span className="searches-tree-dot" aria-hidden />
+                  <span className="searches-tree-question">
+                    <span className="faint num">#{num}</span> {s.question}
+                  </span>
+                  <span className="searches-outline-meta faint num">
+                    {PROVIDER_LABELS[s.provider] ?? 'Scaff'} · {s.status === 'running' ? '…' : visibleSources.length}
+                  </span>
+                </button>
+
+                <ul className="searches-tree-children">
+                  {s.status === 'running' ? (
+                    <li className="searches-tree-leaf faint">Buscando…</li>
+                  ) : visibleSources.length ? (
+                    visibleSources.map((src) => {
+                      const href = safeWebHref(src.url);
+                      const isUsed = typeof src.used === 'boolean' ? src.used : Boolean(citedSet?.has(src.id));
+                      return (
+                        <li key={src.id} className={`searches-tree-leaf${usageKnown && !isUsed ? ' is-unused' : ''}`}>
+                          <span className="searches-tree-id num">[{src.id}]</span>
+                          {href ? (
+                            <a className="searches-tree-link" href={href} target="_blank" rel="noopener noreferrer">
+                              {src.title}
+                            </a>
+                          ) : (
+                            <span className="searches-tree-link">{src.title}</span>
+                          )}
+                          <span className="searches-tree-domain faint">{src.domain}</span>
+                          {usageKnown && isUsed ? <span className="searches-tree-cited">Citada</span> : null}
+                        </li>
+                      );
+                    })
+                  ) : (
+                    <li className="searches-tree-leaf faint">
+                      {filter === 'cited' && s.sources.length ? 'Ninguna fuente citada' : 'Sin resultados'}
+                    </li>
+                  )}
+                </ul>
+              </section>
+            );
+          })}
+        </nav>
+      ) : (
+        <div className="searches-list">
         {searches.map((item, idx) => {
           const num = searches.length - idx;
           const running = item.status === 'running';
@@ -243,7 +307,8 @@ export function SearchesBoard() {
             </article>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

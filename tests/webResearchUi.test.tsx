@@ -300,13 +300,11 @@ describe('SearchesBoard & StudioBoard Searches tab', () => {
     expect(tabs.map((t) => t.textContent)).toEqual(['Generations', 'Nodes', 'Designer', 'Searches']);
     expect(tabs[3].getAttribute('aria-selected')).toBe('true');
 
-    // Newest-first ordering in outline and entries
-    const outlineItems = [...host.querySelectorAll<HTMLButtonElement>('.searches-outline-item')];
-    expect(outlineItems).toHaveLength(2);
-    expect(outlineItems[0].textContent).toContain('scaff search api');
-    expect(outlineItems[0].textContent).toContain('Scaff');
-    expect(outlineItems[1].textContent).toContain('Node.js LTS release');
-    expect(outlineItems[1].textContent).toContain('FreeSerp');
+    // Default view is Searches: grouped by question, newest-first, no redundant top outline box
+    const viewTabs = [...host.querySelectorAll<HTMLButtonElement>('.searches-view-tab')];
+    expect(viewTabs.map((t) => t.textContent)).toEqual(['Searches', 'Outline']);
+    expect(viewTabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector('.searches-diagram')).toBeNull();
     expect(host.querySelector('[data-search-id="wr_old"]')?.className).toContain('is-focused');
 
     // Filter to Citadas only (wr_old is open via focusSearchId)
@@ -315,8 +313,18 @@ describe('SearchesBoard & StudioBoard Searches tab', () => {
     expect(host.textContent).toContain('Node Releases');
     expect(host.textContent).not.toContain('Extra uncited blog.');
 
-    // Click newest outline item -> opens wr_new and updates focusSearchId
-    await act(async () => { outlineItems[0].click(); });
+    // Switch to Outline: diagrams each question and encloses its results
+    await act(async () => { viewTabs[1].click(); });
+    const treeNodes = [...host.querySelectorAll<HTMLButtonElement>('.searches-tree-node')];
+    expect(treeNodes).toHaveLength(2);
+    expect(treeNodes[0].textContent).toContain('Scaff search API');
+    expect(treeNodes[0].textContent).toContain('Scaff');
+    expect(treeNodes[1].textContent).toContain('Node LTS status');
+    expect(treeNodes[1].textContent).toContain('FreeSerp');
+    expect(host.querySelectorAll('.searches-tree-leaf').length).toBeGreaterThanOrEqual(2);
+
+    // Click newest question node in Outline -> jumps to Searches, opens wr_new, updates focusSearchId
+    await act(async () => { treeNodes[0].click(); });
     expect(getStudioBoard().focusSearchId).toBe('wr_new');
     expect(host.querySelector('[data-search-id="wr_new"]')?.className).toContain('is-focused');
     expect(host.textContent).toContain('Ninguna fuente citada en esta búsqueda.');
