@@ -159,7 +159,7 @@ export function Sidebar() {
     return () => { observer.disconnect(); window.removeEventListener('resize', alignBudget); };
   }, [workspace, wide, folded, home]);
 
-  const closeOverlay = narrow ? () => setFolded(true) : undefined;
+  const closeOverlay = narrow ? () => setFolded(true) : peeking ? () => { window.clearTimeout(hideTimer.current); setPeek(false); } : undefined;
   const togglePanel = (p: 'gallery' | 'sessions' | 'spending') => {
     setUi((u) => ({ panel: u.panel === p ? null : p }));
     closeOverlay?.();
@@ -268,7 +268,7 @@ export function Sidebar() {
           aria-label="Settings"
           aria-expanded={settingsOpen}
           onClick={() => {
-            if (narrow) setMobileFolded(true);
+            closeOverlay?.();
             setUi((u) => ({ settingsOpen: !u.settingsOpen }));
           }}
         >
