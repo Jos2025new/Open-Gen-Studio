@@ -197,6 +197,44 @@ describe('WebResearchCard collapsible UI & Studio Board integration', () => {
     await act(async () => { boardBtn.click(); });
     expect(getStudioBoard()).toEqual({ open: true, width: 400, view: 'searches', focusSearchId: 'wr_1' });
   });
+
+  it('caps collapsed outline to 2 rows and offers direct Searches shortcut for remaining sources', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const item: WebResearchFeedItem = {
+      id: 'wr_many',
+      type: 'web_research',
+      createdAt: Date.now(),
+      workspace: 'chat',
+      question: 'Gemini models',
+      queriesSent: ['Google Gemini 2026'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [1, 2, 3, 4].map((id) => ({
+        id,
+        title: `Result ${id}`,
+        url: `https://example.com/${id}`,
+        domain: 'example.com',
+        snippet: `Snippet ${id}`,
+        state: 'snippet',
+        queryIndex: 0,
+        used: id <= 2,
+      })),
+    };
+
+    await act(async () => {
+      root.render(createElement(WebResearchCard, { item, sessionId: sid }));
+    });
+    expect(host.querySelectorAll('.web-outline-row')).toHaveLength(2);
+    const moreBtn = host.querySelector<HTMLButtonElement>('.web-outline-more')!;
+    expect(moreBtn).not.toBeNull();
+    expect(moreBtn.textContent).toContain('+2 más');
+    expect(moreBtn.textContent).toContain('Searches');
+
+    setStudioBoard({ open: false, view: 'assets' });
+    await act(async () => { moreBtn.click(); });
+    expect(getStudioBoard()).toEqual({ open: true, width: 400, view: 'searches', focusSearchId: 'wr_many' });
+  });
 });
 
 describe('SearchesBoard & StudioBoard Searches tab', () => {

@@ -446,3 +446,23 @@ a.web-outline-link:hover {
   margin: 0;
   font-size: var(--fs-xs);
 }
+
+.web-research-outline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.web-outline-more {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0.15rem 0.25rem;
+  font-size: 0.75rem;
+  color: var(--accent, var(--ink-2));
+  cursor: pointer;
+}
+
+.web-outline-more:hover {
+  text-decoration: underline;
+}

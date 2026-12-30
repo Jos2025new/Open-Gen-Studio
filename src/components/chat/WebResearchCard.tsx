@@ -11,12 +11,16 @@ const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
   'tavily-keyless': 'Tavily keyless',
 };
 
+const COLLAPSED_OUTLINE_LIMIT = 2;
+
 export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem; sessionId: string }) {
   const [expanded, setExpanded] = useState(false);
   const [focusedSourceId, setFocusedSourceId] = useState<number | null>(null);
 
   const running = item.status === 'running';
   const hasSources = item.sources.length > 0;
+  const previewSources = item.sources.slice(0, COLLAPSED_OUTLINE_LIMIT);
+  const hiddenCount = Math.max(0, item.sources.length - previewSources.length);
   const citedSet = Array.isArray(item.citedIds) ? new Set(item.citedIds) : null;
   const usageKnown = item.sources.some((s) => typeof s.used === 'boolean') || citedSet !== null;
 
@@ -116,41 +120,48 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
       ) : null}
 
       {hasSources && !expanded ? (
-        <ol className="web-research-outline" aria-label="Índice de fuentes">
-          {item.sources.map((s) => {
-            const href = safeWebHref(s.url);
-            const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
-            return (
-              <li key={s.id} className={`web-outline-row ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}`}>
-                <span className="web-outline-id num">[{s.id}]</span>
-                {href ? (
-                  <a className="web-outline-link" href={href} target="_blank" rel="noopener noreferrer">
-                    {s.title}
-                  </a>
-                ) : (
-                  <span className="web-outline-link">{s.title}</span>
-                )}
-                <span className="web-outline-domain faint">· {s.domain}</span>
-                {usageKnown ? (
-                  <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
-                    {isUsed ? 'Citada' : 'No citada'}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  className="web-outline-expand"
-                  aria-label={`Ver extracto ${s.id}`}
-                  onClick={() => {
-                    setFocusedSourceId(s.id);
-                    setExpanded(true);
-                  }}
-                >
-                  <ChevronDown size={12} aria-hidden />
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="web-research-outline-wrap">
+          <ol className="web-research-outline" aria-label="Índice de fuentes">
+            {previewSources.map((s) => {
+              const href = safeWebHref(s.url);
+              const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
+              return (
+                <li key={s.id} className={`web-outline-row ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}`}>
+                  <span className="web-outline-id num">[{s.id}]</span>
+                  {href ? (
+                    <a className="web-outline-link" href={href} target="_blank" rel="noopener noreferrer">
+                      {s.title}
+                    </a>
+                  ) : (
+                    <span className="web-outline-link">{s.title}</span>
+                  )}
+                  <span className="web-outline-domain faint">· {s.domain}</span>
+                  {usageKnown ? (
+                    <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
+                      {isUsed ? 'Citada' : 'No citada'}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="web-outline-expand"
+                    aria-label={`Ver extracto ${s.id}`}
+                    onClick={() => {
+                      setFocusedSourceId(s.id);
+                      setExpanded(true);
+                    }}
+                  >
+                    <ChevronDown size={12} aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {hiddenCount > 0 ? (
+            <button type="button" className="web-outline-more" onClick={openInBoard}>
+              +{hiddenCount} más · Abrir en Searches
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {hasSources && expanded ? (
