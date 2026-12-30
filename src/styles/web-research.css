@@ -634,6 +634,10 @@ a.searches-tree-link:hover {
   padding: 0.65rem 0.85rem;
 }
 
+.web-research-card.cc-w {
+  width: min(40rem, 100%);
+}
+
 .web-research-info-tip {
   display: inline-flex;
   align-items: center;
