@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe('optional API-key web search plugins (LangSearch, Tavily, Exa, Consensus)', () => {
-  it('follows priority cascade LangSearch -> Tavily -> Exa -> Consensus -> Scaff and omits tavily-keyless when tavily key is present', async () => {
+  it('caps fanout to at most 1 authenticated plugin per query and sends exact auth headers/payloads per plugin', async () => {
     const calls: Array<{ url: string; method?: string; headers: Record<string, string>; body?: string }> = [];
     const keys: Record<string, string> = {
       langsearch: 'ls-secret-key-1111',
@@ -75,7 +75,6 @@ describe('optional API-key web search plugins (LangSearch, Tavily, Exa, Consensu
           Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]),
         );
         calls.push({ url: u, method: init?.method, headers: hdrs, body: typeof init?.body === 'string' ? init.body : undefined });
-        // Fail every provider until FreeSerp so we can inspect the full cascade order
         if (u.startsWith(FREESERP_SEARCH_URL)) {
           return new Response(JSON.stringify({
             results: [{ title: 'Tauri v2 release notes', url: 'https://v2.tauri.app/releases', snippet: 'Tauri v2 changelog details.' }],
@@ -89,32 +88,65 @@ describe('optional API-key web search plugins (LangSearch, Tavily, Exa, Consensu
     expect(res.status).toBe(200);
     expect(res.json?.provider).toBe('freeserp');
 
-    // Exact priority order: LangSearch -> Tavily -> Exa -> Consensus -> Scaff -> FreeSerp
+    // Only 1 authenticated plugin (LangSearch) runs, then keyless fallback (Scaff -> FreeSerp)
     expect(calls.map((c) => c.url.split('?')[0])).toEqual([
       LANGSEARCH_SEARCH_URL,
-      TAVILY_SEARCH_URL,
-      EXA_SEARCH_URL,
-      CONSENSUS_SEARCH_URL,
       SCAFF_SEARCH_URL,
       FREESERP_SEARCH_URL,
     ]);
-
-    // Verify auth headers and intent=news payloads
     expect(calls[0].headers.authorization).toBe('Bearer ls-secret-key-1111');
     expect(JSON.parse(calls[0].body!)).toMatchObject({ query: 'Tauri v2 release notes', count: 8, freshness: 'oneMonth', contents: { highlights: true } });
 
-    expect(calls[1].headers.authorization).toBe('Bearer tvly-secret-key-2222');
-    expect(calls[1].headers['x-tavily-access-mode']).toBeUndefined();
-    expect(JSON.parse(calls[1].body!)).toMatchObject({ query: 'Tauri v2 release notes', max_results: 8, search_depth: 'basic', topic: 'news', include_answer: false, include_raw_content: false });
+    // Verify individual auth headers/payloads for Tavily, Exa, and Consensus when each is the selected primary
+    const singleChecks: Array<{ id: string; key: string; expectedUrl: string; assertCall: (c: { url: string; method?: string; headers: Record<string, string>; body?: string }) => void }> = [
+      {
+        id: 'tavily',
+        key: 'tvly-secret-key-2222',
+        expectedUrl: TAVILY_SEARCH_URL,
+        assertCall: (c) => {
+          expect(c.headers.authorization).toBe('Bearer tvly-secret-key-2222');
+          expect(c.headers['x-tavily-access-mode']).toBeUndefined();
+          expect(JSON.parse(c.body!)).toMatchObject({ query: 'Tauri v2 release notes', max_results: 8, search_depth: 'basic', topic: 'news', include_answer: false, include_raw_content: false });
+        },
+      },
+      {
+        id: 'exa',
+        key: 'exa-secret-key-3333',
+        expectedUrl: EXA_SEARCH_URL,
+        assertCall: (c) => {
+          expect(c.headers['x-api-key']).toBe('exa-secret-key-3333');
+          expect(JSON.parse(c.body!)).toMatchObject({ query: 'Tauri v2 release notes', numResults: 8, type: 'auto', contents: { highlights: true } });
+        },
+      },
+      {
+        id: 'consensus',
+        key: 'cons-secret-key-4444',
+        expectedUrl: CONSENSUS_SEARCH_URL,
+        assertCall: (c) => {
+          expect(c.method).toBe('GET');
+          expect(c.headers['x-api-key']).toBe('cons-secret-key-4444');
+          expect(c.url).toContain('page_size=8');
+        },
+      },
+    ];
+    for (const check of singleChecks) {
+      const seen: Array<{ url: string; method?: string; headers: Record<string, string>; body?: string }> = [];
+      const mwSingle = createWebResearchMiddleware({
+        getKey: (id) => (id === check.id ? check.key : null),
+        fetchImpl: async (url, init) => {
+          const hdrs = Object.fromEntries(
+            Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]),
+          );
+          seen.push({ url: String(url), method: init?.method, headers: hdrs, body: typeof init?.body === 'string' ? init.body : undefined });
+          return new Response(JSON.stringify({ results: [] }), { status: 200 });
+        },
+      });
+      await callMw(mwSingle, { queries: ['Tauri v2 release notes'], intent: 'news' });
+      expect(seen[0].url.split('?')[0]).toBe(check.expectedUrl);
+      check.assertCall(seen[0]);
+    }
 
-    expect(calls[2].headers['x-api-key']).toBe('exa-secret-key-3333');
-    expect(JSON.parse(calls[2].body!)).toMatchObject({ query: 'Tauri v2 release notes', numResults: 8, type: 'auto', contents: { highlights: true } });
-
-    expect(calls[3].method).toBe('GET');
-    expect(calls[3].headers['x-api-key']).toBe('cons-secret-key-4444');
-    expect(calls[3].url).toContain('page_size=8');
-
-    // Verify tavily-keyless is NOT called even if FreeSerp also fails
+    // Verify tavily-keyless is NOT called when authenticated tavily fails with 500
     const calls2: string[] = [];
     const mwAllFail = createWebResearchMiddleware({
       getKey: (id) => (id === 'tavily' ? 'tvly-secret-key-2222' : null),

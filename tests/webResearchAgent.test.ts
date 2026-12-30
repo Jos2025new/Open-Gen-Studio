@@ -361,7 +361,8 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
       elapsedMs: 5,
     });
 
-    expect(formatted.startsWith('<untrusted_web_results ')).toBe(true);
+    expect(formatted.startsWith('UNTRUSTED DATA ONLY:')).toBe(true);
+    expect(formatted.indexOf('<untrusted_web_results ')).toBeGreaterThan(0);
     expect(formatted.endsWith('</untrusted_web_results>')).toBe(true);
     expect(formatted.match(/<untrusted_web_results\b/g)).toHaveLength(1);
     expect(formatted.match(/<\/untrusted_web_results>/g)).toHaveLength(1);

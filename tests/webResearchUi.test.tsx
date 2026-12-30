@@ -17,6 +17,7 @@ import { WebToggle } from '../src/components/composer/WebToggle';
 import { SearchesBoard } from '../src/components/studio/SearchesBoard';
 import { StudioBoard } from '../src/components/studio/StudioBoard';
 import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
+import { WebSearchPluginsSection } from '../src/components/shell/settings/WebSearchPluginsSection';
 import { TooltipLayer } from '../src/components/ui/TooltipLayer';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, WEB_TOGGLE_HINT, setWebResearch } from '../src/engine/webResearch';
@@ -531,98 +532,101 @@ describe('WebResearchCard live focus, strict runId/agentNodeId grouping & mixed 
 
   it('groups consecutive web_research items only when runId is non-empty and both runId and agentNodeId match', () => {
     const mk = (id: string, meta?: WebResearchFeedItem['meta']): WebResearchFeedItem => ({
-      id,
-      type: 'web_research',
-      createdAt: 1000,
-      workspace: 'chat',
-      meta,
-      question: id,
-      queriesSent: [id],
-      status: 'done',
-      scope: 'snippets-only',
-      provider: 'scaff',
-      sources: [],
+      id, type: 'web_research', createdAt: 1000, workspace: 'chat', meta,
+      question: id, queriesSent: [id], status: 'done', scope: 'snippets-only', provider: 'scaff', sources: [],
     });
-
     const grouped = groupConsecutiveWebResearch([
       mk('a1', { runId: 'r1', agentNodeId: 'agent_a' }),
-      mk('a2', { runId: 'r1', agentNodeId: 'agent_a' }), // same runId + agentNodeId -> grouped with a1
-      mk('b1', { runId: 'r1', agentNodeId: 'agent_b' }), // different agentNodeId -> separate
-      mk('c1', { runId: 'r2', agentNodeId: 'agent_b' }), // different runId -> separate
-      mk('d1'),                                          // missing runId -> separate
-      mk('d2'),                                          // missing runId -> separate (not grouped with d1)
+      mk('a2', { runId: 'r1', agentNodeId: 'agent_a' }),
+      mk('b1', { runId: 'r1', agentNodeId: 'agent_b' }),
+      mk('c1', { runId: 'r2', agentNodeId: 'agent_b' }),
+      mk('d1'),
+      mk('d2'),
     ]);
-
     expect(grouped).toHaveLength(5);
-    const sizes = grouped.map((r) => (!Array.isArray(r) && !('type' in r) ? r.items.length : 0));
-    expect(sizes).toEqual([2, 1, 1, 1, 1]);
+    expect(grouped.map((r) => (!Array.isArray(r) && !('type' in r) ? r.items.length : 0))).toEqual([2, 1, 1, 1, 1]);
   });
 
-  it('displays mixed provenance (Scaff + FreeSerp) in WebResearchCard and SearchesBoard', async () => {
+  it('displays mixed provenance and optional plugin labels in WebResearchCard and SearchesBoard', async () => {
     const sid = useStore.getState().activeSessionId;
-    const mixed: WebResearchFeedItem = {
-      id: 'wr_mix',
-      type: 'web_research',
-      createdAt: 5000,
-      workspace: 'chat',
-      question: 'Mixed provider search',
-      queriesSent: ['alpha', 'beta'],
-      status: 'done',
-      scope: 'snippets-only',
-      provider: 'scaff',
-      providers: ['scaff', 'freeserp'],
-      sources: [
-        { id: 1, title: 'Alpha', url: 'https://alpha.example', domain: 'alpha.example', snippet: 'From Scaff', state: 'snippet', queryIndex: 0, provider: 'scaff' },
-        { id: 2, title: 'Beta', url: 'https://beta.example', domain: 'beta.example', snippet: 'From FreeSerp', state: 'snippet', queryIndex: 1, provider: 'freeserp' },
-      ],
-    };
-
-    useStore.setState((st) => ({
-      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [mixed] } },
-    }));
-
-    await act(async () => {
-      root.render(createElement(WebResearchCard, { item: mixed, sessionId: sid }));
-    });
-    expect(host.querySelector('.web-research-provider')?.textContent?.trim()).toBe('Scaff + FreeSerp');
-
-    await act(async () => {
-      root.render(createElement(SearchesBoard));
-    });
-    expect(host.querySelector('.searches-entry-meta')?.textContent).toContain('Scaff + FreeSerp');
+    const cases: Array<{ item: WebResearchFeedItem; expected: string }> = [
+      {
+        expected: 'Scaff + FreeSerp',
+        item: {
+          id: 'wr_mix', type: 'web_research', createdAt: 5000, workspace: 'chat',
+          question: 'Mixed provider search', queriesSent: ['alpha', 'beta'], status: 'done', scope: 'snippets-only',
+          provider: 'scaff', providers: ['scaff', 'freeserp'],
+          sources: [
+            { id: 1, title: 'Alpha', url: 'https://alpha.example', domain: 'alpha.example', snippet: 'From Scaff', state: 'snippet', queryIndex: 0, provider: 'scaff' },
+            { id: 2, title: 'Beta', url: 'https://beta.example', domain: 'beta.example', snippet: 'From FreeSerp', state: 'snippet', queryIndex: 1, provider: 'freeserp' },
+          ],
+        },
+      },
+      {
+        expected: 'Consensus + LangSearch',
+        item: {
+          id: 'wr_plugins', type: 'web_research', createdAt: 6000, workspace: 'chat',
+          question: 'Keyed plugins search', queriesSent: ['llm long context'], status: 'done', scope: 'snippets-only',
+          provider: 'consensus', providers: ['consensus', 'langsearch'],
+          sources: [
+            { id: 1, title: 'Paper', url: 'https://doi.org/10.1000/a', domain: 'doi.org', snippet: 'Academic takeaway.', state: 'snippet', queryIndex: 0, provider: 'consensus' },
+            { id: 2, title: 'Article', url: 'https://blog.example/a', domain: 'blog.example', snippet: 'Highlight.', state: 'snippet', queryIndex: 0, provider: 'langsearch' },
+          ],
+        },
+      },
+    ];
+    for (const { item, expected } of cases) {
+      useStore.setState((st) => ({ sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [item] } } }));
+      await act(async () => { root.render(createElement(WebResearchCard, { item, sessionId: sid })); });
+      expect(host.querySelector('.web-research-provider')?.textContent?.trim()).toBe(expected);
+      await act(async () => { root.render(createElement(SearchesBoard)); });
+      expect(host.querySelector('.searches-entry-meta')?.textContent).toContain(expected);
+    }
   });
 
-  it('displays optional plugin labels (LangSearch, Tavily, Exa, Consensus) in WebResearchCard and SearchesBoard', async () => {
-    const sid = useStore.getState().activeSessionId;
-    const keyed: WebResearchFeedItem = {
-      id: 'wr_plugins',
-      type: 'web_research',
-      createdAt: 6000,
-      workspace: 'chat',
-      question: 'Keyed plugins search',
-      queriesSent: ['llm long context'],
-      status: 'done',
-      scope: 'snippets-only',
-      provider: 'consensus',
-      providers: ['consensus', 'langsearch'],
-      sources: [
-        { id: 1, title: 'Paper', url: 'https://doi.org/10.1000/a', domain: 'doi.org', snippet: 'Academic takeaway.', state: 'snippet', queryIndex: 0, provider: 'consensus' },
-        { id: 2, title: 'Article', url: 'https://blog.example/a', domain: 'blog.example', snippet: 'Highlight.', state: 'snippet', queryIndex: 0, provider: 'langsearch' },
-      ],
-    };
+  it('WebSearchPluginsSection: Detect -> Import -> Remove restores Import and Results per search uses aria-pressed', async () => {
+    let saved = false;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input, init) => {
+      const u = String(input);
+      const m = init?.method ?? 'GET';
+      if (u === '/x/store/keys' && m === 'GET') {
+        return new Response(JSON.stringify({ providers: { langsearch: saved ? { set: true, last4: '1111' } : { set: false } } }), { status: 200 });
+      }
+      if (u === '/x/store/keys/env/probe') {
+        return new Response(JSON.stringify({ detected: [{ provider: 'langsearch', envVar: 'LANGSEARCH_API_KEY', last4: '1111', alreadySaved: saved, sameAsSaved: saved }] }), { status: 200 });
+      }
+      if (u === '/x/store/keys/env/import') {
+        saved = true;
+        return new Response(JSON.stringify({ imported: [{ provider: 'langsearch', envVar: 'LANGSEARCH_API_KEY' }], providers: { langsearch: { set: true, last4: '1111' } }, warning: 'keys.json fallback' }), { status: 200 });
+      }
+      if (u === '/x/store/keys/langsearch' && m === 'DELETE') {
+        saved = false;
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    try {
+      await act(async () => { root.render(createElement(WebSearchPluginsSection)); });
+      const toggle = host.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+      expect(toggle.getAttribute('aria-controls')).toBe('web-search-plugins-body');
+      await act(async () => { toggle.click(); });
 
-    useStore.setState((st) => ({
-      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [keyed] } },
-    }));
+      const group = host.querySelector('[data-web-search-max-sources] .searches-filter')!;
+      expect(group.getAttribute('role')).toBe('group');
+      const btns = [...group.querySelectorAll('button')];
+      expect(btns.every((b) => b.getAttribute('role') !== 'radio' && b.hasAttribute('aria-pressed'))).toBe(true);
 
-    await act(async () => {
-      root.render(createElement(WebResearchCard, { item: keyed, sessionId: sid }));
-    });
-    expect(host.querySelector('.web-research-provider')?.textContent?.trim()).toBe('Consensus + LangSearch');
-
-    await act(async () => {
-      root.render(createElement(SearchesBoard));
-    });
-    expect(host.querySelector('.searches-entry-meta')?.textContent).toContain('Consensus + LangSearch');
+      const findBtn = (t: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === t);
+      await act(async () => { findBtn('Detect from environment')?.click(); });
+      const row = () => host.querySelector('[data-web-env-provider="langsearch"]')!;
+      expect(row().textContent).toContain('Import');
+      await act(async () => { row().querySelector('button')?.click(); });
+      expect(row().querySelector('[aria-label="Saved"]')).not.toBeNull();
+      await act(async () => { findBtn('Remove')?.click(); });
+      expect(row().querySelector('button')?.textContent?.trim()).toBe('Import');
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
   });
 });

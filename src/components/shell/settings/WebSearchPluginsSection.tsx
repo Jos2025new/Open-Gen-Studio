@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Eye, EyeOff, Globe } from '../../ui/icons';
 import {
   WEB_SEARCH_KEY_PROVIDERS,
@@ -71,12 +71,15 @@ export function WebSearchPluginsSection() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [envState, setEnvState] = useState<'idle' | 'scanning' | 'done' | 'error'>('idle');
   const [envFound, setEnvFound] = useState<WebEnvCandidate[]>([]);
+  const statusSeqRef = useRef(0);
 
   const refreshStatus = useCallback(async () => {
+    const seq = ++statusSeqRef.current;
     try {
       const r = await fetch('/x/store/keys', { cache: 'no-store' });
       if (!r.ok) return;
       const data: unknown = await r.json();
+      if (seq !== statusSeqRef.current) return;
       setStatus(parseProvidersStatus(data));
     } catch {
       /* server offline or mocked */
@@ -90,10 +93,18 @@ export function WebSearchPluginsSection() {
   const connectedCount = WEB_SEARCH_KEY_PROVIDERS.filter((id) => status[id].set).length;
   const summaryLabel = connectedCount > 0 ? `${connectedCount} connected` : 'Keyless';
 
+  const maybeToastWarning = (data: unknown) => {
+    if (data && typeof data === 'object' && typeof (data as { warning?: unknown }).warning === 'string') {
+      const warn = (data as { warning: string }).warning.trim();
+      if (warn) toast(warn, 'info');
+    }
+  };
+
   const handleSave = async (id: WebSearchKeyProvider) => {
     const clean = draft.trim();
     if (!clean) return;
     setBusyId(id);
+    statusSeqRef.current++;
     try {
       const r = await fetch(`/x/store/keys/${id}`, {
         method: 'PUT',
@@ -105,11 +116,14 @@ export function WebSearchPluginsSection() {
         return;
       }
       const data: unknown = await r.json();
+      statusSeqRef.current++;
       setStatus(parseProvidersStatus(data));
+      setEnvFound((prev) => prev.map((c) => (c.provider === id ? { ...c, alreadySaved: true, sameAsSaved: false } : c)));
       setDraft('');
       setShowKey(false);
       setEditing(null);
       toast(`${WEB_PLUGINS.find((p) => p.id === id)?.label ?? id} key saved`, 'success');
+      maybeToastWarning(data);
     } catch {
       toast('Could not save web search key.', 'error');
     } finally {
@@ -119,6 +133,7 @@ export function WebSearchPluginsSection() {
 
   const handleRemove = async (id: WebSearchKeyProvider) => {
     setBusyId(id);
+    statusSeqRef.current++;
     try {
       const r = await fetch(`/x/store/keys/${id}`, {
         method: 'DELETE',
@@ -128,10 +143,13 @@ export function WebSearchPluginsSection() {
         toast('Could not remove web search key.', 'error');
         return;
       }
+      statusSeqRef.current++;
       setStatus((prev) => ({ ...prev, [id]: { set: false, last4: '' } }));
+      setEnvFound((prev) => prev.map((c) => (c.provider === id ? { ...c, alreadySaved: false, sameAsSaved: false } : c)));
       if (editing === id) {
         setEditing(null);
         setDraft('');
+        setShowKey(false);
       }
       toast(`${WEB_PLUGINS.find((p) => p.id === id)?.label ?? id} key removed`, 'info');
     } catch {
@@ -177,6 +195,7 @@ export function WebSearchPluginsSection() {
   const handleImportEnv = async (targets: WebSearchKeyProvider[]) => {
     if (!targets.length) return;
     setBusyId(targets.length === 1 ? targets[0] : 'env-all');
+    statusSeqRef.current++;
     try {
       const r = await fetch('/x/store/keys/env/import', {
         method: 'POST',
@@ -190,7 +209,9 @@ export function WebSearchPluginsSection() {
       const data = (await r.json()) as {
         imported?: Array<{ provider: string; envVar: string }>;
         providers?: Record<string, { set?: boolean; last4?: string }>;
+        warning?: string;
       };
+      statusSeqRef.current++;
       setStatus(parseProvidersStatus(data));
       const importedIds = new Set((data.imported ?? []).map((item) => item.provider));
       setEnvFound((prev) => prev.map((c) => (importedIds.has(c.provider) ? { ...c, alreadySaved: true, sameAsSaved: true } : c)));
@@ -202,6 +223,7 @@ export function WebSearchPluginsSection() {
           'success',
         );
       }
+      maybeToastWarning(data);
     } catch {
       toast('Could not import web search key from environment.', 'error');
     } finally {
@@ -210,6 +232,17 @@ export function WebSearchPluginsSection() {
   };
 
   const newEnvIds = envFound.filter((c) => !c.alreadySaved).map((c) => c.provider);
+
+  const toggleOpen = () => {
+    setOpen((prev) => {
+      if (prev) {
+        setEditing(null);
+        setDraft('');
+        setShowKey(false);
+      }
+      return !prev;
+    });
+  };
 
   return (
     <SetGroup>
@@ -228,8 +261,9 @@ export function WebSearchPluginsSection() {
             size="sm"
             variant="ghost"
             aria-expanded={open}
+            aria-controls="web-search-plugins-body"
             aria-label={open ? 'Collapse Web Search plugins' : 'Expand Web Search plugins'}
-            onClick={() => setOpen((v) => !v)}
+            onClick={toggleOpen}
           >
             {open ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
           </Button>
@@ -237,9 +271,9 @@ export function WebSearchPluginsSection() {
       </div>
 
       {open ? (
-        <>
+        <div id="web-search-plugins-body" className="web-search-plugins-body">
           <p className="set-note">
-            Web search works free without keys (Scaff → FreeSerp → Tavily). Optional API keys run first in priority order with automatic keyless fallback.
+            At most 1 configured plugin runs per query (highest priority, or Consensus for science); on error or quota limit, OGS falls back to free keyless search.
           </p>
 
           <div className="acc-slot-row" data-web-search-max-sources="">
@@ -249,13 +283,12 @@ export function WebSearchPluginsSection() {
                 <span className="acc-slot-detail faint">More sources give broader coverage; default 8 keeps turns fast.</span>
               </div>
             </div>
-            <div className="searches-filter" role="radiogroup" aria-label="Results per web search">
+            <div className="searches-filter" role="group" aria-label="Results per web search">
               {WEB_SEARCH_MAX_SOURCES_OPTIONS.map((n) => (
                 <button
                   key={n}
                   type="button"
-                  role="radio"
-                  aria-checked={maxSources === n}
+                  aria-pressed={maxSources === n}
                   className={`searches-filter-btn${maxSources === n ? ' is-active' : ''}`}
                   onClick={() => setMaxSources(setWebSearchMaxSources(n))}
                 >
@@ -425,7 +458,7 @@ export function WebSearchPluginsSection() {
               </Button>
             ) : null}
           </div>
-        </>
+        </div>
       ) : null}
     </SetGroup>
   );

@@ -223,22 +223,27 @@ export function createKeyStore(dir, opts = {}) {
 
   /** Stores a key: keyring, else keys.json with a warning. Serialized to prevent concurrent lost updates. */
   function set(p, key) {
-    if (!PROVIDERS.includes(p) || typeof key !== 'string' || !key.trim()) return Promise.resolve(null);
+    if (!PROVIDERS.includes(p) || typeof key !== 'string') return Promise.resolve(null);
     const clean = key.trim();
+    if (!clean || isMarker(clean)) return Promise.resolve(null);
     return serialFile(async () => {
       cacheEpoch++;
       cache.delete(p);
-      let where = 'keyring';
-      if (await keyringPut(p, clean)) {
-        const f = await readFileKeys();
-        if (f[p]) { delete f[p]; await writeFileKeys(f); }
-      } else {
-        where = 'file';
-        warning = `The system keyring is not available (secret-tool): API keys are kept in ${fileKeys} (only your user can read it).`;
-        await writeFileKeys({ ...(await readFileKeys()), [p]: clean });
+      try {
+        let where = 'keyring';
+        if (await keyringPut(p, clean)) {
+          const f = await readFileKeys();
+          if (f[p]) { delete f[p]; await writeFileKeys(f); }
+        } else {
+          where = 'file';
+          warning = `The system keyring is not available (secret-tool): API keys are kept in ${fileKeys} (only your user can read it).`;
+          await writeFileKeys({ ...(await readFileKeys()), [p]: clean });
+        }
+        cache.set(p, clean);
+        return where;
+      } finally {
+        cacheEpoch++;
       }
-      cache.set(p, clean);
-      return where;
     });
   }
 
@@ -246,9 +251,14 @@ export function createKeyStore(dir, opts = {}) {
     return serialFile(async () => {
       cacheEpoch++;
       cache.delete(p);
-      await keyringClear(p);
-      const f = await readFileKeys();
-      if (f[p]) { delete f[p]; await writeFileKeys(f); }
+      try {
+        await keyringClear(p);
+        const f = await readFileKeys();
+        if (f[p]) { delete f[p]; await writeFileKeys(f); }
+      } finally {
+        cache.delete(p);
+        cacheEpoch++;
+      }
     });
   }
 

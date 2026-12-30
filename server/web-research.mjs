@@ -10,6 +10,7 @@ import {
   CONSENSUS_SEARCH_URL,
   EXA_SEARCH_URL,
   FREESERP_SEARCH_URL,
+  KEYLESS_SPECS,
   LANGSEARCH_SEARCH_URL,
   SCAFF_SEARCH_URL,
   TAVILY_SEARCH_URL,
@@ -251,10 +252,15 @@ function parseValidatedBody(raw) {
   }
   let maxSources = MAX_SOURCES;
   if (parsed.maxSources !== undefined) {
-    if (typeof parsed.maxSources !== 'number' || !Number.isInteger(parsed.maxSources)) {
+    if (
+      typeof parsed.maxSources !== 'number' ||
+      !Number.isInteger(parsed.maxSources) ||
+      parsed.maxSources < MIN_CONFIGURABLE_SOURCES ||
+      parsed.maxSources > MAX_CONFIGURABLE_SOURCES
+    ) {
       return { ok: false, message: ERROR_MESSAGES.invalid_request };
     }
-    maxSources = Math.max(MIN_CONFIGURABLE_SOURCES, Math.min(MAX_CONFIGURABLE_SOURCES, parsed.maxSources));
+    maxSources = parsed.maxSources;
   }
   return { ok: true, queries, intent: parsed.intent ?? 'general', depth: parsed.depth ?? 'quick', maxSources };
 }
@@ -288,11 +294,17 @@ async function runSingleProvider({ spec, query, intent, maxResults, clientSignal
 
     if (!upstream || (upstream.status >= 300 && upstream.status < 400)) {
       await upstream?.body?.cancel?.().catch(() => undefined);
-      return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+      return {
+        ok: false,
+        status: 502,
+        code: 'upstream_error',
+        message: ERROR_MESSAGES.upstream_error,
+        ...(upstream ? { upstreamStatus: upstream.status } : {}),
+      };
     }
     if (!upstream.ok) {
       await upstream.body?.cancel?.().catch(() => undefined);
-      return { ok: false, ...classifyUpstreamStatus(upstream.status) };
+      return { ok: false, ...classifyUpstreamStatus(upstream.status), upstreamStatus: upstream.status };
     }
 
     const read = await readUpstreamTextWithLimit(upstream, maxUpstreamBytes);
@@ -304,6 +316,11 @@ async function runSingleProvider({ spec, query, intent, maxResults, clientSignal
       json = JSON.parse(read.text);
     } catch {
       return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+    }
+
+    const logicalErrStatus = spec.checkJsonError?.(json);
+    if (logicalErrStatus != null) {
+      return { ok: false, ...classifyUpstreamStatus(logicalErrStatus), upstreamStatus: logicalErrStatus };
     }
 
     const normalized = spec.parseResults(json);
@@ -387,7 +404,15 @@ export function createWebResearchMiddleware({
       }));
     }
 
-    const bodyRead = await readReqBodyWithLimit(req, maxBodyBytes);
+    let bodyRead;
+    try {
+      bodyRead = await readReqBodyWithLimit(req, maxBodyBytes);
+    } catch {
+      return sendJson(res, 499, resultPayload({
+        error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
+        elapsedMs: Math.max(0, now() - startedAt),
+      }));
+    }
     if (bodyRead.tooLarge) {
       return sendJson(res, 413, resultPayload({
         error: { code: 'invalid_request', message: ERROR_MESSAGES.body_too_large },
@@ -430,9 +455,9 @@ export function createWebResearchMiddleware({
     try {
       const keyPairs = await Promise.all(AUTH_SEARCH_PROVIDERS.map(async (id) => [id, await readOptionalKey(id)]));
       const activeKeys = Object.fromEntries(keyPairs);
-      const { specs: cascadeSpecs, tier } = buildProviderCascade({ intent: validated.intent, keys: activeKeys });
+      const { specs: cascadeSpecs, tier, authFp } = buildProviderCascade({ intent: validated.intent, keys: activeKeys });
       const maxResults = Math.max(MAX_RESULTS_PER_QUERY, validated.maxSources);
-      const newsAwareAuth = validated.intent === 'news' && Boolean(activeKeys.langsearch || activeKeys.tavily);
+      const newsAwareAuth = validated.intent === 'news' && Boolean(activeKeys.langsearch?.trim() || activeKeys.tavily?.trim());
 
       for (let queryIndex = 0; queryIndex < queriesSent.length; queryIndex++) {
         if (clientAbort.signal.aborted) return sendAborted();
@@ -442,6 +467,7 @@ export function createWebResearchMiddleware({
           q: query.toLowerCase(),
           max_results: maxResults,
           tier,
+          authFp,
           ...(newsAwareAuth ? { intent: 'news' } : {}),
         });
         // Cache hits are served even if the network deadline is already exhausted.
@@ -461,7 +487,9 @@ export function createWebResearchMiddleware({
         const attemptErrors = [];
         let matched = null;
         let bestLowRel = null;
-        for (const spec of cascadeSpecs) {
+        const attemptSpecs = [...cascadeSpecs];
+        for (let i = 0; i < attemptSpecs.length; i++) {
+          const spec = attemptSpecs[i];
           if (clientAbort.signal.aborted) return sendAborted(spec.id);
           const remaining = deadlineAt - now();
           if (remaining <= 0) {
@@ -490,6 +518,11 @@ export function createWebResearchMiddleware({
               bestLowRel = { outcome, aggregateScore: rel.aggregateScore };
             }
             continue;
+          }
+          if (spec.id === 'tavily' && (outcome.upstreamStatus === 401 || outcome.upstreamStatus === 403)) {
+            if (!attemptSpecs.some((s) => s.id === 'tavily-keyless')) {
+              attemptSpecs.push(KEYLESS_SPECS['tavily-keyless']);
+            }
           }
           if (!outcome.empty) {
             attemptErrors.push({ status: outcome.status, code: outcome.code, message: outcome.message });
