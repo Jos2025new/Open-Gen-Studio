@@ -1,7 +1,8 @@
 /* Sidebar destinations (SidebarNav.tsx, SidebarSessions.tsx) and the narrow bar's icon-only rule. Tokens only. */
 .side-scroll { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: var(--sp-1); scrollbar-width: thin; }
+.sidebar:not(.is-wide) .side-scroll { gap: 0.25rem; padding-top: 0.25rem; }
 .sidebar:not(.is-wide) .side-label { display: none; }
-.sidebar:not(.is-wide) .side-btn { height: 2.25rem; }
+.sidebar:not(.is-wide) .side-btn { height: 2.25rem; border-radius: var(--r-full); }
 /* Narrow bar: a hairline between groups. */
 .sidebar:not(.is-wide) .side-scroll .side-sep { width: 1.25rem; margin: var(--sp-1) auto; }
 .nav-sep { border: 0; border-top: 1px solid var(--border); margin: var(--sp-1) var(--sp-2); }

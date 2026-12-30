@@ -142,7 +142,7 @@
   --feed-icon: 0.8125rem;
   --feed-gap: 0.4375rem;
   /* Conversation text: agent replies and the user's bubble. */
-  --fs-chat: 0.9375rem;
+  --fs-chat: 1rem;
 
   --sidebar-w: 3.5rem;
   --topbar-h: 3rem;

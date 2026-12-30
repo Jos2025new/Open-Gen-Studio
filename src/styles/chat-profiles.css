@@ -408,7 +408,7 @@
 }
 
 .cp-search-bar {
-  max-width: 49.375rem;
+  max-width: 47.5rem;
   margin: 0.4375rem auto 0.125rem;
   display: flex;
   align-items: center;
@@ -562,21 +562,31 @@
   gap: 0.75rem;
 }
 
+.workspace.ws-chat:has(.chat-shell) .composer-dock {
+  width: min(47.5rem, calc(100% - 3rem));
+  bottom: 1rem;
+}
+
+.workspace.ws-chat:has(.chat-shell) .composer-prompt-row .composer-input {
+  font-size: var(--fs-chat);
+  line-height: 1.6;
+}
+
 .workspace.ws-chat:has(.chat-shell .chat-empty) .composer-dock {
   position: absolute;
   left: 50%;
-  bottom: 1.25rem;
+  bottom: 1rem;
   transform: translateX(-50%);
-  width: min(45rem, calc(100% - 2.5rem));
+  width: min(47.5rem, calc(100% - 2.5rem));
 }
 
 .workspace.ws-chat.has-studio-board:has(.chat-shell) .composer-dock,
 .workspace.ws-chat.has-studio-board:has(.chat-shell .chat-empty) .composer-dock {
   position: absolute;
   left: calc((100% - var(--studio-w)) / 2);
-  bottom: 1.25rem;
+  bottom: 1rem;
   transform: translateX(-50%);
-  width: min(49.375rem, calc(100% - var(--studio-w) - 2rem));
+  width: min(47.5rem, calc(100% - var(--studio-w) - 2rem));
 }
 
 @media (max-width: 767px) {
@@ -597,21 +607,33 @@
   display: none;
 }
 
-/* Messenger-style bubble polish inside Studio Chat (borderless, calm contrast) */
+/* Editorial Gemini-style chat flow: unified 47.5rem reading column, clean canvas prose for agent, calm pill for user */
+.chat-shell .chat-column {
+  max-width: 47.5rem;
+  padding-top: 2.25rem;
+}
+
+.chat-shell .feed {
+  gap: 1.75rem;
+}
+
 .chat-shell .msg-user .bubble {
-  background: color-mix(in srgb, var(--cp-accent) 16%, var(--surface));
+  background: color-mix(in srgb, var(--cp-accent) 14%, var(--surface));
   border: 0;
-  border-radius: 1.125rem 1.125rem 0.25rem 1.125rem;
-  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.05);
+  border-radius: 1.375rem;
+  padding: 0.75rem 1.125rem;
+  max-width: 78%;
+  line-height: 1.6;
+  box-shadow: none;
 }
 
 .chat-shell .msg-agent .agent-text {
-  background: var(--surface);
+  background: transparent;
   border: 0;
-  border-radius: 1.125rem 1.125rem 1.125rem 0.25rem;
-  padding: 0.75rem 1rem;
-  max-width: min(100%, 40rem);
-  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.04);
+  border-radius: 0;
+  padding: 0;
+  max-width: 100%;
+  box-shadow: none;
 }
 
 .cp-card.is-focused-section {
