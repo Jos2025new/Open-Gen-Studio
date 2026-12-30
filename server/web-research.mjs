@@ -125,6 +125,19 @@ export function createMemoryLruCache({ maxEntries = CACHE_MAX_ENTRIES, ttlMs = C
   };
 }
 
+const GENERIC_HOMEPAGE_RE = /^(?:www\.)?(?:google\.[a-z.]+|search\.google|bing\.com|yahoo\.com|duckduckgo\.com|yandex\.[a-z.]+)$/i;
+
+function isGenericPortalHomepage(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (!GENERIC_HOMEPAGE_RE.test(u.hostname)) return false;
+    const p = u.pathname.replace(/\/+$/, '');
+    return p === '' || p === '/webhp' || p === '/search';
+  } catch {
+    return false;
+  }
+}
+
 /** Deduplicates by canonical URL, enforces max 2 sources per domain, and caps total sources. */
 export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, maxSources = MAX_SOURCES } = {}) {
   const seenUrls = new Set();
@@ -135,6 +148,7 @@ export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, ma
     if (sources.length >= maxSources) break;
     const canon = canonicalizeWebUrl(item?.url);
     if (!canon) continue;
+    if (isGenericPortalHomepage(canon.url)) continue;
     if (seenUrls.has(canon.dedupKey)) continue;
     const count = domainCounts.get(canon.domain) ?? 0;
     if (count >= maxPerDomain) continue;
@@ -431,13 +445,25 @@ function queryKeywords(query) {
 
 function hasLexicalRelevance(query, results) {
   const keys = queryKeywords(query);
-  if (!keys.length || results.length < 3) return true;
-  for (const r of results) {
+  const useful = results.filter((r) => !isGenericPortalHomepage(r?.url));
+  if (!useful.length) return false;
+  if (!keys.length || useful.length < 3) return true;
+  const matchedKeys = new Set();
+  let matchingRows = 0;
+  for (const r of useful) {
     const hay = `${r?.title ?? ''} ${r?.url ?? ''} ${r?.snippet ?? ''}`.toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    if (keys.some((k) => hay.includes(k))) return true;
+    let rowHit = false;
+    for (const k of keys) {
+      if (hay.includes(k)) {
+        matchedKeys.add(k);
+        rowHit = true;
+      }
+    }
+    if (rowHit) matchingRows++;
   }
-  return false;
+  const minKeys = keys.length >= 2 ? 2 : 1;
+  return matchingRows >= 2 && matchedKeys.size >= minKeys;
 }
 
 function summarizeAttemptErrors(attemptErrors) {
