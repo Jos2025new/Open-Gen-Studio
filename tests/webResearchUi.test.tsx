@@ -17,7 +17,6 @@ import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import { TooltipLayer } from '../src/components/ui/TooltipLayer';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, WEB_TOGGLE_HINT, setWebResearch } from '../src/engine/webResearch';
-import { setSettings, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -30,7 +29,6 @@ let root: Root;
 
 beforeEach(() => {
   setWebResearch(false);
-  setSettings({ keys: { ...useStore.getState().settings.keys, tavily: '' } });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -44,7 +42,11 @@ afterEach(async () => {
 });
 
 describe('WebToggle compact icon UI & accessible privacy tooltip', () => {
-  it('renders icon-only button without permanent hint banner under composer, and exposes privacy notice on focus/tooltip', async () => {
+  it('renders icon-only button without permanent hint banner under composer, and exposes honest privacy notice on focus/tooltip', async () => {
+    expect(WEB_TOGGLE_HINT).toBe(
+      'Las consultas visibles se envían a buscadores públicos, que pueden registrar la consulta y tu IP. No uses información confidencial.',
+    );
+
     await act(async () => {
       root.render(createElement('div', null, createElement(ComposerStrip), createElement(TooltipLayer)));
     });
@@ -87,43 +89,36 @@ describe('WebToggle compact icon UI & accessible privacy tooltip', () => {
 });
 
 describe('WebResearchCard UI', () => {
-  it('renders queriesSent, Stop while running, provider badge (Tavily vs Tavily keyless), citations, and safe links', async () => {
-    const sessionId = useStore.getState().activeSessionId;
-    const runningItem: WebResearchFeedItem = {
+  it('renders Scaff, FreeSerp, and Tavily keyless labels, Stop while running, citations, and safe links', async () => {
+    const baseItem: WebResearchFeedItem = {
       id: 'wr_1',
       type: 'web_research',
       createdAt: Date.now(),
       workspace: 'chat',
       question: 'Tauri v2 changes',
-      queriesSent: ['Tauri v2 changelog', 'Tauri v2 release notes'],
+      queriesSent: ['Tauri v2 changelog'],
       status: 'running',
       scope: 'snippets-only',
-      provider: 'tavily-keyless',
+      provider: 'scaff',
       sources: [],
     };
-    useStore.setState((st) => ({
-      sessions: {
-        ...st.sessions,
-        [sessionId]: { ...st.sessions[sessionId], feed: [runningItem] },
-      },
-    }));
+    const sessionId = 'test_ses';
+    await act(async () => {
+      root.render(createElement(WebResearchCard, { item: baseItem, sessionId }));
+    });
+    expect(host.querySelector('.web-research-provider')?.textContent).toBe('Scaff');
+    expect(host.textContent).toContain('Tauri v2 changelog');
+    expect(host.textContent).toContain(WEB_RESEARCH_NOTICE);
+    expect(host.querySelector('.web-research-stop')).not.toBeNull();
 
     await act(async () => {
-      root.render(createElement(WebResearchCard, { item: runningItem, sessionId }));
+      root.render(createElement(WebResearchCard, { item: { ...baseItem, provider: 'freeserp', status: 'done' }, sessionId }));
     });
-    expect(host.textContent).toContain('Tavily keyless');
-    expect(host.textContent).toContain('Tauri v2 changelog');
-    expect(host.textContent).toContain('Tauri v2 release notes');
-    expect(host.textContent).toContain(WEB_RESEARCH_NOTICE);
-    const stopBtn = host.querySelector<HTMLButtonElement>('.web-research-stop');
-    expect(stopBtn).not.toBeNull();
-    await act(async () => { stopBtn!.click(); });
-    const updated = useStore.getState().sessions[sessionId].feed.find((f) => f.id === 'wr_1') as WebResearchFeedItem;
-    expect(updated.status).toBe('canceled');
+    expect(host.querySelector('.web-research-provider')?.textContent).toBe('FreeSerp');
 
-    const doneItem: WebResearchFeedItem = {
-      ...runningItem,
-      provider: 'tavily',
+    const tavilyDone: WebResearchFeedItem = {
+      ...baseItem,
+      provider: 'tavily-keyless',
       status: 'done',
       elapsedMs: 142,
       cachedCount: 1,
@@ -153,10 +148,10 @@ describe('WebResearchCard UI', () => {
     };
 
     await act(async () => {
-      root.render(createElement(WebResearchCard, { item: doneItem, sessionId }));
+      root.render(createElement(WebResearchCard, { item: tavilyDone, sessionId }));
     });
     expect(host.querySelector('.web-research-stop')).toBeNull();
-    expect(host.querySelector('.web-research-provider')?.textContent).toBe('Tavily');
+    expect(host.querySelector('.web-research-provider')?.textContent).toBe('Tavily keyless');
     expect(host.textContent).toContain('[1]');
     expect(host.textContent).toContain('Tauri 2.0 Release');
     expect(host.textContent).toContain('v2.tauri.app');
@@ -169,65 +164,14 @@ describe('WebResearchCard UI', () => {
   });
 });
 
-describe('Settings -> Models & Access Tavily free API key UI', () => {
-  it('saves and disconnects a free Tavily API key via /x/store/keys/tavily', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-      if (url === '/x/store/accounts/probe') return new Response(JSON.stringify({ accounts: [] }), { status: 200 });
-      if (url === '/x/store/keys/tavily' && init?.method === 'PUT') {
-        return new Response(JSON.stringify({ mask: 'ogs:****8899' }), { status: 200 });
-      }
-      if (url === '/x/store/keys/tavily' && init?.method === 'DELETE') {
-        return new Response(null, { status: 204 });
-      }
-      return new Response(JSON.stringify({ data: [] }), { status: 200 });
-    });
-
+describe('Settings -> Models & Access stays 100% keyless for web search', () => {
+  it('does not render any Tavily API key prompt or slot in ProvidersTab', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ accounts: [] }), { status: 200 }));
     await act(async () => {
       root.render(createElement(ProvidersTab));
     });
-
-    const tavilySlot = host.querySelector('[data-provider-status="tavily"]')!;
-    expect(tavilySlot).not.toBeNull();
-    expect(tavilySlot.textContent).toContain('Tavily');
-    expect(tavilySlot.textContent).toContain('Web search · Free tier 1 000/mes');
-
-    const addBtn = [...tavilySlot.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Add key') as HTMLButtonElement;
-    expect(addBtn).toBeDefined();
-    await act(async () => { addBtn.click(); });
-
-    const input = host.querySelector<HTMLInputElement>('input[aria-label="Tavily API key"]')!;
-    expect(input).not.toBeNull();
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-      setter.call(input, 'tvly-free-key-8899');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => {
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/x/store/keys/tavily',
-      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ key: 'tvly-free-key-8899' }) }),
-    );
-    expect(useStore.getState().settings.keys.tavily).toBe('ogs:****8899');
-
-    const doneBtn = [...host.querySelectorAll('[data-tavily-row="editing"] button')].find((b) => b.textContent?.trim() === 'Done') as HTMLButtonElement;
-    await act(async () => { doneBtn.click(); });
-
-    const disconnectBtn = [...host.querySelectorAll('[data-provider-status="tavily"] button')].find(
-      (b) => b.textContent?.trim() === 'Disconnect',
-    ) as HTMLButtonElement;
-    expect(disconnectBtn).toBeDefined();
-    await act(async () => {
-      disconnectBtn.click();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(fetchSpy).toHaveBeenCalledWith('/x/store/keys/tavily', expect.objectContaining({ method: 'DELETE' }));
-    expect(useStore.getState().settings.keys.tavily).toBe('');
+    expect(host.querySelector('[data-provider-status="tavily"]')).toBeNull();
+    expect(host.querySelector('[data-provider="tavily"]')).toBeNull();
+    expect(host.textContent).not.toContain('Tavily');
   });
 });

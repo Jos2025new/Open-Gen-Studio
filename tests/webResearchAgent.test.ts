@@ -75,7 +75,7 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
         });
         if (webHandler) return webHandler(init);
         return new Response(JSON.stringify({
-          provider: 'tavily-keyless',
+          provider: 'scaff',
           scope: 'snippets-only',
           queriesSent: ['default query'],
           cachedCount: 0,
@@ -124,6 +124,7 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
 
   it('starts OFF by default, resets on newSession and mergePersistedState, and omits research_web when OFF', async () => {
     expect(useStore.getState().composer.webResearch).toBe(false);
+    expect('tavily' in useStore.getState().settings.keys).toBe(false);
     const toolsOff = resolveTurnTools('auto', { nodes: true, designer: true }, true, undefined, true, false).tools.map((t) => t.function.name);
     expect(toolsOff).not.toContain('research_web');
 
@@ -144,6 +145,7 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     expect(useStore.getState().composer.webResearch).toBe(true);
     newSession({ title: 'Fresh' });
     expect(useStore.getState().composer.webResearch).toBe(false);
+    expect('tavily' in useStore.getState().settings.keys).toBe(false);
 
     // Even if model hallucinates research_web while OFF, 0 requests hit /x/web-research
     llmReplies = [
@@ -312,6 +314,7 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     expect(abortedOnSwitch).toBe(1);
     expect(useStore.getState().activeSessionId).toBe(sessionB);
     expect(useStore.getState().composer.webResearch).toBe(false);
+    expect('tavily' in useStore.getState().settings.keys).toBe(false);
     const cardA = useStore.getState().sessions[sessionA].feed.find((f): f is WebResearchFeedItem => f.type === 'web_research');
     expect(cardA?.status).toBe('canceled');
     expect(cardA?.sources).toEqual([]);
@@ -332,6 +335,7 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     await sendAgentMessage('Buscar y crear sesión');
     expect(abortedOnSwitch).toBe(2);
     expect(useStore.getState().composer.webResearch).toBe(false);
+    expect('tavily' in useStore.getState().settings.keys).toBe(false);
     const cardB = useStore.getState().sessions[sessionB].feed.find((f): f is WebResearchFeedItem => f.type === 'web_research');
     expect(cardB?.status).toBe('canceled');
     expect(cardB?.sources).toEqual([]);
@@ -433,17 +437,18 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     expect(plans[0].status).toBe('awaiting');
   });
 
-  it('instructs 1 query by default in quick mode and updates card provider from server response (tavily vs tavily-keyless)', async () => {
+  it('instructs 1 query by default in quick mode, uses public search prompt, and records actual cascade provider', async () => {
     expect(RESEARCH_WEB_TOOL.function.description).toContain('1 concise standalone query by default');
+    expect(RESEARCH_WEB_TOOL.function.description).not.toMatch(/tavily/i);
     setWebResearch(true);
 
     webHandler = async () => new Response(JSON.stringify({
-      provider: 'tavily',
+      provider: 'freeserp',
       scope: 'snippets-only',
       queriesSent: ['single quick query'],
       cachedCount: 0,
       sources: [
-        { id: 1, title: 'Keyed Result', url: 'https://docs.example.org/a', domain: 'docs.example.org', snippet: 'Fact [1].', state: 'snippet', queryIndex: 0 },
+        { id: 1, title: 'Fallback Result', url: 'https://docs.example.org/a', domain: 'docs.example.org', snippet: 'Fact [1].', state: 'snippet', queryIndex: 0 },
       ],
       elapsedMs: 9,
     }), { status: 200 });
@@ -456,9 +461,10 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     await sendAgentMessage('Consulta rápida');
     const firstMsgHistory = sentHistories[0] ?? '';
     expect(firstMsgHistory).toContain('1 concise standalone query by default');
+    expect(firstMsgHistory).toContain('public web search snippets only');
     const card = useStore.getState().sessions[sid()].feed.find((f): f is WebResearchFeedItem => f.type === 'web_research');
-    expect(card?.provider).toBe('tavily');
-    expect(sentHistories[1]).toContain('provider=\\"tavily\\"');
+    expect(card?.provider).toBe('freeserp');
+    expect(sentHistories[1]).toContain('provider=\\"freeserp\\"');
   });
 
   it('emits short notice + collapsible detail when Web is ON with Local offline or a model with tools=false', async () => {
