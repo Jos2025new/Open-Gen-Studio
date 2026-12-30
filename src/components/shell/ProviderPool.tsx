@@ -6,7 +6,6 @@ import type { RemoteProviderId } from '../../engine/types';
 import { formatUsd } from '../../lib/format';
 import { setUi, useStore } from '../../store/store';
 import { Popover } from '../ui/Popover';
-import { usePref } from '../ui/hooks';
 
 type Balance = number | 'none' | 'error' | 'loading';
 
@@ -68,7 +67,6 @@ function PoolDetails({ pool }: { pool: ReturnType<typeof useBalances> }) {
 /** Unified wallet: a collapsible block in the wide sidebar, a button with a popover in the narrow one. */
 export function ProviderPool({ wide }: { wide: boolean }) {
   const pool = useBalances();
-  const [open, setOpen] = usePref('ogs:pool-open', false);
   const [pop, setPop] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   const total = pool.known ? formatUsd(pool.total) : '—';
@@ -103,26 +101,35 @@ export function ProviderPool({ wide }: { wide: boolean }) {
   }
 
   return (
-    <div className={`pool ${open ? 'is-open' : ''}`}>
+    <>
       <button
+        ref={ref}
         type="button"
-        className="pool-head"
-        aria-expanded={open}
+        className={`pool-compact-btn ${pop ? 'is-open' : ''}`}
+        aria-label="Provider pool"
+        aria-expanded={pop}
+        data-tip={`Provider pool · ${total} · Connected ${pool.connected.length}`}
+        data-tip-side="top"
         onClick={() => {
-          if (!open) pool.refresh();
-          setOpen(!open);
+          if (!pop) pool.refresh();
+          setPop(!pop);
         }}
       >
         <span className="pool-title">
           <span className={`pool-dot ${pool.connected.length ? 'is-on' : ''}`} />
-          Provider pool
+          <span className="num pool-compact-total">{total}</span>
         </span>
-        {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        <span className="num pool-total">{total}</span>
-        <span className="faint pool-count">Connected · {pool.connected.length}</span>
+        <span className="faint pool-compact-count num">· {pool.connected.length}</span>
+        {pop ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
       </button>
-      {open ? <PoolDetails pool={pool} /> : null}
-    </div>
+      <Popover open={pop} anchor={ref} onClose={() => setPop(false)} placement="top-start" width={260} label="Provider pool">
+        <div className="pool-head">
+          <span className="pool-title">Provider pool</span>
+          <span className="num pool-total">{total}</span>
+        </div>
+        <PoolDetails pool={pool} />
+      </Popover>
+    </>
   );
 }
 

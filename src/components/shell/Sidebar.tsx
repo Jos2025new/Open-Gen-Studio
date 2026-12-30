@@ -33,9 +33,9 @@ export function HomeIcon({ size = 18 }: { size?: number }) {
 }
 
 /** Home: opens the Home view (the three workspaces live under Spaces). */
-function HomeButton({ home, onNavigate }: { home: boolean; onNavigate?: () => void }) {
-  return <button type="button" className={`side-btn ${home ? 'is-active' : ''}`} aria-label="Home" aria-current={home ? 'page' : undefined} data-tip="Home" data-tip-side="right" onClick={() => { openHome(); onNavigate?.(); }}>
-    <HomeIcon />
+function HomeButton({ home, compact, onNavigate }: { home: boolean; compact?: boolean; onNavigate?: () => void }) {
+  return <button type="button" className={`side-btn ${home ? 'is-active' : ''}`} aria-label="Home" aria-current={home ? 'page' : undefined} data-tip="Home" data-tip-side={compact ? 'top' : 'right'} onClick={() => { openHome(); onNavigate?.(); }}>
+    <HomeIcon size={compact ? 16 : 18} />
     <span className="side-label">Home</span>
   </button>;
 }
@@ -180,76 +180,91 @@ export function Sidebar() {
       <div className="brand">
         {!(folded && !peeking) ? <span className="brand-mark" aria-hidden /> : null}
         <span className="brand-name">Open Gen Studio</span>
-        <button
-          type="button"
-          className={`side-collapse ${folded && !peeking ? 'is-menu-lines' : ''}`}
-          aria-label={narrow ? (folded ? 'Open menu' : 'Close menu') : (folded ? 'Pin panel' : 'Collapse panel upward')}
-          aria-expanded={!folded}
-          data-tip={narrow ? undefined : (folded ? 'Pin panel' : 'Collapse panel upward')}
-          data-tip-side="right"
-          onMouseEnter={!narrow && folded ? showPeek : undefined}
-          onFocus={!narrow && folded ? showPeek : undefined}
-          onClick={(e) => {
-            if (narrow) e.currentTarget.blur();
-            if (!folded) setUi({ panel: null });
-            setPeek(false);
-            setFolded(!folded);
-          }}
-        >
-          {folded && !peeking ? (
-            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
-              <path d="M4 7h16" />
-              <path d="M4 12h16" />
-              <path d="M4 17h16" />
-            </svg>
-          ) : folded ? (
-            <Pin size={15} />
-          ) : (
-            narrow ? <X size={18} strokeWidth={1.75} /> : <PinOff size={15} />
-          )}
-        </button>
+        <div className="brand-actions">
+          {showWide && !narrow ? (
+            <button
+              type="button"
+              className="side-brand-btn side-width-toggle"
+              aria-label="Collapse panel to the left"
+              data-tip="Collapse panel to the left"
+              data-tip-side="right"
+              onClick={() => setWide(false)}
+            >
+              <PanelLeftClose size={16} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`side-collapse ${folded && !peeking ? 'is-menu-lines' : ''}`}
+            aria-label={narrow ? (folded ? 'Open menu' : 'Close menu') : (folded ? 'Pin panel' : 'Collapse panel upward')}
+            aria-expanded={!folded}
+            data-tip={narrow ? undefined : (folded ? 'Pin panel' : 'Collapse panel upward')}
+            data-tip-side="right"
+            onMouseEnter={!narrow && folded ? showPeek : undefined}
+            onFocus={!narrow && folded ? showPeek : undefined}
+            onClick={(e) => {
+              if (narrow) e.currentTarget.blur();
+              if (!folded) setUi({ panel: null });
+              setPeek(false);
+              setFolded(!folded);
+            }}
+          >
+            {folded && !peeking ? (
+              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16" />
+                <path d="M4 12h16" />
+                <path d="M4 17h16" />
+              </svg>
+            ) : folded ? (
+              <Pin size={15} />
+            ) : (
+              narrow ? <X size={18} strokeWidth={1.75} /> : <PinOff size={15} />
+            )}
+          </button>
+        </div>
       </div>
-      <div className="side-group">
-        {/* Expand or collapse the bar sits above New session, at the top of the bar. */}
-        <button
-          type="button"
-          className="side-btn side-width-toggle"
-          aria-label={wide ? 'Collapse panel to the left' : 'Expand panel to the right'}
-          data-tip={wide ? 'Collapse panel to the left' : 'Expand panel to the right'}
-          data-tip-side="right"
-          onClick={() => setWide(!wide)}
-        >
-          {wide ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
-          <span className="side-label wide-only">Collapse panel</span>
-        </button>
-        {/* New session first among the actions, and accented: the quickest thing to find. */}
+      <div className="side-group side-top">
+        {!showWide ? (
+          <button
+            type="button"
+            className="side-btn side-width-toggle"
+            aria-label="Expand panel to the right"
+            data-tip="Expand panel to the right"
+            data-tip-side="right"
+            onClick={() => setWide(true)}
+          >
+            <PanelLeftOpen size={18} />
+          </button>
+        ) : null}
+        {/* New session first among the actions: clean row in wide mode, icon in narrow mode. */}
         <button type="button" className="side-btn side-new" data-tip="New session" data-tip-side="right" aria-label="New session" onClick={() => { setStudioHub(false); newSession(); closeOverlay?.(); }}>
-          <Plus size={18} strokeWidth={2} />
+          <Plus size={16} strokeWidth={1.8} />
           <span className="side-label wide-only">New session</span>
         </button>
       </div>
       <div className="side-scroll"><SidebarNav wide={showWide} mobile={narrow} onNavigate={closeOverlay} /></div>
       <div className="side-group side-footer">
-        <HomeButton home={home && homeTab !== 'gallery'} onNavigate={closeOverlay} />
+        {showWide ? <ProviderPool wide /> : null}
+        <HomeButton home={home && homeTab !== 'gallery'} compact={showWide} onNavigate={closeOverlay} />
         <button
           type="button"
           className={`side-btn ${panel === 'spending' ? 'is-open' : ''}`}
           data-tip={`Spending — ${formatSpendAmount(spent, { unknown: hasUnknownSpend })}${hasUnknownSpend && spent === 0 ? '' : ' spent'}${remaining == null ? '' : remaining < 0 ? ', over the limit' : `, ${formatUsd(remaining)} left`}`}
-          data-tip-side="right"
+          data-tip-side={showWide ? 'top' : 'right'}
           aria-label="Spending"
           aria-expanded={panel === 'spending'}
           onClick={() => togglePanel('spending')}
         >
-          <Wallet size={18} strokeWidth={1.7} />
+          <Wallet size={showWide ? 16 : 18} strokeWidth={1.7} />
           <span className="side-label">Spending</span>
           {remaining != null && remaining < 0 ? <span className="side-badge is-warn" aria-label="Over the limit">!</span> : null}
         </button>
-        <ProviderPool wide={showWide} />
+        {!showWide ? <ProviderPool wide={false} /> : null}
         <button
           type="button"
           className={`side-btn side-settings ${settingsOpen ? 'is-open' : ''}`}
           data-tip="Settings"
-          data-tip-side="right"
+          data-tip-side={showWide ? 'top' : 'right'}
           aria-label="Settings"
           aria-expanded={settingsOpen}
           onClick={() => {
@@ -257,7 +272,7 @@ export function Sidebar() {
             setUi((u) => ({ settingsOpen: !u.settingsOpen }));
           }}
         >
-          <Settings size={18} strokeWidth={1.7} />
+          <Settings size={showWide ? 16 : 18} strokeWidth={1.7} />
           <span className="side-label">Settings</span>
         </button>
         <SettingsDialog open={settingsOpen} onClose={() => setUi({ settingsOpen: false })} />

@@ -3,7 +3,7 @@
   color-scheme: dark;
   --shell-pad-x: 0.75rem;
   --shell-topbar-h: var(--topbar-h);
-  --shell-row-h: 2.125rem;
+  --shell-row-h: 2rem;
   --shell-group-gap: 0.75rem;
 
   /* Surfaces: near-black neutrals, one step apart. */

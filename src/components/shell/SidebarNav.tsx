@@ -356,19 +356,15 @@ function WideNav({
               {grouped.before.map((id) => <WideRow key={id} e={entries[id]} dnd={dnd} after={onNavigate} />)}
             </div>
           ) : null}
-          {grouped.before.length > 0 ? <hr className="nav-sep" /> : null}
           <Section title="Spaces">
             <div className="nav-list">
               {grouped.spaces.map((id) => <WideRow key={id} e={entries[id]} dnd={dnd} after={onNavigate} />)}
             </div>
           </Section>
           {grouped.after.length > 0 ? (
-            <>
-              <hr className="nav-sep" />
-              <div className="nav-list">
-                {grouped.after.map((id) => <WideRow key={id} e={entries[id]} dnd={dnd} after={onNavigate} />)}
-              </div>
-            </>
+            <div className="nav-list nav-secondary">
+              {grouped.after.map((id) => <WideRow key={id} e={entries[id]} dnd={dnd} after={onNavigate} />)}
+            </div>
           ) : null}
         </>
       ) : (
@@ -379,13 +375,7 @@ function WideNav({
       <div className="nav-list nav-customize-wrap">
         <CustomizeControl wide layout={layout} entries={entries} onUpdate={onUpdate} />
       </div>
-      {showProjects ? (
-        <>
-          <hr className="nav-sep" />
-          <SidebarProjects onNavigate={onNavigate} />
-        </>
-      ) : null}
-      <hr className="nav-sep" />
+      {showProjects ? <SidebarProjects onNavigate={onNavigate} /> : null}
       <SidebarSessions onNavigate={onNavigate} />
     </>
   );
