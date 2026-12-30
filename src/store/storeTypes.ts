@@ -1,7 +1,8 @@
 import type { HostAccountId, LocalGatewayConfig, McpServerConfig } from '../engine/accessTypes';
 import type { CustomExportPreset } from '../engine/design/exportSettings';
+import type { ProviderConnection } from '../engine/providerConnections';
 import type { AgentTier, LlmModel } from '../engine/providers/llm';
-import type { AgentStyle, ComposerMode, GenSettings, LlmProviderId, MediaKind, ModelSchema, ModelSummary, ProviderId, RemoteProviderId, TranscriberSummary } from '../engine/types';
+import type { AgentStyle, ComposerMode, GenSettings, KeyProviderId, LlmProviderId, MediaKind, ModelSchema, ModelSummary, ProviderId, RemoteProviderId, TranscriberSummary } from '../engine/types';
 
 /* Plain state types of the store: settings, composer, catalog and toasts. */
 
@@ -10,6 +11,10 @@ export interface Settings {
   /** Export options the user pinned to the main panel (by option key), for every document. */
   designExportPinned?: string[];
   keys: Record<RemoteProviderId, string> & { nvidia?: string };
+  /** Origin of each stored key ('env' | 'keyring' | 'oauth') for provenance display. */
+  keySources?: Partial<Record<KeyProviderId, 'env' | 'keyring' | 'oauth'>>;
+  /** Explicit parallel LLM connections (allows multiple credentials/policies per provider). */
+  providerConnections?: ProviderConnection[];
   /** User-configured loopback OpenAI-compatible gateways (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */
   localGateways?: LocalGatewayConfig[];
   /** Active local gateway id when agent.provider === 'local_gateway'. */
@@ -20,7 +25,7 @@ export interface Settings {
   mcpServers?: McpServerConfig[];
   /** When true on OpenRouter, restrict agent calls to :free / openrouter/free and never fall back to paid models. */
   openrouterFreeOnly?: boolean;
-  agent: { provider: LlmProviderId | 'offline'; model: string; /** True only when the user pinned this exact director model. */ modelPinned?: boolean; tier: AgentTier; effort: 'none' | 'low' | 'medium' | 'high'; showThinking?: boolean; updateComposerDefaults?: boolean };
+  agent: { provider: LlmProviderId | 'offline'; model: string; /** Active connection id in providerConnections (backward-compatible). */ connectionId?: string; /** True only when the user pinned this exact director model. */ modelPinned?: boolean; tier: AgentTier; effort: 'none' | 'low' | 'medium' | 'high'; showThinking?: boolean; updateComposerDefaults?: boolean };
   guidedRounds: number;
   budgetUsd: number;
   /** false: no spending limit, spending is only shown. */

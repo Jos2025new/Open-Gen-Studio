@@ -18,11 +18,16 @@ export function useKeyWarning(): string {
   return useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => warning);
 }
 
-const setKey = (p: KeyProviderId, v: string) => setSettings((s) => ({ keys: { ...s.keys, [p]: v } }));
+const setKey = (p: KeyProviderId, v: string, source?: 'env' | 'keyring' | 'oauth') =>
+  setSettings((s) => ({
+    keys: { ...s.keys, [p]: v },
+    keySources: { ...s.keySources, [p]: v ? (source ?? 'keyring') : undefined },
+  }));
 
 /** Saves (or, empty, removes) a key. Without the local server the key stays in the page as before, with a warning. */
-export async function saveKey(p: KeyProviderId, value: string): Promise<void> {
+export async function saveKey(p: KeyProviderId, value: string, opts?: { source?: 'keyring' | 'oauth' }): Promise<void> {
   const v = value.trim();
+  const source = opts?.source ?? 'keyring';
   try {
     if (!v) {
       const r = await fetch(`/x/store/keys/${p}`, { method: 'DELETE', headers: LOCAL_WRITE });
@@ -32,10 +37,10 @@ export async function saveKey(p: KeyProviderId, value: string): Promise<void> {
     const r = await fetch(`/x/store/keys/${p}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE }, body: JSON.stringify({ key: v }) });
     if (!r.ok) throw new Error('put');
     const j = (await r.json()) as { mask: string; warning?: string };
-    setKey(p, j.mask);
+    setKey(p, j.mask, source);
     setWarning(j.warning ?? '');
   } catch {
-    setKey(p, v);
+    setKey(p, v, source);
     if (v) setWarning('The local server did not take the key: it stays in this browser (not in the system keyring).');
   }
 }
@@ -123,6 +128,10 @@ export async function importEnvKeys(providers?: KeyProviderId[]): Promise<{
         keys: {
           ...s.keys,
           ...Object.fromEntries(imported.map((item) => [item.provider, item.mask])),
+        },
+        keySources: {
+          ...s.keySources,
+          ...Object.fromEntries(imported.map((item) => [item.provider, 'env' as const])),
         },
       }));
     }

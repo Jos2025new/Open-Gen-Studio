@@ -7,6 +7,7 @@ import { llmCallEstimate } from '../budget';
 import { COMMAND_REVIEW_CHANGED } from '../commands/types';
 import { chat, type ChatResult, type ReasoningEffort, type ToolSpec } from '../providers/llm';
 import { activeLocalGateway } from '../accessTypes';
+import { activeConnection, isConnectionFreeOnly } from '../providerConnections';
 import type { Asset, LlmMessage, LlmProviderId, ProviderId, RemoteJob } from '../types';
 import { atlas } from '../providers/atlas';
 import { local } from '../providers/demo';
@@ -125,12 +126,15 @@ function ensureLlmTicket(opts: LlmPaidSendOpts, sendId: string, price: MoneyPric
 export async function sendLlmViaPaidGate(opts: LlmPaidSendOpts): Promise<LlmPaidSendOutcome> {
   const estimate = llmCallEstimate(opts.provider, opts.model), price = priceFromEstimate(estimate), sendId = uid('llm');
   const st = useStore.getState().settings;
+  const activeConn = activeConnection(st);
   const { ticketId, sessionId, budgetPass: _bp, deferUncertainNotice, computeUsd, ...baseChatOptions } = opts;
   const chatOptions = {
     ...baseChatOptions,
-    openrouterFreeOnly: Boolean(st.openrouterFreeOnly),
-    localGateway: opts.provider === 'local_gateway' ? activeLocalGateway(st) : undefined,
-    hostAccountId: opts.provider === 'host_account' ? st.activeHostAccountId : undefined,
+    openrouterFreeOnly: isConnectionFreeOnly(st, activeConn),
+    localGateway: opts.provider === 'local_gateway'
+      ? ((activeConn?.gatewayId ? st.localGateways?.find((g) => g.id === activeConn.gatewayId) : undefined) ?? activeLocalGateway(st))
+      : undefined,
+    hostAccountId: opts.provider === 'host_account' ? (activeConn?.hostAccountId ?? st.activeHostAccountId) : undefined,
   };
   if (storeTickets.get(ticketId)?.sends.some((s) => s.status === 'uncertain' || s.status === 'in_flight')) {
     throw new PaidSendBlockedError('ALREADY_SENT', 'This model request may already have been charged.', { ticketId });

@@ -210,6 +210,6 @@ export async function completeOpenRouterPkceFromUrl(url: string): Promise<boolea
   }
   if (!code) return false;
   const key = await exchangeOpenRouterPkceCode(code);
-  await saveKey('openrouter', key);
+  await saveKey('openrouter', key, { source: 'oauth' });
   return true;
 }
