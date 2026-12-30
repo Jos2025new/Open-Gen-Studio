@@ -195,7 +195,7 @@ export function SearchesBoard() {
               data-search-id={item.id}
               className={`searches-entry${item.id === activeId ? ' is-focused' : ''}${isOpen ? ' is-open' : ' is-folded'}`}
             >
-              <header className="web-research-head">
+              <header className="searches-entry-head">
                 <button
                   type="button"
                   className="searches-entry-toggle"
@@ -203,38 +203,50 @@ export function SearchesBoard() {
                   aria-label={isOpen ? `Plegar búsqueda ${item.question}` : `Desplegar búsqueda ${item.question}`}
                   onClick={() => toggleEntry(item.id)}
                 >
-                  <Globe size={14} aria-hidden />
-                  <span className="plan-title"><span className="faint num">#{num}</span> {item.question}</span>
-                  {isOpen ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-                </button>
-                <span className="web-research-status">
-                  <span className="web-research-provider faint">{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
-                  {running ? <LoaderCircle size={13} className="spin" aria-hidden /> : null}
-                  <span className="web-research-status-label num">
-                    {running
-                      ? 'Buscando…'
-                      : item.status === 'canceled'
-                        ? 'Cancelada'
-                        : item.status === 'error'
-                          ? 'Error'
-                          : `${item.sources.length} fuente${item.sources.length === 1 ? '' : 's'}`}
+                  <span className="searches-entry-main">
+                    <Globe size={14} className="searches-entry-icon" aria-hidden />
+                    <span className="searches-entry-text">
+                      <span className="searches-entry-title">
+                        <span className="faint num">#{num}</span> {item.question}
+                      </span>
+                      <span className="searches-entry-meta faint num">
+                        <span>{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
+                        <span>·</span>
+                        {running ? <LoaderCircle size={12} className="spin" aria-hidden /> : null}
+                        <span>
+                          {running
+                            ? 'Buscando…'
+                            : item.status === 'canceled'
+                              ? 'Cancelada'
+                              : item.status === 'error'
+                                ? 'Error'
+                                : `${item.sources.length} fuente${item.sources.length === 1 ? '' : 's'}`}
+                        </span>
+                        {isOpen && !running && item.elapsedMs != null && item.elapsedMs > 0 ? (
+                          <>
+                            <span>·</span>
+                            <span>{item.elapsedMs} ms</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </span>
                   </span>
-                  {isOpen && !running && item.elapsedMs != null && item.elapsedMs > 0 ? (
-                    <span className="web-research-elapsed faint num">{item.elapsedMs} ms</span>
-                  ) : null}
-                  {running ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="web-research-stop"
-                      aria-label="Stop web search"
-                      onClick={() => stopWebResearchItem(sessionId, item.id)}
-                    >
-                      <CircleStop size={13} aria-hidden />
-                      Stop
-                    </Button>
-                  ) : null}
-                </span>
+                  <span className="searches-entry-chevron" aria-hidden>
+                    {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </span>
+                </button>
+                {running ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="web-research-stop"
+                    aria-label="Stop web search"
+                    onClick={() => stopWebResearchItem(sessionId, item.id)}
+                  >
+                    <CircleStop size={13} aria-hidden />
+                    Stop
+                  </Button>
+                ) : null}
               </header>
 
               {isOpen ? (

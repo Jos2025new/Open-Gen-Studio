@@ -163,26 +163,34 @@
 
 .web-source-top {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0.4375rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .web-source-id {
+  flex: none;
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text-2);
+  padding-top: 0.0625rem;
 }
 
 .web-source-link {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
   font-size: var(--fs-s);
   font-weight: 600;
   color: var(--text);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.web-source-link svg {
+  flex: none;
 }
 
 a.web-source-link:hover {
@@ -191,6 +199,8 @@ a.web-source-link:hover {
 }
 
 .web-source-usage {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   padding: 0.0625rem 0.4375rem;
   border-radius: 999rem;
@@ -622,27 +632,72 @@ a.searches-tree-link:hover {
   border-color: var(--ink-3, var(--border));
 }
 
+.searches-entry-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
 .searches-entry-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
   flex: 1;
   min-width: 0;
-  background: none;
+  background: transparent;
   border: 0;
-  padding: 0;
-  color: var(--ink);
+  border-radius: 0.4375rem;
+  padding: 0.25rem 0.375rem;
+  margin: -0.25rem -0.375rem;
+  color: var(--text);
   text-align: left;
   cursor: pointer;
 }
 
-.searches-entry-toggle > svg {
-  flex-shrink: 0;
+.searches-entry-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4375rem;
+  min-width: 0;
+  flex: 1;
 }
 
-.searches-entry-toggle .plan-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.searches-entry-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--text-2);
+}
+
+.searches-entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.searches-entry-title {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.searches-entry-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: var(--fs-xs);
+}
+
+.searches-entry-chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-3);
+  margin-top: 0.125rem;
 }
 
 .feed-card-wrap:has(.web-research-card) {
