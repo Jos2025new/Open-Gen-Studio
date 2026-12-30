@@ -416,6 +416,30 @@ async function runSingleProvider({ spec, query, clientSignal, doFetch, timeoutMs
   }
 }
 
+const QUERY_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'what', 'how', 'why', 'are', 'was', 'were',
+  'new', 'news', 'latest', 'recent', 'release', 'update', 'updates', 'about', 'best', 'top',
+  'los', 'las', 'una', 'unos', 'unas', 'del', 'por', 'para', 'con', 'sobre', 'que', 'como', 'mas', 'más',
+  'nuevos', 'nuevas', 'ultimos', 'últimos', 'recientes', 'actual',
+]);
+
+function queryKeywords(query) {
+  const tokens = String(query || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !QUERY_STOPWORDS.has(t));
+  return [...new Set(tokens)];
+}
+
+function hasLexicalRelevance(query, results) {
+  const keys = queryKeywords(query);
+  if (!keys.length || results.length < 3) return true;
+  for (const r of results) {
+    const hay = `${r?.title ?? ''} ${r?.url ?? ''} ${r?.snippet ?? ''}`.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (keys.some((k) => hay.includes(k))) return true;
+  }
+  return false;
+}
+
 function summarizeAttemptErrors(attemptErrors) {
   if (!attemptErrors.length) return null;
   if (attemptErrors.every((e) => e.code === 'rate_limit')) {
@@ -529,6 +553,7 @@ export function createWebResearchMiddleware({
 
         const attemptErrors = [];
         let matched = null;
+        let lowRelFallback = null;
         for (const spec of CASCADE_PROVIDERS) {
           if (clientAbort.signal.aborted) {
             return sendJson(res, 499, resultPayload({
@@ -559,13 +584,19 @@ export function createWebResearchMiddleware({
             }));
           }
           if (outcome.ok) {
-            matched = outcome;
-            break;
+            if (hasLexicalRelevance(query, outcome.results)) {
+              matched = outcome;
+              break;
+            }
+            if (!lowRelFallback) lowRelFallback = outcome;
+            continue;
           }
           if (!outcome.empty) {
             attemptErrors.push({ status: outcome.status, code: outcome.code, message: outcome.message });
           }
         }
+
+        if (!matched && lowRelFallback) matched = lowRelFallback;
 
         if (matched) {
           cache.set(cacheKey, { provider: matched.provider, results: matched.results });

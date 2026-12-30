@@ -576,7 +576,7 @@
   left: calc((100% - var(--studio-w)) / 2);
   bottom: 1.25rem;
   transform: translateX(-50%);
-  width: min(45rem, calc(100% - var(--studio-w) - 2.5rem));
+  width: min(49.375rem, calc(100% - var(--studio-w) - 2rem));
 }
 
 @media (max-width: 767px) {
