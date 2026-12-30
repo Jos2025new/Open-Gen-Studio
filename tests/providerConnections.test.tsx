@@ -25,7 +25,6 @@ import { ConnectedProviders } from '../src/components/shell/ConnectedProviders';
 import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import {
   activateConnection,
-  addProviderConnection,
   pickConnectionModel,
   setConnectionFreeOnly,
 } from '../src/engine/llmCatalog';
@@ -34,8 +33,11 @@ import {
   formatConnectionProvenance,
   isConnectionFreeOnly,
   resolveProviderConnections,
+  resolveTurnRoutingSnapshot,
   type ProviderConnection,
 } from '../src/engine/providerConnections';
+import { agentChoice, agentEngine } from '../src/engine/agent/runtimeShared';
+import { sendLlmViaPaidGate } from '../src/engine/money/transport';
 import { resetHostAccountsCache } from '../src/engine/providers/hostAccount';
 import type { LlmModel } from '../src/engine/providers/llm';
 import { createDefaultProfile } from '../src/store/chatProfileModel';
@@ -367,16 +369,316 @@ describe('Parallel providerConnections + connectionId + per-connection freeOnly'
     expect(resolveProviderConnections(legacyHostActive).map((c) => c.id)).toEqual(['host:claude', 'key:openrouter', 'key:nvidia', 'gw:gw-1']);
     expect(activeConnection(legacyHostActive)?.id).toBe('host:claude');
     expect(activeConnection(legacyHostActive)?.credentialOrigin).toBe('subscription');
+  });
+});
 
-    // addProviderConnection preserves implicit connections while adding a parallel OpenRouter connection
+function sseTextResponse(text: string): Response {
+  const chunk = `data: ${JSON.stringify({ choices: [{ delta: { content: text }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`;
+  return new Response(chunk, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+describe('TurnRoutingSnapshot fail-closed & mid-turn immutability', () => {
+  it('fails closed with zero outgoing fetch calls when explicit connectionId does not exist or multi-connection is ambiguous', async () => {
+    const fetchSpy = vi.fn(async () => sseTextResponse('should-not-run'));
+    vi.stubGlobal('fetch', fetchSpy);
+
     setSettings({
-      keys: { openrouter: 'sk-or-test', nvidia: 'nvapi-env-test', fal: '', nanogpt: '', atlas: '' },
-      keySources: { openrouter: 'keyring', nvidia: 'env' },
-      providerConnections: undefined,
+      providerConnections: [OR_OAUTH_FREE_CONN, OR_API_KEY_CONN],
+      agent: {
+        ...DEFAULT_SETTINGS.agent,
+        provider: 'openrouter',
+        connectionId: 'or:deleted-conn',
+        model: 'openai/gpt-6-luna',
+      },
     });
-    addProviderConnection(OR_OAUTH_FREE_CONN);
-    const addedIds = useStore.getState().settings.providerConnections!.map((c) => c.id);
-    expect(addedIds).toContain('or:oauth-free');
-    expect(addedIds).toContain('key:nvidia');
+
+    const st = useStore.getState().settings;
+    expect(activeConnection(st)).toBeUndefined();
+
+    const engine = agentEngine();
+    expect(engine.kind).toBe('llm');
+    if (engine.kind !== 'llm') throw new Error('expected llm engine');
+    expect(engine.routing.error).toMatch(/or:deleted-conn/);
+
+    await expect(
+      sendLlmViaPaidGate({
+        ticketId: 'llm:missing-conn',
+        sessionId: useStore.getState().activeSessionId,
+        provider: engine.provider,
+        apiKey: engine.key,
+        model: engine.model,
+        routing: engine.routing,
+        system: 'sys',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [],
+        signal: new AbortController().signal,
+        computeUsd: () => 0,
+      }),
+    ).rejects.toThrow(/or:deleted-conn/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Ambiguous multi-connection without connectionId also fails closed with zero requests
+    const ambiguous = resolveTurnRoutingSnapshot(
+      { ...st, agent: { ...st.agent, connectionId: undefined } },
+      { provider: 'openrouter', model: 'openai/gpt-6-luna' },
+    );
+    expect(ambiguous.error).toMatch(/Multiple connections/);
+    await expect(
+      sendLlmViaPaidGate({
+        ticketId: 'llm:ambiguous-conn',
+        sessionId: useStore.getState().activeSessionId,
+        provider: ambiguous.provider,
+        apiKey: 'sk-or-test',
+        model: ambiguous.model,
+        routing: ambiguous,
+        system: 'sys',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [],
+        signal: new AbortController().signal,
+        computeUsd: () => 0,
+      }),
+    ).rejects.toThrow(/Multiple connections/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('preserves initial TurnRoutingSnapshot across iterations when connection/provider mutates mid-turn', async () => {
+    const seenUrls: string[] = [];
+    const seenTargets: Array<string | null> = [];
+    const seenBodies: Array<Record<string, unknown>> = [];
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      seenUrls.push(String(input));
+      seenTargets.push(new Headers(init?.headers).get('X-OGS-Target'));
+      if (typeof init?.body === 'string') {
+        try { seenBodies.push(JSON.parse(init.body)); } catch { /* ignore */ }
+      }
+      return sseTextResponse('ok');
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const gw1 = { id: 'gw-1', name: 'Ollama A', preset: 'ollama' as const, baseUrl: 'http://127.0.0.1:11434/v1', enabled: true };
+    const gw2 = { id: 'gw-2', name: 'Ollama B', preset: 'ollama' as const, baseUrl: 'http://127.0.0.1:11435/v1', enabled: true };
+    const CLAUDE_CONN: ProviderConnection = {
+      id: 'host:claude',
+      provider: 'host_account',
+      label: 'Claude Code',
+      credentialOrigin: 'subscription',
+      hostAccountId: 'claude',
+    };
+
+    // 1) OpenRouter paid connection captured at turn start; mid-turn store switches to free-only OAuth + NVIDIA
+    setCatalog({ llm: { openrouter: OR_MODELS, nvidia: NVIDIA_MODELS }, llmStatus: { openrouter: 'ready', nvidia: 'ready' } });
+    setSettings({
+      budgetOn: false,
+      providerConnections: [OR_OAUTH_FREE_CONN, OR_API_KEY_CONN, CODEX_CONN, CLAUDE_CONN, NVIDIA_ENV_CONN],
+      localGateways: [gw1, gw2],
+      activeLocalGatewayId: 'gw-1',
+      activeHostAccountId: 'codex',
+      agent: {
+        ...DEFAULT_SETTINGS.agent,
+        provider: 'openrouter',
+        connectionId: OR_API_KEY_CONN.id,
+        model: 'openai/gpt-6-luna',
+      },
+    });
+    const orEngine = agentEngine();
+    expect(orEngine.kind).toBe('llm');
+    if (orEngine.kind !== 'llm') throw new Error('expected llm engine');
+    expect(orEngine.routing.freeOnly).toBe(false);
+    expect(orEngine.routing.connectionId).toBe('or:api-key');
+
+    // Iteration 1 succeeds on paid OpenRouter model
+    await sendLlmViaPaidGate({
+      ticketId: 'llm:turn-or-1',
+      sessionId: useStore.getState().activeSessionId,
+      provider: orEngine.provider,
+      apiKey: orEngine.key,
+      model: orEngine.model,
+      routing: orEngine.routing,
+      system: 'sys',
+      messages: [{ role: 'user', content: 'step 1' }],
+      tools: [],
+      signal: new AbortController().signal,
+      computeUsd: () => 0,
+    });
+
+    // Mid-turn store mutation: switch to free-only OpenRouter OAuth (and even toggle global openrouterFreeOnly)
+    setSettings({
+      openrouterFreeOnly: true,
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'openrouter', connectionId: OR_OAUTH_FREE_CONN.id, model: 'openrouter/free' },
+    });
+
+    // Iteration 2 with the same captured snapshot still runs on paid OpenRouter (not blocked by freeOnly)
+    await sendLlmViaPaidGate({
+      ticketId: 'llm:turn-or-2',
+      sessionId: useStore.getState().activeSessionId,
+      provider: orEngine.provider,
+      apiKey: orEngine.key,
+      model: orEngine.model,
+      routing: orEngine.routing,
+      system: 'sys',
+      messages: [{ role: 'user', content: 'step 2' }],
+      tools: [],
+      signal: new AbortController().signal,
+      computeUsd: () => 0,
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(seenUrls[1]).toContain('openrouter.ai');
+    expect(seenBodies[1]?.model).toBe('openai/gpt-6-luna');
+
+    // 2) host_account captured at turn start (codex); mid-turn switches activeHostAccountId to claude
+    setSettings({
+      activeHostAccountId: 'codex',
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'host_account', connectionId: 'host:codex', model: 'host:codex' },
+    });
+    const hostEngine = agentEngine();
+    expect(hostEngine.kind).toBe('llm');
+    if (hostEngine.kind !== 'llm') throw new Error('expected llm engine');
+    expect(hostEngine.routing.hostAccountId).toBe('codex');
+
+    setSettings({
+      activeHostAccountId: 'claude',
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'host_account', connectionId: 'host:claude', model: 'host:claude' },
+    });
+
+    await sendLlmViaPaidGate({
+      ticketId: 'llm:turn-host-2',
+      sessionId: useStore.getState().activeSessionId,
+      provider: hostEngine.provider,
+      apiKey: hostEngine.key,
+      model: hostEngine.model,
+      routing: hostEngine.routing,
+      system: 'sys',
+      messages: [{ role: 'user', content: 'host step 2' }],
+      tools: [],
+      signal: new AbortController().signal,
+      computeUsd: () => 0,
+    });
+    expect(seenBodies.at(-1)?.id).toBe('codex');
+
+    // 3) local_gateway captured at turn start (gw-1); mid-turn switches activeLocalGatewayId to gw-2
+    setSettings({
+      activeLocalGatewayId: 'gw-1',
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'local_gateway', connectionId: 'gw:gw-1', model: 'llama3.2' },
+    });
+    const gwEngine = agentEngine();
+    expect(gwEngine.kind).toBe('llm');
+    if (gwEngine.kind !== 'llm') throw new Error('expected llm engine');
+    expect(gwEngine.routing.localGateway?.baseUrl).toBe('http://127.0.0.1:11434/v1');
+
+    setSettings({
+      activeLocalGatewayId: 'gw-2',
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'local_gateway', connectionId: 'gw:gw-2', model: 'qwen2.5' },
+    });
+
+    await sendLlmViaPaidGate({
+      ticketId: 'llm:turn-gw-2',
+      sessionId: useStore.getState().activeSessionId,
+      provider: gwEngine.provider,
+      apiKey: gwEngine.key,
+      model: gwEngine.model,
+      routing: gwEngine.routing,
+      system: 'sys',
+      messages: [{ role: 'user', content: 'gw step 2' }],
+      tools: [],
+      signal: new AbortController().signal,
+      computeUsd: () => 0,
+    });
+    expect(seenTargets.at(-1)).toContain('127.0.0.1:11434');
+  });
+
+  it('supports custom chat profiles for host_account and local_gateway without inheriting global connectionId', () => {
+    const sid = useStore.getState().activeSessionId;
+    const prevProfiles = useStore.getState().chatProfiles;
+    const prevSession = useStore.getState().sessions[sid];
+    const gw1 = { id: 'gw-1', name: 'Ollama', preset: 'ollama' as const, baseUrl: 'http://127.0.0.1:11434/v1', enabled: true };
+
+    try {
+      setSettings({
+        providerConnections: [CODEX_CONN, OR_OAUTH_FREE_CONN],
+        localGateways: [gw1],
+        activeLocalGatewayId: 'gw-1',
+        activeHostAccountId: 'codex',
+        agent: { ...DEFAULT_SETTINGS.agent, provider: 'openrouter', connectionId: OR_OAUTH_FREE_CONN.id, model: 'openrouter/free' },
+      });
+
+      const hostProfile = {
+        ...createDefaultProfile(),
+        id: 'prof-host',
+        name: 'Codex Profile',
+        modelMode: 'custom' as const,
+        model: { provider: 'host_account' as const, model: 'host:codex' },
+      };
+      const gwProfile = {
+        ...createDefaultProfile(),
+        id: 'prof-gw',
+        name: 'Gateway Profile',
+        modelMode: 'custom' as const,
+        model: { provider: 'local_gateway' as const, model: 'llama3.2' },
+      };
+
+      useStore.setState((st) => ({
+        chatProfiles: { ...st.chatProfiles, [hostProfile.id]: hostProfile, [gwProfile.id]: gwProfile },
+        sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], profileId: hostProfile.id } },
+      }));
+
+      expect(agentChoice(sid).inheritsGlobalAgent).toBe(false);
+      const hostEng = agentEngine(sid);
+      expect(hostEng.kind).toBe('llm');
+      if (hostEng.kind !== 'llm') throw new Error('expected llm engine');
+      expect(hostEng.routing.error).toBeUndefined();
+      expect(hostEng.routing.provider).toBe('host_account');
+      expect(hostEng.routing.hostAccountId).toBe('codex');
+      expect(hostEng.routing.connectionId).toBe('host:codex');
+
+      useStore.setState((st) => ({
+        sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], profileId: gwProfile.id } },
+      }));
+      const gwEng = agentEngine(sid);
+      expect(gwEng.kind).toBe('llm');
+      if (gwEng.kind !== 'llm') throw new Error('expected llm engine');
+      expect(gwEng.routing.error).toBeUndefined();
+      expect(gwEng.routing.provider).toBe('local_gateway');
+      expect(gwEng.routing.localGateway?.id).toBe('gw-1');
+    } finally {
+      useStore.setState((st) => ({
+        chatProfiles: prevProfiles,
+        sessions: { ...st.sessions, [sid]: prevSession },
+      }));
+    }
+  });
+
+  it('keeps legacy settings without connectionId working for both snapshot and direct sendLlmViaPaidGate calls', async () => {
+    const fetchSpy = vi.fn(async () => sseTextResponse('legacy-ok'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    setSettings({
+      budgetOn: false,
+      keys: { openrouter: 'sk-or-legacy', nvidia: '', fal: '', nanogpt: '', atlas: '' },
+      providerConnections: undefined,
+      openrouterFreeOnly: true,
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'openrouter', model: 'openrouter/free', connectionId: undefined },
+    });
+
+    const eng = agentEngine();
+    expect(eng.kind).toBe('llm');
+    if (eng.kind !== 'llm') throw new Error('expected llm engine');
+    expect(eng.routing.error).toBeUndefined();
+    expect(eng.routing.connectionId).toBe('key:openrouter');
+    expect(eng.routing.freeOnly).toBe(true);
+
+    const out = await sendLlmViaPaidGate({
+      ticketId: 'llm:legacy-direct',
+      sessionId: useStore.getState().activeSessionId,
+      provider: 'openrouter',
+      apiKey: 'sk-or-legacy',
+      model: 'openrouter/free',
+      system: 'sys',
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [],
+      signal: new AbortController().signal,
+      computeUsd: () => 0,
+    });
+    expect(out.value.text).toBe('legacy-ok');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

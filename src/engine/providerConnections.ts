@@ -1,4 +1,5 @@
 import {
+  activeLocalGateway,
   WAVE2_ACCOUNT_SLOTS,
   type HostAccountId,
   type HostAccountSlot,
@@ -121,16 +122,16 @@ export function resolveProviderConnections(
   return out;
 }
 
-/** Resolves the currently active connection by `agent.connectionId`, falling back to legacy provider/host/gateway fields. */
+/** Resolves the currently active connection by `agent.connectionId`, failing closed if an explicit id is missing. */
 export function activeConnection(
   settings: ProviderConnectionsSettingsView,
   hostAccounts?: readonly HostAccountSlot[],
 ): ProviderConnection | undefined {
   if (settings.agent.provider === 'offline') return undefined;
   const conns = resolveProviderConnections(settings, hostAccounts);
-  if (settings.agent.connectionId) {
-    const byId = conns.find((c) => c.id === settings.agent.connectionId);
-    if (byId) return byId;
+  const explicitId = settings.agent.connectionId?.trim();
+  if (explicitId) {
+    return conns.find((c) => c.id === explicitId);
   }
   if (settings.agent.provider === 'host_account' && settings.activeHostAccountId) {
     return conns.find((c) => c.provider === 'host_account' && c.hostAccountId === settings.activeHostAccountId);
@@ -142,6 +143,141 @@ export function activeConnection(
     );
   }
   return conns.find((c) => c.provider === settings.agent.provider);
+}
+
+export interface TurnRoutingChoice {
+  provider: LlmProviderId;
+  model: string;
+  connectionId?: string;
+  /** False when the turn comes from a custom profile or node override rather than `settings.agent`. */
+  inheritsGlobalAgent?: boolean;
+}
+
+export interface TurnRoutingSnapshot {
+  provider: LlmProviderId;
+  model: string;
+  connectionId?: string;
+  freeOnly: boolean;
+  hostAccountId?: HostAccountId;
+  localGateway?: LocalGatewayConfig;
+  error?: string;
+}
+
+/**
+ * Captures an immutable fail-closed routing snapshot at turn start.
+ * Rejects missing explicit `connectionId` and ambiguous multi-connection states with `error` instead of falling back.
+ */
+export function resolveTurnRoutingSnapshot(
+  settings: ProviderConnectionsSettingsView,
+  choice: TurnRoutingChoice,
+  hostAccounts?: readonly HostAccountSlot[],
+): TurnRoutingSnapshot {
+  const conns = resolveProviderConnections(settings, hostAccounts);
+  const inheritedConnId = choice.inheritsGlobalAgent !== false && settings.agent.provider === choice.provider
+    ? settings.agent.connectionId?.trim() || undefined
+    : undefined;
+  const explicitConnId = choice.connectionId?.trim() || inheritedConnId;
+
+  let conn: ProviderConnection | undefined;
+  if (explicitConnId) {
+    const found = conns.find((c) => c.id === explicitConnId);
+    if (!found) {
+      return {
+        provider: choice.provider,
+        model: choice.model,
+        connectionId: explicitConnId,
+        freeOnly: false,
+        error: `Connection "${explicitConnId}" is not available. Select an active connection before retrying.`,
+      };
+    }
+    if (found.provider !== choice.provider) {
+      return {
+        provider: choice.provider,
+        model: choice.model,
+        connectionId: explicitConnId,
+        freeOnly: false,
+        error: `Connection "${explicitConnId}" belongs to ${found.provider}, not ${choice.provider}.`,
+      };
+    }
+    conn = found;
+  } else {
+    const matches = conns.filter((c) => c.provider === choice.provider);
+    if (matches.length === 1) {
+      conn = matches[0];
+    } else if (matches.length > 1) {
+      if (choice.provider === 'host_account') {
+        const modelHostId = choice.model.startsWith('host:') ? choice.model.slice(5) : undefined;
+        conn = (modelHostId && matches.find((c) => c.hostAccountId === modelHostId))
+          || (settings.activeHostAccountId ? matches.find((c) => c.hostAccountId === settings.activeHostAccountId) : undefined);
+      } else if (choice.provider === 'local_gateway' && settings.activeLocalGatewayId) {
+        conn = matches.find((c) => c.gatewayId === settings.activeLocalGatewayId);
+      }
+      if (!conn) {
+        return {
+          provider: choice.provider,
+          model: choice.model,
+          freeOnly: false,
+          error: `Multiple connections are enabled for ${choice.provider}. Select a specific connection before sending.`,
+        };
+      }
+    }
+  }
+
+  const freeOnly = choice.provider === 'openrouter' ? isConnectionFreeOnly(settings, conn) : false;
+
+  if (choice.provider === 'local_gateway') {
+    const gw = conn?.gatewayId
+      ? (settings.localGateways ?? []).find((g) => g.id === conn.gatewayId && g.enabled && g.baseUrl.trim())
+      : activeLocalGateway(settings) ?? undefined;
+    if (conn?.gatewayId && !gw) {
+      return {
+        provider: choice.provider,
+        model: choice.model,
+        connectionId: conn.id,
+        freeOnly: false,
+        error: `Local gateway "${conn.gatewayId}" is not available or disabled.`,
+      };
+    }
+    return {
+      provider: choice.provider,
+      model: choice.model,
+      ...(conn ? { connectionId: conn.id } : {}),
+      freeOnly: false,
+      ...(gw ? { localGateway: { ...gw } } : {}),
+    };
+  }
+
+  if (choice.provider === 'host_account') {
+    const hostAccountId = conn?.hostAccountId ?? (settings.activeHostAccountId || undefined);
+    return {
+      provider: choice.provider,
+      model: choice.model,
+      ...(conn ? { connectionId: conn.id } : {}),
+      freeOnly: false,
+      ...(hostAccountId ? { hostAccountId } : {}),
+    };
+  }
+
+  return {
+    provider: choice.provider,
+    model: choice.model,
+    ...(conn ? { connectionId: conn.id } : {}),
+    freeOnly,
+  };
+}
+
+/** Resolves the API key or sentinel credential corresponding to an immutable `TurnRoutingSnapshot`. */
+export function turnRoutingCredential(
+  settings: ProviderConnectionsSettingsView,
+  routing: TurnRoutingSnapshot,
+): string {
+  if (routing.provider === 'local_gateway') {
+    return routing.localGateway ? (routing.localGateway.apiKey?.trim() || 'local-gateway') : '';
+  }
+  if (routing.provider === 'host_account') {
+    return routing.hostAccountId ? `host:${routing.hostAccountId}` : '';
+  }
+  return settings.keys[routing.provider]?.trim() ?? '';
 }
 
 /** Returns whether free-only filtering is active for `conn` (falling back to global `openrouterFreeOnly` for legacy state). */

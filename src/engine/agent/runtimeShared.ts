@@ -15,7 +15,8 @@ import { focusNodes } from '../flow/selection';
 import { autoLayout, graphBounds, planToGraph, nodeOutputAsset } from '../flow/graph';
 import { activeDoc } from '../design/actions';
 import { activeStyle } from '../activeStyle';
-import { llmCredential } from '../accessTypes';
+import { resolveTurnRoutingSnapshot, turnRoutingCredential, type TurnRoutingSnapshot } from '../providerConnections';
+import { getCachedHostAccounts } from '../providers/hostAccount';
 import { LLM_LABELS, type ChatResult } from '../providers/llm';
 import { composerChosen, defaultModelChoice, defaultModelFor, resolveModel, lineRoutes, sentModelRef } from '../catalog';
 import { VISUAL_MEDIA_KINDS, type AgentQuestion, type AgentState, type Estimate, type LlmProviderId, type MediaKind, type NoticeFeedItem, type Plan, type PlanFeedItem, type QuestionsFeedItem, type Session, type StepState, type Workspace } from '../types';
@@ -180,29 +181,30 @@ export const feedOfChat = (sessionId: string, chatNodeId: string) => feedOfChatI
 export const feedOfAgent = (sessionId: string, owner: string) => feedOfAgentIn(get().sessions[sessionId], owner);
 
 /** The provider and model of the agent a turn is for: node override, else active chat profile override, else global composer/settings. */
-export function agentChoice(sessionId: string = get().activeSessionId, agentNodeId?: string): { provider: LlmProviderId | 'offline'; model: string } {
+export function agentChoice(sessionId: string = get().activeSessionId, agentNodeId?: string): { provider: LlmProviderId | 'offline'; model: string; connectionId?: string; inheritsGlobalAgent?: boolean } {
   const own = agentNodeOf(sessionId, resolveOwner(sessionId, agentNodeId))?.data;
   const chosen = own?.kind === 'ref' ? own.llm : undefined;
-  if (chosen) return { provider: chosen.provider as LlmProviderId | 'offline', model: chosen.model };
+  if (chosen) return { provider: chosen.provider as LlmProviderId | 'offline', model: chosen.model, inheritsGlobalAgent: false };
   const st = get();
   const profile = turnProfile(st, sessionId, agentOf(sessionId, resolveOwner(sessionId, agentNodeId)).draft?.request);
   if (profile.modelMode === 'offline') return { provider: 'offline', model: '' };
   if (profile.modelMode === 'custom') {
     if (profile.model?.provider && profile.model.provider !== 'offline' && profile.model.model?.trim()) {
-      return { provider: profile.model.provider, model: profile.model.model };
+      return { provider: profile.model.provider, model: profile.model.model, inheritsGlobalAgent: false };
     }
     return { provider: 'offline', model: '' };
   }
-  return st.settings.agent;
+  return { provider: st.settings.agent.provider, model: st.settings.agent.model, connectionId: st.settings.agent.connectionId, inheritsGlobalAgent: true };
 }
 
-export function agentEngine(sessionId: string = get().activeSessionId, agentNodeId?: string): { kind: 'llm'; provider: LlmProviderId; model: string; key: string } | { kind: 'offline' } {
+export function agentEngine(sessionId: string = get().activeSessionId, agentNodeId?: string): { kind: 'llm'; provider: LlmProviderId; model: string; key: string; routing: TurnRoutingSnapshot } | { kind: 'offline' } {
   const settings = get().settings;
   const agent = agentChoice(sessionId, agentNodeId);
   if (agent.provider === 'offline') return { kind: 'offline' };
-  const key = llmCredential(settings, agent.provider);
-  if (!key || !agent.model) return { kind: 'offline' };
-  return { kind: 'llm', provider: agent.provider, model: agent.model, key };
+  const routing = resolveTurnRoutingSnapshot(settings, { provider: agent.provider, model: agent.model, connectionId: agent.connectionId, inheritsGlobalAgent: agent.inheritsGlobalAgent }, getCachedHostAccounts() ?? undefined);
+  const key = turnRoutingCredential(settings, routing);
+  if ((!key && !routing.error) || !agent.model) return { kind: 'offline' };
+  return { kind: 'llm', provider: agent.provider, model: agent.model, key, routing };
 }
 
 export function engineLabel(sessionId: string, owner: string): string {

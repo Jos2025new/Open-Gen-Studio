@@ -5,6 +5,7 @@ import { isCreditError } from '../credit';
 import { storeTickets } from '../money/storeBridge';
 import { hasLlmPossibleCharge } from '../money/storeBridge';
 import { sendLlmViaPaidGate } from '../money/transport';
+import type { TurnRoutingSnapshot } from '../providerConnections';
 import { LLM_LABELS, type ChatResult, type ToolSpec } from '../providers/llm';
 import { summarizeProviderError } from '../providers/llmError';
 import type { ChatMessageMeta } from '../feedMeta';
@@ -48,7 +49,7 @@ export async function runTurnModelCall(opts: {
   wrapUp: boolean;
   creditRetried?: boolean;
   budgetPass?: boolean;
-  engine: { provider: LlmProviderId; model: string; key: string };
+  engine: { provider: LlmProviderId; model: string; key: string; routing?: TurnRoutingSnapshot };
   system: string;
   tools: ToolSpec[];
   showThinking: boolean;
@@ -83,6 +84,7 @@ export async function runTurnModelCall(opts: {
       provider: engine.provider,
       apiKey: engine.key,
       model: engine.model,
+      routing: engine.routing,
       system,
       messages: deps.repairHistory(deps.mine().history),
       tools,

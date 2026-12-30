@@ -130,15 +130,3 @@ export function hasLlmAccess(settings: LlmAccessSettingsView, provider: string):
   if (provider === 'host_account') return Boolean(settings.activeHostAccountId);
   return Boolean(settings.keys[provider]?.trim());
 }
-
-/** Returns the API key/marker for a provider (or sentinel for local_gateway / host_account). */
-export function llmCredential(settings: LlmAccessSettingsView, provider: string): string {
-  if (provider === 'local_gateway') {
-    const gw = activeLocalGateway(settings);
-    return gw ? (gw.apiKey?.trim() || 'local-gateway') : '';
-  }
-  if (provider === 'host_account') {
-    return settings.activeHostAccountId ? `host:${settings.activeHostAccountId}` : '';
-  }
-  return settings.keys[provider]?.trim() ?? '';
-}

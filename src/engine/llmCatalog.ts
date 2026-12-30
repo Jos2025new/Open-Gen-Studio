@@ -232,21 +232,6 @@ export function pickConnectionModel(conn: ProviderConnection, modelId: string): 
   activateConnection(conn, { modelId, loadCatalog: !hasModels });
 }
 
-/** Adds or updates an explicit ProviderConnection without clearing or deduplicating parallel connections. */
-export function addProviderConnection(conn: ProviderConnection): ProviderConnection {
-  setSettings((s) => {
-    const current = s.providerConnections?.length
-      ? s.providerConnections
-      : resolveProviderConnections(s, getCachedHostAccounts() ?? undefined);
-    const idx = current.findIndex((c) => c.id === conn.id);
-    const next = idx >= 0
-      ? current.map((c, i) => (i === idx ? conn : c))
-      : [...current, conn];
-    return { providerConnections: next };
-  });
-  return conn;
-}
-
 /** Updates `freeOnly` for one connection without mutating sibling connections of the same provider. */
 export function setConnectionFreeOnly(connId: string, freeOnly: boolean): void {
   const before = get().settings;

@@ -7,7 +7,7 @@ import { llmCallEstimate } from '../budget';
 import { COMMAND_REVIEW_CHANGED } from '../commands/types';
 import { chat, type ChatResult, type ReasoningEffort, type ToolSpec } from '../providers/llm';
 import { activeLocalGateway } from '../accessTypes';
-import { activeConnection, isConnectionFreeOnly } from '../providerConnections';
+import { activeConnection, isConnectionFreeOnly, type TurnRoutingSnapshot } from '../providerConnections';
 import type { Asset, LlmMessage, LlmProviderId, ProviderId, RemoteJob } from '../types';
 import { atlas } from '../providers/atlas';
 import { local } from '../providers/demo';
@@ -108,6 +108,7 @@ export function sendMediaViaPaidGate({ provider, adapter, chunkIndex = 0, reques
 
 export interface LlmPaidSendOpts {
   readonly ticketId: string; readonly sessionId: string; readonly provider: LlmProviderId; readonly apiKey: string; readonly model: string;
+  readonly routing?: TurnRoutingSnapshot;
   readonly system: string; readonly messages: LlmMessage[]; readonly tools: ToolSpec[]; readonly effort?: ReasoningEffort; readonly showReasoning?: boolean;
   readonly signal: AbortSignal; readonly budgetPass?: boolean; readonly deferUncertainNotice?: boolean; readonly computeUsd: (usage: ChatResult['usage']) => number;
   readonly onText?: (delta: string, full: string) => void; readonly onReasoning?: (delta: string, full: string) => void;
@@ -115,37 +116,55 @@ export interface LlmPaidSendOpts {
 }
 export interface LlmPaidSendOutcome { readonly sendId: string; readonly value: ChatResult; readonly costUsd: number | null }
 
-function ensureLlmTicket(opts: LlmPaidSendOpts, sendId: string, price: MoneyPrice, estimate: ReturnType<typeof llmCallEstimate>): ApprovalTicket {
+function ensureLlmTicket(opts: LlmPaidSendOpts, provider: LlmProviderId, model: string, sendId: string, price: MoneyPrice, estimate: ReturnType<typeof llmCallEstimate>): ApprovalTicket {
   const existing = storeTickets.get(opts.ticketId);
-  const ticket = existing ?? createTicket({ id: opts.ticketId, sessionId: opts.sessionId, kind: 'llm', scope: { llm: { provider: opts.provider, model: opts.model } }, price });
+  const ticket = existing ?? createTicket({ id: opts.ticketId, sessionId: opts.sessionId, kind: 'llm', scope: { llm: { provider, model } }, price });
   if (opts.budgetPass) return grantTicketPass({ ...ticket, price }, estimate, { [sendId]: price.maxVerifiableUsd });
   if (!existing || ticket.pass) { const cleared = { ...ticket, pass: undefined }; storeTickets.put(cleared); return cleared; }
   return ticket;
 }
 
 export async function sendLlmViaPaidGate(opts: LlmPaidSendOpts): Promise<LlmPaidSendOutcome> {
-  const estimate = llmCallEstimate(opts.provider, opts.model), price = priceFromEstimate(estimate), sendId = uid('llm');
-  const st = useStore.getState().settings;
-  const activeConn = activeConnection(st);
-  const { ticketId, sessionId, budgetPass: _bp, deferUncertainNotice, computeUsd, ...baseChatOptions } = opts;
+  if (opts.routing?.error) throw new Error(opts.routing.error);
+  const provider = opts.routing?.provider ?? opts.provider;
+  const model = opts.routing?.model ?? opts.model;
+  const estimate = llmCallEstimate(provider, model), price = priceFromEstimate(estimate), sendId = uid('llm');
+  const { ticketId, sessionId, budgetPass: _bp, deferUncertainNotice, computeUsd, routing, ...baseChatOptions } = opts;
+  let openrouterFreeOnly: boolean;
+  let localGateway: ReturnType<typeof activeLocalGateway> | undefined;
+  let hostAccountId: ReturnType<typeof useStore.getState>['settings']['activeHostAccountId'];
+  if (routing) {
+    openrouterFreeOnly = routing.freeOnly;
+    localGateway = provider === 'local_gateway' ? routing.localGateway : undefined;
+    hostAccountId = provider === 'host_account' ? routing.hostAccountId : undefined;
+  } else {
+    const st = useStore.getState().settings;
+    const rawActive = activeConnection(st);
+    const activeConn = rawActive?.provider === provider ? rawActive : undefined;
+    openrouterFreeOnly = provider === 'openrouter' ? isConnectionFreeOnly(st, activeConn) : false;
+    localGateway = provider === 'local_gateway'
+      ? ((activeConn?.gatewayId ? st.localGateways?.find((g) => g.id === activeConn.gatewayId) : undefined) ?? activeLocalGateway(st))
+      : undefined;
+    hostAccountId = provider === 'host_account' ? (activeConn?.hostAccountId ?? st.activeHostAccountId) : undefined;
+  }
   const chatOptions = {
     ...baseChatOptions,
-    openrouterFreeOnly: isConnectionFreeOnly(st, activeConn),
-    localGateway: opts.provider === 'local_gateway'
-      ? ((activeConn?.gatewayId ? st.localGateways?.find((g) => g.id === activeConn.gatewayId) : undefined) ?? activeLocalGateway(st))
-      : undefined,
-    hostAccountId: opts.provider === 'host_account' ? (activeConn?.hostAccountId ?? st.activeHostAccountId) : undefined,
+    provider,
+    model,
+    openrouterFreeOnly,
+    localGateway,
+    hostAccountId,
   };
   if (storeTickets.get(ticketId)?.sends.some((s) => s.status === 'uncertain' || s.status === 'in_flight')) {
     throw new PaidSendBlockedError('ALREADY_SENT', 'This model request may already have been charged.', { ticketId });
   }
-  const book = (usd: number | null, estimated: boolean) => addSpend(usd, { category: 'agent', provider: opts.provider, model: opts.model, sessionId, estimated, sendId });
+  const book = (usd: number | null, estimated: boolean) => addSpend(usd, { category: 'agent', provider, model, sessionId, estimated, sendId });
   try {
     if (isFreePrice(price)) {
       const outcome = await sendFree(sendId, async () => { const value = await chat(chatOptions); return { value, costUsd: value.usage?.costUsd ?? 0 }; }, opts.signal, undefined, (_, usd) => { book(usd, false); });
       return { ...outcome, costUsd: outcome.value.usage?.costUsd ?? 0 };
     }
-    const ticket = ensureLlmTicket(opts, sendId, price, estimate);
+    const ticket = ensureLlmTicket(opts, provider, model, sendId, price, estimate);
     const runSend = () => paidSend<ChatResult>({
       ticketId: ticket.id, prepare: { id: sendId, slotKey: `${ticket.id}:${sendId}`, stepKey: sendId, price }, tickets: storeTickets,
       getBudget: () => budgetSnapshotFor(sessionId), save: saveTicketMark, canWrite: canWriteTicket, onBookSpend: (b) => { book(b.usd, b.estimated); },
