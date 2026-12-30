@@ -33,7 +33,7 @@ function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?:
   const shortTime = formatMessageTimeShort(item.createdAt, item.meta?.timeZone);
   const detailText = s.detailParts.join(' · ');
   return (
-    <div className={`msg-meta ${className}`.trim()} data-tip={s.tooltip} title={s.tooltip}>
+    <div className={`msg-meta ${className}`.trim()} data-tip={s.tooltip}>
       <span className="ws-badge">{s.spaceLabel}</span>
       <time className="msg-time msg-time-full num" dateTime={new Date(item.createdAt).toISOString()}>
         {s.dateTime}
@@ -48,7 +48,6 @@ function MessageMeta({ item, className = '' }: { item: MetaFeedItem; className?:
             className={`msg-meta-more${open ? ' is-open' : ''}`}
             aria-expanded={open}
             aria-label={open ? 'Ocultar detalles del turno' : 'Mostrar detalles del turno'}
-            data-tip={detailText}
             onClick={() => setOpen((v) => !v)}
           >
             {open ? '−' : '+'}
