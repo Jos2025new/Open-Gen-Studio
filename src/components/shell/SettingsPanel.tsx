@@ -4,7 +4,6 @@ import type { LucideIcon } from '../ui/icons';
 import { loadCatalogs } from '../../engine/catalog';
 import { setUi } from '../../store/store';
 import { usePref } from '../ui/hooks';
-import { PopoverHeader } from '../ui/Popover';
 import { IconButton } from '../ui/primitives';
 import { AppearanceSection } from './AppearanceSection';
 import { AgentTab } from './settings/AgentTab';
@@ -39,17 +38,13 @@ export function SettingsPanel() {
 
   return (
     <div className="settings set-shell">
-      <PopoverHeader
-        title="Settings"
-        right={
-          <span className="set-head-actions">
-            <IconButton icon={HelpCircle} label="Welcome guide" size="sm" onClick={() => { setUi({ settingsOpen: false }); openWelcomeGuide(); }} />
-            <IconButton icon={X} label="Close settings" size="sm" onClick={() => setUi({ settingsOpen: false })} />
-          </span>
-        }
-      />
+      <div className="set-corner-actions">
+        <IconButton icon={HelpCircle} label="Welcome guide" size="sm" onClick={() => { setUi({ settingsOpen: false }); openWelcomeGuide(); }} />
+        <IconButton icon={X} label="Close settings" size="sm" onClick={() => setUi({ settingsOpen: false })} />
+      </div>
       <div className="set-body">
         <nav className="set-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+          <div className="set-nav-title">Settings</div>
           {TABS.map(({ value, label, icon: Icon }) => (
             <button key={value} type="button" role="tab" aria-selected={tab === value} aria-controls="set-pane" title={label} className={tab === value ? 'is-on' : undefined} onClick={() => setTab(value)}>
               <Icon size={15} aria-hidden /><span className="set-nav-label">{label}</span>
