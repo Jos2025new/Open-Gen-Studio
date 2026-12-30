@@ -1,5 +1,5 @@
 import { logEvent } from '../../lib/log';
-import type { TurnOutcome } from './agentUtils';
+import type { TurnEndExtra, TurnOutcome } from './agentUtils';
 
 export const SILENCE_MS = 60_000;
 export const TURN_CAP_MS = 5 * 60_000;
@@ -12,7 +12,7 @@ export interface TurnGuard {
   turnStart: number;
   isDone: () => boolean;
   isCut: () => boolean;
-  setOutcome: (next: TurnOutcome) => void;
+  setOutcome: (next: TurnOutcome, errorInfo?: TurnEndExtra) => void;
   armSilence: () => void;
   checkOverCap: () => boolean;
   takeHurryNote: () => string | undefined;
@@ -39,13 +39,14 @@ export function createTurnGuard(opts: {
   controller: AbortController;
   onSilence: () => void;
   onLimitNote: () => void;
-  onFinish: (outcome: TurnOutcome) => void;
+  onFinish: (outcome: TurnOutcome, errorInfo?: TurnEndExtra) => void;
 }): TurnGuard {
   const turnStart = Date.now();
   let pausedAt: number | null = null;
   let pausedMs = 0;
   let pauseDepth = 0;
   let outcome: TurnOutcome = 'text';
+  let errorInfo: TurnEndExtra | undefined;
   let hurryNoted = false;
   // If nothing comes out for a minute the activity block says so (Stop is in the composer); output re-arms it.
   // The five-minute cap is the only thing that ends a turn by force (T3).
@@ -72,6 +73,7 @@ export function createTurnGuard(opts: {
   const cut = () => {
     cutTurn = true;
     outcome = 'cut';
+    errorInfo = { errorCode: 'turn_cap', cause: `Turn reached ${TURN_CAP_MS / 60_000} min limit` };
     logEvent('agent', { session: opts.sessionId, event: 'turn-cut', limit: 'turn', ms: TURN_CAP_MS });
     opts.controller.abort();
     finish(opts.onLimitNote);
@@ -118,7 +120,7 @@ export function createTurnGuard(opts: {
     say?.();
     clearTimeout(silenceTimer);
     clearTimeout(capTimer);
-    opts.onFinish(outcome);
+    opts.onFinish(outcome, errorInfo);
   };
 
   armCap();
@@ -127,7 +129,7 @@ export function createTurnGuard(opts: {
     turnStart,
     isDone: () => done,
     isCut: () => cutTurn,
-    setOutcome: (next) => { outcome = next; },
+    setOutcome: (next, info) => { outcome = next; errorInfo = info; },
     armSilence,
     checkOverCap: () => {
       if (!cutTurn && elapsedMs() <= TURN_CAP_MS) return false;

@@ -1,4 +1,4 @@
-import { NetworkError, isAbort } from '../../lib/http';
+import { HttpError, NetworkError, isAbort } from '../../lib/http';
 
 export type NetworkErrorKind = 'timeout' | 'dns' | 'tls' | 'connection' | 'offline' | 'abort' | 'unknown';
 
@@ -159,4 +159,102 @@ export function formatProviderNetworkError(
 ): ProviderNetworkError {
   const diagnosis = classifyNetworkError(err, opts);
   return new ProviderNetworkError(`Could not reach ${providerLabel}: ${diagnosis.detail}.`, diagnosis);
+}
+
+const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const URL_CREDS_RE = /(https?:\/\/)([^:@\s/]+):([^@\s/]+)@/gi;
+const AUTH_SCHEME_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi;
+const AUTH_HEADER_RE = /\b(Authorization|Proxy-Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)(["']?\s*[:=]\s*)[^\r\n]+/gi;
+const SECRET_KV_RE = /([A-Za-z0-9_.-]*(?:access_?token|refresh_?token|id_?token|auth_?token|api_?key|apikey|secret|password|passwd|session_?(?:id|token)|cookie|token))(["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s"'&,;}{)\]]+)/gi;
+const KNOWN_TOKEN_RE = /\b(?:(?:sk|pk|rk|ak)-(?:or-v\d+-|ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{12,}|(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b/g;
+const QUERY_SECRET_RE = /([?&](?:key|api_?key|apikey|token|access_token|secret)=)([^&#\s]+)/gi;
+
+/** Sanitizes provider error text/metadata, redacting keys/tokens/headers and bounding length. */
+function sanitizeErrorText(input: unknown, maxChars = 400): string {
+  const raw = String(input ?? '').replace(ANSI_RE, '').replace(/\s+/g, ' ').trim();
+  if (!raw) return '';
+  const clean = raw
+    .replace(URL_CREDS_RE, '$1[REDACTED]@')
+    .replace(QUERY_SECRET_RE, '$1[REDACTED]')
+    .replace(AUTH_SCHEME_RE, '$1 [REDACTED]')
+    .replace(AUTH_HEADER_RE, '$1$2[REDACTED]')
+    .replace(SECRET_KV_RE, '$1$2[REDACTED]')
+    .replace(KNOWN_TOKEN_RE, '[REDACTED_KEY]');
+  return clean.length <= maxChars ? clean : `${clean.slice(0, Math.max(0, maxChars - 1)).trimEnd()}…`;
+}
+
+/** Extracts sanitized OpenRouter `metadata.raw`/`provider_name` or proxy `cause` from an error body (<= 400 chars). */
+export function extractHttpErrorDetail(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const b = body as Record<string, unknown>;
+  const errObj = b.error && typeof b.error === 'object' ? (b.error as Record<string, unknown>) : undefined;
+  const meta = (errObj?.metadata && typeof errObj.metadata === 'object'
+    ? errObj.metadata
+    : b.metadata && typeof b.metadata === 'object'
+      ? b.metadata
+      : undefined) as Record<string, unknown> | undefined;
+
+  const providerName = typeof meta?.provider_name === 'string' ? sanitizeErrorText(meta.provider_name, 80) : '';
+  const rawVal = meta?.raw;
+  const rawText = typeof rawVal === 'string'
+    ? sanitizeErrorText(rawVal, 400)
+    : rawVal && typeof rawVal === 'object'
+      ? sanitizeErrorText(JSON.stringify(rawVal), 400)
+      : '';
+
+  if (providerName && rawText) {
+    const combined = rawText.toLowerCase().includes(providerName.toLowerCase()) ? rawText : `${providerName}: ${rawText}`;
+    return sanitizeErrorText(combined, 400);
+  }
+  if (rawText) return rawText;
+  if (providerName) return `Upstream provider: ${providerName}`;
+  if (typeof b.cause === 'string' && b.cause.trim()) return sanitizeErrorText(b.cause, 400);
+  return undefined;
+}
+
+/** Attaches sanitized extended detail onto an HttpError when metadata.raw, provider_name, or proxy cause is present. */
+export function withHttpErrorDetail(err: HttpError): HttpError {
+  const detail = extractHttpErrorDetail(err.body);
+  return detail ? Object.assign(err, { detail }) : err;
+}
+
+function safeErrorCode(raw: unknown): string | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim();
+  return /^[A-Za-z0-9._:-]{1,48}$/.test(clean) ? clean : undefined;
+}
+
+export interface ProviderErrorSummary {
+  status?: number;
+  errorCode?: string;
+  cause: string;
+  detail?: string;
+}
+
+/** Summarizes any LLM provider failure into safe fields for `app.log` and `NoticeFeedItem.detail`. */
+export function summarizeProviderError(err: unknown): ProviderErrorSummary {
+  if (err instanceof ProviderNetworkError) {
+    return {
+      errorCode: err.code ?? err.kind,
+      cause: sanitizeErrorText(err.diagnostic || err.message, 240),
+    };
+  }
+  if (err instanceof HttpError) {
+    const body = err.body && typeof err.body === 'object' ? (err.body as Record<string, unknown>) : undefined;
+    const inner = body?.error && typeof body.error === 'object' ? (body.error as Record<string, unknown>) : undefined;
+    const detail = extractHttpErrorDetail(err.body) ?? (typeof (err as { detail?: unknown }).detail === 'string' ? sanitizeErrorText((err as { detail?: string }).detail, 400) : undefined);
+    const errorCode = safeErrorCode(inner?.code ?? body?.code ?? inner?.type ?? body?.type) ?? `http_${err.status}`;
+    const cause = sanitizeErrorText(detail ? `${err.message} — ${detail}` : err.message, 240);
+    return { status: err.status, errorCode, cause, ...(detail ? { detail } : {}) };
+  }
+  if (err instanceof NetworkError) {
+    return { errorCode: 'network_error', cause: sanitizeErrorText(err.message, 240) };
+  }
+  const rawMsg = err instanceof Error
+    ? err.message
+    : err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string'
+      ? (err as { message: string }).message
+      : err;
+  return { cause: sanitizeErrorText(rawMsg, 240) };
 }

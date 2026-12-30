@@ -9,7 +9,7 @@ import { nvidiaHeaders, parseNvidiaModels } from './nvidia';
 import { orHeaders } from './openrouter';
 import { OPENROUTER_FREE_ROUTER, OR_KEY_URL, assertNoPaidFallback, parseOpenRouterQuota } from './openrouterFree';
 import { cachedJson } from './shared';
-import { formatProviderNetworkError } from './llmError';
+import { formatProviderNetworkError, withHttpErrorDetail } from './llmError';
 
 /* OpenAI-compatible chat completions for the agent (OpenRouter, NanoGPT, Atlas Cloud). */
 
@@ -464,7 +464,7 @@ export async function chat(opts: {
     } catch {
       /* raw text */
     }
-    return new HttpError(r.status, extractErrorMessage(parsed, `${LLM_LABELS[opts.provider]} error ${r.status}`), parsed);
+    return withHttpErrorDetail(new HttpError(r.status, extractErrorMessage(parsed, `${LLM_LABELS[opts.provider]} error ${r.status}`), parsed));
   };
   let res = await send(Object.keys(reasoning).length > 0);
   if (!res.ok && res.status === 400 && Object.keys(reasoning).length) {
@@ -499,7 +499,7 @@ export async function chat(opts: {
     if (chunk.error) {
       const errMsg = extractErrorMessage(chunk, 'Model error');
       if (opts.provider === 'host_account' && opts.hostAccountId) setHostAccountHealth(opts.hostAccountId, 'error', errMsg);
-      throw new HttpError(500, errMsg, chunk);
+      throw withHttpErrorDetail(new HttpError(500, errMsg, chunk));
     }
     if (opts.provider === 'openrouter' && typeof chunk.model === 'string') {
       assertNoPaidFallback({

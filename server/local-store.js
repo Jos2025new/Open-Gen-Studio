@@ -105,10 +105,24 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
   // State writes run one at a time, check and write together: two tabs can never both pass the baseAt check
   // before either writes. A failed write does not stop the queue.
   let stateQueue = Promise.resolve();
+  let logQueue = Promise.resolve();
   let lastBackup = 0;
   function serialState(fn) {
     const run = stateQueue.then(fn);
     stateQueue = run.catch(() => undefined);
+    return run;
+  }
+  function appendAppLog(rawText) {
+    const text = String(rawText ?? '').slice(0, 4000).replace(/[\r\n]+/g, ' ');
+    const run = logQueue.then(async () => {
+      const logDir = join(dir, 'logs');
+      const logFile = join(logDir, 'app.log');
+      await mkdir(logDir, { recursive: true });
+      const size = await stat(logFile).then((s) => s.size).catch(() => 0);
+      if (size > LOG_MAX_BYTES) await rename(logFile, join(logDir, 'app.log.1')).catch(() => undefined);
+      await appendFile(logFile, `${text}\n`, { mode: 0o600 });
+    });
+    logQueue = run.catch(() => undefined);
     return run;
   }
 
@@ -229,7 +243,14 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
         }
         if (req.method === 'DELETE') { await keys.remove(p); return send(204); }
       }
-      if (path === '/proxy' && req.method === 'POST') return handleProxy(req, res, keys);
+      if (path === '/proxy' && req.method === 'POST') {
+        return handleProxy(req, res, keys, {
+          onLog: (entry) => {
+            const line = JSON.stringify({ at: new Date().toISOString(), kind: 'provider-error', data: entry });
+            void appendAppLog(line).catch(() => undefined);
+          },
+        });
+      }
       if (path === '/local-gateway' && req.method === 'POST') return handleLocalGatewayProxy(req, res);
       return send(405, 'method not allowed');
     }
@@ -387,13 +408,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
 
     // One JSON line per event that matters (T5). Rotated at 5 MB: app.log becomes app.log.1 and a fresh one starts.
     if (path === '/log' && req.method === 'POST') {
-      const text = (await body(req)).toString('utf8').slice(0, 4000).replace(/[\r\n]+/g, ' ');
-      const logDir = join(dir, 'logs');
-      const logFile = join(logDir, 'app.log');
-      await mkdir(logDir, { recursive: true });
-      const size = await stat(logFile).then((s) => s.size).catch(() => 0);
-      if (size > LOG_MAX_BYTES) await rename(logFile, join(logDir, 'app.log.1')).catch(() => undefined);
-      await appendFile(logFile, `${text}\n`, { mode: 0o600 });
+      await appendAppLog((await body(req)).toString('utf8'));
       return send(204);
     }
 

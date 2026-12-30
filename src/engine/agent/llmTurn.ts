@@ -78,7 +78,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
   const waitForPrice = !opts.budgetPass && !overLimitAccepted(sessionId)
     && get().catalog.llmStatus[engine.provider] !== 'ready' && llmCallEstimate(engine.provider, engine.model).usd == null;
   if (!waitForPrice && !guardBudget()) return;
-  const endLog = startTurnLog(sessionId, 'llm', opts.route, runId);
+  const endLog = startTurnLog(sessionId, 'llm', opts.route, runId, { provider: engine.provider, model: engine.model });
   patchAgent(sessionId, { busy: true, phase: 'working' }, owner);
   const log = activityLog(sessionId, rowCanvas(workspace), messageMeta(workspace, {}, sessionId, owner));
   const showThinking = get().settings.agent.showThinking !== false;
@@ -99,9 +99,9 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
     controller,
     onSilence: () => log.action({ icon: 'fix', label: `Still working — no answer for ${SILENCE_MS / 1000} s` }),
     onLimitNote: limitNote,
-    onFinish: (outcome) => {
+    onFinish: (outcome, errorInfo) => {
       keepCommentedPlan(sessionId, owner);
-      endLog(outcome);
+      endLog(outcome, errorInfo);
       log.end();
       clock.end();
       patchAgent(sessionId, { busy: false, phase: undefined, waiting: undefined }, owner);

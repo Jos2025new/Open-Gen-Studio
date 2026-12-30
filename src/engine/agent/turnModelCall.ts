@@ -1,10 +1,12 @@
 import { isAbort, isTransient } from '../../lib/http';
+import { logEvent } from '../../lib/log';
 import { OverLimitError } from '../budget';
 import { isCreditError } from '../credit';
 import { storeTickets } from '../money/storeBridge';
 import { hasLlmPossibleCharge } from '../money/storeBridge';
 import { sendLlmViaPaidGate } from '../money/transport';
 import { LLM_LABELS, type ChatResult, type ToolSpec } from '../providers/llm';
+import { summarizeProviderError } from '../providers/llmError';
 import type { ChatMessageMeta } from '../feedMeta';
 import type { AgentState, FeedItem, LlmMessage, LlmProviderId, NoticeFeedItem, Session, Workspace } from '../types';
 import { appendFeed, removeFeedItem, updateFeedItem, type useStore } from '../../store/store';
@@ -23,7 +25,7 @@ export interface TurnModelCallDeps {
   pushHistory: (sessionId: string, msg: LlmMessage, owner: string) => void;
   repairHistory: (history: LlmMessage[]) => LlmMessage[];
   convertedCallPrefix: string;
-  notice: (sessionId: string, workspace: Workspace, text: string, level: 'info' | 'error', retry?: NoticeFeedItem['retry'], meta?: Partial<ChatMessageMeta>, extra?: Pick<NoticeFeedItem, 'uncertainTicketId' | 'uncertainLlmTicketId'>) => void;
+  notice: (sessionId: string, workspace: Workspace, text: string, level: 'info' | 'error', retry?: NoticeFeedItem['retry'], meta?: Partial<ChatMessageMeta>, extra?: Pick<NoticeFeedItem, 'uncertainTicketId' | 'uncertainLlmTicketId' | 'detail'>) => void;
   messageMeta: (workspace: Workspace, extra: Partial<ChatMessageMeta>, sessionId: string, owner: string) => ChatMessageMeta;
   feedBase: (workspace: Workspace) => { id: string; createdAt: number; workspace: Workspace };
   engineLabel: (sessionId: string, owner: string) => string;
@@ -126,13 +128,28 @@ export async function runTurnModelCall(opts: {
       guard.handleAbort(() => deps.notice(sessionId, workspace, 'Stopped.', 'info', undefined, turnMeta(), uncertainExtra));
       return { stop: true };
     }
+    const errInfo = summarizeProviderError(err);
+    logEvent('provider-error', {
+      turn: runId,
+      session: sessionId,
+      provider: engine.provider,
+      model: engine.model,
+      ...(errInfo.status !== undefined ? { status: errInfo.status } : {}),
+      ...(errInfo.errorCode ? { errorCode: errInfo.errorCode } : {}),
+      cause: errInfo.cause,
+    });
+    const turnErrExtra = {
+      ...(errInfo.status !== undefined ? { status: errInfo.status } : {}),
+      ...(errInfo.errorCode ? { errorCode: errInfo.errorCode } : {}),
+      cause: errInfo.cause,
+    };
     const possibleCharge = hasLlmPossibleCharge(runId);
     // No credit for the agent's model: the same model elsewhere (same price or less) takes over and the call runs
     // again once; otherwise the choices are shown above the prompt box and the notice keeps Retry.
     if (!possibleCharge && isCreditError(err) && !creditRetried) {
       if (textItemId) removeFeedItem(sessionId, textItemId);
       if (await until(deps.onAgentCredit(sessionId))) {
-        guard.setOutcome('error');
+        guard.setOutcome('error', turnErrExtra);
         return { stop: true, retryTurn: deps.retryWithCredit() };
       }
     }
@@ -142,7 +159,13 @@ export async function runTurnModelCall(opts: {
       : undefined;
     // The call happened and cost time: it is a call in the metrics even though it produced nothing (T2).
     recordMetric(sessionId, { type: 'failedCall', error: (err as Error).message, ms: clockElapsed() });
-    guard.setOutcome('error');
+    guard.setOutcome('error', turnErrExtra);
+    const noticeExtra = possibleCharge || errInfo.detail
+      ? {
+          ...(possibleCharge ? { uncertainLlmTicketId: `llm:${runId}` } : {}),
+          ...(errInfo.detail ? { detail: errInfo.detail } : {}),
+        }
+      : undefined;
     deps.notice(
       sessionId,
       workspace,
@@ -150,7 +173,7 @@ export async function runTurnModelCall(opts: {
       'error',
       retry,
       usage.takePendingMeta(turnMeta(), hasTextBubble()),
-      possibleCharge ? { uncertainLlmTicketId: `llm:${runId}` } : undefined,
+      noticeExtra,
     );
     return { stop: true };
   }

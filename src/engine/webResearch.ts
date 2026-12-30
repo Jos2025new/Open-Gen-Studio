@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { uid } from '../lib/id';
 import { isAbort } from '../lib/http';
+import { logEvent } from '../lib/log';
 import { appendFeed, setComposer, updateFeedItem, useStore } from '../store/store';
 import { command } from './commands';
 import type { ChatMessageMeta } from './feedMeta';
@@ -325,6 +326,28 @@ export async function executeWebResearch(opts: {
   activeSearches.set(itemId, { sessionId, controller: localController, cancelCard, onStopTurn });
   signal.addEventListener('abort', onTurnAbort, { once: true });
 
+  const startedAt = Date.now();
+  const logResearch = (entry: {
+    searchProvider: WebResearchResult['provider'];
+    queriesCount: number;
+    sourcesCount: number;
+    cachedCount: number;
+    ms: number;
+    errorCode?: string;
+  }) => {
+    logEvent('web-research', {
+      event: 'web-research',
+      session: sessionId,
+      ...(meta.runId ? { turn: meta.runId } : {}),
+      searchProvider: entry.searchProvider,
+      queriesCount: entry.queriesCount,
+      sourcesCount: entry.sourcesCount,
+      cachedCount: entry.cachedCount,
+      ms: entry.ms,
+      ...(entry.errorCode ? { errorCode: entry.errorCode } : {}),
+    });
+  };
+
   try {
     // Strictly send only question, queries (<= 2), intent, and optional depth — never attachments, history, keys, or system prompt.
     const payload = {
@@ -342,6 +365,7 @@ export async function executeWebResearch(opts: {
 
     if (localController.signal.aborted || signal.aborted) {
       cancelCard();
+      logResearch({ searchProvider: defaultProvider, queriesCount: cleanQueries.length, sourcesCount: 0, cachedCount: 0, ms: Date.now() - startedAt, errorCode: 'aborted' });
       return { text: ABORTED_ERR_MSG, ran: true, queriesSent: cleanQueries, sourcesCount: 0, canceled: true };
     }
 
@@ -354,6 +378,7 @@ export async function executeWebResearch(opts: {
 
     if (localController.signal.aborted || signal.aborted) {
       cancelCard();
+      logResearch({ searchProvider: defaultProvider, queriesCount: cleanQueries.length, sourcesCount: 0, cachedCount: 0, ms: Date.now() - startedAt, errorCode: 'aborted' });
       return { text: ABORTED_ERR_MSG, ran: true, queriesSent: cleanQueries, sourcesCount: 0, canceled: true };
     }
 
@@ -382,9 +407,10 @@ export async function executeWebResearch(opts: {
       state: 'snippet',
     }));
 
+    const sentQueries = normalized.queriesSent.length ? normalized.queriesSent : cleanQueries;
     updateFeedItem<WebResearchFeedItem>(sessionId, itemId, {
       provider: normalized.provider,
-      queriesSent: normalized.queriesSent.length ? normalized.queriesSent : cleanQueries,
+      queriesSent: sentQueries,
       status: finalStatus,
       sources: sanitizedSources,
       cachedCount: normalized.cachedCount,
@@ -393,15 +419,25 @@ export async function executeWebResearch(opts: {
       elapsedMs: normalized.elapsedMs,
     });
 
+    logResearch({
+      searchProvider: normalized.provider,
+      queriesCount: sentQueries.length,
+      sourcesCount: sanitizedSources.length,
+      cachedCount: normalized.cachedCount,
+      ms: normalized.elapsedMs || (Date.now() - startedAt),
+      ...(normalized.error?.code ? { errorCode: normalized.error.code } : {}),
+    });
+
     return {
       text: formatUntrustedResultsForAgent({ ...normalized, sources: sanitizedSources }),
       ran: true,
-      queriesSent: normalized.queriesSent.length ? normalized.queriesSent : cleanQueries,
+      queriesSent: sentQueries,
       sourcesCount: sanitizedSources.length,
     };
   } catch (err) {
     if (isAbort(err) || localController.signal.aborted || signal.aborted) {
       cancelCard();
+      logResearch({ searchProvider: defaultProvider, queriesCount: cleanQueries.length, sourcesCount: 0, cachedCount: 0, ms: Date.now() - startedAt, errorCode: 'aborted' });
       return { text: ABORTED_ERR_MSG, ran: true, queriesSent: cleanQueries, sourcesCount: 0, canceled: true };
     }
     const errResult: WebResearchResult = {
@@ -416,6 +452,14 @@ export async function executeWebResearch(opts: {
     updateFeedItem<WebResearchFeedItem>(sessionId, itemId, {
       status: 'error',
       error: errResult.error,
+    });
+    logResearch({
+      searchProvider: defaultProvider,
+      queriesCount: cleanQueries.length,
+      sourcesCount: 0,
+      cachedCount: 0,
+      ms: Date.now() - startedAt,
+      errorCode: 'upstream_error',
     });
     return {
       text: formatUntrustedResultsForAgent(errResult),

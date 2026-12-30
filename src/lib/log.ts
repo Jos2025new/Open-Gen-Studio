@@ -7,7 +7,7 @@ import { LOCAL_WRITE } from './disk';
  * never blocks the app and never throws. Keys never reach a line (see lib/debug).
  */
 
-export type LogKind = 'provider-error' | 'retry' | 'harness' | 'save-conflict' | 'agent' | 'app';
+export type LogKind = 'provider-error' | 'retry' | 'harness' | 'save-conflict' | 'agent' | 'web-research' | 'app';
 
 /** Serialized so lines arrive in order even when several come at once. */
 let chain: Promise<void> = Promise.resolve();
