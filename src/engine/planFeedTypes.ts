@@ -362,6 +362,7 @@ export interface WebResearchFeedItem extends FeedBase {
   status: 'running' | 'done' | 'error' | 'canceled';
   scope: 'snippets-only';
   provider: WebResearchProvider;
+  providers?: WebResearchProvider[];
   sources: WebResearchSource[];
   cachedCount?: number;
   warning?: string;

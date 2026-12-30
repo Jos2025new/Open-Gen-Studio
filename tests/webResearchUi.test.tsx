@@ -10,6 +10,7 @@ vi.mock('../src/lib/idb', () => ({
   putAssetBlob: async () => undefined,
 }));
 
+import { groupConsecutiveWebResearch } from '../src/components/chat/FeedList';
 import { WebResearchCard } from '../src/components/chat/WebResearchCard';
 import { ComposerStrip } from '../src/components/composer/ComposerChrome';
 import { WebToggle } from '../src/components/composer/WebToggle';
@@ -406,5 +407,151 @@ describe('Settings -> Models & Access stays 100% keyless for web search', () => 
     expect(host.querySelector('[data-provider-status="tavily"]')).toBeNull();
     expect(host.querySelector('[data-provider="tavily"]')).toBeNull();
     expect(host.textContent).not.toContain('Tavily');
+  });
+});
+
+describe('WebResearchCard live focus, strict runId/agentNodeId grouping & mixed provenance', () => {
+  it('auto-focuses newly added running search in grouped card, preserves manual tab switch, and re-focuses on a newer search', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const s1: WebResearchFeedItem = {
+      id: 'wr_g1',
+      type: 'web_research',
+      createdAt: 1000,
+      workspace: 'chat',
+      meta: { runId: 'run_1', agentNodeId: 'main' },
+      question: 'First question',
+      queriesSent: ['first outgoing query'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [
+        { id: 1, title: 'S1', url: 'https://one.example/a', domain: 'one.example', snippet: 'Snippet 1', state: 'snippet', queryIndex: 0, provider: 'scaff' },
+      ],
+    };
+    const s2: WebResearchFeedItem = {
+      id: 'wr_g2',
+      type: 'web_research',
+      createdAt: 2000,
+      workspace: 'chat',
+      meta: { runId: 'run_1', agentNodeId: 'main' },
+      question: 'Second question',
+      queriesSent: ['second live query'],
+      status: 'running',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [],
+    };
+    const s3: WebResearchFeedItem = {
+      id: 'wr_g3',
+      type: 'web_research',
+      createdAt: 3000,
+      workspace: 'chat',
+      meta: { runId: 'run_1', agentNodeId: 'main' },
+      question: 'Third question',
+      queriesSent: ['third live query'],
+      status: 'running',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [],
+    };
+
+    useStore.setState((st) => ({
+      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [s1] } },
+    }));
+    await act(async () => {
+      root.render(createElement(WebResearchCard, { item: s1, items: [s1], sessionId: sid }));
+    });
+
+    // Second search arrives in running state -> auto-selected so its outgoing query is immediately visible
+    await act(async () => {
+      useStore.setState((st) => ({
+        sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [s1, s2] } },
+      }));
+      root.render(createElement(WebResearchCard, { item: s2, items: [s1, s2], sessionId: sid }));
+    });
+    const tabs2 = [...host.querySelectorAll<HTMLButtonElement>('.web-research-tab')];
+    expect(tabs2).toHaveLength(2);
+    expect(tabs2[1].getAttribute('aria-selected')).toBe('true');
+    expect(host.textContent).toContain('second live query');
+
+    // User manually switches back to tab #1 -> stays on tab #1
+    await act(async () => { tabs2[0].click(); });
+    expect(tabs2[0].getAttribute('aria-selected')).toBe('true');
+    expect(host.textContent).toContain('first outgoing query');
+
+    // Third search arrives -> pulls focus to newest search #3
+    await act(async () => {
+      useStore.setState((st) => ({
+        sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [s1, s2, s3] } },
+      }));
+      root.render(createElement(WebResearchCard, { item: s3, items: [s1, s2, s3], sessionId: sid }));
+    });
+    const tabs3 = [...host.querySelectorAll<HTMLButtonElement>('.web-research-tab')];
+    expect(tabs3).toHaveLength(3);
+    expect(tabs3[2].getAttribute('aria-selected')).toBe('true');
+    expect(host.textContent).toContain('third live query');
+  });
+
+  it('groups consecutive web_research items only when runId is non-empty and both runId and agentNodeId match', () => {
+    const mk = (id: string, meta?: WebResearchFeedItem['meta']): WebResearchFeedItem => ({
+      id,
+      type: 'web_research',
+      createdAt: 1000,
+      workspace: 'chat',
+      meta,
+      question: id,
+      queriesSent: [id],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [],
+    });
+
+    const grouped = groupConsecutiveWebResearch([
+      mk('a1', { runId: 'r1', agentNodeId: 'agent_a' }),
+      mk('a2', { runId: 'r1', agentNodeId: 'agent_a' }), // same runId + agentNodeId -> grouped with a1
+      mk('b1', { runId: 'r1', agentNodeId: 'agent_b' }), // different agentNodeId -> separate
+      mk('c1', { runId: 'r2', agentNodeId: 'agent_b' }), // different runId -> separate
+      mk('d1'),                                          // missing runId -> separate
+      mk('d2'),                                          // missing runId -> separate (not grouped with d1)
+    ]);
+
+    expect(grouped).toHaveLength(5);
+    const sizes = grouped.map((r) => (!Array.isArray(r) && !('type' in r) ? r.items.length : 0));
+    expect(sizes).toEqual([2, 1, 1, 1, 1]);
+  });
+
+  it('displays mixed provenance (Scaff + FreeSerp) in WebResearchCard and SearchesBoard', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const mixed: WebResearchFeedItem = {
+      id: 'wr_mix',
+      type: 'web_research',
+      createdAt: 5000,
+      workspace: 'chat',
+      question: 'Mixed provider search',
+      queriesSent: ['alpha', 'beta'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      providers: ['scaff', 'freeserp'],
+      sources: [
+        { id: 1, title: 'Alpha', url: 'https://alpha.example', domain: 'alpha.example', snippet: 'From Scaff', state: 'snippet', queryIndex: 0, provider: 'scaff' },
+        { id: 2, title: 'Beta', url: 'https://beta.example', domain: 'beta.example', snippet: 'From FreeSerp', state: 'snippet', queryIndex: 1, provider: 'freeserp' },
+      ],
+    };
+
+    useStore.setState((st) => ({
+      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [mixed] } },
+    }));
+
+    await act(async () => {
+      root.render(createElement(WebResearchCard, { item: mixed, sessionId: sid }));
+    });
+    expect(host.querySelector('.web-research-provider')?.textContent?.trim()).toBe('Scaff + FreeSerp');
+
+    await act(async () => {
+      root.render(createElement(SearchesBoard));
+    });
+    expect(host.querySelector('.searches-entry-meta')?.textContent).toContain('Scaff + FreeSerp');
   });
 });

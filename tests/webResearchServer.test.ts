@@ -14,6 +14,8 @@ import {
   canonicalizeWebUrl,
   createMemoryLruCache,
   createWebResearchMiddleware,
+  hasLexicalRelevance,
+  postProcessSources,
 } from '../server/web-research.mjs';
 
 type Mw = ReturnType<typeof createWebResearchMiddleware>;
@@ -178,6 +180,7 @@ describe('server/web-research.mjs guards & keyless cascade (Scaff -> FreeSerp ->
         snippet: 'AbortSignal.any docs',
         state: 'snippet',
         queryIndex: 0,
+        provider: 'scaff',
       },
     ]);
   });
@@ -198,9 +201,15 @@ describe('server/web-research.mjs guards & keyless cascade (Scaff -> FreeSerp ->
           }), { status: 200 });
         }
         if (u.startsWith(FREESERP_SEARCH_URL)) {
+          const isTwo = u.includes('two');
           return new Response(JSON.stringify({
             results: [
-              { title: 'FreeSerp Result', url: 'https://freeserp.example/doc', snippet: 'FreeSerp extract', crawled_at: '2026-04-02' },
+              {
+                title: isTwo ? 'FreeSerp query two Result' : 'FreeSerp query one Result',
+                url: 'https://freeserp.example/doc',
+                snippet: isTwo ? 'FreeSerp extract for query two' : 'FreeSerp extract for query one',
+                crawled_at: '2026-04-02',
+              },
             ],
           }), { status: 200 });
         }
@@ -221,13 +230,14 @@ describe('server/web-research.mjs guards & keyless cascade (Scaff -> FreeSerp ->
     expect(r1.json?.sources).toEqual([
       {
         id: 1,
-        title: 'FreeSerp Result',
+        title: 'FreeSerp query one Result',
         url: 'https://freeserp.example/doc',
         domain: 'freeserp.example',
         publishedAt: '2026-04-02',
-        snippet: 'FreeSerp extract',
+        snippet: 'FreeSerp extract for query one',
         state: 'snippet',
         queryIndex: 0,
+        provider: 'freeserp',
       },
     ]);
 
@@ -297,6 +307,7 @@ describe('server/web-research.mjs guards & keyless cascade (Scaff -> FreeSerp ->
         snippet: 'Keyless extract',
         state: 'snippet',
         queryIndex: 0,
+        provider: 'tavily-keyless',
       },
     ]);
   });
@@ -495,7 +506,7 @@ describe('deduplication, domain cap, canonicalization, LRU cache & cascade limit
 
     const deepMw = createWebResearchMiddleware({
       fetchImpl: async () => new Response(JSON.stringify({
-        results: [{ title: 'Quick Result', url: 'https://example.org/quick', snippet: 'Fast snippet' }],
+        results: [{ title: 'Deep test Quick Result', url: 'https://example.org/quick', snippet: 'Fast deep test snippet' }],
       }), { status: 200 }),
     });
     const deepRes = await callMw(deepMw, {
@@ -522,9 +533,9 @@ describe('deduplication, domain cap, canonicalization, LRU cache & cascade limit
         return new Response(JSON.stringify({
           results: [
             {
-              title: 'Standalone Scaff Doc',
+              title: 'Standalone query Scaff Doc',
               url: 'https://docs.example.org/guide?utm_source=test#top',
-              snippet: 'Normalized snippet from Scaff standalone',
+              snippet: 'Normalized snippet from Scaff standalone query',
               publishedAt: '2026-03-14',
             },
           ],
@@ -567,13 +578,14 @@ describe('deduplication, domain cap, canonicalization, LRU cache & cascade limit
       expect(okJson.sources).toEqual([
         {
           id: 1,
-          title: 'Standalone Scaff Doc',
+          title: 'Standalone query Scaff Doc',
           url: 'https://docs.example.org/guide',
           domain: 'docs.example.org',
           publishedAt: '2026-03-14',
-          snippet: 'Normalized snippet from Scaff standalone',
+          snippet: 'Normalized snippet from Scaff standalone query',
           state: 'snippet',
           queryIndex: 0,
+          provider: 'scaff',
         },
       ]);
 

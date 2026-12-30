@@ -13,7 +13,7 @@ vi.mock('../src/lib/idb', () => ({
 
 import { resolveTurnTools } from '../src/engine/agent/llmTurn';
 import { sendAgentMessage, stopAgent } from '../src/engine/agent/runtime';
-import { RESEARCH_WEB_TOOL, formatUntrustedResultsForAgent, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
+import { RESEARCH_WEB_TOOL, WEB_QUERY_BUDGET, formatUntrustedResultsForAgent, markUsedWebSources, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
 import type { NoticeFeedItem, PlanFeedItem } from '../src/engine/types';
 import { DEFAULT_SETTINGS, loadedSession, newSession, selectSession, useStore } from '../src/store/store';
@@ -182,7 +182,7 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
         name: 'research_web',
         args: {
           question: 'Node.js AbortSignal.any behavior',
-          queries: ['Node.js AbortSignal.any docs', 'AbortSignal.any MDN', 'ignored third'],
+          queries: ['Node.js AbortSignal.any docs', 'AbortSignal.any MDN'],
           intent: 'docs',
         },
       },
@@ -499,5 +499,149 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     expect(noToolsNotice).toBeDefined();
     expect(noToolsNotice?.detail).toContain('No Tools');
     expect(noToolsNotice?.detail).toContain('tools: false');
+  });
+
+  it('assigns global per-turn source IDs [1,2] + 0-source + [3,4] without phantom citations and unions across replies', async () => {
+    setWebResearch(true);
+    let callIdx = 0;
+    webHandler = async () => {
+      callIdx++;
+      if (callIdx === 1) {
+        return new Response(JSON.stringify({
+          provider: 'scaff',
+          providers: ['scaff'],
+          scope: 'snippets-only',
+          queriesSent: ['first query'],
+          cachedCount: 0,
+          sources: [
+            { id: 1, title: 'S1', url: 'https://a.example/1', domain: 'a.example', snippet: 'Fact A1', state: 'snippet', queryIndex: 0, provider: 'scaff' },
+            { id: 2, title: 'S2', url: 'https://a.example/2', domain: 'a.example', snippet: 'Fact A2', state: 'snippet', queryIndex: 0, provider: 'scaff' },
+          ],
+          elapsedMs: 10,
+        }), { status: 200 });
+      }
+      if (callIdx === 2) {
+        return new Response(JSON.stringify({
+          provider: 'scaff',
+          providers: ['scaff'],
+          scope: 'snippets-only',
+          queriesSent: ['empty query'],
+          cachedCount: 0,
+          sources: [],
+          elapsedMs: 5,
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        provider: 'freeserp',
+        providers: ['freeserp'],
+        scope: 'snippets-only',
+        queriesSent: ['third query'],
+        cachedCount: 0,
+        sources: [
+          { id: 1, title: 'S3', url: 'https://b.example/3', domain: 'b.example', snippet: 'Fact B3', state: 'snippet', queryIndex: 0, provider: 'freeserp' },
+          { id: 2, title: 'S4', url: 'https://b.example/4', domain: 'b.example', snippet: 'Fact B4', state: 'snippet', queryIndex: 0, provider: 'freeserp' },
+        ],
+        elapsedMs: 12,
+      }), { status: 200 });
+    };
+
+    llmReplies = [
+      { name: 'research_web', args: { question: 'part 1', queries: ['first query'] } },
+      { name: 'research_web', args: { question: 'part 2 empty', queries: ['empty query'] } },
+      { name: 'research_web', args: { question: 'part 3', queries: ['third query'] } },
+      textReply('Usando la primera [1] y la tercera [3].'),
+    ];
+
+    await sendAgentMessage('Investiga en varios pasos');
+
+    const cards = useStore.getState().sessions[sid()].feed.filter((f): f is WebResearchFeedItem => f.type === 'web_research');
+    expect(cards).toHaveLength(3);
+    expect(cards[0].sources.map((s) => s.id)).toEqual([1, 2]);
+    expect(cards[1].sources).toEqual([]);
+    expect(cards[2].sources.map((s) => s.id)).toEqual([3, 4]);
+
+    // Tool result for 3rd search told the model the exact offset range [3]..[4]
+    expect(sentHistories.at(-1)).toContain('Cite claims accurately with [3]..[4].');
+
+    // Card 1 only cites [1] (no phantom [3]); Card 3 only cites [3] (no phantom [1])
+    expect(cards[0].citedIds).toEqual([1]);
+    expect(cards[0].sources.map((s) => s.used)).toEqual([true, false]);
+    expect(cards[2].citedIds).toEqual([3]);
+    expect(cards[2].sources.map((s) => s.used)).toEqual([true, false]);
+
+    // Second answer in same runId adds [4] without erasing prior [1] or [3]
+    const runId = cards[0].meta?.runId ?? '';
+    expect(runId).not.toBe('');
+    markUsedWebSources(sid(), runId, 'Además el dato [4] complementa.');
+    const updated = useStore.getState().sessions[sid()].feed.filter((f): f is WebResearchFeedItem => f.type === 'web_research');
+    expect(updated[0].citedIds).toEqual([1]);
+    expect(updated[0].sources.map((s) => s.used)).toEqual([true, false]);
+    expect(updated[2].citedIds).toEqual([3, 4]);
+    expect(updated[2].sources.map((s) => s.used)).toEqual([true, true]);
+  });
+
+  it('enforces quick query budget (4 uncached queries), skips charging cachedCount, rejects > 2 queries, and keeps prior sources', async () => {
+    expect(WEB_QUERY_BUDGET.quick).toBe(4);
+    setWebResearch(true);
+
+    let reqNum = 0;
+    webHandler = async (init) => {
+      reqNum++;
+      const body = JSON.parse(String(init?.body ?? '{}')) as { queries?: string[] };
+      const qs = body.queries ?? [];
+      // 2nd request is 100% cached -> must NOT consume uncached network budget!
+      const isCached = reqNum === 2;
+      return new Response(JSON.stringify({
+        provider: 'scaff',
+        providers: ['scaff'],
+        scope: 'snippets-only',
+        queriesSent: qs,
+        cachedCount: isCached ? qs.length : 0,
+        sources: [
+          {
+            id: 1,
+            title: `Result ${reqNum}`,
+            url: `https://budget.example/${reqNum}`,
+            domain: 'budget.example',
+            snippet: `Snippet ${reqNum}`,
+            state: 'snippet',
+            queryIndex: 0,
+            provider: 'scaff',
+          },
+        ],
+        elapsedMs: 8,
+      }), { status: 200 });
+    };
+
+    llmReplies = [
+      // 1) > 2 queries rejected by schema (0 network calls)
+      { name: 'research_web', args: { question: 'too many', queries: ['q1', 'q2', 'q3'] } },
+      // 2) 2 uncached queries (budget used: 2/4) + 2 cached queries (budget stays 2/4)
+      multiToolReply([
+        { name: 'research_web', args: { question: 'batch 1', queries: ['uncached 1', 'uncached 2'] } },
+        { name: 'research_web', args: { question: 'batch cached', queries: ['cached 1', 'cached 2'] } },
+      ]),
+      // 3) 2 more uncached queries (budget used: 4/4) + 1 more call that hits budget cap (0 extra fetch)
+      multiToolReply([
+        { name: 'research_web', args: { question: 'batch 2', queries: ['uncached 3', 'uncached 4'] } },
+        { name: 'research_web', args: { question: 'over budget', queries: ['uncached 5'] } },
+      ]),
+      textReply('Respuesta final con fuentes [1] y [3].'),
+    ];
+
+    await sendAgentMessage('Investiga respetando el presupuesto');
+
+    // Exactly 3 network calls (batch 1, batch cached, batch 2); >2 schema error and over-budget call did NOT fetch
+    expect(webRequests).toHaveLength(3);
+    const lastHistory = sentHistories.at(-1) ?? '';
+    expect(lastHistory).toContain('Invalid research_web input');
+    expect(lastHistory).toContain('Web query budget exhausted (4/4 uncached queries used in this turn)');
+
+    // Previous sources are preserved and cited cleanly
+    const cards = useStore.getState().sessions[sid()].feed.filter((f): f is WebResearchFeedItem => f.type === 'web_research');
+    expect(cards).toHaveLength(3);
+    expect(cards.map((c) => c.sources[0].id)).toEqual([1, 2, 3]);
+    expect(cards[0].citedIds).toEqual([1]);
+    expect(cards[2].citedIds).toEqual([3]);
   });
 });

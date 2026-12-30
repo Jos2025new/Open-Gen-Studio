@@ -427,12 +427,22 @@ type GroupedFeedRow = FeedItem | FeedItem[] | WebGroupRow;
 const isWebGroup = (row: GroupedFeedRow): row is WebGroupRow =>
   !Array.isArray(row) && !('type' in row) && row.kind === 'web_group';
 
-function groupConsecutiveWebResearch(rows: Array<FeedItem | FeedItem[]>): GroupedFeedRow[] {
+function canGroupWebResearch(
+  a: Extract<FeedItem, { type: 'web_research' }>,
+  b: Extract<FeedItem, { type: 'web_research' }>,
+): boolean {
+  const runA = a.meta?.runId?.trim();
+  const runB = b.meta?.runId?.trim();
+  if (!runA || !runB || runA !== runB) return false;
+  return (a.meta?.agentNodeId ?? '') === (b.meta?.agentNodeId ?? '');
+}
+
+export function groupConsecutiveWebResearch(rows: Array<FeedItem | FeedItem[]>): GroupedFeedRow[] {
   const out: GroupedFeedRow[] = [];
   for (const row of rows) {
     if (!Array.isArray(row) && row.type === 'web_research') {
       const prev = out[out.length - 1];
-      if (prev && isWebGroup(prev)) {
+      if (prev && isWebGroup(prev) && canGroupWebResearch(prev.items[prev.items.length - 1], row)) {
         prev.items.push(row);
       } else {
         out.push({ kind: 'web_group', items: [row] });

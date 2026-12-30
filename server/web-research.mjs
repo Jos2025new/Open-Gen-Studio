@@ -1,7 +1,29 @@
 // Local closed endpoint POST /x/web-research using a 100% keyless cascade:
 // Scaff -> FreeSerp -> Tavily keyless.
 // Enforces loopback + Origin + X-OGS: 1, strict parameter whitelist, bounded body/upstream,
-// in-memory LRU+TTL cache, URL canonicalization, deduplication, domain cap, and OGS-owned error messages.
+// global per-request deadline, in-memory LRU+TTL cache, URL canonicalization, ranking before
+// domain cap, per-source provenance, and OGS-owned error messages.
+
+import {
+  MAX_PER_DOMAIN,
+  MAX_SOURCES,
+  canonicalizeWebUrl,
+  evaluateLexicalRelevance,
+  hasLexicalRelevance,
+  normalizeWebQuery,
+  postProcessSources,
+  sanitizeWebText,
+} from './web-research-rank.mjs';
+
+export {
+  MAX_PER_DOMAIN,
+  MAX_SOURCES,
+  canonicalizeWebUrl,
+  hasLexicalRelevance,
+  normalizeWebQuery,
+  postProcessSources,
+  sanitizeWebText,
+};
 
 export const SCAFF_SEARCH_URL = 'https://search.scaff.dev/api/search';
 export const FREESERP_SEARCH_URL = 'https://freeserp.ai/api.php';
@@ -10,18 +32,15 @@ export const WEB_RESEARCH_PATH = '/x/web-research';
 export const MAX_BODY_BYTES = 8 * 1024;
 export const MAX_UPSTREAM_BYTES = 256 * 1024;
 export const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_DEADLINE_MS = 20_000;
 export const MAX_QUERIES = 2;
 export const MAX_RESULTS_PER_QUERY = 8;
-export const MAX_PER_DOMAIN = 2;
-export const MAX_SOURCES = 8;
 export const CACHE_MAX_ENTRIES = 80;
 export const CACHE_TTL_MS = 10 * 60 * 1000;
 
 const ALLOWED_INTENTS = new Set(['general', 'docs', 'news', 'science', 'product']);
 const ALLOWED_DEPTHS = new Set(['quick', 'deep']);
 const ALLOWED_BODY_KEYS = new Set(['question', 'queries', 'intent', 'depth']);
-const TRACKING_PARAM_RE = /^(?:utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|yclid|igshid|ref_src|_hsenc|_hsmi)$/i;
-const STRIP_CHARS_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g;
 
 const ERROR_MESSAGES = {
   invalid_request: 'La solicitud de búsqueda web no es válida.',
@@ -33,56 +52,19 @@ const ERROR_MESSAGES = {
   timeout: 'La búsqueda web superó el tiempo límite de espera (10 s).',
   aborted: 'Búsqueda web cancelada.',
   partial_warning: 'Algunas consultas no se completaron; se muestran resultados parciales.',
+  deadline_warning: 'Se alcanzó el tiempo límite global de búsqueda; se muestran resultados parciales.',
+  low_relevance: 'Los resultados tienen baja relevancia (low_relevance) respecto a la consulta; verifica las fuentes.',
   deep_fallback: 'Modo profundo todavía no disponible; se muestran resultados rápidos.',
 };
 
 const isLoopback = (addr) => typeof addr === 'string' && (addr === '::1' || /^(::ffff:)?127\.\d+\.\d+\.\d+$/.test(addr));
-
-export function sanitizeWebText(raw, maxLen = 600) {
-  if (typeof raw !== 'string') return '';
-  const clean = raw.replace(STRIP_CHARS_RE, ' ').replace(/\s+/g, ' ').trim();
-  if (clean.length <= maxLen) return clean;
-  return `${clean.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
-}
-
-export function normalizeWebQuery(raw) {
-  return sanitizeWebText(raw, 240);
-}
-
-/** Canonicalizes an http(s) URL, strips tracking params and fragments, and returns a dedup key + domain. */
-export function canonicalizeWebUrl(rawUrl) {
-  if (typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 2048) return null;
-  let parsed;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-  if (parsed.username || parsed.password) return null;
-  parsed.hash = '';
-  const kept = [];
-  for (const [k, v] of parsed.searchParams.entries()) {
-    if (!TRACKING_PARAM_RE.test(k)) kept.push([k, v]);
-  }
-  kept.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1));
-  parsed.search = '';
-  for (const [k, v] of kept) parsed.searchParams.append(k, v);
-  const host = parsed.hostname.toLowerCase();
-  const domain = host.replace(/^www\./, '');
-  if (!domain) return null;
-  const normPath = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, '') : parsed.pathname;
-  const dedupKey = `${parsed.protocol}//${domain}${parsed.port ? `:${parsed.port}` : ''}${normPath}${parsed.search}`;
-  return { url: parsed.toString(), domain, dedupKey };
-}
 
 function cloneCacheValue(val) {
   if (Array.isArray(val)) return val.map((item) => ({ ...item }));
   if (val && typeof val === 'object' && Array.isArray(val.results)) {
     return {
       provider: val.provider,
+      ...(val.lowRelevance ? { lowRelevance: true } : {}),
       results: val.results.map((item) => ({ ...item })),
     };
   }
@@ -123,78 +105,6 @@ export function createMemoryLruCache({ maxEntries = CACHE_MAX_ENTRIES, ttlMs = C
       map.clear();
     },
   };
-}
-
-const GENERIC_HOMEPAGE_RE = /^(?:www\.)?(?:google\.[a-z.]+|search\.google|bing\.com|yahoo\.com|duckduckgo\.com|yandex\.[a-z.]+)$/i;
-
-function isGenericPortalHomepage(rawUrl) {
-  try {
-    const u = new URL(rawUrl);
-    if (!GENERIC_HOMEPAGE_RE.test(u.hostname)) return false;
-    const p = u.pathname.replace(/\/+$/, '');
-    return p === '' || p === '/webhp' || p === '/search';
-  } catch {
-    return false;
-  }
-}
-
-const PRIMARY_DOMAIN_RE = /^(?:docs\.|blog\.|developers\.|ai\.|deepmind\.google$|blog\.google$|github\.com$|arxiv\.org$|openreview\.net$|huggingface\.co$|developer\.mozilla\.org$)/i;
-
-/** Deduplicates by canonical URL, enforces max 2 sources per domain, ranks by query-keyword match, drops off-topic zero-score noise when relevant hits exist, and caps total sources. */
-export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, maxSources = MAX_SOURCES, queries = [] } = {}) {
-  const seenUrls = new Set();
-  const domainCounts = new Map();
-  const candidates = [];
-  const keys = queries.length ? queryKeywords(queries.join(' ')) : [];
-
-  for (let idx = 0; idx < rawItems.length; idx++) {
-    const item = rawItems[idx];
-    const canon = canonicalizeWebUrl(item?.url);
-    if (!canon) continue;
-    if (isGenericPortalHomepage(canon.url)) continue;
-    if (seenUrls.has(canon.dedupKey)) continue;
-    const count = domainCounts.get(canon.domain) ?? 0;
-    if (count >= maxPerDomain) continue;
-
-    const title = sanitizeWebText(item?.title, 200) || canon.domain;
-    const snippet = sanitizeWebText(item?.snippet ?? item?.content, 600);
-    if (!snippet && !title) continue;
-    const publishedAt = sanitizeWebText(item?.publishedAt ?? item?.published_date, 40) || undefined;
-
-    seenUrls.add(canon.dedupKey);
-    domainCounts.set(canon.domain, count + 1);
-    let score = 0;
-    if (keys.length) {
-      const titleHay = `${title} ${canon.url}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const snippetHay = snippet.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      for (const k of keys) {
-        if (titleHay.includes(k)) score += 2;
-        else if (snippetHay.includes(k)) score += 1;
-      }
-      if (score > 0 && PRIMARY_DOMAIN_RE.test(canon.domain)) score += 1;
-    }
-    candidates.push({
-      score,
-      idx,
-      entry: {
-        id: 0,
-        title,
-        url: canon.url,
-        domain: canon.domain,
-        ...(publishedAt ? { publishedAt } : {}),
-        snippet,
-        state: 'snippet',
-        queryIndex: Number.isInteger(item?.queryIndex) ? item.queryIndex : 0,
-      },
-    });
-  }
-  let ranked = candidates;
-  if (keys.length) {
-    const relevant = candidates.filter((c) => c.score > 0);
-    if (relevant.length >= 2) ranked = relevant;
-    ranked.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
-  }
-  return ranked.slice(0, maxSources).map((c, i) => ({ ...c.entry, id: i + 1 }));
 }
 
 async function readReqBodyWithLimit(req, maxBytes) {
@@ -259,6 +169,7 @@ function sendJson(res, status, payload) {
 
 function resultPayload({
   provider = 'scaff',
+  providers,
   queriesSent = [],
   cachedCount = 0,
   sources = [],
@@ -268,6 +179,7 @@ function resultPayload({
 }) {
   return {
     provider,
+    ...(providers?.length ? { providers } : {}),
     scope: 'snippets-only',
     queriesSent,
     cachedCount,
@@ -348,6 +260,7 @@ const CASCADE_PROVIDERS = [
       url: r?.url,
       snippet: r?.snippet ?? r?.content,
       publishedAt: r?.publishedAt ?? r?.published_date,
+      provider: 'scaff',
     })),
   },
   {
@@ -367,6 +280,7 @@ const CASCADE_PROVIDERS = [
       url: r?.url,
       snippet: r?.snippet ?? r?.content,
       publishedAt: r?.crawled_at ?? r?.publishedAt ?? r?.published_date,
+      provider: 'freeserp',
     })),
   },
   {
@@ -397,6 +311,7 @@ const CASCADE_PROVIDERS = [
       url: r?.url,
       snippet: r?.content ?? r?.snippet,
       publishedAt: r?.published_date ?? r?.publishedAt,
+      provider: 'tavily-keyless',
     })),
   },
 ];
@@ -453,42 +368,6 @@ async function runSingleProvider({ spec, query, clientSignal, doFetch, timeoutMs
   }
 }
 
-const QUERY_STOPWORDS = new Set([
-  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'what', 'how', 'why', 'are', 'was', 'were',
-  'new', 'news', 'latest', 'recent', 'release', 'update', 'updates', 'about', 'best', 'top',
-  'los', 'las', 'una', 'unos', 'unas', 'del', 'por', 'para', 'con', 'sobre', 'que', 'como', 'mas', 'más',
-  'nuevos', 'nuevas', 'ultimos', 'últimos', 'recientes', 'actual',
-]);
-
-function queryKeywords(query) {
-  const tokens = String(query || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !QUERY_STOPWORDS.has(t));
-  return [...new Set(tokens)];
-}
-
-function hasLexicalRelevance(query, results) {
-  const keys = queryKeywords(query);
-  const useful = results.filter((r) => !isGenericPortalHomepage(r?.url));
-  if (!useful.length) return false;
-  if (!keys.length || useful.length < 3) return true;
-  const matchedKeys = new Set();
-  let matchingRows = 0;
-  for (const r of useful) {
-    const hay = `${r?.title ?? ''} ${r?.url ?? ''} ${r?.snippet ?? ''}`.toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    let rowHit = false;
-    for (const k of keys) {
-      if (hay.includes(k)) {
-        matchedKeys.add(k);
-        rowHit = true;
-      }
-    }
-    if (rowHit) matchingRows++;
-  }
-  const minKeys = keys.length >= 2 ? 2 : 1;
-  return matchingRows >= 2 && matchedKeys.size >= minKeys;
-}
-
 function summarizeAttemptErrors(attemptErrors) {
   if (!attemptErrors.length) return null;
   if (attemptErrors.every((e) => e.code === 'rate_limit')) {
@@ -506,6 +385,7 @@ export function createWebResearchMiddleware({
   now = () => Date.now(),
   cache = createMemoryLruCache({ now }),
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  deadlineMs = DEFAULT_DEADLINE_MS,
   maxBodyBytes = MAX_BODY_BYTES,
   maxUpstreamBytes = MAX_UPSTREAM_BYTES,
 } = {}) {
@@ -519,6 +399,7 @@ export function createWebResearchMiddleware({
     if (pathname !== WEB_RESEARCH_PATH) return next();
 
     const startedAt = now();
+    const deadlineAt = startedAt + deadlineMs;
     if (!isLoopback(req.socket?.remoteAddress)) {
       return sendJson(res, 403, resultPayload({
         error: { code: 'invalid_request', message: ERROR_MESSAGES.forbidden },
@@ -567,77 +448,74 @@ export function createWebResearchMiddleware({
     req.on?.('aborted', onClientAbort);
 
     let cachedCount = 0;
+    let deadlineExceeded = false;
+    let hadLowRelevance = false;
     const collected = [];
     const errors = [];
     const respondingProviders = [];
     const doFetch = fetchImpl ?? globalThis.fetch;
 
+    const sendAborted = (fallbackProvider = 'scaff') => sendJson(res, 499, resultPayload({
+      provider: respondingProviders[0] ?? fallbackProvider,
+      queriesSent,
+      cachedCount,
+      sources: [],
+      error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
+      elapsedMs: Math.max(0, now() - startedAt),
+    }));
+
     try {
       for (let queryIndex = 0; queryIndex < queriesSent.length; queryIndex++) {
-        if (clientAbort.signal.aborted) {
-          return sendJson(res, 499, resultPayload({
-            provider: respondingProviders[0] ?? 'scaff',
-            queriesSent,
-            cachedCount,
-            sources: [],
-            error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
-            elapsedMs: Math.max(0, now() - startedAt),
-          }));
-        }
+        if (clientAbort.signal.aborted) return sendAborted();
 
         const query = queriesSent[queryIndex];
         const cacheKey = JSON.stringify({
           q: query.toLowerCase(),
           max_results: MAX_RESULTS_PER_QUERY,
         });
+        // Cache hits are served even if the network deadline is already exhausted.
         const cached = cache.get(cacheKey);
         if (cached) {
           const cachedProvider = Array.isArray(cached) ? 'scaff' : (cached.provider ?? 'scaff');
           const cachedResults = Array.isArray(cached) ? cached : (cached.results ?? []);
+          if (!Array.isArray(cached) && cached.lowRelevance) hadLowRelevance = true;
           cachedCount++;
           respondingProviders.push(cachedProvider);
-          for (const entry of cachedResults) collected.push({ ...entry, queryIndex });
+          for (const entry of cachedResults) {
+            collected.push({ ...entry, provider: entry.provider ?? cachedProvider, queryIndex });
+          }
           continue;
         }
 
         const attemptErrors = [];
         let matched = null;
-        let lowRelFallback = null;
+        let bestLowRel = null;
         for (const spec of CASCADE_PROVIDERS) {
-          if (clientAbort.signal.aborted) {
-            return sendJson(res, 499, resultPayload({
-              provider: respondingProviders[0] ?? spec.id,
-              queriesSent,
-              cachedCount,
-              sources: [],
-              error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
-              elapsedMs: Math.max(0, now() - startedAt),
-            }));
+          if (clientAbort.signal.aborted) return sendAborted(spec.id);
+          const remaining = deadlineAt - now();
+          if (remaining <= 0) {
+            deadlineExceeded = true;
+            attemptErrors.push({ status: 504, code: 'timeout', message: ERROR_MESSAGES.timeout });
+            break;
           }
           const outcome = await runSingleProvider({
             spec,
             query,
             clientSignal: clientAbort.signal,
             doFetch,
-            timeoutMs,
+            timeoutMs: Math.min(timeoutMs, remaining),
             maxUpstreamBytes,
           });
-          if (outcome.aborted || clientAbort.signal.aborted) {
-            return sendJson(res, 499, resultPayload({
-              provider: respondingProviders[0] ?? spec.id,
-              queriesSent,
-              cachedCount,
-              sources: [],
-              error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
-              elapsedMs: Math.max(0, now() - startedAt),
-            }));
-          }
+          if (outcome.aborted || clientAbort.signal.aborted) return sendAborted(spec.id);
           if (outcome.ok) {
-            if (hasLexicalRelevance(query, outcome.results)) {
+            const rel = evaluateLexicalRelevance(query, outcome.results);
+            if (rel.relevant) {
               matched = outcome;
               break;
             }
-            if (!lowRelFallback) lowRelFallback = outcome;
+            if (!bestLowRel || rel.aggregateScore > bestLowRel.aggregateScore) {
+              bestLowRel = { outcome, aggregateScore: rel.aggregateScore };
+            }
             continue;
           }
           if (!outcome.empty) {
@@ -645,31 +523,38 @@ export function createWebResearchMiddleware({
           }
         }
 
-        if (!matched && lowRelFallback) matched = lowRelFallback;
+        let isLowRel = false;
+        if (!matched && bestLowRel) {
+          matched = bestLowRel.outcome;
+          isLowRel = true;
+          hadLowRelevance = true;
+        }
 
         if (matched) {
-          cache.set(cacheKey, { provider: matched.provider, results: matched.results });
+          const stamped = matched.results.map((entry) => ({
+            ...entry,
+            provider: entry.provider ?? matched.provider,
+          }));
+          cache.set(cacheKey, {
+            provider: matched.provider,
+            ...(isLowRel ? { lowRelevance: true } : {}),
+            results: stamped,
+          });
           respondingProviders.push(matched.provider);
-          for (const entry of matched.results) collected.push({ ...entry, queryIndex });
+          for (const entry of stamped) collected.push({ ...entry, queryIndex });
         } else {
           const summary = summarizeAttemptErrors(attemptErrors);
           if (summary) errors.push(summary);
         }
       }
 
-      if (clientAbort.signal.aborted) {
-        return sendJson(res, 499, resultPayload({
-          provider: respondingProviders[0] ?? 'scaff',
-          queriesSent,
-          cachedCount,
-          sources: [],
-          error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
-          elapsedMs: Math.max(0, now() - startedAt),
-        }));
-      }
+      if (clientAbort.signal.aborted) return sendAborted();
 
-      const provider = respondingProviders[0] ?? 'scaff';
       const sources = postProcessSources(collected, { queries: queriesSent });
+      const sourceProviders = [...new Set(sources.map((s) => s.provider).filter(Boolean))];
+      const uniqueResponding = [...new Set(respondingProviders.filter(Boolean))];
+      const providers = sourceProviders.length ? sourceProviders : uniqueResponding;
+      const provider = providers[0] ?? 'scaff';
       const elapsedMs = Math.max(0, now() - startedAt);
       const deepWarning = validated.depth === 'deep' ? ERROR_MESSAGES.deep_fallback : undefined;
 
@@ -677,6 +562,7 @@ export function createWebResearchMiddleware({
         const primary = summarizeAttemptErrors(errors) ?? errors[0];
         return sendJson(res, primary.status, resultPayload({
           provider,
+          ...(providers.length ? { providers } : {}),
           queriesSent,
           cachedCount,
           sources: [],
@@ -688,11 +574,14 @@ export function createWebResearchMiddleware({
 
       const warnings = [];
       if (deepWarning) warnings.push(deepWarning);
-      if (errors.length) warnings.push(ERROR_MESSAGES.partial_warning);
+      if (hadLowRelevance) warnings.push(ERROR_MESSAGES.low_relevance);
+      if (deadlineExceeded) warnings.push(ERROR_MESSAGES.deadline_warning);
+      else if (errors.length) warnings.push(ERROR_MESSAGES.partial_warning);
       const warning = warnings.length ? warnings.join(' ') : undefined;
 
       return sendJson(res, 200, resultPayload({
         provider,
+        providers: providers.length ? providers : [provider],
         queriesSent,
         cachedCount,
         sources,

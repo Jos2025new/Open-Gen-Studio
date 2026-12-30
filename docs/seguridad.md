@@ -47,6 +47,13 @@ Esta página dice qué está protegido y qué no, con la prueba de cada punto. *
 heic2any 0.0.4: MIT, pero su bundle (1,4 MB, carga diferida) incluye libheif, que es LGPL. No es AGPL ni GPL; si el repositorio se publica, hay que mantener el aviso de LGPL de libheif.
 
 
+## Investigación web keyless (`/x/web-research`, 2026-12-30)
+
+- **Endpoints fijos y sin SSRF:** `POST /x/web-research` ([web-research.mjs](../server/web-research.mjs), [web-research-rank.mjs](../server/web-research-rank.mjs), [test](../tests/webResearchServer.test.ts)) exige loopback + `Origin` local + `X-OGS: 1`, rechaza cuerpos `> 8 KiB` y solo contacta tres endpoints públicos fijos en cascada 100 % keyless (`https://search.scaff.dev/api/search`, `https://freeserp.ai/api.php` y `https://api.tavily.com/search`), con `credentials: 'omit'`, `redirect: 'manual'` (`3xx` rechazados con `502`), respuestas acotadas a `256 KiB` y sin aceptar URLs arbitrarias ni almacenar claves API.
+- **Privacidad de consultas:** el toggle `Web` empieza apagado en cada sesión (no se persiste encendido). Cuando está activo, solo salen `question`, `queries` (máx. 2 por llamada, sanitizadas y visibles en la tarjeta) e `intent`/`depth`; nunca se envían adjuntos, historial completo, claves ni prompt de sistema como campos. El tooltip advierte que los buscadores públicos pueden registrar la consulta y tu IP.
+- **Deadline, presupuesto y caché en memoria:** el servidor aplica un deadline global por petición (`20 s`, con `10 s` por intento), preserva resultados parciales si vence, prioriza la cancelación del usuario (`AbortSignal`) sobre el timeout y sirve caché aunque expire el deadline de red. La caché LRU+TTL vive solo en memoria (`80` entradas, `10 min`, nunca en `data/`). El turno del agente limita el gasto a un presupuesto por modo (`quick: 4` consultas salientes reales no cacheadas).
+- **Contención `untrustedWeb`:** los extractos y errores externos se tratan como datos no confiables (errores traducidos a mensajes propios de OGS y delimitadores `<`/`>` escapados en `<untrusted_web_results>`). Tras cualquier búsqueda web en un turno, quedan bloqueados MCP, `run_commands` con efectos o consentimiento, exportaciones y mutaciones de grafo, y `propose_plan` exige aprobación manual incluso en modo Auto con coste `$0` ([webResearchAgent.test.ts](../tests/webResearchAgent.test.ts)).
+
 ## Importar SVG (2026-10-13)
 
 El SVG se sanea antes de leerlo (sin script, foreignObject, on*, javascript: ni referencias externas; ver [inkscape-importacion.md](inkscape-importacion.md)) y nunca se inserta en la página. @resvg/resvg-wasm 2.6.2: MPL-2.0, carga diferida, sin red.

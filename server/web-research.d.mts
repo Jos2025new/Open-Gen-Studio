@@ -12,10 +12,12 @@ export interface WebResearchServerSource {
   snippet: string;
   state: 'snippet';
   queryIndex: number;
+  provider?: WebResearchServerProvider;
 }
 
 export interface WebResearchServerResponse {
   provider: WebResearchServerProvider;
+  providers?: WebResearchServerProvider[];
   scope: 'snippets-only';
   queriesSent: string[];
   cachedCount: number;
@@ -30,6 +32,7 @@ export interface WebResearchServerResponse {
 
 export interface CachedQueryPayload<T = unknown> {
   provider: WebResearchServerProvider;
+  lowRelevance?: boolean;
   results: T[];
 }
 
@@ -45,6 +48,7 @@ export interface WebResearchMiddlewareOptions {
   now?: () => number;
   cache?: MemoryLruCache;
   timeoutMs?: number;
+  deadlineMs?: number;
   maxBodyBytes?: number;
   maxUpstreamBytes?: number;
 }
@@ -56,6 +60,7 @@ export const WEB_RESEARCH_PATH: string;
 export const MAX_BODY_BYTES: number;
 export const MAX_UPSTREAM_BYTES: number;
 export const DEFAULT_TIMEOUT_MS: number;
+export const DEFAULT_DEADLINE_MS: number;
 export const MAX_QUERIES: number;
 export const MAX_RESULTS_PER_QUERY: number;
 export const MAX_PER_DOMAIN: number;
@@ -66,10 +71,20 @@ export const CACHE_TTL_MS: number;
 export function sanitizeWebText(raw: unknown, maxLen?: number): string;
 export function normalizeWebQuery(raw: unknown): string;
 export function canonicalizeWebUrl(rawUrl: string): { url: string; domain: string; dedupKey: string } | null;
+export function hasLexicalRelevance(query: string, results: Array<{ title?: unknown; url?: unknown; snippet?: unknown; content?: unknown }>): boolean;
 export function createMemoryLruCache(opts?: { maxEntries?: number; ttlMs?: number; now?: () => number }): MemoryLruCache;
 export function postProcessSources(
-  rawItems: Array<{ title?: unknown; url?: unknown; snippet?: unknown; content?: unknown; publishedAt?: unknown; published_date?: unknown; queryIndex?: number }>,
-  opts?: { maxPerDomain?: number; maxSources?: number },
+  rawItems: Array<{
+    title?: unknown;
+    url?: unknown;
+    snippet?: unknown;
+    content?: unknown;
+    publishedAt?: unknown;
+    published_date?: unknown;
+    queryIndex?: number;
+    provider?: WebResearchServerProvider;
+  }>,
+  opts?: { maxPerDomain?: number; maxSources?: number; queries?: string[] },
 ): WebResearchServerSource[];
 
 export function createWebResearchMiddleware(

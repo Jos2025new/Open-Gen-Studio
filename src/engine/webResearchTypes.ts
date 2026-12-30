@@ -18,6 +18,7 @@ export interface WebResearchSource {
   snippet: string;
   state: SourceReadState;
   queryIndex: number;
+  provider?: WebResearchProvider;
   used?: boolean;
   reason?: string;
 }
@@ -33,6 +34,7 @@ export type WebResearchProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
 
 export interface WebResearchResult {
   provider: WebResearchProvider;
+  providers?: WebResearchProvider[];
   scope: 'snippets-only';
   queriesSent: string[];
   cachedCount: number;

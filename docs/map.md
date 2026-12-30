@@ -59,7 +59,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/studio` | 10 | 13 |
 | `src/components/ui` | 34 | 45 |
 | `src/engine` | 121 | 612 |
-| `src/engine/agent` | 70 | 200 |
+| `src/engine/agent` | 70 | 201 |
 | `src/engine/color` | 24 | 32 |
 | `src/engine/commands` | 7 | 85 |
 | `src/engine/design` | 251 | 393 |
@@ -68,7 +68,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/gpu` | 7 | 2 |
 | `src/engine/guides` | 1 | 1 |
 | `src/engine/mcp` | 3 | 3 |
-| `src/engine/money` | 4 | 12 |
+| `src/engine/money` | 4 | 13 |
 | `src/engine/nodecore` | 23 | 59 |
 | `src/engine/nodes` | 8 | 38 |
 | `src/engine/params` | 9 | 21 |

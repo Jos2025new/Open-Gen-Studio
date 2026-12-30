@@ -18,7 +18,8 @@ import { activityLog } from './activityLog';
 import { inferChoices } from './userChoice';
 import { TOOLS, CAPABILITIES, MUST } from './tools';
 import { getActiveMcpTools, type McpToolLookup } from '../mcp/mcpClient';
-import { RESEARCH_WEB_TOOL, markUsedWebSources } from '../webResearch';
+import { RESEARCH_WEB_TOOL, createWebQueryBudget, markUsedWebSources } from '../webResearch';
+import type { ResearchDepth } from '../webResearchTypes';
 import { webSearchUnavailableNotice } from './webSearchNotice';
 import { agentEngine, feedOfAgent, controllers, turnKey, ending, engineLabel, feedBase, get, keepCommentedPlan, llmCallUsd, messageMeta, notice, patchAgent, presentPlan, rowCanvas, session, setThreadOpen, showQuestions, stopAgent, turnStyle } from './runtimeShared';
 import { turnProfile } from '../../store/chatProfiles';
@@ -64,7 +65,7 @@ export function resolveTurnTools(
 let systemCache: string | undefined;
 export const agentSystem = () => (systemCache ??= `${MUST}\n\n${CAPABILITIES}\n\n${commandCatalog()}\n\n${SYSTEM_PROMPT}\n\n${MUST}`);
 
-export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts: { route: TurnRoute; textOnly?: boolean; creditRetried?: boolean; budgetPass?: boolean; runId?: string; agentNodeId: string }): Promise<void> {
+export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts: { route: TurnRoute; textOnly?: boolean; creditRetried?: boolean; budgetPass?: boolean; runId?: string; agentNodeId: string; webQueryBudget?: Partial<Record<ResearchDepth, number>> }): Promise<void> {
   // Canvas can change mid-turn (open_board, continue_in_*).
   let workspace = startWorkspace;
   // Turn stays bound to one agent regardless of what is on screen later.
@@ -127,6 +128,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
     }
     let roundBacks = 0;
     let untrustedWeb = false;
+    const webBudget = createWebQueryBudget('quick', opts.webQueryBudget);
     for (let iteration = 0; iteration < 5; iteration++) {
       if (guard.checkOverCap()) return;
       if (iteration > 0 && !guardBudget()) { guard.setOutcome('canceled'); return; }
@@ -210,6 +212,7 @@ export async function llmTurn(sessionId: string, startWorkspace: Workspace, opts
         hasTextBubble: callOutcome.hasTextBubble,
         mcpLookup,
         untrustedWeb,
+        webBudget,
         onUntrustedWeb: () => { untrustedWeb = true; },
         until,
         signal,

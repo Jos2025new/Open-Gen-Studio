@@ -17,7 +17,7 @@ import { keepConfirmed, switchSection } from './switchModel';
 import { askQuestionsSchema, confirmSettingsSchema, formatZodError, parseToolArgs } from './tools';
 import { executeMcpToolCall, isMcpToolAllowed, isMcpToolName, type McpToolLookup } from '../mcp/mcpClient';
 import { awaitMcpToolApproval } from '../mcp/toolGate';
-import { executeWebResearch, untrustedWebBlockReason } from '../webResearch';
+import { executeWebResearch, untrustedWebBlockReason, type WebQueryBudgetState } from '../webResearch';
 import type { TurnGuard } from './turnGuard';
 import type { TurnUsageTracker } from './turnUsage';
 
@@ -64,6 +64,7 @@ export async function runTurnToolLoop(opts: {
   hasTextBubble: () => boolean;
   mcpLookup?: McpToolLookup;
   untrustedWeb?: boolean;
+  webBudget?: WebQueryBudgetState;
   onUntrustedWeb?: () => void;
   until: <T>(work: Promise<T>) => Promise<T>;
   signal: AbortSignal;
@@ -75,7 +76,7 @@ export async function runTurnToolLoop(opts: {
   planState: ProposePlanState;
   deps: TurnToolLoopDeps;
 }): Promise<{ stop: boolean; workspace: Workspace; roundBack?: boolean }> {
-  const { sessionId, owner, onWorkspace, textOnly, result, textItemId, hasTextBubble, mcpLookup, untrustedWeb, onUntrustedWeb, until, signal, log, clockElapsed, turnMeta, guard, usage, planState, deps } = opts;
+  const { sessionId, owner, onWorkspace, textOnly, result, textItemId, hasTextBubble, mcpLookup, untrustedWeb, webBudget, onUntrustedWeb, until, signal, log, clockElapsed, turnMeta, guard, usage, planState, deps } = opts;
   let workspace = opts.workspace;
   let untrusted = Boolean(untrustedWeb);
 
@@ -178,6 +179,7 @@ export async function runTurnToolLoop(opts: {
         args: parsed.value,
         signal,
         meta: usage.pendingMeta(turnMeta(), hasTextBubble()),
+        budget: webBudget,
         onStopTurn: () => deps.stopTurn?.(sessionId, owner),
       }));
       if (webRes.ran) {

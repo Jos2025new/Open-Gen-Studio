@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
 import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
-import { WEB_RESEARCH_NOTICE, safeWebHref, stopWebResearchItem } from '../../engine/webResearch';
+import {
+  WEB_PROVIDER_LABELS,
+  WEB_RESEARCH_NOTICE,
+  formatWebProvidersLabel,
+  safeWebHref,
+  stopWebResearchItem,
+} from '../../engine/webResearch';
 import { setStudioBoard } from '../../lib/studioBoard';
 import { useStore } from '../../store/store';
 import { Button } from '../ui/primitives';
-
-const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
-  scaff: 'Scaff',
-  freeserp: 'FreeSerp',
-  'tavily-keyless': 'Tavily keyless',
-};
 
 const COLLAPSED_OUTLINE_LIMIT = 2;
 
@@ -24,11 +24,22 @@ export function WebResearchCard({
   sessionId: string;
 }) {
   const group = items && items.length > 1 ? items : [item];
-  const [selectedId, setSelectedId] = useState<string>(() => group[group.length - 1].id);
-  const activeItem = group.find((g) => g.id === selectedId) ?? group[group.length - 1];
+  const tailId = group[group.length - 1].id;
+  const [selectedId, setSelectedId] = useState<string>(tailId);
+  const prevTailRef = useRef<string>(tailId);
   const [expanded, setExpanded] = useState(false);
   const [viewMode, setViewMode] = useState<'outline' | 'extracts'>('outline');
   const [focusedSourceId, setFocusedSourceId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (tailId !== prevTailRef.current) {
+      prevTailRef.current = tailId;
+      setSelectedId(tailId);
+      setFocusedSourceId(null);
+    }
+  }, [tailId]);
+
+  const activeItem = group.find((g) => g.id === selectedId) ?? group[group.length - 1];
   const feed = useStore((s) => s.sessions[sessionId]?.feed);
   const allSearchIds = (feed ?? []).filter((f) => f.type === 'web_research').map((f) => f.id);
   const numberOf = (id: string) => {
@@ -91,7 +102,9 @@ export function WebResearchCard({
           ) : (
             <span className="plan-title">{searchNumber > 0 ? `Búsqueda #${searchNumber}` : 'Búsqueda web'}</span>
           )}
-          <span className="web-research-provider faint">{PROVIDER_LABELS[activeItem.provider] ?? 'Scaff'}</span>
+          <span className="web-research-provider faint">
+            {formatWebProvidersLabel(activeItem.provider, activeItem.providers, activeItem.sources)}
+          </span>
           {!showDetails ? (
             <span className="web-research-info-tip faint" data-tip={WEB_RESEARCH_NOTICE} aria-label={WEB_RESEARCH_NOTICE} tabIndex={0}>
               <Info size={12} aria-hidden />
@@ -275,6 +288,7 @@ export function WebResearchCard({
                     <div className="web-source-meta faint">
                       <span>{s.domain}</span>
                       {s.publishedAt ? <span>· {s.publishedAt}</span> : null}
+                      {s.provider ? <span>· {WEB_PROVIDER_LABELS[s.provider]}</span> : null}
                       <span>· Extracto</span>
                     </div>
                     {s.snippet ? <p className="web-source-snippet">{s.snippet}</p> : null}

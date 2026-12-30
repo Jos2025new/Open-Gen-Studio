@@ -1,6 +1,6 @@
 # Investigación Web (`research_web`) — Contrato, Seguridad y Plan
 
-> **Estado:** Entrega 0 (contrato cerrado, listo para implementar Entrega 1).
+> **Estado:** Entrega 1 en endurecimiento (cascada keyless operativa; endurecimiento de citas globales, ranking, presupuesto por modo, deadline global y procedencia mixta).
 > **Base:** `ogs-merge@24a8d18e` (React 19 + Vite 8 + Node ESM en `server/` + Tauri v2).
 
 ## 1. Objetivo del sistema
@@ -22,11 +22,13 @@ Dotar a Open Gen Studio de un sistema de investigación web que sea:
 
 ### Incluye
 - **Toggle `Web`** en el composer, **apagado por defecto** al iniciar cada sesión.
-- **Herramienta única `research_web`** con **1–2 consultas** por turno.
-- **Proveedor inicial:** Tavily en modo `keyless` (`POST https://api.tavily.com/search` con header `X-Tavily-Access-Mode: keyless`), vía ruta local cerrada en `server/`.
-- **Caché efímera en memoria:** `Map`/LRU acotado (`50–100` entradas, TTL `10 min`, clave = consulta normalizada + parámetros), nunca en `data/`.
-- **Post-proceso mínimo:** canonicalización de URLs, deduplicación, límite por dominio (`<= 2` por dominio) y tope de **5–8 fuentes**.
-- **Tarjeta mínima en Chat** desde el primer pase: consultas salientes visibles, estado de búsqueda, botón `Stop`, fuentes numeradas `[1]…[n]` con extractos, aviso de alcance, errores propios y fuentes usadas vs. «no utilizadas».
+- **Herramienta única `research_web`** con **1–2 consultas** por llamada (`.max(2)`) y **presupuesto por modo** en el turno (`quick: 4` consultas salientes reales no cacheadas; los aciertos de caché no descuentan presupuesto).
+- **Cascada 100 % keyless:** `Scaff` (`GET https://search.scaff.dev/api/search`) → `FreeSerp` (`GET https://freeserp.ai/api.php`) → `Tavily keyless` (`POST https://api.tavily.com/search` con header `X-Tavily-Access-Mode: keyless`), vía ruta local cerrada `POST /x/web-research` en `server/web-research.mjs`.
+- **Deadline global y timeouts:** límite global por petición (`20 s` por defecto) + timeout por intento (`10 s`), preservando resultados parciales con aviso si se agota, sirviendo caché aun con deadline de red agotado y priorizando siempre la cancelación del usuario (`AbortSignal`).
+- **Caché efímera en memoria:** `Map`/LRU acotado (`80` entradas, TTL `10 min`, clave = consulta normalizada + parámetros), preservando `{ provider, results, lowRelevance? }`, nunca en `data/`.
+- **Post-proceso y relevancia:** canonicalización de URLs, filtrado de portadas genéricas (`google.*`, `search.google.*`, `bing.com`, etc.), deduplicación conservando la versión de mayor puntuación, ranking léxico (`score DESC, idx ASC`) **antes** del límite por dominio (`<= 2` por dominio) y tope de **8 fuentes**, más fallback best-effort con aviso `low_relevance` si ningún proveedor supera el umbral.
+- **Citas globales por turno:** el servidor es stateless (`1..N`) y el cliente renumera con offset acumulado dentro del mismo `(sessionId, runId)` (`[1]..[2]`, `[3]..[4]`), marcando fuentes citadas por intersección de `Set` + unión con `citedIds` previos.
+- **Procedencia mixta y UI en Chat/Searches:** cada fuente conserva su `provider` y la respuesta expone `providers[]` (p. ej. `Scaff + FreeSerp`); la tarjeta agrupa solo tarjetas consecutivas con igual `runId` no vacío y `agentNodeId`, enfoca automáticamente la consulta nueva en ejecución, y muestra `Stop`, aviso de alcance y fuentes citadas/no citadas.
 - **Aviso visible obligatorio:** `Basado en extractos del buscador; páginas no leídas completas.`
 - **Contención `untrustedWeb`:** tras ejecutar `research_web` en un turno, quedan bloqueados MCP, `run_commands` con efectos y mutaciones/borrados; `propose_plan` se permite pero exige aprobación manual incluso en Auto.
 - **Montaje dual:** `vite.config.ts` (`configureServer` + `configurePreviewServer`) y `server/standalone.mjs`, con la misma barrera loopback/`X-OGS`/`Origin`.
@@ -62,8 +64,10 @@ interface ResearchWebInput {
 ```ts
 type SourceReadState = 'snippet' | 'partial' | 'complete' | 'failed';
 
+type WebResearchProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
+
 interface WebResearchSource {
-  id: number;              // 1..N (corresponde a cita [1]..[N])
+  id: number;              // 1..N en servidor; offset global por (sessionId, runId) en cliente
   title: string;
   url: string;             // URL canónica http(s)
   domain: string;
@@ -71,17 +75,19 @@ interface WebResearchSource {
   snippet: string;         // Extracto acotado (Entrega 1)
   state: SourceReadState;  // En Entrega 1 siempre 'snippet'
   queryIndex: number;      // Índice de la consulta que la trajo
-  used?: boolean;          // Marcado en UI según citas emitidas; si false -> "no utilizada"
+  provider?: WebResearchProvider; // Proveedor exacto que devolvió esta fuente
+  used?: boolean;          // Marcado en UI según citas emitidas (intersección por Set + unión)
   reason?: string;         // Motivo real de descarte/fallo (Entrega 2+)
 }
 
 interface WebResearchResult {
-  provider: 'tavily-keyless';
+  provider: WebResearchProvider;     // Primer proveedor (compatibilidad)
+  providers?: WebResearchProvider[]; // Lista única ordenada de proveedores reales (respuestas mixtas)
   scope: 'snippets-only';  // Honesto: no se leyeron páginas completas
   queriesSent: string[];   // Exactamente las consultas enviadas al proveedor
   cachedCount: number;
-  sources: WebResearchSource[]; // Máx. 5-8 fuentes
-  warning?: string;        // Mensaje propio traducido (p. ej. cuota/parcial)
+  sources: WebResearchSource[]; // Máx. 8 fuentes (ranking antes de cuota por dominio)
+  warning?: string;        // Mensaje propio (p. ej. low_relevance, deadline/parcial, deep_fallback)
   error?: {
     code: 'rate_limit' | 'upstream_error' | 'timeout' | 'aborted' | 'invalid_request';
     message: string;       // Mensaje propio de OGS, nunca texto crudo del proveedor
@@ -90,11 +96,11 @@ interface WebResearchResult {
 }
 ```
 
-### Contrato HTTP local (`server/web-research.mjs`)
+### Contrato HTTP local (`server/web-research.mjs` + `server/web-research-rank.mjs`)
 - **Ruta:** `POST /x/web-research`
 - **Guardas:** loopback + `Origin` local + header `X-OGS: 1` (misma política que [seguridad.md](seguridad.md)).
-- **Límites:** body máx. `8 KiB`; respuesta upstream acotada (`256 KiB` por query); timeout por petición `10 s` (propagando `AbortSignal` si el cliente cancela); lista blanca estricta de parámetros enviados a Tavily (`query`, `max_results`, `search_depth: 'basic'`, `include_answer: false`, `include_raw_content: false`).
-- **Errores externos como contenido no confiable:** `401/403/429/5xx` y cualquier cuerpo de error de Tavily se traducen a códigos y mensajes propios de OGS; nunca se reenvían instrucciones crudas del proveedor al modelo ni se propone activar pagos automáticamente.
+- **Límites:** body máx. `8 KiB`; respuesta upstream acotada (`256 KiB` por query); timeout por intento `10 s` y **deadline global por petición `20 s`** (conservando parciales y permitiendo caché aunque expire el deadline de red; la cancelación del usuario tiene prioridad); `credentials: 'omit'`, `redirect: 'manual'` (`3xx` rechazado con `502`); lista blanca estricta de parámetros enviados a `Scaff`, `FreeSerp` y `Tavily keyless`.
+- **Errores externos como contenido no confiable:** `401/403/429/5xx` y cualquier cuerpo de error se traducen a códigos y mensajes propios de OGS; nunca se reenvían instrucciones crudas del proveedor al modelo ni se propone activar pagos automáticamente.
 
 ---
 
@@ -124,7 +130,7 @@ interface WebResearchResult {
    - Solo salen `queries` formuladas para la búsqueda (máx. 2 en Entrega 1, sanitizadas y visibles en la tarjeta).
    - **Nunca** se envían archivos/adjuntos (`docLine`), historial completo de conversación, claves ni prompts de sistema como campos de la petición; sin embargo, las consultas redactadas por el modelo pueden reflejar el tema o términos de la conversación, por lo que el usuario debe evitar incluir información confidencial.
 3. **Sin SSRF en Entrega 1:**
-   - El servidor **no acepta URLs arbitrarias** del modelo ni del cliente; únicamente consulta el endpoint fijo `https://api.tavily.com/search` sin cookies ni credenciales.
+   - El servidor **no acepta URLs arbitrarias** del modelo ni del cliente; únicamente consulta los endpoints fijos de la cascada keyless (`https://search.scaff.dev/api/search`, `https://freeserp.ai/api.php`, `https://api.tavily.com/search`) sin cookies ni credenciales y con `redirect: 'manual'`.
 4. **Caché y persistencia:**
    - Caché estrictamente en memoria (`Map`/LRU `50–100` entradas, TTL `10 min`).
    - Prohibido escribir cachés o volcados web en `data/`. En el feed del chat se guardan únicamente los extractos acotados y metadatos de la tarjeta (nunca artículos completos).

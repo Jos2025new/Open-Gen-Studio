@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
 import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
-import { WEB_RESEARCH_NOTICE, safeWebHref, stopWebResearchItem } from '../../engine/webResearch';
+import {
+  WEB_PROVIDER_LABELS,
+  WEB_RESEARCH_NOTICE,
+  formatWebProvidersLabel,
+  safeWebHref,
+  stopWebResearchItem,
+} from '../../engine/webResearch';
 import { setStudioBoard, useStudioBoard } from '../../lib/studioBoard';
 import { useStore } from '../../store/store';
 import { Button } from '../ui/primitives';
-
-const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
-  scaff: 'Scaff',
-  freeserp: 'FreeSerp',
-  'tavily-keyless': 'Tavily keyless',
-};
 
 /** Studio Board tab with two clean views: grouped Searches (by question) and hierarchical Outline diagram. */
 export function SearchesBoard() {
@@ -157,7 +157,7 @@ export function SearchesBoard() {
                       <span className="faint num">#{num}</span> {s.question}
                     </span>
                     <span className="searches-outline-meta faint num">
-                      {PROVIDER_LABELS[s.provider] ?? 'Scaff'} · {s.status === 'running' ? '…' : visibleSources.length}
+                      {formatWebProvidersLabel(s.provider, s.providers, s.sources)} · {s.status === 'running' ? '…' : visibleSources.length}
                     </span>
                   </button>
                 </div>
@@ -230,7 +230,7 @@ export function SearchesBoard() {
                         <span className="faint num">#{num}</span> {item.question}
                       </span>
                       <span className="searches-entry-meta faint num">
-                        <span>{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
+                        <span>{formatWebProvidersLabel(item.provider, item.providers, item.sources)}</span>
                         <span>·</span>
                         {running ? <LoaderCircle size={12} className="spin" aria-hidden /> : null}
                         <span>
@@ -324,6 +324,7 @@ export function SearchesBoard() {
                             <div className="web-source-meta faint">
                               <span>{s.domain}</span>
                               {s.publishedAt ? <span>· {s.publishedAt}</span> : null}
+                              {s.provider ? <span>· {WEB_PROVIDER_LABELS[s.provider]}</span> : null}
                               <span>· Extracto</span>
                             </div>
                             {s.snippet ? <p className="web-source-snippet">{s.snippet}</p> : null}
