@@ -9,7 +9,14 @@ import { isMcpToolName } from './mcp/mcpClient';
 import type { WebResearchFeedItem } from './planFeedTypes';
 import type { ToolSpec } from './providers/llm';
 import type { Workspace } from './types';
-import type { ResearchDepth, ResearchIntent, WebResearchProvider, WebResearchResult, WebResearchSource } from './webResearchTypes';
+import {
+  WEB_PROVIDER_LABELS,
+  type ResearchDepth,
+  type ResearchIntent,
+  type WebResearchProvider,
+  type WebResearchResult,
+  type WebResearchSource,
+} from './webResearchTypes';
 
 const WEB_RESEARCH_ROUTE = '/x/web-research';
 export const WEB_RESEARCH_NOTICE = 'Basado en extractos del buscador; páginas no leídas completas.';
@@ -33,14 +40,8 @@ export function createWebQueryBudget(
   return { used: 0, limit };
 }
 
-export const WEB_PROVIDER_LABELS: Record<WebResearchProvider, string> = {
-  scaff: 'Scaff',
-  freeserp: 'FreeSerp',
-  'tavily-keyless': 'Tavily keyless',
-};
-
 const isValidProvider = (p: unknown): p is WebResearchProvider =>
-  p === 'scaff' || p === 'freeserp' || p === 'tavily-keyless';
+  typeof p === 'string' && Object.hasOwn(WEB_PROVIDER_LABELS, p);
 
 export function formatWebProvidersLabel(
   provider: WebResearchProvider,
@@ -428,6 +429,7 @@ export async function executeWebResearch(opts: {
   const startedAt = Date.now();
   const logResearch = (entry: {
     searchProvider: WebResearchResult['provider'];
+    providers?: WebResearchResult['providers'];
     queriesCount: number;
     sourcesCount: number;
     cachedCount: number;
@@ -439,6 +441,7 @@ export async function executeWebResearch(opts: {
       session: sessionId,
       ...(meta.runId ? { turn: meta.runId } : {}),
       searchProvider: entry.searchProvider,
+      ...(entry.providers?.length ? { providers: entry.providers } : {}),
       queriesCount: entry.queriesCount,
       sourcesCount: entry.sourcesCount,
       cachedCount: entry.cachedCount,
@@ -536,6 +539,7 @@ export async function executeWebResearch(opts: {
 
     logResearch({
       searchProvider: normalized.provider,
+      providers: derivedProviders.length ? derivedProviders : [normalized.provider],
       queriesCount: sentQueries.length,
       sourcesCount: sanitizedSources.length,
       cachedCount: normalized.cachedCount,

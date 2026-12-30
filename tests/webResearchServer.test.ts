@@ -82,9 +82,9 @@ afterEach(() => {
 });
 
 describe('server/web-research.mjs guards & keyless cascade (Scaff -> FreeSerp -> Tavily keyless)', () => {
-  it('enforces loopback, POST-only, X-OGS: 1, matching Origin, 8 KiB body cap, and no tavily in keys.js', async () => {
-    expect(KEY_PROVIDERS).not.toContain('tavily');
-    expect(ENV_KEY_VARS.tavily).toBeUndefined();
+  it('enforces loopback, POST-only, X-OGS: 1, matching Origin, 8 KiB body cap, and optional search plugin keys in keys.js', async () => {
+    expect(KEY_PROVIDERS).toEqual(expect.arrayContaining(['langsearch', 'tavily', 'exa', 'consensus']));
+    expect(ENV_KEY_VARS.tavily).toEqual(['TAVILY_API_KEY']);
 
     let fetchCalls = 0;
     const mw = createWebResearchMiddleware({

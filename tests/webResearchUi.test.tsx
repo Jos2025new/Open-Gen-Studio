@@ -398,15 +398,52 @@ describe('SearchesBoard & StudioBoard Searches tab', () => {
   });
 });
 
-describe('Settings -> Models & Access stays 100% keyless for web search', () => {
-  it('does not render any Tavily API key prompt or slot in ProvidersTab', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ accounts: [] }), { status: 200 }));
+describe('Settings -> Models & Access Web Search plugins (optional & collapsed by default)', () => {
+  it('starts collapsed as Keyless without requiring keys or polluting LLM providers, and reveals the 4 plugins on expand', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/x/store/keys') {
+        return new Response(JSON.stringify({
+          providers: {
+            langsearch: { set: false },
+            tavily: { set: false },
+            exa: { set: false },
+            consensus: { set: false },
+          },
+          warning: '',
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ accounts: [] }), { status: 200 });
+    });
     await act(async () => {
       root.render(createElement(ProvidersTab));
     });
+    // Not mixed into LLM/media API providers
     expect(host.querySelector('[data-provider-status="tavily"]')).toBeNull();
     expect(host.querySelector('[data-provider="tavily"]')).toBeNull();
-    expect(host.textContent).not.toContain('Tavily');
+    expect(host.querySelector('[data-provider="langsearch"]')).toBeNull();
+
+    // Collapsed by default: single discreet header with Keyless badge, plugin rows hidden
+    expect(host.textContent).toContain('Web Search plugins (optional)');
+    expect(host.querySelector('[data-web-search-plugins-count]')?.textContent).toBe('Keyless');
+    expect(host.querySelector('[data-web-search-plugin="langsearch"]')).toBeNull();
+    expect(host.textContent).not.toContain('LangSearch');
+    expect(host.textContent).not.toContain('Consensus');
+
+    // Expand -> shows the 4 plugins in priority order
+    const toggleBtn = host.querySelector<HTMLButtonElement>('[aria-label="Expand Web Search plugins"]')!;
+    expect(toggleBtn).not.toBeNull();
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => { toggleBtn.click(); });
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+
+    const pluginIds = [...host.querySelectorAll('[data-web-search-plugin]')].map((el) => el.getAttribute('data-web-search-plugin'));
+    expect(pluginIds).toEqual(['langsearch', 'tavily', 'exa', 'consensus']);
+    expect(host.textContent).toContain('1. LangSearch');
+    expect(host.textContent).toContain('2. Tavily');
+    expect(host.textContent).toContain('3. Exa');
+    expect(host.textContent).toContain('4. Consensus · Science');
+    expect(host.textContent).toContain('Detect from environment');
   });
 });
 
@@ -553,5 +590,39 @@ describe('WebResearchCard live focus, strict runId/agentNodeId grouping & mixed 
       root.render(createElement(SearchesBoard));
     });
     expect(host.querySelector('.searches-entry-meta')?.textContent).toContain('Scaff + FreeSerp');
+  });
+
+  it('displays optional plugin labels (LangSearch, Tavily, Exa, Consensus) in WebResearchCard and SearchesBoard', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const keyed: WebResearchFeedItem = {
+      id: 'wr_plugins',
+      type: 'web_research',
+      createdAt: 6000,
+      workspace: 'chat',
+      question: 'Keyed plugins search',
+      queriesSent: ['llm long context'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'consensus',
+      providers: ['consensus', 'langsearch'],
+      sources: [
+        { id: 1, title: 'Paper', url: 'https://doi.org/10.1000/a', domain: 'doi.org', snippet: 'Academic takeaway.', state: 'snippet', queryIndex: 0, provider: 'consensus' },
+        { id: 2, title: 'Article', url: 'https://blog.example/a', domain: 'blog.example', snippet: 'Highlight.', state: 'snippet', queryIndex: 0, provider: 'langsearch' },
+      ],
+    };
+
+    useStore.setState((st) => ({
+      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [keyed] } },
+    }));
+
+    await act(async () => {
+      root.render(createElement(WebResearchCard, { item: keyed, sessionId: sid }));
+    });
+    expect(host.querySelector('.web-research-provider')?.textContent?.trim()).toBe('Consensus + LangSearch');
+
+    await act(async () => {
+      root.render(createElement(SearchesBoard));
+    });
+    expect(host.querySelector('.searches-entry-meta')?.textContent).toContain('Consensus + LangSearch');
   });
 });

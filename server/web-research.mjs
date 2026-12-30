@@ -1,9 +1,20 @@
-// Local closed endpoint POST /x/web-research using a 100% keyless cascade:
-// Scaff -> FreeSerp -> Tavily keyless.
+// Local closed endpoint POST /x/web-research using optional API-key search plugins with automatic keyless fallback:
+// LangSearch -> Tavily -> Exa -> Consensus (Consensus #1 for science) -> Scaff -> FreeSerp -> Tavily keyless.
 // Enforces loopback + Origin + X-OGS: 1, strict parameter whitelist, bounded body/upstream,
 // global per-request deadline, in-memory LRU+TTL cache, URL canonicalization, ranking before
 // domain cap, per-source provenance, and OGS-owned error messages.
 
+import { sharedKeyStore } from './keys.js';
+import {
+  AUTH_SEARCH_PROVIDERS,
+  CONSENSUS_SEARCH_URL,
+  EXA_SEARCH_URL,
+  FREESERP_SEARCH_URL,
+  LANGSEARCH_SEARCH_URL,
+  SCAFF_SEARCH_URL,
+  TAVILY_SEARCH_URL,
+  buildProviderCascade,
+} from './web-research-providers.mjs';
 import {
   MAX_PER_DOMAIN,
   MAX_SOURCES,
@@ -16,8 +27,15 @@ import {
 } from './web-research-rank.mjs';
 
 export {
+  AUTH_SEARCH_PROVIDERS,
+  CONSENSUS_SEARCH_URL,
+  EXA_SEARCH_URL,
+  FREESERP_SEARCH_URL,
+  LANGSEARCH_SEARCH_URL,
   MAX_PER_DOMAIN,
   MAX_SOURCES,
+  SCAFF_SEARCH_URL,
+  TAVILY_SEARCH_URL,
   canonicalizeWebUrl,
   hasLexicalRelevance,
   normalizeWebQuery,
@@ -25,9 +43,6 @@ export {
   sanitizeWebText,
 };
 
-export const SCAFF_SEARCH_URL = 'https://search.scaff.dev/api/search';
-export const FREESERP_SEARCH_URL = 'https://freeserp.ai/api.php';
-export const TAVILY_SEARCH_URL = 'https://api.tavily.com/search';
 export const WEB_RESEARCH_PATH = '/x/web-research';
 export const MAX_BODY_BYTES = 8 * 1024;
 export const MAX_UPSTREAM_BYTES = 256 * 1024;
@@ -232,7 +247,7 @@ function parseValidatedBody(raw) {
   if (!queries.length) {
     return { ok: false, message: ERROR_MESSAGES.invalid_request };
   }
-  return { ok: true, queries, depth: parsed.depth ?? 'quick' };
+  return { ok: true, queries, intent: parsed.intent ?? 'general', depth: parsed.depth ?? 'quick' };
 }
 
 function classifyUpstreamStatus(status) {
@@ -242,81 +257,7 @@ function classifyUpstreamStatus(status) {
   return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
 }
 
-const CASCADE_PROVIDERS = [
-  {
-    id: 'scaff',
-    buildRequest: (query, signal) => ({
-      url: `${SCAFF_SEARCH_URL}?q=${encodeURIComponent(query)}&limit=${MAX_RESULTS_PER_QUERY}`,
-      init: {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        credentials: 'omit',
-        redirect: 'manual',
-        signal,
-      },
-    }),
-    normalize: (rawResults) => rawResults.map((r) => ({
-      title: r?.title,
-      url: r?.url,
-      snippet: r?.snippet ?? r?.content,
-      publishedAt: r?.publishedAt ?? r?.published_date,
-      provider: 'scaff',
-    })),
-  },
-  {
-    id: 'freeserp',
-    buildRequest: (query, signal) => ({
-      url: `${FREESERP_SEARCH_URL}?index=web&q=${encodeURIComponent(query)}&size=${MAX_RESULTS_PER_QUERY}`,
-      init: {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        credentials: 'omit',
-        redirect: 'manual',
-        signal,
-      },
-    }),
-    normalize: (rawResults) => rawResults.map((r) => ({
-      title: r?.title,
-      url: r?.url,
-      snippet: r?.snippet ?? r?.content,
-      publishedAt: r?.crawled_at ?? r?.publishedAt ?? r?.published_date,
-      provider: 'freeserp',
-    })),
-  },
-  {
-    id: 'tavily-keyless',
-    buildRequest: (query, signal) => ({
-      url: TAVILY_SEARCH_URL,
-      init: {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-Tavily-Access-Mode': 'keyless',
-        },
-        body: JSON.stringify({
-          query,
-          max_results: MAX_RESULTS_PER_QUERY,
-          search_depth: 'basic',
-          include_answer: false,
-          include_raw_content: false,
-        }),
-        credentials: 'omit',
-        redirect: 'manual',
-        signal,
-      },
-    }),
-    normalize: (rawResults) => rawResults.map((r) => ({
-      title: r?.title,
-      url: r?.url,
-      snippet: r?.content ?? r?.snippet,
-      publishedAt: r?.published_date ?? r?.publishedAt,
-      provider: 'tavily-keyless',
-    })),
-  },
-];
-
-async function runSingleProvider({ spec, query, clientSignal, doFetch, timeoutMs, maxUpstreamBytes }) {
+async function runSingleProvider({ spec, query, intent, clientSignal, doFetch, timeoutMs, maxUpstreamBytes }) {
   const attemptAbort = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -327,7 +268,13 @@ async function runSingleProvider({ spec, query, clientSignal, doFetch, timeoutMs
   clientSignal.addEventListener('abort', forwardAbort, { once: true });
 
   try {
-    const { url, init } = spec.buildRequest(query, attemptAbort.signal);
+    const { url, init } = spec.buildRequest({
+      query,
+      intent,
+      maxResults: MAX_RESULTS_PER_QUERY,
+      apiKey: spec.apiKey,
+      signal: attemptAbort.signal,
+    });
     const upstream = await doFetch(url, init);
 
     if (!upstream || (upstream.status >= 300 && upstream.status < 400)) {
@@ -350,8 +297,7 @@ async function runSingleProvider({ spec, query, clientSignal, doFetch, timeoutMs
       return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
     }
 
-    const rawResults = Array.isArray(json?.results) ? json.results : [];
-    const normalized = spec.normalize(rawResults);
+    const normalized = spec.parseResults(json);
     if (!postProcessSources(normalized).length) {
       return { ok: false, empty: true };
     }
@@ -379,7 +325,7 @@ function summarizeAttemptErrors(attemptErrors) {
   return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
 }
 
-/** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/cache/clock for tests. */
+/** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/cache/clock/getKey for tests. */
 export function createWebResearchMiddleware({
   fetchImpl,
   now = () => Date.now(),
@@ -388,7 +334,15 @@ export function createWebResearchMiddleware({
   deadlineMs = DEFAULT_DEADLINE_MS,
   maxBodyBytes = MAX_BODY_BYTES,
   maxUpstreamBytes = MAX_UPSTREAM_BYTES,
+  dataDir,
+  getKey,
 } = {}) {
+  const readOptionalKey = typeof getKey === 'function'
+    ? (id) => Promise.resolve(getKey(id)).catch(() => null)
+    : dataDir
+      ? (id) => sharedKeyStore(dataDir).get(id).catch(() => null)
+      : async () => null;
+
   return async function webResearchMiddleware(req, res, next) {
     let pathname = '';
     try {
@@ -465,6 +419,11 @@ export function createWebResearchMiddleware({
     }));
 
     try {
+      const keyPairs = await Promise.all(AUTH_SEARCH_PROVIDERS.map(async (id) => [id, await readOptionalKey(id)]));
+      const activeKeys = Object.fromEntries(keyPairs);
+      const { specs: cascadeSpecs, tier } = buildProviderCascade({ intent: validated.intent, keys: activeKeys });
+      const newsAwareAuth = validated.intent === 'news' && Boolean(activeKeys.langsearch || activeKeys.tavily);
+
       for (let queryIndex = 0; queryIndex < queriesSent.length; queryIndex++) {
         if (clientAbort.signal.aborted) return sendAborted();
 
@@ -472,6 +431,8 @@ export function createWebResearchMiddleware({
         const cacheKey = JSON.stringify({
           q: query.toLowerCase(),
           max_results: MAX_RESULTS_PER_QUERY,
+          tier,
+          ...(newsAwareAuth ? { intent: 'news' } : {}),
         });
         // Cache hits are served even if the network deadline is already exhausted.
         const cached = cache.get(cacheKey);
@@ -490,7 +451,7 @@ export function createWebResearchMiddleware({
         const attemptErrors = [];
         let matched = null;
         let bestLowRel = null;
-        for (const spec of CASCADE_PROVIDERS) {
+        for (const spec of cascadeSpecs) {
           if (clientAbort.signal.aborted) return sendAborted(spec.id);
           const remaining = deadlineAt - now();
           if (remaining <= 0) {
@@ -501,6 +462,7 @@ export function createWebResearchMiddleware({
           const outcome = await runSingleProvider({
             spec,
             query,
+            intent: validated.intent,
             clientSignal: clientAbort.signal,
             doFetch,
             timeoutMs: Math.min(timeoutMs, remaining),

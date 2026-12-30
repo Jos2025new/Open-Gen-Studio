@@ -8,7 +8,7 @@ import { createStoreV2 } from './store-v2.js';
 import { createSqliteStore, sqliteHead, validateSqliteCommit } from './store-sqlite.js';
 import { BROTLI_MAX_BYTES, handleUnbrotli } from './brotli.js';
 import { EPS_MAX_BYTES, handleEps } from './eps.js';
-import { PROVIDERS, createKeyStore, importEnvKeys, maskOf, probeEnvKeys, sanitizeKeysInText } from './keys.js';
+import { PROVIDERS, importEnvKeys, maskOf, probeEnvKeys, sanitizeKeysInText, sharedKeyStore } from './keys.js';
 import { handleJoin, joinArgs } from './media-join.js';
 import { handleHostAccounts } from './host-accounts.js';
 import { handleLocalGatewayProxy } from './local-gateway.js';
@@ -97,7 +97,7 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
     return sqliteStore();
   }
   // API keys (keys.js): keyring or keys.json, never in the saved state. Keys still in the state files move out once, at start.
-  const keys = createKeyStore(dir);
+  const keys = sharedKeyStore(dir);
   const mcp = createMcpBridge({ workspaceRoot: root });
   let migration = null;
   const migrateKeys = () => (migration ??= serialState(() => keys.migrate()).catch(() => ({ migrated: [], backups: [], failed: ['error'] })));

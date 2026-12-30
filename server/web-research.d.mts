@@ -1,7 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
-export type WebResearchServerProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
+export type WebResearchServerProvider =
+  | 'langsearch'
+  | 'tavily'
+  | 'exa'
+  | 'consensus'
+  | 'scaff'
+  | 'freeserp'
+  | 'tavily-keyless';
 
 export interface WebResearchServerSource {
   id: number;
@@ -51,8 +58,14 @@ export interface WebResearchMiddlewareOptions {
   deadlineMs?: number;
   maxBodyBytes?: number;
   maxUpstreamBytes?: number;
+  dataDir?: string;
+  getKey?: (provider: 'langsearch' | 'tavily' | 'exa' | 'consensus') => string | null | Promise<string | null>;
 }
 
+export const AUTH_SEARCH_PROVIDERS: readonly ['langsearch', 'tavily', 'exa', 'consensus'];
+export const LANGSEARCH_SEARCH_URL: string;
+export const EXA_SEARCH_URL: string;
+export const CONSENSUS_SEARCH_URL: string;
 export const SCAFF_SEARCH_URL: string;
 export const FREESERP_SEARCH_URL: string;
 export const TAVILY_SEARCH_URL: string;

@@ -30,7 +30,19 @@ export type WebResearchErrorCode =
   | 'aborted'
   | 'invalid_request';
 
-export type WebResearchProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
+export const WEB_SEARCH_KEY_PROVIDERS = ['langsearch', 'tavily', 'exa', 'consensus'] as const;
+export type WebSearchKeyProvider = typeof WEB_SEARCH_KEY_PROVIDERS[number];
+export type WebResearchProvider = WebSearchKeyProvider | 'scaff' | 'freeserp' | 'tavily-keyless';
+
+export const WEB_PROVIDER_LABELS: Record<WebResearchProvider, string> = {
+  langsearch: 'LangSearch',
+  tavily: 'Tavily',
+  exa: 'Exa',
+  consensus: 'Consensus',
+  scaff: 'Scaff',
+  freeserp: 'FreeSerp',
+  'tavily-keyless': 'Tavily keyless',
+};
 
 export interface WebResearchResult {
   provider: WebResearchProvider;

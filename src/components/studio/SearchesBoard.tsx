@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
 import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
+import { WEB_PROVIDER_LABELS } from '../../engine/webResearchTypes';
 import {
-  WEB_PROVIDER_LABELS,
   WEB_RESEARCH_NOTICE,
   formatWebProvidersLabel,
   safeWebHref,

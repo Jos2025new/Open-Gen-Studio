@@ -6,7 +6,7 @@ export const MAX_SOURCES = 8;
 
 const TRACKING_PARAM_RE = /^(?:utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|yclid|igshid|ref_src|_hsenc|_hsmi)$/i;
 const STRIP_CHARS_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g;
-const VALID_PROVIDERS = new Set(['scaff', 'freeserp', 'tavily-keyless']);
+const VALID_PROVIDERS = new Set(['langsearch', 'tavily', 'exa', 'consensus', 'scaff', 'freeserp', 'tavily-keyless']);
 
 const GENERIC_HOMEPAGE_RE = /^(?:www\.)?(?:google\.[a-z.]+|search\.google(?:\.[a-z.]+)?|bing\.com|yahoo\.com|duckduckgo\.com|yandex\.[a-z.]+)$/i;
 const PRIMARY_DOMAIN_RE = /^(?:docs\.|blog\.|developers\.|ai\.|deepmind\.google$|blog\.google$|github\.com$|arxiv\.org$|openreview\.net$|huggingface\.co$|developer\.mozilla\.org$)/i;

@@ -1,6 +1,6 @@
 # Investigación Web (`research_web`) — Contrato, Seguridad y Plan
 
-> **Estado:** Entrega 1 en endurecimiento (cascada keyless operativa; endurecimiento de citas globales, ranking, presupuesto por modo, deadline global y procedencia mixta).
+> **Estado:** Entrega 1 endurecida + 4 plugins opcionales con API key (cascada keyless operativa por defecto; plugins opcionales LangSearch, Tavily, Exa y Consensus en llavero/env con fallback automático a keyless).
 > **Base:** `ogs-merge@24a8d18e` (React 19 + Vite 8 + Node ESM en `server/` + Tauri v2).
 
 ## 1. Objetivo del sistema
@@ -23,9 +23,9 @@ Dotar a Open Gen Studio de un sistema de investigación web que sea:
 ### Incluye
 - **Toggle `Web`** en el composer, **apagado por defecto** al iniciar cada sesión.
 - **Herramienta única `research_web`** con **1–2 consultas** por llamada (`.max(2)`) y **presupuesto por modo** en el turno (`quick: 4` consultas salientes reales no cacheadas; los aciertos de caché no descuentan presupuesto).
-- **Cascada 100 % keyless:** `Scaff` (`GET https://search.scaff.dev/api/search`) → `FreeSerp` (`GET https://freeserp.ai/api.php`) → `Tavily keyless` (`POST https://api.tavily.com/search` con header `X-Tavily-Access-Mode: keyless`), vía ruta local cerrada `POST /x/web-research` en `server/web-research.mjs`.
+- **Cascada con 0 claves obligatorias y 4 plugins opcionales:** si no hay claves configuradas, corre 100 % keyless (`Scaff` → `FreeSerp` → `Tavily keyless`). Si el usuario añade claves opcionales en **Settings → Models & Access → Web Search plugins (optional)** (llavero `server/keys.js` o env vars `LANGSEARCH_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`, `CONSENSUS_API_KEY`), se anteponen en cascada con fallback automático a keyless: `LangSearch` → `Tavily` → `Exa` → `Consensus` → `Scaff` → `FreeSerp` → `Tavily keyless` (omitiendo `tavily-keyless` si `tavily` autenticado ya está activo; cuando `intent === 'science'` y hay clave de `Consensus`, `Consensus` sube al #1). Vía `POST /x/web-research` en `server/web-research.mjs` + `server/web-research-providers.mjs`.
 - **Deadline global y timeouts:** límite global por petición (`20 s` por defecto) + timeout por intento (`10 s`), preservando resultados parciales con aviso si se agota, sirviendo caché aun con deadline de red agotado y priorizando siempre la cancelación del usuario (`AbortSignal`).
-- **Caché efímera en memoria:** `Map`/LRU acotado (`80` entradas, TTL `10 min`, clave = consulta normalizada + parámetros), preservando `{ provider, results, lowRelevance? }`, nunca en `data/`.
+- **Caché efímera en memoria:** `Map`/LRU acotado (`80` entradas, TTL `10 min`, clave = consulta normalizada + parámetros + `tier` de proveedores activos), preservando `{ provider, results, lowRelevance? }`, nunca en `data/`. Al guardar una clave nueva, la caché se aísla automáticamente y no devuelve resultados viejos de keyless.
 - **Post-proceso y relevancia:** canonicalización de URLs, filtrado de portadas genéricas (`google.*`, `search.google.*`, `bing.com`, etc.), deduplicación conservando la versión de mayor puntuación, ranking léxico (`score DESC, idx ASC`) **antes** del límite por dominio (`<= 2` por dominio) y tope de **8 fuentes**, más fallback best-effort con aviso `low_relevance` si ningún proveedor supera el umbral.
 - **Citas globales por turno:** el servidor es stateless (`1..N`) y el cliente renumera con offset acumulado dentro del mismo `(sessionId, runId)` (`[1]..[2]`, `[3]..[4]`), marcando fuentes citadas por intersección de `Set` + unión con `citedIds` previos.
 - **Procedencia mixta y UI en Chat/Searches:** cada fuente conserva su `provider` y la respuesta expone `providers[]` (p. ej. `Scaff + FreeSerp`); la tarjeta agrupa solo tarjetas consecutivas con igual `runId` no vacío y `agentNodeId`, enfoca automáticamente la consulta nueva en ejecución, y muestra `Stop`, aviso de alcance y fuentes citadas/no citadas.
@@ -38,9 +38,8 @@ Dotar a Open Gen Studio de un sistema de investigación web que sea:
 - Descarga de páginas arbitrarias (`web-net.js`, SSRF genérico, refactor de `server/mcp-net.js`).
 - Tavily `/extract`, `Readability`, `Defuddle`, `worker_threads`.
 - PDFs (`pdfjs-dist` en servidor).
-- Verticales (OpenAlex, arXiv, Wikipedia, GitHub, StackExchange, Consensus) y fallback DuckDuckGo.
+- Verticales adicionales sin clave (OpenAlex, arXiv, Wikipedia, GitHub, StackExchange) y fallback DuckDuckGo.
 - Modelo pequeño puntuador y segunda ronda automática.
-- Almacenamiento de claves Tavily en `server/keys.js`.
 - Navegador Tauri (`WebviewWindowBuilder` / spike Linux).
 
 ---
@@ -64,7 +63,14 @@ interface ResearchWebInput {
 ```ts
 type SourceReadState = 'snippet' | 'partial' | 'complete' | 'failed';
 
-type WebResearchProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
+type WebResearchProvider =
+  | 'langsearch'
+  | 'tavily'
+  | 'exa'
+  | 'consensus'
+  | 'scaff'
+  | 'freeserp'
+  | 'tavily-keyless';
 
 interface WebResearchSource {
   id: number;              // 1..N en servidor; offset global por (sessionId, runId) en cliente
@@ -130,7 +136,7 @@ interface WebResearchResult {
    - Solo salen `queries` formuladas para la búsqueda (máx. 2 en Entrega 1, sanitizadas y visibles en la tarjeta).
    - **Nunca** se envían archivos/adjuntos (`docLine`), historial completo de conversación, claves ni prompts de sistema como campos de la petición; sin embargo, las consultas redactadas por el modelo pueden reflejar el tema o términos de la conversación, por lo que el usuario debe evitar incluir información confidencial.
 3. **Sin SSRF en Entrega 1:**
-   - El servidor **no acepta URLs arbitrarias** del modelo ni del cliente; únicamente consulta los endpoints fijos de la cascada keyless (`https://search.scaff.dev/api/search`, `https://freeserp.ai/api.php`, `https://api.tavily.com/search`) sin cookies ni credenciales y con `redirect: 'manual'`.
+   - El servidor **no acepta URLs arbitrarias** del modelo ni del cliente; únicamente consulta los endpoints HTTPS fijos de la cascada (`https://api.langsearch.com/v1/web-search`, `https://api.tavily.com/search`, `https://api.exa.ai/search`, `https://api.consensus.app/v1/search`, `https://search.scaff.dev/api/search`, `https://freeserp.ai/api.php`) con `credentials: 'omit'` y `redirect: 'manual'`. Las claves opcionales viven solo en el llavero del servidor (`server/keys.js`) y nunca se reflejan en respuestas, errores ni logs.
 4. **Caché y persistencia:**
    - Caché estrictamente en memoria (`Map`/LRU `50–100` entradas, TTL `10 min`).
    - Prohibido escribir cachés o volcados web en `data/`. En el feed del chat se guardan únicamente los extractos acotados y metadatos de la tarjeta (nunca artículos completos).

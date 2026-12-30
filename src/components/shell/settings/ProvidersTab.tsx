@@ -18,6 +18,7 @@ import { Button, Toggle } from '../../ui/primitives';
 import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { McpServersSection } from './McpServersSection';
+import { WebSearchPluginsSection } from './WebSearchPluginsSection';
 import {
   ActiveAgentCard,
   NvidiaNimRow,
@@ -308,6 +309,8 @@ export function ProvidersTab() {
       <LocalGatewaysSection />
 
       <McpServersSection />
+
+      <WebSearchPluginsSection />
 
       <SetGroup icon={KeyRound} title="API keys">
         {warning ? (
