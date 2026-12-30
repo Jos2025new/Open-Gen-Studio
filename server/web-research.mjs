@@ -138,7 +138,9 @@ function isGenericPortalHomepage(rawUrl) {
   }
 }
 
-/** Deduplicates by canonical URL, enforces max 2 sources per domain, ranks by query-keyword match, and caps total sources. */
+const PRIMARY_DOMAIN_RE = /^(?:docs\.|blog\.|developers\.|ai\.|deepmind\.google$|blog\.google$|github\.com$|arxiv\.org$|openreview\.net$|huggingface\.co$|developer\.mozilla\.org$)/i;
+
+/** Deduplicates by canonical URL, enforces max 2 sources per domain, ranks by query-keyword match, drops off-topic zero-score noise when relevant hits exist, and caps total sources. */
 export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, maxSources = MAX_SOURCES, queries = [] } = {}) {
   const seenUrls = new Set();
   const domainCounts = new Map();
@@ -169,6 +171,7 @@ export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, ma
         if (titleHay.includes(k)) score += 2;
         else if (snippetHay.includes(k)) score += 1;
       }
+      if (score > 0 && PRIMARY_DOMAIN_RE.test(canon.domain)) score += 1;
     }
     candidates.push({
       score,
@@ -185,10 +188,13 @@ export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, ma
       },
     });
   }
+  let ranked = candidates;
   if (keys.length) {
-    candidates.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+    const relevant = candidates.filter((c) => c.score > 0);
+    if (relevant.length >= 2) ranked = relevant;
+    ranked.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
   }
-  return candidates.slice(0, maxSources).map((c, i) => ({ ...c.entry, id: i + 1 }));
+  return ranked.slice(0, maxSources).map((c, i) => ({ ...c.entry, id: i + 1 }));
 }
 
 async function readReqBodyWithLimit(req, maxBytes) {

@@ -460,7 +460,8 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
 
     await sendAgentMessage('Consulta rápida');
     const firstMsgHistory = sentHistories[0] ?? '';
-    expect(firstMsgHistory).toContain('1 concise standalone query by default');
+    expect(firstMsgHistory).toContain('write queries in English');
+    expect(firstMsgHistory).toContain('2 complementary queries');
     expect(firstMsgHistory).toContain('public web search snippets only');
     const card = useStore.getState().sessions[sid()].feed.find((f): f is WebResearchFeedItem => f.type === 'web_research');
     expect(card?.provider).toBe('freeserp');
