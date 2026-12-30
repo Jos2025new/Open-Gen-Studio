@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { SettingsPanel } from './SettingsPanel';
 
-const WIDTH_KEY = 'ogs:settings-width';
-const DEFAULT_WIDTH = 880; // generous two-column desktop room (still clamped by 94vw and user-resizable)
+const WIDTH_KEY = 'ogs:settings-width:v2';
+const DEFAULT_WIDTH = 940; // generous two-column desktop room (still clamped by 94vw and user-resizable)
 const MIN_WIDTH = 460;
 const MAX_WIDTH = 1160;
 

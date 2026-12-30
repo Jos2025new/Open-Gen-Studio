@@ -68,7 +68,7 @@
 .set-nav-label { overflow: hidden; text-overflow: ellipsis; }
 
 .set-pane { overflow-y: auto; overflow-x: hidden; padding: 1.5rem 2rem 2.25rem; min-width: 0; }
-.set-pane-inner { max-width: 40rem; }
+.set-pane-inner { max-width: 48rem; }
 .set-pane-head { margin: 0 0 1.75rem; }
 .set-pane-title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; color: var(--text); line-height: 1.25; }
 .set-pane-sub { margin: 0.375rem 0 0; font-size: var(--fs-s); color: var(--text-3); line-height: 1.45; }
@@ -361,6 +361,16 @@
   .set-pane { padding: 1rem 1rem 1.5rem; }
   .set-pane-head { margin-bottom: 1.25rem; }
   .set-group + .set-group { margin-top: 1.75rem; }
+}
+
+[data-web-search-plugin] .acc-slot-row {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+[data-web-search-plugin] .gw-actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 .web-plugin-getkey {
