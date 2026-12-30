@@ -90,8 +90,9 @@ export function SearchesBoard() {
       </div>
 
       <nav className="searches-outline" aria-label="Índice de búsquedas">
-        {searches.map((s) => {
+        {searches.map((s, idx) => {
           const isFocused = s.id === activeId;
+          const num = searches.length - idx;
           const label = s.queriesSent[0] || s.question;
           return (
             <button
@@ -103,7 +104,7 @@ export function SearchesBoard() {
                 cardRefs.current[s.id]?.scrollIntoView?.({ block: 'nearest' });
               }}
             >
-              <span className="searches-outline-query">{label}</span>
+              <span className="searches-outline-query"><span className="faint num">#{num}</span> {label}</span>
               <span className="searches-outline-meta faint num">
                 {PROVIDER_LABELS[s.provider] ?? 'Scaff'} · {s.status === 'running' ? '…' : `${s.sources.length}`}
               </span>
@@ -113,7 +114,8 @@ export function SearchesBoard() {
       </nav>
 
       <div className="searches-list">
-        {searches.map((item) => {
+        {searches.map((item, idx) => {
+          const num = searches.length - idx;
           const running = item.status === 'running';
           const isOpen = running || openIds.includes(item.id);
           const citedSet = Array.isArray(item.citedIds) ? new Set(item.citedIds) : null;
@@ -138,7 +140,7 @@ export function SearchesBoard() {
                   onClick={() => toggleEntry(item.id)}
                 >
                   <Globe size={14} aria-hidden />
-                  <span className="plan-title">{item.question}</span>
+                  <span className="plan-title"><span className="faint num">#{num}</span> {item.question}</span>
                   {isOpen ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
                 </button>
                 <span className="web-research-status">

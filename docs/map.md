@@ -21,7 +21,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 627 | 503 |
-| [store.ts](../src/store/store.ts) | 458 | 569 |
+| [store.ts](../src/store/store.ts) | 459 | 569 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 245 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 184 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 122 | 139 |

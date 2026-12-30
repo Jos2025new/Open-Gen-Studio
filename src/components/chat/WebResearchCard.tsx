@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, I
 import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, safeWebHref, stopWebResearchItem } from '../../engine/webResearch';
 import { setStudioBoard } from '../../lib/studioBoard';
+import { useStore } from '../../store/store';
 import { Button } from '../ui/primitives';
 
 const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
@@ -17,6 +18,11 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
   const [expanded, setExpanded] = useState(false);
   const [viewMode, setViewMode] = useState<'outline' | 'extracts'>('outline');
   const [focusedSourceId, setFocusedSourceId] = useState<number | null>(null);
+  const searchNumber = useStore((s) => {
+    const list = (s.sessions[sessionId]?.feed ?? []).filter((f) => f.type === 'web_research');
+    const idx = list.findIndex((f) => f.id === item.id);
+    return idx >= 0 ? idx + 1 : 0;
+  });
 
   const running = item.status === 'running';
   const hasSources = item.sources.length > 0;
@@ -44,7 +50,7 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
       <header className="web-research-head">
         <span className="web-research-title-wrap">
           <Globe size={14} aria-hidden />
-          <span className="plan-title">Búsqueda web</span>
+          <span className="plan-title">{searchNumber > 0 ? `Búsqueda #${searchNumber}` : 'Búsqueda web'}</span>
           <span className="web-research-provider faint">{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
           {!showDetails ? (
             <span className="web-research-info-tip faint" data-tip={WEB_RESEARCH_NOTICE} aria-label={WEB_RESEARCH_NOTICE} tabIndex={0}>
