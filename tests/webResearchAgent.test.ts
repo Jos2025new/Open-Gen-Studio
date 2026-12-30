@@ -13,7 +13,7 @@ vi.mock('../src/lib/idb', () => ({
 
 import { resolveTurnTools } from '../src/engine/agent/llmTurn';
 import { sendAgentMessage, stopAgent } from '../src/engine/agent/runtime';
-import { RESEARCH_WEB_TOOL, WEB_QUERY_BUDGET, formatUntrustedResultsForAgent, markUsedWebSources, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
+import { RESEARCH_WEB_TOOL, WEB_QUERY_BUDGET, createWebQueryBudget, executeWebResearch, formatUntrustedResultsForAgent, markUsedWebSources, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
 import type { NoticeFeedItem, PlanFeedItem } from '../src/engine/types';
 import { DEFAULT_SETTINGS, loadedSession, newSession, selectSession, useStore } from '../src/store/store';
@@ -643,5 +643,26 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     expect(cards.map((c) => c.sources[0].id)).toEqual([1, 2, 3]);
     expect(cards[0].citedIds).toEqual([1]);
     expect(cards[2].citedIds).toEqual([3]);
+  });
+
+  it('reserves web query budget before fetch so repeated network failures cannot bypass the cap', async () => {
+    setWebResearch(true);
+    let fetchCalls = 0;
+    webHandler = async () => {
+      fetchCalls++;
+      throw new TypeError('network down');
+    };
+    const budget = createWebQueryBudget('quick', { quick: 1 });
+    const ac = new AbortController();
+    const meta = { runId: 'run_net_budget', model: 'openai/gpt-4o-mini', provider: 'openrouter' as const };
+
+    const r1 = await executeWebResearch({ sessionId: sid(), workspace: 'chat', args: { question: 'q1', queries: ['fail 1'] }, signal: ac.signal, meta, budget });
+    expect(r1.ran).toBe(true);
+    expect(budget.used).toBe(1);
+
+    const r2 = await executeWebResearch({ sessionId: sid(), workspace: 'chat', args: { question: 'q2', queries: ['fail 2'] }, signal: ac.signal, meta, budget });
+    expect(r2.ran).toBe(false);
+    expect(r2.text).toContain('Web query budget exhausted (1/1');
+    expect(fetchCalls).toBe(1);
   });
 });

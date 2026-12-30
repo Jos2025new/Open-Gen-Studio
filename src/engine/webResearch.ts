@@ -447,6 +447,9 @@ export async function executeWebResearch(opts: {
     });
   };
 
+  const reservedQueries = cleanQueries.length;
+  if (budget) budget.used += reservedQueries;
+
   try {
     // Strictly send only question, queries (<= 2), intent, and optional depth — never attachments, history, keys, or system prompt.
     const payload = {
@@ -510,8 +513,10 @@ export async function executeWebResearch(opts: {
     }));
 
     const sentQueries = normalized.queriesSent.length ? normalized.queriesSent : cleanQueries;
-    const uncachedUsed = Math.max(0, sentQueries.length - normalized.cachedCount);
-    if (budget) budget.used += uncachedUsed;
+    if (budget && !normalized.error) {
+      const cacheRefund = Math.min(reservedQueries, Math.max(0, normalized.cachedCount));
+      if (cacheRefund > 0) budget.used = Math.max(0, budget.used - cacheRefund);
+    }
 
     const derivedProviders = normalized.providers?.length
       ? normalized.providers

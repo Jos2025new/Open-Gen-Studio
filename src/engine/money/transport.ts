@@ -6,8 +6,7 @@ import { assetRevisionIdentity } from '../assetRevisions';
 import { llmCallEstimate } from '../budget';
 import { COMMAND_REVIEW_CHANGED } from '../commands/types';
 import { chat, type ChatResult, type ReasoningEffort, type ToolSpec } from '../providers/llm';
-import { activeLocalGateway } from '../accessTypes';
-import { activeConnection, isConnectionFreeOnly, type TurnRoutingSnapshot } from '../providerConnections';
+import { resolveTurnRoutingSnapshot, type TurnRoutingSnapshot } from '../providerConnections';
 import type { Asset, LlmMessage, LlmProviderId, ProviderId, RemoteJob } from '../types';
 import { atlas } from '../providers/atlas';
 import { local } from '../providers/demo';
@@ -125,28 +124,22 @@ function ensureLlmTicket(opts: LlmPaidSendOpts, provider: LlmProviderId, model: 
 }
 
 export async function sendLlmViaPaidGate(opts: LlmPaidSendOpts): Promise<LlmPaidSendOutcome> {
-  if (opts.routing?.error) throw new Error(opts.routing.error);
-  const provider = opts.routing?.provider ?? opts.provider;
-  const model = opts.routing?.model ?? opts.model;
-  const estimate = llmCallEstimate(provider, model), price = priceFromEstimate(estimate), sendId = uid('llm');
   const { ticketId, sessionId, budgetPass: _bp, deferUncertainNotice, computeUsd, routing, ...baseChatOptions } = opts;
-  let openrouterFreeOnly: boolean;
-  let localGateway: ReturnType<typeof activeLocalGateway> | undefined;
-  let hostAccountId: ReturnType<typeof useStore.getState>['settings']['activeHostAccountId'];
-  if (routing) {
-    openrouterFreeOnly = routing.freeOnly;
-    localGateway = provider === 'local_gateway' ? routing.localGateway : undefined;
-    hostAccountId = provider === 'host_account' ? routing.hostAccountId : undefined;
-  } else {
-    const st = useStore.getState().settings;
-    const rawActive = activeConnection(st);
-    const activeConn = rawActive?.provider === provider ? rawActive : undefined;
-    openrouterFreeOnly = provider === 'openrouter' ? isConnectionFreeOnly(st, activeConn) : false;
-    localGateway = provider === 'local_gateway'
-      ? ((activeConn?.gatewayId ? st.localGateways?.find((g) => g.id === activeConn.gatewayId) : undefined) ?? activeLocalGateway(st))
-      : undefined;
-    hostAccountId = provider === 'host_account' ? (activeConn?.hostAccountId ?? st.activeHostAccountId) : undefined;
-  }
+  const resolved = routing ?? resolveTurnRoutingSnapshot(useStore.getState().settings, {
+    provider: opts.provider,
+    model: opts.model,
+    connectionId: useStore.getState().settings.agent.provider === opts.provider
+      ? useStore.getState().settings.agent.connectionId
+      : undefined,
+    inheritsGlobalAgent: useStore.getState().settings.agent.provider === opts.provider,
+  });
+  if (resolved.error) throw new Error(resolved.error);
+  const provider = resolved.provider;
+  const model = resolved.model;
+  const estimate = llmCallEstimate(provider, model), price = priceFromEstimate(estimate), sendId = uid('llm');
+  const openrouterFreeOnly = resolved.freeOnly;
+  const localGateway = provider === 'local_gateway' ? resolved.localGateway : undefined;
+  const hostAccountId = provider === 'host_account' ? resolved.hostAccountId : undefined;
   const chatOptions = {
     ...baseChatOptions,
     provider,

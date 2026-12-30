@@ -178,6 +178,10 @@ export function resolveTurnRoutingSnapshot(
     : undefined;
   const explicitConnId = choice.connectionId?.trim() || inheritedConnId;
 
+  const modelHostId = choice.provider === 'host_account' && choice.model.startsWith('host:')
+    ? (choice.model.slice(5).split('/')[0]?.trim() || undefined)
+    : undefined;
+
   let conn: ProviderConnection | undefined;
   if (explicitConnId) {
     const found = conns.find((c) => c.id === explicitConnId);
@@ -199,16 +203,35 @@ export function resolveTurnRoutingSnapshot(
         error: `Connection "${explicitConnId}" belongs to ${found.provider}, not ${choice.provider}.`,
       };
     }
+    if (modelHostId && found.hostAccountId && found.hostAccountId !== modelHostId) {
+      return {
+        provider: choice.provider,
+        model: choice.model,
+        connectionId: explicitConnId,
+        freeOnly: false,
+        error: `Model "${choice.model}" requires host account "${modelHostId}", not "${found.hostAccountId}".`,
+      };
+    }
     conn = found;
   } else {
     const matches = conns.filter((c) => c.provider === choice.provider);
-    if (matches.length === 1) {
+    if (modelHostId) {
+      const hostMatch = matches.find((c) => c.hostAccountId === modelHostId);
+      if (hostMatch) {
+        conn = hostMatch;
+      } else if (matches.length > 0 || settings.activeHostAccountId !== modelHostId) {
+        return {
+          provider: choice.provider,
+          model: choice.model,
+          freeOnly: false,
+          error: `Host account "${modelHostId}" for model "${choice.model}" is not connected or available.`,
+        };
+      }
+    } else if (matches.length === 1) {
       conn = matches[0];
     } else if (matches.length > 1) {
-      if (choice.provider === 'host_account') {
-        const modelHostId = choice.model.startsWith('host:') ? choice.model.slice(5) : undefined;
-        conn = (modelHostId && matches.find((c) => c.hostAccountId === modelHostId))
-          || (settings.activeHostAccountId ? matches.find((c) => c.hostAccountId === settings.activeHostAccountId) : undefined);
+      if (choice.provider === 'host_account' && settings.activeHostAccountId) {
+        conn = matches.find((c) => c.hostAccountId === settings.activeHostAccountId);
       } else if (choice.provider === 'local_gateway' && settings.activeLocalGatewayId) {
         conn = matches.find((c) => c.gatewayId === settings.activeLocalGatewayId);
       }

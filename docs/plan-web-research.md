@@ -113,7 +113,7 @@ interface WebResearchResult {
   - Apagar el toggle o cambiar de sesión durante una búsqueda en curso dispara cancelación inmediata (`AbortController`).
 - **Botón `Stop`:**
   - Conectado al `AbortController` activo del turno.
-  - Cancela tanto el `fetch` saliente en el cliente/servidor hacia Tavily como el turno completo del agente y cualquier post-proceso posterior; la tarjeta refleja estado cancelado y no emite más peticiones.
+  - Cancela tanto el `fetch` saliente en el cliente/servidor hacia los buscadores de la cascada como el turno completo del agente y cualquier post-proceso posterior; la tarjeta refleja estado cancelado y no emite más peticiones.
 
 ---
 
@@ -164,7 +164,7 @@ interface WebResearchResult {
 
 | Entrega | Alcance principal | Decisión basada en datos |
 | :--- | :--- | :--- |
-| **1. Web básica (MVP)** | Toggle `Web`, `research_web` (1–2 queries), Tavily keyless, caché LRU memoria, dedup/límite dominio, tarjeta + citas + aviso de extractos, `untrustedWeb`, Vite + `standalone.mjs`. | Medir cuánto resuelven los extractos antes de construir un crawler. |
+| **1. Web básica (MVP)** | Toggle `Web`, `research_web` (1–2 queries, presupuesto `quick`), cascada keyless (`Scaff → FreeSerp → Tavily keyless`), caché LRU memoria, dedup/límite dominio, tarjeta + citas globales + aviso de extractos, `untrustedWeb`, Vite + `standalone.mjs`. | Medir cuánto resuelven los extractos antes de construir un crawler. |
 | **2. Lectura real de fuentes** | Primero experimento con Tavily Extract en 2–3 URLs. Si no basta por cuota/privacidad/calidad: `web-net.js` (primitivos SSRF compartidos con `mcp-net.js`, sin tocar `pinnedHttpPost`), DNS/IP por salto, límite post-descompresión, worker con límites estructurales, Readability o Defuddle (elegido por fixtures), estados `complete/partial/failed`. | Pasar de «el buscador dice» a pasajes reales y detección de truncamiento. |
 | **3. Investigación profunda** | Modo profundo (3–5 queries, 30–60 candidatos, RRF, diversidad, lectura de 12–16, pasajes de 5–8 fuentes, 2ª ronda condicionada). Evaluar puntuador LLM batched en el agente (off por defecto). Validación de citas. | Conservar puntuador/2ª ronda solo si mejoran materialmente el banco. |
 | **4. Ciencia, código y PDF** | Conectores por intención (OpenAlex/arXiv, luego GitHub, Wikipedia, StackExchange; Consensus opcional). Loader PDF desacoplado en servidor (`partial: true`, páginas cubiertas, detección de escaneados sin OCR ficticio). | Texto completo abierto donde el buscador general rinde peor. |

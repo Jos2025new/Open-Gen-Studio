@@ -21,7 +21,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | Módulo | Importado por (src) | Tests directos |
 | --- | --- | --- |
 | [types.ts](../src/engine/types.ts) | 627 | 503 |
-| [store.ts](../src/store/store.ts) | 459 | 569 |
+| [store.ts](../src/store/store.ts) | 459 | 570 |
 | [icons.tsx](../src/components/ui/icons.tsx) | 245 | 2 |
 | [primitives.tsx](../src/components/ui/primitives.tsx) | 184 | 1 |
 | [actions.ts](../src/engine/design/actions.ts) | 122 | 139 |
@@ -58,7 +58,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/components/space` | 10 | 11 |
 | `src/components/studio` | 10 | 13 |
 | `src/components/ui` | 34 | 45 |
-| `src/engine` | 121 | 612 |
+| `src/engine` | 121 | 613 |
 | `src/engine/agent` | 70 | 201 |
 | `src/engine/color` | 24 | 32 |
 | `src/engine/commands` | 7 | 85 |
@@ -68,7 +68,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/gpu` | 7 | 2 |
 | `src/engine/guides` | 1 | 1 |
 | `src/engine/mcp` | 3 | 3 |
-| `src/engine/money` | 4 | 13 |
+| `src/engine/money` | 4 | 14 |
 | `src/engine/nodecore` | 23 | 59 |
 | `src/engine/nodes` | 8 | 38 |
 | `src/engine/params` | 9 | 21 |
@@ -77,7 +77,7 @@ Los más importados por el resto del código: un cambio aquí se propaga lejos. 
 | `src/engine/providers` | 20 | 113 |
 | `src/engine/skills` | 8 | 17 |
 | `src/lib` | 51 | 635 |
-| `src/store` | 26 | 575 |
+| `src/store` | 26 | 576 |
 
 349 de 1131 módulos no tienen ningún test que los importe directamente.
 

@@ -49,7 +49,7 @@ const ERROR_MESSAGES = {
   method_not_allowed: 'Método no permitido.',
   rate_limit: 'Límite temporal alcanzado en los buscadores; inténtalo más tarde.',
   upstream_error: 'No se pudo completar la búsqueda web en este momento; inténtalo más tarde.',
-  timeout: 'La búsqueda web superó el tiempo límite de espera (10 s).',
+  timeout: 'La búsqueda web superó el tiempo límite de espera.',
   aborted: 'Búsqueda web cancelada.',
   partial_warning: 'Algunas consultas no se completaron; se muestran resultados parciales.',
   deadline_warning: 'Se alcanzó el tiempo límite global de búsqueda; se muestran resultados parciales.',
