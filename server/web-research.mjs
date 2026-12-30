@@ -138,14 +138,15 @@ function isGenericPortalHomepage(rawUrl) {
   }
 }
 
-/** Deduplicates by canonical URL, enforces max 2 sources per domain, and caps total sources. */
-export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, maxSources = MAX_SOURCES } = {}) {
+/** Deduplicates by canonical URL, enforces max 2 sources per domain, ranks by query-keyword match, and caps total sources. */
+export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, maxSources = MAX_SOURCES, queries = [] } = {}) {
   const seenUrls = new Set();
   const domainCounts = new Map();
-  const sources = [];
+  const candidates = [];
+  const keys = queries.length ? queryKeywords(queries.join(' ')) : [];
 
-  for (const item of rawItems) {
-    if (sources.length >= maxSources) break;
+  for (let idx = 0; idx < rawItems.length; idx++) {
+    const item = rawItems[idx];
     const canon = canonicalizeWebUrl(item?.url);
     if (!canon) continue;
     if (isGenericPortalHomepage(canon.url)) continue;
@@ -160,18 +161,34 @@ export function postProcessSources(rawItems, { maxPerDomain = MAX_PER_DOMAIN, ma
 
     seenUrls.add(canon.dedupKey);
     domainCounts.set(canon.domain, count + 1);
-    sources.push({
-      id: sources.length + 1,
-      title,
-      url: canon.url,
-      domain: canon.domain,
-      ...(publishedAt ? { publishedAt } : {}),
-      snippet,
-      state: 'snippet',
-      queryIndex: Number.isInteger(item?.queryIndex) ? item.queryIndex : 0,
+    let score = 0;
+    if (keys.length) {
+      const titleHay = `${title} ${canon.url}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const snippetHay = snippet.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      for (const k of keys) {
+        if (titleHay.includes(k)) score += 2;
+        else if (snippetHay.includes(k)) score += 1;
+      }
+    }
+    candidates.push({
+      score,
+      idx,
+      entry: {
+        id: 0,
+        title,
+        url: canon.url,
+        domain: canon.domain,
+        ...(publishedAt ? { publishedAt } : {}),
+        snippet,
+        state: 'snippet',
+        queryIndex: Number.isInteger(item?.queryIndex) ? item.queryIndex : 0,
+      },
     });
   }
-  return sources;
+  if (keys.length) {
+    candidates.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+  }
+  return candidates.slice(0, maxSources).map((c, i) => ({ ...c.entry, id: i + 1 }));
 }
 
 async function readReqBodyWithLimit(req, maxBytes) {
@@ -646,7 +663,7 @@ export function createWebResearchMiddleware({
       }
 
       const provider = respondingProviders[0] ?? 'scaff';
-      const sources = postProcessSources(collected);
+      const sources = postProcessSources(collected, { queries: queriesSent });
       const elapsedMs = Math.max(0, now() - startedAt);
       const deepWarning = validated.depth === 'deep' ? ERROR_MESSAGES.deep_fallback : undefined;
 
