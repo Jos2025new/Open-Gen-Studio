@@ -1,0 +1,23 @@
+# 118 — Investigación web (`research_web`), plugins opcionales, Board `Searches` y estabilización de Chat/Proveedores (2026-12-30)
+
+Rama: `task/web-research` (worktree `ogs-web-research`, sobre `24a8d18e`).
+
+## Qué cambió
+1. **Motor de búsqueda web (`server/web-research.mjs`, `web-research-providers.mjs`, `web-research-rank.mjs`, `src/engine/webResearch.ts`):**
+   - Endpoint local cerrado `POST /x/web-research` montado en Vite y `server/standalone.mjs` (loopback + `Origin` + `X-OGS: 1`, `redirect: 'manual'`, `credentials: 'omit'`, body ≤ `8 KiB`, upstream ≤ `512 KiB`, deadline global `20 s`, caché LRU en memoria de 80 entradas / 10 min sin escribir en `data/`).
+   - **100 % gratis sin clave por defecto:** cascada keyless `Scaff → FreeSerp → Tavily keyless` con ranking por relevancia antes de cuota por dominio, filtro de portadas genéricas (`search.google.*`, etc.) y best-effort con aviso `low_relevance`.
+   - **4 plugins opcionales con API key** en el llavero (`server/keys.js` + `sharedKeyStore` + detección `ENV_KEY_VARS`, con fix TOCTOU en `cacheEpoch` y rechazo de marcadores `ogs:****`): **1. LangSearch**, **2. Tavily**, **3. Exa**, **4. Consensus** (#1 en `intent: 'science'`). Tope estricto de **1 plugin autenticado por consulta** con fallback automático a keyless (incluyendo `tavily-keyless` en `401/403`), huella `authFp` (SHA-256) en caché para rotación A→B y resultados configurables (`8 | 12 | 16 | 20`, validados `4..20` con `400`).
+   - **Seguridad `untrustedWeb` y citas globales:** toggle `Web` apagado por defecto y efímero; al entrar resultados se bloquean MCP, `run_commands` mutantes y exportaciones, y `propose_plan` exige aprobación manual incluso en Auto (`$0`). Citas globales por turno mediante intersección `Set` + offset por `(sessionId, runId)`, presupuesto `quick: 4` reservado antes del `fetch` (reembolso solo de `cachedCount`), JSON compacto y delimitación estricta fuera de `<untrusted_web_results>`.
+2. **UI de Chat, Studio Board `Searches` y Settings (`WebResearchCard.tsx`, `SearchesBoard.tsx`, `WebSearchPluginsSection.tsx`, `ChatHeader.tsx`, `SpaceTabsButton.tsx`):**
+   - Icono `Web` discreto con tooltip de privacidad; tarjetas consecutivas del mismo `runId + agentNodeId` agrupadas en una línea (`40rem`, alineada al mensaje) con foco automático en la consulta nueva `running` y cajón `Outline | Búsquedas`.
+   - Nueva pestaña **`Searches`** en Studio Board con vistas **`Searches | Outline`** (árbol jerárquico plegable por pregunta con conectores y filtro `Todas | Citadas`).
+   - Sección plegable opcional **«Web Search plugins (optional)»** en `Settings → Models & Access` (`940px`, `48rem` inner) con enlaces 1-clic `Get key ↗`, `Results per search` y `Detect from environment`.
+   - Limpieza UX en Chat: metadatos técnicos tras botón `+`, `Chat profiles` bajo flecha junto al avatar, botón `New session` junto a `Search`, cápsula `[Spaces | Sessions]` y alineación del composer con el board abierto.
+3. **Conexiones paralelas y diagnóstico real (`providerConnections.ts`, `transport.ts`, `runtimeShared.ts`, `host-accounts-diag.js`, `provider-proxy.js`, `llmError.ts`):**
+   - Instantánea inmutable `TurnRoutingSnapshot` capturada al inicio del turno (`fail-closed` ante `connectionId` inexistente, ambigüedad multi-conexión o prefijo `host:<account>/<slug>` no conectado, tanto en agente como en llamadas directas al transporte).
+   - Diagnóstico trazable en `app.log` (`turn-start`, `turn-end`, `proxy-error`, `web-research` con `maxSources`/`providers`, `stderr` acotado en timeouts CLI y `error.metadata.raw` de OpenRouter) y tarjetas de error consolidadas con «Mostrar más».
+
+## Verificación y datos duros
+- **Auditorías independientes:** 2 rondas externas + 2 auditorías cruzadas (**Neon** `pro` y **Helium** escéptico). Todos los hallazgos (TOCTOU `createKeyStore`, fanout de claves, rotación `authFp`, `host:<account>/<slug>`, reserva de presupuesto, LangSearch `HTTP 200 code!==200`, bordes Consensus, frontera `<untrusted_web_results>`) resueltos y cubiertos con ataques permanentes (`tests/webResearchAdversarial.test.ts`, `tests/providerRoutingFailClosed.test.ts`, `tests/webResearchPlugins.test.ts`).
+- **Prueba en vivo en `dev:sandbox` (`127.0.0.1:5183`):** consultas reales con Scaff y LangSearch (16+16 = 32 fuentes con IDs globales y cruce de fuentes verificable en Chat y `Searches | Outline`).
+- **Suite completa:** `npm run map && npm run check` **22/22 PASS**; `vitest run --maxWorkers=3` completo **982/982 archivos activos PASS** (**7 099+ tests PASS**, 5 expected fail, 5 skipped preexistentes; los 4 tests heredados desalineados en la corrida completa quedaron ajustados y validados **21/21 PASS** en `e071d71f`).

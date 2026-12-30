@@ -1,10 +1,14 @@
 # Changelog
 
-Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [117](docs/history/117-engine-interchange.md) (`v0.6.0+`, 2026-12-29).
+Lo que ha cambiado en Open Gen Studio, de lo más nuevo a lo más antiguo y desde el punto de vista de quien la usa. Es un resumen: cada entrada enlaza al detalle por commit y por prueba en [docs/history/](docs/history/README.md), que es la fuente de verdad. Última entrada: [118](docs/history/118-web-research-chat-stabilization.md) (`v0.6.0+`, 2026-12-30).
 
 > Las fechas son las del cierre de cada entrega (en `main` o en su rama de entrega). El historial completo, semana a semana, está en [docs/history/README.md](docs/history/README.md).
 
 ## En preparación (tras `v0.6.0`)
+
+### Investigación web (`research_web`), plugins opcionales, Board `Searches` y estabilización de Chat/Proveedores (2026-12-30) · [118](docs/history/118-web-research-chat-stabilization.md)
+- **Búsqueda web gratis sin claves + 4 plugins opcionales:** toggle `Web` apagado por defecto con cascada keyless (`Scaff → FreeSerp → Tavily keyless`), plugins opcionales en llavero/env (`LangSearch`, `Tavily`, `Exa`, `Consensus`, máx. 1 por consulta con fallback keyless y caché por huella `authFp`), resultados configurables (`8 | 12 | 16 | 20`), citas globales sin fantasma y contención `untrustedWeb` (bloqueo MCP/mutaciones y aprobación manual en Auto).
+- **Board `Searches | Outline` y estabilización de proveedores:** tarjeta compacta en Chat, nueva pestaña `Searches` en Studio Board con árbol plegable por pregunta, enrutado inmutable fail-closed por turno (`TurnRoutingSnapshot`), diagnóstico trazable en `app.log` y pulido de Chat/Settings.
 
 ### Motor de intercambio SVG/PDF pro: texto editable, códigos paramétricos y gradientes `objectBoundingBox` (2026-12-29) · [117](docs/history/117-engine-interchange.md)
 - **Texto SVG editable y round-trip lossless:** importar o pegar SVGs conserva `<text>`/`<tspan>` como capas de texto editables (`runs[]`, multilínea, alineación, enlaces y `transform`) con huella canónica `fp` en `data-ogs-text` que respeta ediciones externas y omite barras de subrayado/tachado (`data-ogs="text-deco"`).

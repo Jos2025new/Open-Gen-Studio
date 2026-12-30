@@ -1,6 +1,6 @@
 # Investigación Web (`research_web`) — Contrato, Seguridad y Plan
 
-> **Estado:** Entrega 1 endurecida + 4 plugins opcionales con API key (cascada keyless operativa por defecto; plugins opcionales LangSearch, Tavily, Exa y Consensus en llavero/env con fallback automático a keyless).
+> **Estado:** Entrega 1 completada y auditada + 4 plugins opcionales con API key (cascada keyless operativa por defecto; plugins opcionales LangSearch, Tavily, Exa y Consensus en llavero/env con tope 1/consulta y fallback automático a keyless). Listo para consolidar y avanzar a Entrega 2 cuando se solicite.
 > **Base:** `ogs-merge@24a8d18e` (React 19 + Vite 8 + Node ESM en `server/` + Tauri v2).
 
 ## 1. Objetivo del sistema

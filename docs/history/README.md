@@ -118,6 +118,7 @@ Semanas y entregas en orden; evidencia del momento, no estado actual. Índice de
 - [115: Designer — justificación y párrafo estilo Illustrator (7 alineaciones, límites mín/ópt/máx, sangrías/espacios pt, paridad canvas/SVG/PDF, UI contextual) (2026-12-27)](115-text-justify-paragraph.md).
 - [116: Designer — Parametric Type Studio (.otf), QR & Barcode Studio (ISO/GS1, importación y re-edición), hub lateral Tools y 3 comandos de agente (2026-12-29)](116-parametric-type-codes.md).
 - [117: Designer — Motor de intercambio SVG/PDF pro: texto editable, códigos paramétricos, gradientes objectBoundingBox y paridad PDF (2026-12-29)](117-engine-interchange.md).
+- [118: Chat & Research — Investigación web (`research_web`) keyless + 4 plugins opcionales, Board `Searches | Outline`, `TurnRoutingSnapshot` fail-closed y diagnóstico en `app.log` (2026-12-30)](118-web-research-chat-stabilization.md).
 - [066: visor, historial de versiones y fusión (2026-11-16)](066-2026-11-W47-visor-historial-fusion.md).
 - [Informe: píxeles y suite del export](informe-gpt-export-pixeles-y-suite.md).
 
