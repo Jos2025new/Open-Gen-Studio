@@ -8,6 +8,7 @@ import {
   ALLOWED_ACCOUNTS,
   appendDiag,
   buildChatPrompt,
+  classifyCliEvent,
   createLineReader,
   extractAcpReasoning,
   extractAcpUpdateText,
@@ -22,6 +23,7 @@ import {
   specFor,
   textFromCodexContent,
 } from './host-accounts-parse.js';
+import { createTurnDiag, formatTurnLog, resolveTurnCloseError, sanitizeDiagText } from './host-accounts-diag.js';
 
 export { ALLOWED_ACCOUNTS };
 
@@ -187,7 +189,7 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
     };
 
     const timer = setTimeout(() => {
-      finish('login_required', firstLine(stderr) || 'Antigravity ACP initialize timed out.');
+      finish('login_required', firstLine(sanitizeDiagText(stderr)) || 'Antigravity ACP initialize timed out.');
     }, timeoutMs);
     timer.unref?.();
 
@@ -237,11 +239,12 @@ function probeAntigravityAcp(spawnFn, spec, version, timeoutMs) {
     child.stderr?.on('data', (chunk) => { stderr = appendDiag(stderr, chunk); });
     child.on('error', (err) => {
       if (isEnoent(err)) return finish('not_detected', 'Antigravity is not installed on this computer.');
-      return finish(EXPIRED_RE.test(stderr) ? 'expired' : 'login_required', firstLine(err?.message || stderr) || spec.loginHint);
+      return finish(EXPIRED_RE.test(stderr) ? 'expired' : 'login_required', firstLine(sanitizeDiagText(err?.message || stderr)) || spec.loginHint);
     });
     child.on('close', () => {
       reader.flush();
-      finish(EXPIRED_RE.test(stderr) ? 'expired' : 'login_required', firstLine(stderr) || spec.loginHint);
+      const safe = sanitizeDiagText(stderr);
+      finish(EXPIRED_RE.test(safe) ? 'expired' : 'login_required', firstLine(safe) || spec.loginHint);
     });
 
     child.stdin?.on('error', () => undefined);
@@ -253,8 +256,10 @@ export function createHostAccountsHandler(opts = {}) {
   const execFileFn = opts.execFileFn ?? nodeExecFile;
   const spawnFn = opts.spawnFn ?? nodeSpawn;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+  const idleTimeoutMs = opts.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
   const probeTimeoutMs = opts.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   const keepaliveMs = opts.keepaliveMs ?? DEFAULT_KEEPALIVE_MS;
+  const logDiag = typeof opts.log === 'function' ? opts.log : (msg) => console.warn(msg);
 
   const probeInflight = new Map();
   let activeChats = 0;
@@ -422,7 +427,7 @@ export function createHostAccountsHandler(opts = {}) {
     let settled = false;
     let headersSent = false;
     let clientClosed = false;
-    let stderr = '';
+    const diag = createTurnDiag();
     let streamError = '';
     let emittedBytes = 0;
     let bufferedText = '';
@@ -528,9 +533,11 @@ export function createHostAccountsHandler(opts = {}) {
     const finishError = (status, message) => {
       if (settled) return;
       cleanup();
+      const snap = diag.snapshot();
+      logDiag(formatTurnLog(spec.id, status, message, snap));
       if (clientClosed || res.writableEnded) return;
-      if (!headersSent) return sendJson(res, status, { error: message });
-      res.write(`data: ${JSON.stringify({ error: { message } })}\n\ndata: [DONE]\n\n`);
+      if (!headersSent) return sendJson(res, status, { error: message, diagnostic: snap });
+      res.write(`data: ${JSON.stringify({ error: { message, diagnostic: snap } })}\n\ndata: [DONE]\n\n`);
       res.end();
     };
 
@@ -543,14 +550,18 @@ export function createHostAccountsHandler(opts = {}) {
     res.on('close', onClientClose);
 
     const timer = setTimeout(() => {
-      finishError(504, `${spec.label} timed out.`);
+      finishError(504, `${spec.label} timed out (${diag.formatContext()}).`);
     }, timeoutMs);
     timer.unref?.();
 
+    const effectiveIdleMs = Math.min(timeoutMs, idleTimeoutMs);
     let idleTimer;
     const armIdle = () => {
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => finishError(504, `${spec.label} stopped responding.`), Math.min(timeoutMs, DEFAULT_IDLE_TIMEOUT_MS));
+      idleTimer = setTimeout(() => {
+        const secs = Math.max(1, Math.round(effectiveIdleMs / 1000));
+        finishError(504, `${spec.label} stopped responding after ${secs}s of inactivity (${diag.formatContext()}).`);
+      }, effectiveIdleMs);
       idleTimer.unref?.();
     };
     armIdle();
@@ -560,14 +571,18 @@ export function createHostAccountsHandler(opts = {}) {
       try {
         parsed = JSON.parse(line);
       } catch {
-        // Ignore non-JSON startup banners/warnings on stdout; preserve bounded diagnostic text.
-        stderr = appendDiag(stderr, `${line}\n`);
+        diag.recordUnrecognizedStdout(line);
         return;
       }
-      if (!parsed || typeof parsed !== 'object') return;
+      const eventName = classifyCliEvent(spec.id, parsed);
+      if (!eventName) {
+        diag.recordUnrecognizedStdout(line);
+        return;
+      }
+      diag.recordEvent(eventName);
       if (parsed.type === 'error' || parsed.error || (parsed.type === 'result' && parsed.is_error)) {
         const msg = parsed.error?.message ?? parsed.error ?? parsed.message ?? parsed.result ?? '';
-        const clean = typeof msg === 'string' ? msg.trim() : '';
+        const clean = typeof msg === 'string' ? sanitizeDiagText(msg).trim() : '';
         if (clean && parsed.severity !== 'warning' && !/^reconnecting\b/i.test(clean)) streamError = clean;
         return;
       }
@@ -584,14 +599,17 @@ export function createHostAccountsHandler(opts = {}) {
 
     const handleAcpLine = (line) => {
       let msg;
-      try { msg = JSON.parse(line); } catch { return; }
-      if (!msg || typeof msg !== 'object') return;
-      if (replyAcpServerRequest(child, msg)) return;
+      try { msg = JSON.parse(line); } catch { diag.recordUnrecognizedStdout(line); return; }
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) { diag.recordUnrecognizedStdout(line); return; }
+      if (replyAcpServerRequest(child, msg)) { diag.recordEvent(`acp:${msg.method}`); return; }
 
       if (msg.method === 'session/update' && msg.params) {
+        const su = typeof msg.params.update?.sessionUpdate === 'string' ? msg.params.update.sessionUpdate : '';
         const thought = extractAcpReasoning(msg.params);
-        if (thought) sendReasoning(thought);
         const chunk = extractAcpUpdateText(msg.params);
+        if (!su && !thought && !chunk) { diag.recordUnrecognizedStdout(line); return; }
+        diag.recordEvent(su ? `session/update:${su}` : 'session/update');
+        if (thought) sendReasoning(thought);
         if (chunk) {
           acpHasUpdate = true;
           sendDelta(chunk);
@@ -600,8 +618,9 @@ export function createHostAccountsHandler(opts = {}) {
       }
 
       if (msg.id === 1 && acpPhase === 'init') {
+        diag.recordEvent('acp:initialize');
         if (msg.error || !Object.hasOwn(msg, 'result')) {
-          const errMsg = String(msg.error?.message ?? msg.error ?? spec.loginHint);
+          const errMsg = sanitizeDiagText(msg.error?.message ?? msg.error ?? spec.loginHint);
           return finishError(AUTH_ERR_RE.test(errMsg) ? 401 : 502, errMsg);
         }
         acpPhase = 'session_new';
@@ -610,8 +629,9 @@ export function createHostAccountsHandler(opts = {}) {
       }
 
       if (msg.id === 2 && acpPhase === 'session_new') {
+        diag.recordEvent('acp:session/new');
         if (msg.error || !Object.hasOwn(msg, 'result')) {
-          const errMsg = String(msg.error?.message ?? msg.error ?? 'Failed to start ACP session.');
+          const errMsg = sanitizeDiagText(msg.error?.message ?? msg.error ?? 'Failed to start ACP session.');
           return finishError(AUTH_ERR_RE.test(errMsg) ? 401 : 502, errMsg);
         }
         const sessionId = typeof msg.result?.sessionId === 'string' && msg.result.sessionId.trim()
@@ -630,8 +650,9 @@ export function createHostAccountsHandler(opts = {}) {
       }
 
       if (msg.id === 3 && acpPhase === 'prompt') {
+        diag.recordEvent('acp:session/prompt');
         if (msg.error) {
-          const errMsg = String(msg.error?.message ?? msg.error ?? 'Antigravity prompt failed.');
+          const errMsg = sanitizeDiagText(msg.error?.message ?? msg.error ?? 'Antigravity prompt failed.');
           return finishError(AUTH_ERR_RE.test(errMsg) ? 401 : 502, errMsg);
         }
         if (!acpHasUpdate) {
@@ -641,34 +662,33 @@ export function createHostAccountsHandler(opts = {}) {
           if (fallback) sendDelta(fallback);
         }
         finishSuccess();
+        return;
       }
+
+      diag.recordUnrecognizedStdout(line);
     };
 
     const reader = createLineReader(spec.id === 'antigravity' ? handleAcpLine : handleCodexOrClaudeLine);
 
     child.stdout?.on('data', (chunk) => reader.push(chunk));
-    child.stderr?.on('data', (chunk) => { stderr = appendDiag(stderr, chunk); });
+    child.stderr?.on('data', (chunk) => { diag.pushStderr(chunk); });
     child.on('error', (err) => {
       if (isEnoent(err)) return finishError(503, `${spec.label} CLI (${spec.bin}) is not installed.`);
-      return finishError(502, err?.message || `Failed to run ${spec.label}.`);
+      const msg = sanitizeDiagText(err?.message) || `Failed to run ${spec.label}.`;
+      return finishError(502, `${msg} (${diag.formatContext()})`);
     });
     child.on('close', (code) => {
       reader.flush();
       if (settled) return;
-      const errText = streamError || firstLine(stderr);
-      if (code !== 0 || streamError) {
-        if (AUTH_ERR_RE.test(`${errText}\n${stderr}`)) {
-          return finishError(401, errText || spec.loginHint);
-        }
-        if (code !== 0) {
-          return finishError(502, errText || `${spec.label} exited with code ${code ?? 'unknown'}.`);
-        }
-        return finishError(502, errText);
-      }
-      if (spec.id === 'antigravity' && acpPhase !== 'prompt') {
-        const msg = firstLine(stderr) || spec.loginHint;
-        return finishError(AUTH_ERR_RE.test(stderr) ? 401 : 502, msg);
-      }
+      const err = resolveTurnCloseError({
+        spec,
+        code,
+        streamError,
+        diag,
+        acpIncomplete: spec.id === 'antigravity' && acpPhase !== 'prompt',
+        authErrRe: AUTH_ERR_RE,
+      });
+      if (err) return finishError(err.status, err.message);
       finishSuccess();
     });
 

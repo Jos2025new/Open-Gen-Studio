@@ -9,6 +9,7 @@ import { nvidiaHeaders, parseNvidiaModels } from './nvidia';
 import { orHeaders } from './openrouter';
 import { OPENROUTER_FREE_ROUTER, OR_KEY_URL, assertNoPaidFallback, parseOpenRouterQuota } from './openrouterFree';
 import { cachedJson } from './shared';
+import { formatProviderNetworkError } from './llmError';
 
 /* OpenAI-compatible chat completions for the agent (OpenRouter, NanoGPT, Atlas Cloud). */
 
@@ -450,9 +451,9 @@ export async function chat(opts: {
         signal: watch.signal,
       });
     } catch (err) {
-      if (isAbort(err)) throw new AbortedError();
+      if (err instanceof AbortedError || ((opts.signal.aborted || stalled) && isAbort(err))) throw new AbortedError();
       if (err instanceof NetworkError) throw err;
-      throw new NetworkError(`Could not reach ${LLM_LABELS[opts.provider]}. Check your connection.`);
+      throw formatProviderNetworkError(LLM_LABELS[opts.provider], err);
     }
   };
   const failure = async (r: Response) => {

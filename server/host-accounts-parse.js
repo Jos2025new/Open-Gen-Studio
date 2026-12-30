@@ -138,6 +138,46 @@ export function extractClaudeReasoning(event) {
   return '';
 }
 
+const CODEX_EVENTS = new Set([
+  'thread.started', 'turn.started', 'turn.completed', 'turn.failed',
+  'item.started', 'item.updated', 'item.completed', 'item.delta',
+  'agent_message', 'message', 'reasoning', 'error', 'response.output_text.delta',
+]);
+const CLAUDE_EVENTS = new Set(['system', 'assistant', 'user', 'result', 'error']);
+const CLAUDE_STREAM_EVENTS = new Set([
+  'message_start', 'message_delta', 'message_stop',
+  'content_block_start', 'content_block_delta', 'content_block_stop', 'ping',
+]);
+
+/** Returns a short recognized CLI event name for codex/claude JSONL objects, or '' if unrecognized. */
+export function classifyCliEvent(accountId, event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return '';
+  if (accountId === 'codex') {
+    if (event.type === 'error' || event.error) return 'error';
+    if (typeof event.type === 'string' && CODEX_EVENTS.has(event.type)) {
+      if ((event.type === 'item.started' || event.type === 'item.updated' || event.type === 'item.completed')
+        && typeof event.item?.type === 'string' && event.item.type) {
+        return `${event.type}:${event.item.type}`;
+      }
+      return event.type;
+    }
+    if (typeof event.delta === 'string' || (event.delta && typeof event.delta === 'object')) return 'delta';
+    if (event.role === 'assistant') return 'assistant';
+    return '';
+  }
+  if (accountId === 'claude') {
+    if (event.type === 'stream_event' && event.event && typeof event.event === 'object') {
+      const sub = typeof event.event.type === 'string' ? event.event.type : '';
+      return CLAUDE_STREAM_EVENTS.has(sub) ? `stream_event:${sub}` : '';
+    }
+    if (event.type === 'result' && event.is_error) return 'result:error';
+    if (typeof event.type === 'string' && CLAUDE_EVENTS.has(event.type)) return event.type;
+    if (typeof event.type === 'string' && CLAUDE_STREAM_EVENTS.has(event.type)) return event.type;
+    return '';
+  }
+  return '';
+}
+
 /** Formats Open Gen Studio ToolSpec[] into a strict fenced tool-call protocol block for host CLIs. */
 export function formatToolsPrompt(tools) {
   if (!Array.isArray(tools) || !tools.length) return '';
