@@ -114,7 +114,7 @@ export function overLimitText(e: Estimate, choices = '“Continue once” runs o
   if (e.usd == null) return `The price of this run is unknown (limit ${formatUsd(budgetUsd)}, ${formatUsd(left)} left); real cost may exceed it.${tail}`;
   if (e.unbounded) return `Est. ${formatUsd(e.usd)} without max cap (limit ${formatUsd(budgetUsd)}, ${formatUsd(left)} left).${tail}`;
   if (e.lowerBound && e.usd <= left + 1e-9) return `Only a minimum price (${formatUsd(e.usd)}) is published (limit ${formatUsd(budgetUsd)}, ${formatUsd(left)} left).${tail}`;
-  return `Exceeds your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left, est. ${formatUsd(e.usd)}).${tail}`;
+  return `Goes over your ${formatUsd(budgetUsd)} limit (${formatUsd(left)} left, est. ${formatUsd(e.usd)}).${tail}`;
 }
 
 export function withOncePass<T>(sessionId: string, action: (pass: BudgetPass) => T, approvedUsd: number | null, lowerBound = false): T {

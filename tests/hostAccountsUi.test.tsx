@@ -16,6 +16,7 @@ vi.mock('../src/engine/catalog', async (orig) => ({
 import { HostAccountsSection } from '../src/components/shell/settings/HostAccountsSection';
 import { AgentTab } from '../src/components/shell/settings/AgentTab';
 import { WelcomeModal, openWelcomeGuide } from '../src/components/shell/WelcomeModal';
+import { resetHostAccountsCache } from '../src/engine/providers/hostAccount';
 import { DEFAULT_SETTINGS, setSettings, setUi, useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,6 +44,7 @@ async function flush() {
 
 beforeEach(() => {
   localStorage.clear();
+  resetHostAccountsCache();
   setSettings({
     ...initialSettings,
     activeHostAccountId: '',
@@ -221,6 +223,49 @@ describe('HostAccountsSection', () => {
     expect(list.hidden).toBe(false);
     expect(addBtn.getAttribute('aria-expanded')).toBe('true');
     expect(addBtn.textContent?.trim()).toBe('Hide');
+  });
+
+  it('orders active subscription first, then detected, then sign-in/not_detected, and preserves detected accounts on remount or failed refresh', async () => {
+    let failRefresh = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/x/store/accounts/probe') {
+        if (failRefresh) return new Response('{}', { status: 500 });
+        return new Response(
+          JSON.stringify({
+            accounts: [
+              { id: 'antigravity', status: 'login_required' },
+              { id: 'codex', status: 'available' },
+              { id: 'claude', status: 'available' },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    setSettings({
+      activeHostAccountId: 'claude',
+      agent: { ...DEFAULT_SETTINGS.agent, provider: 'host_account', model: 'host:claude' },
+    });
+
+    render(createElement(HostAccountsSection));
+    await flush();
+
+    const orderedIds = [...host.querySelectorAll('[data-account-slot]')].map((el) => el.getAttribute('data-account-slot'));
+    expect(orderedIds).toEqual(['claude', 'codex', 'antigravity']);
+
+    // Unmount (closing Settings / switching tabs), then remount while refresh fails: detected accounts stay detected!
+    failRefresh = true;
+    act(() => root.unmount());
+    root = createRoot(host);
+    render(createElement(HostAccountsSection));
+    await flush();
+
+    const codexRow = host.querySelector('[data-account-slot="codex"]')!;
+    expect(codexRow.querySelector('[data-status]')?.getAttribute('aria-label')).toBe('Ready');
+    expect(codexRow.textContent).toContain('Use');
   });
 });
 

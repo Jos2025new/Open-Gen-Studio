@@ -3,7 +3,7 @@ import { Check, ChevronDown, KeyRound, Plus, Settings, Users, X } from '../ui/ic
 import type { RemoteProviderId } from '../../engine/types';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
 import { activateHostAccount, deactivateHostAccount, stopActiveAgent } from '../../engine/llmCatalog';
-import { fetchHostAccounts, getCachedHostAccounts, getHostAccountHealth, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
+import { fetchHostAccounts, getCachedHostAccounts, getHostAccountHealth, sortHostAccountSlots, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
 import { LLM_LABELS } from '../../engine/providers/llm';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../engine/providers/types';
@@ -111,7 +111,7 @@ export function ConnectedProviders({
       </Button>
       <Popover open={subChooser.open} anchor={subChooser.ref} onClose={subChooser.close} width={210} label="Choose subscription" placement="bottom-start" className="provider-chooser-popover">
         <div className="menu" role="menu">
-          {slots.map((slot) => {
+          {sortHostAccountSlots(slots, activeHostId, agentProvider === 'host_account').map((slot) => {
             const active = activeSlot?.id === slot.id;
             const ready = slot.status === 'available' || slot.status === 'connected';
             return (

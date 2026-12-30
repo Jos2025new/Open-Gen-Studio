@@ -10,7 +10,7 @@ import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
 import { isFreeLlmModel, openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
 import { PROVIDER_SITES, REMOTE_PROVIDERS } from '../../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../../engine/providers/types';
-import type { KeyProviderId, RemoteProviderId } from '../../../engine/types';
+import type { KeyProviderId, LlmProviderId, RemoteProviderId } from '../../../engine/types';
 import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
@@ -85,25 +85,33 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
   const isAgentLlm = id !== 'fal' && id !== 'tavily';
   const isInUse = isAgentLlm && agentProvider === id;
 
+  const activateThisProvider = (loadCatalog = true) => {
+    if (id === 'fal' || id === 'tavily') return;
+    if (id === 'openrouter' && openrouterFreeOnly) {
+      activateOpenRouterFreeAgent({ loadCatalog });
+      toast('OpenRouter Free is active for your agent', 'success');
+    } else {
+      activateLlmProvider(id, { loadCatalog });
+      toast(`${meta.label.replace(' (Dev credits)', '')} is active for your agent`, 'success');
+    }
+  };
+
   const commit = async () => {
     const v = value.trim();
     if (v === saved) return;
     const wasConnected = Boolean(saved);
+    const shouldActivate = Boolean(v) && isAgentLlm && (!wasConnected || agentProvider === 'offline');
     await saveKey(id, v);
     refreshCatalogsForProviders([id], { connected: Boolean(v), preferRemote: Boolean(v) && !wasConnected });
+    if (shouldActivate) {
+      activateThisProvider(false);
+      return;
+    }
+    if (!v && isAgentLlm && useStore.getState().settings.agent.provider === id) {
+      stopActiveAgent();
+    }
     const label = id === 'nvidia' ? 'NVIDIA NIM' : id === 'tavily' ? 'Tavily' : PROVIDER_LABELS[id];
     toast(v ? `${label} key saved` : `${label} disconnected`, 'success');
-  };
-
-  const useProvider = () => {
-    if (id === 'fal' || id === 'tavily') return;
-    if (id === 'openrouter' && openrouterFreeOnly) {
-      activateOpenRouterFreeAgent();
-      toast('OpenRouter Free is active for your agent', 'success');
-    } else {
-      activateLlmProvider(id);
-      toast(`${meta.label.replace(' (Dev credits)', '')} is active for your agent`, 'success');
-    }
   };
 
   const dot = !saved ? 'off' : status === 'error' ? 'error' : isAgentLlm && !isInUse ? 'standby' : status === 'ready' ? 'ready' : 'busy';
@@ -130,7 +138,7 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
                   : 'Loading…'}
         </span>
         {showAgentUse && saved && isAgentLlm && !isInUse ? (
-          <Button size="sm" variant={agentProvider === 'offline' ? 'primary' : 'secondary'} onClick={useProvider}>
+          <Button size="sm" variant={agentProvider === 'offline' ? 'primary' : 'secondary'} onClick={() => activateThisProvider()}>
             Use
           </Button>
         ) : null}
@@ -200,6 +208,12 @@ export function ProvidersTab() {
       const importedList = res.imported.map((item) => item.provider);
       const importedIds = new Set(importedList);
       refreshCatalogsForProviders(importedList, { connected: true, preferRemote: true });
+      const curSettings = useStore.getState().settings;
+      if (curSettings.agent.provider === 'offline') {
+        const firstLlm = importedList.find((p): p is Extract<KeyProviderId, LlmProviderId> => p === 'openrouter' || p === 'nvidia' || p === 'nanogpt' || p === 'atlas');
+        if (firstLlm === 'openrouter' && curSettings.openrouterFreeOnly) activateOpenRouterFreeAgent({ loadCatalog: false });
+        else if (firstLlm) activateLlmProvider(firstLlm, { loadCatalog: false });
+      }
       setEnvFound((prev) => prev.map((c) => (importedIds.has(c.provider) ? { ...c, alreadySaved: true, sameAsSaved: true } : c)));
       const dest = res.imported.some((item) => item.where === 'file') ? 'local keys.json' : 'keyring';
       toast(

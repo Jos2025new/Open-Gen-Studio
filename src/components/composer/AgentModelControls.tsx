@@ -3,7 +3,7 @@ import { recipientOf } from '../../engine/agent/recipient';
 import { useRecipientThread } from '../../engine/agent/useThread';
 import { VisionTag } from '../ui/VisionTag';
 import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../ui/LlmFilters';
-import { llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
+import { LLM_LABELS, llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Info, RotateCcw, Search } from '../ui/icons';
 import { useState } from 'react';
 import { WAVE2_ACCOUNT_SLOTS } from '../../engine/accessTypes';
@@ -139,6 +139,7 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
   const activeSessionId = useStore((s) => s.activeSessionId);
   const sessionChoices = useRecipientThread(activeSessionId, chatNodeId, (a) => a.settings, undefined);
   const directorModels = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
+  const directorStatus = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llmStatus[agent.provider]));
   useStore((s) => s.catalog.models);
 
   // Saved route overrides remain visible as a category choice until the user replaces or releases it.
@@ -149,9 +150,13 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
     model3d: Boolean(composer.userPicked?.model3d),
   };
   const manualCount = Number(Boolean(agent.modelPinned)) + MEDIA_KINDS.filter(kind => manual[kind]).length;
+  const hostSlotLabel = agent.model.startsWith('host:')
+    ? WAVE2_ACCOUNT_SLOTS.find((s) => `host:${s.id}` === agent.model || agent.model.startsWith(`host:${s.id}/`))?.label
+    : undefined;
   const directorLabel = agent.provider === 'offline'
     ? 'Local planner'
-    : (directorModels?.find((m) => m.id === agent.model)?.name ?? agent.model) || 'No model resolved';
+    : (directorModels?.find((m) => m.id === agent.model)?.name ?? hostSlotLabel ?? agent.model)
+      || (directorStatus === 'loading' ? `Loading ${LLM_LABELS[agent.provider]}…` : LLM_LABELS[agent.provider]);
   const rows = [
     { id: 'director' as const, modelId: agent.model, name: directorLabel, state: agent.modelPinned ? 'manual' as const : 'auto' as const },
     ...MEDIA_KINDS.map(kind => ({ id: kind, modelId: composer[kind].modelRef, name: modelName(composer[kind].modelRef), state: manual[kind] ? 'manual' as const : 'auto' as const })),

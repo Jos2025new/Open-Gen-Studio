@@ -52,6 +52,31 @@ export function getCachedHostAccounts(): HostAccountSlot[] | null {
   return cachedProbe && Date.now() - cachedProbe.at < PROBE_CACHE_TTL_MS ? cachedProbe.accounts : null;
 }
 
+/** Clears cached host-account probe state (used in test isolation). */
+export function resetHostAccountsCache(): void {
+  cachedProbe = null;
+  inflightProbe = null;
+}
+
+const SLOT_ORDER_RANK: Record<AccountStatus, number> = {
+  connected: 1,
+  available: 1,
+  login_required: 2,
+  expired: 2,
+  not_detected: 3,
+};
+
+/** Orders host subscription slots: active account first, then detected, then sign-in/expired, then not installed. */
+export function sortHostAccountSlots(
+  slots: readonly HostAccountSlot[],
+  activeId?: string,
+  isHostActive = false,
+): HostAccountSlot[] {
+  const rank = (slot: HostAccountSlot) =>
+    isHostActive && activeId === slot.id ? 0 : (SLOT_ORDER_RANK[slot.status] ?? 3);
+  return [...slots].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Fetches probe statuses for local subscription runtimes (Antigravity, Codex, Claude Code). */
 export async function fetchHostAccounts(opts?: { preferCache?: boolean }): Promise<{ ok: boolean; accounts: HostAccountSlot[] }> {
   if (opts?.preferCache && cachedProbe && Date.now() - cachedProbe.at < PROBE_CACHE_TTL_MS) {
@@ -116,6 +141,13 @@ export async function testHostAccount(
       account?: Partial<HostAccountSlot>;
     };
     const account = mergeSlot(base, body.account);
+    if (cachedProbe && body.account) {
+      cachedProbe = {
+        ...cachedProbe,
+        at: Date.now(),
+        accounts: cachedProbe.accounts.map((a) => (a.id === id ? account : a)),
+      };
+    }
     setHostAccountHealth(id, Boolean(body.ok) ? 'ok' : 'error', Boolean(body.ok) ? undefined : account.detail);
     return { ok: Boolean(body.ok), account };
   } catch (err) {

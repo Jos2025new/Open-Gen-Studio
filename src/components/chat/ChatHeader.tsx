@@ -29,8 +29,12 @@ export function resolveProfileModelSubtitle(
     const prov = LLM_LABELS[profile.model.provider as keyof typeof LLM_LABELS] ?? profile.model.provider;
     return hasKey(profile.model.provider) ? `${short} · ${prov}` : `${short} (Offline)`;
   }
-  if (settingsAgent.provider === 'offline' || !settingsAgent.model || !hasKey(settingsAgent.provider)) {
+  if (settingsAgent.provider === 'offline' || !hasKey(settingsAgent.provider)) {
     return 'Composer · Local offline';
+  }
+  if (!settingsAgent.model) {
+    const prov = LLM_LABELS[settingsAgent.provider as keyof typeof LLM_LABELS] ?? settingsAgent.provider;
+    return `${prov} · Composer`;
   }
   const short = formatHostModelLabel(settingsAgent.model);
   return `${short} · Composer`;

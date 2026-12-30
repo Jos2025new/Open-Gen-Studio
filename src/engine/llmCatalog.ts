@@ -102,12 +102,12 @@ export async function resetAgentModel(): Promise<void> {
 }
 
 /** Switches the agent to OpenRouter Free (`openrouter/free`) with free-only protection enabled. */
-export function activateOpenRouterFreeAgent(): void {
+export function activateOpenRouterFreeAgent(opts?: { loadCatalog?: boolean }): void {
   setSettings((prev) => ({
     openrouterFreeOnly: true,
     agent: { ...prev.agent, provider: 'openrouter', model: OPENROUTER_FREE_ROUTER, modelPinned: false },
   }));
-  void loadLlmCatalog('openrouter', { force: true });
+  if (opts?.loadCatalog !== false) void loadLlmCatalog('openrouter', { force: true });
 }
 
 /** Auto-activates OpenRouter Free after OAuth when the user started free or has no active LLM yet. */
@@ -151,7 +151,10 @@ export function stopActiveAgent(): void {
 }
 
 /** Switches the Director agent to a key-backed LLM provider (e.g. NVIDIA NIM) and loads its catalog. */
-export function activateLlmProvider(provider: LlmProviderId): void {
-  setSettings((s) => ({ agent: { ...s.agent, provider, model: '', modelPinned: false } }));
-  void loadLlmCatalog(provider, { force: true });
+export function activateLlmProvider(provider: LlmProviderId, opts?: { loadCatalog?: boolean }): void {
+  const existing = get().catalog.llm[provider];
+  const { agent, openrouterFreeOnly } = get().settings;
+  const pick = existing?.length ? pickAgentLlm(provider, existing, agent.tier, openrouterFreeOnly) : undefined;
+  setSettings((s) => ({ agent: { ...s.agent, provider, model: pick ?? '', modelPinned: false } }));
+  if (opts?.loadCatalog !== false) void loadLlmCatalog(provider, { force: true });
 }

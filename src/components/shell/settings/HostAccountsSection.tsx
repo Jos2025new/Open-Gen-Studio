@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ExternalLink, Plus, Users } from '../../ui/icons';
 import { WAVE2_ACCOUNT_SLOTS, type AccountStatus, type HostAccountId, type HostAccountSlot } from '../../../engine/accessTypes';
 import { activateHostAccount, deactivateHostAccount } from '../../../engine/llmCatalog';
-import { fetchHostAccounts, testHostAccount } from '../../../engine/providers/hostAccount';
+import { fetchHostAccounts, getCachedHostAccounts, sortHostAccountSlots, testHostAccount } from '../../../engine/providers/hostAccount';
 import { toast, useStore } from '../../../store/store';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button } from '../../ui/primitives';
@@ -28,7 +28,13 @@ function statusIndicator(status: AccountStatus, isActive: boolean, hasServerStat
 /** Settings -> Models & Access -> Accounts on this computer: detect and 1-click activate local subscriptions. */
 export function HostAccountsSection() {
   const settings = useStore((s) => s.settings);
-  const [accountsMap, setAccountsMap] = useState<Partial<Record<HostAccountId, HostAccountSlot>>>({});
+  const [accountsMap, setAccountsMap] = useState<Partial<Record<HostAccountId, HostAccountSlot>>>(() => {
+    const cached = getCachedHostAccounts();
+    if (!cached) return {};
+    const initial: Partial<Record<HostAccountId, HostAccountSlot>> = {};
+    for (const item of cached) initial[item.id] = item;
+    return initial;
+  });
   const [checkFailed, setCheckFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [testingId, setTestingId] = useState<HostAccountId | null>(null);
@@ -105,12 +111,15 @@ export function HostAccountsSection() {
   };
 
   const hasActiveAgent = settings.agent.provider !== 'offline';
-  const primarySlots = WAVE2_ACCOUNT_SLOTS.filter((slot) => {
+  const isHostActive = settings.agent.provider === 'host_account';
+  const resolvedSlots = WAVE2_ACCOUNT_SLOTS.map((slot) => accountsMap[slot.id] ?? slot);
+  const orderedSlots = sortHostAccountSlots(resolvedSlots, settings.activeHostAccountId, isHostActive);
+  const primarySlots = orderedSlots.filter((slot) => {
     const status: AccountStatus = accountsMap[slot.id]?.status ?? slot.status;
-    return status !== 'not_detected' || (settings.agent.provider === 'host_account' && settings.activeHostAccountId === slot.id);
+    return status !== 'not_detected' || (isHostActive && settings.activeHostAccountId === slot.id);
   });
-  const hiddenSlots = WAVE2_ACCOUNT_SLOTS.filter((slot) => !primarySlots.some((p) => p.id === slot.id));
-  const visibleSlots = primarySlots.length > 0 ? primarySlots : WAVE2_ACCOUNT_SLOTS;
+  const hiddenSlots = orderedSlots.filter((slot) => !primarySlots.some((p) => p.id === slot.id));
+  const visibleSlots = primarySlots.length > 0 ? primarySlots : orderedSlots;
   const collapsedSlots = primarySlots.length > 0 ? hiddenSlots : [];
 
   const renderSlot = (slot: (typeof WAVE2_ACCOUNT_SLOTS)[number]) => {
