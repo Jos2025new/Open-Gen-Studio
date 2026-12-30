@@ -10,7 +10,7 @@ import { AgentModelControls } from './AgentModelControls';
 import { MediaControls, ModelChip } from './MediaControls';
 import { ScrollRail } from './ScrollRail';
 import { StyleStripContent, StyleTabButton } from './StyleChip';
-import { WebResearchHint, WebToggle } from './WebToggle';
+import { WebToggle } from './WebToggle';
 
 export function AgentSend({ busy, canSend, submit, stop }: { busy: boolean; canSend: boolean; submit: () => void; stop: () => void }) {
   return busy ? (
@@ -95,7 +95,6 @@ export function ComposerStrip({ target, chatNodeId }: { /** What a generation la
           {designer ? null : <AgentModelControls chatNodeId={chatNodeId} />}
         </div>
       </div>
-      <WebResearchHint />
       </>
     );
   }

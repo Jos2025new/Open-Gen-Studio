@@ -1,4 +1,4 @@
-import { Globe, Info } from '../ui/icons';
+import { Globe } from '../ui/icons';
 import { WEB_TOGGLE_HINT, setWebResearch } from '../../engine/webResearch';
 import { useStore } from '../../store/store';
 
@@ -9,23 +9,12 @@ export function WebToggle() {
       type="button"
       className={`media-capsule-btn web-toggle-btn${enabled ? ' is-active' : ''}`}
       aria-pressed={enabled}
-      aria-label="Web"
+      aria-label="Web search"
+      aria-description={WEB_TOGGLE_HINT}
       data-tip={WEB_TOGGLE_HINT}
       onClick={() => setWebResearch(!enabled)}
     >
-      <Globe size={14} aria-hidden />
-      <span>Web</span>
+      <Globe size={15} aria-hidden />
     </button>
-  );
-}
-
-export function WebResearchHint() {
-  const enabled = useStore((s) => Boolean(s.composer.webResearch));
-  if (!enabled) return null;
-  return (
-    <div className="web-research-hint" role="note">
-      <Info size={12} aria-hidden />
-      <span>{WEB_TOGGLE_HINT}</span>
-    </div>
   );
 }

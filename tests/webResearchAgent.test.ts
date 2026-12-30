@@ -13,7 +13,7 @@ vi.mock('../src/lib/idb', () => ({
 
 import { resolveTurnTools } from '../src/engine/agent/llmTurn';
 import { sendAgentMessage, stopAgent } from '../src/engine/agent/runtime';
-import { formatUntrustedResultsForAgent, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
+import { RESEARCH_WEB_TOOL, formatUntrustedResultsForAgent, setWebResearch, stopWebResearchItem } from '../src/engine/webResearch';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
 import type { PlanFeedItem } from '../src/engine/types';
 import { DEFAULT_SETTINGS, loadedSession, newSession, selectSession, useStore } from '../src/store/store';
@@ -431,5 +431,33 @@ describe('web research agent integration, privacy & untrustedWeb containment', (
     const plans = useStore.getState().sessions[sid()].feed.filter((f): f is PlanFeedItem => f.type === 'plan');
     expect(plans).toHaveLength(1);
     expect(plans[0].status).toBe('awaiting');
+  });
+
+  it('instructs 1 query by default in quick mode and updates card provider from server response (tavily vs tavily-keyless)', async () => {
+    expect(RESEARCH_WEB_TOOL.function.description).toContain('1 concise standalone query by default');
+    setWebResearch(true);
+
+    webHandler = async () => new Response(JSON.stringify({
+      provider: 'tavily',
+      scope: 'snippets-only',
+      queriesSent: ['single quick query'],
+      cachedCount: 0,
+      sources: [
+        { id: 1, title: 'Keyed Result', url: 'https://docs.example.org/a', domain: 'docs.example.org', snippet: 'Fact [1].', state: 'snippet', queryIndex: 0 },
+      ],
+      elapsedMs: 9,
+    }), { status: 200 });
+
+    llmReplies = [
+      { name: 'research_web', args: { question: 'quick check', queries: ['single quick query'] } },
+      textReply('Dato verificado [1].'),
+    ];
+
+    await sendAgentMessage('Consulta rápida');
+    const firstMsgHistory = sentHistories[0] ?? '';
+    expect(firstMsgHistory).toContain('1 concise standalone query by default');
+    const card = useStore.getState().sessions[sid()].feed.find((f): f is WebResearchFeedItem => f.type === 'web_research');
+    expect(card?.provider).toBe('tavily');
+    expect(sentHistories[1]).toContain('provider=\\"tavily\\"');
   });
 });

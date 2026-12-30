@@ -19,6 +19,7 @@ import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { McpServersSection } from './McpServersSection';
 import { SetGroup, SetRow } from './SettingsRows';
+import { TavilyKeySection } from './TavilyKeySection';
 
 function providerMeta(id: KeyProviderId) {
   if (id === 'nvidia') {
@@ -26,6 +27,14 @@ function providerMeta(id: KeyProviderId) {
       label: 'NVIDIA NIM (Dev credits)',
       keysUrl: NVIDIA_KEYS_URL,
       tip: 'Free developer credits on build.nvidia.com',
+      accessKind: 'free' as const,
+    };
+  }
+  if (id === 'tavily') {
+    return {
+      label: 'Tavily',
+      keysUrl: 'https://app.tavily.com/home',
+      tip: 'Get a free Tavily API key (1,000 searches/month)',
       accessKind: 'free' as const,
     };
   }
@@ -38,7 +47,7 @@ function providerMeta(id: KeyProviderId) {
 }
 
 function refreshCatalogsForProviders(providers: KeyProviderId[], opts: { connected: boolean; preferRemote: boolean }) {
-  const remoteIds = providers.filter((p): p is RemoteProviderId => p !== 'nvidia');
+  const remoteIds = providers.filter((p): p is RemoteProviderId => p !== 'nvidia' && p !== 'tavily');
   if (remoteIds.length > 0) {
     setCatalog((c) => ({
       schemas: Object.fromEntries(
@@ -59,19 +68,21 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
   const saved = useStore((s) => s.settings.keys[id] ?? '');
   const agentProvider = useStore((s) => s.settings.agent.provider);
   const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
-  const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
-  const error = useStore((s) => (id === 'nvidia' ? undefined : s.catalog.errors[id]));
+  const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : id === 'tavily' ? 'ready' : s.catalog.status[id]));
+  const error = useStore((s) => (id === 'nvidia' || id === 'tavily' ? undefined : s.catalog.errors[id]));
   const count = useStore((s) =>
     id === 'nvidia'
       ? (s.catalog.llm.nvidia?.length ?? 0)
-      : Object.values(s.catalog.models).filter((m) => m.provider === id).length,
+      : id === 'tavily'
+        ? 0
+        : Object.values(s.catalog.models).filter((m) => m.provider === id).length,
   );
   const [value, setValue] = useState(saved);
   const [show, setShow] = useState(false);
   useEffect(() => setValue(saved), [saved]);
 
   const meta = providerMeta(id);
-  const isAgentLlm = id !== 'fal';
+  const isAgentLlm = id !== 'fal' && id !== 'tavily';
   const isInUse = isAgentLlm && agentProvider === id;
 
   const commit = async () => {
@@ -80,12 +91,12 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
     const wasConnected = Boolean(saved);
     await saveKey(id, v);
     refreshCatalogsForProviders([id], { connected: Boolean(v), preferRemote: Boolean(v) && !wasConnected });
-    const label = id === 'nvidia' ? 'NVIDIA NIM' : PROVIDER_LABELS[id];
+    const label = id === 'nvidia' ? 'NVIDIA NIM' : id === 'tavily' ? 'Tavily' : PROVIDER_LABELS[id];
     toast(v ? `${label} key saved` : `${label} disconnected`, 'success');
   };
 
   const useProvider = () => {
-    if (id === 'fal') return;
+    if (id === 'fal' || id === 'tavily') return;
     if (id === 'openrouter' && openrouterFreeOnly) {
       activateOpenRouterFreeAgent();
       toast('OpenRouter Free is active for your agent', 'success');
@@ -109,12 +120,14 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
         ) : null}
         <span className="prov-status faint">
           {!saved
-            ? 'Not connected'
-            : status === 'ready'
-              ? (isAgentLlm ? `${count} models` : `Connected · ${count} models`)
-              : status === 'error'
-                ? 'Catalog error'
-                : 'Loading…'}
+            ? (id === 'tavily' ? 'Keyless fallback' : 'Not connected')
+            : id === 'tavily'
+              ? 'Connected'
+              : status === 'ready'
+                ? (isAgentLlm ? `${count} models` : `Connected · ${count} models`)
+                : status === 'error'
+                  ? 'Catalog error'
+                  : 'Loading…'}
         </span>
         {showAgentUse && saved && isAgentLlm && !isInUse ? (
           <Button size="sm" variant={agentProvider === 'offline' ? 'primary' : 'secondary'} onClick={useProvider}>
@@ -452,6 +465,10 @@ export function ProvidersTab() {
             Using local keys.json (system keyring unavailable)
           </div>
         ) : null}
+        <TavilyKeySection
+          saved={Boolean(settings.keys.tavily?.trim())}
+          renderEditor={() => <ProviderRow id="tavily" autoFocus={!settings.keys.tavily?.trim()} showAgentUse={false} />}
+        />
         {connectedExtra.length > 0 && connectedAbove.length > 0 ? (
           <p className="set-note">Connected in AI access above: {connectedAbove.join(', ')}.</p>
         ) : null}

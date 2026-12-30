@@ -22,7 +22,7 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         <span className="web-research-title-wrap">
           <Globe size={15} aria-hidden />
           <span className="plan-title">Búsqueda web</span>
-          <span className="web-research-provider faint">Tavily keyless</span>
+          <span className="web-research-provider faint">{item.provider === 'tavily' ? 'Tavily' : 'Tavily keyless'}</span>
         </span>
         <span className="web-research-status">
           {running ? <LoaderCircle size={13} className="spin" aria-hidden /> : null}
