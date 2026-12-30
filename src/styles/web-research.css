@@ -509,3 +509,26 @@ a.web-outline-link:hover {
   color: var(--ink);
   border-color: var(--ink-3, var(--border));
 }
+
+.searches-entry-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.searches-entry-toggle > svg {
+  flex-shrink: 0;
+}
+
+.searches-entry-toggle .plan-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

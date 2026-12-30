@@ -309,17 +309,73 @@ describe('SearchesBoard & StudioBoard Searches tab', () => {
     expect(outlineItems[1].textContent).toContain('FreeSerp');
     expect(host.querySelector('[data-search-id="wr_old"]')?.className).toContain('is-focused');
 
-    // Filter to Citadas only
+    // Filter to Citadas only (wr_old is open via focusSearchId)
     const citedBtn = [...host.querySelectorAll<HTMLButtonElement>('.searches-filter-btn')].find((b) => b.textContent === 'Citadas')!;
     await act(async () => { citedBtn.click(); });
     expect(host.textContent).toContain('Node Releases');
     expect(host.textContent).not.toContain('Extra uncited blog.');
-    expect(host.textContent).toContain('Ninguna fuente citada en esta búsqueda.');
 
-    // Click newest outline item -> updates focusSearchId
+    // Click newest outline item -> opens wr_new and updates focusSearchId
     await act(async () => { outlineItems[0].click(); });
     expect(getStudioBoard().focusSearchId).toBe('wr_new');
     expect(host.querySelector('[data-search-id="wr_new"]')?.className).toContain('is-focused');
+    expect(host.textContent).toContain('Ninguna fuente citada en esta búsqueda.');
+  });
+
+  it('allows folding searches by chevron and auto-folds previous search when a newer one arrives', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const first: WebResearchFeedItem = {
+      id: 'wr_first',
+      type: 'web_research',
+      createdAt: 1000,
+      workspace: 'chat',
+      question: 'First query',
+      queriesSent: ['first query'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [{ id: 1, title: 'First source', url: 'https://first.example', domain: 'first.example', snippet: 'First snippet.', state: 'snippet', queryIndex: 0, used: true }],
+    };
+    const second: WebResearchFeedItem = {
+      id: 'wr_second',
+      type: 'web_research',
+      createdAt: 2000,
+      workspace: 'chat',
+      question: 'Second query',
+      queriesSent: ['second query'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [{ id: 1, title: 'Second source', url: 'https://second.example', domain: 'second.example', snippet: 'Second snippet.', state: 'snippet', queryIndex: 0, used: true }],
+    };
+
+    useStore.setState((st) => ({
+      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [first] } },
+    }));
+    await act(async () => { root.render(createElement(SearchesBoard)); });
+
+    const firstToggle = host.querySelector<HTMLButtonElement>('[data-search-id="wr_first"] .searches-entry-toggle')!;
+    expect(firstToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(host.textContent).toContain('First snippet.');
+
+    // Fold manually with chevron
+    await act(async () => { firstToggle.click(); });
+    expect(firstToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.textContent).not.toContain('First snippet.');
+
+    // Re-open, then append a newer search -> previous auto-folds and newer opens
+    await act(async () => { firstToggle.click(); });
+    expect(firstToggle.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => {
+      useStore.setState((st) => ({
+        sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [first, second] } },
+      }));
+    });
+
+    expect(host.querySelector('[data-search-id="wr_first"] .searches-entry-toggle')?.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-search-id="wr_second"] .searches-entry-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(host.textContent).toContain('Second snippet.');
+    expect(host.textContent).not.toContain('First snippet.');
   });
 });
 
