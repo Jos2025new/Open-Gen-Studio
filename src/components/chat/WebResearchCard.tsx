@@ -36,21 +36,28 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
     setStudioBoard({ open: true, view: 'searches', focusSearchId: item.id });
   };
 
+  const showDetails = expanded || running || Boolean(item.error);
+
   return (
-    <article className={`plan-card cc-w web-research-card st-${item.status}${expanded ? ' is-expanded' : ''}`}>
+    <article className={`plan-card cc-w web-research-card st-${item.status}${expanded ? ' is-expanded' : ' is-compact'}`}>
       <header className="web-research-head">
         <span className="web-research-title-wrap">
-          <Globe size={15} aria-hidden />
+          <Globe size={14} aria-hidden />
           <span className="plan-title">Búsqueda web</span>
           <span className="web-research-provider faint">{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
+          {!showDetails ? (
+            <span className="web-research-info-tip faint" data-tip={WEB_RESEARCH_NOTICE} aria-label={WEB_RESEARCH_NOTICE} tabIndex={0}>
+              <Info size={12} aria-hidden />
+            </span>
+          ) : null}
         </span>
         <span className="web-research-status">
           {running ? <LoaderCircle size={13} className="spin" aria-hidden /> : null}
           <span className="web-research-status-label num">{statusText}</span>
-          {!running && (item.cachedCount ?? 0) > 0 ? (
+          {showDetails && !running && (item.cachedCount ?? 0) > 0 ? (
             <span className="web-research-badge num">{item.cachedCount} caché</span>
           ) : null}
-          {!running && item.elapsedMs != null && item.elapsedMs > 0 ? (
+          {showDetails && !running && item.elapsedMs != null && item.elapsedMs > 0 ? (
             <span className="web-research-elapsed faint num">{item.elapsedMs} ms</span>
           ) : null}
           {running ? (
@@ -82,16 +89,16 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
               variant="ghost"
               className="web-research-fold-btn"
               aria-expanded={expanded}
+              aria-label={expanded ? 'Ocultar extractos' : 'Ver extractos'}
               onClick={() => setExpanded((v) => !v)}
             >
               {expanded ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
-              <span>{expanded ? 'Ocultar' : 'Ver extractos'}</span>
             </Button>
           ) : null}
         </span>
       </header>
 
-      {item.queriesSent.length ? (
+      {showDetails && item.queriesSent.length ? (
         <div className="web-research-queries" aria-label="Consultas enviadas">
           <span className="web-research-queries-label faint">Consultas:</span>
           {item.queriesSent.map((q, idx) => (
@@ -100,10 +107,12 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         </div>
       ) : null}
 
-      <div className="web-research-notice" role="note">
-        <Info size={13} aria-hidden />
-        <span>{WEB_RESEARCH_NOTICE}</span>
-      </div>
+      {showDetails ? (
+        <div className="web-research-notice" role="note">
+          <Info size={13} aria-hidden />
+          <span>{WEB_RESEARCH_NOTICE}</span>
+        </div>
+      ) : null}
 
       {item.warning ? (
         <div className="web-research-warn" role="status">

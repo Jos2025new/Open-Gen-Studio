@@ -171,10 +171,10 @@ describe('WebResearchCard collapsible UI & Studio Board integration', () => {
     // Expand extracts via toggle button
     const foldBtn = host.querySelector<HTMLButtonElement>('.web-research-fold-btn')!;
     expect(foldBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(foldBtn.textContent).toContain('Ver extractos');
+    expect(foldBtn.getAttribute('aria-label')).toBe('Ver extractos');
     await act(async () => { foldBtn.click(); });
     expect(foldBtn.getAttribute('aria-expanded')).toBe('true');
-    expect(foldBtn.textContent).toContain('Ocultar');
+    expect(foldBtn.getAttribute('aria-label')).toBe('Ocultar extractos');
     expect(host.querySelector('.web-research-outline')).toBeNull();
     expect(host.querySelector('.web-research-sources')).not.toBeNull();
     expect(host.textContent).toContain('New mobile and IPC architecture.');
