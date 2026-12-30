@@ -45,7 +45,7 @@ export {
 
 export const WEB_RESEARCH_PATH = '/x/web-research';
 export const MAX_BODY_BYTES = 8 * 1024;
-export const MAX_UPSTREAM_BYTES = 256 * 1024;
+export const MAX_UPSTREAM_BYTES = 512 * 1024;
 export const DEFAULT_TIMEOUT_MS = 10_000;
 export const DEFAULT_DEADLINE_MS = 20_000;
 export const MAX_QUERIES = 2;
