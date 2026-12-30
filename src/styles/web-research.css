@@ -532,3 +532,11 @@ a.web-outline-link:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.feed-card-wrap:has(.web-research-card) {
+  gap: 0.25rem;
+}
+
+.feed-card-wrap:has(.web-research-card) + .feed-card-wrap:has(.web-research-card) {
+  margin-top: -0.9rem;
+}
