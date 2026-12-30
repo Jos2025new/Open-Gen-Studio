@@ -58,9 +58,6 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
           {showDetails && !running && (item.cachedCount ?? 0) > 0 ? (
             <span className="web-research-badge num">{item.cachedCount} caché</span>
           ) : null}
-          {showDetails && !running && item.elapsedMs != null && item.elapsedMs > 0 ? (
-            <span className="web-research-elapsed faint num">{item.elapsedMs} ms</span>
-          ) : null}
           {running ? (
             <Button
               size="sm"
