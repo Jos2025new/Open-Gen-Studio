@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Check, Plus, Search, Users, X } from '../ui/icons';
+import { Check, ChevronDown, Plus, Search, X } from '../ui/icons';
 import { assignSessionProfile, listChatProfiles, type ChatProfile } from '../../store/chatProfiles';
 import { useStore } from '../../store/store';
 import { shortModelName } from '../../engine/feedMeta';
@@ -104,46 +104,34 @@ export function ChatHeader({
       {inChatBar ? (
         <>
           <TopbarActions side="start">
-            <button
-              type="button"
-              className="cp-header-profile is-topbar"
-              onClick={onOpenInfo}
-              aria-label={`Open ${profile.name} chat info and settings`}
-              title="Chat & profile info"
-            >
-              <ChatAvatar profile={profile} size="sm" />
-              <span className="cp-header-meta">
-                <span className="cp-header-name">{profile.name}</span>
-                <span className="cp-header-sub">{subtitle}</span>
-              </span>
-            </button>
-          </TopbarActions>
-
-          <TopbarActions side="right">
-            <div className="cp-header-actions is-topbar">
+            <div className="cp-header-profile-group">
               <button
                 type="button"
-                className={`cp-pill-btn ${searchOpen ? 'is-active' : ''}`}
-                onClick={onToggleSearch}
-                aria-label="Search in chat"
-                title="Search in chat"
+                className="cp-header-profile is-topbar"
+                onClick={onOpenInfo}
+                aria-label={`Open ${profile.name} chat info and settings`}
+                title="Chat & profile info"
               >
-                <Search size={14} />
+                <ChatAvatar profile={profile} size="sm" />
+                <span className="cp-header-meta">
+                  <span className="cp-header-name">{profile.name}</span>
+                  <span className="cp-header-sub">{subtitle}</span>
+                </span>
               </button>
-
               <button
                 ref={pop.ref}
                 type="button"
-                className={`cp-pill-btn cp-hide-mobile ${pop.open ? 'is-active' : ''}`}
+                className={`cp-header-profile-caret ${pop.open ? 'is-active' : ''}`}
                 onClick={pop.toggle}
                 aria-label="Switch chat profile"
+                aria-expanded={pop.open}
                 title="Switch profile"
               >
-                <Users size={14} />
+                <ChevronDown size={13} />
               </button>
             </div>
 
-            <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={280} align="end" label="Chat profiles">
+            <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={280} align="start" label="Chat profiles">
               <PopoverHeader title="Chat profiles" sub="Global profiles reusable across chats & projects." />
               <div className="pick-list">
                 {profiles.map((p) => (
@@ -182,6 +170,20 @@ export function ChatHeader({
                 </button>
               </div>
             </Popover>
+          </TopbarActions>
+
+          <TopbarActions side="right">
+            <div className="cp-header-actions is-topbar">
+              <button
+                type="button"
+                className={`cp-pill-btn ${searchOpen ? 'is-active' : ''}`}
+                onClick={onToggleSearch}
+                aria-label="Search in chat"
+                title="Search in chat"
+              >
+                <Search size={14} />
+              </button>
+            </div>
           </TopbarActions>
         </>
       ) : null}

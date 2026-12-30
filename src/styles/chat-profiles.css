@@ -1400,3 +1400,30 @@ button.cp-mention-link:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+.cp-header-profile-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.cp-header-profile-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 999rem;
+  background: transparent;
+  color: var(--ink-3, var(--ink-2));
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cp-header-profile-caret:hover,
+.cp-header-profile-caret.is-active {
+  background: var(--surface-2, var(--bg-2));
+  color: var(--ink);
+}
