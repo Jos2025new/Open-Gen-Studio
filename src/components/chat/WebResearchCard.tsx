@@ -3,6 +3,12 @@ import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, safeWebHref, stopWebResearchItem } from '../../engine/webResearch';
 import { Button } from '../ui/primitives';
 
+const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
+  scaff: 'Scaff',
+  freeserp: 'FreeSerp',
+  'tavily-keyless': 'Tavily keyless',
+};
+
 export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem; sessionId: string }) {
   const running = item.status === 'running';
   const citedSet = Array.isArray(item.citedIds) ? new Set(item.citedIds) : null;
@@ -22,7 +28,7 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         <span className="web-research-title-wrap">
           <Globe size={15} aria-hidden />
           <span className="plan-title">Búsqueda web</span>
-          <span className="web-research-provider faint">{item.provider === 'tavily' ? 'Tavily' : 'Tavily keyless'}</span>
+          <span className="web-research-provider faint">{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
         </span>
         <span className="web-research-status">
           {running ? <LoaderCircle size={13} className="spin" aria-hidden /> : null}

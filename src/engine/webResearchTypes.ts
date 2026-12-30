@@ -29,7 +29,7 @@ export type WebResearchErrorCode =
   | 'aborted'
   | 'invalid_request';
 
-export type WebResearchProvider = 'tavily' | 'tavily-keyless';
+export type WebResearchProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
 
 export interface WebResearchResult {
   provider: WebResearchProvider;

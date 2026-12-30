@@ -7,9 +7,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 
-export const PROVIDERS = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia', 'tavily'];
+export const PROVIDERS = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia'];
 /** Closed allow-list of environment variable names checked by `Detect from environment`. */
 export const ENV_KEY_VARS = {
   openrouter: ['OPENROUTER_API_KEY'],
@@ -17,7 +17,6 @@ export const ENV_KEY_VARS = {
   fal: ['FAL_KEY', 'FAL_API_KEY'],
   nanogpt: ['NANOGPT_API_KEY'],
   atlas: ['ATLAS_API_KEY', 'ATLASCLOUD_API_KEY'],
-  tavily: ['TAVILY_API_KEY'],
 };
 /** What the page keeps instead of a key: ASCII (it can travel in a header), never a secret. */
 export const KEY_MARKER = 'ogs:';
@@ -334,17 +333,4 @@ export function createKeyStore(dir, opts = {}) {
   }
 
   return { get, set, remove, status, migrate, realKeys, scope };
-}
-
-const sharedStores = new Map();
-
-/** Process-wide shared keyStore per resolved data directory (so store routes and web-research share cache). */
-export function sharedKeyStore(dir) {
-  const key = resolve(dir);
-  let store = sharedStores.get(key);
-  if (!store) {
-    store = createKeyStore(key);
-    sharedStores.set(key, store);
-  }
-  return store;
 }

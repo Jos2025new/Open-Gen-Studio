@@ -9,7 +9,7 @@ export interface Settings {
   designExportPresets?: CustomExportPreset[];
   /** Export options the user pinned to the main panel (by option key), for every document. */
   designExportPinned?: string[];
-  keys: Record<RemoteProviderId, string> & { nvidia?: string; tavily?: string };
+  keys: Record<RemoteProviderId, string> & { nvidia?: string };
   /** User-configured loopback OpenAI-compatible gateways (OmniRoute, FreeLLMAPI, Ollama, LM Studio, custom). */
   localGateways?: LocalGatewayConfig[];
   /** Active local gateway id when agent.provider === 'local_gateway'. */

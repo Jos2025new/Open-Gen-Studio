@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
+export type WebResearchServerProvider = 'scaff' | 'freeserp' | 'tavily-keyless';
+
 export interface WebResearchServerSource {
   id: number;
   title: string;
@@ -13,7 +15,7 @@ export interface WebResearchServerSource {
 }
 
 export interface WebResearchServerResponse {
-  provider: 'tavily' | 'tavily-keyless';
+  provider: WebResearchServerProvider;
   scope: 'snippets-only';
   queriesSent: string[];
   cachedCount: number;
@@ -26,7 +28,12 @@ export interface WebResearchServerResponse {
   elapsedMs: number;
 }
 
-export interface MemoryLruCache<T = unknown[]> {
+export interface CachedQueryPayload<T = unknown> {
+  provider: WebResearchServerProvider;
+  results: T[];
+}
+
+export interface MemoryLruCache<T = CachedQueryPayload> {
   get(key: string): T | null;
   set(key: string, value: T): void;
   size(): number;
@@ -35,9 +42,6 @@ export interface MemoryLruCache<T = unknown[]> {
 
 export interface WebResearchMiddlewareOptions {
   fetchImpl?: typeof fetch;
-  getApiKey?: () => string | null | Promise<string | null>;
-  root?: string;
-  dataDir?: string;
   now?: () => number;
   cache?: MemoryLruCache;
   timeoutMs?: number;
@@ -45,6 +49,8 @@ export interface WebResearchMiddlewareOptions {
   maxUpstreamBytes?: number;
 }
 
+export const SCAFF_SEARCH_URL: string;
+export const FREESERP_SEARCH_URL: string;
 export const TAVILY_SEARCH_URL: string;
 export const WEB_RESEARCH_PATH: string;
 export const MAX_BODY_BYTES: number;

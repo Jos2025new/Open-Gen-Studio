@@ -32,7 +32,7 @@ export const VIEWABLE_MEDIA_KINDS = ['image', 'video', 'model3d'] as const;
 
 export type ProviderId = 'local' | 'openrouter' | 'fal' | 'nanogpt' | 'atlas';
 export type RemoteProviderId = Exclude<ProviderId, 'local'>;
-export type KeyProviderId = RemoteProviderId | 'nvidia' | 'tavily';
+export type KeyProviderId = RemoteProviderId | 'nvidia';
 export type LlmProviderId = 'openrouter' | 'nanogpt' | 'atlas' | 'nvidia' | 'local_gateway' | 'host_account';
 
 // ---------------------------------------------------------------------------

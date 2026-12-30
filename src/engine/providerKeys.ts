@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
  * API keys live outside the page (server/keys.js: system keyring, or data/keys.json with a warning). The store keeps a
  * marker (`ogs:****1234`) per provider: enough to know a key exists and show its last 4 characters.
  */
-const PROVIDERS: KeyProviderId[] = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia', 'tavily'];
+const PROVIDERS: KeyProviderId[] = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia'];
 let warning = '';
 let keyOpGen = 0;
 const listeners = new Set<() => void>();

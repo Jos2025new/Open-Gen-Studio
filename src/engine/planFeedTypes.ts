@@ -5,7 +5,7 @@ import type { ShapeSpec } from './shapeSpec';
 import type {
   AdvancedValue, AgentStyle, ComposerMode, Estimate, GenSettings, LayerType, OpId, SubjectKind, TextStyle, Workspace,
 } from './types';
-import type { WebResearchErrorCode, WebResearchSource } from './webResearchTypes';
+import type { WebResearchErrorCode, WebResearchProvider, WebResearchSource } from './webResearchTypes';
 
 /* Agent questions, plans and conversation feed types. Re-exported by types.ts. */
 
@@ -361,7 +361,7 @@ export interface WebResearchFeedItem extends FeedBase {
   queriesSent: string[];
   status: 'running' | 'done' | 'error' | 'canceled';
   scope: 'snippets-only';
-  provider: 'tavily' | 'tavily-keyless';
+  provider: WebResearchProvider;
   sources: WebResearchSource[];
   cachedCount?: number;
   warning?: string;

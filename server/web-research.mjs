@@ -1,9 +1,10 @@
-// Local closed endpoint POST /x/web-research for Tavily search (optional key via keys.js/env or keyless fallback).
+// Local closed endpoint POST /x/web-research using a 100% keyless cascade:
+// Scaff -> FreeSerp -> Tavily keyless.
 // Enforces loopback + Origin + X-OGS: 1, strict parameter whitelist, bounded body/upstream,
 // in-memory LRU+TTL cache, URL canonicalization, deduplication, domain cap, and OGS-owned error messages.
-import { resolve } from 'node:path';
-import { isMarker, sharedKeyStore } from './keys.js';
 
+export const SCAFF_SEARCH_URL = 'https://search.scaff.dev/api/search';
+export const FREESERP_SEARCH_URL = 'https://freeserp.ai/api.php';
 export const TAVILY_SEARCH_URL = 'https://api.tavily.com/search';
 export const WEB_RESEARCH_PATH = '/x/web-research';
 export const MAX_BODY_BYTES = 8 * 1024;
@@ -27,12 +28,8 @@ const ERROR_MESSAGES = {
   body_too_large: 'La solicitud de búsqueda supera el límite permitido (8 KiB).',
   forbidden: 'Solo se permiten peticiones locales desde la aplicación.',
   method_not_allowed: 'Método no permitido.',
-  rate_limit_keyless: 'Límite del acceso sin clave alcanzado. Añade una clave gratuita de Tavily en Settings → Models & Access o inténtalo más tarde.',
-  rate_limit_keyed: 'Límite de consultas de Tavily alcanzado; inténtalo más tarde.',
-  key_denied: 'Clave de Tavily rechazada; revísala en Settings → Models & Access.',
-  keyless_denied: 'El acceso sin clave del buscador no está disponible en este momento.',
-  upstream_error: 'El buscador web no pudo completar la consulta en este momento.',
-  upstream_too_large: 'La respuesta del buscador superó el límite permitido.',
+  rate_limit: 'Límite temporal alcanzado en los buscadores; inténtalo más tarde.',
+  upstream_error: 'No se pudo completar la búsqueda web en este momento; inténtalo más tarde.',
   timeout: 'La búsqueda web superó el tiempo límite de espera (10 s).',
   aborted: 'Búsqueda web cancelada.',
   partial_warning: 'Algunas consultas no se completaron; se muestran resultados parciales.',
@@ -81,6 +78,17 @@ export function canonicalizeWebUrl(rawUrl) {
   return { url: parsed.toString(), domain, dedupKey };
 }
 
+function cloneCacheValue(val) {
+  if (Array.isArray(val)) return val.map((item) => ({ ...item }));
+  if (val && typeof val === 'object' && Array.isArray(val.results)) {
+    return {
+      provider: val.provider,
+      results: val.results.map((item) => ({ ...item })),
+    };
+  }
+  return val;
+}
+
 /** Ephemeral in-memory LRU + TTL cache (never written to disk). */
 export function createMemoryLruCache({ maxEntries = CACHE_MAX_ENTRIES, ttlMs = CACHE_TTL_MS, now = () => Date.now() } = {}) {
   const map = new Map();
@@ -94,7 +102,7 @@ export function createMemoryLruCache({ maxEntries = CACHE_MAX_ENTRIES, ttlMs = C
       }
       map.delete(key);
       map.set(key, entry);
-      return entry.value.map((item) => ({ ...item }));
+      return cloneCacheValue(entry.value);
     },
     set(key, value) {
       if (map.has(key)) map.delete(key);
@@ -104,7 +112,7 @@ export function createMemoryLruCache({ maxEntries = CACHE_MAX_ENTRIES, ttlMs = C
         map.delete(oldest);
       }
       map.set(key, {
-        value: value.map((item) => ({ ...item })),
+        value: cloneCacheValue(value),
         expiresAt: now() + ttlMs,
       });
     },
@@ -213,7 +221,7 @@ function sendJson(res, status, payload) {
 }
 
 function resultPayload({
-  provider = 'tavily-keyless',
+  provider = 'scaff',
   queriesSent = [],
   cachedCount = 0,
   sources = [],
@@ -278,43 +286,156 @@ function parseValidatedBody(raw) {
   return { ok: true, queries, depth: parsed.depth ?? 'quick' };
 }
 
-function classifyUpstreamStatus(status, hasKey) {
+function classifyUpstreamStatus(status) {
   if (status === 429) {
-    return {
-      status: 429,
-      code: 'rate_limit',
-      message: hasKey ? ERROR_MESSAGES.rate_limit_keyed : ERROR_MESSAGES.rate_limit_keyless,
-    };
-  }
-  if (status === 401 || status === 403) {
-    return {
-      status: 502,
-      code: 'upstream_error',
-      message: hasKey ? ERROR_MESSAGES.key_denied : ERROR_MESSAGES.keyless_denied,
-    };
+    return { status: 429, code: 'rate_limit', message: ERROR_MESSAGES.rate_limit };
   }
   return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
 }
 
-/** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/getApiKey/cache/clock for tests. */
+const CASCADE_PROVIDERS = [
+  {
+    id: 'scaff',
+    buildRequest: (query, signal) => ({
+      url: `${SCAFF_SEARCH_URL}?q=${encodeURIComponent(query)}&limit=${MAX_RESULTS_PER_QUERY}`,
+      init: {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'omit',
+        redirect: 'manual',
+        signal,
+      },
+    }),
+    normalize: (rawResults) => rawResults.map((r) => ({
+      title: r?.title,
+      url: r?.url,
+      snippet: r?.snippet ?? r?.content,
+      publishedAt: r?.publishedAt ?? r?.published_date,
+    })),
+  },
+  {
+    id: 'freeserp',
+    buildRequest: (query, signal) => ({
+      url: `${FREESERP_SEARCH_URL}?index=web&q=${encodeURIComponent(query)}&size=${MAX_RESULTS_PER_QUERY}`,
+      init: {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'omit',
+        redirect: 'manual',
+        signal,
+      },
+    }),
+    normalize: (rawResults) => rawResults.map((r) => ({
+      title: r?.title,
+      url: r?.url,
+      snippet: r?.snippet ?? r?.content,
+      publishedAt: r?.crawled_at ?? r?.publishedAt ?? r?.published_date,
+    })),
+  },
+  {
+    id: 'tavily-keyless',
+    buildRequest: (query, signal) => ({
+      url: TAVILY_SEARCH_URL,
+      init: {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-Tavily-Access-Mode': 'keyless',
+        },
+        body: JSON.stringify({
+          query,
+          max_results: MAX_RESULTS_PER_QUERY,
+          search_depth: 'basic',
+          include_answer: false,
+          include_raw_content: false,
+        }),
+        credentials: 'omit',
+        redirect: 'manual',
+        signal,
+      },
+    }),
+    normalize: (rawResults) => rawResults.map((r) => ({
+      title: r?.title,
+      url: r?.url,
+      snippet: r?.content ?? r?.snippet,
+      publishedAt: r?.published_date ?? r?.publishedAt,
+    })),
+  },
+];
+
+async function runSingleProvider({ spec, query, clientSignal, doFetch, timeoutMs, maxUpstreamBytes }) {
+  const attemptAbort = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    attemptAbort.abort();
+  }, timeoutMs);
+  const forwardAbort = () => attemptAbort.abort();
+  clientSignal.addEventListener('abort', forwardAbort, { once: true });
+
+  try {
+    const { url, init } = spec.buildRequest(query, attemptAbort.signal);
+    const upstream = await doFetch(url, init);
+
+    if (!upstream || (upstream.status >= 300 && upstream.status < 400)) {
+      await upstream?.body?.cancel?.().catch(() => undefined);
+      return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+    }
+    if (!upstream.ok) {
+      await upstream.body?.cancel?.().catch(() => undefined);
+      return { ok: false, ...classifyUpstreamStatus(upstream.status) };
+    }
+
+    const read = await readUpstreamTextWithLimit(upstream, maxUpstreamBytes);
+    if (read.tooLarge) {
+      return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+    }
+    let json;
+    try {
+      json = JSON.parse(read.text);
+    } catch {
+      return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+    }
+
+    const rawResults = Array.isArray(json?.results) ? json.results : [];
+    const normalized = spec.normalize(rawResults);
+    if (!postProcessSources(normalized).length) {
+      return { ok: false, empty: true };
+    }
+    return { ok: true, provider: spec.id, results: normalized };
+  } catch (err) {
+    if (clientSignal.aborted) return { ok: false, aborted: true };
+    if (timedOut || err?.name === 'TimeoutError') {
+      return { ok: false, status: 504, code: 'timeout', message: ERROR_MESSAGES.timeout };
+    }
+    return { ok: false, status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+  } finally {
+    clearTimeout(timer);
+    clientSignal.removeEventListener('abort', forwardAbort);
+  }
+}
+
+function summarizeAttemptErrors(attemptErrors) {
+  if (!attemptErrors.length) return null;
+  if (attemptErrors.every((e) => e.code === 'rate_limit')) {
+    return { status: 429, code: 'rate_limit', message: ERROR_MESSAGES.rate_limit };
+  }
+  if (attemptErrors.every((e) => e.code === 'timeout')) {
+    return { status: 504, code: 'timeout', message: ERROR_MESSAGES.timeout };
+  }
+  return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
+}
+
+/** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/cache/clock for tests. */
 export function createWebResearchMiddleware({
   fetchImpl,
-  getApiKey,
-  root,
-  dataDir,
   now = () => Date.now(),
   cache = createMemoryLruCache({ now }),
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxBodyBytes = MAX_BODY_BYTES,
   maxUpstreamBytes = MAX_UPSTREAM_BYTES,
 } = {}) {
-  const resolveApiKey = getApiKey ?? (async () => {
-    const dir = resolve(root ?? process.cwd(), dataDir ?? process.env.DATA_DIR ?? 'data');
-    const saved = await sharedKeyStore(dir).get('tavily').catch(() => null);
-    const envRaw = typeof process.env.TAVILY_API_KEY === 'string' ? process.env.TAVILY_API_KEY.trim() : '';
-    const candidate = typeof saved === 'string' && saved.trim() ? saved.trim() : envRaw;
-    return candidate && !isMarker(candidate) ? candidate : null;
-  });
   return async function webResearchMiddleware(req, res, next) {
     let pathname = '';
     try {
@@ -375,16 +496,14 @@ export function createWebResearchMiddleware({
     let cachedCount = 0;
     const collected = [];
     const errors = [];
-    let provider = 'tavily-keyless';
+    const respondingProviders = [];
+    const doFetch = fetchImpl ?? globalThis.fetch;
 
     try {
-      const rawKey = await Promise.resolve(resolveApiKey()).catch(() => null);
-      const apiKey = typeof rawKey === 'string' && rawKey.trim() && !isMarker(rawKey.trim()) ? rawKey.trim() : null;
-      provider = apiKey ? 'tavily' : 'tavily-keyless';
       for (let queryIndex = 0; queryIndex < queriesSent.length; queryIndex++) {
         if (clientAbort.signal.aborted) {
           return sendJson(res, 499, resultPayload({
-            provider,
+            provider: respondingProviders[0] ?? 'scaff',
             queriesSent,
             cachedCount,
             sources: [],
@@ -395,88 +514,25 @@ export function createWebResearchMiddleware({
 
         const query = queriesSent[queryIndex];
         const cacheKey = JSON.stringify({
-          provider,
           q: query.toLowerCase(),
           max_results: MAX_RESULTS_PER_QUERY,
-          search_depth: 'basic',
-          include_answer: false,
-          include_raw_content: false,
         });
         const cached = cache.get(cacheKey);
         if (cached) {
+          const cachedProvider = Array.isArray(cached) ? 'scaff' : (cached.provider ?? 'scaff');
+          const cachedResults = Array.isArray(cached) ? cached : (cached.results ?? []);
           cachedCount++;
-          for (const entry of cached) collected.push({ ...entry, queryIndex });
+          respondingProviders.push(cachedProvider);
+          for (const entry of cachedResults) collected.push({ ...entry, queryIndex });
           continue;
         }
 
-        const queryAbort = new AbortController();
-        let timedOut = false;
-        const timer = setTimeout(() => {
-          timedOut = true;
-          queryAbort.abort();
-        }, timeoutMs);
-        const forwardAbort = () => queryAbort.abort();
-        clientAbort.signal.addEventListener('abort', forwardAbort, { once: true });
-
-        try {
-          const upstreamPayload = {
-            query,
-            max_results: MAX_RESULTS_PER_QUERY,
-            search_depth: 'basic',
-            include_answer: false,
-            include_raw_content: false,
-          };
-          const doFetch = fetchImpl ?? globalThis.fetch;
-          const upstreamHeaders = {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : { 'X-Tavily-Access-Mode': 'keyless' }),
-          };
-          const upstream = await doFetch(TAVILY_SEARCH_URL, {
-            method: 'POST',
-            headers: upstreamHeaders,
-            body: JSON.stringify(upstreamPayload),
-            credentials: 'omit',
-            redirect: 'manual',
-            signal: queryAbort.signal,
-          });
-
-          if (!upstream || upstream.status >= 300 && upstream.status < 400) {
-            await upstream?.body?.cancel?.().catch(() => undefined);
-            errors.push({ status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error });
-            continue;
-          }
-          if (!upstream.ok) {
-            await upstream.body?.cancel?.().catch(() => undefined);
-            errors.push(classifyUpstreamStatus(upstream.status, Boolean(apiKey)));
-            continue;
-          }
-
-          const read = await readUpstreamTextWithLimit(upstream, maxUpstreamBytes);
-          if (read.tooLarge) {
-            errors.push({ status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_too_large });
-            continue;
-          }
-          let json;
-          try {
-            json = JSON.parse(read.text);
-          } catch {
-            errors.push({ status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error });
-            continue;
-          }
-          const rawResults = Array.isArray(json?.results) ? json.results : [];
-          const normalized = rawResults.map((r) => ({
-            title: r?.title,
-            url: r?.url,
-            snippet: r?.content ?? r?.snippet,
-            publishedAt: r?.published_date ?? r?.publishedAt,
-          }));
-          cache.set(cacheKey, normalized);
-          for (const entry of normalized) collected.push({ ...entry, queryIndex });
-        } catch (err) {
+        const attemptErrors = [];
+        let matched = null;
+        for (const spec of CASCADE_PROVIDERS) {
           if (clientAbort.signal.aborted) {
             return sendJson(res, 499, resultPayload({
-              provider,
+              provider: respondingProviders[0] ?? spec.id,
               queriesSent,
               cachedCount,
               sources: [],
@@ -484,20 +540,46 @@ export function createWebResearchMiddleware({
               elapsedMs: Math.max(0, now() - startedAt),
             }));
           }
-          if (timedOut || err?.name === 'TimeoutError') {
-            errors.push({ status: 504, code: 'timeout', message: ERROR_MESSAGES.timeout });
-          } else {
-            errors.push({ status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error });
+          const outcome = await runSingleProvider({
+            spec,
+            query,
+            clientSignal: clientAbort.signal,
+            doFetch,
+            timeoutMs,
+            maxUpstreamBytes,
+          });
+          if (outcome.aborted || clientAbort.signal.aborted) {
+            return sendJson(res, 499, resultPayload({
+              provider: respondingProviders[0] ?? spec.id,
+              queriesSent,
+              cachedCount,
+              sources: [],
+              error: { code: 'aborted', message: ERROR_MESSAGES.aborted },
+              elapsedMs: Math.max(0, now() - startedAt),
+            }));
           }
-        } finally {
-          clearTimeout(timer);
-          clientAbort.signal.removeEventListener('abort', forwardAbort);
+          if (outcome.ok) {
+            matched = outcome;
+            break;
+          }
+          if (!outcome.empty) {
+            attemptErrors.push({ status: outcome.status, code: outcome.code, message: outcome.message });
+          }
+        }
+
+        if (matched) {
+          cache.set(cacheKey, { provider: matched.provider, results: matched.results });
+          respondingProviders.push(matched.provider);
+          for (const entry of matched.results) collected.push({ ...entry, queryIndex });
+        } else {
+          const summary = summarizeAttemptErrors(attemptErrors);
+          if (summary) errors.push(summary);
         }
       }
 
       if (clientAbort.signal.aborted) {
         return sendJson(res, 499, resultPayload({
-          provider,
+          provider: respondingProviders[0] ?? 'scaff',
           queriesSent,
           cachedCount,
           sources: [],
@@ -506,12 +588,13 @@ export function createWebResearchMiddleware({
         }));
       }
 
+      const provider = respondingProviders[0] ?? 'scaff';
       const sources = postProcessSources(collected);
       const elapsedMs = Math.max(0, now() - startedAt);
       const deepWarning = validated.depth === 'deep' ? ERROR_MESSAGES.deep_fallback : undefined;
 
-      if (!sources.length && errors.length === queriesSent.length) {
-        const primary = errors[0];
+      if (!sources.length && errors.length) {
+        const primary = summarizeAttemptErrors(errors) ?? errors[0];
         return sendJson(res, primary.status, resultPayload({
           provider,
           queriesSent,
