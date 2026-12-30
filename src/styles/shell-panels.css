@@ -226,3 +226,41 @@ button.info-thumb { padding: 0; cursor: pointer; }
 .data-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .data-confirm-file { word-break: break-all; font-weight: 550; color: var(--text); }
 .data-summary > button { align-self: flex-start; }
+
+.space-tabs-head {
+  display: flex;
+  align-items: center;
+  padding: 0.65rem 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.space-tabs-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.15rem;
+  border-radius: 999rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2, rgba(255, 255, 255, 0.03));
+}
+
+.space-tabs-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999rem;
+  cursor: pointer;
+}
+
+.space-tabs-seg-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.space-tabs-sessions {
+  padding-top: 0.25rem;
+}

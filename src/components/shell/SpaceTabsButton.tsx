@@ -11,9 +11,10 @@ import {
   type LucideIcon,
 } from '../ui/icons';
 import { toast, useStore } from '../../store/store';
-import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
+import { Popover, usePopover } from '../ui/Popover';
 import { MenuConfirm } from '../ui/PanelControls';
 import { openOmni, openSpace, SPACES } from './navModel';
+import { SessionSwitcherBody } from './SessionSwitcher';
 
 export type SessionSpaceId = 'chat' | 'node' | 'designer' | 'omni';
 
@@ -230,7 +231,14 @@ export function SpaceTabsContent({ onClose, onBackToHub }: { onClose: () => void
 
 export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
   const { openSpaces } = useTrackActiveSpace();
+  const activeId = useStore((s) => s.activeSessionId);
   const pop = usePopover();
+  const [tab, setTab] = useState<'spaces' | 'sessions'>('spaces');
+
+  const close = () => {
+    pop.close();
+    setTab('spaces');
+  };
 
   return (
     <>
@@ -247,9 +255,39 @@ export function SpaceTabsButton({ onBackToHub }: { onBackToHub?: () => void }) {
         <LayoutGrid size={16} />
       </button>
 
-      <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={320} align="start" label="Session spaces">
-        <PopoverHeader title="Spaces" />
-        <SpaceTabsContent onClose={pop.close} onBackToHub={onBackToHub} />
+      <Popover open={pop.open} anchor={pop.ref} onClose={close} width={320} align="start" label="Session spaces">
+        <div className="space-tabs-head">
+          <div className="space-tabs-seg" role="tablist" aria-label="Spaces or sessions">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'spaces'}
+              className={`space-tabs-seg-btn${tab === 'spaces' ? ' is-active' : ''}`}
+              onClick={() => setTab('spaces')}
+            >
+              Spaces
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'sessions'}
+              className={`space-tabs-seg-btn${tab === 'sessions' ? ' is-active' : ''}`}
+              onClick={() => setTab('sessions')}
+            >
+              Sessions
+            </button>
+          </div>
+        </div>
+        {tab === 'spaces' ? (
+          <SpaceTabsContent onClose={close} onBackToHub={onBackToHub} />
+        ) : (
+          <SessionSwitcherBody
+            activeId={activeId}
+            onAfterPick={close}
+            onOpenAll={onBackToHub ? () => { close(); onBackToHub(); } : undefined}
+            className="space-tabs-sessions"
+          />
+        )}
       </Popover>
     </>
   );
