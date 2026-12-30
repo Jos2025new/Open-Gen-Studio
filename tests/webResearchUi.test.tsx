@@ -13,10 +13,14 @@ vi.mock('../src/lib/idb', () => ({
 import { WebResearchCard } from '../src/components/chat/WebResearchCard';
 import { ComposerStrip } from '../src/components/composer/ComposerChrome';
 import { WebToggle } from '../src/components/composer/WebToggle';
+import { SearchesBoard } from '../src/components/studio/SearchesBoard';
+import { StudioBoard } from '../src/components/studio/StudioBoard';
 import { ProvidersTab } from '../src/components/shell/settings/ProvidersTab';
 import { TooltipLayer } from '../src/components/ui/TooltipLayer';
 import type { WebResearchFeedItem } from '../src/engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, WEB_TOGGLE_HINT, setWebResearch } from '../src/engine/webResearch';
+import { getStudioBoard, reloadStudioBoard, setStudioBoard } from '../src/lib/studioBoard';
+import { useStore } from '../src/store/store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -28,6 +32,8 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  localStorage.clear();
+  reloadStudioBoard();
   setWebResearch(false);
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -58,14 +64,12 @@ describe('WebToggle compact icon UI & accessible privacy tooltip', () => {
     expect(btn.getAttribute('aria-description')).toBe(WEB_TOGGLE_HINT);
     expect(btn.textContent?.trim()).toBe('');
 
-    // Toggling ON keeps layout clean (no permanent hint box under composer)
     await act(async () => { btn.click(); });
     expect(btn.getAttribute('aria-pressed')).toBe('true');
     expect(btn.className).toContain('is-active');
     expect(host.querySelector('.web-research-hint')).toBeNull();
     expect(host.textContent).not.toContain(WEB_TOGGLE_HINT);
 
-    // Keyboard focus triggers accessible tooltip without shifting layout
     await act(async () => {
       btn.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       await new Promise((r) => setTimeout(r, 15));
@@ -88,8 +92,8 @@ describe('WebToggle compact icon UI & accessible privacy tooltip', () => {
   });
 });
 
-describe('WebResearchCard UI', () => {
-  it('renders Scaff, FreeSerp, and Tavily keyless labels, Stop while running, citations, and safe links', async () => {
+describe('WebResearchCard collapsible UI & Studio Board integration', () => {
+  it('starts collapsed with outline when done, expands full extracts on click, and opens Studio Board on Searches', async () => {
     const baseItem: WebResearchFeedItem = {
       id: 'wr_1',
       type: 'web_research',
@@ -102,7 +106,8 @@ describe('WebResearchCard UI', () => {
       provider: 'scaff',
       sources: [],
     };
-    const sessionId = 'test_ses';
+    const sessionId = useStore.getState().activeSessionId;
+
     await act(async () => {
       root.render(createElement(WebResearchCard, { item: baseItem, sessionId }));
     });
@@ -110,11 +115,7 @@ describe('WebResearchCard UI', () => {
     expect(host.textContent).toContain('Tauri v2 changelog');
     expect(host.textContent).toContain(WEB_RESEARCH_NOTICE);
     expect(host.querySelector('.web-research-stop')).not.toBeNull();
-
-    await act(async () => {
-      root.render(createElement(WebResearchCard, { item: { ...baseItem, provider: 'freeserp', status: 'done' }, sessionId }));
-    });
-    expect(host.querySelector('.web-research-provider')?.textContent).toBe('FreeSerp');
+    expect(host.querySelector('.web-research-board-btn')).toBeNull();
 
     const tavilyDone: WebResearchFeedItem = {
       ...baseItem,
@@ -152,15 +153,131 @@ describe('WebResearchCard UI', () => {
     });
     expect(host.querySelector('.web-research-stop')).toBeNull();
     expect(host.querySelector('.web-research-provider')?.textContent).toBe('Tavily keyless');
-    expect(host.textContent).toContain('[1]');
-    expect(host.textContent).toContain('Tauri 2.0 Release');
-    expect(host.textContent).toContain('v2.tauri.app');
+
+    // Collapsed by default: shows compact outline, hides full snippets
+    expect(host.querySelector('.web-research-outline')).not.toBeNull();
+    expect(host.querySelector('.web-research-sources')).toBeNull();
+    expect(host.textContent).not.toContain('New mobile and IPC architecture.');
+    const outlineRows = [...host.querySelectorAll('.web-outline-row')];
+    expect(outlineRows).toHaveLength(2);
+    expect(outlineRows[0].textContent).toContain('Tauri 2.0 Release');
+    expect(outlineRows[0].textContent).toContain('v2.tauri.app');
+    expect(outlineRows[0].textContent).toContain('Citada');
+    expect(outlineRows[1].textContent).toContain('No citada');
+    const outlineLinks = [...host.querySelectorAll<HTMLAnchorElement>('a.web-outline-link')];
+    expect(outlineLinks).toHaveLength(1);
+    expect(outlineLinks[0].href).toBe('https://v2.tauri.app/release/');
+
+    // Expand extracts via toggle button
+    const foldBtn = host.querySelector<HTMLButtonElement>('.web-research-fold-btn')!;
+    expect(foldBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(foldBtn.textContent).toContain('Ver extractos');
+    await act(async () => { foldBtn.click(); });
+    expect(foldBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(foldBtn.textContent).toContain('Ocultar');
+    expect(host.querySelector('.web-research-outline')).toBeNull();
+    expect(host.querySelector('.web-research-sources')).not.toBeNull();
+    expect(host.textContent).toContain('New mobile and IPC architecture.');
     expect(host.textContent).toContain('2026-05-01');
-    expect(host.textContent).toContain('Citada');
-    expect(host.textContent).toContain('No citada');
-    const links = [...host.querySelectorAll<HTMLAnchorElement>('a.web-source-link')];
-    expect(links).toHaveLength(1);
-    expect(links[0].href).toBe('https://v2.tauri.app/release/');
+    const fullLinks = [...host.querySelectorAll<HTMLAnchorElement>('a.web-source-link')];
+    expect(fullLinks).toHaveLength(1);
+    expect(fullLinks[0].href).toBe('https://v2.tauri.app/release/');
+
+    // Collapse back, then test outline per-row expand button
+    await act(async () => { foldBtn.click(); });
+    expect(host.querySelector('.web-research-sources')).toBeNull();
+    const rowExpand = host.querySelector<HTMLButtonElement>('button[aria-label="Ver extracto 1"]')!;
+    await act(async () => { rowExpand.click(); });
+    expect(host.querySelector('.web-research-sources')).not.toBeNull();
+    expect(host.querySelector('.web-source.is-focused')?.textContent).toContain('Tauri 2.0 Release');
+
+    // Open in Studio Board -> Searches tab focusing item id
+    setStudioBoard({ open: false, view: 'assets' });
+    const boardBtn = host.querySelector<HTMLButtonElement>('.web-research-board-btn')!;
+    await act(async () => { boardBtn.click(); });
+    expect(getStudioBoard()).toEqual({ open: true, width: 400, view: 'searches', focusSearchId: 'wr_1' });
+  });
+});
+
+describe('SearchesBoard & StudioBoard Searches tab', () => {
+  it('renders clean empty state when active session has no web searches', async () => {
+    const sid = useStore.getState().activeSessionId;
+    useStore.setState((st) => ({
+      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [] } },
+    }));
+
+    await act(async () => {
+      root.render(createElement(SearchesBoard));
+    });
+    expect(host.querySelector('.searches-board.is-empty')).not.toBeNull();
+    expect(host.textContent).toContain('Sin búsquedas en esta sesión');
+  });
+
+  it('lists session searches newest-first inside StudioBoard Searches tab with outline and Todas/Citadas filter', async () => {
+    const sid = useStore.getState().activeSessionId;
+    const older: WebResearchFeedItem = {
+      id: 'wr_old',
+      type: 'web_research',
+      createdAt: 1000,
+      workspace: 'chat',
+      question: 'Node LTS status',
+      queriesSent: ['Node.js LTS release'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'freeserp',
+      citedIds: [1],
+      sources: [
+        { id: 1, title: 'Node Releases', url: 'https://nodejs.org/en/about/previous-releases', domain: 'nodejs.org', snippet: 'Node 22 LTS active.', state: 'snippet', queryIndex: 0, used: true },
+        { id: 2, title: 'Blog post', url: 'https://blog.example/node', domain: 'blog.example', snippet: 'Extra uncited blog.', state: 'snippet', queryIndex: 0, used: false },
+      ],
+    };
+    const newer: WebResearchFeedItem = {
+      id: 'wr_new',
+      type: 'web_research',
+      createdAt: 2000,
+      workspace: 'chat',
+      question: 'Scaff search API',
+      queriesSent: ['scaff search api'],
+      status: 'done',
+      scope: 'snippets-only',
+      provider: 'scaff',
+      sources: [
+        { id: 1, title: 'Scaff Docs', url: 'https://search.scaff.dev', domain: 'search.scaff.dev', snippet: 'Keyless search API.', state: 'snippet', queryIndex: 0, used: false },
+      ],
+    };
+    useStore.setState((st) => ({
+      sessions: { ...st.sessions, [sid]: { ...st.sessions[sid], feed: [older, newer] } },
+    }));
+    setStudioBoard({ open: true, view: 'searches', focusSearchId: 'wr_old' });
+
+    await act(async () => {
+      root.render(createElement(StudioBoard));
+    });
+
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('.studio-view')];
+    expect(tabs.map((t) => t.textContent)).toEqual(['Generations', 'Nodes', 'Designer', 'Searches']);
+    expect(tabs[3].getAttribute('aria-selected')).toBe('true');
+
+    // Newest-first ordering in outline and entries
+    const outlineItems = [...host.querySelectorAll<HTMLButtonElement>('.searches-outline-item')];
+    expect(outlineItems).toHaveLength(2);
+    expect(outlineItems[0].textContent).toContain('scaff search api');
+    expect(outlineItems[0].textContent).toContain('Scaff');
+    expect(outlineItems[1].textContent).toContain('Node.js LTS release');
+    expect(outlineItems[1].textContent).toContain('FreeSerp');
+    expect(host.querySelector('[data-search-id="wr_old"]')?.className).toContain('is-focused');
+
+    // Filter to Citadas only
+    const citedBtn = [...host.querySelectorAll<HTMLButtonElement>('.searches-filter-btn')].find((b) => b.textContent === 'Citadas')!;
+    await act(async () => { citedBtn.click(); });
+    expect(host.textContent).toContain('Node Releases');
+    expect(host.textContent).not.toContain('Extra uncited blog.');
+    expect(host.textContent).toContain('Ninguna fuente citada en esta búsqueda.');
+
+    // Click newest outline item -> updates focusSearchId
+    await act(async () => { outlineItems[0].click(); });
+    expect(getStudioBoard().focusSearchId).toBe('wr_new');
+    expect(host.querySelector('[data-search-id="wr_new"]')?.className).toContain('is-focused');
   });
 });
 

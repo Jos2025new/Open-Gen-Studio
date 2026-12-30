@@ -104,7 +104,7 @@ describe('board views', () => {
     setData([]);
     render(createElement(StudioBoard));
     const tabs = [...host.querySelectorAll<HTMLButtonElement>('.studio-view')];
-    expect(tabs.map((t) => t.textContent)).toEqual(['Generations', 'Nodes', 'Designer']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Generations', 'Nodes', 'Designer', 'Searches']);
     expect(tabs.every((t) => !t.disabled)).toBe(true);
     const ws = useStore.getState().ui.workspace;
     act(() => tabs[1].click());

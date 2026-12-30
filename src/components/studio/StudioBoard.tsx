@@ -1,16 +1,18 @@
 import { useRef, type PointerEvent } from 'react';
-import { ArrowRight, DesignerIcon, Image as ImageIcon, Network, X, type LucideIcon } from '../ui/icons';
+import { ArrowRight, DesignerIcon, Globe, Image as ImageIcon, Network, X, type LucideIcon } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { SPACES, openSpace } from '../shell/navModel';
 import { SpaceBoard } from '../space/SpaceBoard';
 import { EmbeddedNodeCanvas } from '../node/NodeWorkspace';
 import { EmbeddedDesigner } from './EmbeddedDesigner';
+import { SearchesBoard } from './SearchesBoard';
 import { BOARD_MIN, boardMax, setStudioBoard, useStudioBoard, type StudioView } from '../../lib/studioBoard';
 
 const VIEWS: Array<{ id: StudioView; label: string; icon: LucideIcon }> = [
   { id: 'assets', label: 'Generations', icon: ImageIcon },
   { id: 'nodes', label: 'Nodes', icon: Network },
   { id: 'designer', label: 'Designer', icon: DesignerIcon },
+  { id: 'searches', label: 'Searches', icon: Globe },
 ];
 
 /** Studio's right column: the Generations board (Done and Ongoing), resizable and closable. Closed, the composer's Show generations control reopens it. */
@@ -72,7 +74,7 @@ export function StudioBoard() {
           <IconButton icon={X} label="Close board" size="sm" onClick={() => setStudioBoard({ open: false })} />
         </span>
       </div>
-      {view === 'nodes' ? <EmbeddedNodeCanvas /> : view === 'designer' ? <EmbeddedDesigner /> : <SpaceBoard studio empty="Nothing generated yet. Ask for something in the chat." />}
+      {view === 'nodes' ? <EmbeddedNodeCanvas /> : view === 'designer' ? <EmbeddedDesigner /> : view === 'searches' ? <SearchesBoard /> : <SpaceBoard studio empty="Nothing generated yet. Ask for something in the chat." />}
     </div>
   </div>;
 }

@@ -34,7 +34,7 @@ export function moveToCanvas(view: 'nodes' | 'designer'): Workspace {
 export function studioLine(): string[] {
   if (useStore.getState().ui.workspace !== 'chat') return [];
   const b = getStudioBoard();
-  const shows = !b.open ? 'closed' : b.view === 'nodes' ? 'Nodes' : b.view === 'designer' ? 'the Designer' : 'Generations';
+  const shows = !b.open ? 'closed' : b.view === 'nodes' ? 'Nodes' : b.view === 'designer' ? 'the Designer' : b.view === 'searches' ? 'Searches' : 'Generations';
   return [`You are in Studio (chat), on the chat canvas, whatever the board shows. The board shows: ${shows} (a viewer; it does not change your canvas). Asked where you are, say Studio${b.open && b.view !== 'assets' ? `, with the board on ${shows}` : ''}. Plan and confirm settings as in the chat; node or Designer work only when the user asks for it, after open_board.`];
 }
 

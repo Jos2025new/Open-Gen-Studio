@@ -1,6 +1,8 @@
-import { CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
 import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, safeWebHref, stopWebResearchItem } from '../../engine/webResearch';
+import { setStudioBoard } from '../../lib/studioBoard';
 import { Button } from '../ui/primitives';
 
 const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
@@ -10,7 +12,11 @@ const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
 };
 
 export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem; sessionId: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [focusedSourceId, setFocusedSourceId] = useState<number | null>(null);
+
   const running = item.status === 'running';
+  const hasSources = item.sources.length > 0;
   const citedSet = Array.isArray(item.citedIds) ? new Set(item.citedIds) : null;
   const usageKnown = item.sources.some((s) => typeof s.used === 'boolean') || citedSet !== null;
 
@@ -22,8 +28,12 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         ? 'Error'
         : `${item.sources.length} fuente${item.sources.length === 1 ? '' : 's'}`;
 
+  const openInBoard = () => {
+    setStudioBoard({ open: true, view: 'searches', focusSearchId: item.id });
+  };
+
   return (
-    <article className={`plan-card cc-w web-research-card st-${item.status}`}>
+    <article className={`plan-card cc-w web-research-card st-${item.status}${expanded ? ' is-expanded' : ''}`}>
       <header className="web-research-head">
         <span className="web-research-title-wrap">
           <Globe size={15} aria-hidden />
@@ -49,6 +59,29 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
             >
               <CircleStop size={13} aria-hidden />
               Stop
+            </Button>
+          ) : null}
+          {!running ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="web-research-board-btn"
+              aria-label="Ver en Searches"
+              onClick={openInBoard}
+            >
+              Searches
+            </Button>
+          ) : null}
+          {!running && hasSources ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="web-research-fold-btn"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
+              <span>{expanded ? 'Ocultar' : 'Ver extractos'}</span>
             </Button>
           ) : null}
         </span>
@@ -82,13 +115,54 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         </div>
       ) : null}
 
-      {item.sources.length ? (
+      {hasSources && !expanded ? (
+        <ol className="web-research-outline" aria-label="Índice de fuentes">
+          {item.sources.map((s) => {
+            const href = safeWebHref(s.url);
+            const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
+            return (
+              <li key={s.id} className={`web-outline-row ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}`}>
+                <span className="web-outline-id num">[{s.id}]</span>
+                {href ? (
+                  <a className="web-outline-link" href={href} target="_blank" rel="noopener noreferrer">
+                    {s.title}
+                  </a>
+                ) : (
+                  <span className="web-outline-link">{s.title}</span>
+                )}
+                <span className="web-outline-domain faint">· {s.domain}</span>
+                {usageKnown ? (
+                  <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
+                    {isUsed ? 'Citada' : 'No citada'}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className="web-outline-expand"
+                  aria-label={`Ver extracto ${s.id}`}
+                  onClick={() => {
+                    setFocusedSourceId(s.id);
+                    setExpanded(true);
+                  }}
+                >
+                  <ChevronDown size={12} aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+
+      {hasSources && expanded ? (
         <ol className="web-research-sources">
           {item.sources.map((s) => {
             const href = safeWebHref(s.url);
             const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
             return (
-              <li key={s.id} className={`web-source ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}`}>
+              <li
+                key={s.id}
+                className={`web-source ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}${focusedSourceId === s.id ? ' is-focused' : ''}`}
+              >
                 <div className="web-source-top">
                   <span className="web-source-id num">[{s.id}]</span>
                   {href ? (

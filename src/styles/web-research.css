@@ -219,3 +219,230 @@ a.web-source-link:hover {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+.web-research-board-btn,
+.web-research-fold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--fs-xs);
+}
+
+.web-research-outline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.web-outline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.1875rem 0.25rem;
+  border-radius: 0.375rem;
+  font-size: var(--fs-xs);
+}
+
+.web-outline-row:hover {
+  background: var(--surface-2);
+}
+
+.web-outline-row.is-unused {
+  opacity: 0.78;
+}
+
+.web-outline-id {
+  flex: none;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.web-outline-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.web-outline-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.web-outline-domain {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.web-outline-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 0.25rem;
+  color: var(--text-3);
+  flex: none;
+}
+
+.web-outline-expand:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.web-source.is-focused {
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
+  padding: 0.5rem 0.5rem 0.375rem;
+  border-radius: 0.375rem;
+}
+
+.searches-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  overflow-y: auto;
+}
+
+.searches-board.is-empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.searches-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 18rem;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.searches-empty-title {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.searches-empty-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.searches-empty-note svg {
+  vertical-align: text-bottom;
+}
+
+.searches-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.searches-count {
+  font-size: var(--fs-xs);
+}
+
+.searches-filter {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.searches-filter-btn {
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.searches-filter-btn.is-active {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.searches-outline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.searches-outline-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.4375rem;
+  border-radius: 0.375rem;
+  text-align: left;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.searches-outline-item:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.searches-outline-item.is-active {
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface-3));
+  color: var(--text);
+  font-weight: 600;
+}
+
+.searches-outline-query {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searches-outline-meta {
+  flex-shrink: 0;
+}
+
+.searches-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.searches-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.searches-entry.is-focused {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+}
+
+.searches-none-cited {
+  margin: 0;
+  font-size: var(--fs-xs);
+}

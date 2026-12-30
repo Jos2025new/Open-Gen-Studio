@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { useStore } from '../store/store';
 
-/** Studio's board column: open or closed, and its width. UI preferences kept in the browser, shared by everything that draws Studio. */
-export type StudioView = 'assets' | 'nodes' | 'designer';
-export interface StudioBoardPrefs { open: boolean; width: number; view: StudioView }
+/** Studio's board column: open or closed, its width, active view, and optional ephemeral search focus. */
+export type StudioView = 'assets' | 'nodes' | 'designer' | 'searches';
+export interface StudioBoardPrefs { open: boolean; width: number; view: StudioView; focusSearchId?: string }
 export const BOARD_MIN = 300;
 /** Widest the board may be: 640px, or 60% of the window on wide screens (the chat keeps the rest). */
 export const BOARD_MAX = 640;
@@ -14,7 +14,9 @@ const clamp = (n: number) => Math.min(boardMax(), Math.max(BOARD_MIN, Math.round
 function read(): StudioBoardPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<StudioBoardPrefs> | null;
-    return { open: raw?.open !== false, width: clamp(typeof raw?.width === 'number' ? raw.width : 400), view: raw?.view === 'nodes' || raw?.view === 'designer' ? raw.view : 'assets' };
+    const view: StudioView =
+      raw?.view === 'nodes' || raw?.view === 'designer' || raw?.view === 'searches' ? raw.view : 'assets';
+    return { open: raw?.open !== false, width: clamp(typeof raw?.width === 'number' ? raw.width : 400), view };
   } catch { return { open: true, width: 400, view: 'assets' }; }
 }
 
@@ -28,8 +30,21 @@ if (typeof window !== 'undefined') window.addEventListener('resize', () => {
 
 export const getStudioBoard = (): StudioBoardPrefs => current;
 export function setStudioBoard(patch: Partial<StudioBoardPrefs>): void {
-  current = { open: patch.open ?? current.open, width: clamp(patch.width ?? current.width), view: patch.view ?? current.view };
-  try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* storage unavailable */ }
+  const nextView = patch.view ?? current.view;
+  const nextFocus = 'focusSearchId' in patch
+    ? (patch.focusSearchId || undefined)
+    : nextView === 'searches'
+      ? current.focusSearchId
+      : undefined;
+  current = {
+    open: patch.open ?? current.open,
+    width: clamp(patch.width ?? current.width),
+    view: nextView,
+    ...(nextFocus ? { focusSearchId: nextFocus } : {}),
+  };
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ open: current.open, width: current.width, view: current.view }));
+  } catch { /* storage unavailable */ }
   listeners.forEach((l) => l());
 }
 /** Test helper: forget what was loaded and read the stored value again. */
