@@ -22,3 +22,10 @@
 .conn-unified-list .dot { width: 0.4375rem; height: 0.4375rem; margin: 0; flex-shrink: 0; }
 .conn-unified-list .dot-standby { background: transparent; border: 0.09375rem solid var(--ok); }
 .conn-unified-list .dot-busy { background: var(--warn); }
+
+.conn-section-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.15rem 0.1rem;
+}

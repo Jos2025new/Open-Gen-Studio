@@ -58,25 +58,45 @@ export function ConnectedProviders({
   const agentProvider = settings.agent.provider;
   const [editingConnId, setEditingConnId] = useState<string | null>(null);
   const [slots, setSlots] = useState<HostAccountSlot[]>(() => getCachedHostAccounts() ?? WAVE2_ACCOUNT_SLOTS);
-  const [probing, setProbing] = useState(() => !getCachedHostAccounts());
+  const [probing, setProbing] = useState(false);
+  const [probeFailed, setProbeFailed] = useState(false);
   const health = useSyncExternalStore(
     subscribeHostAccountHealth,
     () => getHostAccountHealth(activeHostId || undefined).state,
   );
 
+  const runSubProbe = (force = false) => {
+    setProbing(true);
+    setProbeFailed(false);
+    void fetchHostAccounts({ preferCache: !force }).then((res) => {
+      setSlots(res.accounts);
+      setProbeFailed(!res.ok);
+      setProbing(false);
+    }).catch(() => {
+      setProbeFailed(true);
+      setProbing(false);
+    });
+  };
+
   useEffect(() => {
     if (!subChooser.open) return;
     const cached = getCachedHostAccounts();
-    if (cached) {
+    if (cached?.length) {
       setSlots(cached);
       setProbing(false);
       return;
     }
     let alive = true;
     setProbing(true);
+    setProbeFailed(false);
     void fetchHostAccounts({ preferCache: true }).then((res) => {
       if (!alive) return;
       setSlots(res.accounts);
+      setProbeFailed(!res.ok);
+      setProbing(false);
+    }).catch(() => {
+      if (!alive) return;
+      setProbeFailed(true);
       setProbing(false);
     });
     return () => { alive = false; };
@@ -84,6 +104,9 @@ export function ConnectedProviders({
 
   const connections = resolveProviderConnections(settings, slots);
   const activeConn = activeConnection(settings, slots);
+  const activeConns = activeConn ? connections.filter((c) => c.id === activeConn.id) : [];
+  const otherConns = activeConn ? connections.filter((c) => c.id !== activeConn.id) : connections;
+  const hasSubFailure = probeFailed || slots.some((s) => s.status === 'login_required' || s.status === 'expired' || s.status === 'not_detected');
   const activeSlot = agentProvider === 'host_account' && activeHostId
     ? slots.find((s) => s.id === activeHostId) ?? WAVE2_ACCOUNT_SLOTS.find((s) => s.id === activeHostId)
     : undefined;
@@ -124,6 +147,13 @@ export function ConnectedProviders({
               />
             );
           })}
+          {hasSubFailure && !probing ? (
+            <MenuItem
+              label="Recheck"
+              right={<span className="faint">Retry</span>}
+              onClick={() => runSubProbe(true)}
+            />
+          ) : null}
         </div>
       </Popover>
       <Button ref={chooser.ref} size="sm" variant="ghost" className="provider-add" aria-haspopup="menu" aria-expanded={chooser.open} onClick={chooser.toggle}>
@@ -137,9 +167,65 @@ export function ConnectedProviders({
 
       {connections.length > 0 ? (
         <div className="conn-unified-list" role="group" aria-label="Connected providers">
-          {connections.map((conn) => {
-            const isInUse = activeConn?.id === conn.id;
-            const isHostError = isInUse && conn.provider === 'host_account' && health === 'error';
+          {activeConns.length > 0 ? <div className="conn-section-label faint">Active</div> : null}
+          {activeConns.map((conn) => {
+            const isHostError = conn.provider === 'host_account' && health === 'error';
+            const freeOnly = isConnectionFreeOnly(settings, conn);
+            const keyId = editableKeyProvider(conn);
+            const isExpanded = editingConnId === conn.id;
+            return (
+              <div key={conn.id} className="conn-unified-row is-active" data-conn-id={conn.id} data-origin={conn.credentialOrigin}>
+                <div className="conn-row-head">
+                  <span className="conn-row-lead">
+                    <span className={`dot ${isHostError ? 'dot-busy' : 'dot-ready'}`} aria-hidden="true" />
+                    <span className="conn-item-name prov-name">{conn.label}</span>
+                    <OriginBadge origin={conn.credentialOrigin} />
+                  </span>
+                  <span className="conn-row-actions">
+                    <span className={`acc-status ${isHostError ? '' : 'is-in-use'}`}>
+                      {isHostError ? 'Needs attention' : 'In use'}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={conn.provider === 'host_account' ? deactivateHostAccount : stopActiveAgent}
+                      aria-label={`Stop using ${conn.label}`}
+                    >
+                      <X size={12} />
+                    </Button>
+                    {keyId ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-expanded={isExpanded}
+                        aria-label={`Edit ${conn.label} API key`}
+                        onClick={() => setEditingConnId(isExpanded ? null : conn.id)}
+                      >
+                        {isExpanded ? 'Done' : 'Key'}
+                      </Button>
+                    ) : null}
+                  </span>
+                </div>
+                {conn.provider === 'openrouter' ? (
+                  <div className="conn-row-sub">
+                    <span>Free models only</span>
+                    <Toggle
+                      checked={freeOnly}
+                      onChange={(v) => setConnectionFreeOnly(conn.id, v)}
+                      label={`Free only (${conn.label})`}
+                    />
+                  </div>
+                ) : null}
+                {keyId && isExpanded ? (
+                  <div className="conn-key-editor">
+                    <ProviderKeyInput id={keyId} autoFocus showExternalLink onSaved={() => setEditingConnId(null)} />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+          {otherConns.length > 0 ? <div className="conn-section-label faint">Available in Models</div> : null}
+          {otherConns.map((conn) => {
             const freeOnly = isConnectionFreeOnly(settings, conn);
             const keyId = editableKeyProvider(conn);
             const isExpanded = editingConnId === conn.id;
@@ -147,37 +233,19 @@ export function ConnectedProviders({
               <div key={conn.id} className="conn-unified-row" data-conn-id={conn.id} data-origin={conn.credentialOrigin}>
                 <div className="conn-row-head">
                   <span className="conn-row-lead">
-                    <span className={`dot ${isHostError ? 'dot-busy' : isInUse ? 'dot-ready' : 'dot-standby'}`} aria-hidden="true" />
+                    <span className="dot dot-standby" aria-hidden="true" />
                     <span className="conn-item-name prov-name">{conn.label}</span>
                     <OriginBadge origin={conn.credentialOrigin} />
                   </span>
                   <span className="conn-row-actions">
-                    {isInUse ? (
-                      <>
-                        <span className={`acc-status ${isHostError ? '' : 'is-in-use'}`}>
-                          {isHostError ? 'Needs attention' : 'In use'}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={conn.provider === 'host_account' ? deactivateHostAccount : stopActiveAgent}
-                          aria-label={`Stop using ${conn.label}`}
-                        >
-                          <X size={12} />
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <span className="acc-status is-standby">Connected</span>
-                        <Button
-                          size="sm"
-                          variant={agentProvider === 'offline' ? 'primary' : 'secondary'}
-                          onClick={() => activateConnection(conn)}
-                        >
-                          Use
-                        </Button>
-                      </>
-                    )}
+                    <span className="acc-status is-standby">Connected</span>
+                    <Button
+                      size="sm"
+                      variant={agentProvider === 'offline' ? 'primary' : 'secondary'}
+                      onClick={() => activateConnection(conn)}
+                    >
+                      Use
+                    </Button>
                     {keyId ? (
                       <Button
                         size="sm"
