@@ -3,6 +3,14 @@ import { Check, Plus, Search, Users, X } from '../ui/icons';
 import { assignSessionProfile, listChatProfiles, type ChatProfile } from '../../store/chatProfiles';
 import { useStore } from '../../store/store';
 import { shortModelName } from '../../engine/feedMeta';
+import {
+  activeConnection,
+  CREDENTIAL_ORIGIN_LABELS,
+  formatConnectionProvenance,
+  resolveProviderConnections,
+  type ProviderConnection,
+} from '../../engine/providerConnections';
+import { getCachedHostAccounts } from '../../engine/providers/hostAccount';
 import { LLM_LABELS } from '../../engine/providers/llm';
 import { Popover, PopoverHeader, usePopover } from '../ui/Popover';
 import { TopbarActions } from '../shell/TopBar';
@@ -19,8 +27,9 @@ function formatHostModelLabel(model: string): string {
 
 export function resolveProfileModelSubtitle(
   profile: ChatProfile,
-  settingsAgent: { provider: string; model: string },
+  settingsAgent: { provider: string; model: string; connectionId?: string },
   hasKey: (provider: string) => boolean,
+  conn?: Pick<ProviderConnection, 'label' | 'credentialOrigin' | 'provider'>,
 ): string {
   if (profile.modelMode === 'offline') return 'Local · Offline';
   if (profile.modelMode === 'custom') {
@@ -33,11 +42,12 @@ export function resolveProfileModelSubtitle(
     return 'Composer · Local offline';
   }
   if (!settingsAgent.model) {
+    if (conn) return `${conn.label} · ${CREDENTIAL_ORIGIN_LABELS[conn.credentialOrigin]} · Composer`;
     const prov = LLM_LABELS[settingsAgent.provider as keyof typeof LLM_LABELS] ?? settingsAgent.provider;
     return `${prov} · Composer`;
   }
   const short = formatHostModelLabel(settingsAgent.model);
-  return `${short} · Composer`;
+  return conn ? `${formatConnectionProvenance(short, conn)} · Composer` : `${short} · Composer`;
 }
 
 export function ChatHeader({
@@ -70,6 +80,10 @@ export function ChatHeader({
   const profiles = useMemo(() => listChatProfiles(chatProfiles), [chatProfiles]);
   const pop = usePopover();
 
+  const hostAccounts = getCachedHostAccounts() ?? undefined;
+  const conns = resolveProviderConnections(settings, hostAccounts);
+  const conn = activeConnection(settings, hostAccounts);
+  const showConnProvenance = Boolean(conn && (conns.length > 1 || Boolean(settings.providerConnections?.length)));
   const subtitle = resolveProfileModelSubtitle(
     profile,
     settings.agent,
@@ -80,6 +94,7 @@ export function ChatHeader({
       }
       return Boolean(settings.keys[p as keyof typeof settings.keys]?.trim());
     },
+    showConnProvenance ? conn : undefined,
   );
 
   const inChatBar = !home && !space && !omni && !studioHubOpen;

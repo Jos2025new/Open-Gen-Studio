@@ -1,14 +1,23 @@
+import { useEffect, useState } from 'react';
 import { ModelBrandIcon } from '../ui/ModelBrandIcon';
 import { recipientOf } from '../../engine/agent/recipient';
 import { useRecipientThread } from '../../engine/agent/useThread';
 import { VisionTag } from '../ui/VisionTag';
 import { LlmFilterBar, LlmRowBody, filterLlmWithFree } from '../ui/LlmFilters';
-import { LLM_LABELS, llmMaker, llmMakers, type LlmCapability, type LlmSort } from '../../engine/providers/llm';
+import {
+  activeConnection,
+  CREDENTIAL_ORIGIN_LABELS,
+  formatConnectionProvenance,
+  isConnectionFreeOnly,
+  resolveProviderConnections,
+  type ProviderConnection,
+} from '../../engine/providerConnections';
+import { fetchHostAccounts, getCachedHostAccounts, listHostAccountModels } from '../../engine/providers/hostAccount';
+import { listLlmModels, LLM_LABELS, llmMaker, llmMakers, type LlmCapability, type LlmModel, type LlmSort } from '../../engine/providers/llm';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Info, RotateCcw, Search } from '../ui/icons';
-import { useState } from 'react';
-import { WAVE2_ACCOUNT_SLOTS } from '../../engine/accessTypes';
-import { modelSummary, pickComposerModel, preferredModel, resetAgentModel, resetComposerModel } from '../../engine/catalog';
-import { activateHostAccount } from '../../engine/llmCatalog';
+import { WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
+import { loadLlmCatalog, modelSummary, pickComposerModel, preferredModel, resetAgentModel, resetComposerModel } from '../../engine/catalog';
+import { activateConnection, pickConnectionModel } from '../../engine/llmCatalog';
 import { MEDIA_KINDS, type MediaKind, type ModelSummary } from '../../engine/types';
 import { setComposer, setSettings, useStore } from '../../store/store';
 import { Chip } from '../ui/primitives';
@@ -42,72 +51,159 @@ export function directorFamily(id: string, name: string): string {
   return llmMaker(id, name);
 }
 
-function DirectorList({ done }: { done: () => void }) {
-  const agent = useStore((s) => s.settings.agent);
-  const activeHostId = useStore((s) => s.settings.activeHostAccountId);
-  const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
-  const models = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
+function connectionChipLabel(conn: ProviderConnection, all: readonly ProviderConnection[]): string {
+  if (conn.provider === 'host_account') return conn.label.split(' ')[0];
+  const siblings = all.filter((c) => c.provider === conn.provider);
+  if (siblings.length > 1) return `${conn.label} · ${CREDENTIAL_ORIGIN_LABELS[conn.credentialOrigin]}`;
+  return conn.label;
+}
+
+function DirectorList({
+  hostAccounts,
+  done,
+}: {
+  hostAccounts: readonly HostAccountSlot[];
+  done: () => void;
+}) {
+  const settings = useStore((s) => s.settings);
+  const { agent } = settings;
+  const connections = resolveProviderConnections(settings, hostAccounts);
+  const currentActiveConn = activeConnection(settings, hostAccounts);
+  const [browsingConnId, setBrowsingConnId] = useState<string | null>(null);
+  const [gwModels, setGwModels] = useState<Record<string, LlmModel[]>>({});
+  const selectedConn = (browsingConnId ? connections.find((c) => c.id === browsingConnId) : undefined)
+    ?? currentActiveConn
+    ?? (agent.provider === 'offline' ? undefined : undefined);
+
+  const browsingProvider = selectedConn?.provider ?? agent.provider;
+  const catalogLlm = useStore((s) => s.catalog.llm);
+  const models: LlmModel[] | undefined = (() => {
+    if (browsingProvider === 'offline') return undefined;
+    if (selectedConn?.provider === 'host_account' && selectedConn.hostAccountId) {
+      const prefix = `host:${selectedConn.hostAccountId}`;
+      const fromCatalog = (catalogLlm.host_account ?? []).filter((m) => m.id === prefix || m.id.startsWith(`${prefix}/`));
+      return fromCatalog.length ? fromCatalog : listHostAccountModels(selectedConn.hostAccountId);
+    }
+    if (selectedConn?.provider === 'local_gateway' && selectedConn.gatewayId) {
+      if (gwModels[selectedConn.gatewayId]?.length) return gwModels[selectedConn.gatewayId];
+      if (settings.activeLocalGatewayId === selectedConn.gatewayId) return catalogLlm.local_gateway;
+      return undefined;
+    }
+    return catalogLlm[browsingProvider];
+  })();
+
   const [q, setQ] = useState('');
   const [openFamilies, setOpenFamilies] = useState<string[]>([]);
   const [caps, setCaps] = useState<LlmCapability[]>([]);
   const [sort, setSort] = useState<LlmSort>('recommended');
   const [maker, setMaker] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
-  const lockedFree = agent.provider === 'openrouter' && openrouterFreeOnly;
+
+  const lockedFree = browsingProvider === 'openrouter' && isConnectionFreeOnly(settings, selectedConn);
   const effectiveFreeOnly = lockedFree || freeOnly;
-  const subSwitcher = (
-    <div className="ml-sub-bar" role="group" aria-label="Host subscriptions" style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', padding: '0 0.75rem 0.5rem' }}>
-      {WAVE2_ACCOUNT_SLOTS.map((slot) => {
-        const active = agent.provider === 'host_account' && activeHostId === slot.id;
+
+  const selectConnectionChip = (conn: ProviderConnection) => {
+    setBrowsingConnId(conn.id);
+    setQ('');
+    setMaker('');
+    if (conn.provider === 'local_gateway' && conn.gatewayId) {
+      if (settings.activeLocalGatewayId !== conn.gatewayId || !catalogLlm.local_gateway?.length) {
+        const gw = settings.localGateways?.find((g) => g.id === conn.gatewayId);
+        if (gw) {
+          void listLlmModels('local_gateway', { gateway: gw }).then((ms) => {
+            setGwModels((prev) => ({ ...prev, [gw.id]: ms }));
+          });
+        }
+      }
+      return;
+    }
+    if (conn.provider !== 'host_account' && !catalogLlm[conn.provider]?.length) {
+      void loadLlmCatalog(conn.provider);
+    }
+  };
+
+  const connectionSwitcher = connections.length > 0 ? (
+    <div className="ml-sub-bar" role="group" aria-label="Connected providers">
+      {connections.map((conn) => {
+        const active = selectedConn ? selectedConn.id === conn.id : currentActiveConn?.id === conn.id;
         return (
-          <Chip key={slot.id} active={active} onClick={() => activateHostAccount(slot.id)}>
-            {slot.label.split(' ')[0]}
+          <Chip
+            key={conn.id}
+            active={active}
+            data-conn-id={conn.id}
+            data-origin={conn.credentialOrigin}
+            title={`${conn.label} · ${CREDENTIAL_ORIGIN_LABELS[conn.credentialOrigin]}`}
+            onClick={() => selectConnectionChip(conn)}
+          >
+            {connectionChipLabel(conn, connections)}
           </Chip>
         );
       })}
     </div>
-  );
-  if (agent.provider === 'offline') {
+  ) : null;
+
+  if (browsingProvider === 'offline') {
     return (
       <>
-        {subSwitcher}
-        <div className="ml-empty">The local planner is active. Pick a subscription above or connect a provider in Settings.</div>
+        {connectionSwitcher}
+        <div className="ml-empty">The local planner is active. Pick a connected provider above or connect one in Settings.</div>
       </>
     );
   }
+
   const needle = q.trim().toLowerCase();
   const visibleBase = effectiveFreeOnly ? filterLlmWithFree(models ?? [], { freeOnly: true }) : (models ?? []);
   const makers = llmMakers(visibleBase);
   // The maker filter applies before grouping, so a family never lists models of another maker.
   const list = filterLlmWithFree(models ?? [], { caps, q: needle, sort, maker: makers.some(([n]) => n === maker) ? maker : '', freeOnly: effectiveFreeOnly });
   // Host subscription models and custom sorts show flat for 1-click selection without collapsing into "Other".
-  const flat = sort !== 'recommended' || agent.provider === 'host_account';
+  const flat = sort !== 'recommended' || browsingProvider === 'host_account';
+  const viewingActive = !selectedConn || selectedConn.id === currentActiveConn?.id;
+
   const pick = (id: string) => {
-    setSettings((s) => ({ agent: { ...s.agent, model: id, modelPinned: true } }));
+    if (selectedConn) {
+      pickConnectionModel(selectedConn, id);
+    } else {
+      setSettings((s) => ({ agent: { ...s.agent, model: id, modelPinned: true } }));
+    }
     done();
   };
+
+  const pickAuto = () => {
+    if (selectedConn) {
+      activateConnection(selectedConn, { loadCatalog: selectedConn.id !== currentActiveConn?.id || !models?.length });
+    } else {
+      void resetAgentModel();
+    }
+    done();
+  };
+
   const families = new Map<string, typeof list>();
   for (const m of list) {
     const family = directorFamily(m.id, m.name);
     families.set(family, [...(families.get(family) ?? []), m]);
   }
+  const autoSub = viewingActive
+    ? `${agent.tier === 'top' ? 'Top tier' : 'Normal tier'} · ${agent.model || 'No model resolved'}`
+    : `${selectedConn?.label ?? LLM_LABELS[browsingProvider]} · ${CREDENTIAL_ORIGIN_LABELS[selectedConn?.credentialOrigin ?? 'keyring']}`;
+
   return (
     <>
-      {subSwitcher}
+      {connectionSwitcher}
       <div className="ml-search"><Search size={14} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Director models" aria-label="Search Director models" /></div>
       <LlmFilterBar caps={caps} onCaps={setCaps} sort={sort} onSort={setSort} makers={makers} maker={maker} onMaker={setMaker} freeOnly={effectiveFreeOnly} onFreeOnly={(v) => { if (!lockedFree) setFreeOnly(v); }} />
       <div className="ml-scroll agent-director-list">
-        <button type="button" className={`ml-row ${agent.modelPinned ? '' : 'is-selected'}`} onClick={() => { void resetAgentModel(); done(); }}>
-          <span className="ml-main"><span className="ml-name">Auto</span><span className="ml-sub">{agent.tier === 'top' ? 'Top tier' : 'Normal tier'} · {agent.model || 'No model resolved'} <VisionTag vision={models?.find((m) => m.id === agent.model)?.vision} /></span></span>
-          {!agent.modelPinned ? <Check size={14} className="ml-check" /> : null}
+        <button type="button" className={`ml-row ${viewingActive && !agent.modelPinned ? 'is-selected' : ''}`} onClick={pickAuto}>
+          <span className="ml-main"><span className="ml-name">Auto</span><span className="ml-sub">{autoSub} <VisionTag vision={viewingActive ? models?.find((m) => m.id === agent.model)?.vision : undefined} /></span></span>
+          {viewingActive && !agent.modelPinned ? <Check size={14} className="ml-check" /> : null}
         </button>
         {flat ? list.map((m) => (
-          <button key={m.id} type="button" className={`ml-row ${agent.modelPinned && m.id === agent.model ? 'is-selected' : ''}`} onClick={() => pick(m.id)}>
+          <button key={m.id} type="button" className={`ml-row ${viewingActive && agent.modelPinned && m.id === agent.model ? 'is-selected' : ''}`} onClick={() => pick(m.id)}>
             <LlmRowBody m={m} />
-            {agent.modelPinned && m.id === agent.model ? <Check size={14} className="ml-check" /> : null}
+            {viewingActive && agent.modelPinned && m.id === agent.model ? <Check size={14} className="ml-check" /> : null}
           </button>
         )) : [...families.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([family, entries]) => {
-          const selected = entries.some((m) => agent.modelPinned && m.id === agent.model);
+          const selected = viewingActive && entries.some((m) => agent.modelPinned && m.id === agent.model);
           const open = Boolean(needle) || caps.length > 0 || Boolean(maker) || selected || openFamilies.includes(family);
           return (
             <div key={family} className="ml-group is-family">
@@ -115,9 +211,9 @@ function DirectorList({ done }: { done: () => void }) {
                 <ChevronDown size={13} /><span>{family}</span><span className="faint num">{entries.length}</span>
               </button>
               {open ? entries.map((m) => (
-                <button key={m.id} type="button" className={`ml-row ${agent.modelPinned && m.id === agent.model ? 'is-selected' : ''}`} onClick={() => pick(m.id)}>
+                <button key={m.id} type="button" className={`ml-row ${viewingActive && agent.modelPinned && m.id === agent.model ? 'is-selected' : ''}`} onClick={() => pick(m.id)}>
                   <LlmRowBody m={m} />
-                  {agent.modelPinned && m.id === agent.model ? <Check size={14} className="ml-check" /> : null}
+                  {viewingActive && agent.modelPinned && m.id === agent.model ? <Check size={14} className="ml-check" /> : null}
                 </button>
               )) : null}
             </div>
@@ -133,14 +229,29 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
   const pop = usePopover();
   const [picker, setPicker] = useState<PickerId | null>(null);
   const [showInfo, setShowInfo] = useState(false);
+  const [hostAccounts, setHostAccounts] = useState<HostAccountSlot[]>(() => getCachedHostAccounts() ?? WAVE2_ACCOUNT_SLOTS);
   const composer = useStore((s) => s.composer);
-  const agent = useStore((s) => s.settings.agent);
-  const ops = useStore((s) => s.settings.ops);
+  const settings = useStore((s) => s.settings);
+  const { agent, ops } = settings;
   const activeSessionId = useStore((s) => s.activeSessionId);
   const sessionChoices = useRecipientThread(activeSessionId, chatNodeId, (a) => a.settings, undefined);
   const directorModels = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llm[agent.provider]));
   const directorStatus = useStore((s) => (agent.provider === 'offline' ? undefined : s.catalog.llmStatus[agent.provider]));
   useStore((s) => s.catalog.models);
+
+  useEffect(() => {
+    const cached = getCachedHostAccounts();
+    if (cached) {
+      setHostAccounts(cached);
+      return;
+    }
+    if (!pop.open) return;
+    let alive = true;
+    void fetchHostAccounts({ preferCache: true }).then((res) => {
+      if (alive && res.ok) setHostAccounts(res.accounts);
+    });
+    return () => { alive = false; };
+  }, [pop.open]);
 
   // Saved route overrides remain visible as a category choice until the user replaces or releases it.
   const manual = {
@@ -153,10 +264,15 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
   const hostSlotLabel = agent.model.startsWith('host:')
     ? WAVE2_ACCOUNT_SLOTS.find((s) => `host:${s.id}` === agent.model || agent.model.startsWith(`host:${s.id}/`))?.label
     : undefined;
-  const directorLabel = agent.provider === 'offline'
+  const baseDirectorLabel = agent.provider === 'offline'
     ? 'Local planner'
     : (directorModels?.find((m) => m.id === agent.model)?.name ?? hostSlotLabel ?? agent.model)
       || (directorStatus === 'loading' ? `Loading ${LLM_LABELS[agent.provider]}…` : LLM_LABELS[agent.provider]);
+  const activeConn = activeConnection(settings, hostAccounts);
+  const directorLabel = agent.provider !== 'offline' && activeConn
+    ? formatConnectionProvenance(baseDirectorLabel, activeConn)
+    : baseDirectorLabel;
+
   const rows = [
     { id: 'director' as const, modelId: agent.model, name: directorLabel, state: agent.modelPinned ? 'manual' as const : 'auto' as const },
     ...MEDIA_KINDS.map(kind => ({ id: kind, modelId: composer[kind].modelRef, name: modelName(composer[kind].modelRef), state: manual[kind] ? 'manual' as const : 'auto' as const })),
@@ -198,7 +314,7 @@ export function AgentModelControls({ chatNodeId }: { chatNodeId?: string } = {})
           <>
             <button type="button" className="agent-model-back" onClick={() => setPicker(null)}><ArrowLeft size={14} /> Models</button>
             <PopoverHeader title={label[picker]} sub={picker === 'director' ? 'Choose the planner or leave it on Auto.' : 'Choose a model. Its compatible input variant is resolved automatically; Auto uses the connected default.'} />
-            {picker === 'director' ? <DirectorList done={() => setPicker(null)} /> : pickerConfig ? (
+            {picker === 'director' ? <DirectorList hostAccounts={hostAccounts} done={() => setPicker(null)} /> : pickerConfig ? (
               <ModelList kind={pickerConfig.kind} value={pickerConfig.value ?? null} filter={pickerConfig.kind === 'image' ? mediaModel : undefined} autoOption={pickerConfig.auto} familyTree automaticVariants onSelect={choose} />
             ) : null}
           </>

@@ -9,3 +9,7 @@
 .conn-agent-lead { display: flex; align-items: center; gap: 0.4375rem; min-width: 0; flex-wrap: wrap; }
 .conn-agent-name { font-weight: 550; }
 .pool-dot.is-warn { background: var(--warn, #e5993e); }
+.conn-parallel-list { display: flex; flex-direction: column; gap: 0.375rem; padding-top: 0.25rem; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); }
+.conn-parallel-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-size: var(--fs-s); }
+.conn-parallel-lead, .conn-parallel-actions { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; flex-wrap: wrap; }
+.conn-item-name { font-weight: 500; }

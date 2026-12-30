@@ -3,6 +3,7 @@ import { Check, ChevronDown, KeyRound, Plus, Settings, Users, X } from '../ui/ic
 import type { RemoteProviderId } from '../../engine/types';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type HostAccountSlot } from '../../engine/accessTypes';
 import { activateHostAccount, deactivateHostAccount, stopActiveAgent } from '../../engine/llmCatalog';
+import { activeConnection, resolveProviderConnections } from '../../engine/providerConnections';
 import { fetchHostAccounts, getCachedHostAccounts, getHostAccountHealth, sortHostAccountSlots, subscribeHostAccountHealth } from '../../engine/providers/hostAccount';
 import { LLM_LABELS } from '../../engine/providers/llm';
 import { REMOTE_PROVIDERS } from '../../engine/providers/registry';
@@ -10,6 +11,7 @@ import { PROVIDER_LABELS } from '../../engine/providers/types';
 import { setUi, useStore } from '../../store/store';
 import { Button, MenuItem } from '../ui/primitives';
 import { Popover, usePopover } from '../ui/Popover';
+import { OriginBadge, ParallelConnectionsSwitch } from './settings/ParallelConnectionsBlock';
 import { ProviderRow } from './settings/ProvidersTab';
 import './ConnectedProviders.css';
 
@@ -61,16 +63,22 @@ export function ConnectedProviders({
     return () => { alive = false; };
   }, [subChooser.open]);
 
+  const connections = resolveProviderConnections(settings, slots);
+  const activeConn = activeConnection(settings, slots);
   const activeSlot = agentProvider === 'host_account' && activeHostId
     ? slots.find((s) => s.id === activeHostId) ?? WAVE2_ACCOUNT_SLOTS.find((s) => s.id === activeHostId)
     : undefined;
-  const activeAgentLabel = agentProvider === 'host_account'
-    ? activeSlot?.label ?? 'Account'
-    : agentProvider === 'local_gateway'
-      ? activeLocalGateway(settings)?.name ?? LLM_LABELS.local_gateway
-      : agentProvider !== 'offline'
-        ? LLM_LABELS[agentProvider]
-        : 'Local offline';
+  const activeAgentLabel = activeConn?.label ?? (
+    agentProvider === 'host_account'
+      ? activeSlot?.label ?? 'Account'
+      : agentProvider === 'local_gateway'
+        ? activeLocalGateway(settings)?.name ?? LLM_LABELS.local_gateway
+        : agentProvider !== 'offline'
+          ? LLM_LABELS[agentProvider]
+          : 'Local offline'
+  );
+  const showParallelSwitch = connections.length > 1
+    || (connections.length === 1 && !providers.includes(connections[0].provider as RemoteProviderId));
 
   const openModelsAccess = () => {
     onDone?.();
@@ -92,6 +100,7 @@ export function ConnectedProviders({
           <span className="conn-agent-lead">
             <span className={`pool-dot ${agentProvider === 'host_account' && health === 'error' ? 'is-warn' : 'is-on'}`} aria-hidden="true" />
             <span className="conn-agent-name">{activeAgentLabel}</span>
+            {activeConn ? <OriginBadge origin={activeConn.credentialOrigin} /> : null}
             <span className={`acc-status ${agentProvider === 'host_account' && health === 'error' ? '' : 'is-in-use'}`}>
               {agentProvider === 'host_account' && health === 'error' ? 'Needs attention' : 'In use'}
             </span>
@@ -137,6 +146,9 @@ export function ConnectedProviders({
       {!!providers.length && <div className="settings">
         <section className="set-section">{providers.map((p) => <ProviderRow key={p} id={p} autoFocus />)}</section>
       </div>}
+      {showParallelSwitch ? (
+        <ParallelConnectionsSwitch connections={connections} activeConnId={activeConn?.id} settings={settings} />
+      ) : null}
       <Button size="sm" variant="ghost" className="provider-add" onClick={openModelsAccess}>
         <Settings size={13} /> Models &amp; Access…
       </Button>

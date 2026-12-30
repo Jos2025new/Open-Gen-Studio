@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Bot, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
-import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS, type OpenRouterKeyQuota } from '../../../engine/accessTypes';
+import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
+import type { OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { importEnvKeys, probeEnvKeys, saveKey, useKeyWarning, type EnvKeyCandidate } from '../../../engine/providerKeys';
 import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
-import { activateLlmProvider, activateOpenRouterFreeAgent, stopActiveAgent } from '../../../engine/llmCatalog';
+import { activateConnection, activateLlmProvider, activateOpenRouterFreeAgent, setConnectionFreeOnly, stopActiveAgent } from '../../../engine/llmCatalog';
+import { activeConnection, isConnectionFreeOnly, resolveProviderConnections, type CredentialOrigin } from '../../../engine/providerConnections';
+import { getCachedHostAccounts } from '../../../engine/providers/hostAccount';
 import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
 import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
 import { isFreeLlmModel, openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
@@ -18,6 +20,7 @@ import { Button, Toggle } from '../../ui/primitives';
 import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { McpServersSection } from './McpServersSection';
+import { ActiveAgentCard, NvidiaNimRow, OpenRouterConnectionsList, OriginBadge } from './ParallelConnectionsBlock';
 import { SetGroup, SetRow } from './SettingsRows';
 
 function providerMeta(id: KeyProviderId) {
@@ -57,6 +60,7 @@ function refreshCatalogsForProviders(providers: KeyProviderId[], opts: { connect
 
 export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id: KeyProviderId; autoFocus?: boolean; showAgentUse?: boolean }) {
   const saved = useStore((s) => s.settings.keys[id] ?? '');
+  const keySource = useStore((s) => s.settings.keySources?.[id]);
   const agentProvider = useStore((s) => s.settings.agent.provider);
   const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
   const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
@@ -73,6 +77,7 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
   const meta = providerMeta(id);
   const isAgentLlm = id !== 'fal';
   const isInUse = isAgentLlm && agentProvider === id;
+  const origin: CredentialOrigin = keySource === 'env' ? 'env' : keySource === 'oauth' ? 'oauth' : 'keyring';
 
   const activateThisProvider = (loadCatalog = true) => {
     if (id === 'fal') return;
@@ -110,6 +115,7 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
         <span className={`dot dot-${dot}`} />
         <span className="prov-name">{meta.label}</span>
         <AccessBadge kind={meta.accessKind} />
+        {saved ? <OriginBadge origin={origin} /> : null}
         {saved && isAgentLlm ? (
           <span className={`acc-status ${isInUse ? 'is-in-use' : 'is-standby'}`}>
             {isInUse ? 'In use' : 'Connected'}
@@ -235,49 +241,21 @@ export function ProvidersTab() {
       .catch(() => toast('Could not start OpenRouter sign-in.', 'error'));
   };
 
+  const hostAccounts = getCachedHostAccounts() ?? undefined;
+  const connections = resolveProviderConnections(settings, hostAccounts);
+  const activeConn = activeConnection(settings, hostAccounts);
+  const orConns = connections.filter((c) => c.provider === 'openrouter');
+  const nvidiaConn = connections.find((c) => c.provider === 'nvidia');
+  const hasOr = Boolean(orKey) || orConns.length > 0;
+  const singleOrConn = orConns.length === 1 ? orConns[0] : undefined;
+  const orFreeFlag = singleOrConn ? isConnectionFreeOnly(settings, singleOrConn) : Boolean(settings.openrouterFreeOnly);
   const isOrActive = settings.agent.provider === 'openrouter';
-  const isOrFreeActive = isOrActive && isFreeLlmModel('openrouter', { id: settings.agent.model });
   const hasActiveAgent = settings.agent.provider !== 'offline';
   const nvidiaKey = settings.keys.nvidia?.trim() ?? '';
-  const isNvidiaActive = settings.agent.provider === 'nvidia';
   const connectedAbove = [
-    ...(orKey ? ['OpenRouter'] : []),
-    ...(nvidiaKey ? ['NVIDIA NIM'] : []),
+    ...(hasOr ? ['OpenRouter'] : []),
+    ...(nvidiaKey || nvidiaConn ? ['NVIDIA NIM'] : []),
   ];
-
-  const activeAgentSummary = (() => {
-    const p = settings.agent.provider;
-    if (p === 'offline') return null;
-    if (p === 'host_account') {
-      const slot = WAVE2_ACCOUNT_SLOTS.find((s) => s.id === settings.activeHostAccountId);
-      const subModel = settings.agent.model?.includes('/') ? settings.agent.model.split('/')[1] : '';
-      return {
-        brand: (slot?.id ?? 'antigravity') as 'antigravity' | 'codex' | 'claude',
-        title: slot?.label ?? 'Local account',
-        detail: subModel ? `${subModel} · Full agent with tools and images` : 'Full agent with tools and images',
-      };
-    }
-    if (p === 'local_gateway') {
-      const gw = activeLocalGateway(settings);
-      return {
-        brand: 'local' as const,
-        title: gw?.name ?? 'Local service',
-        detail: settings.agent.model || 'Local OpenAI-compatible gateway',
-      };
-    }
-    if (p === 'openrouter') {
-      return {
-        brand: 'openrouter' as const,
-        title: isOrFreeActive ? 'OpenRouter Free' : 'OpenRouter',
-        detail: settings.agent.model || 'OpenRouter agent',
-      };
-    }
-    return {
-      brand: (p === 'nvidia' ? 'nvidia' : 'openrouter') as 'nvidia' | 'openrouter',
-      title: p === 'nvidia' ? 'NVIDIA NIM' : (PROVIDER_LABELS[p as RemoteProviderId] ?? p),
-      detail: settings.agent.model || 'API agent',
-    };
-  })();
 
   const newEnvProviders = envFound.filter((c) => !c.alreadySaved).map((c) => c.provider);
 
@@ -289,25 +267,7 @@ export function ProvidersTab() {
 
   return (
     <>
-      {activeAgentSummary ? (
-        <SetGroup icon={Bot} title="Your agent">
-          <div className="acc-slot-row" data-testid="active-agent-summary">
-            <div className="acc-slot-lead">
-              <AccessBrandIcon id={activeAgentSummary.brand} />
-              <div className="acc-slot-main">
-                <div className="acc-slot-title">
-                  <span className="prov-name">{activeAgentSummary.title}</span>
-                  <span className="acc-status is-connected">Active</span>
-                </div>
-                <span className="acc-slot-detail faint">{activeAgentSummary.detail}</span>
-              </div>
-            </div>
-            <Button size="sm" variant="ghost" onClick={stopActiveAgent}>
-              Stop
-            </Button>
-          </div>
-        </SetGroup>
-      ) : null}
+      <ActiveAgentCard settings={settings} activeConn={activeConn} />
 
       <SetGroup icon={WandSparkles} title="AI access">
         <div className="acc-hero">
@@ -316,14 +276,15 @@ export function ProvidersTab() {
             <div className="acc-hero-copy">
               <div className="acc-slot-title">
                 <span className="prov-name">OpenRouter</span>
-                <AccessBadge kind={settings.openrouterFreeOnly ? 'free' : 'api'} />
-                {orKey ? (
+                <AccessBadge kind={orFreeFlag ? 'free' : 'api'} />
+                {singleOrConn ? <OriginBadge origin={singleOrConn.credentialOrigin} /> : null}
+                {hasOr ? (
                   <span className={`acc-status ${isOrActive ? 'is-in-use' : 'is-standby'}`}>
                     {isOrActive ? 'In use' : 'Connected'}
                   </span>
                 ) : null}
               </div>
-              {orQuotaText || !orKey ? (
+              {orQuotaText || !hasOr ? (
                 <span className="acc-slot-detail faint" data-testid={orQuotaText ? 'or-free-quota' : undefined}>
                   {orQuotaText || 'Free models via OAuth'}
                 </span>
@@ -332,16 +293,19 @@ export function ProvidersTab() {
           </div>
 
           <div className="acc-hero-actions">
-            {!orKey ? (
+            {!hasOr ? (
               <Button size="sm" variant={hasActiveAgent ? 'secondary' : 'primary'} icon={Link2} onClick={startOpenRouterOAuth}>
                 Sign in
               </Button>
-            ) : !isOrActive ? (
+            ) : orConns.length > 1 ? null : !isOrActive ? (
               <Button
                 size="sm"
                 variant={hasActiveAgent ? 'secondary' : 'primary'}
                 onClick={() => {
-                  if (settings.openrouterFreeOnly) {
+                  if (singleOrConn) {
+                    activateConnection(singleOrConn);
+                    toast(`${singleOrConn.label} is active for your agent`, 'success');
+                  } else if (settings.openrouterFreeOnly) {
                     activateOpenRouterFreeAgent();
                     toast('OpenRouter Free is active for your agent', 'success');
                   } else {
@@ -356,26 +320,34 @@ export function ProvidersTab() {
               <span className="acc-active-note">In use</span>
             )}
             <Button size="sm" variant="ghost" onClick={() => setManageOr((v) => !v)}>
-              {manageOr ? 'Done' : orKey ? 'Manage' : 'API key'}
+              {manageOr ? 'Done' : hasOr ? 'Manage' : 'API key'}
             </Button>
           </div>
 
-          <div className="prov-sub-toggle" title="Keeps your agent on $0 models (image/video billing unchanged)">
-            <div className="prov-sub-copy">
-              <span className="prov-sub-label">Free agent models only <span className="faint">(optional filter)</span></span>
-              <span className="acc-slot-detail faint">Optional filter for OpenRouter models — does not connect or activate your API key.</span>
+          {orConns.length > 1 ? (
+            <OpenRouterConnectionsList connections={orConns} activeConnId={activeConn?.id} settings={settings} />
+          ) : (
+            <div className="prov-sub-toggle" title="Keeps your agent on $0 models (image/video billing unchanged)">
+              <div className="prov-sub-copy">
+                <span className="prov-sub-label">Free agent models only <span className="faint">(optional filter)</span></span>
+                <span className="acc-slot-detail faint">Optional filter for OpenRouter models — does not connect or activate your API key.</span>
+              </div>
+              <Toggle
+                checked={orFreeFlag}
+                onChange={(v) => {
+                  if (singleOrConn) {
+                    setConnectionFreeOnly(singleOrConn.id, v);
+                    return;
+                  }
+                  setSettings({ openrouterFreeOnly: v });
+                  if (v && settings.agent.provider === 'openrouter' && settings.agent.model && !isFreeLlmModel('openrouter', { id: settings.agent.model })) {
+                    void repickAgentModel();
+                  }
+                }}
+                label="Free models only (:free)"
+              />
             </div>
-            <Toggle
-              checked={Boolean(settings.openrouterFreeOnly)}
-              onChange={(v) => {
-                setSettings({ openrouterFreeOnly: v });
-                if (v && settings.agent.provider === 'openrouter' && settings.agent.model && !isFreeLlmModel('openrouter', { id: settings.agent.model })) {
-                  void repickAgentModel();
-                }
-              }}
-              label="Free models only (:free)"
-            />
-          </div>
+          )}
 
           {manageOr ? (
             <div className="acc-keys-list">
@@ -403,55 +375,7 @@ export function ProvidersTab() {
           ) : null}
         </div>
 
-        <div className="acc-slot-row" data-tip="Free developer credits with an NVIDIA key">
-          <div className="acc-slot-lead">
-            <AccessBrandIcon id="nvidia" />
-            <div className="acc-slot-main">
-              <div className="acc-slot-title">
-                <span className="prov-name">NVIDIA NIM</span>
-                <AccessBadge kind="free" />
-                {nvidiaKey ? (
-                  <span className={`acc-status ${isNvidiaActive ? 'is-in-use' : 'is-standby'}`}>
-                    {isNvidiaActive ? 'In use' : 'Connected'}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          </div>
-          <div className="gw-actions">
-            {nvidiaKey && !isNvidiaActive ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  activateLlmProvider('nvidia');
-                  toast('NVIDIA NIM is active for your agent', 'success');
-                }}
-              >
-                Use
-              </Button>
-            ) : !nvidiaKey ? (
-              <Button size="sm" variant="secondary" onClick={() => setEditingKey('nvidia')}>
-                Add key
-              </Button>
-            ) : (
-              <span className="acc-active-note">In use</span>
-            )}
-            {nvidiaKey ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  void saveKey('nvidia', '');
-                  if (settings.agent.provider === 'nvidia') stopActiveAgent();
-                  toast('NVIDIA NIM disconnected', 'info');
-                }}
-              >
-                Disconnect
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        <NvidiaNimRow settings={settings} nvidiaConn={nvidiaConn} onAddKey={() => setEditingKey('nvidia')} />
       </SetGroup>
 
       <HostAccountsSection />
@@ -493,6 +417,8 @@ export function ProvidersTab() {
               </div>
             );
           }
+          const extraOrigin: CredentialOrigin = settings.keySources?.[p] === 'env' ? 'env' : settings.keySources?.[p] === 'oauth' ? 'oauth' : 'keyring';
+          const isExtraInUse = p !== 'fal' && settings.agent.provider === p;
           return (
             <div key={p} className="acc-slot-row" data-provider-status={p}>
               <div className="acc-slot-lead">
@@ -500,9 +426,20 @@ export function ProvidersTab() {
                   <span className="dot dot-ready" role="img" aria-label="Connected" data-tip="Connected" />
                   <span className="prov-name">{meta.label}</span>
                   <AccessBadge kind={meta.accessKind} />
+                  <OriginBadge origin={extraOrigin} />
+                  {p !== 'fal' ? (
+                    <span className={`acc-status ${isExtraInUse ? 'is-in-use' : 'is-standby'}`}>
+                      {isExtraInUse ? 'In use' : 'Connected'}
+                    </span>
+                  ) : null}
                 </div>
               </div>
               <div className="gw-actions">
+                {p !== 'fal' && !isExtraInUse ? (
+                  <Button size="sm" variant="secondary" onClick={() => { activateLlmProvider(p); toast(`${meta.label} is active for your agent`, 'success'); }}>
+                    Use
+                  </Button>
+                ) : null}
                 <Button size="sm" variant="ghost" onClick={() => setEditingKey(p)}>Replace</Button>
                 <Button
                   size="sm"
