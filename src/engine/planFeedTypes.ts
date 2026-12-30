@@ -359,7 +359,7 @@ export interface WebResearchFeedItem extends FeedBase {
   queriesSent: string[];
   status: 'running' | 'done' | 'error' | 'canceled';
   scope: 'snippets-only';
-  provider: 'tavily-keyless';
+  provider: 'tavily' | 'tavily-keyless';
   sources: WebResearchSource[];
   cachedCount?: number;
   warning?: string;

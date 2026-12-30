@@ -29,8 +29,10 @@ export type WebResearchErrorCode =
   | 'aborted'
   | 'invalid_request';
 
+export type WebResearchProvider = 'tavily' | 'tavily-keyless';
+
 export interface WebResearchResult {
-  provider: 'tavily-keyless';
+  provider: WebResearchProvider;
   scope: 'snippets-only';
   queriesSent: string[];
   cachedCount: number;

@@ -67,7 +67,7 @@ export function startStandaloneServer({ root = ROOT, distDir = DIST_DIR, dataDir
   if (process.cwd() !== root && existsSync(root)) process.chdir(root);
 
   localColorIo.configurePreviewServer(fakeViteServer);
-  webResearchPlugin().configurePreviewServer(fakeViteServer);
+  webResearchPlugin({ root, dataDir }).configurePreviewServer(fakeViteServer);
   localStore(root, dataDir).configurePreviewServer(fakeViteServer);
   brandExport(dataDir).configurePreviewServer(fakeViteServer);
 

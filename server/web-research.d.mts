@@ -13,7 +13,7 @@ export interface WebResearchServerSource {
 }
 
 export interface WebResearchServerResponse {
-  provider: 'tavily-keyless';
+  provider: 'tavily' | 'tavily-keyless';
   scope: 'snippets-only';
   queriesSent: string[];
   cachedCount: number;
@@ -35,6 +35,9 @@ export interface MemoryLruCache<T = unknown[]> {
 
 export interface WebResearchMiddlewareOptions {
   fetchImpl?: typeof fetch;
+  getApiKey?: () => string | null | Promise<string | null>;
+  root?: string;
+  dataDir?: string;
   now?: () => number;
   cache?: MemoryLruCache;
   timeoutMs?: number;

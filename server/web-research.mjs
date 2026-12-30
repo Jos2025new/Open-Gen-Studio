@@ -1,6 +1,8 @@
-// Local closed endpoint POST /x/web-research for Entrega 1 (Tavily keyless search).
+// Local closed endpoint POST /x/web-research for Tavily search (optional key via keys.js/env or keyless fallback).
 // Enforces loopback + Origin + X-OGS: 1, strict parameter whitelist, bounded body/upstream,
 // in-memory LRU+TTL cache, URL canonicalization, deduplication, domain cap, and OGS-owned error messages.
+import { resolve } from 'node:path';
+import { isMarker, sharedKeyStore } from './keys.js';
 
 export const TAVILY_SEARCH_URL = 'https://api.tavily.com/search';
 export const WEB_RESEARCH_PATH = '/x/web-research';
@@ -25,7 +27,9 @@ const ERROR_MESSAGES = {
   body_too_large: 'La solicitud de búsqueda supera el límite permitido (8 KiB).',
   forbidden: 'Solo se permiten peticiones locales desde la aplicación.',
   method_not_allowed: 'Método no permitido.',
-  rate_limit: 'Se alcanzó el límite del acceso sin clave; inténtalo más tarde.',
+  rate_limit_keyless: 'Límite del acceso sin clave alcanzado. Añade una clave gratuita de Tavily en Settings → Models & Access o inténtalo más tarde.',
+  rate_limit_keyed: 'Límite de consultas de Tavily alcanzado; inténtalo más tarde.',
+  key_denied: 'Clave de Tavily rechazada; revísala en Settings → Models & Access.',
   keyless_denied: 'El acceso sin clave del buscador no está disponible en este momento.',
   upstream_error: 'El buscador web no pudo completar la consulta en este momento.',
   upstream_too_large: 'La respuesta del buscador superó el límite permitido.',
@@ -209,6 +213,7 @@ function sendJson(res, status, payload) {
 }
 
 function resultPayload({
+  provider = 'tavily-keyless',
   queriesSent = [],
   cachedCount = 0,
   sources = [],
@@ -217,7 +222,7 @@ function resultPayload({
   elapsedMs = 0,
 }) {
   return {
-    provider: 'tavily-keyless',
+    provider,
     scope: 'snippets-only',
     queriesSent,
     cachedCount,
@@ -273,21 +278,43 @@ function parseValidatedBody(raw) {
   return { ok: true, queries, depth: parsed.depth ?? 'quick' };
 }
 
-function classifyUpstreamStatus(status) {
-  if (status === 429) return { status: 429, code: 'rate_limit', message: ERROR_MESSAGES.rate_limit };
-  if (status === 401 || status === 403) return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.keyless_denied };
+function classifyUpstreamStatus(status, hasKey) {
+  if (status === 429) {
+    return {
+      status: 429,
+      code: 'rate_limit',
+      message: hasKey ? ERROR_MESSAGES.rate_limit_keyed : ERROR_MESSAGES.rate_limit_keyless,
+    };
+  }
+  if (status === 401 || status === 403) {
+    return {
+      status: 502,
+      code: 'upstream_error',
+      message: hasKey ? ERROR_MESSAGES.key_denied : ERROR_MESSAGES.keyless_denied,
+    };
+  }
   return { status: 502, code: 'upstream_error', message: ERROR_MESSAGES.upstream_error };
 }
 
-/** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/cache/clock for tests. */
+/** Creates the /x/web-research Connect/HTTP middleware with injectable fetch/getApiKey/cache/clock for tests. */
 export function createWebResearchMiddleware({
   fetchImpl,
+  getApiKey,
+  root,
+  dataDir,
   now = () => Date.now(),
   cache = createMemoryLruCache({ now }),
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxBodyBytes = MAX_BODY_BYTES,
   maxUpstreamBytes = MAX_UPSTREAM_BYTES,
 } = {}) {
+  const resolveApiKey = getApiKey ?? (async () => {
+    const dir = resolve(root ?? process.cwd(), dataDir ?? process.env.DATA_DIR ?? 'data');
+    const saved = await sharedKeyStore(dir).get('tavily').catch(() => null);
+    const envRaw = typeof process.env.TAVILY_API_KEY === 'string' ? process.env.TAVILY_API_KEY.trim() : '';
+    const candidate = typeof saved === 'string' && saved.trim() ? saved.trim() : envRaw;
+    return candidate && !isMarker(candidate) ? candidate : null;
+  });
   return async function webResearchMiddleware(req, res, next) {
     let pathname = '';
     try {
@@ -348,11 +375,16 @@ export function createWebResearchMiddleware({
     let cachedCount = 0;
     const collected = [];
     const errors = [];
+    let provider = 'tavily-keyless';
 
     try {
+      const rawKey = await Promise.resolve(resolveApiKey()).catch(() => null);
+      const apiKey = typeof rawKey === 'string' && rawKey.trim() && !isMarker(rawKey.trim()) ? rawKey.trim() : null;
+      provider = apiKey ? 'tavily' : 'tavily-keyless';
       for (let queryIndex = 0; queryIndex < queriesSent.length; queryIndex++) {
         if (clientAbort.signal.aborted) {
           return sendJson(res, 499, resultPayload({
+            provider,
             queriesSent,
             cachedCount,
             sources: [],
@@ -363,6 +395,7 @@ export function createWebResearchMiddleware({
 
         const query = queriesSent[queryIndex];
         const cacheKey = JSON.stringify({
+          provider,
           q: query.toLowerCase(),
           max_results: MAX_RESULTS_PER_QUERY,
           search_depth: 'basic',
@@ -394,13 +427,14 @@ export function createWebResearchMiddleware({
             include_raw_content: false,
           };
           const doFetch = fetchImpl ?? globalThis.fetch;
+          const upstreamHeaders = {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : { 'X-Tavily-Access-Mode': 'keyless' }),
+          };
           const upstream = await doFetch(TAVILY_SEARCH_URL, {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-              'X-Tavily-Access-Mode': 'keyless',
-            },
+            headers: upstreamHeaders,
             body: JSON.stringify(upstreamPayload),
             credentials: 'omit',
             redirect: 'manual',
@@ -414,7 +448,7 @@ export function createWebResearchMiddleware({
           }
           if (!upstream.ok) {
             await upstream.body?.cancel?.().catch(() => undefined);
-            errors.push(classifyUpstreamStatus(upstream.status));
+            errors.push(classifyUpstreamStatus(upstream.status, Boolean(apiKey)));
             continue;
           }
 
@@ -442,6 +476,7 @@ export function createWebResearchMiddleware({
         } catch (err) {
           if (clientAbort.signal.aborted) {
             return sendJson(res, 499, resultPayload({
+              provider,
               queriesSent,
               cachedCount,
               sources: [],
@@ -462,6 +497,7 @@ export function createWebResearchMiddleware({
 
       if (clientAbort.signal.aborted) {
         return sendJson(res, 499, resultPayload({
+          provider,
           queriesSent,
           cachedCount,
           sources: [],
@@ -477,6 +513,7 @@ export function createWebResearchMiddleware({
       if (!sources.length && errors.length === queriesSent.length) {
         const primary = errors[0];
         return sendJson(res, primary.status, resultPayload({
+          provider,
           queriesSent,
           cachedCount,
           sources: [],
@@ -492,6 +529,7 @@ export function createWebResearchMiddleware({
       const warning = warnings.length ? warnings.join(' ') : undefined;
 
       return sendJson(res, 200, resultPayload({
+        provider,
         queriesSent,
         cachedCount,
         sources,

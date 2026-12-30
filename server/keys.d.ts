@@ -34,3 +34,4 @@ export function createKeyStore(dir: string, opts?: { tool?: string }): {
   status(): Promise<{ providers: Record<string, { set: boolean; last4?: string; where?: string }>; warning: string }>;
   migrate(): Promise<{ migrated: string[]; backups: string[]; failed: string[] }>;
 };
+export function sharedKeyStore(dir: string): ReturnType<typeof createKeyStore>;
