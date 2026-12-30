@@ -14,44 +14,84 @@ const PROVIDER_LABELS: Record<WebResearchFeedItem['provider'], string> = {
 
 const COLLAPSED_OUTLINE_LIMIT = 2;
 
-export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem; sessionId: string }) {
+export function WebResearchCard({
+  item,
+  items,
+  sessionId,
+}: {
+  item: WebResearchFeedItem;
+  items?: WebResearchFeedItem[];
+  sessionId: string;
+}) {
+  const group = items && items.length > 1 ? items : [item];
+  const [selectedId, setSelectedId] = useState<string>(() => group[group.length - 1].id);
+  const activeItem = group.find((g) => g.id === selectedId) ?? group[group.length - 1];
   const [expanded, setExpanded] = useState(false);
   const [viewMode, setViewMode] = useState<'outline' | 'extracts'>('outline');
   const [focusedSourceId, setFocusedSourceId] = useState<number | null>(null);
-  const searchNumber = useStore((s) => {
-    const list = (s.sessions[sessionId]?.feed ?? []).filter((f) => f.type === 'web_research');
-    const idx = list.findIndex((f) => f.id === item.id);
+  const feed = useStore((s) => s.sessions[sessionId]?.feed);
+  const allSearchIds = (feed ?? []).filter((f) => f.type === 'web_research').map((f) => f.id);
+  const numberOf = (id: string) => {
+    const idx = allSearchIds.indexOf(id);
     return idx >= 0 ? idx + 1 : 0;
-  });
+  };
+  const searchNumber = numberOf(activeItem.id);
 
-  const running = item.status === 'running';
-  const hasSources = item.sources.length > 0;
-  const previewSources = item.sources.slice(0, COLLAPSED_OUTLINE_LIMIT);
-  const hiddenCount = Math.max(0, item.sources.length - previewSources.length);
-  const citedSet = Array.isArray(item.citedIds) ? new Set(item.citedIds) : null;
-  const usageKnown = item.sources.some((s) => typeof s.used === 'boolean') || citedSet !== null;
+  const running = activeItem.status === 'running' || group.some((g) => g.status === 'running');
+  const hasSources = activeItem.sources.length > 0;
+  const totalSources = group.reduce((n, g) => n + g.sources.length, 0);
+  const previewSources = activeItem.sources.slice(0, COLLAPSED_OUTLINE_LIMIT);
+  const hiddenCount = Math.max(0, activeItem.sources.length - previewSources.length);
+  const citedSet = Array.isArray(activeItem.citedIds) ? new Set(activeItem.citedIds) : null;
+  const usageKnown = activeItem.sources.some((s) => typeof s.used === 'boolean') || citedSet !== null;
 
+  const shownCount = !expanded && group.length > 1 ? totalSources : activeItem.sources.length;
   const statusText = running
     ? 'Buscando en la web…'
-    : item.status === 'canceled'
+    : activeItem.status === 'canceled'
       ? 'Cancelada'
-      : item.status === 'error'
+      : activeItem.status === 'error'
         ? 'Error'
-        : `${item.sources.length} fuente${item.sources.length === 1 ? '' : 's'}`;
+        : `${shownCount} fuente${shownCount === 1 ? '' : 's'}`;
 
   const openInBoard = () => {
-    setStudioBoard({ open: true, view: 'searches', focusSearchId: item.id });
+    setStudioBoard({ open: true, view: 'searches', focusSearchId: activeItem.id });
   };
 
-  const showDetails = expanded || running || Boolean(item.error);
+  const showDetails = expanded || running || Boolean(activeItem.error);
 
   return (
-    <article className={`plan-card cc-w web-research-card st-${item.status}${expanded ? ' is-expanded' : ' is-compact'}`}>
+    <article className={`plan-card cc-w web-research-card st-${activeItem.status}${expanded ? ' is-expanded' : ' is-compact'}`}>
       <header className="web-research-head">
         <span className="web-research-title-wrap">
           <Globe size={14} aria-hidden />
-          <span className="plan-title">{searchNumber > 0 ? `Búsqueda #${searchNumber}` : 'Búsqueda web'}</span>
-          <span className="web-research-provider faint">{PROVIDER_LABELS[item.provider] ?? 'Scaff'}</span>
+          {group.length > 1 ? (
+            <span className="web-research-tabs" role="tablist" aria-label="Búsquedas del turno">
+              {group.map((g, idx) => {
+                const n = numberOf(g.id) || idx + 1;
+                const isSel = g.id === activeItem.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSel}
+                    className={`web-research-tab${isSel ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setSelectedId(g.id);
+                      setFocusedSourceId(null);
+                      setExpanded(true);
+                    }}
+                  >
+                    Búsqueda #{n}
+                  </button>
+                );
+              })}
+            </span>
+          ) : (
+            <span className="plan-title">{searchNumber > 0 ? `Búsqueda #${searchNumber}` : 'Búsqueda web'}</span>
+          )}
+          <span className="web-research-provider faint">{PROVIDER_LABELS[activeItem.provider] ?? 'Scaff'}</span>
           {!showDetails ? (
             <span className="web-research-info-tip faint" data-tip={WEB_RESEARCH_NOTICE} aria-label={WEB_RESEARCH_NOTICE} tabIndex={0}>
               <Info size={12} aria-hidden />
@@ -61,8 +101,8 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         <span className="web-research-status">
           {running ? <LoaderCircle size={13} className="spin" aria-hidden /> : null}
           <span className="web-research-status-label num">{statusText}</span>
-          {showDetails && !running && (item.cachedCount ?? 0) > 0 ? (
-            <span className="web-research-badge num">{item.cachedCount} caché</span>
+          {showDetails && !running && (activeItem.cachedCount ?? 0) > 0 ? (
+            <span className="web-research-badge num">{activeItem.cachedCount} caché</span>
           ) : null}
           {running ? (
             <Button
@@ -70,7 +110,10 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
               variant="ghost"
               className="web-research-stop"
               aria-label="Stop web search"
-              onClick={() => stopWebResearchItem(sessionId, item.id)}
+              onClick={() => {
+                const runningEntry = group.find((g) => g.status === 'running') ?? activeItem;
+                stopWebResearchItem(sessionId, runningEntry.id);
+              }}
             >
               <CircleStop size={13} aria-hidden />
               Stop
@@ -102,10 +145,10 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         </span>
       </header>
 
-      {showDetails && item.queriesSent.length ? (
+      {showDetails && activeItem.queriesSent.length ? (
         <div className="web-research-queries" aria-label="Consultas enviadas">
           <span className="web-research-queries-label faint">Consultas:</span>
-          {item.queriesSent.map((q, idx) => (
+          {activeItem.queriesSent.map((q, idx) => (
             <code key={idx} className="web-research-query">{q}</code>
           ))}
         </div>
@@ -118,17 +161,17 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         </div>
       ) : null}
 
-      {item.warning ? (
+      {activeItem.warning ? (
         <div className="web-research-warn" role="status">
           <TriangleAlert size={13} aria-hidden />
-          <span>{item.warning}</span>
+          <span>{activeItem.warning}</span>
         </div>
       ) : null}
 
-      {item.error ? (
+      {activeItem.error ? (
         <div className="web-research-error" role="alert">
           <CircleAlert size={13} aria-hidden />
-          <span>{item.error.message}</span>
+          <span>{activeItem.error.message}</span>
         </div>
       ) : null}
 
@@ -200,7 +243,7 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
             </div>
           ) : (
             <ol className="web-research-sources">
-              {item.sources.map((s) => {
+              {activeItem.sources.map((s) => {
                 const href = safeWebHref(s.url);
                 const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
                 return (

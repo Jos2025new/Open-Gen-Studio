@@ -422,6 +422,28 @@ export function matchesFeedSearch(item: FeedItem, query: string): boolean {
   return false;
 }
 
+type WebGroupRow = { kind: 'web_group'; items: Extract<FeedItem, { type: 'web_research' }>[] };
+type GroupedFeedRow = FeedItem | FeedItem[] | WebGroupRow;
+const isWebGroup = (row: GroupedFeedRow): row is WebGroupRow =>
+  !Array.isArray(row) && !('type' in row) && row.kind === 'web_group';
+
+function groupConsecutiveWebResearch(rows: Array<FeedItem | FeedItem[]>): GroupedFeedRow[] {
+  const out: GroupedFeedRow[] = [];
+  for (const row of rows) {
+    if (!Array.isArray(row) && row.type === 'web_research') {
+      const prev = out[out.length - 1];
+      if (prev && isWebGroup(prev)) {
+        prev.items.push(row);
+      } else {
+        out.push({ kind: 'web_group', items: [row] });
+      }
+    } else {
+      out.push(row);
+    }
+  }
+  return out;
+}
+
 /** `studio`: Studio's chat, where generations show as small inline results instead of cards. */
 export function FeedList({ sessionId, compact, studio, searchQuery, onOpenProfile }: { sessionId: string; compact?: boolean; studio?: boolean; searchQuery?: string; onOpenProfile?: (profileId: string) => void }) {
   // The conversation is continuous across Spaces; every message carries its own Space badge instead of hiding others.
@@ -432,15 +454,22 @@ export function FeedList({ sessionId, compact, studio, searchQuery, onOpenProfil
   // While text streams, its caret already shows activity; an open activity block shows its own progress (L3).
   const liveActivity = rawFeed.some((f) => f.type === 'activity' && !f.endedAt);
   const showStatus = phase && !liveActivity && !(last?.type === 'assistant' && last.streaming);
+  const rows = groupConsecutiveWebResearch(studio ? studioRuns(feed) : feed);
   return (
     <div className={`feed ${compact ? 'is-compact' : ''}`}>
-      {(studio ? studioRuns(feed) : feed).map((row) =>
-        Array.isArray(row) ? (
-          <StudioRun key={row[0].id} items={row} />
-        ) : (
-          <FeedItemView key={row.id} item={row} sessionId={sessionId} compact={compact} studio={studio} onOpenProfile={onOpenProfile} />
-        ),
-      )}
+      {rows.map((row) => {
+        if (Array.isArray(row)) return <StudioRun key={row[0].id} items={row} />;
+        if (isWebGroup(row)) {
+          const tail = row.items[row.items.length - 1];
+          return (
+            <div key={row.items[0].id} className="feed-card-wrap">
+              <WebResearchCard item={tail} items={row.items} sessionId={sessionId} />
+              <MessageMeta item={tail} className="card-meta faint" />
+            </div>
+          );
+        }
+        return <FeedItemView key={row.id} item={row} sessionId={sessionId} compact={compact} studio={studio} onOpenProfile={onOpenProfile} />;
+      })}
       {showStatus ? (
         <div className="agent-status faint" role="status">
           <LoaderCircle size={13} className="spin" />

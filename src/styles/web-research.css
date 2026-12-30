@@ -540,3 +540,34 @@ a.web-outline-link:hover {
 .feed-card-wrap:has(.web-research-card) + .feed-card-wrap:has(.web-research-card) {
   margin-top: -0.9rem;
 }
+
+.web-research-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+}
+
+.web-research-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.web-research-tab.is-active {
+  background: var(--surface-2, var(--bg-2));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.web-research-tab + .web-research-tab::before {
+  content: '|';
+  margin-right: 0.4rem;
+  color: var(--border-strong, var(--border));
+  font-weight: 400;
+}
