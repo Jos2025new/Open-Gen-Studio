@@ -132,6 +132,7 @@ export { IconSidebarFillRight as PanelRightOpen } from 'obra-icons-react';
 export { IconPaperclip as Paperclip } from 'obra-icons-react';
 export { IconPen as PenTool } from 'obra-icons-react';
 export { IconPencil as Pencil } from 'obra-icons-react';
+export { IconEdit as SquarePen } from 'obra-icons-react';
 export { IconDiscount as Percent } from 'obra-icons-react';
 export { IconPin as Pin } from 'obra-icons-react';
 export { IconEyedropper as Pipette } from 'obra-icons-react';

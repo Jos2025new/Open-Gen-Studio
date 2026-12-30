@@ -180,6 +180,7 @@ export const PanelTopOpen = makeIcon('lucide-panel-top-open', LU.PanelTopOpen, u
 export const Paperclip = makeIcon('lucide-paperclip', LU.Paperclip, PH.Paperclip, OB.Paperclip);
 export const PenTool = makeIcon('lucide-pen-tool', LU.PenTool, PH.PenTool, OB.PenTool);
 export const Pencil = makeIcon('lucide-pencil', LU.Pencil, PH.Pencil, OB.Pencil);
+export const SquarePen = makeIcon('lucide-square-pen', LU.SquarePen, PH.SquarePen, OB.SquarePen);
 export const Pentagon = makeIcon('lucide-pentagon', LU.Pentagon, PH.Pentagon, undefined);
 export const Percent = makeIcon('lucide-percent', LU.Percent, PH.Percent, OB.Percent);
 export const Pin = makeIcon('lucide-pin', LU.Pin, PH.Pin, OB.Pin);

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { Check, ChevronDown, Plus, Search, X } from '../ui/icons';
+import { Check, ChevronDown, Plus, Search, SquarePen, X } from '../ui/icons';
 import { assignSessionProfile, listChatProfiles, type ChatProfile } from '../../store/chatProfiles';
-import { useStore } from '../../store/store';
+import { newSession, useStore } from '../../store/store';
 import { shortModelName } from '../../engine/feedMeta';
 import {
   activeConnection,
@@ -174,6 +174,15 @@ export function ChatHeader({
 
           <TopbarActions side="right">
             <div className="cp-header-actions is-topbar">
+              <button
+                type="button"
+                className="cp-pill-btn"
+                onClick={() => newSession()}
+                aria-label="New session"
+                data-tip="New session"
+              >
+                <SquarePen size={14} />
+              </button>
               <button
                 type="button"
                 className={`cp-pill-btn ${searchOpen ? 'is-active' : ''}`}

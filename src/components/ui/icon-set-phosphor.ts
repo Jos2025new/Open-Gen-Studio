@@ -150,6 +150,7 @@ export { SidebarIcon as PanelLeftOpen } from '@phosphor-icons/react';
 export { PaperclipIcon as Paperclip } from '@phosphor-icons/react';
 export { PenNibIcon as PenTool } from '@phosphor-icons/react';
 export { PencilIcon as Pencil } from '@phosphor-icons/react';
+export { NotePencilIcon as SquarePen } from '@phosphor-icons/react';
 export { PentagonIcon as Pentagon } from '@phosphor-icons/react';
 export { PercentIcon as Percent } from '@phosphor-icons/react';
 export { PushPinIcon as Pin } from '@phosphor-icons/react';
