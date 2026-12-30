@@ -15,6 +15,7 @@ const COLLAPSED_OUTLINE_LIMIT = 2;
 
 export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem; sessionId: string }) {
   const [expanded, setExpanded] = useState(false);
+  const [viewMode, setViewMode] = useState<'outline' | 'extracts'>('outline');
   const [focusedSourceId, setFocusedSourceId] = useState<number | null>(null);
 
   const running = item.status === 'running';
@@ -77,10 +78,10 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
               size="sm"
               variant="ghost"
               className="web-research-board-btn"
-              aria-label="Ver en Searches"
+              aria-label="Abrir en Searches"
               onClick={openInBoard}
             >
-              Searches
+              Abrir en Searches
             </Button>
           ) : null}
           {!running && hasSources ? (
@@ -89,7 +90,7 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
               variant="ghost"
               className="web-research-fold-btn"
               aria-expanded={expanded}
-              aria-label={expanded ? 'Ocultar extractos' : 'Ver extractos'}
+              aria-label={expanded ? 'Ocultar búsqueda' : 'Desplegar búsqueda'}
               onClick={() => setExpanded((v) => !v)}
             >
               {expanded ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
@@ -128,92 +129,115 @@ export function WebResearchCard({ item, sessionId }: { item: WebResearchFeedItem
         </div>
       ) : null}
 
-      {hasSources && !expanded ? (
-        <div className="web-research-outline-wrap">
-          <ol className="web-research-outline" aria-label="Índice de fuentes">
-            {previewSources.map((s) => {
-              const href = safeWebHref(s.url);
-              const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
-              return (
-                <li key={s.id} className={`web-outline-row ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}`}>
-                  <span className="web-outline-id num">[{s.id}]</span>
-                  {href ? (
-                    <a className="web-outline-link" href={href} target="_blank" rel="noopener noreferrer">
-                      {s.title}
-                    </a>
-                  ) : (
-                    <span className="web-outline-link">{s.title}</span>
-                  )}
-                  <span className="web-outline-domain faint">· {s.domain}</span>
-                  {usageKnown ? (
-                    <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
-                      {isUsed ? 'Citada' : 'No citada'}
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="web-outline-expand"
-                    aria-label={`Ver extracto ${s.id}`}
-                    onClick={() => {
-                      setFocusedSourceId(s.id);
-                      setExpanded(true);
-                    }}
-                  >
-                    <ChevronDown size={12} aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          {hiddenCount > 0 ? (
-            <button type="button" className="web-outline-more" onClick={openInBoard}>
-              +{hiddenCount} más · Abrir en Searches
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
       {hasSources && expanded ? (
-        <ol className="web-research-sources">
-          {item.sources.map((s) => {
-            const href = safeWebHref(s.url);
-            const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
-            return (
-              <li
-                key={s.id}
-                className={`web-source ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}${focusedSourceId === s.id ? ' is-focused' : ''}`}
-              >
-                <div className="web-source-top">
-                  <span className="web-source-id num">[{s.id}]</span>
-                  {href ? (
-                    <a
-                      className="web-source-link"
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span>{s.title}</span>
-                      <ExternalLink size={11} aria-hidden />
-                    </a>
-                  ) : (
-                    <span className="web-source-link">{s.title}</span>
-                  )}
-                  {usageKnown ? (
-                    <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
-                      {isUsed ? 'Citada' : 'No citada'}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="web-source-meta faint">
-                  <span>{s.domain}</span>
-                  {s.publishedAt ? <span>· {s.publishedAt}</span> : null}
-                  <span>· Extracto</span>
-                </div>
-                {s.snippet ? <p className="web-source-snippet">{s.snippet}</p> : null}
-              </li>
-            );
-          })}
-        </ol>
+        <div className="web-research-body">
+          <div className="web-research-subtabs" role="tablist" aria-label="Vista de resultados">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'outline'}
+              className={`web-subtab ${viewMode === 'outline' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('outline')}
+            >
+              Outline
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'extracts'}
+              className={`web-subtab ${viewMode === 'extracts' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('extracts')}
+            >
+              Búsquedas
+            </button>
+          </div>
+
+          {viewMode === 'outline' ? (
+            <div className="web-research-outline-wrap">
+              <ol className="web-research-outline" aria-label="Índice de fuentes">
+                {previewSources.map((s) => {
+                  const href = safeWebHref(s.url);
+                  const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
+                  return (
+                    <li key={s.id} className={`web-outline-row ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}`}>
+                      <span className="web-outline-id num">[{s.id}]</span>
+                      {href ? (
+                        <a className="web-outline-link" href={href} target="_blank" rel="noopener noreferrer">
+                          {s.title}
+                        </a>
+                      ) : (
+                        <span className="web-outline-link">{s.title}</span>
+                      )}
+                      <span className="web-outline-domain faint">· {s.domain}</span>
+                      {usageKnown ? (
+                        <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
+                          {isUsed ? 'Citada' : 'No citada'}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="web-outline-expand"
+                        aria-label={`Ver extracto ${s.id}`}
+                        onClick={() => {
+                          setFocusedSourceId(s.id);
+                          setViewMode('extracts');
+                        }}
+                      >
+                        <ChevronDown size={12} aria-hidden />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              {hiddenCount > 0 ? (
+                <button type="button" className="web-outline-more" onClick={openInBoard}>
+                  +{hiddenCount} resultados · Abrir en Searches
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <ol className="web-research-sources">
+              {item.sources.map((s) => {
+                const href = safeWebHref(s.url);
+                const isUsed = typeof s.used === 'boolean' ? s.used : Boolean(citedSet?.has(s.id));
+                return (
+                  <li
+                    key={s.id}
+                    className={`web-source ${usageKnown ? (isUsed ? 'is-used' : 'is-unused') : ''}${focusedSourceId === s.id ? ' is-focused' : ''}`}
+                  >
+                    <div className="web-source-top">
+                      <span className="web-source-id num">[{s.id}]</span>
+                      {href ? (
+                        <a
+                          className="web-source-link"
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>{s.title}</span>
+                          <ExternalLink size={11} aria-hidden />
+                        </a>
+                      ) : (
+                        <span className="web-source-link">{s.title}</span>
+                      )}
+                      {usageKnown ? (
+                        <span className={`web-source-usage ${isUsed ? 'is-used' : 'is-unused'}`}>
+                          {isUsed ? 'Citada' : 'No citada'}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="web-source-meta faint">
+                      <span>{s.domain}</span>
+                      {s.publishedAt ? <span>· {s.publishedAt}</span> : null}
+                      <span>· Extracto</span>
+                    </div>
+                    {s.snippet ? <p className="web-source-snippet">{s.snippet}</p> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
       ) : null}
     </article>
   );

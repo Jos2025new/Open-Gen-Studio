@@ -154,10 +154,18 @@ describe('WebResearchCard collapsible UI & Studio Board integration', () => {
     expect(host.querySelector('.web-research-stop')).toBeNull();
     expect(host.querySelector('.web-research-provider')?.textContent).toBe('Tavily keyless');
 
-    // Collapsed by default: shows compact outline, hides full snippets
-    expect(host.querySelector('.web-research-outline')).not.toBeNull();
+    // Collapsed by default: single header line only (no outline or full snippets until expanded)
+    expect(host.querySelector('.web-research-outline')).toBeNull();
     expect(host.querySelector('.web-research-sources')).toBeNull();
     expect(host.textContent).not.toContain('New mobile and IPC architecture.');
+
+    // Expand card -> starts on Outline view (max 2 rows)
+    const foldBtn = host.querySelector<HTMLButtonElement>('.web-research-fold-btn')!;
+    expect(foldBtn.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => { foldBtn.click(); });
+    expect(foldBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.web-research-outline')).not.toBeNull();
+    expect(host.querySelector('.web-research-sources')).toBeNull();
     const outlineRows = [...host.querySelectorAll('.web-outline-row')];
     expect(outlineRows).toHaveLength(2);
     expect(outlineRows[0].textContent).toContain('Tauri 2.0 Release');
@@ -168,28 +176,21 @@ describe('WebResearchCard collapsible UI & Studio Board integration', () => {
     expect(outlineLinks).toHaveLength(1);
     expect(outlineLinks[0].href).toBe('https://v2.tauri.app/release/');
 
-    // Expand extracts via toggle button
-    const foldBtn = host.querySelector<HTMLButtonElement>('.web-research-fold-btn')!;
-    expect(foldBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(foldBtn.getAttribute('aria-label')).toBe('Ver extractos');
-    await act(async () => { foldBtn.click(); });
-    expect(foldBtn.getAttribute('aria-expanded')).toBe('true');
-    expect(foldBtn.getAttribute('aria-label')).toBe('Ocultar extractos');
-    expect(host.querySelector('.web-research-outline')).toBeNull();
+    // Switch to full extracts via per-row expand button
+    const rowExpand = host.querySelector<HTMLButtonElement>('button[aria-label="Ver extracto 1"]')!;
+    await act(async () => { rowExpand.click(); });
     expect(host.querySelector('.web-research-sources')).not.toBeNull();
+    expect(host.querySelector('.web-source.is-focused')?.textContent).toContain('Tauri 2.0 Release');
     expect(host.textContent).toContain('New mobile and IPC architecture.');
     expect(host.textContent).toContain('2026-05-01');
     const fullLinks = [...host.querySelectorAll<HTMLAnchorElement>('a.web-source-link')];
     expect(fullLinks).toHaveLength(1);
     expect(fullLinks[0].href).toBe('https://v2.tauri.app/release/');
 
-    // Collapse back, then test outline per-row expand button
+    // Collapse back to single line
     await act(async () => { foldBtn.click(); });
     expect(host.querySelector('.web-research-sources')).toBeNull();
-    const rowExpand = host.querySelector<HTMLButtonElement>('button[aria-label="Ver extracto 1"]')!;
-    await act(async () => { rowExpand.click(); });
-    expect(host.querySelector('.web-research-sources')).not.toBeNull();
-    expect(host.querySelector('.web-source.is-focused')?.textContent).toContain('Tauri 2.0 Release');
+    expect(host.querySelector('.web-research-outline')).toBeNull();
 
     // Open in Studio Board -> Searches tab focusing item id
     setStudioBoard({ open: false, view: 'assets' });
@@ -198,7 +199,7 @@ describe('WebResearchCard collapsible UI & Studio Board integration', () => {
     expect(getStudioBoard()).toEqual({ open: true, width: 400, view: 'searches', focusSearchId: 'wr_1' });
   });
 
-  it('caps collapsed outline to 2 rows and offers direct Searches shortcut for remaining sources', async () => {
+  it('caps expanded outline to 2 rows and offers direct Searches shortcut for remaining sources', async () => {
     const sid = useStore.getState().activeSessionId;
     const item: WebResearchFeedItem = {
       id: 'wr_many',
@@ -225,10 +226,13 @@ describe('WebResearchCard collapsible UI & Studio Board integration', () => {
     await act(async () => {
       root.render(createElement(WebResearchCard, { item, sessionId: sid }));
     });
+    expect(host.querySelectorAll('.web-outline-row')).toHaveLength(0);
+    const foldBtn = host.querySelector<HTMLButtonElement>('.web-research-fold-btn')!;
+    await act(async () => { foldBtn.click(); });
     expect(host.querySelectorAll('.web-outline-row')).toHaveLength(2);
     const moreBtn = host.querySelector<HTMLButtonElement>('.web-outline-more')!;
     expect(moreBtn).not.toBeNull();
-    expect(moreBtn.textContent).toContain('+2 más');
+    expect(moreBtn.textContent).toContain('+2 resultados');
     expect(moreBtn.textContent).toContain('Searches');
 
     setStudioBoard({ open: false, view: 'assets' });

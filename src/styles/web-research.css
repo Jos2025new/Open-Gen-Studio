@@ -477,3 +477,31 @@ a.web-outline-link:hover {
   align-items: center;
   cursor: help;
 }
+
+.web-research-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.web-research-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.web-subtab {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.web-subtab.is-active {
+  background: var(--surface-2, var(--bg-2));
+  color: var(--ink);
+  border-color: var(--ink-3, var(--border));
+}
