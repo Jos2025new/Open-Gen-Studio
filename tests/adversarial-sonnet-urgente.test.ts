@@ -95,6 +95,7 @@ describe('modelo LLM aun sin catalogo cargado', () => {
     const st = useStore.getState();
     const chat = vi.fn();
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/x/store/log')) return new Response('', { status: 204 });
       if (String(url).includes('/models')) return new Response(JSON.stringify({ data: [{ id: 'm', pricing: { prompt: '0', completion: '0' }, capabilities: { tool_calling: true } }] }));
       chat(init);
       return new Response('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });

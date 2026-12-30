@@ -135,7 +135,7 @@ describe('per-action budget pass and single budgetVerdict', () => {
     await vi.waitFor(() => expect(useStore.getState().generations[id].status).not.toBe('running'));
     expect(send).not.toHaveBeenCalled();
     expect(useStore.getState().spendLog).toEqual([]);
-    expect(useStore.getState().generations[id].error).toContain('this costs $0.4)');
+    expect(useStore.getState().generations[id].error).toContain('est. $0.4)');
   });
 
   it('two actions in the same session: one has Continue once, the other still asks and cannot steal it', async () => {
