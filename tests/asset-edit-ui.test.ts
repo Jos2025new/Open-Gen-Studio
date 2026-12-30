@@ -40,6 +40,7 @@ vi.mock('../src/engine/flow/actions', () => ({
 }));
 
 import { AssetActions } from '../src/components/assets/AssetActions';
+import { Lightbox } from '../src/components/assets/Lightbox';
 import { SketchEditor } from '../src/components/assets/SketchEditor';
 import { Toasts } from '../src/components/ui/Toasts';
 import { subjectFromAsset } from '../src/engine/actions';
@@ -448,5 +449,56 @@ describe('AssetActions and SketchEditor library editing flow', () => {
       useStore.setState((st) => ({ ui: { ...st.ui, space: undefined } }));
       cleanup();
     }
+  });
+
+  it('stacks SketchEditor above Lightbox (below Popover) and preserves aspect ratio without stretching', async () => {
+    const shellCss = readFileSync('src/styles/shell.css', 'utf8');
+    const uiCss = readFileSync('src/styles/ui.css', 'utf8');
+    const zOf = (css: string, sel: string) => {
+      const m = css.match(new RegExp(`${sel.replace('.', '\\.')}\\s*\\{[^}]*z-index:\\s*(\\d+)`));
+      return m ? Number(m[1]) : -1;
+    };
+    const lbZ = zOf(shellCss, '.lightbox');
+    const sketchZ = zOf(shellCss, '.sketch');
+    const popZ = zOf(uiCss, '.popover');
+    expect(lbZ).toBeGreaterThan(0);
+    expect(sketchZ).toBeGreaterThan(lbZ);
+    expect(popZ).toBeGreaterThan(sketchZ);
+
+    const frameRule = shellCss.match(/\.sketch-frame\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(frameRule).toContain('--sketch-ratio');
+    expect(frameRule).not.toMatch(/width:\s*100%/);
+    expect(shellCss).toMatch(/\.sketch-stage\s*\{[^}]*container-type:\s*size/);
+
+    act(() => {
+      setUi({
+        lightbox: { assetIds: ['hero', 'other'], index: 0 },
+        sketch: { assetId: 'hero', mode: 'paint' },
+      });
+      root.render(createElement('div', null, createElement(Lightbox), createElement(SketchEditor)));
+    });
+    await act(async () => {
+      await flush();
+    });
+
+    const frame = host.querySelector<HTMLDivElement>('.sketch-frame')!;
+    expect(frame).toBeTruthy();
+    expect(frame.style.getPropertyValue('--sketch-ratio')).toBe(String(120 / 80));
+    expect(frame.style.visibility).not.toBe('hidden');
+
+    // Arrow navigation in Lightbox must be ignored while SketchEditor is open on top
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(useStore.getState().ui.lightbox?.index).toBe(0);
+
+    // Escape closes SketchEditor cleanly while keeping the underlying Lightbox open on the same image
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(useStore.getState().ui.sketch).toBeNull();
+    expect(useStore.getState().ui.lightbox).toEqual({ assetIds: ['hero', 'other'], index: 0 });
+
+    cleanup();
   });
 });

@@ -53,7 +53,7 @@ export function Lightbox() {
   useEffect(() => {
     if (!lb) return;
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('.popover')) return;
+      if (useStore.getState().ui.sketch || document.querySelector('.popover')) return;
       if ((e.target as HTMLElement).closest('input, textarea')) return;
       if (e.key === 'Escape') setUi({ lightbox: lb.back ?? null });
       if (e.key === 'ArrowRight' && index < ids.length - 1) setUi({ lightbox: { ...lb, index: index + 1 } });

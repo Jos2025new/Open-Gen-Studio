@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Brush, Eraser, Redo2, Undo2, WandSparkles, X } from '../ui/icons';
 import { opEstimate, runAssetOp } from '../../engine/actions';
 import { opSessionId } from '../../engine/opSession';
@@ -337,7 +337,7 @@ export function SketchEditor() {
         </Popover>
       </div>
       <div className="sketch-stage">
-        <div className="sketch-frame" style={size ? { aspectRatio: `${size.w} / ${size.h}` } : undefined}>
+        <div className="sketch-frame" style={size ? ({ '--sketch-ratio': size.w / size.h } as CSSProperties) : { visibility: 'hidden' }}>
           <canvas ref={baseRef} className="sketch-base" />
           <canvas ref={paintRef} className={`sketch-paint ${erase ? 'is-erase' : ''} ${mode === 'mask' ? 'is-mask' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
         </div>
