@@ -447,7 +447,7 @@ a.web-outline-link:hover {
   width: 1.375rem;
   height: 1.375rem;
   border-radius: 0.3125rem;
-  color: var(--text-3);
+  color: var(--text-2);
   cursor: pointer;
 }
 
@@ -525,7 +525,7 @@ a.web-outline-link:hover {
   left: -0.9375rem;
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid color-mix(in srgb, var(--text-3) 45%, transparent);
 }
 
 .searches-tree-leaf:last-child::before {
@@ -538,7 +538,7 @@ a.web-outline-link:hover {
   left: -0.9375rem;
   top: 50%;
   width: 0.6875rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid color-mix(in srgb, var(--text-3) 45%, transparent);
 }
 
 .searches-tree-leaf.is-unused {
