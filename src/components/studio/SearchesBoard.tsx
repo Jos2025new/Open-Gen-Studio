@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
+import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleStop, ExternalLink, Globe, Info, LoaderCircle, TriangleAlert } from '../ui/icons';
 import type { WebResearchFeedItem } from '../../engine/planFeedTypes';
 import { WEB_RESEARCH_NOTICE, safeWebHref, stopWebResearchItem } from '../../engine/webResearch';
 import { setStudioBoard, useStudioBoard } from '../../lib/studioBoard';
@@ -25,6 +25,7 @@ export function SearchesBoard() {
   const newestId = searches[0]?.id;
   const activeId = focusSearchId && searches.some((s) => s.id === focusSearchId) ? focusSearchId : newestId;
   const [openIds, setOpenIds] = useState<string[]>(() => (activeId ? [activeId] : []));
+  const [foldedOutlineIds, setFoldedOutlineIds] = useState<string[]>([]);
   const prevNewestRef = useRef<string | undefined>(newestId);
 
   useEffect(() => {
@@ -48,6 +49,10 @@ export function SearchesBoard() {
 
   const toggleEntry = (id: string) => {
     setOpenIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleOutlineBranch = (id: string) => {
+    setFoldedOutlineIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const jumpToSearch = (id: string) => {
@@ -128,50 +133,65 @@ export function SearchesBoard() {
               ? s.sources.filter((src) => (typeof src.used === 'boolean' ? src.used : Boolean(citedSet?.has(src.id))))
               : s.sources;
 
-            return (
-              <section key={s.id} className={`searches-tree-group${isFocused ? ' is-active' : ''}`}>
-                <button
-                  type="button"
-                  className={`searches-tree-node${isFocused ? ' is-active' : ''}`}
-                  onClick={() => jumpToSearch(s.id)}
-                >
-                  <span className="searches-tree-dot" aria-hidden />
-                  <span className="searches-tree-question">
-                    <span className="faint num">#{num}</span> {s.question}
-                  </span>
-                  <span className="searches-outline-meta faint num">
-                    {PROVIDER_LABELS[s.provider] ?? 'Scaff'} · {s.status === 'running' ? '…' : visibleSources.length}
-                  </span>
-                </button>
+            const isBranchOpen = !foldedOutlineIds.includes(s.id);
 
-                <ul className="searches-tree-children">
-                  {s.status === 'running' ? (
-                    <li className="searches-tree-leaf faint">Buscando…</li>
-                  ) : visibleSources.length ? (
-                    visibleSources.map((src) => {
-                      const href = safeWebHref(src.url);
-                      const isUsed = typeof src.used === 'boolean' ? src.used : Boolean(citedSet?.has(src.id));
-                      return (
-                        <li key={src.id} className={`searches-tree-leaf${usageKnown && !isUsed ? ' is-unused' : ''}`}>
-                          <span className="searches-tree-id num">[{src.id}]</span>
-                          {href ? (
-                            <a className="searches-tree-link" href={href} target="_blank" rel="noopener noreferrer">
-                              {src.title}
-                            </a>
-                          ) : (
-                            <span className="searches-tree-link">{src.title}</span>
-                          )}
-                          <span className="searches-tree-domain faint">{src.domain}</span>
-                          {usageKnown && isUsed ? <span className="searches-tree-cited">Citada</span> : null}
-                        </li>
-                      );
-                    })
-                  ) : (
-                    <li className="searches-tree-leaf faint">
-                      {filter === 'cited' && s.sources.length ? 'Ninguna fuente citada' : 'Sin resultados'}
-                    </li>
-                  )}
-                </ul>
+            return (
+              <section key={s.id} className={`searches-tree-group${isFocused ? ' is-active' : ''}${isBranchOpen ? ' is-open' : ' is-folded'}`}>
+                <div className="searches-tree-head">
+                  <button
+                    type="button"
+                    className="searches-tree-fold"
+                    aria-expanded={isBranchOpen}
+                    aria-label={isBranchOpen ? `Plegar esquema ${s.question}` : `Desplegar esquema ${s.question}`}
+                    onClick={() => toggleOutlineBranch(s.id)}
+                  >
+                    {isBranchOpen ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+                  </button>
+                  <button
+                    type="button"
+                    className={`searches-tree-node${isFocused ? ' is-active' : ''}`}
+                    onClick={() => jumpToSearch(s.id)}
+                  >
+                    <span className="searches-tree-dot" aria-hidden />
+                    <span className="searches-tree-question">
+                      <span className="faint num">#{num}</span> {s.question}
+                    </span>
+                    <span className="searches-outline-meta faint num">
+                      {PROVIDER_LABELS[s.provider] ?? 'Scaff'} · {s.status === 'running' ? '…' : visibleSources.length}
+                    </span>
+                  </button>
+                </div>
+
+                {isBranchOpen ? (
+                  <ul className="searches-tree-children">
+                    {s.status === 'running' ? (
+                      <li className="searches-tree-leaf faint">Buscando…</li>
+                    ) : visibleSources.length ? (
+                      visibleSources.map((src) => {
+                        const href = safeWebHref(src.url);
+                        const isUsed = typeof src.used === 'boolean' ? src.used : Boolean(citedSet?.has(src.id));
+                        return (
+                          <li key={src.id} className={`searches-tree-leaf${usageKnown && !isUsed ? ' is-unused' : ''}`}>
+                            <span className="searches-tree-id num">[{src.id}]</span>
+                            {href ? (
+                              <a className="searches-tree-link" href={href} target="_blank" rel="noopener noreferrer">
+                                {src.title}
+                              </a>
+                            ) : (
+                              <span className="searches-tree-link">{src.title}</span>
+                            )}
+                            <span className="searches-tree-domain faint">{src.domain}</span>
+                            {usageKnown && isUsed ? <span className="searches-tree-cited">Citada</span> : null}
+                          </li>
+                        );
+                      })
+                    ) : (
+                      <li className="searches-tree-leaf faint">
+                        {filter === 'cited' && s.sources.length ? 'Ninguna fuente citada' : 'Sin resultados'}
+                      </li>
+                    )}
+                  </ul>
+                ) : null}
               </section>
             );
           })}

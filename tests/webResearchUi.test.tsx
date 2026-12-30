@@ -313,7 +313,7 @@ describe('SearchesBoard & StudioBoard Searches tab', () => {
     expect(host.textContent).toContain('Node Releases');
     expect(host.textContent).not.toContain('Extra uncited blog.');
 
-    // Switch to Outline: diagrams each question and encloses its results
+    // Switch to Outline: diagrams each question and encloses its results, foldable per branch
     await act(async () => { viewTabs[1].click(); });
     const treeNodes = [...host.querySelectorAll<HTMLButtonElement>('.searches-tree-node')];
     expect(treeNodes).toHaveLength(2);
@@ -321,7 +321,17 @@ describe('SearchesBoard & StudioBoard Searches tab', () => {
     expect(treeNodes[0].textContent).toContain('Scaff');
     expect(treeNodes[1].textContent).toContain('Node LTS status');
     expect(treeNodes[1].textContent).toContain('FreeSerp');
-    expect(host.querySelectorAll('.searches-tree-leaf').length).toBeGreaterThanOrEqual(2);
+    const beforeLeaves = host.querySelectorAll('.searches-tree-leaf').length;
+    expect(beforeLeaves).toBeGreaterThanOrEqual(2);
+
+    // Fold first branch in Outline -> hides its leaves; unfold restores them
+    const foldBtns = [...host.querySelectorAll<HTMLButtonElement>('.searches-tree-fold')];
+    expect(foldBtns[0].getAttribute('aria-expanded')).toBe('true');
+    await act(async () => { foldBtns[0].click(); });
+    expect(foldBtns[0].getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelectorAll('.searches-tree-leaf').length).toBeLessThan(beforeLeaves);
+    await act(async () => { foldBtns[0].click(); });
+    expect(foldBtns[0].getAttribute('aria-expanded')).toBe('true');
 
     // Click newest question node in Outline -> jumps to Searches, opens wr_new, updates focusSearchId
     await act(async () => { treeNodes[0].click(); });
