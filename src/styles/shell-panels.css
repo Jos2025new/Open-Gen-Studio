@@ -209,8 +209,9 @@ button.info-thumb { padding: 0; cursor: pointer; }
 .settings .set-row-3 { display: grid !important; grid-template-columns: 7rem 1fr auto; align-items: center; gap: 0.625rem; }
 .settings .prov-row { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .settings .prov-row:last-child { border-bottom: 0; }
-.settings .prov-head { justify-content: flex-start; gap: 0.5rem; margin: 0 0 0.4375rem; }
-.settings .prov-head .prov-name { flex: 1; min-width: 0; }
+.settings .prov-head { justify-content: flex-start; gap: 0.4375rem; flex-wrap: wrap; margin: 0 0 0.4375rem; }
+.settings .prov-head .prov-name { flex: 0 1 auto; min-width: 0; }
+.settings .prov-head .prov-status { margin-left: auto; }
 .settings .dot { width: 0.4375rem; height: 0.4375rem; margin: 0; }
 .settings .dot-busy { background: var(--warn); }
 .settings .dot-off { background: var(--text-3, #555); }

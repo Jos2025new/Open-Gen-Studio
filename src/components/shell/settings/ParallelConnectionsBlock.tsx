@@ -1,6 +1,8 @@
-import { Bot } from '../../ui/icons';
+import { useEffect, useState } from 'react';
+import { Bot, ExternalLink, Eye, EyeOff } from '../../ui/icons';
 import { activeLocalGateway, WAVE2_ACCOUNT_SLOTS } from '../../../engine/accessTypes';
-import { activateConnection, activateLlmProvider, setConnectionFreeOnly, stopActiveAgent } from '../../../engine/llmCatalog';
+import { loadCatalogs, loadLlmCatalog } from '../../../engine/catalog';
+import { activateConnection, activateLlmProvider, activateOpenRouterFreeAgent, setConnectionFreeOnly, stopActiveAgent } from '../../../engine/llmCatalog';
 import {
   CREDENTIAL_ORIGIN_LABELS,
   isConnectionFreeOnly,
@@ -9,15 +11,135 @@ import {
   type ProviderConnectionsSettingsView,
 } from '../../../engine/providerConnections';
 import { saveKey } from '../../../engine/providerKeys';
+import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
 import { isFreeLlmModel } from '../../../engine/providers/openrouterFree';
+import { PROVIDER_SITES } from '../../../engine/providers/registry';
 import { PROVIDER_LABELS } from '../../../engine/providers/types';
-import type { RemoteProviderId } from '../../../engine/types';
+import type { KeyProviderId, RemoteProviderId } from '../../../engine/types';
 import type { Settings } from '../../../store/storeTypes';
-import { toast } from '../../../store/store';
+import { setCatalog, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button, Toggle } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
+
+export function providerMeta(id: KeyProviderId) {
+  if (id === 'nvidia') {
+    return {
+      label: 'NVIDIA NIM (Dev credits)',
+      keysUrl: NVIDIA_KEYS_URL,
+      tip: 'Free developer credits on build.nvidia.com',
+      accessKind: 'free' as const,
+    };
+  }
+  return {
+    label: PROVIDER_LABELS[id],
+    keysUrl: PROVIDER_SITES[id].keys,
+    tip: 'Get an API key',
+    accessKind: 'api' as const,
+  };
+}
+
+export function refreshCatalogsForProviders(providers: KeyProviderId[], opts: { connected: boolean; preferRemote: boolean }) {
+  const remoteIds = providers.filter((p): p is RemoteProviderId => p !== 'nvidia');
+  if (remoteIds.length > 0) {
+    setCatalog((c) => ({
+      schemas: Object.fromEntries(
+        Object.entries(c.schemas).filter(([ref]) => !remoteIds.some((id) => ref.startsWith(`${id}::`))),
+      ),
+    }));
+    void loadCatalogs({ force: true, preferRemote: opts.preferRemote });
+  }
+  if (!opts.connected) return;
+  for (const id of providers) {
+    if (id === 'nvidia' || id === 'openrouter' || id === 'nanogpt' || id === 'atlas') {
+      void loadLlmCatalog(id);
+    }
+  }
+}
+
+export function activateProviderById(id: KeyProviderId, loadCatalog = true) {
+  if (id === 'fal') return;
+  const openrouterFreeOnly = Boolean(useStore.getState().settings.openrouterFreeOnly);
+  if (id === 'openrouter' && openrouterFreeOnly) {
+    activateOpenRouterFreeAgent({ loadCatalog });
+    toast('OpenRouter Free is active for your agent', 'success');
+  } else {
+    activateLlmProvider(id, { loadCatalog });
+    toast(`${providerMeta(id).label.replace(' (Dev credits)', '')} is active for your agent`, 'success');
+  }
+}
+
+/** Shared API key input with visibility toggle, save-on-Enter/blur, auto-activation from offline, and error line. */
+export function ProviderKeyInput({
+  id,
+  autoFocus = false,
+  showExternalLink = false,
+  onSaved,
+}: {
+  id: KeyProviderId;
+  autoFocus?: boolean;
+  showExternalLink?: boolean;
+  onSaved?: (savedValue: string) => void;
+}) {
+  const saved = useStore((s) => s.settings.keys[id] ?? '');
+  const agentProvider = useStore((s) => s.settings.agent.provider);
+  const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
+  const error = useStore((s) => (id === 'nvidia' ? undefined : s.catalog.errors[id]));
+  const [value, setValue] = useState(saved);
+  const [show, setShow] = useState(false);
+  useEffect(() => setValue(saved), [saved]);
+
+  const meta = providerMeta(id);
+  const isAgentLlm = id !== 'fal';
+
+  const commit = async () => {
+    const v = value.trim();
+    if (v === saved) return;
+    const wasConnected = Boolean(saved);
+    const shouldActivate = Boolean(v) && isAgentLlm && (!wasConnected || agentProvider === 'offline');
+    await saveKey(id, v);
+    refreshCatalogsForProviders([id], { connected: Boolean(v), preferRemote: Boolean(v) && !wasConnected });
+    onSaved?.(v);
+    if (shouldActivate) {
+      activateProviderById(id, false);
+      return;
+    }
+    if (!v && isAgentLlm && useStore.getState().settings.agent.provider === id) {
+      stopActiveAgent();
+    }
+    const label = id === 'nvidia' ? 'NVIDIA NIM' : PROVIDER_LABELS[id];
+    toast(v ? `${label} key saved` : `${label} disconnected`, 'success');
+  };
+
+  return (
+    <>
+      <div className="key-input">
+        <input
+          type={show ? 'text' : 'password'}
+          value={value}
+          placeholder="Paste API key"
+          spellCheck={false}
+          autoComplete="off"
+          autoFocus={autoFocus}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && commit()}
+          aria-label={`${meta.label} API key`}
+        />
+        <button type="button" aria-label={show ? 'Hide key' : 'Show key'} onClick={() => setShow((v) => !v)}>
+          {show ? <EyeOff size={14} /> : <Eye size={14} />}
+        </button>
+        {showExternalLink ? (
+          <a className="prov-link" href={meta.keysUrl} target="_blank" rel="noreferrer" data-tip={meta.tip} aria-label={`${meta.label} keys page`}>
+            <ExternalLink size={13} />
+          </a>
+        ) : null}
+      </div>
+      {saved && status === 'error' ? <div className="prov-error">{error || 'Could not load model catalog.'}</div> : null}
+    </>
+  );
+}
 
 export function OriginBadge({ origin }: { origin: CredentialOrigin }) {
   return (
@@ -109,7 +231,6 @@ export function NvidiaNimRow({
         <div className="acc-slot-main">
           <div className="acc-slot-title">
             <span className="prov-name">NVIDIA NIM</span>
-            <AccessBadge kind="free" />
             {hasNvidia ? (
               <>
                 <OriginBadge origin={nvidiaConn?.credentialOrigin ?? (settings.keySources?.nvidia === 'env' ? 'env' : 'keyring')} />
@@ -117,7 +238,9 @@ export function NvidiaNimRow({
                   {isNvidiaActive ? 'In use' : 'Connected'}
                 </span>
               </>
-            ) : null}
+            ) : (
+              <AccessBadge kind="free" />
+            )}
           </div>
         </div>
       </div>
@@ -181,7 +304,7 @@ export function OpenRouterConnectionsList({
                 <div className="acc-slot-title">
                   <span className="prov-name">{conn.label}</span>
                   <OriginBadge origin={conn.credentialOrigin} />
-                  <AccessBadge kind={freeOnly ? 'free' : 'api'} />
+                  {freeOnly ? <AccessBadge kind="free" /> : null}
                   <span className={`acc-status ${isInUse ? 'is-in-use' : 'is-standby'}`}>
                     {isInUse ? 'In use' : 'Connected'}
                   </span>
@@ -207,51 +330,6 @@ export function OpenRouterConnectionsList({
                 </Button>
               ) : null}
             </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Compact parallel switcher inside the Connection popover for 1-click switching without losing sibling connections. */
-export function ParallelConnectionsSwitch({
-  connections,
-  activeConnId,
-  settings,
-}: {
-  connections: readonly ProviderConnection[];
-  activeConnId?: string;
-  settings: Pick<ProviderConnectionsSettingsView, 'openrouterFreeOnly'>;
-}) {
-  if (!connections.length) return null;
-  return (
-    <div className="conn-parallel-list" role="group" aria-label="Connected providers">
-      {connections.map((conn) => {
-        const isInUse = activeConnId === conn.id;
-        const freeOnly = isConnectionFreeOnly(settings, conn);
-        return (
-          <div key={conn.id} className="conn-parallel-row" data-conn-id={conn.id} data-origin={conn.credentialOrigin}>
-            <span className="conn-parallel-lead">
-              <span className="conn-item-name">{conn.label}</span>
-              <OriginBadge origin={conn.credentialOrigin} />
-            </span>
-            <span className="conn-parallel-actions">
-              {conn.provider === 'openrouter' ? (
-                <Toggle
-                  checked={freeOnly}
-                  onChange={(v) => setConnectionFreeOnly(conn.id, v)}
-                  label={`Free only (${conn.label})`}
-                />
-              ) : null}
-              {isInUse ? (
-                <span className="acc-status is-in-use">In use</span>
-              ) : (
-                <Button size="sm" variant="secondary" onClick={() => activateConnection(conn)}>
-                  Use
-                </Button>
-              )}
-            </span>
           </div>
         );
       })}

@@ -201,7 +201,7 @@ export function TopBarRightMenu({
         open={subPanel === 'connected'}
         anchor={anchorRef}
         onClose={closeAll}
-        width={shownProviders.length ? 340 : 256}
+        width={340}
         label="Connected providers"
         className="provider-connections-popover"
       >

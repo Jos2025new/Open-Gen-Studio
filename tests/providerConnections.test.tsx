@@ -177,6 +177,32 @@ describe('Parallel providerConnections + connectionId + per-connection freeOnly'
     expect(useStore.getState().settings.providerConnections).toHaveLength(4);
   });
 
+  it('renders each connection once in Connection popover without duplicate banners, overlapping API+API key badges, or exposed key inputs until Key is clicked', () => {
+    setSettings({
+      keys: { openrouter: 'sk-or-single', fal: '', nanogpt: '', atlas: '', nvidia: '' },
+      keySources: { openrouter: 'keyring' },
+      providerConnections: undefined,
+      agent: {
+        ...DEFAULT_SETTINGS.agent,
+        provider: 'openrouter',
+        connectionId: 'key:openrouter',
+        model: 'openai/gpt-6-luna',
+      },
+    });
+
+    render(createElement(ConnectedProviders, { providers: ['openrouter'], onAdd: () => undefined }));
+    expect(host.querySelectorAll('[data-conn-id="key:openrouter"]')).toHaveLength(1);
+    expect(host.querySelector('.conn-agent-banner')).toBeNull();
+    expect(host.querySelectorAll('.access-badge')).toHaveLength(0);
+    expect([...host.querySelectorAll('.acc-origin')].map((el) => el.textContent)).toEqual(['API key']);
+    expect(host.querySelectorAll('.key-input')).toHaveLength(0);
+
+    const keyBtn = host.querySelector('button[aria-label="Edit OpenRouter API key"]') as HTMLButtonElement;
+    act(() => keyBtn.click());
+    expect(host.querySelectorAll('.conn-key-editor .key-input')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-conn-id="key:openrouter"]')).toHaveLength(1);
+  });
+
   it('switches connections in Models -> Director, triggers loadLlmCatalog if missing, and saves connectionId + modelId with provenance', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ accounts: [] }), { status: 200 }));
     setCatalog({

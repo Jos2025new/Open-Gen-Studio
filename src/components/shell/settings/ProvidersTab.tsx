@@ -1,121 +1,57 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Eye, EyeOff, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
+import { Bell, BellRing, ExternalLink, KeyRound, Link2, PanelTop, Plus, WandSparkles } from '../../ui/icons';
 import type { OpenRouterKeyQuota } from '../../../engine/accessTypes';
 import { askNotifyPermission } from '../../../lib/doneNotice';
 import { importEnvKeys, probeEnvKeys, saveKey, useKeyWarning, type EnvKeyCandidate } from '../../../engine/providerKeys';
-import { loadCatalogs, loadLlmCatalog, repickAgentModel } from '../../../engine/catalog';
+import { repickAgentModel } from '../../../engine/catalog';
 import { activateConnection, activateLlmProvider, activateOpenRouterFreeAgent, setConnectionFreeOnly, stopActiveAgent } from '../../../engine/llmCatalog';
 import { activeConnection, isConnectionFreeOnly, resolveProviderConnections, type CredentialOrigin } from '../../../engine/providerConnections';
 import { getCachedHostAccounts } from '../../../engine/providers/hostAccount';
 import { fetchOpenRouterQuota } from '../../../engine/providers/llm';
-import { NVIDIA_KEYS_URL } from '../../../engine/providers/nvidia';
 import { isFreeLlmModel, openUrl, startOpenRouterPkce } from '../../../engine/providers/openrouterFree';
-import { PROVIDER_SITES, REMOTE_PROVIDERS } from '../../../engine/providers/registry';
-import { PROVIDER_LABELS } from '../../../engine/providers/types';
-import type { KeyProviderId, LlmProviderId, RemoteProviderId } from '../../../engine/types';
-import { setCatalog, setSettings, toast, useStore } from '../../../store/store';
+import { REMOTE_PROVIDERS } from '../../../engine/providers/registry';
+import type { KeyProviderId, LlmProviderId } from '../../../engine/types';
+import { setSettings, toast, useStore } from '../../../store/store';
 import { AccessBadge } from '../../ui/AccessBadge';
 import { AccessBrandIcon } from '../../ui/AccessBrandIcon';
 import { Button, Toggle } from '../../ui/primitives';
 import { HostAccountsSection } from './HostAccountsSection';
 import { LocalGatewaysSection } from './LocalGatewaysSection';
 import { McpServersSection } from './McpServersSection';
-import { ActiveAgentCard, NvidiaNimRow, OpenRouterConnectionsList, OriginBadge } from './ParallelConnectionsBlock';
+import {
+  ActiveAgentCard,
+  NvidiaNimRow,
+  OpenRouterConnectionsList,
+  OriginBadge,
+  ProviderKeyInput,
+  activateProviderById,
+  providerMeta,
+  refreshCatalogsForProviders,
+} from './ParallelConnectionsBlock';
 import { SetGroup, SetRow } from './SettingsRows';
-
-function providerMeta(id: KeyProviderId) {
-  if (id === 'nvidia') {
-    return {
-      label: 'NVIDIA NIM (Dev credits)',
-      keysUrl: NVIDIA_KEYS_URL,
-      tip: 'Free developer credits on build.nvidia.com',
-      accessKind: 'free' as const,
-    };
-  }
-  return {
-    label: PROVIDER_LABELS[id],
-    keysUrl: PROVIDER_SITES[id].keys,
-    tip: 'Get an API key',
-    accessKind: 'api' as const,
-  };
-}
-
-function refreshCatalogsForProviders(providers: KeyProviderId[], opts: { connected: boolean; preferRemote: boolean }) {
-  const remoteIds = providers.filter((p): p is RemoteProviderId => p !== 'nvidia');
-  if (remoteIds.length > 0) {
-    setCatalog((c) => ({
-      schemas: Object.fromEntries(
-        Object.entries(c.schemas).filter(([ref]) => !remoteIds.some((id) => ref.startsWith(`${id}::`))),
-      ),
-    }));
-    void loadCatalogs({ force: true, preferRemote: opts.preferRemote });
-  }
-  if (!opts.connected) return;
-  for (const id of providers) {
-    if (id === 'nvidia' || id === 'openrouter' || id === 'nanogpt' || id === 'atlas') {
-      void loadLlmCatalog(id);
-    }
-  }
-}
 
 export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id: KeyProviderId; autoFocus?: boolean; showAgentUse?: boolean }) {
   const saved = useStore((s) => s.settings.keys[id] ?? '');
   const keySource = useStore((s) => s.settings.keySources?.[id]);
   const agentProvider = useStore((s) => s.settings.agent.provider);
-  const openrouterFreeOnly = useStore((s) => Boolean(s.settings.openrouterFreeOnly));
   const status = useStore((s) => (id === 'nvidia' ? s.catalog.llmStatus.nvidia : s.catalog.status[id]));
-  const error = useStore((s) => (id === 'nvidia' ? undefined : s.catalog.errors[id]));
   const count = useStore((s) =>
     id === 'nvidia'
       ? (s.catalog.llm.nvidia?.length ?? 0)
       : Object.values(s.catalog.models).filter((m) => m.provider === id).length,
   );
-  const [value, setValue] = useState(saved);
-  const [show, setShow] = useState(false);
-  useEffect(() => setValue(saved), [saved]);
 
   const meta = providerMeta(id);
   const isAgentLlm = id !== 'fal';
   const isInUse = isAgentLlm && agentProvider === id;
   const origin: CredentialOrigin = keySource === 'env' ? 'env' : keySource === 'oauth' ? 'oauth' : 'keyring';
-
-  const activateThisProvider = (loadCatalog = true) => {
-    if (id === 'fal') return;
-    if (id === 'openrouter' && openrouterFreeOnly) {
-      activateOpenRouterFreeAgent({ loadCatalog });
-      toast('OpenRouter Free is active for your agent', 'success');
-    } else {
-      activateLlmProvider(id, { loadCatalog });
-      toast(`${meta.label.replace(' (Dev credits)', '')} is active for your agent`, 'success');
-    }
-  };
-
-  const commit = async () => {
-    const v = value.trim();
-    if (v === saved) return;
-    const wasConnected = Boolean(saved);
-    const shouldActivate = Boolean(v) && isAgentLlm && (!wasConnected || agentProvider === 'offline');
-    await saveKey(id, v);
-    refreshCatalogsForProviders([id], { connected: Boolean(v), preferRemote: Boolean(v) && !wasConnected });
-    if (shouldActivate) {
-      activateThisProvider(false);
-      return;
-    }
-    if (!v && isAgentLlm && useStore.getState().settings.agent.provider === id) {
-      stopActiveAgent();
-    }
-    const label = id === 'nvidia' ? 'NVIDIA NIM' : PROVIDER_LABELS[id];
-    toast(v ? `${label} key saved` : `${label} disconnected`, 'success');
-  };
-
   const dot = !saved ? 'off' : status === 'error' ? 'error' : isAgentLlm && !isInUse ? 'standby' : status === 'ready' ? 'ready' : 'busy';
   return (
     <div className="prov-row" data-provider={id}>
       <div className="prov-head">
         <span className={`dot dot-${dot}`} />
         <span className="prov-name">{meta.label}</span>
-        <AccessBadge kind={meta.accessKind} />
-        {saved ? <OriginBadge origin={origin} /> : null}
+        {saved ? <OriginBadge origin={origin} /> : <AccessBadge kind={meta.accessKind} />}
         {saved && isAgentLlm ? (
           <span className={`acc-status ${isInUse ? 'is-in-use' : 'is-standby'}`}>
             {isInUse ? 'In use' : 'Connected'}
@@ -131,7 +67,7 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
                 : 'Loading…'}
         </span>
         {showAgentUse && saved && isAgentLlm && !isInUse ? (
-          <Button size="sm" variant={agentProvider === 'offline' ? 'primary' : 'secondary'} onClick={() => activateThisProvider()}>
+          <Button size="sm" variant={agentProvider === 'offline' ? 'primary' : 'secondary'} onClick={() => activateProviderById(id)}>
             Use
           </Button>
         ) : null}
@@ -139,24 +75,7 @@ export function ProviderRow({ id, autoFocus = false, showAgentUse = true }: { id
           <ExternalLink size={13} />
         </a>
       </div>
-      <div className="key-input">
-        <input
-          type={show ? 'text' : 'password'}
-          value={value}
-          placeholder="Paste API key"
-          spellCheck={false}
-          autoComplete="off"
-          autoFocus={autoFocus}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-          aria-label={`${meta.label} API key`}
-        />
-        <button type="button" aria-label={show ? 'Hide key' : 'Show key'} onClick={() => setShow((v) => !v)}>
-          {show ? <EyeOff size={14} /> : <Eye size={14} />}
-        </button>
-      </div>
-      {saved && status === 'error' ? <div className="prov-error">{error || 'Could not load model catalog.'}</div> : null}
+      <ProviderKeyInput id={id} autoFocus={autoFocus} />
     </div>
   );
 }
@@ -276,8 +195,14 @@ export function ProvidersTab() {
             <div className="acc-hero-copy">
               <div className="acc-slot-title">
                 <span className="prov-name">OpenRouter</span>
-                <AccessBadge kind={orFreeFlag ? 'free' : 'api'} />
-                {singleOrConn ? <OriginBadge origin={singleOrConn.credentialOrigin} /> : null}
+                {singleOrConn ? (
+                  <>
+                    <OriginBadge origin={singleOrConn.credentialOrigin} />
+                    {orFreeFlag ? <AccessBadge kind="free" /> : null}
+                  </>
+                ) : (
+                  <AccessBadge kind={orFreeFlag ? 'free' : 'api'} />
+                )}
                 {hasOr ? (
                   <span className={`acc-status ${isOrActive ? 'is-in-use' : 'is-standby'}`}>
                     {isOrActive ? 'In use' : 'Connected'}
@@ -425,7 +350,6 @@ export function ProvidersTab() {
                 <div className="acc-slot-title">
                   <span className="dot dot-ready" role="img" aria-label="Connected" data-tip="Connected" />
                   <span className="prov-name">{meta.label}</span>
-                  <AccessBadge kind={meta.accessKind} />
                   <OriginBadge origin={extraOrigin} />
                   {p !== 'fal' ? (
                     <span className={`acc-status ${isExtraInUse ? 'is-in-use' : 'is-standby'}`}>
