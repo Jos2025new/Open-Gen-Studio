@@ -2,7 +2,7 @@ import { ReuseButton } from '../assets/ReuseButton';
 import { TextTile } from '../assets/TextTile';
 import { useEta } from '../ui/useEta';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ArrowRight, ChevronDown, X, ArrowUpDown, CircleAlert, LayoutGrid, MousePointerClick, RefreshCw, RotateCw, ListFilter, Eye, EyeOff, Star } from '../ui/icons';
+import { ArrowRight, ArrowUpDown, CheckSquare, ChevronDown, CircleAlert, Funnel, LayoutGrid, RotateCcw, RotateCw, Star, X } from '../ui/icons';
 import { setUi, toast, useStore } from '../../store/store';
 import { isAbort } from '../../lib/http';
 import { retryGeneration } from '../../engine/jobs';
@@ -62,6 +62,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
   };
   const reset = () => { setKind('all'); setScope(studio ? 'session' : 'all'); setSort('newest'); setUi({ tileSize: TILE_DEFAULT }); setLayout('grid'); setStarred(false); setShowFailed(false); setSelecting(false); setSelected([]); };
   const filtered = kind !== 'all' || scope !== (studio ? 'session' : 'all');
+  const viewChanged = filtered || sort !== 'newest' || tile !== TILE_DEFAULT || layout !== 'grid' || starred || showFailed;
   const live = rows.ongoing.length > 0;
   const [running, setRunning] = useState(live);
   // The batch start comes from the store (the plan's earliest generation) and belongs to this session and scope, not to this mount.
@@ -85,16 +86,16 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
   return <section className={`space-board ${studio ? 'is-studio' : ''} ${doneOpen ? '' : 'is-done-folded'} ${running ? 'is-running' : ''}`} aria-label="Generated assets">
     <header className="space-board-head">
       <div className="space-board-tools">
-        <IconButton icon={RefreshCw} label="Reset view" size="sm" onClick={reset} />
         {studio ? null : <h2 className="space-board-title">Generations</h2>}
-        <IconButton ref={filter.ref} icon={ListFilter} label="Filter by" size="sm" active={filter.open || filtered} onClick={filter.toggle} />
+        <IconButton ref={filter.ref} icon={Funnel} label="Filter by" size="sm" active={filter.open || filtered} onClick={filter.toggle} />
         <IconButton ref={order.ref} icon={ArrowUpDown} label="Sort" size="sm" active={order.open || sort !== 'newest'} onClick={order.toggle} />
         <IconButton ref={view.ref} icon={LayoutGrid} label="View" size="sm" active={view.open || tile !== TILE_DEFAULT || layout !== 'grid'} onClick={view.toggle} />
+        {viewChanged ? <IconButton icon={RotateCcw} label="Reset view" size="sm" onClick={reset} /> : null}
       </div>
       <div className="space-board-tools">
         <IconButton icon={Star} label="Favorites only" size="sm" active={starred} aria-pressed={starred} onClick={() => setStarred(!starred)} />
-        <IconButton icon={MousePointerClick} label="Select" size="sm" active={selecting} aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setSelected([]); }} />
-        <IconButton icon={showFailed ? Eye : EyeOff} label={showFailed ? "Hide failed" : "Show failed"} size="sm" active={showFailed} aria-pressed={showFailed} onClick={() => setShowFailed(!showFailed)} />
+        <IconButton icon={CheckSquare} label="Select" size="sm" active={selecting} aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setSelected([]); }} />
+        <IconButton icon={CircleAlert} label={showFailed ? "Hide failed" : "Show failed"} size="sm" active={showFailed} aria-pressed={showFailed} onClick={() => setShowFailed(!showFailed)} />
         {onClose ? <IconButton icon={X} label="Close board" size="sm" onClick={onClose} /> : null}
       </div>
     </header>

@@ -8,7 +8,7 @@
 .space-panel-head .space-mode-btn:hover { color: var(--text); }
 .space-panel-head .space-mode-btn.is-active { background: var(--surface-3); color: var(--text); font-weight: 600; }
 .space-panel-title { margin: 0; font-size: var(--fs-l); font-weight: 600; color: var(--text); }
-.space-board-title { margin: 0 var(--sp-2); font-size: var(--fs-m); font-weight: 500; color: var(--text-2); }
+.space-board-title { margin: 0 var(--sp-2) 0 0; font-size: var(--fs-s); font-weight: 500; color: var(--text-3); }
 .space-tabs { display: flex; gap: 0.1875rem; margin: 0 var(--sp-4) var(--sp-3); padding: 0.1875rem; border: 0; border-radius: 0.75rem; background: var(--surface); }
 .space-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); height: 2rem; border-radius: 0.5625rem; color: var(--text-3); font-size: var(--fs-s); font-weight: 500; transition: background 0.14s ease, color 0.14s ease; }
 .space-tab:hover { color: var(--text); background: var(--surface-2); }
