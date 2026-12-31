@@ -175,9 +175,12 @@ export function TopBar({
     setUi({ settingsOpen: false });
   };
 
+  const showStudioReopen = !hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat';
   const rightActions = (
     <>
       <div id="workspace-actions" className="topbar-slot" ref={slotRef} />
+      {showStudioReopen ? <StudioReopen /> : null}
+      <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />
       {!(narrow && (hideSessionChrome || inMobileLibrary || studioHubOpen)) && (
         <TopBarRightMenu
           open={menuPop.open}
@@ -244,11 +247,9 @@ export function TopBar({
         </>}
       </div>
       <div className="topbar-right">
-        {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat'
+        {showStudioReopen
           ? <div className="cp-topbar-pill">{rightActions}</div>
           : rightActions}
-        {!hideSessionChrome && !home && !omni && !studioHubOpen && workspace === 'chat' ? <StudioReopen /> : null}
-        <div id="workspace-actions-end" className="topbar-slot topbar-slot-end" />
       </div>
     </header>
   );

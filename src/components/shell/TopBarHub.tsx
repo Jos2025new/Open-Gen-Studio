@@ -2,7 +2,7 @@ import { useMemo, useState, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   Archive, ArchiveRestore, ChartNoAxesColumn, ChevronRight, Eye, EyeOff,
-  LayoutGrid, MoreHorizontal, Pencil, Pin, PinOff, Trash,
+  LayoutGrid, EllipsisVertical, Pencil, Pin, PinOff, Trash,
 } from '../ui/icons';
 import type { RemoteProviderId } from '../../engine/types';
 import { deleteSession } from '../../engine/actions';
@@ -107,7 +107,7 @@ export function TopBarRightMenu({
           onToggle();
         }}
       >
-        <MoreHorizontal size={16} />
+        <EllipsisVertical size={16} />
         <span
           className={`topbar-more-dot ${runningCount > 0 ? 'is-busy' : link.on ? 'is-on' : 'is-off'}`}
           aria-hidden="true"
