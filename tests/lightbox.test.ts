@@ -113,11 +113,13 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     expect(host.querySelector('.lb-side')).toBeNull();
     expect(host.querySelector('.lb-stage')).toBeTruthy();
 
-    // 2. Top-right cluster keeps Edit photo (for images) + icons in exact order
+    // 2. Top-left has Close (Esc) and top-right cluster keeps Edit photo (for images) + 5 action icons in exact order
+    const topLeft = host.querySelector('.lb-top-left')!;
+    expect(topLeft).toBeTruthy();
     const topCluster = host.querySelector('.lb-top-actions')!;
     expect(topCluster).toBeTruthy();
     const topLabels = [...topCluster.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-    expect(topLabels).toEqual(['Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
+    expect(topLabels).toEqual(['Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info']);
 
     // Closed by default
     expect(host.querySelector('.lb-info-panel')).toBeNull();
@@ -136,7 +138,7 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
     expect(useStore.getState().ui.lightboxInfo).toBe(true);
 
     // Close and reopen viewer -> remembers open state for the session
-    const closeBtn = topCluster.querySelector<HTMLButtonElement>('[aria-label="Close (Esc)"]')!;
+    const closeBtn = topLeft.querySelector<HTMLButtonElement>('[aria-label="Close (Esc)"]')!;
     act(() => closeBtn.click());
     expect(host.querySelector('[role="dialog"][aria-label="Viewer"]')).toBeNull();
 
@@ -317,8 +319,10 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
       root.render(createElement(Lightbox));
     });
 
+    const leftLabels = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-left button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    expect(leftLabels).toEqual(['Close (Esc)', 'Undo version', 'Redo version', 'Version history']);
     const topLabels = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-    expect(topLabels).toEqual(['Undo version', 'Redo version', 'Version history', 'Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info', 'Close (Esc)']);
+    expect(topLabels).toEqual(['Edit photo', 'Download', 'Favorite', 'Attach to prompt', 'Send to', 'Info']);
 
     const undoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Undo version"]')!;
     const redoBtn = host.querySelector<HTMLButtonElement>('[aria-label="Redo version"]')!;

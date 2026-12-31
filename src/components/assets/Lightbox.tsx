@@ -1,6 +1,6 @@
 import { Model3DViewer } from './Model3DViewer';
 import { useEffect, useState } from 'react';
-import { ChevronsLeft, ChevronsRight, History, Info, Redo2, RotateCcw, SlidersHorizontal, Undo2, X } from '../ui/icons';
+import { ArrowLeft, ChevronsLeft, ChevronsRight, History, Info, Redo2, RotateCcw, SlidersHorizontal, Undo2 } from '../ui/icons';
 import { openAssetInDesigner } from '../../engine/design/actions';
 import { jumpToAssetRevision, normalizeAssetRevisions, redoAssetRevision, revertAssetToOriginal, undoAssetRevision } from '../../engine/assetRevisions';
 import { formatDateTime } from '../../lib/format';
@@ -104,12 +104,13 @@ export function Lightbox() {
             </button>
           ) : null}
         </div>
-        {ids.length > 1 ? (
-          <span className="lb-count num">
-            {index + 1} / {ids.length}
-          </span>
-        ) : null}
-        <div className="lb-top-actions">
+        <div className="lb-top-left">
+          <IconButton icon={ArrowLeft} label="Close (Esc)" size="sm" onClick={close} />
+          {ids.length > 1 ? (
+            <span className="lb-count num">
+              {index + 1} / {ids.length}
+            </span>
+          ) : null}
           {project ? (
             <ProjectBadge
               project={project}
@@ -120,12 +121,14 @@ export function Lightbox() {
             />
           ) : null}
           {hasHistory ? (
-            <>
+            <div className="lb-history-controls">
               <IconButton icon={Undo2} label="Undo version" size="sm" disabled={revIndex <= 0 || revBusy} onClick={() => void runRev(() => undoAssetRevision(assetId))} />
               <IconButton icon={Redo2} label="Redo version" size="sm" disabled={revIndex >= versions.length - 1 || revBusy} onClick={() => void runRev(() => redoAssetRevision(assetId))} />
               <IconButton icon={History} label="Version history" size="sm" active={historyOpen} aria-pressed={historyOpen} onClick={toggleHistory} />
-            </>
+            </div>
           ) : null}
+        </div>
+        <div className="lb-top-actions">
           {asset.kind === 'image' ? (
             <Button
               size="sm"
@@ -147,7 +150,6 @@ export function Lightbox() {
           <AttachButton assetId={assetId} />
           <SendToMenu assetId={assetId} />
           <IconButton icon={Info} label="Info" size="sm" active={infoOpen} aria-pressed={infoOpen} onClick={toggleInfo} />
-          <IconButton icon={X} label="Close (Esc)" size="sm" onClick={close} />
         </div>
         {hasHistory && historyOpen ? (
           <aside className="lb-info-panel lb-history-panel" aria-label="Version history">
