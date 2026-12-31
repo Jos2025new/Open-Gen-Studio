@@ -38,17 +38,23 @@ export function Lightbox() {
   const lb = useStore((s) => s.ui.lightbox);
   const infoOpen = useStore((s) => Boolean(s.ui.lightboxInfo));
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [stripOpen, setStripOpen] = useState(false);
   const [revBusy, setRevBusy] = useState(false);
   const ids = lb?.assetIds ?? [];
   const index = lb ? Math.min(lb.index, ids.length - 1) : 0;
   const assetId = ids[index];
-  const asset = useStore((s) => (assetId ? s.assets[assetId] : undefined));
+  const assets = useStore((s) => s.assets);
+  const asset = assetId ? assets[assetId] : undefined;
   const generation = useStore((s) => (asset?.generationId ? s.generations[asset.generationId] : undefined));
   const project = useStore((s) => (asset?.projectId ? s.projects[asset.projectId] : undefined));
 
   useEffect(() => {
     setHistoryOpen(false);
   }, [assetId]);
+
+  useEffect(() => {
+    if (!lb || ids.length <= 1) setStripOpen(false);
+  }, [lb, ids.length]);
 
   useEffect(() => {
     if (!lb) return;
@@ -75,8 +81,20 @@ export function Lightbox() {
   const toggleHistory = () => {
     const next = !historyOpen;
     setHistoryOpen(next);
-    if (next && infoOpen) setUi({ lightboxInfo: false });
+    if (next) {
+      setStripOpen(false);
+      if (infoOpen) setUi({ lightboxInfo: false });
+    }
   };
+  const toggleStrip = () => {
+    const next = !stripOpen;
+    setStripOpen(next);
+    if (next) setHistoryOpen(false);
+  };
+  // Newest items at the top, older below (breaks ties by descending index).
+  const stripEntries = ids.length > 1
+    ? ids.map((id, idx) => ({ id, idx, t: assets[id]?.createdAt ?? 0 })).sort((a, b) => (b.t - a.t) || (b.idx - a.idx))
+    : [];
   const runRev = async (fn: () => Promise<boolean>) => {
     if (revBusy) return;
     setRevBusy(true);
@@ -89,7 +107,7 @@ export function Lightbox() {
 
   return (
     <div className="lightbox" role="dialog" aria-label="Viewer">
-      <div className="lb-stage" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div className={`lb-stage${stripOpen ? ' has-strip' : ''}`} onClick={(e) => e.target === e.currentTarget && close()}>
         {/* The frame is as big as the picture, so « » sit right beside it. */}
         <div className={`lb-frame ${asset.kind === 'model3d' ? 'is-3d' : ''}`} onClick={(e) => e.target === e.currentTarget && close()}>
           {asset.kind === 'model3d' ? <Model3DViewer key={assetId} assetId={assetId} /> : <AssetMedia key={assetId} assetId={assetId} fit="contain" controls={asset.kind !== 'image'} className="lb-media" />}
@@ -104,12 +122,39 @@ export function Lightbox() {
             </button>
           ) : null}
         </div>
+        {stripOpen && stripEntries.length > 1 ? (
+          <aside className="lb-strip" aria-label="Thumbnails">
+            <div className="lb-strip-list">
+              {stripEntries.map(({ id, idx }) => {
+                const current = idx === index;
+                return (
+                  <button
+                    key={`${id}-${idx}`}
+                    type="button"
+                    className={`lb-strip-item${current ? ' is-current' : ''}`}
+                    aria-label={`View item ${idx + 1} of ${ids.length}`}
+                    aria-current={current ? 'true' : undefined}
+                    onClick={() => setUi({ lightbox: { ...lb, index: idx } })}
+                  >
+                    <VersionThumb assetId={id} />
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        ) : null}
         <div className="lb-top-left">
           <IconButton icon={ArrowLeft} label="Close (Esc)" size="sm" onClick={close} />
           {ids.length > 1 ? (
-            <span className="lb-count num">
+            <button
+              type="button"
+              className={`lb-count lb-count-btn num${stripOpen ? ' is-active' : ''}`}
+              aria-label="Toggle thumbnails"
+              aria-expanded={stripOpen}
+              onClick={toggleStrip}
+            >
               {index + 1} / {ids.length}
-            </span>
+            </button>
           ) : null}
           {project ? (
             <ProjectBadge

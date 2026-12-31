@@ -384,4 +384,37 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
 
     cleanup();
   });
+
+  it('toggles a vertical thumbnail strip from the counter, ordered newest-first, and jumps to clicked items', () => {
+    const sessionId = useStore.getState().activeSessionId;
+    blobs.set('img2', new Blob(['img2'], { type: 'image/png' }));
+    act(() => {
+      useStore.setState((st) => ({
+        assets: {
+          ...st.assets,
+          img2: { id: 'img2', kind: 'image', mime: 'image/png', width: 512, height: 512, sessionId, origin: 'generated', createdAt: 999, stored: true, favorite: false },
+        },
+        ui: { ...st.ui, lightbox: { assetIds: ['img1', 'img2'], index: 0 } },
+      }));
+      root.render(createElement(Lightbox));
+    });
+
+    const counter = host.querySelector<HTMLButtonElement>('.lb-count-btn')!;
+    expect(counter).toBeTruthy();
+    expect(counter.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('.lb-strip')).toBeNull();
+
+    act(() => counter.click());
+    expect(counter.getAttribute('aria-expanded')).toBe('true');
+    const items = [...host.querySelectorAll<HTMLButtonElement>('.lb-strip-item')];
+    expect(items).toHaveLength(2);
+    // img2 has createdAt=999 > img1 createdAt=100, so item 2 appears first (top)
+    expect(items[0].getAttribute('aria-label')).toBe('View item 2 of 2');
+    expect(items[1].getAttribute('aria-label')).toBe('View item 1 of 2');
+
+    act(() => items[0].click());
+    expect(useStore.getState().ui.lightbox?.index).toBe(1);
+
+    cleanup();
+  });
 });
