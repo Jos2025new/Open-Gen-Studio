@@ -66,7 +66,7 @@ export { CropIcon as Crop } from '@phosphor-icons/react';
 export { DatabaseIcon as Database } from '@phosphor-icons/react';
 export { DiceFiveIcon as Dices } from '@phosphor-icons/react';
 export { CurrencyDollarIcon as DollarSign } from '@phosphor-icons/react';
-export { DownloadIcon as Download } from '@phosphor-icons/react';
+export { DownloadSimpleIcon as Download } from '@phosphor-icons/react';
 export { CompassToolIcon as DraftingCompass } from '@phosphor-icons/react';
 export { DropIcon as Droplet } from '@phosphor-icons/react';
 export { DropHalfIcon as Droplets } from '@phosphor-icons/react';
