@@ -10,39 +10,40 @@
 .lb-top-left,
 .lb-top-actions {
   position: absolute;
-  top: 0.75rem;
+  top: 0.5rem;
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: 0;
   padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
 }
 .lb-top-left {
-  left: 1rem;
-  gap: 0.375rem;
+  left: 0.75rem;
+  gap: 0.25rem;
 }
 .lb-history-controls {
   display: inline-flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: 0;
   padding-left: 0.25rem;
   border-left: 1px solid rgb(255 255 255 / 0.12);
 }
 .lb-top-left .icon-btn,
 .lb-top-actions .icon-btn {
-  width: 2rem;
-  height: 2rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 999px;
-  color: rgb(255 255 255 / 0.86);
+  color: rgb(255 255 255 / 0.9);
   background: transparent;
 }
 .lb-top-left .icon-btn svg,
 .lb-top-actions .icon-btn svg {
-  width: 1rem;
-  height: 1rem;
+  width: 1.1875rem;
+  height: 1.1875rem;
+  stroke-width: 1.9;
 }
 .lb-top-left .icon-btn:hover:not(:disabled),
 .lb-top-left .icon-btn.is-active,

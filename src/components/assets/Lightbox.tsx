@@ -130,9 +130,10 @@ export function Lightbox() {
         </div>
         <div className="lb-top-actions">
           {asset.kind === 'image' ? (
-            <Button
-              size="sm"
+            <IconButton
               icon={SlidersHorizontal}
+              label="Edit photo"
+              size="sm"
               onClick={() => {
                 setUi({ lightbox: null });
                 void openAssetInDesigner(useStore.getState().activeSessionId, assetId).then(() => {
@@ -141,9 +142,7 @@ export function Lightbox() {
                   }
                 });
               }}
-            >
-              Edit photo
-            </Button>
+            />
           ) : null}
           <DownloadButton assetId={assetId} />
           <FavoriteButton assetId={assetId} />

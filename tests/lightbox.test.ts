@@ -177,7 +177,7 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
         root.render(createElement(Lightbox));
       });
       const editPhotoBtn = [...host.querySelectorAll<HTMLButtonElement>('.lb-top-actions button')].find(
-        (b) => b.textContent?.trim() === 'Edit photo',
+        (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === 'Edit photo',
       )!;
       expect(editPhotoBtn).toBeTruthy();
       await act(async () => {
