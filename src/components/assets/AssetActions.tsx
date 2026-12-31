@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useRef, useState } from 'react';
-import type { IconProps, LucideIcon } from '../ui/icons';
+import { useEffect, useRef, useState } from 'react';
+import type { LucideIcon } from '../ui/icons';
 import {
   ArrowLeft,
   Camera,
@@ -371,12 +371,10 @@ export function SendToMenu({ assetId, size = 'sm' }: { assetId: string; size?: '
   );
 }
 
-const FilledStar = forwardRef<SVGSVGElement, IconProps>((p, ref) => <Star ref={ref} {...p} fill="currentColor" />);
-
 /** Favorite and download as their own buttons. */
 export function FavoriteButton({ assetId, size = 'sm' }: { assetId: string; size?: 'sm' | 'md' }) {
   const favorite = useStore((s) => Boolean(s.assets[assetId]?.favorite));
-  return <IconButton icon={favorite ? FilledStar : Star} label={favorite ? 'Remove favorite' : 'Favorite'} size={size} active={favorite} className="fav-btn" onClick={() => toggleFavorite(assetId)} />;
+  return <IconButton icon={Star} label={favorite ? 'Remove favorite' : 'Favorite'} size={size} active={favorite} className="fav-btn" onClick={() => toggleFavorite(assetId)} />;
 }
 
 /** Attach this file to the prompt (as a reference, start frame or input, depending on the mode). */

@@ -221,7 +221,7 @@ function AssetTile({ assetId, asset, lightboxIds, selecting, selected, setSelect
       : setUi({ lightbox: { assetIds: lightboxIds, index: lightboxIds.indexOf(assetId) } })}>
     <KindBackdrop kind={asset?.kind} />
     <AssetMedia assetId={assetId} hoverPlay={false} autoPlay={false} draggable={false} />
-    {showFavorite && asset?.favorite ? <Star size={12} className="space-tile-star" aria-label="Favorite" /> : null}
+    {showFavorite && asset?.favorite ? <Star size={12} fill="currentColor" className="space-tile-star" aria-label="Favorite" /> : null}
   </button>;
 }
 
