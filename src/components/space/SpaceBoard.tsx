@@ -90,7 +90,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
         <button
           ref={view.ref}
           type="button"
-          className={`browser-icon-pill${view.open || viewChanged ? ' is-on' : ''}`}
+          className={`browser-icon-pill${view.open ? ' is-open' : ''}${viewChanged ? ' has-dot' : ''}`}
           aria-label="View"
           aria-haspopup="dialog"
           aria-expanded={view.open}
@@ -98,11 +98,10 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
           onClick={view.toggle}
         >
           <SlidersHorizontal size={15} strokeWidth={1.75} />
-          {viewChanged ? <span className="browser-icon-dot" aria-hidden="true" /> : null}
         </button>
         <button
           type="button"
-          className={`browser-pill-btn${selecting ? ' is-on' : ''}`}
+          className={`browser-select-pill${selecting ? ' is-active' : ''}`}
           aria-label="Select"
           aria-pressed={selecting}
           onClick={() => { setSelecting(!selecting); setSelected([]); }}
