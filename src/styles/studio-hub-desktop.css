@@ -39,8 +39,24 @@
     flex: 1;
     min-height: 0;
     width: 100%;
-    max-width: 64rem;
+    max-width: 52rem;
     margin: 0 auto;
+    padding: 0 1rem;
+  }
+
+  .studio-sessions-hub .browser-head {
+    padding: 1.5rem 0.75rem 0.875rem;
+  }
+
+  .studio-sessions-hub .browser-title {
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .studio-sessions-hub .gallery-controls {
+    border-bottom: 0;
+    padding-top: 0.25rem;
   }
 
   .studio-sessions-hub .sessions.layout-card .session-list {

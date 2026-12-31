@@ -93,13 +93,11 @@
 .pc-row .pc-tools .icon-btn { background: none; color: var(--text-3); backdrop-filter: none; }
 .pc-row .pc-tools .icon-btn:hover { color: var(--text); }
 .pc-row .pc-hover { opacity: 1; }
-/* List: light rows like a file list — no filled blocks; the checkbox shows on hover, focus or while selecting. */
-/* Each row is a soft framed strip, as in a file manager: the checkbox stays faintly present, the title leads, the
-   first column (model or mode) comes next, and dates and counts stay quiet. Library and Sessions share it. */
-.pc-row { padding: 0.375rem 0.625rem; border: 1px solid var(--border); border-radius: 8px; background: none; }
+/* List: calm tonal cards (borderless by default, subtle surface lift on hover) shared by Library and Sessions. */
+.pc-row { padding: 0.625rem 1rem; border: 1px solid transparent; border-radius: 0.875rem; background: color-mix(in srgb, var(--surface) 78%, var(--bg-canvas)); transition: background 0.14s ease, border-color 0.14s ease; }
 .pc-row:hover, .pc-row:focus-within { background: var(--surface-2); }
 .pc-row.is-selected { background: var(--surface-2); border-color: var(--accent); box-shadow: none; }
-.pc-row.is-active { border-color: var(--border-strong); box-shadow: none; }
+.pc-row.is-active { background: var(--surface-2); border-color: color-mix(in srgb, var(--border-strong) 55%, transparent); box-shadow: none; }
 .pc-row .pc-check { color: var(--text-3); opacity: .45; }
 .pc-row:hover .pc-check, .pc-row:focus-within .pc-check, .pc-row.is-selecting .pc-check, .pc-row.is-selected .pc-check { opacity: 1; }
 .pc-row .pc-info-title { overflow: hidden; font-size: var(--fs-m); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -246,9 +244,9 @@
 .pc-row:is(:hover, :focus-within) .pc-go { opacity: 1; }
 .pc-row .pc-go:hover { background: var(--surface-hover); }
 /* Rows borrow the cards' hierarchy without their fade: a larger cover, a bolder title and the main action as a pill on hover. */
-.pc-cols .pc-row { padding-top: 0.4375rem; padding-bottom: 0.4375rem; }
-.pc-cols .pc-row .pc-thumb { width: 2.75rem; height: 2.75rem; border-radius: 8px; }
-.pc-cols .pc-row .pc-info-title { font-weight: 600; }
+.pc-cols .pc-row { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+.pc-cols .pc-row .pc-thumb { width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; }
+.pc-cols .pc-row .pc-info-title { font-weight: 500; }
 /* The sort strip scrolls under its end (show hidden, show archived): the strip has no right padding, so nothing shows
    past the end, and the end fades the labels that slide beneath it. */
 .pc-sort-strip { padding-right: 0; }
