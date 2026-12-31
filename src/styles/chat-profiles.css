@@ -91,19 +91,7 @@
 }
 
 .cp-header-profile.is-topbar .cp-header-sub {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-s);
-  color: var(--text-3);
-  line-height: 1.2;
-}
-
-.cp-header-profile.is-topbar .cp-header-sub::before {
-  content: '· ';
-  color: var(--text-4);
+  display: none;
 }
 
 /* 4-squares Space Tabs Switcher (Chrome-style per-session spaces, max 1 per type) */
