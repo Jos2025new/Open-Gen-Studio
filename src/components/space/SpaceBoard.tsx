@@ -2,7 +2,7 @@ import { ReuseButton } from '../assets/ReuseButton';
 import { TextTile } from '../assets/TextTile';
 import { useEta } from '../ui/useEta';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ArrowRight, ChevronDown, CircleAlert, RotateCw, SlidersHorizontal, Star, X } from '../ui/icons';
+import { ArrowRight, CheckSquare, ChevronDown, CircleAlert, RotateCw, SlidersHorizontal, Star, X } from '../ui/icons';
 import { setUi, toast, useStore } from '../../store/store';
 import { isAbort } from '../../lib/http';
 import { retryGeneration } from '../../engine/jobs';
@@ -40,6 +40,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const view = usePopover();
+  const manage = usePopover();
 
   const rows = useMemo(() => splitBoard(generations, assets, { kind, status: 'all', q: '', sort, starred, showFailed, place: place ?? 'workspace', scope: scope === 'all' ? 'all' : { sessionId } }), [generations, assets, kind, sort, starred, showFailed, place, scope, sessionId]);
   const retriedIds = useMemo(() => retriedGenerationIds(generations), [generations]);
@@ -99,18 +100,45 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
         >
           <SlidersHorizontal size={15} strokeWidth={1.75} />
         </button>
-        <button
-          type="button"
-          className={`browser-select-pill${selecting ? ' is-active' : ''}`}
-          aria-label="Select"
-          aria-pressed={selecting}
-          onClick={() => { setSelecting(!selecting); setSelected([]); }}
-        >
-          {selecting ? 'Done' : 'Select'}
-        </button>
+        {selecting ? (
+          <button
+            type="button"
+            className="browser-select-pill is-active"
+            aria-label="Done"
+            aria-pressed
+            onClick={() => { setSelecting(false); setSelected([]); }}
+          >
+            Done
+          </button>
+        ) : (
+          <button
+            ref={manage.ref}
+            type="button"
+            className={`browser-select-pill${manage.open ? ' is-active' : ''}`}
+            aria-label="Manage"
+            aria-haspopup="menu"
+            aria-expanded={manage.open}
+            onClick={manage.toggle}
+          >
+            Manage
+          </button>
+        )}
         {onClose ? <IconButton icon={X} label="Close board" size="sm" onClick={onClose} /> : null}
       </div>
     </header>
+    <Popover open={manage.open} anchor={manage.ref} onClose={manage.close} width={200} align="end" placement="bottom-start" label="Manage">
+      <div className="pc-menu" role="menu">
+        <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { manage.close(); setSelecting(true); setSelected([]); }}>
+          <CheckSquare size={15} /><span>Select</span>
+        </button>
+        <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { manage.close(); setStarred(!starred); }}>
+          <Star size={15} {...(starred ? { fill: 'currentColor' } : {})} /><span>{starred ? 'Show all' : 'Favorites only'}</span>
+        </button>
+        <button type="button" role="menuitem" className="pc-menu-item" onClick={() => { manage.close(); setShowFailed(!showFailed); }}>
+          <CircleAlert size={15} /><span>{showFailed ? 'Hide failed' : 'Show failed'}</span>
+        </button>
+      </div>
+    </Popover>
     <Popover open={view.open} anchor={view.ref} onClose={view.close} width={300} label="View">
       <div className="sessions-view">
         <div className="sv-row"><span className="sv-label">Show</span>

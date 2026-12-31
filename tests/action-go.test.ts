@@ -61,8 +61,13 @@ describe('Go on the board', () => {
   const q = (sel: string) => host.querySelector<HTMLElement>(sel);
   const chip = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('.space-ops .chip')].find((c) => c.textContent?.trim() === label)!;
   const go = () => host.querySelector('.space-go');
-  const select = () => { act(() => q('[aria-label="Select"]')!.click()); act(() => q('.space-tile')!.click()); };
+  const select = () => {
+    act(() => q('[aria-label="Manage"]')!.click());
+    act(() => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Select')!.click());
+    act(() => q('.space-tile')!.click());
+  };
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     useStore.setState((s) => ({ assets: { a1: asset('a1', 'image') }, generations: { g1: gen('g1', ['a1']) }, ui: { ...s.ui, toasts: [] } }));
     setUi({ space: undefined, toolOp: undefined, toolAsset: undefined });
     setComposer({ mode: 'image', attachments: [] });
@@ -92,7 +97,7 @@ describe('Go on the board', () => {
   it('clearing the selection clears the chosen action', () => {
     select();
     act(() => chip('Upscale').click());
-    act(() => q('[aria-label="Select"]')!.click());
+    act(() => q('[aria-label="Done"]')!.click());
     expect(go()).toBeNull();
     expect(host.querySelector('.space-ops .chip.is-active')).toBeNull();
   });

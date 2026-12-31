@@ -449,7 +449,8 @@ describe('Studio board: an arrived output of a running generation opens like a D
   it('select mode: the arrived tile toggles selection instead of opening the lightbox', () => {
     setData([gen('g1', 'running', ['a1'], { settings: { count: 2 } as never })]);
     render(createElement(SpaceBoard, { studio: true }));
-    act(() => q('[aria-label="Select"]')!.click());
+    act(() => q('[aria-label="Manage"]')!.click());
+    act(() => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Select')!.click());
     act(() => ongoingTiles()[0].click());
     expect(ongoingTiles()[0].getAttribute('aria-pressed')).toBe('true');
     expect(useStore.getState().ui.lightbox).toBeNull();
