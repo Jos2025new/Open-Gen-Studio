@@ -153,7 +153,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
       })}</div> : <p className="space-empty">Nothing failed.</p>}
     </div> : null}
 
-    {studio && !rows.ongoing.length ? null : <div className={`space-lower${!studio && !rows.ongoing.length && !(ops.length && target) ? ' is-empty' : ''}`}>
+    {studio && !rows.ongoing.length ? null : <div className={`space-lower${!studio && !rows.ongoing.length ? ' is-idle' : ''}${!studio && !rows.ongoing.length && !(ops.length && target) ? ' is-empty' : ''}`}>
       <div className="space-ongoing" aria-label="Ongoing">
         <div className="space-sub">Ongoing</div>
         {rows.ongoing.length ? rows.ongoing.map((g) => studio ? <OngoingTiles key={g.id} g={g} layout={layout} selecting={selecting} selected={selected} setSelected={setSelected} /> : <OngoingRow key={g.id} g={g} />) : <p className="space-empty">Nothing running.</p>}
