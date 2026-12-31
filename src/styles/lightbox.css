@@ -33,16 +33,16 @@
 }
 .lb-top-left .icon-btn,
 .lb-top-actions .icon-btn {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 999px;
   color: rgb(255 255 255 / 0.9);
   background: transparent;
 }
 .lb-top-left .icon-btn svg,
 .lb-top-actions .icon-btn svg {
-  width: 1.1875rem;
-  height: 1.1875rem;
+  width: 1rem;
+  height: 1rem;
   stroke-width: 1.9;
 }
 .lb-top-left .icon-btn:hover:not(:disabled),
