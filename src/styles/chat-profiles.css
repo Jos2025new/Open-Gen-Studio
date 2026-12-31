@@ -312,7 +312,7 @@
   gap: 0.125rem;
 }
 
-.cp-topbar-pill .topbar-more-btn {
+.cp-topbar-pill :is(.topbar-more-btn, .studio-reopen-btn) {
   width: var(--control-h, 2rem);
   height: var(--control-h, 2rem);
   border-radius: var(--r-s);
