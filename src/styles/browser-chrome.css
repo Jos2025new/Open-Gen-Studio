@@ -188,37 +188,44 @@
   white-space: nowrap;
 }
 
-/* Library segmented switch (Gallery | Collections) on desktop & mobile float dock. */
+/* Unified segmented switch (Gallery | Collections, Recents | Projects | Browse) matching Create | Tools. */
 .browser-seg {
   display: inline-flex;
   align-items: center;
-  gap: 0.1875rem;
-  padding: 0.1875rem;
+  gap: 0.125rem;
+  height: 2.375rem;
+  padding: 0.25rem;
   border-radius: var(--r-full);
-  border: 1px solid var(--bar-line);
-  background: var(--bar-bg);
-  box-shadow: var(--bar-shadow);
-  backdrop-filter: blur(0.75rem);
+  border: 0;
+  background: var(--surface);
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 .browser-seg button,
 .browser-seg-btn {
-  height: 2rem;
-  padding: 0 0.875rem;
+  height: 100%;
+  padding: 0 1rem;
   border-radius: var(--r-full);
-  color: var(--text-2);
-  font-size: var(--fs-s);
+  color: var(--text-3);
+  font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
+}
+
+.browser-seg button:hover,
+.browser-seg-btn:hover {
+  color: var(--text);
 }
 
 .browser-seg button.is-on,
 .browser-seg button.is-active,
 .browser-seg button[aria-selected="true"],
 .browser-seg-btn.is-active {
-  background: var(--active-bg);
-  color: var(--active-text);
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .studio-seg-soon {

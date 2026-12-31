@@ -5,10 +5,18 @@
 .pc-sub .gallery-bulk { padding-bottom: 0.25rem; }
 .side-panel.panel-gallery { border-color: var(--border); box-shadow: 0 12px 32px rgba(0, 0, 0, .225), 0 2px 8px rgba(0, 0, 0, .15); }
 [data-base="claro"] .side-panel.panel-gallery, [data-base="blanco"] .side-panel.panel-gallery { box-shadow: 0 6px 18px rgba(60, 64, 67, .06), 0 2px 6px rgba(60, 64, 67, .0375); }
-.gallery-grid.pc-cols { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+.gallery-grid.pc-cols { grid-template-columns: minmax(0, 1fr); gap: 0.4375rem; }
 .g-tile.pc-row { aspect-ratio: auto; overflow: visible; }
 .g-tile.pc-row .g-open { position: relative; }
 .g-tile.pc-row .g-remote { position: static; flex: none; }
+/* Clean Library list rows (matching Studio Recents): hide checkboxes outside Select, hide orphan-dash columns, show summary under title, reveal row actions on hover. */
+.gallery .g-tile.pc-row:not(.is-selecting):not(.is-selected) > .pc-check { display: none; }
+.gallery .g-tile.pc-row > .pc-col { display: none; }
+.gallery .g-tile.pc-row .pc-info-sub.pc-cols-alt { display: block; }
+.gallery .g-tile.pc-row .pc-when { width: auto; }
+.gallery .g-tile.pc-row .pc-tools { width: auto; min-width: 0; gap: 0.125rem; }
+.gallery .g-tile.pc-row:not(:hover):not(:focus-within) .pc-tools > :not(:last-child):not(.is-on) { opacity: 0; pointer-events: none; }
+@media (hover: none) { .gallery .g-tile.pc-row .pc-tools > * { opacity: 1; pointer-events: auto; } }
 .pc-text-card { padding: 0.625rem; }
 .pc-text-card .gen-text { height: 100%; overflow: hidden; }
 .pc-text-card .gen-text-actions { position: relative; z-index: 2; opacity: 0; transition: opacity .12s; }

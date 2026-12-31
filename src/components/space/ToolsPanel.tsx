@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Zap } from '../ui/icons';
+import { Film, Image, ImagePlus, Music, Zap, type LucideIcon } from '../ui/icons';
 import { toast, setUi, useStore } from '../../store/store';
 import { uploadFiles } from '../../engine/actions';
 import { PICTURE_ACCEPT } from '../../lib/imports';
@@ -15,7 +15,11 @@ import { ALL_TOOLS } from '../shell/navModel';
 import { isListed } from '../../lib/assetFilter';
 import { SpaceHead } from './SpaceFrame';
 
-const KINDS: Array<{ id: AssetKind; label: string }> = [{ id: 'image', label: 'Image' }, { id: 'video', label: 'Video' }, { id: 'audio', label: 'Audio' }];
+const KINDS: Array<{ id: AssetKind; label: string; icon: LucideIcon }> = [
+  { id: 'image', label: 'Image', icon: Image },
+  { id: 'video', label: 'Video', icon: Film },
+  { id: 'audio', label: 'Audio', icon: Music },
+];
 const NOUN: Record<string, string> = { image: 'an image', video: 'a video', audio: 'an audio clip', model3d: 'a 3D model' };
 
 /** The selected operation; the first tool when none was chosen yet. */
@@ -35,7 +39,7 @@ export function ToolsPanel() {
     <SpaceHead title="Tools" />
     <div className="space-tabs" role="tablist" aria-label="Media type">
       {KINDS.map((k) => <button key={k.id} type="button" role="tab" aria-selected={k.id === def.input} className={`space-tab ${k.id === def.input ? 'is-active' : ''}`}
-        onClick={() => { const first = ALL_TOOLS.find((t) => t.kind === k.id); if (first && k.id !== def.input) choose(first.id); }}>{k.label}</button>)}
+        onClick={() => { const first = ALL_TOOLS.find((t) => t.kind === k.id); if (first && k.id !== def.input) choose(first.id); }}><k.icon size={14} strokeWidth={1.8} />{k.label}</button>)}
     </div>
     <ToolBody key={op} op={op} header={<div className="space-card space-tool">
       <div className="space-tool-row">
