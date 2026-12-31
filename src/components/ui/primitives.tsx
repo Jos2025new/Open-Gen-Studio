@@ -17,7 +17,7 @@ export function IconButton({
   ...rest
 }: BtnProps & { icon: LucideIcon; label: string; size?: 'sm' | 'md' | 'lg'; active?: boolean; tone?: 'default' | 'danger' | 'accent'; tipSide?: 'top' | 'right' }) {
   const px = size === 'sm' ? 14 : size === 'lg' ? 18 : 16;
-  const fill = Icon === Star && (active || rest['aria-pressed'] === true || rest['aria-pressed'] === 'true') ? 'currentColor' : undefined;
+  const filled = Icon === Star && (active || rest['aria-pressed'] === true || rest['aria-pressed'] === 'true');
   return (
     <button
       type="button"
@@ -27,7 +27,7 @@ export function IconButton({
       className={`icon-btn icon-btn-${size} tone-${tone} ${active ? 'is-active' : ''} ${className ?? ''}`}
       {...rest}
     >
-      <Icon size={px} strokeWidth={1.75} fill={fill} />
+      <Icon size={px} strokeWidth={1.75} {...(filled ? { fill: 'currentColor' } : {})} />
     </button>
   );
 }
