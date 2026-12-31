@@ -168,7 +168,7 @@ export function AgentMode() {
     <button ref={pop.ref} type="button" className="ml-filter agent-mode" aria-label="Agent mode" aria-haspopup="dialog" aria-expanded={pop.open} title={selected?.tip} onClick={pop.toggle}>
       {selected?.label}<ChevronDown size={12} />
     </button>
-    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={170} label="Agent mode">
+    <Popover open={pop.open} anchor={pop.ref} onClose={pop.close} width={170} align="start" className="agent-mode-pop" label="Agent mode">
       <div className="menu" role="radiogroup" aria-label="Agent mode">
         {AGENT_MODES.map((m) => <button key={m.value} type="button" role="radio" aria-checked={m.value === style} className={`menu-item${m.value === style ? ' is-active' : ''}`} title={m.tip} onClick={() => { setComposer({ agentStyle: m.value }); pop.close(); }}>
           <span className="menu-text">{m.label}</span>{m.value === style ? <Check size={13} /> : null}
