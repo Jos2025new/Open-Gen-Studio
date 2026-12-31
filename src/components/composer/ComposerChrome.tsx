@@ -21,7 +21,7 @@ export function AgentSend({ busy, canSend, submit, stop }: { busy: boolean; canS
 }
 
 /** The settings of the mode just above the prompt: 3 clean pills in Agent mode, or ScrollRail fallback. */
-export function ComposerStrip({ target, chatNodeId, startSlot, endSlot }: { /** What a generation lands on, when the workspace has a choice. */ target?: ReactNode; /** The chat this composer belongs to: its recipient is the agent whose model it shows. */ chatNodeId?: string; startSlot?: ReactNode; endSlot?: ReactNode }) {
+export function ComposerStrip({ target, chatNodeId }: { /** What a generation lands on, when the workspace has a choice. */ target?: ReactNode; /** The chat this composer belongs to: its recipient is the agent whose model it shows. */ chatNodeId?: string }) {
   const mode = useStore((s) => s.composer.mode);
   const workspace = useStore((s) => s.ui.workspace);
   const skillId = useStore((s) => s.composer.skillId);
@@ -48,7 +48,6 @@ export function ComposerStrip({ target, chatNodeId, startSlot, endSlot }: { /** 
       <>
         <div className="composer-media-bar is-agent-bar" aria-label="Mode settings" role="group">
           <div className="composer-agent-start">
-            {startSlot}
             {designer ? null : <AgentMode />}
             <WebToggle />
           </div>
@@ -94,7 +93,6 @@ export function ComposerStrip({ target, chatNodeId, startSlot, endSlot }: { /** 
             </div>
           </Popover>
           {designer ? null : <AgentModelControls chatNodeId={chatNodeId} />}
-          {endSlot}
         </div>
       </div>
       </>
