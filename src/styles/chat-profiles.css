@@ -56,15 +56,13 @@
 }
 
 .cp-header-profile.is-topbar .cp-avatar {
-  width: 1.25rem;
-  height: 1.25rem;
-  --cp-ring-pad: 0.09375rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  --cp-ring-pad: 0.125rem;
 }
 
-.cp-header-profile.is-topbar .cp-avatar svg {
-  width: 0.6875rem;
-  height: 0.6875rem;
-  display: block;
+.cp-header-profile.is-topbar .cp-avatar-inner {
+  border-width: 0.0625rem;
 }
 
 .cp-header-profile.is-topbar:hover {
