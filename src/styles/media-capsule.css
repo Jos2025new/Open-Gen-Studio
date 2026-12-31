@@ -258,6 +258,7 @@
   display: flex;
   align-items: flex-start;
   width: 100%;
+  margin-bottom: 0;
   padding: 0 0.125rem;
   min-height: 2.25rem;
 }
@@ -340,6 +341,19 @@
 .composer.is-unified-card .send-btn {
   width: 2rem;
   height: 2rem;
+  min-width: 2rem;
+  padding: 0;
   margin-left: 0.125rem;
   border-radius: var(--r-full);
+}
+
+.composer.is-unified-card .send-btn:disabled {
+  background: var(--surface-3);
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.composer.is-unified-card .send-btn.is-agent:not(:disabled) {
+  background: var(--text);
+  color: var(--bg);
 }
