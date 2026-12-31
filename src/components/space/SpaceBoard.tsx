@@ -81,11 +81,13 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
   const mode = doneMode({ running, override: userDone });
   const shown = mode === 'all' ? rows.done : mode === 'batch' ? batchCells(rows.done, generations, since) : [];
   const doneOpen = mode === 'all' || shown.length > 0;
+  const studioEmpty = studio && !rows.done.length && !rows.ongoing.length;
+  const studioFoldInHead = studio && !running && (rows.done.length > 0 || rows.ongoing.length > 0);
 
   return <section className={`space-board ${studio ? 'is-studio' : ''} ${doneOpen ? '' : 'is-done-folded'} ${running ? 'is-running' : ''}`} aria-label="Generated assets">
     <header className="space-board-head">
       <div className="space-board-tools">
-        {studio ? null : <h2 className="space-board-title">Generations</h2>}
+        {!studio ? <h2 className="space-board-title">Generations</h2> : studioEmpty ? <p className="space-empty">{starred ? 'No favorites yet.' : empty}</p> : studioFoldInHead ? <button type="button" className="space-sub space-fold" aria-expanded={doneOpen} onClick={() => setUserDone(!doneOpen)}><ChevronDown size={12} className={doneOpen ? '' : 'is-closed'} />Done <span className="num">{rows.done.length}</span></button> : null}
       </div>
       <div className="space-board-tools">
         <button
@@ -165,13 +167,13 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
 
     <div className={`space-done ${doneOpen ? '' : 'is-folded'}`} aria-label="Done">
       {/* Studio with nothing done or running: just the one empty line (ADR 0024 M). */}
-      {studio && !rows.done.length && !rows.ongoing.length ? null : <button type="button" className="space-sub space-fold" aria-expanded={doneOpen} onClick={() => setUserDone(!doneOpen)}>
+      {studioEmpty || studioFoldInHead ? null : <button type="button" className="space-sub space-fold" aria-expanded={doneOpen} onClick={() => setUserDone(!doneOpen)}>
         <ChevronDown size={12} className={doneOpen ? '' : 'is-closed'} />Done <span className="num">{rows.done.length}</span>
       </button>}
       {!doneOpen ? null : shown.length ? <div className={layout === 'list' ? 'space-list' : 'space-grid'} style={layout === 'list' ? undefined : { '--tile': `${tile}px` } as CSSProperties}>
         {shown.map((c) => c.type === 'text' ? <TextTile key={c.generationId} g={generations[c.generationId]} /> : <div key={c.assetId} className={layout === 'list' ? 'space-list-row attach-host' : 'attach-host'}><AssetTile assetId={c.assetId} asset={assets[c.assetId]} lightboxIds={doneAssets} selecting={selecting} selected={selected} setSelected={setSelected} showFavorite /><AgentAttachToggle assetId={c.assetId} />{!studio ? <ReuseButton g={generations[c.generationId]} /> : null}
           {layout === 'list' ? <ListInfo g={generations[c.generationId]} /> : null}</div>)}
-      </div> : <p className="space-empty">{starred ? 'No favorites yet.' : empty}</p>}
+      </div> : studioEmpty ? null : <p className="space-empty">{starred ? 'No favorites yet.' : empty}</p>}
       {mode === 'batch' && shown.length > 0 && shown.length < rows.done.length ? <button type="button" className="space-show-all" onClick={() => setUserDone(true)}>Show all {rows.done.length}</button> : null}
     </div>
 

@@ -7,8 +7,8 @@ import type { SnapGridByMode } from '../engine/design/snap';
 export interface PageUiPrefs { /** Color popover sections left open (palette ids, 'document', 'brand'). */ colorSections?: unknown; pageUnit?: PageUnit; pageDpi?: number; showGuides?: boolean; lockGuides?: boolean; /** The Snap to grid switch (the Guides & rulers card). */ snapGrid?: SnapGridByMode | boolean; gridSize?: number; snapByMode?: UiState['snapByMode']; /** Generations panel: the smallest a tile may be, in px (the tiles then grow to fill the row). */ tileSize?: number; clipViewToPages?: unknown; hidePages?: unknown; stageBg?: unknown; textColorCustom?: unknown }
 
 /** Generations tiles: the slider's range and default (two columns in a typical panel). */
-export const TILE_MIN = 110;
-export const TILE_MAX = 800;
+export const TILE_MIN = 140;
+export const TILE_MAX = 600;
 export const TILE_DEFAULT = 280;
 
 /** A saved tile size: a number is clamped to the range; the old 'small'/'large' choice becomes the minimum / the default; anything else is dropped. */
