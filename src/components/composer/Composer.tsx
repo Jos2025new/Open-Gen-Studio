@@ -440,11 +440,13 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
     />
   );
 
+  const unifiedCard = workspace === 'chat' && !showTools && !isMediaFlow && mode === 'agent';
+
   return (
     <div ref={dockRef} className={`composer-dock dock-${workspace}`}>
       {workspace !== 'chat' && workspace !== 'node' ? <ThreadPeek workspace={workspace} /> : null}
       <ComposerAlerts />
-      {showTools ? null : isMediaFlow ? (
+      {showTools || unifiedCard ? null : isMediaFlow ? (
         <div className="composer-media-bar" role="group" aria-label="Mode settings">
           <span className="composer-mode-chip">
             {ModeIcon ? <ModeIcon size={13} strokeWidth={2} /> : null}
@@ -459,7 +461,7 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         <ComposerStrip chatNodeId={chatNodeId} target={targetChip} />
       )}
       <div
-        className={`composer ${dragOver ? 'is-drop' : ''}${showTools && promptHidden ? ' is-prompt-hidden' : ''}`}
+        className={`composer ${dragOver ? 'is-drop' : ''}${showTools && promptHidden ? ' is-prompt-hidden' : ''}${unifiedCard ? ' is-unified-card' : ''}`}
         data-mention-box
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('application/x-ogs-asset')) {
@@ -502,12 +504,27 @@ export function Composer({ chatNodeId }: { chatNodeId?: string } = {}) {
         </div></> : <>
         <AttachStrip ids={mode === 'agent' ? attachments.filter((id) => assets[id] || fontById(id) || docById(id)) : liveAttachments} />
         {mode === 'video' ? <VideoDirectorBar compact /> : null}
-        <div className="composer-prompt-row is-compact">
-          <ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />
-          {promptField}
-          {mentions.menu}
-          {mode === 'agent' ? <AgentSend busy={busy} canSend={canSendAgent} submit={submit} stop={() => stopAgent(sessionId, recipientOf(sessionId, undefined, chatNodeId).id)} /> : <SendDirect kind={mode} compact showCost={false} />}
-        </div>
+        {unifiedCard ? (
+          <>
+            <div className="composer-prompt-row is-unified">
+              {promptField}
+              {mentions.menu}
+            </div>
+            <ComposerStrip
+              chatNodeId={chatNodeId}
+              target={targetChip}
+              startSlot={<ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />}
+              endSlot={<AgentSend busy={busy} canSend={canSendAgent} submit={submit} stop={() => stopAgent(sessionId, recipientOf(sessionId, undefined, chatNodeId).id)} />}
+            />
+          </>
+        ) : (
+          <div className="composer-prompt-row is-compact">
+            <ComposerOptions label={optionsLabel} disabled={optionsDisabled} onAdd={() => fileRef.current?.click()} onAsset={(id) => addAssets([id])} />
+            {promptField}
+            {mentions.menu}
+            {mode === 'agent' ? <AgentSend busy={busy} canSend={canSendAgent} submit={submit} stop={() => stopAgent(sessionId, recipientOf(sessionId, undefined, chatNodeId).id)} /> : <SendDirect kind={mode} compact showCost={false} />}
+          </div>
+        )}
         {editing ? <div className="composer-bar">
           <span className="editing-chip" data-tip={editingPrompt}>
             <Pencil size={12} />
