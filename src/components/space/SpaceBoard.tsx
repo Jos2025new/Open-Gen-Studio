@@ -2,7 +2,7 @@ import { ReuseButton } from '../assets/ReuseButton';
 import { TextTile } from '../assets/TextTile';
 import { useEta } from '../ui/useEta';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ArrowRight, ArrowUpDown, CheckSquare, ChevronDown, CircleAlert, Funnel, LayoutGrid, RotateCcw, RotateCw, Star, X } from '../ui/icons';
+import { ArrowRight, ChevronDown, CircleAlert, RotateCw, SlidersHorizontal, Star, X } from '../ui/icons';
 import { setUi, toast, useStore } from '../../store/store';
 import { isAbort } from '../../lib/http';
 import { retryGeneration } from '../../engine/jobs';
@@ -15,7 +15,7 @@ import { KindBackdrop } from '../ui/KindBackdrop';
 import { AssetMedia } from '../ui/AssetMedia';
 import { Popover, usePopover } from '../ui/Popover';
 import { Button, Chip, IconButton, Segmented } from '../ui/primitives';
-import { InlineSlider } from '../designer/InlineControls';
+import { InlineSlider, InlineToggle } from '../designer/InlineControls';
 import { TILE_DEFAULT, TILE_MAX, TILE_MIN } from '../../store/persistUi';
 import { KINDS, KIND_ICON, STATUS_LABEL, type Kind, type Sort } from '../shell/generationsView';
 import { batchCells, batchStart, doneMode, isFreeGeneration, isReloadInterrupted, keepBatch, retriedGenerationIds, splitBoard, suggestedOps, targetAsset } from './boardModel';
@@ -39,8 +39,6 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
   const [showFailed, setShowFailed] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const filter = usePopover();
-  const order = usePopover();
   const view = usePopover();
 
   const rows = useMemo(() => splitBoard(generations, assets, { kind, status: 'all', q: '', sort, starred, showFailed, place: place ?? 'workspace', scope: scope === 'all' ? 'all' : { sessionId } }), [generations, assets, kind, sort, starred, showFailed, place, scope, sessionId]);
@@ -87,19 +85,34 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
     <header className="space-board-head">
       <div className="space-board-tools">
         {studio ? null : <h2 className="space-board-title">Generations</h2>}
-        <IconButton ref={filter.ref} icon={Funnel} label="Filter by" size="sm" active={filter.open || filtered} onClick={filter.toggle} />
-        <IconButton ref={order.ref} icon={ArrowUpDown} label="Sort" size="sm" active={order.open || sort !== 'newest'} onClick={order.toggle} />
-        <IconButton ref={view.ref} icon={LayoutGrid} label="View" size="sm" active={view.open || tile !== TILE_DEFAULT || layout !== 'grid'} onClick={view.toggle} />
-        {viewChanged ? <IconButton icon={RotateCcw} label="Reset view" size="sm" onClick={reset} /> : null}
       </div>
       <div className="space-board-tools">
-        <IconButton icon={Star} label="Favorites only" size="sm" active={starred} aria-pressed={starred} onClick={() => setStarred(!starred)} />
-        <IconButton icon={CheckSquare} label="Select" size="sm" active={selecting} aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setSelected([]); }} />
-        <IconButton icon={CircleAlert} label={showFailed ? "Hide failed" : "Show failed"} size="sm" active={showFailed} aria-pressed={showFailed} onClick={() => setShowFailed(!showFailed)} />
+        <button
+          ref={view.ref}
+          type="button"
+          className={`browser-icon-pill${view.open || viewChanged ? ' is-on' : ''}`}
+          aria-label="View"
+          aria-haspopup="dialog"
+          aria-expanded={view.open}
+          data-tip="View & filters"
+          onClick={view.toggle}
+        >
+          <SlidersHorizontal size={15} strokeWidth={1.75} />
+          {viewChanged ? <span className="browser-icon-dot" aria-hidden="true" /> : null}
+        </button>
+        <button
+          type="button"
+          className={`browser-pill-btn${selecting ? ' is-on' : ''}`}
+          aria-label="Select"
+          aria-pressed={selecting}
+          onClick={() => { setSelecting(!selecting); setSelected([]); }}
+        >
+          {selecting ? 'Done' : 'Select'}
+        </button>
         {onClose ? <IconButton icon={X} label="Close board" size="sm" onClick={onClose} /> : null}
       </div>
     </header>
-    <Popover open={filter.open} anchor={filter.ref} onClose={filter.close} width={300} label="Filter">
+    <Popover open={view.open} anchor={view.ref} onClose={view.close} width={300} label="View">
       <div className="sessions-view">
         <div className="sv-row"><span className="sv-label">Show</span>
           <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: 'all', label: 'All sessions' }, { value: 'session', label: 'This session' }]} />
@@ -110,19 +123,16 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
             return <button key={k.id} type="button" className={`canvas-tab ${kind === k.id ? 'is-on' : ''}`} onClick={() => setKind(k.id)}>{KIcon ? <KIcon size={12} /> : null}{k.label}</button>;
           })}</div>
         </div>
-      </div>
-    </Popover>
-    <Popover open={order.open} anchor={order.ref} onClose={order.close} width={260} label="Sort">
-      <div className="sessions-view"><div className="sv-row"><span className="sv-label">Sort</span>
-        <Segmented size="sm" value={sort} onChange={setSort} options={[{ value: 'newest', label: 'Newest' }, { value: 'oldest', label: 'Oldest' }, { value: 'cost', label: 'Cost' }]} />
-      </div></div>
-    </Popover>
-    <Popover open={view.open} anchor={view.ref} onClose={view.close} width={240} label="View">
-      <div className="sessions-view">
         <div className="sv-row"><span className="sv-label">Layout</span>
           <Segmented size="sm" value={layout} onChange={setLayout} options={[{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }]} />
         </div>
+        <div className="sv-row"><span className="sv-label">Sort</span>
+          <Segmented size="sm" value={sort} onChange={setSort} options={[{ value: 'newest', label: 'Newest' }, { value: 'oldest', label: 'Oldest' }, { value: 'cost', label: 'Cost' }]} />
+        </div>
         {layout === 'grid' ? <InlineSlider label="Tile size" value={tile} min={TILE_MIN} max={TILE_MAX} step={10} unit="px" onChange={(v) => setUi({ tileSize: v })} /> : null}
+        <InlineToggle label="Favorites only" checked={starred} onChange={setStarred} />
+        <InlineToggle label="Show failed" checked={showFailed} onChange={setShowFailed} />
+        <Button size="sm" variant="ghost" disabled={!viewChanged} onClick={reset}>Clear filters</Button>
       </div>
     </Popover>
 

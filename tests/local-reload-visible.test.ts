@@ -142,6 +142,7 @@ function mount(el: React.ReactElement) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.assign(disk, { raw: undefined, failSet: false, onSet: undefined });
   lock.held = true;
   guard.discarding = false;
@@ -360,7 +361,12 @@ describe('local and free generation interrupted by reload', () => {
     expect(genOf(g.id)).toMatchObject({ status: 'error', lostJob: true });
     const host = mount(createElement(SpaceBoard, { place: 'space-create', kind: 'image' }));
     act(() => {
-      host.querySelector<HTMLButtonElement>('[aria-label="Show failed"]')?.click();
+      host.querySelector<HTMLButtonElement>('[aria-label="View"]')?.click();
+    });
+    act(() => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="View"] button')]
+        .find((b) => b.textContent?.includes('Show failed'))
+        ?.click();
     });
     const failed = host.querySelector('[aria-label="Failed"]');
     expect(failed).not.toBeNull();
