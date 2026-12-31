@@ -50,7 +50,7 @@ describe('navigation into the Create space', () => {
     openSpace(SPACES[1]);
     expect(ui()).toMatchObject({ workspace: 'node', space: undefined });
   });
-  it('a later session or composer-focus change closes it; opening it does not', () => {
+  it('a later session change closes it; opening it or focusing Create prompt does not', () => {
     setUi({ workspace: 'node' });
     openCreate(CREATE[1]);
     expect(ui().space).toBe('create');
@@ -58,7 +58,7 @@ describe('navigation into the Create space', () => {
     expect(ui().space).toBeUndefined();
     openCreate(CREATE[1]);
     setUi((u) => ({ focusComposer: u.focusComposer + 1 }));
-    expect(ui().space).toBeUndefined();
+    expect(ui().space).toBe('create');
   });
 });
 

@@ -52,6 +52,13 @@
   color: #fff;
   background: rgb(255 255 255 / 0.14);
 }
+.lb-top-actions .icon-btn.fav-btn.is-active {
+  color: var(--accent);
+  background: transparent;
+}
+.lb-top-actions .icon-btn.fav-btn.is-active:hover {
+  background: rgb(255 255 255 / 0.14);
+}
 .lb-top-actions .btn {
   border-radius: 999px;
   background: rgb(255 255 255 / 0.1);

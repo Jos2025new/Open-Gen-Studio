@@ -31,25 +31,33 @@ export function installHomeKeyGuard(): void {
 
 /** Reaching a workspace or a session by any route, or anything asking for the composer, leaves Home. */
 export function installHomeAutoClose(): () => void {
-  const key = (s: ReturnType<typeof useStore.getState>) => `${s.ui.workspace}|${s.activeSessionId}|${s.ui.focusComposer}`;
-  let last = key(useStore.getState());
+  const navKey = (s: ReturnType<typeof useStore.getState>) => `${s.ui.workspace}|${s.activeSessionId}`;
+  let lastNav = navKey(useStore.getState());
+  let lastFocus = useStore.getState().ui.focusComposer;
   let spaceWas = useStore.getState().ui.space;
   let hydrated = false;
   return useStore.subscribe((s) => {
-    const k = key(s);
+    const nav = navKey(s);
+    const focus = s.ui.focusComposer;
     // Hydration replaces the session and would close what was restored: take the restored state as the reference.
     if (!s.hydrated || !hydrated) {
       hydrated = s.hydrated;
-      last = k;
+      lastNav = nav;
+      lastFocus = focus;
       spaceWas = s.ui.space;
       return;
     }
     const spaceBefore = spaceWas;
     spaceWas = s.ui.space;
-    if (k === last) return;
-    last = k;
+    const navChanged = nav !== lastNav;
+    const focusChanged = focus !== lastFocus;
+    if (!navChanged && !focusChanged) return;
+    lastNav = nav;
+    lastFocus = focus;
     if (s.ui.home) setUi({ home: false });
-    // A Space opened by the very update that moved to its workspace stays; it closes on any later change.
-    if (s.ui.space && spaceBefore === s.ui.space) setUi({ space: undefined });
+    // Create owns its own prompt + references bound to `composer`, so focusComposer keeps Create open.
+    if (s.ui.space && spaceBefore === s.ui.space && (navChanged || s.ui.space !== 'create')) {
+      setUi({ space: undefined });
+    }
   });
 }

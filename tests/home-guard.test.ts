@@ -107,6 +107,13 @@ describe('Home over a mounted workspace', () => {
     expect(useStore.getState().ui.home).toBe(false);
   });
 
+  it('keeps Create space open when something asks for the composer (Attach to prompt)', () => {
+    setUi({ home: false, space: 'create' });
+    setUi((u) => ({ focusComposer: u.focusComposer + 1 }));
+    expect(useStore.getState().ui.space).toBe('create');
+    setUi({ space: undefined });
+  });
+
   it('stays open for unrelated UI changes', () => {
     setUi({ home: true });
     setUi({ panel: 'sessions' });

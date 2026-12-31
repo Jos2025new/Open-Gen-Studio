@@ -28,9 +28,10 @@ export function makeIcon(cls: string, lucide: Alt, phosphor: Alt, obra: Alt): Lu
     if (!alt) return createElement(lucide!, { ...props, style, ref });
     const { strokeWidth, absoluteStrokeWidth: _abs, size = 24, className, style: _style, ...rest } = props;
     const classes = `${cls} ${className ?? ''}`.trim();
-    // Phosphor is a fill set: weight stays 'regular', so strokeWidth does not apply there.
+    // Phosphor is a fill set: use 'fill' when a non-none fill is explicitly requested (e.g. active Favorite star), else 'regular'.
+    const phosphorWeight = rest.fill && rest.fill !== 'none' ? 'fill' : 'regular';
     return set === 'phosphor'
-      ? createElement(alt, { ...rest, ref, size, style, weight: 'regular', className: classes })
+      ? createElement(alt, { ...rest, ref, size, style, weight: phosphorWeight, className: classes })
       : createElement(alt, { ...rest, ref, size, style, strokeWidth, className: classes });
   });
   Icon.displayName = (lucide as { displayName?: string }).displayName;

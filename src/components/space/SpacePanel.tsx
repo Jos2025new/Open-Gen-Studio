@@ -1,5 +1,5 @@
 import { PromptHistory, recordCreatePrompt, usePromptHistory } from './PromptHistory';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Paperclip } from '../ui/icons';
 import { setComposer, toast, useStore } from '../../store/store';
 import { attachFiles } from '../../engine/actions';
@@ -35,7 +35,13 @@ export function SpacePanel() {
   const assets = useStore((s) => s.assets);
   const slots = useStore((s) => s.catalog.schemas[s.composer[mode].modelRef]?.slots);
   const fileRef = useRef<HTMLInputElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const foot = useRef<HTMLDivElement>(null);
+  const focusTick = useStore((s) => s.ui.focusComposer);
+  const inCreate = useStore((s) => s.ui.space === 'create');
+  useEffect(() => {
+    if (inCreate && focusTick > 0) promptRef.current?.focus();
+  }, [inCreate, focusTick]);
   const live = attachments.filter((id) => assets[id]);
   const ref = useStore((s) => s.composer[mode].modelRef);
   const twin = hasImageTwin(mode, ref);
@@ -58,7 +64,7 @@ export function SpacePanel() {
     <div className="space-panel-body">
       <div className="space-card">
         <div className="space-prompt-head"><span className="space-card-label">Prompt</span><PromptHistory history={history.history} onChoose={history.choose} /></div>
-        <textarea className="space-prompt" rows={4} value={text} placeholder={PLACEHOLDER[mode]} aria-label="Prompt" onChange={(e) => setComposer({ text: e.target.value })}
+        <textarea ref={promptRef} className="space-prompt" rows={4} value={text} placeholder={PLACEHOLDER[mode]} aria-label="Prompt" onChange={(e) => setComposer({ text: e.target.value })}
           onKeyDown={(e) => {
             history.onKeyDown(e);
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
