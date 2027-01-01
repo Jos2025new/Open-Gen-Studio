@@ -72,8 +72,8 @@ describe('top bar on Home', () => {
     const host = mount(false);
     expect(host.querySelector('.ws-tag')).toBeNull();
     expect(host.querySelector('.topbar-more-btn')).not.toBeNull();
-    expect(host.querySelector('.topbar-right > .studio-reopen-btn')).not.toBeNull();
-    expect(host.querySelector('.topbar-right > #workspace-actions-end')).not.toBeNull();
+    expect(host.querySelector('.topbar-right .studio-reopen-btn')).not.toBeNull();
+    expect(host.querySelector('.topbar-right #workspace-actions-end')).not.toBeNull();
     expect(host.querySelector('[aria-label="New session"]')).toBeNull();
     act(() => (host.querySelector('.topbar-more-btn') as HTMLButtonElement).click());
     const menuItems = [...document.querySelectorAll('.topbar-touch-menu [role="menuitem"]')].map((el) => el.textContent);

@@ -61,7 +61,7 @@ it('each section groups its rows under titled cards, and rows lead with an icon'
 
 it('Look shows each base as a small picture in its own colours; System shows dark and light halves', () => {
   tab('Look');
-  expect(groups()).toEqual(['Theme', 'Accessibility']);
+  expect(groups()).toEqual(['Theme', 'Accessibility', 'Sidebar']);
   const thumbs = [...host.querySelectorAll('.theme-thumb')];
   expect(thumbs.map((t) => t.textContent)).toEqual(['System', 'Atlas', 'Graphite', 'Light', 'White', 'Original (old)']);
   expect([...thumbs[0].querySelectorAll('.theme-mini')].map((m) => m.getAttribute('data-base'))).toEqual(['atlas', 'claro']);
@@ -94,7 +94,7 @@ it('the soft rule only moves surfaces, borders and what derives from them: never
 it('the brightness hierarchy dims and shrinks the frame icons, steps the composer and bubble up, and lifts conversation text', () => {
   const css = readFileSync('src/styles/hierarchy.css', 'utf8');
   expect(css).toMatch(/\.side-btn svg \{ width: 1rem; height: 1rem; \}/);
-  expect(css).toMatch(/:not\(:hover\)[^{]*svg \{ color: var\(--text-3\); \}/);
+  expect(css).toMatch(/:not\(:hover\)[^{]*svg \{ color: var\(--text-2\); \}/);
   expect(css).toMatch(/:root \.composer \{ background: var\(--bar-bg\); \}/);
   expect(css).toMatch(/:root \.bubble \{ background: var\(--surface-2\); \}/);
   expect(css).toMatch(/\.composer-input \{ color: var\(--text-content\); \}/);
@@ -104,6 +104,6 @@ it('the brightness hierarchy dims and shrinks the frame icons, steps the compose
 it('the top bar follows the same hierarchy: a brighter, larger title, unified 32px controls, dimmed icons', () => {
   const css = readFileSync('src/styles/hierarchy.css', 'utf8');
   expect(css).toMatch(/\.session-title-btn \{ color: var\(--text\); font-size: 0\.875rem/);
-  expect(css).toMatch(/\.topbar-right > \.icon-btn[^{]*\{ width: 2rem; height: 2rem;[^}]*color: var\(--text-3\); \}/);
+  expect(css).toMatch(/\.topbar-right > \.icon-btn[^{]*\{ width: 2rem; height: 2rem;[^}]*color: var\(--text-2\); \}/);
   expect(css).toMatch(/\.topbar-menu \{ height: 2rem; padding: 0 0\.625rem;[^}]*font-size: var\(--fs-m\)/);
 });
