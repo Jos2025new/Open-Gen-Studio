@@ -1,11 +1,11 @@
 /* Desktop Studio sessions hub (>= 768px) + translucent sidebar with crisper icon contrast. Tokens + rem only. */
-:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse),
-:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse) svg {
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse, .side-brand-btn),
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse, .side-brand-btn) svg {
   color: color-mix(in oklab, var(--text) 78%, var(--text-2));
 }
 
-:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse):is(:hover, .is-active, [aria-current="page"]),
-:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse):is(:hover, .is-active, [aria-current="page"]) svg {
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse, .side-brand-btn):is(:hover, .is-active, [aria-current="page"]),
+:root .sidebar :is(.side-btn:not(.side-new), .nav-item, .side-collapse, .side-brand-btn):is(:hover, .is-active, [aria-current="page"]) svg {
   color: var(--text);
 }
 

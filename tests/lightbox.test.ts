@@ -417,4 +417,31 @@ describe('Lightbox viewer layout, floating info panel and bottom dock', () => {
 
     cleanup();
   });
+
+  it('handles non-image media in the vertical strip without broken img tags and hides counter for single items', () => {
+    const sessionId = useStore.getState().activeSessionId;
+    act(() => {
+      useStore.setState((st) => ({
+        assets: {
+          ...st.assets,
+          vid1: { id: 'vid1', kind: 'video', mime: 'video/mp4', width: 512, height: 512, sessionId, origin: 'generated', createdAt: 1200, stored: true, favorite: false },
+        },
+        ui: { ...st.ui, lightbox: { assetIds: ['img1'], index: 0 } },
+      }));
+      root.render(createElement(Lightbox));
+    });
+    expect(host.querySelector('.lb-count-btn')).toBeNull();
+
+    act(() => {
+      useStore.setState((st) => ({ ui: { ...st.ui, lightbox: { assetIds: ['img1', 'vid1'], index: 0 } } }));
+    });
+    act(() => host.querySelector<HTMLButtonElement>('.lb-count-btn')!.click());
+    const stripItems = [...host.querySelectorAll<HTMLButtonElement>('.lb-strip-item')];
+    expect(stripItems).toHaveLength(2);
+    // vid1 is newest (top) and uses KindBackdrop instead of a broken <img>
+    expect(stripItems[0].querySelector('img')).toBeNull();
+    expect(stripItems[0].querySelector('.kind-backdrop')).not.toBeNull();
+
+    cleanup();
+  });
 });

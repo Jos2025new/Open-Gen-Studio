@@ -37,7 +37,7 @@ function useBalances() {
   return { connected, balances, total, known, refresh };
 }
 
-function PoolDetails({ pool }: { pool: ReturnType<typeof useBalances> }) {
+function PoolDetails({ pool, onOpenDetails }: { pool: ReturnType<typeof useBalances>; onOpenDetails: () => void }) {
   return (
     <div className="pool-details">
       {pool.connected.map((p) => {
@@ -53,7 +53,7 @@ function PoolDetails({ pool }: { pool: ReturnType<typeof useBalances> }) {
       })}
       {!pool.connected.length ? <div className="pool-row faint">No providers connected</div> : null}
       <div className="pool-actions">
-        <button type="button" onClick={() => setUi({ settingsOpen: true })}>
+        <button type="button" onClick={onOpenDetails}>
           <Settings2 size={13} /> Provider details
         </button>
         <button type="button" aria-label="Refresh balances" data-tip="Refresh balances" onClick={pool.refresh}>
@@ -64,16 +64,43 @@ function PoolDetails({ pool }: { pool: ReturnType<typeof useBalances> }) {
   );
 }
 
-/** Unified wallet: a collapsible block in the wide sidebar, a button with a popover in the narrow one. */
+/** Unified wallet: compact trigger + popover in both wide and narrow sidebar modes. */
 export function ProviderPool({ wide }: { wide: boolean }) {
   const pool = useBalances();
   const [pop, setPop] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   const total = pool.known ? formatUsd(pool.total) : '—';
+  const toggle = () => {
+    if (!pop) pool.refresh();
+    setPop(!pop);
+  };
+  const openDetails = () => {
+    setPop(false);
+    setUi({ settingsOpen: true });
+  };
 
-  if (!wide) {
-    return (
-      <>
+  return (
+    <>
+      {wide ? (
+        <button
+          ref={ref}
+          type="button"
+          className={`pool-compact-btn ${pop ? 'is-open' : ''}`}
+          aria-label="Provider pool"
+          aria-haspopup="dialog"
+          aria-expanded={pop}
+          data-tip={`Provider pool · ${total} · Connected ${pool.connected.length}`}
+          data-tip-side="top"
+          onClick={toggle}
+        >
+          <span className="pool-title">
+            <span className={`pool-dot ${pool.connected.length ? 'is-on' : ''}`} />
+            <span className="num pool-compact-total">{total}</span>
+          </span>
+          <span className="faint pool-compact-count num">· {pool.connected.length}</span>
+          {pop ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+        </button>
+      ) : (
         <button
           ref={ref}
           type="button"
@@ -81,53 +108,20 @@ export function ProviderPool({ wide }: { wide: boolean }) {
           data-tip={`Provider pool · ${total}`}
           data-tip-side="right"
           aria-label="Provider pool"
-          onClick={() => {
-            if (!pop) pool.refresh();
-            setPop(!pop);
-          }}
+          aria-haspopup="dialog"
+          aria-expanded={pop}
+          onClick={toggle}
         >
           <ProviderKeyIcon />
           <span className="side-budget num">{total}</span>
         </button>
-        <Popover open={pop} anchor={ref} onClose={() => setPop(false)} placement="right-end" width={260} label="Provider pool">
-          <div className="pool-head">
-            <span className="pool-title">Provider pool</span>
-            <span className="num pool-total">{total}</span>
-          </div>
-          <PoolDetails pool={pool} />
-        </Popover>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className={`pool-compact-btn ${pop ? 'is-open' : ''}`}
-        aria-label="Provider pool"
-        aria-expanded={pop}
-        data-tip={`Provider pool · ${total} · Connected ${pool.connected.length}`}
-        data-tip-side="top"
-        onClick={() => {
-          if (!pop) pool.refresh();
-          setPop(!pop);
-        }}
-      >
-        <span className="pool-title">
-          <span className={`pool-dot ${pool.connected.length ? 'is-on' : ''}`} />
-          <span className="num pool-compact-total">{total}</span>
-        </span>
-        <span className="faint pool-compact-count num">· {pool.connected.length}</span>
-        {pop ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-      </button>
-      <Popover open={pop} anchor={ref} onClose={() => setPop(false)} placement="top-start" width={260} label="Provider pool">
+      )}
+      <Popover open={pop} anchor={ref} onClose={() => setPop(false)} placement={wide ? 'top-start' : 'right-end'} width={260} label="Provider pool">
         <div className="pool-head">
           <span className="pool-title">Provider pool</span>
           <span className="num pool-total">{total}</span>
         </div>
-        <PoolDetails pool={pool} />
+        <PoolDetails pool={pool} onOpenDetails={openDetails} />
       </Popover>
     </>
   );

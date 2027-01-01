@@ -67,9 +67,13 @@ describe('Generations tile size slider', () => {
 
 describe('saved tile size', () => {
   it('migrates the old choice and validates numbers', () => {
+    expect(TILE_MIN).toBe(140);
+    expect(TILE_MAX).toBe(600);
     expect(sanitizeUi({ tileSize: 'small' as unknown as number }).tileSize).toBe(TILE_MIN);
     expect(sanitizeUi({ tileSize: 'large' as unknown as number }).tileSize).toBe(TILE_DEFAULT);
     expect(sanitizeTileSize(5)).toBe(TILE_MIN);
+    expect(sanitizeTileSize(110)).toBe(TILE_MIN);
+    expect(sanitizeTileSize(800)).toBe(TILE_MAX);
     expect(sanitizeTileSize(99999)).toBe(TILE_MAX);
     expect(sanitizeTileSize(333.4)).toBe(333);
     for (const bad of ['huge', NaN, null, {}]) expect(sanitizeTileSize(bad)).toBeUndefined();

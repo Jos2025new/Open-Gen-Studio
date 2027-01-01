@@ -9,6 +9,7 @@ vi.mock('../src/lib/idb', () => ({
 }));
 
 import { SidebarCustomizeEditor, SidebarNav } from '../src/components/shell/SidebarNav';
+import { setUi } from '../src/store/store';
 import {
   ALL_SIDEBAR_IDS,
   DEFAULT_SIDEBAR_LAYOUT,
@@ -176,5 +177,28 @@ describe('SidebarNav configurable order, drag-and-drop & Customize popover', () 
     act(() => resetBtn.click());
     expect(host.querySelector('[data-sidebar-item="omni"]')).not.toBeNull();
     expect(readSidebarLayout()).toEqual(DEFAULT_SIDEBAR_LAYOUT);
+  });
+
+  it('NarrowSpacesMenu omits button when all grouped items are hidden, omits separator when one group is empty, and marks active item with is-on', () => {
+    writeSidebarLayout({
+      order: [...ALL_SIDEBAR_IDS],
+      hidden: ['canvas', 'designer', 'omni', 'designs', 'brand-library'],
+    });
+    act(() => root.render(createElement(SidebarNav, { wide: false })));
+    expect(host.querySelector('button[aria-label="Spaces"]')).toBeNull();
+    expect(host.querySelector('.side-sep')).toBeNull();
+
+    writeSidebarLayout({
+      order: [...ALL_SIDEBAR_IDS],
+      hidden: ['canvas', 'omni', 'designs', 'brand-library'],
+    });
+    act(() => setUi({ workspace: 'designer', home: false, space: undefined, omni: false }));
+    act(() => root.render(createElement(SidebarNav, { wide: false })));
+    const spacesBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Spaces"]')!;
+    expect(spacesBtn.classList.contains('is-active')).toBe(true);
+    act(() => spacesBtn.click());
+    expect(document.body.querySelector('.pc-menu-sep')).toBeNull();
+    const designerItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent === 'Designer')!;
+    expect(designerItem.classList.contains('is-on')).toBe(true);
   });
 });

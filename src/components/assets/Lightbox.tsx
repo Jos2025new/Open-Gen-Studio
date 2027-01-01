@@ -1,5 +1,5 @@
 import { Model3DViewer } from './Model3DViewer';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronsLeft, ChevronsRight, History, Info, Redo2, RotateCcw, SlidersHorizontal, Undo2 } from '../ui/icons';
 import { openAssetInDesigner } from '../../engine/design/actions';
 import { jumpToAssetRevision, normalizeAssetRevisions, redoAssetRevision, revertAssetToOriginal, undoAssetRevision } from '../../engine/assetRevisions';
@@ -7,6 +7,7 @@ import { formatDateTime } from '../../lib/format';
 import { loadAssetUrl, peekAssetUrl } from '../../lib/idb';
 import { setUi, useStore } from '../../store/store';
 import { AssetMedia } from '../ui/AssetMedia';
+import { KindBackdrop } from '../ui/KindBackdrop';
 import { Button, IconButton } from '../ui/primitives';
 import { AssetActions, AttachButton, DownloadButton, FavoriteButton, SendToMenu } from './AssetActions';
 import { GenerationInfo } from './GenerationInfo';
@@ -34,6 +35,37 @@ function VersionThumb({ assetId }: { assetId: string }) {
   return <span className="lb-history-thumb">{url ? <img src={url} alt="" /> : null}</span>;
 }
 
+function LightboxStrip({ ids, index, onPick }: { ids: string[]; index: number; onPick: (idx: number) => void }) {
+  const assets = useStore((s) => s.assets);
+  // Newest items at the top, older below (breaks ties by descending index).
+  const entries = useMemo(
+    () => ids.map((id, idx) => ({ id, idx, kind: assets[id]?.kind, t: assets[id]?.createdAt ?? 0 })).sort((a, b) => (b.t - a.t) || (b.idx - a.idx)),
+    [ids, assets],
+  );
+  if (entries.length <= 1) return null;
+  return (
+    <aside className="lb-strip" aria-label="Thumbnails">
+      <div className="lb-strip-list">
+        {entries.map(({ id, idx, kind }) => {
+          const current = idx === index;
+          return (
+            <button
+              key={`${id}-${idx}`}
+              type="button"
+              className={`lb-strip-item${current ? ' is-current' : ''}`}
+              aria-label={`View item ${idx + 1} of ${ids.length}`}
+              aria-current={current ? 'true' : undefined}
+              onClick={() => onPick(idx)}
+            >
+              {!kind || kind === 'image' ? <VersionThumb assetId={id} /> : <span className="lb-history-thumb"><KindBackdrop kind={kind} /></span>}
+            </button>
+          );
+        })}
+      </div>
+    </aside>
+  );
+}
+
 export function Lightbox() {
   const lb = useStore((s) => s.ui.lightbox);
   const infoOpen = useStore((s) => Boolean(s.ui.lightboxInfo));
@@ -43,8 +75,7 @@ export function Lightbox() {
   const ids = lb?.assetIds ?? [];
   const index = lb ? Math.min(lb.index, ids.length - 1) : 0;
   const assetId = ids[index];
-  const assets = useStore((s) => s.assets);
-  const asset = assetId ? assets[assetId] : undefined;
+  const asset = useStore((s) => (assetId ? s.assets[assetId] : undefined));
   const generation = useStore((s) => (asset?.generationId ? s.generations[asset.generationId] : undefined));
   const project = useStore((s) => (asset?.projectId ? s.projects[asset.projectId] : undefined));
 
@@ -91,10 +122,6 @@ export function Lightbox() {
     setStripOpen(next);
     if (next) setHistoryOpen(false);
   };
-  // Newest items at the top, older below (breaks ties by descending index).
-  const stripEntries = ids.length > 1
-    ? ids.map((id, idx) => ({ id, idx, t: assets[id]?.createdAt ?? 0 })).sort((a, b) => (b.t - a.t) || (b.idx - a.idx))
-    : [];
   const runRev = async (fn: () => Promise<boolean>) => {
     if (revBusy) return;
     setRevBusy(true);
@@ -122,26 +149,8 @@ export function Lightbox() {
             </button>
           ) : null}
         </div>
-        {stripOpen && stripEntries.length > 1 ? (
-          <aside className="lb-strip" aria-label="Thumbnails">
-            <div className="lb-strip-list">
-              {stripEntries.map(({ id, idx }) => {
-                const current = idx === index;
-                return (
-                  <button
-                    key={`${id}-${idx}`}
-                    type="button"
-                    className={`lb-strip-item${current ? ' is-current' : ''}`}
-                    aria-label={`View item ${idx + 1} of ${ids.length}`}
-                    aria-current={current ? 'true' : undefined}
-                    onClick={() => setUi({ lightbox: { ...lb, index: idx } })}
-                  >
-                    <VersionThumb assetId={id} />
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
+        {stripOpen && ids.length > 1 ? (
+          <LightboxStrip ids={ids} index={index} onPick={(idx) => setUi({ lightbox: { ...lb, index: idx } })} />
         ) : null}
         <div className="lb-top-left">
           <IconButton icon={ArrowLeft} label="Close (Esc)" size="sm" onClick={close} />

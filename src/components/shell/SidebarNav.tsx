@@ -303,10 +303,22 @@ function NarrowSpacesMenu({
   const all = [...spaceIds, ...extraIds];
   if (!all.length) return null;
   const anyActive = all.some((id) => entries[id].active);
-  const runItem = (e: Entry) => {
-    pop.close();
-    e.run();
-    onNavigate?.();
+  const tip = `Spaces · ${all.map((id) => entries[id].label).join(', ')}`;
+  const renderItem = (id: SidebarItemId) => {
+    const e = entries[id];
+    return (
+      <button
+        key={id}
+        type="button"
+        role="menuitem"
+        className={`pc-menu-item${e.active ? ' is-on' : ''}`}
+        aria-current={e.active ? 'page' : undefined}
+        onClick={() => { pop.close(); e.run(); onNavigate?.(); }}
+      >
+        <e.icon size={15} strokeWidth={1.7} />
+        <span>{e.label}</span>
+      </button>
+    );
   };
 
   return (
@@ -318,7 +330,7 @@ function NarrowSpacesMenu({
         aria-label="Spaces"
         aria-haspopup="menu"
         aria-expanded={pop.open}
-        data-tip="Spaces · Nodes, Designer, Designs & Brand"
+        data-tip={tip}
         data-tip-side="right"
         onClick={pop.toggle}
       >
@@ -333,39 +345,9 @@ function NarrowSpacesMenu({
         label="Spaces"
       >
         <div className="pc-menu" role="menu">
-          {spaceIds.map((id) => {
-            const e = entries[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                role="menuitem"
-                className={`pc-menu-item${e.active ? ' is-active' : ''}`}
-                aria-current={e.active ? 'page' : undefined}
-                onClick={() => runItem(e)}
-              >
-                <e.icon size={15} strokeWidth={1.7} />
-                <span>{e.label}</span>
-              </button>
-            );
-          })}
-          {spaceIds.length > 0 && extraIds.length > 0 ? <div className="menu-sep" /> : null}
-          {extraIds.map((id) => {
-            const e = entries[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                role="menuitem"
-                className={`pc-menu-item${e.active ? ' is-active' : ''}`}
-                aria-current={e.active ? 'page' : undefined}
-                onClick={() => runItem(e)}
-              >
-                <e.icon size={15} strokeWidth={1.7} />
-                <span>{e.label}</span>
-              </button>
-            );
-          })}
+          {spaceIds.map(renderItem)}
+          {spaceIds.length > 0 && extraIds.length > 0 ? <div className="pc-menu-sep" /> : null}
+          {extraIds.map(renderItem)}
         </div>
       </Popover>
     </>
@@ -449,7 +431,7 @@ function NarrowNav({
   );
 }
 
-export function SidebarNav({ wide, mobile: _mobile, onNavigate }: { wide: boolean; mobile?: boolean; onNavigate?: () => void }) {
+export function SidebarNav({ wide, onNavigate }: { wide: boolean; onNavigate?: () => void }) {
   const entries = useEntryMap();
   const [layout, updateLayout] = useSidebarLayout();
   const [draggingId, setDraggingId] = useState<SidebarItemId | null>(null);

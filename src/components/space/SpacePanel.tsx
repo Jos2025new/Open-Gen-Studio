@@ -39,7 +39,10 @@ export function SpacePanel() {
   const foot = useRef<HTMLDivElement>(null);
   const focusTick = useStore((s) => s.ui.focusComposer);
   const inCreate = useStore((s) => s.ui.space === 'create');
+  const prevFocusTick = useRef(focusTick);
   useEffect(() => {
+    if (focusTick === prevFocusTick.current) return;
+    prevFocusTick.current = focusTick;
     if (inCreate && focusTick > 0) promptRef.current?.focus();
   }, [inCreate, focusTick]);
   const live = attachments.filter((id) => assets[id]);

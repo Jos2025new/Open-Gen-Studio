@@ -62,7 +62,7 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 .sidebar.is-wide .brand-name { display: block; font-size: var(--fs-s); font-weight: 600; white-space: nowrap; }
 .brand-actions { display: contents; }
 .sidebar.is-wide .brand-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 0.125rem; }
-.sidebar.is-wide .side-collapse,
+.sidebar.is-wide .side-collapse { position: static; margin: 0; width: 1.625rem; height: 1.625rem; display: grid; place-items: center; border-radius: 6px; color: var(--text-3); opacity: 1; }
 .sidebar.is-wide .side-brand-btn { position: static; margin: 0; width: 1.625rem; height: 1.625rem; display: grid; place-items: center; border-radius: 6px; color: var(--text-3); opacity: 1; }
 .sidebar.is-wide .side-brand-btn:hover { color: var(--text); background: var(--surface-3); }
 .sidebar.is-wide .side-scroll { gap: 0; }
@@ -194,6 +194,8 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
 
 @media (max-width: 767px) {
   .sidebar-resize-handle { display: none; }
+  .sidebar.is-wide .side-footer .side-btn { width: 2.25rem; height: 2.25rem; }
+  .sidebar.is-wide .pool-compact-btn { height: 2.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) { :root .sidebar.is-peek { animation: none; } }
@@ -216,43 +218,16 @@ html:root:not(.sidebar-wide), html:root.sidebar-folded { --sidebar-w: 3rem; }
   box-shadow: inset 0 0 0 1.5px var(--accent);
   background: var(--surface-3);
 }
-.nav-customize-wrap {
-  margin-top: 0;
-}
-.nav-customize-btn {
-  color: var(--text-3);
-}
-.nav-customize-btn:hover,
-.nav-customize-btn.is-open {
-  color: var(--text);
-}
 .sidebar-customize-pop {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-3);
-}
-.sidebar-customize-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-.sidebar-customize-title {
-  font-size: var(--fs-s);
-  font-weight: 600;
-  color: var(--text);
-}
-.sidebar-customize-hint {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  padding: var(--sp-2) 0 0;
 }
 .sidebar-customize-list {
   display: flex;
   flex-direction: column;
   gap: 0.1875rem;
-  max-height: 17.5rem;
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 .sidebar-customize-row {
   display: flex;

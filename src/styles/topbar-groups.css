@@ -41,9 +41,6 @@
 .topbar-back span { overflow: hidden; text-overflow: ellipsis; }
 .topbar-back:hover { color: var(--text); background: var(--surface-2); }
 .topbar-back:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-/* Keep the brand row aligned with the topbar's centre line. */
-.sidebar:not(.is-folded) .brand { top: 0; }
-
 /* Global topbar consistency: 48px height, subtle bottom border, 32px controls, protected title width. */
 :root .topbar { height: var(--topbar-h); min-height: var(--topbar-h); border-bottom: 1px solid transparent; }
 :root .topbar-left { flex: 1 1 0; min-width: 0; max-width: none; overflow: hidden; }

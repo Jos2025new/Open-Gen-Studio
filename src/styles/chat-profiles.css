@@ -551,9 +551,9 @@
   justify-content: center;
   width: 100%;
   min-height: 100%;
-  max-width: 47.5rem;
+  max-width: 50rem;
   margin: 0 auto;
-  padding: 2.5rem 0 11.5rem;
+  padding: 2.5rem 1.25rem 11.5rem;
   box-sizing: border-box;
 }
 
@@ -603,6 +603,7 @@
   .chat-shell .chat-empty {
     padding: 2rem 1.25rem 14rem;
   }
+  .workspace.ws-chat:has(.chat-shell) .composer-dock,
   .workspace.ws-chat:has(.chat-shell .chat-empty) .composer-dock,
   .workspace.ws-chat.has-studio-board:has(.chat-shell) .composer-dock {
     left: 50%;

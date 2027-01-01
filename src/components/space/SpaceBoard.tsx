@@ -83,6 +83,10 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
   const doneOpen = mode === 'all' || shown.length > 0;
   const studioEmpty = studio && !rows.done.length && !rows.ongoing.length;
   const studioFoldInHead = studio && !running && (rows.done.length > 0 || rows.ongoing.length > 0);
+  const lowerIdle = !studio && !rows.ongoing.length;
+  const lowerHasPick = !studio && Boolean(picked);
+  const lowerEmpty = lowerIdle && !(ops.length && target);
+  const lowerClass = `space-lower${lowerIdle ? ' is-idle' : ''}${!studio ? (lowerHasPick ? ' has-pick' : ' is-no-pick') : ''}${lowerEmpty ? ' is-empty' : ''}`;
 
   return <section className={`space-board ${studio ? 'is-studio' : ''} ${doneOpen ? '' : 'is-done-folded'} ${running ? 'is-running' : ''}`} aria-label="Generated assets">
     <header className="space-board-head">
@@ -193,7 +197,7 @@ export function SpaceBoard({ kind: activeKind = 'image', empty = 'Nothing genera
       })}</div> : <p className="space-empty">Nothing failed.</p>}
     </div> : null}
 
-    {studio && !rows.ongoing.length ? null : <div className={`space-lower${!studio && !rows.ongoing.length ? ' is-idle' : ''}${!studio && !picked ? ' is-no-pick' : !studio ? ' has-pick' : ''}${!studio && !rows.ongoing.length && !(ops.length && target) ? ' is-empty' : ''}`}>
+    {studio && !rows.ongoing.length ? null : <div className={lowerClass}>
       <div className="space-ongoing" aria-label="Ongoing">
         <div className="space-sub">Ongoing</div>
         {rows.ongoing.length ? rows.ongoing.map((g) => studio ? <OngoingTiles key={g.id} g={g} layout={layout} selecting={selecting} selected={selected} setSelected={setSelected} /> : <OngoingRow key={g.id} g={g} />) : <p className="space-empty">Nothing running.</p>}

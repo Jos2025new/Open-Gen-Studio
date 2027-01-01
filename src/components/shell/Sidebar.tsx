@@ -223,7 +223,7 @@ export function Sidebar() {
           </button>
         </div>
       </div>
-      <div className="side-group side-top">
+      <div className="side-group">
         {!showWide ? (
           <button
             type="button"
@@ -242,7 +242,7 @@ export function Sidebar() {
           <span className="side-label wide-only">New session</span>
         </button>
       </div>
-      <div className="side-scroll"><SidebarNav wide={showWide} mobile={narrow} onNavigate={closeOverlay} /></div>
+      <div className="side-scroll"><SidebarNav wide={showWide} onNavigate={closeOverlay} /></div>
       <div className="side-group side-footer">
         {showWide ? <ProviderPool wide /> : null}
         <HomeButton home={home && homeTab !== 'gallery'} compact={showWide} onNavigate={closeOverlay} />

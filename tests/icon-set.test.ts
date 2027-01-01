@@ -3,7 +3,8 @@ import { afterEach, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DesignerIcon, Eye, Group, SquarePlus } from '../src/components/ui/icons';
+import { DesignerIcon, Eye, Group, SquarePlus, Star } from '../src/components/ui/icons';
+import { IconButton } from '../src/components/ui/primitives';
 import { setIconSet } from '../src/lib/theme';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +67,30 @@ it('DesignerIcon and SquarePlus render cleanly across Lucide, Phosphor, and Obra
     expect(svgs[0].getAttribute('viewBox')).toBe('0 0 24 24');
     expect(svgs[0].classList.contains('lucide-designer-icon')).toBe(true);
     expect(svgs[1].classList.contains('lucide-square-plus')).toBe(true);
+  }
+  act(() => root.unmount());
+});
+
+it('Star renders solid fill on active IconButton across Lucide, Phosphor, and Obra without broken fill=undefined', () => {
+  const { host, root } = render(
+    createElement(
+      'div',
+      null,
+      createElement(IconButton, { icon: Star, label: 'Fav off', active: false, onClick: () => {} }),
+      createElement(IconButton, { icon: Star, label: 'Fav on', active: true, onClick: () => {} }),
+      createElement(Star, { size: 16, fill: undefined }),
+    ),
+  );
+  for (const set of ['lucide', 'phosphor', 'obra'] as const) {
+    act(() => setIconSet(set));
+    const svgs = [...host.querySelectorAll('svg')];
+    expect(svgs).toHaveLength(3);
+    if (set === 'phosphor') {
+      expect(svgs[0].innerHTML).not.toBe(svgs[1].innerHTML);
+      expect(svgs[2].getAttribute('fill')).not.toBe('none');
+    } else {
+      expect(svgs[1].getAttribute('fill')).toBe('currentColor');
+    }
   }
   act(() => root.unmount());
 });
