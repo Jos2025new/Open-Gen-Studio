@@ -144,6 +144,7 @@ jobs:
       - name: Initialize Android project and patch loopback security config
         run: |
           npx -y @tauri-apps/cli@2 android init --ci
+          npx -y @tauri-apps/cli@2 icon src-tauri/icons/icon.png
           node scripts/android-patch-manifest.mjs
 
       - name: Build Android APK (aarch64)
