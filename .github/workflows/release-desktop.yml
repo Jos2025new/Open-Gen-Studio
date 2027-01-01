@@ -1,4 +1,4 @@
-name: Release Desktop Installers (Tauri v2)
+name: Release Desktop & Android Installers (Tauri v2)
 
 on:
   push:
@@ -22,10 +22,10 @@ jobs:
         include:
           - name: linux
             platform: ubuntu-24.04
-            args: '--bundles appimage,deb'
+            args: '--bundles appimage,deb --config src-tauri/tauri.desktop.conf.json'
           - name: windows
             platform: windows-latest
-            args: '--bundles nsis,msi'
+            args: '--bundles nsis,msi --config src-tauri/tauri.desktop.conf.json'
 
     runs-on: ${{ matrix.platform }}
 
@@ -59,12 +59,22 @@ jobs:
       - name: Build frontend and prepare Tauri sidecar/runtime
         run: npm run desktop:prepare
 
+      - name: Run Rust loopback contract tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build Tauri installers (artifact-only test build)
         if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
         env:
           NO_STRIP: true
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: npx -y @tauri-apps/cli@2 build ${{ matrix.args }}
+
+      - name: Report bundle sizes
+        if: always()
+        shell: bash
+        run: |
+          echo "### Bundle sizes (${{ matrix.name }})" >> "$GITHUB_STEP_SUMMARY"
+          du -sh dist/ src-tauri/target/release/bundle/{nsis,msi,appimage,deb}/* 2>/dev/null | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Upload installer artifacts
         if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
@@ -91,3 +101,66 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+
+  build-android:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27
+        run: |
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Setup Rust stable + Android ARM64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build frontend & icons
+        run: npm run build && npm run android:icons
+
+      - name: Run Rust loopback contract tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Initialize Android project and patch loopback security config
+        run: |
+          npx -y @tauri-apps/cli@2 android init --ci
+          node scripts/android-patch-manifest.mjs
+
+      - name: Build Android APK (aarch64)
+        run: npx -y @tauri-apps/cli@2 android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json
+
+      - name: Report APK size
+        if: always()
+        run: |
+          echo "### Bundle sizes (android)" >> "$GITHUB_STEP_SUMMARY"
+          du -sh dist/ src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk src-tauri/gen/android/app/build/outputs/apk/arm64/release/*.apk 2>/dev/null | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-gen-studio-android-apk
+          path: |
+            src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
