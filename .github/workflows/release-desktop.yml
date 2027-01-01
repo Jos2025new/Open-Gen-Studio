@@ -126,6 +126,7 @@ jobs:
 
       - name: Install Android NDK 27
         run: |
+          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
           echo "NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
@@ -151,16 +152,31 @@ jobs:
       - name: Build Android APK (aarch64)
         run: npx -y @tauri-apps/cli@2 android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json
 
+      - name: Sign APK for direct sideload installation
+        run: |
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)
+          test -n "$RAW_APK"
+          mkdir -p dist-android
+          OUT_APK="dist-android/open-gen-studio-android-aarch64.apk"
+          if [[ "$RAW_APK" == *-unsigned.apk ]]; then
+            keytool -genkeypair -v -keystore /tmp/ogs-ci.keystore -alias ogs -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Open Gen Studio,O=OGS,C=US"
+            "${BUILD_TOOLS}/zipalign" -f -p 4 "$RAW_APK" /tmp/aligned.apk
+            "${BUILD_TOOLS}/apksigner" sign --ks /tmp/ogs-ci.keystore --ks-key-alias ogs --ks-pass pass:android --key-pass pass:android --out "$OUT_APK" /tmp/aligned.apk
+            "${BUILD_TOOLS}/apksigner" verify --verbose "$OUT_APK"
+          else
+            cp "$RAW_APK" "$OUT_APK"
+          fi
+
       - name: Report APK size
         if: always()
         run: |
           echo "### Bundle sizes (android)" >> "$GITHUB_STEP_SUMMARY"
-          du -sh dist/ src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk src-tauri/gen/android/app/build/outputs/apk/arm64/release/*.apk 2>/dev/null | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+          du -sh dist/ dist-android/*.apk 2>/dev/null | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: open-gen-studio-android-apk
-          path: |
-            src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: dist-android/*.apk
           if-no-files-found: error
