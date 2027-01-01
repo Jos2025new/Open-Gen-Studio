@@ -363,7 +363,7 @@ export default [
     id: 'trace-store',
     what: 'ADR 0012: el registro de rendimiento escribe en /x/store/trace y el servidor lo añade a logs/trace-<id>.jsonl con las protecciones de escritura de la app.',
     sides: [
-      ['src/lib/trace.ts', 'fetch(`/x/store/trace?id='],
+      ['src/lib/trace.ts', 'hostFetch(`/x/store/trace?id='],
       ['server/local-store.js', "if (path === '/trace' && req.method === 'POST')"],
     ],
     tests: ['tests/trace.test.ts'],

@@ -17,13 +17,26 @@ if (!existsSync(MANIFEST)) {
 mkdirSync(XML_DIR, { recursive: true });
 copyFileSync(SRC_XML, join(XML_DIR, 'network_security_config.xml'));
 
-let xml = readFileSync(MANIFEST, 'utf8');
-if (!xml.includes('android:networkSecurityConfig=')) {
-  xml = xml.replace(
-    /<application\b/,
+const rawXml = readFileSync(MANIFEST, 'utf8');
+// Match XML comments or the first real <application> start tag outside comments.
+let patched = false;
+let alreadyConfigured = false;
+const nextXml = rawXml.replace(/<!--[\s\S]*?-->|<application\b[^>]*>/g, (match) => {
+  if (match.startsWith('<!--') || patched || alreadyConfigured) return match;
+  if (match.includes('android:networkSecurityConfig=')) {
+    alreadyConfigured = true;
+    return match;
+  }
+  patched = true;
+  return match.replace(
+    /^<application\b/,
     '<application\n        android:networkSecurityConfig="@xml/network_security_config"',
   );
-  writeFileSync(MANIFEST, xml, 'utf8');
+});
+
+if (!patched && !alreadyConfigured) {
+  throw new Error(`Could not locate <application> tag in ${MANIFEST}`);
 }
+if (patched) writeFileSync(MANIFEST, nextXml, 'utf8');
 
 console.log('android-patch-manifest: OK (cleartext limited to 127.0.0.1/localhost)');

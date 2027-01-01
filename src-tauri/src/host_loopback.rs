@@ -1,20 +1,22 @@
 // Minimal Rust loopback host for Android (and shared contract tests).
 // Serves TP1 (/x/capabilities), TP2 (/x/diag), /x/store/keys, /x/store/proxy (streaming SSE), and /x/media.
-#![allow(dead_code)]
 use axum::{
-    body::Body,
-    extract::{Path, Query, State},
+    body::{Body, Bytes},
+    extract::{Path, Query, Request, State},
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode},
+    middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{any, get, post, put},
+    routing::{get, post, put},
     Json, Router,
 };
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, VecDeque},
     fs,
+    io::{ErrorKind, Write},
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -74,107 +76,148 @@ pub struct LoopbackState {
 pub fn policy_hash_hex() -> String {
     let mut hasher = Sha256::new();
     hasher.update(POLICY_RAW.as_bytes());
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    hex.chars().take(12).collect()
+    hasher.finalize().iter().take(6).map(|b| format!("{b:02x}")).collect()
 }
 
 pub fn load_policy() -> HostPolicy {
     serde_json::from_str(POLICY_RAW).expect("invalid shared/host-policy.json")
 }
 
-fn now_iso_approx() -> String {
-    let secs = SystemTime::now()
+fn now_epoch_secs() -> String {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs();
-    format!("{secs}")
+        .as_secs()
+        .to_string()
+}
+
+fn read_rss_bytes() -> u64 {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        if let Ok(statm) = fs::read_to_string("/proc/self/statm") {
+            if let Some(pages) = statm.split_whitespace().nth(1).and_then(|s| s.parse::<u64>().ok()) {
+                return pages.saturating_mul(4096);
+            }
+        }
+    }
+    0
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn last4_of(key: &str) -> String {
+    if key.chars().count() < 12 {
+        return String::new();
+    }
+    let tail: String = key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
+    tail
 }
 
 fn mask_of(key: &str) -> String {
-    let tail: String = key
-        .chars()
-        .rev()
-        .take(4)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-    format!("{KEY_MARKER}****{tail}")
+    format!("{KEY_MARKER}****{}", last4_of(key))
+}
+
+fn is_valid_api_key(trimmed: &str) -> bool {
+    trimmed.chars().count() >= 4
+        && !trimmed.starts_with(KEY_MARKER)
+        && trimmed.chars().all(|c| c.is_ascii() && !c.is_ascii_control())
+}
+
+fn providers_json(policy: &HostPolicy, map: &HashMap<String, String>) -> Value {
+    let mut providers = serde_json::Map::new();
+    for p in &policy.providers {
+        if let Some(val) = map.get(p) {
+            providers.insert(p.clone(), json!({ "set": true, "last4": last4_of(val), "where": "file" }));
+        } else {
+            providers.insert(p.clone(), json!({ "set": false }));
+        }
+    }
+    Value::Object(providers)
 }
 
 fn media_host_allowed(policy: &HostPolicy, hostname: &str) -> bool {
     let h = hostname.to_ascii_lowercase();
-    if policy.media_exact_hosts.iter().any(|e| e.eq_ignore_ascii_case(&h)) {
-        return true;
-    }
-    policy
-        .media_domains
-        .iter()
-        .any(|d| h == *d || h.ends_with(&format!(".{d}")))
+    policy.media_exact_hosts.iter().any(|e| e.eq_ignore_ascii_case(&h))
+        || policy.media_domains.iter().any(|d| h == *d || h.ends_with(&format!(".{d}")))
 }
 
 fn media_url_allowed(policy: &HostPolicy, url: &Url) -> bool {
-    if url.scheme() != "https" || url.port().is_some() {
+    if url.scheme() != "https" || url.port().is_some() || !url.username().is_empty() || url.password().is_some() {
         return false;
     }
-    match url.host_str() {
-        Some(h) => media_host_allowed(policy, h),
-        None => false,
+    url.host_str().map(|h| media_host_allowed(policy, h)).unwrap_or(false)
+}
+
+fn is_allowed_cors_origin(origin: &str) -> bool {
+    let Ok(u) = Url::parse(origin) else { return false; };
+    if !u.username().is_empty() || u.password().is_some() || u.query().is_some() || u.fragment().is_some() {
+        return false;
     }
+    if u.path() != "/" && !u.path().is_empty() {
+        return false;
+    }
+    let Some(host) = u.host_str() else { return false; };
+    if host == "tauri.localhost" && (u.scheme() == "http" || u.scheme() == "https") && u.port().is_none() {
+        return true;
+    }
+    #[cfg(not(mobile))]
+    {
+        if u.scheme() == "http" && (host == "127.0.0.1" || host == "localhost") && u.port().is_some() {
+            return true;
+        }
+    }
+    false
 }
 
 fn should_drop_request_header(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     matches!(
         n.as_str(),
-        "host"
-            | "connection"
-            | "content-length"
-            | "transfer-encoding"
-            | "authorization"
-            | "x-api-key"
-            | "proxy-authorization"
-            | "cookie"
-            | "origin"
-            | "referer"
-            | "accept-encoding"
-            | "keep-alive"
-            | "upgrade"
-    ) || n.starts_with("x-ogs")
-        || n.starts_with("sec-")
+        "host" | "connection" | "content-length" | "transfer-encoding" | "authorization"
+            | "x-api-key" | "proxy-authorization" | "cookie" | "origin" | "referer"
+            | "accept-encoding" | "keep-alive" | "upgrade"
+    ) || n.starts_with("x-ogs") || n.starts_with("sec-")
 }
 
 fn should_drop_response_header(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     matches!(
         n.as_str(),
-        "set-cookie"
-            | "set-cookie2"
-            | "content-encoding"
-            | "content-length"
-            | "transfer-encoding"
-            | "connection"
-            | "keep-alive"
-            | "www-authenticate"
+        "set-cookie" | "set-cookie2" | "content-encoding" | "content-length"
+            | "transfer-encoding" | "connection" | "keep-alive" | "www-authenticate"
             | "strict-transport-security"
     ) || n.starts_with("access-control-")
 }
 
+fn has_write_header(headers: &HeaderMap) -> bool {
+    headers.get("x-ogs").and_then(|v| v.to_str().ok()) == Some("1")
+}
+
 impl LoopbackState {
-    pub fn new(data_dir: PathBuf, session_token: Option<String>, host_ready_ms: u64) -> Self {
+    pub fn new(data_dir: PathBuf, session_token: Option<String>, boot: Instant) -> Self {
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(15))
             .build()
             .expect("failed to build reqwest client");
+        let policy = Arc::new(load_policy());
+        let policy_hash = policy_hash_hex();
         Self {
-            policy: Arc::new(load_policy()),
-            policy_hash: policy_hash_hex(),
+            policy,
+            policy_hash,
             data_dir,
             session_token,
             started_at: Instant::now(),
-            host_ready_ms,
+            host_ready_ms: boot.elapsed().as_millis() as u64,
             client,
             diag: Arc::new(Mutex::new(DiagCounters::default())),
             keys_lock: Arc::new(Mutex::new(())),
@@ -192,7 +235,7 @@ impl LoopbackState {
             }
             if kind != "ok" {
                 d.recent_events.push_back(DiagEvent {
-                    ts: now_iso_approx(),
+                    ts: now_epoch_secs(),
                     op: op.chars().take(24).collect(),
                     kind: kind.chars().take(24).collect(),
                     code: code.chars().take(64).collect(),
@@ -210,27 +253,38 @@ impl LoopbackState {
         self.data_dir.join("keys.json")
     }
 
-    fn read_keys_map(&self) -> HashMap<String, String> {
-        let raw = match fs::read_to_string(self.keys_path()) {
-            Ok(s) => s,
-            Err(_) => return HashMap::new(),
-        };
-        serde_json::from_str::<HashMap<String, String>>(&raw).unwrap_or_default()
+    fn read_keys_map(&self) -> Result<HashMap<String, String>, String> {
+        match fs::read_to_string(self.keys_path()) {
+            Ok(raw) => serde_json::from_str::<HashMap<String, String>>(&raw)
+                .map_err(|e| format!("corrupt keys.json: {e}")),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(HashMap::new()),
+            Err(e) => Err(format!("read keys.json failed: {e}")),
+        }
     }
 
     fn write_keys_map(&self, map: &HashMap<String, String>) -> Result<(), String> {
         fs::create_dir_all(&self.data_dir).map_err(|e| e.to_string())?;
         let path = self.keys_path();
-        let tmp = self.data_dir.join("keys.json.tmp");
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+        let tmp = self.data_dir.join(format!("keys.{nonce}.tmp"));
         let content = serde_json::to_string_pretty(map).map_err(|e| e.to_string())?;
-        fs::write(&tmp, content).map_err(|e| e.to_string())?;
+        let mut opts = fs::OpenOptions::new();
+        opts.write(true).create_new(true);
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
         }
-        fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
-        Ok(())
+        let mut f = opts.open(&tmp).map_err(|e| e.to_string())?;
+        if let Err(e) = f.write_all(content.as_bytes()).and_then(|_| f.sync_all()) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e.to_string());
+        }
+        drop(f);
+        fs::rename(&tmp, &path).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            e.to_string()
+        })
     }
 
     fn check_token(&self, headers: &HeaderMap) -> bool {
@@ -239,128 +293,117 @@ impl LoopbackState {
             Some(expected) => headers
                 .get("x-ogs-token")
                 .and_then(|v| v.to_str().ok())
-                .map(|v| v == expected)
+                .map(|v| constant_time_eq(v.as_bytes(), expected.as_bytes()))
                 .unwrap_or(false),
         }
     }
 }
 
-fn with_cors(mut res: Response, req_headers: &HeaderMap) -> Response {
+fn apply_cors_headers(mut res: Response, req_headers: &HeaderMap) -> Response {
     if let Some(origin) = req_headers.get("origin").and_then(|v| v.to_str().ok()) {
-        let allowed = origin == "http://tauri.localhost"
-            || origin == "https://tauri.localhost"
-            || origin.starts_with("http://127.0.0.1:")
-            || origin.starts_with("http://localhost:");
-        if allowed {
+        if is_allowed_cors_origin(origin) {
             if let Ok(val) = HeaderValue::from_str(origin) {
-                res.headers_mut().insert("access-control-allow-origin", val);
-                res.headers_mut().insert(
+                let h = res.headers_mut();
+                h.insert("access-control-allow-origin", val);
+                h.insert("vary", HeaderValue::from_static("Origin"));
+                h.insert(
                     "access-control-allow-headers",
                     HeaderValue::from_static(
                         "content-type,x-ogs,x-ogs-automated,x-ogs-token,x-ogs-target,x-ogs-method,x-ogs-auth,accept",
                     ),
                 );
-                res.headers_mut().insert(
+                h.insert(
                     "access-control-allow-methods",
                     HeaderValue::from_static("GET,HEAD,POST,PUT,DELETE,PATCH,OPTIONS"),
                 );
             }
         }
     }
-    res.headers_mut()
-        .insert("cache-control", HeaderValue::from_static("no-store"));
+    res.headers_mut().insert("cache-control", HeaderValue::from_static("no-store"));
     res
 }
 
-async fn handle_options(req_headers: HeaderMap) -> Response {
-    with_cors(StatusCode::NO_CONTENT.into_response(), &req_headers)
-}
-
-async fn handle_capabilities(
+async fn cors_and_auth_middleware(
     State(state): State<LoopbackState>,
-    req_headers: HeaderMap,
+    req: Request,
+    next: Next,
 ) -> Response {
-    if !state.check_token(&req_headers) {
-        return with_cors((StatusCode::FORBIDDEN, "forbidden").into_response(), &req_headers);
+    let req_headers = req.headers().clone();
+    if req.method() == Method::OPTIONS {
+        return apply_cors_headers(StatusCode::NO_CONTENT.into_response(), &req_headers);
     }
-    let body = json!({
-        "host": "rust",
-        "platform": std::env::consts::OS,
-        "policyHash": state.policy_hash,
-        "hostReadyMs": state.host_ready_ms,
-        "flags": {
-            "proxy": true,
-            "keys": true,
-            "mediaRelay": true,
-            "sqlite": false,
-            "webResearch": false,
-            "mcpStdio": false,
-            "hostAccounts": false,
-            "colorIo": false,
-            "heavyWasm": false
-        }
-    });
-    with_cors((StatusCode::OK, Json(body)).into_response(), &req_headers)
+    if !state.check_token(&req_headers) {
+        return apply_cors_headers((StatusCode::FORBIDDEN, "forbidden").into_response(), &req_headers);
+    }
+    let res = next.run(req).await;
+    apply_cors_headers(res, &req_headers)
 }
 
-async fn handle_diag(State(state): State<LoopbackState>, req_headers: HeaderMap) -> Response {
-    if !state.check_token(&req_headers) {
-        return with_cors((StatusCode::FORBIDDEN, "forbidden").into_response(), &req_headers);
-    }
+async fn handle_options() -> StatusCode {
+    StatusCode::NO_CONTENT
+}
+
+async fn handle_capabilities(State(state): State<LoopbackState>) -> impl IntoResponse {
+    (
+        StatusCode::OK,
+        Json(json!({
+            "host": "rust",
+            "platform": std::env::consts::OS,
+            "policyHash": state.policy_hash,
+            "hostReadyMs": state.host_ready_ms,
+            "flags": {
+                "proxy": true,
+                "keys": true,
+                "mediaRelay": true,
+                "sqlite": false,
+                "webResearch": false,
+                "mcpStdio": false,
+                "hostAccounts": false,
+                "colorIo": false,
+                "heavyWasm": false
+            }
+        })),
+    )
+}
+
+async fn handle_diag(State(state): State<LoopbackState>) -> impl IntoResponse {
     let (proxy_ok, proxy_err, media_ok, media_err, recent) = match state.diag.lock() {
-        Ok(d) => (
-            d.proxy_ok,
-            d.proxy_err,
-            d.media_ok,
-            d.media_err,
-            d.recent_events.iter().cloned().collect::<Vec<_>>(),
-        ),
+        Ok(d) => (d.proxy_ok, d.proxy_err, d.media_ok, d.media_err, d.recent_events.iter().cloned().collect::<Vec<_>>()),
         Err(_) => (0, 0, 0, 0, Vec::new()),
     };
-    let body = json!({
-        "host": "rust",
-        "uptimeMs": state.started_at.elapsed().as_millis() as u64,
-        "rssBytes": 0,
-        "policyHash": state.policy_hash,
-        "counters": {
-            "proxyOk": proxy_ok,
-            "proxyErr": proxy_err,
-            "mediaOk": media_ok,
-            "mediaErr": media_err
-        },
-        "recentEvents": recent
-    });
-    with_cors((StatusCode::OK, Json(body)).into_response(), &req_headers)
+    (
+        StatusCode::OK,
+        Json(json!({
+            "host": "rust",
+            "uptimeMs": state.started_at.elapsed().as_millis() as u64,
+            "rssBytes": read_rss_bytes(),
+            "policyHash": state.policy_hash,
+            "counters": {
+                "proxyOk": proxy_ok,
+                "proxyErr": proxy_err,
+                "mediaOk": media_ok,
+                "mediaErr": media_err
+            },
+            "recentEvents": recent
+        })),
+    )
 }
 
-async fn handle_keys_get(State(state): State<LoopbackState>, req_headers: HeaderMap) -> Response {
-    if !state.check_token(&req_headers) {
-        return with_cors((StatusCode::FORBIDDEN, "forbidden").into_response(), &req_headers);
-    }
+async fn handle_keys_get(State(state): State<LoopbackState>) -> Response {
     let _g = state.keys_lock.lock();
-    let map = state.read_keys_map();
-    let mut providers = serde_json::Map::new();
-    for p in &state.policy.providers {
-        if let Some(val) = map.get(p) {
-            let last4: String = val
-                .chars()
-                .rev()
-                .take(4)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            providers.insert(p.clone(), json!({ "set": true, "last4": last4, "where": "file" }));
-        } else {
-            providers.insert(p.clone(), json!({ "set": false }));
-        }
-    }
-    let body = json!({
-        "providers": Value::Object(providers),
-        "migrated": [],
-        "failed": []
-    });
-    with_cors((StatusCode::OK, Json(body)).into_response(), &req_headers)
+    let map = match state.read_keys_map() {
+        Ok(m) => m,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    };
+    (
+        StatusCode::OK,
+        Json(json!({
+            "providers": providers_json(&state.policy, &map),
+            "migrated": [],
+            "failed": []
+        })),
+    )
+        .into_response()
 }
 
 #[derive(Deserialize)]
@@ -372,54 +415,40 @@ async fn handle_key_put(
     State(state): State<LoopbackState>,
     Path(provider): Path<String>,
     req_headers: HeaderMap,
-    Json(payload): Json<KeyPutBody>,
+    raw_body: Bytes,
 ) -> Response {
-    if !state.check_token(&req_headers)
-        || req_headers.get("x-ogs").and_then(|v| v.to_str().ok()) != Some("1")
-    {
-        return with_cors(
-            (StatusCode::FORBIDDEN, "writes only from the app").into_response(),
-            &req_headers,
-        );
+    if !has_write_header(&req_headers) {
+        return (StatusCode::FORBIDDEN, "writes only from the app").into_response();
     }
     if !state.policy.providers.iter().any(|p| p == &provider) {
-        return with_cors((StatusCode::NOT_FOUND, "unknown provider").into_response(), &req_headers);
+        return (StatusCode::NOT_FOUND, "unknown provider").into_response();
     }
+    let payload: KeyPutBody = match serde_json::from_slice(&raw_body) {
+        Ok(p) => p,
+        Err(_) => return (StatusCode::BAD_REQUEST, "not a key").into_response(),
+    };
     let trimmed = payload.key.trim();
-    if trimmed.len() < 4 || trimmed.starts_with(KEY_MARKER) {
-        return with_cors((StatusCode::BAD_REQUEST, "not a key").into_response(), &req_headers);
+    if !is_valid_api_key(trimmed) {
+        return (StatusCode::BAD_REQUEST, "not a key").into_response();
     }
     let _g = state.keys_lock.lock();
-    let mut map = state.read_keys_map();
-    map.insert(provider.clone(), trimmed.to_string());
+    let mut map = match state.read_keys_map() {
+        Ok(m) => m,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    };
+    map.insert(provider, trimmed.to_string());
     if let Err(e) = state.write_keys_map(&map) {
-        return with_cors(
-            (StatusCode::INTERNAL_SERVER_ERROR, format!("write failed: {e}")).into_response(),
-            &req_headers,
-        );
+        return (StatusCode::INTERNAL_SERVER_ERROR, format!("write failed: {e}")).into_response();
     }
-    let mut providers = serde_json::Map::new();
-    for p in &state.policy.providers {
-        if let Some(val) = map.get(p) {
-            let last4: String = val
-                .chars()
-                .rev()
-                .take(4)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            providers.insert(p.clone(), json!({ "set": true, "last4": last4, "where": "file" }));
-        } else {
-            providers.insert(p.clone(), json!({ "set": false }));
-        }
-    }
-    let body = json!({
-        "mask": mask_of(trimmed),
-        "where": "file",
-        "providers": Value::Object(providers)
-    });
-    with_cors((StatusCode::OK, Json(body)).into_response(), &req_headers)
+    (
+        StatusCode::OK,
+        Json(json!({
+            "mask": mask_of(trimmed),
+            "where": "file",
+            "providers": providers_json(&state.policy, &map)
+        })),
+    )
+        .into_response()
 }
 
 async fn handle_key_delete(
@@ -427,22 +456,22 @@ async fn handle_key_delete(
     Path(provider): Path<String>,
     req_headers: HeaderMap,
 ) -> Response {
-    if !state.check_token(&req_headers)
-        || req_headers.get("x-ogs").and_then(|v| v.to_str().ok()) != Some("1")
-    {
-        return with_cors(
-            (StatusCode::FORBIDDEN, "writes only from the app").into_response(),
-            &req_headers,
-        );
+    if !has_write_header(&req_headers) {
+        return (StatusCode::FORBIDDEN, "writes only from the app").into_response();
     }
     if !state.policy.providers.iter().any(|p| p == &provider) {
-        return with_cors((StatusCode::NOT_FOUND, "unknown provider").into_response(), &req_headers);
+        return (StatusCode::NOT_FOUND, "unknown provider").into_response();
     }
     let _g = state.keys_lock.lock();
-    let mut map = state.read_keys_map();
+    let mut map = match state.read_keys_map() {
+        Ok(m) => m,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    };
     map.remove(&provider);
-    let _ = state.write_keys_map(&map);
-    with_cors(StatusCode::NO_CONTENT.into_response(), &req_headers)
+    if let Err(e) = state.write_keys_map(&map) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, format!("write failed: {e}")).into_response();
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
 
 async fn handle_proxy(
@@ -451,55 +480,29 @@ async fn handle_proxy(
     body: Body,
 ) -> Response {
     let started = Instant::now();
-    if !state.check_token(&req_headers)
-        || req_headers.get("x-ogs").and_then(|v| v.to_str().ok()) != Some("1")
-    {
-        return with_cors(
-            (StatusCode::FORBIDDEN, Json(json!({ "error": "writes only from the app" }))).into_response(),
-            &req_headers,
-        );
+    if !has_write_header(&req_headers) {
+        return (StatusCode::FORBIDDEN, Json(json!({ "error": "writes only from the app" }))).into_response();
     }
-    let target_raw = req_headers
-        .get("x-ogs-target")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    let target = match Url::parse(target_raw) {
-        Ok(u) => u,
-        Err(_) => {
-            return with_cors(
-                (StatusCode::BAD_REQUEST, Json(json!({ "error": "bad target" }))).into_response(),
-                &req_headers,
-            );
-        }
+    let target_raw = req_headers.get("x-ogs-target").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let Ok(target) = Url::parse(target_raw) else {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "bad target" }))).into_response();
     };
     let host = target.host_str().unwrap_or("").to_ascii_lowercase();
     let provider = match state.policy.keyed_hosts.get(&host) {
         Some(p) if target.scheme() == "https" && target.port().is_none() && target.username().is_empty() && target.password().is_none() => p.clone(),
         _ => {
             state.record("proxy", "error", "host_not_allowed", Some(403), Some(started.elapsed().as_millis() as u64));
-            return with_cors(
-                (StatusCode::FORBIDDEN, Json(json!({ "error": format!("host not allowed: {host}") }))).into_response(),
-                &req_headers,
-            );
+            return (StatusCode::FORBIDDEN, Json(json!({ "error": format!("host not allowed: {host}") }))).into_response();
         }
     };
-    let method_str = req_headers
-        .get("x-ogs-method")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("GET")
-        .to_ascii_uppercase();
+    let method_str = req_headers.get("x-ogs-method").and_then(|v| v.to_str().ok()).unwrap_or("GET").to_ascii_uppercase();
     let method = match method_str.as_str() {
         "GET" => reqwest::Method::GET,
         "POST" => reqwest::Method::POST,
         "PUT" => reqwest::Method::PUT,
         "DELETE" => reqwest::Method::DELETE,
         "PATCH" => reqwest::Method::PATCH,
-        _ => {
-            return with_cors(
-                (StatusCode::BAD_REQUEST, Json(json!({ "error": "bad method" }))).into_response(),
-                &req_headers,
-            );
-        }
+        _ => return (StatusCode::BAD_REQUEST, Json(json!({ "error": "bad method" }))).into_response(),
     };
 
     let mut req_builder = state.client.request(method.clone(), target.as_str());
@@ -512,21 +515,22 @@ async fn handle_proxy(
     if req_headers.get("x-ogs-auth").and_then(|v| v.to_str().ok()) == Some("1") {
         let key = {
             let _g = state.keys_lock.lock();
-            state.read_keys_map().get(&provider).cloned()
+            match state.read_keys_map() {
+                Ok(m) => m.get(&provider).cloned(),
+                Err(e) => {
+                    state.record("proxy", "error", "keys_read_error", Some(500), Some(started.elapsed().as_millis() as u64));
+                    return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e }))).into_response();
+                }
+            }
         };
         let Some(k) = key else {
             state.record("proxy", "error", &format!("{provider}:missing_key"), Some(401), Some(started.elapsed().as_millis() as u64));
-            return with_cors(
-                (StatusCode::UNAUTHORIZED, Json(json!({ "error": format!("No {provider} key is stored. Add it in Settings.") }))).into_response(),
-                &req_headers,
-            );
+            return (StatusCode::UNAUTHORIZED, Json(json!({ "error": format!("No {provider} key is stored. Add it in Settings.") }))).into_response();
         };
         if provider == "fal" {
             req_builder = req_builder.header("authorization", format!("Key {k}"));
         } else if provider == "nanogpt" {
-            req_builder = req_builder
-                .header("authorization", format!("Bearer {k}"))
-                .header("x-api-key", k);
+            req_builder = req_builder.header("authorization", format!("Bearer {k}")).header("x-api-key", k);
         } else {
             req_builder = req_builder.header("authorization", format!("Bearer {k}"));
         }
@@ -539,18 +543,9 @@ async fn handle_proxy(
     let upstream = match req_builder.send().await {
         Ok(r) => r,
         Err(err) => {
-            let code = if err.is_timeout() {
-                "timeout"
-            } else if err.is_connect() {
-                "connect_error"
-            } else {
-                "network_error"
-            };
+            let code = if err.is_timeout() { "timeout" } else if err.is_connect() { "connect_error" } else { "network_error" };
             state.record("proxy", "error", &format!("{provider}:{code}"), Some(502), Some(started.elapsed().as_millis() as u64));
-            return with_cors(
-                (StatusCode::BAD_GATEWAY, Json(json!({ "error": format!("Could not reach {host} ({code})"), "cause": code }))).into_response(),
-                &req_headers,
-            );
+            return (StatusCode::BAD_GATEWAY, Json(json!({ "error": format!("Could not reach {host} ({code})"), "cause": code }))).into_response();
         }
     };
 
@@ -564,20 +559,15 @@ async fn handle_proxy(
     let mut out_headers = HeaderMap::new();
     for (k, v) in upstream.headers() {
         if !should_drop_response_header(k.as_str()) {
-            if let (Ok(hn), Ok(hv)) = (
-                HeaderName::from_bytes(k.as_str().as_bytes()),
-                HeaderValue::from_bytes(v.as_bytes()),
-            ) {
+            if let (Ok(hn), Ok(hv)) = (HeaderName::from_bytes(k.as_str().as_bytes()), HeaderValue::from_bytes(v.as_bytes())) {
                 out_headers.append(hn, hv);
             }
         }
     }
-
-    let stream = upstream.bytes_stream();
-    let mut resp = Response::new(Body::from_stream(stream));
+    let mut resp = Response::new(Body::from_stream(upstream.bytes_stream()));
     *resp.status_mut() = status;
     *resp.headers_mut() = out_headers;
-    with_cors(resp, &req_headers)
+    resp
 }
 
 #[derive(Deserialize)]
@@ -589,108 +579,100 @@ async fn handle_media(
     State(state): State<LoopbackState>,
     method: Method,
     Query(query): Query<MediaQuery>,
-    req_headers: HeaderMap,
 ) -> Response {
     let started = Instant::now();
-    if !state.check_token(&req_headers) {
-        return with_cors((StatusCode::FORBIDDEN, "forbidden").into_response(), &req_headers);
-    }
     if method != Method::GET && method != Method::HEAD {
-        return with_cors((StatusCode::METHOD_NOT_ALLOWED, "method not allowed").into_response(), &req_headers);
+        return (StatusCode::METHOD_NOT_ALLOWED, "method not allowed").into_response();
     }
     let raw = query.url.unwrap_or_default();
-    let mut url = match Url::parse(&raw) {
-        Ok(u) => u,
-        Err(_) => return with_cors((StatusCode::BAD_REQUEST, "bad url").into_response(), &req_headers),
+    let Ok(mut url) = Url::parse(&raw) else {
+        return (StatusCode::BAD_REQUEST, "bad url").into_response();
     };
     if !media_url_allowed(&state.policy, &url) {
         state.record("media", "error", "host_not_allowed", Some(403), Some(started.elapsed().as_millis() as u64));
-        return with_cors((StatusCode::FORBIDDEN, "host not allowed").into_response(), &req_headers);
+        return (StatusCode::FORBIDDEN, "host not allowed").into_response();
     }
 
     let req_method = if method == Method::HEAD { reqwest::Method::HEAD } else { reqwest::Method::GET };
-    let mut upstream = match state.client.request(req_method.clone(), url.as_str()).timeout(Duration::from_secs(30)).send().await {
-        Ok(r) => r,
-        Err(_) => {
-            state.record("media", "error", "upstream_failed", Some(502), Some(started.elapsed().as_millis() as u64));
-            return with_cors((StatusCode::BAD_GATEWAY, "upstream failed").into_response(), &req_headers);
-        }
-    };
-
-    for hop in 1..=MAX_MEDIA_HOPS {
-        if !(300..400).contains(&upstream.status().as_u16()) {
+    let mut upstream_opt = None;
+    for hop in 0..=MAX_MEDIA_HOPS {
+        let res = match state.client.request(req_method.clone(), url.as_str()).send().await {
+            Ok(r) => r,
+            Err(_) => {
+                state.record("media", "error", "upstream_failed", Some(502), Some(started.elapsed().as_millis() as u64));
+                return (StatusCode::BAD_GATEWAY, "upstream failed").into_response();
+            }
+        };
+        if !(300..400).contains(&res.status().as_u16()) {
+            upstream_opt = Some(res);
             break;
         }
-        let Some(loc) = upstream.headers().get("location").and_then(|v| v.to_str().ok()) else {
+        let Some(loc) = res.headers().get("location").and_then(|v| v.to_str().ok()) else {
+            upstream_opt = Some(res);
             break;
         };
         if hop == MAX_MEDIA_HOPS {
             state.record("media", "error", "too_many_redirects", Some(508), Some(started.elapsed().as_millis() as u64));
-            return with_cors((StatusCode::LOOP_DETECTED, "too many redirects").into_response(), &req_headers);
+            return (StatusCode::LOOP_DETECTED, "too many redirects").into_response();
         }
-        let next = match url.join(loc) {
-            Ok(u) if media_url_allowed(&state.policy, &u) => u,
-            _ => {
+        match url.join(loc) {
+            Ok(next) if media_url_allowed(&state.policy, &next) => url = next,
+            other => {
+                let refused = other.ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_else(|| url.host_str().unwrap_or("unknown").to_string());
                 state.record("media", "error", "redirect_refused", Some(403), Some(started.elapsed().as_millis() as u64));
-                return with_cors((StatusCode::FORBIDDEN, "host not allowed").into_response(), &req_headers);
+                return (StatusCode::FORBIDDEN, format!("host not allowed: {refused}")).into_response();
             }
-        };
-        url = next;
-        upstream = match state.client.request(req_method.clone(), url.as_str()).timeout(Duration::from_secs(30)).send().await {
-            Ok(r) => r,
-            Err(_) => {
-                state.record("media", "error", "upstream_failed", Some(502), Some(started.elapsed().as_millis() as u64));
-                return with_cors((StatusCode::BAD_GATEWAY, "upstream failed").into_response(), &req_headers);
-            }
-        };
+        }
     }
 
+    let Some(upstream) = upstream_opt else {
+        return (StatusCode::BAD_GATEWAY, "upstream failed").into_response();
+    };
     if !upstream.status().is_success() {
         let code = StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
         state.record("media", "error", "upstream_failed", Some(code.as_u16()), Some(started.elapsed().as_millis() as u64));
-        return with_cors((code, "upstream failed").into_response(), &req_headers);
+        return (code, "upstream failed").into_response();
     }
-
     if let Some(len) = upstream.content_length() {
         if len as usize > MAX_MEDIA_BYTES {
             state.record("media", "error", "media_too_large", Some(413), Some(started.elapsed().as_millis() as u64));
-            return with_cors((StatusCode::PAYLOAD_TOO_LARGE, "media too large").into_response(), &req_headers);
+            return (StatusCode::PAYLOAD_TOO_LARGE, "media too large").into_response();
         }
     }
 
-    let ct = upstream
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream")
-        .to_string();
-    let safe_ct = if ct.starts_with("image/")
-        || ct.starts_with("video/")
-        || ct.starts_with("audio/")
-        || ct.starts_with("model/")
-        || ct.starts_with("application/octet-stream")
-        || ct.starts_with("application/zip")
-    {
-        ct
+    let ct = upstream.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream");
+    let safe_ct = if ct.starts_with("image/") || ct.starts_with("video/") || ct.starts_with("audio/") || ct.starts_with("model/") || ct.starts_with("application/octet-stream") || ct.starts_with("application/zip") {
+        ct.to_string()
     } else {
         "application/octet-stream".to_string()
     };
 
     state.record("media", "ok", "relay", Some(200), Some(started.elapsed().as_millis() as u64));
-    let mut resp = if method == Method::HEAD {
-        Response::new(Body::empty())
+    let body = if method == Method::HEAD {
+        Body::empty()
     } else {
-        Response::new(Body::from_stream(upstream.bytes_stream()))
+        let mut seen: usize = 0;
+        let bounded = upstream.bytes_stream().map(move |chunk| match chunk {
+            Ok(b) => {
+                seen = seen.saturating_add(b.len());
+                if seen > MAX_MEDIA_BYTES {
+                    Err(std::io::Error::new(ErrorKind::InvalidData, "media too large"))
+                } else {
+                    Ok(b)
+                }
+            }
+            Err(e) => Err(std::io::Error::other(e)),
+        });
+        Body::from_stream(bounded)
     };
+    let mut resp = Response::new(body);
     *resp.status_mut() = StatusCode::OK;
     if let Ok(hv) = HeaderValue::from_str(&safe_ct) {
         resp.headers_mut().insert("content-type", hv);
     }
-    resp.headers_mut()
-        .insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    resp.headers_mut()
-        .insert("content-security-policy", HeaderValue::from_static("sandbox"));
-    with_cors(resp, &req_headers)
+    resp.headers_mut().insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    resp.headers_mut().insert("content-security-policy", HeaderValue::from_static("sandbox"));
+    resp
 }
 
 pub fn build_router(state: LoopbackState) -> Router {
@@ -698,12 +680,10 @@ pub fn build_router(state: LoopbackState) -> Router {
         .route("/x/capabilities", get(handle_capabilities).options(handle_options))
         .route("/x/diag", get(handle_diag).options(handle_options))
         .route("/x/store/keys", get(handle_keys_get).options(handle_options))
-        .route(
-            "/x/store/keys/{provider}",
-            put(handle_key_put).delete(handle_key_delete).options(handle_options),
-        )
+        .route("/x/store/keys/{provider}", put(handle_key_put).delete(handle_key_delete).options(handle_options))
         .route("/x/store/proxy", post(handle_proxy).options(handle_options))
-        .route("/x/media", any(handle_media))
+        .route("/x/media", get(handle_media).head(handle_media).options(handle_options))
+        .layer(middleware::from_fn_with_state(state.clone(), cors_and_auth_middleware))
         .with_state(state)
 }
 
@@ -716,120 +696,10 @@ pub async fn spawn_loopback(
         .await
         .map_err(|e| format!("Failed to bind Rust loopback: {e}"))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
-    let state = LoopbackState::new(data_dir, session_token, boot.elapsed().as_millis() as u64);
+    let state = LoopbackState::new(data_dir, session_token, boot);
     let app = build_router(state);
     let handle = tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
     Ok((format!("http://127.0.0.1:{}", addr.port()), handle))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[derive(Deserialize)]
-    struct ContractFile {
-        cases: Vec<ContractCase>,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct ContractCase {
-        name: String,
-        method: String,
-        path: String,
-        headers: Option<HashMap<String, String>>,
-        body: Option<Value>,
-        expect_status: u16,
-        expect_json: Option<ExpectJson>,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct ExpectJson {
-        has_policy_hash: Option<bool>,
-        required_flags: Option<Vec<String>>,
-        has_uptime_ms: Option<bool>,
-        has_counters: Option<Vec<String>>,
-        has_recent_events_array: Option<bool>,
-        has_providers_map: Option<bool>,
-        mask: Option<String>,
-        must_not_contain: Option<String>,
-    }
-
-    #[tokio::test]
-    async fn shared_loopback_contract_passes_in_rust() {
-        let raw = include_str!("../../tests/contract/loopback.json");
-        let contract: ContractFile = serde_json::from_str(raw).expect("valid loopback.json");
-        let tmp = std::env::temp_dir().join(format!(
-            "ogs-rust-loopback-test-{}",
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&tmp).unwrap();
-
-        let (base_url, server_handle) = spawn_loopback(tmp.clone(), None).await.unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let expected_hash = policy_hash_hex();
-
-        for tc in contract.cases {
-            let method = reqwest::Method::from_bytes(tc.method.as_bytes()).unwrap();
-            let mut req = client.request(method, format!("{base_url}{}", tc.path));
-            if let Some(hdrs) = &tc.headers {
-                for (k, v) in hdrs {
-                    req = req.header(k.as_str(), v.as_str());
-                }
-            }
-            if let Some(body) = &tc.body {
-                req = req
-                    .header("content-type", "application/json")
-                    .body(serde_json::to_string(body).unwrap());
-            }
-            let res = req.send().await.expect(&tc.name);
-            assert_eq!(
-                res.status().as_u16(),
-                tc.expect_status,
-                "case '{}' status mismatch",
-                tc.name
-            );
-            if let Some(exp) = &tc.expect_json {
-                let text = res.text().await.unwrap();
-                if let Some(secret) = &exp.must_not_contain {
-                    assert!(!text.contains(secret), "case '{}' leaked secret", tc.name);
-                }
-                let data: Value = serde_json::from_str(&text).expect(&tc.name);
-                if exp.has_policy_hash == Some(true) {
-                    assert_eq!(data["policyHash"].as_str(), Some(expected_hash.as_str()));
-                }
-                if let Some(flags) = &exp.required_flags {
-                    for f in flags {
-                        assert_eq!(data["flags"][f].as_bool(), Some(true), "flag {f}");
-                    }
-                }
-                if exp.has_uptime_ms == Some(true) {
-                    assert!(data["uptimeMs"].is_u64());
-                }
-                if let Some(counters) = &exp.has_counters {
-                    for c in counters {
-                        assert!(data["counters"][c].is_u64(), "counter {c}");
-                    }
-                }
-                if exp.has_recent_events_array == Some(true) {
-                    assert!(data["recentEvents"].is_array());
-                }
-                if exp.has_providers_map == Some(true) {
-                    assert!(data["providers"].is_object());
-                }
-                if let Some(mask) = &exp.mask {
-                    assert_eq!(data["mask"].as_str(), Some(mask.as_str()));
-                }
-            }
-        }
-
-        server_handle.abort();
-        let _ = fs::remove_dir_all(&tmp);
-    }
 }

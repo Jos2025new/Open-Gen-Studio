@@ -1,4 +1,5 @@
 import { LOCAL_WRITE } from './disk';
+import { hostFetch } from './hostFetch';
 
 /*
  * Performance trace for test sessions (ADR 0012), modelled on GIMP's dashboard log (a recording with the user's
@@ -112,7 +113,7 @@ export function takeCanvasCount(): { canvases: number; px: number } {
 function flush(): void {
   if (!session || !session.buffer.length) return;
   const body = session.buffer.splice(0).join('\n');
-  void fetch(`/x/store/trace?id=${encodeURIComponent(session.id)}`, { method: 'POST', body, headers: { 'Content-Type': 'text/plain', ...LOCAL_WRITE }, keepalive: body.length < 60_000 }).catch(() => undefined);
+  void hostFetch(`/x/store/trace?id=${encodeURIComponent(session.id)}`, { method: 'POST', body, headers: { 'Content-Type': 'text/plain', ...LOCAL_WRITE }, keepalive: body.length < 60_000 }).catch(() => undefined);
 }
 
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'session';

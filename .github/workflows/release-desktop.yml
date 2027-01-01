@@ -138,10 +138,10 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Build frontend & icons
-        run: npm run build && npm run android:icons
+      - name: Generate base icons
+        run: npm run android:icons
 
-      - name: Initialize Android project and patch loopback security config
+      - name: Initialize Android project, icons, and loopback security config
         run: |
           npx -y @tauri-apps/cli@2 android init --ci
           npx -y @tauri-apps/cli@2 icon src-tauri/icons/icon.png
@@ -150,17 +150,36 @@ jobs:
       - name: Build Android APK (aarch64)
         run: npx -y @tauri-apps/cli@2 android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json
 
-      - name: Sign APK for direct sideload installation
+      - name: Sign APK for direct installation
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           BUILD_TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
-          RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)
-          test -n "$RAW_APK"
+          mapfile -t APKS < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*-release*.apk' | sort)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "Expected 1 release APK, found ${#APKS[@]}: ${APKS[*]}"
+            exit 1
+          fi
+          RAW_APK="${APKS[0]}"
           mkdir -p dist-android
           OUT_APK="dist-android/open-gen-studio-android-aarch64.apk"
           if [[ "$RAW_APK" == *-unsigned.apk ]]; then
-            keytool -genkeypair -v -keystore /tmp/ogs-ci.keystore -alias ogs -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Open Gen Studio,O=OGS,C=US"
+            if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
+              echo "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/ogs-ci.keystore
+              KS_PASS="$ANDROID_KEYSTORE_PASS"
+              KEY_ALIAS="$ANDROID_KEY_ALIAS"
+              KEY_PASS="$ANDROID_KEY_PASS"
+            else
+              keytool -genkeypair -v -keystore /tmp/ogs-ci.keystore -alias ogs -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Open Gen Studio,O=OGS,C=US"
+              KS_PASS="android"
+              KEY_ALIAS="ogs"
+              KEY_PASS="android"
+            fi
             "${BUILD_TOOLS}/zipalign" -f -p 4 "$RAW_APK" /tmp/aligned.apk
-            "${BUILD_TOOLS}/apksigner" sign --ks /tmp/ogs-ci.keystore --ks-key-alias ogs --ks-pass pass:android --key-pass pass:android --out "$OUT_APK" /tmp/aligned.apk
+            "${BUILD_TOOLS}/apksigner" sign --ks /tmp/ogs-ci.keystore --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:${KS_PASS}" --key-pass "pass:${KEY_PASS}" --out "$OUT_APK" /tmp/aligned.apk
             "${BUILD_TOOLS}/apksigner" verify --verbose "$OUT_APK"
           else
             cp "$RAW_APK" "$OUT_APK"

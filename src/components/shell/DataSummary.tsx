@@ -45,10 +45,14 @@ export function DataSummary() {
     }
   };
 
-  const clearPending = () => {
-    if (importing) return;
+  const resetPendingFile = () => {
     setPendingFile(null);
     if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const clearPending = () => {
+    if (importing) return;
+    resetPendingFile();
   };
 
   const onFilePick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -63,8 +67,7 @@ export function DataSummary() {
     const res = await importDataZip(pendingFile);
     if (!res.ok) {
       setImporting(false);
-      setPendingFile(null);
-      if (fileRef.current) fileRef.current.value = '';
+      resetPendingFile();
       toast(res.error, 'error');
     }
   };
@@ -91,14 +94,7 @@ export function DataSummary() {
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}
       </dl>
       {disk === null ? <p className="set-note">Reading the disk copy…</p> : disk === 'none' ? (
-        <>
-          <p className="set-note">No disk copy: the app is served without its local server, so everything lives only in this browser.</p>
-          <div className="data-actions">
-            <Button size="sm" variant="ghost" icon={Copy} onClick={() => void onCopyDiag()} data-tip="Copy runtime capabilities, host diagnostics, and storage status (no secrets).">
-              Copy diagnostics
-            </Button>
-          </div>
-        </>
+        <p className="set-note">No disk copy: the app is served without its local server, so everything lives only in this browser.</p>
       ) : (
         <>
           <dl className="data-rows">
@@ -106,27 +102,36 @@ export function DataSummary() {
             <div><dt>Total</dt><dd className="num">{size(total)}</dd></div>
           </dl>
           <p className="set-note">Saved in <code className="data-path">{disk.path}</code>. That folder holds only your work: deleting it does not break the app (it starts empty).</p>
-          <div className="data-actions">
-            <Button size="sm" variant="ghost" icon={Download} onClick={() => { window.location.href = hostUrl('/x/store/export'); }} data-tip="Media, chats, designs, nodes and settings. API keys are left out.">
-              Download all as ZIP
-            </Button>
-            <Button
-              ref={importBtnRef}
-              size="sm"
-              variant="ghost"
-              icon={Upload}
-              disabled={importing}
-              onClick={() => fileRef.current?.click()}
-              data-tip="Restore chats, designs, nodes and media from an OGS backup ZIP. Current data is backed up first."
-            >
-              Import ZIP
-            </Button>
-            <Button size="sm" variant="ghost" icon={Copy} onClick={() => void onCopyDiag()} data-tip="Copy runtime capabilities, host diagnostics, and storage status (no secrets).">
-              Copy diagnostics
-            </Button>
-            <input ref={fileRef} type="file" accept=".zip,application/zip" hidden aria-label="Choose backup ZIP" onChange={onFilePick} />
-          </div>
-          <Popover open={Boolean(pendingFile)} anchor={importBtnRef} onClose={clearPending} width={320} label="Confirm import">
+        </>
+      )}
+      {disk !== null && (
+        <div className="data-actions">
+          {disk !== 'none' && (
+            <>
+              <Button size="sm" variant="ghost" icon={Download} onClick={() => { window.location.href = hostUrl('/x/store/export'); }} data-tip="Media, chats, designs, nodes and settings. API keys are left out.">
+                Download all as ZIP
+              </Button>
+              <Button
+                ref={importBtnRef}
+                size="sm"
+                variant="ghost"
+                icon={Upload}
+                disabled={importing}
+                onClick={() => fileRef.current?.click()}
+                data-tip="Restore chats, designs, nodes and media from an OGS backup ZIP. Current data is backed up first."
+              >
+                Import ZIP
+              </Button>
+              <input ref={fileRef} type="file" accept=".zip,application/zip" hidden aria-label="Choose backup ZIP" onChange={onFilePick} />
+            </>
+          )}
+          <Button size="sm" variant="ghost" icon={Copy} onClick={() => void onCopyDiag()} data-tip="Copy runtime capabilities, host diagnostics, and storage status (no secrets).">
+            Copy diagnostics
+          </Button>
+        </div>
+      )}
+      {disk && disk !== 'none' && (
+        <Popover open={Boolean(pendingFile)} anchor={importBtnRef} onClose={clearPending} width={320} label="Confirm import">
             <div className="confirm">
               <p>
                 Replace current data with <span className="data-confirm-file">{pendingFile?.name}</span>? A dated backup of your current data folder is kept first, and the app will reload.
@@ -141,7 +146,6 @@ export function DataSummary() {
               </div>
             </div>
           </Popover>
-        </>
       )}
     </div>
   );

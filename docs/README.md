@@ -194,21 +194,16 @@ Tabla «Registro» del antiguo `TRAZABILIDAD.md` (hoy una nota local, fuera del 
 ## Verificación
 
 - [Conservación transversal](continuity-contract.md).
-
-- [Error de referencia 3D: adjunto, captura vigente y límites](agent-3d-view-reference.md).
-
+- [Error de referencia 3D](agent-3d-view-reference.md).
 - [Contrato del operador](agent-operator-contract.md).
-
-- [P0 + P1a: biblioteca, consentimiento, pruebas y límites](agent-library-consent.md).
-
-- [Contrato operativo del agente: evidencia H01–H13, inferencias y límites](agent-contract-evidence.md).
+- [P0 + P1a: biblioteca y consentimiento](agent-library-consent.md).
+- [Contrato operativo: evidencia H01–H13](agent-contract-evidence.md).
 - [Contrato operativo](agent-contract-validation.md).
-
-- [Línea base del agente: script, resultados y límites](agent-baseline.md).
+- [Línea base del agente](agent-baseline.md).
 - [Comparación NanoGPT](nanogpt-price-comparison.md).
-- [Prueba manual de revisión de precio: Continuar y Cancelar sin gasto](price-review-sandbox.md).
+- [Revisión de precio en sandbox](price-review-sandbox.md).
 - [NanoGPT expansion-2](nanogpt-price-expansion-2.md).
+- [Variantes compatibles](confirmed-input-variants.md).
+- [Plan Android y host Rust](plan-android-host.md).
 
-`node scripts/check-docs.mjs` comprueba tamaños, índice, ADRs, enlaces de las fichas y posibles secretos. `node scripts/check-sizes.mjs` aplica el límite de 30 KB fuera de `docs/` (ADR 0008). `npm test` ejecuta primero las salvaguardas y estas dos comprobaciones. La lectura de data/ real no forma parte de estos controles.
-
-- [Corrección: variantes compatibles tras confirmar ajustes](confirmed-input-variants.md).
+`check-docs.mjs` y `check-sizes.mjs` validan índice, ADRs, enlaces y el límite de 30 KB (ADR 0008).

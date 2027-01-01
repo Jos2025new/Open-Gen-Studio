@@ -55,9 +55,12 @@ export function getCapabilities(): RuntimeCapabilities {
 
 export function fetchCapabilities(force = false): Promise<RuntimeCapabilities> {
   if (!force && pending) return pending;
-  pending = hostFetch('/x/capabilities', { cache: 'no-store' })
+  const req = hostFetch('/x/capabilities', { cache: 'no-store' })
     .then(async (res) => {
-      if (!res.ok) return DEFAULT_CAPABILITIES;
+      if (!res.ok) {
+        if (pending === req) pending = null;
+        return DEFAULT_CAPABILITIES;
+      }
       const data = (await res.json()) as Partial<RuntimeCapabilities>;
       const next: RuntimeCapabilities = {
         host: data.host === 'node' || data.host === 'rust' ? data.host : 'none',
@@ -70,8 +73,12 @@ export function fetchCapabilities(force = false): Promise<RuntimeCapabilities> {
       emit();
       return next;
     })
-    .catch(() => DEFAULT_CAPABILITIES);
-  return pending;
+    .catch(() => {
+      if (pending === req) pending = null;
+      return DEFAULT_CAPABILITIES;
+    });
+  pending = req;
+  return req;
 }
 
 export function useCapabilities(): RuntimeCapabilities {

@@ -17,7 +17,7 @@ export function mediaHostAllowed(hostname: string): boolean {
 
 /** A URL the relay may download: https, an allowed host and the default port (url.port is '' for 443), never an allowed host's other ports. */
 export function mediaUrlAllowed(url: URL): boolean {
-  return url.protocol === 'https:' && url.port === '' && mediaHostAllowed(url.hostname);
+  return url.protocol === 'https:' && url.port === '' && !url.username && !url.password && mediaHostAllowed(url.hostname);
 }
 
 /** The relay's answer for a host outside the list (the client turns it into a readable error). */

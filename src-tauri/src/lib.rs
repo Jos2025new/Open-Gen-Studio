@@ -1,4 +1,4 @@
-mod host_loopback;
+pub mod host_loopback;
 
 use std::path::PathBuf;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -166,16 +166,22 @@ fn configure_platform_gpu_env(mode: &str) {
 
 #[cfg(mobile)]
 fn generate_session_token() -> String {
-    use sha2::{Digest, Sha256};
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let pid = std::process::id();
-    let mut hasher = Sha256::new();
-    hasher.update(format!("ogs-{nanos}-{pid}").as_bytes());
-    let digest = hasher.finalize();
-    digest.iter().take(16).map(|b| format!("{b:02x}")).collect()
+    use std::io::Read;
+    let mut buf = [0u8; 32];
+    let ok = std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut buf))
+        .is_ok();
+    if !ok {
+        use sha2::{Digest, Sha256};
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let mut hasher = Sha256::new();
+        hasher.update(format!("ogs-{nanos}-{}", std::process::id()).as_bytes());
+        buf.copy_from_slice(&hasher.finalize());
+    }
+    buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -253,7 +259,7 @@ pub fn run() {
                 .map_err(std::io::Error::other)?;
 
                 let init_script = format!(
-                    "window.__OGS_HOST__ = {{ baseUrl: {}, token: {} }};",
+                    "if (location.origin === 'http://tauri.localhost' || location.origin === 'https://tauri.localhost') {{ Object.defineProperty(window, '__OGS_HOST__', {{ value: Object.freeze({{ baseUrl: {}, token: {} }}), configurable: false, writable: false }}); }}",
                     serde_json::to_string(&base_url).unwrap_or_else(|_| "\"\"".into()),
                     serde_json::to_string(&token).unwrap_or_else(|_| "\"\"".into()),
                 );

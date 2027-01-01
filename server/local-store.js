@@ -441,7 +441,12 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
   const middleware = (req, res, next) => {
     const pathname = req.url ? req.url.split('?')[0] : '';
     if (pathname === '/x/capabilities' || pathname === '/x/diag') {
-      if (!isLoopback(req.socket?.remoteAddress)) {
+      const hostHeader = String(req.headers.host ?? '').toLowerCase();
+      const isLocalHostHeader = !hostHeader || /^(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?$/.test(hostHeader);
+      const origin = req.headers.origin;
+      const originMismatch = Boolean(origin && hostHeader && origin !== `http://${hostHeader}` && origin !== `https://${hostHeader}`);
+      const crossSite = req.headers['sec-fetch-site'] === 'cross-site';
+      if (!isLoopback(req.socket?.remoteAddress) || !isLocalHostHeader || originMismatch || crossSite) {
         res.statusCode = 403;
         res.setHeader('Content-Type', 'text/plain');
         return res.end('only from this computer');

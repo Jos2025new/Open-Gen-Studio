@@ -111,11 +111,11 @@ function prepareRuntime(triple) {
   return deps.size;
 }
 
-async function smokeTestRuntime() {
+async function smokeTestRuntime(nodeBin) {
   const dataDir = mkdtempSync(join(tmpdir(), 'ogs-runtime-smoke-'));
   const entry = join(RUNTIME_DIR, 'server', 'standalone.mjs');
   const dist = join(RUNTIME_DIR, 'dist');
-  const child = spawn(process.execPath, [entry], {
+  const child = spawn(nodeBin, [entry], {
     cwd: RUNTIME_DIR,
     env: { ...process.env, OGS_ROOT: RUNTIME_DIR, OGS_DIST_DIR: dist, DATA_DIR: dataDir, OGS_PORT: '0', OGS_EXIT_ON_STDIN_CLOSE: '1' },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -136,7 +136,13 @@ async function smokeTestRuntime() {
     const res = await fetch(`${url}/x/capabilities`);
     if (!res.ok) throw new Error(`Runtime /x/capabilities returned ${res.status}`);
   } finally {
+    const exited = new Promise((r) => {
+      if (child.exitCode !== null) return r();
+      const t = setTimeout(r, 2000);
+      child.once('exit', () => { clearTimeout(t); r(); });
+    });
     child.kill();
+    await exited;
     rmSync(dataDir, { recursive: true, force: true });
   }
 }
@@ -149,6 +155,6 @@ if (iconsOnly) {
   const triple = detectTargetTriple();
   const sidecar = prepareSidecar(triple);
   const depCount = prepareRuntime(triple);
-  await smokeTestRuntime();
+  await smokeTestRuntime(sidecar);
   console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount}, smoke=PASS)`);
 }
