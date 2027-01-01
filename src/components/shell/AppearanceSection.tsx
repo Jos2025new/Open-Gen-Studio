@@ -1,7 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Check, Contrast, Droplet, Minus, Palette, Plus, Shapes, SwatchBook, Type, Zap } from '../ui/icons';
+import { Check, Contrast, Droplet, Minus, Palette, Plus, Shapes, SlidersHorizontal, SwatchBook, Type, Zap } from '../ui/icons';
 import { ACCENT_CHOICES, BASE_CHOICES, TEXT_SCALES, currentTextScale, readContrast, readIconSet, readReduceMotion, readStrongFocus, readTheme, setAccent, setBase, setContrast, setIconSet, setReduceMotion, setStrongFocus, stepTextScale, subscribePrefs, watchSystemTheme, type AccentChoice, type BaseChoice, type ContrastChoice, type IconSet } from '../../lib/theme';
 import { IconButton, Segmented, Toggle } from '../ui/primitives';
+import { SidebarCustomizeEditor } from './SidebarNav';
 import { SetGroup, SetRow } from './settings/SettingsRows';
 
 const BASE_LABELS: Record<BaseChoice, string> = { sistema: 'System', atlas: 'Atlas', grafito: 'Graphite', claro: 'Light', blanco: 'White', original: 'Original (old)' };
@@ -69,6 +70,9 @@ export function AppearanceSection() {
       <SetRow icon={Contrast} label="Stronger focus" tip="A thick outline in the highlight colour around the control you reach with the keyboard.">
         <Toggle checked={focus} onChange={(v) => { setStrongFocus(v); }} label="Stronger focus" />
       </SetRow>
+    </SetGroup>
+    <SetGroup icon={SlidersHorizontal} title="Sidebar">
+      <SidebarCustomizeEditor />
     </SetGroup>
     </>
   );

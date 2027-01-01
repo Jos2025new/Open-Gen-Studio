@@ -89,12 +89,12 @@ describe('rendering', () => {
     const order = ['Studio', 'Create', 'Library', 'Nodes', 'Designer'].map((t) => html.indexOf(`>${t}<`));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  it('the narrow bar shows Studio, Create, Library, Projects, the remaining spaces and library links as icons with no text of its own', () => {
+  it('the narrow bar shows Studio, Create, Library, Projects and a single Spaces popup button as icons with no text of its own', () => {
     const html = renderToStaticMarkup(createElement(SidebarNav, { wide: false }));
-    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Nodes', 'Designer', 'Omnicanvas · Node canvas', 'Designs', 'Brand Library', 'Customize sidebar']) {
+    for (const s of ['Studio', 'Create', 'Library', 'Projects', 'Spaces']) {
       expect(html).toContain(`aria-label="${s}"`);
     }
-    expect(html.match(/<button/g)).toHaveLength(10);
+    expect(html.match(/<button/g)).toHaveLength(5);
     expect(html.replace(/<[^>]+>/g, '')).toBe('');
   });
 });

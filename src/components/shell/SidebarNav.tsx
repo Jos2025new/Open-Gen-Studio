@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Folder, Frame, Images, SlidersHorizontal, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
+import { ArrowDown, ArrowUp, Folder, Frame, Images, LayoutGrid, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { useStudioHub, useStudioHubTab } from '../../lib/studioHub';
 import { Button } from '../ui/primitives';
@@ -47,6 +47,18 @@ interface Entry {
 }
 
 const SPACE_IDS = new Set<SidebarItemId>(['canvas', 'designer', 'omni']);
+const GROUPED_NARROW_IDS = new Set<SidebarItemId>(['canvas', 'designer', 'omni', 'designs', 'brand-library']);
+const SIDEBAR_LABELS: Record<SidebarItemId, string> = {
+  studio: 'Studio',
+  create: 'Create',
+  library: 'Library',
+  projects: 'Projects',
+  canvas: 'Nodes',
+  designer: 'Designer',
+  omni: 'Omnicanvas',
+  designs: 'Designs',
+  'brand-library': 'Brand Library',
+};
 
 function useEntryMap(): Record<SidebarItemId, Entry> {
   const workspace = useStore((s) => s.ui.workspace);
@@ -215,114 +227,145 @@ function isDefaultLayout(layout: SidebarLayout): boolean {
   );
 }
 
-function CustomizeControl({
-  wide,
-  layout,
-  entries,
-  onUpdate,
-}: {
-  wide: boolean;
-  layout: SidebarLayout;
-  entries: Record<SidebarItemId, Entry>;
-  onUpdate: (next: SidebarLayout) => void;
-}) {
-  const pop = usePopover();
+export function SidebarCustomizeEditor() {
+  const [layout, onUpdate] = useSidebarLayout();
   const hiddenSet = new Set(layout.hidden);
   const atDefault = isDefaultLayout(layout);
 
   return (
+    <div className="sidebar-customize-pop" role="group" aria-label="Customize sidebar">
+      <div className="sidebar-customize-list" role="group" aria-label="Sidebar items">
+        {layout.order.map((id, idx) => {
+          const essential = ESSENTIAL_SIDEBAR_IDS.includes(id);
+          const label = SIDEBAR_LABELS[id];
+          return (
+            <div key={id} className={`sidebar-customize-row${essential ? ' is-essential' : ''}`}>
+              <div className="sidebar-customize-toggle" aria-disabled={essential || undefined}>
+                <InlineToggle
+                  label={label}
+                  checked={!hiddenSet.has(id)}
+                  tip={essential ? 'Always visible' : undefined}
+                  onChange={() => {
+                    if (!essential) onUpdate(toggleSidebarItem(layout, id));
+                  }}
+                />
+              </div>
+              <div className="sidebar-customize-move">
+                <button
+                  type="button"
+                  className="sidebar-move-btn"
+                  aria-label={`Move ${label} up`}
+                  disabled={idx === 0}
+                  onClick={() => onUpdate(reorderSidebarItem(layout, id, layout.order[idx - 1]))}
+                >
+                  <ArrowUp size={12} strokeWidth={1.8} />
+                </button>
+                <button
+                  type="button"
+                  className="sidebar-move-btn"
+                  aria-label={`Move ${label} down`}
+                  disabled={idx === layout.order.length - 1}
+                  onClick={() => onUpdate(reorderSidebarItem(layout, id, layout.order[idx + 1]))}
+                >
+                  <ArrowDown size={12} strokeWidth={1.8} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="sidebar-customize-foot">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={atDefault}
+          onClick={() => onUpdate(resetSidebarLayout())}
+        >
+          Reset default
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function NarrowSpacesMenu({
+  spaceIds,
+  extraIds,
+  entries,
+  onNavigate,
+}: {
+  spaceIds: SidebarItemId[];
+  extraIds: SidebarItemId[];
+  entries: Record<SidebarItemId, Entry>;
+  onNavigate?: () => void;
+}) {
+  const pop = usePopover();
+  const all = [...spaceIds, ...extraIds];
+  if (!all.length) return null;
+  const anyActive = all.some((id) => entries[id].active);
+  const runItem = (e: Entry) => {
+    pop.close();
+    e.run();
+    onNavigate?.();
+  };
+
+  return (
     <>
-      {wide ? (
-        <button
-          ref={pop.ref}
-          type="button"
-          className={`nav-item is-row nav-customize-btn${pop.open ? ' is-open' : ''}`}
-          aria-label="Customize sidebar"
-          aria-haspopup="dialog"
-          aria-expanded={pop.open}
-          onClick={pop.toggle}
-        >
-          <SlidersHorizontal size={15} strokeWidth={1.7} />
-          <span className="nav-item-label">Customize sidebar</span>
-        </button>
-      ) : (
-        <button
-          ref={pop.ref}
-          type="button"
-          className={`side-btn nav-icon nav-customize-btn${pop.open ? ' is-open' : ''}`}
-          aria-label="Customize sidebar"
-          aria-haspopup="dialog"
-          aria-expanded={pop.open}
-          data-tip="Customize sidebar"
-          data-tip-side="right"
-          onClick={pop.toggle}
-        >
-          <SlidersHorizontal size={16} strokeWidth={1.7} />
-        </button>
-      )}
+      <button
+        ref={pop.ref}
+        type="button"
+        className={`side-btn nav-icon${anyActive ? ' is-active' : ''}${pop.open ? ' is-open' : ''}`}
+        aria-label="Spaces"
+        aria-haspopup="menu"
+        aria-expanded={pop.open}
+        data-tip="Spaces · Nodes, Designer, Designs & Brand"
+        data-tip-side="right"
+        onClick={pop.toggle}
+      >
+        <LayoutGrid size={18} strokeWidth={1.7} />
+      </button>
       <Popover
         open={pop.open}
         anchor={pop.ref}
         onClose={pop.close}
         placement="right-start"
-        width={256}
-        label="Customize sidebar"
+        width={216}
+        label="Spaces"
       >
-        <div className="sidebar-customize-pop">
-          <div className="sidebar-customize-head">
-            <span className="sidebar-customize-title">Customize sidebar</span>
-            <span className="sidebar-customize-hint">Drag items in the bar to reorder</span>
-          </div>
-          <div className="sidebar-customize-list" role="group" aria-label="Sidebar items">
-            {layout.order.map((id, idx) => {
-              const essential = ESSENTIAL_SIDEBAR_IDS.includes(id);
-              const label = entries[id].label;
-              return (
-                <div key={id} className={`sidebar-customize-row${essential ? ' is-essential' : ''}`}>
-                  <div className="sidebar-customize-toggle" aria-disabled={essential || undefined}>
-                    <InlineToggle
-                      label={label}
-                      checked={!hiddenSet.has(id)}
-                      tip={essential ? 'Always visible' : undefined}
-                      onChange={() => {
-                        if (!essential) onUpdate(toggleSidebarItem(layout, id));
-                      }}
-                    />
-                  </div>
-                  <div className="sidebar-customize-move">
-                    <button
-                      type="button"
-                      className="sidebar-move-btn"
-                      aria-label={`Move ${label} up`}
-                      disabled={idx === 0}
-                      onClick={() => onUpdate(reorderSidebarItem(layout, id, layout.order[idx - 1]))}
-                    >
-                      <ArrowUp size={12} strokeWidth={1.8} />
-                    </button>
-                    <button
-                      type="button"
-                      className="sidebar-move-btn"
-                      aria-label={`Move ${label} down`}
-                      disabled={idx === layout.order.length - 1}
-                      onClick={() => onUpdate(reorderSidebarItem(layout, id, layout.order[idx + 1]))}
-                    >
-                      <ArrowDown size={12} strokeWidth={1.8} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="sidebar-customize-foot">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={atDefault}
-              onClick={() => onUpdate(resetSidebarLayout())}
-            >
-              Reset default
-            </Button>
-          </div>
+        <div className="pc-menu" role="menu">
+          {spaceIds.map((id) => {
+            const e = entries[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                role="menuitem"
+                className={`pc-menu-item${e.active ? ' is-active' : ''}`}
+                aria-current={e.active ? 'page' : undefined}
+                onClick={() => runItem(e)}
+              >
+                <e.icon size={15} strokeWidth={1.7} />
+                <span>{e.label}</span>
+              </button>
+            );
+          })}
+          {spaceIds.length > 0 && extraIds.length > 0 ? <div className="menu-sep" /> : null}
+          {extraIds.map((id) => {
+            const e = entries[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                role="menuitem"
+                className={`pc-menu-item${e.active ? ' is-active' : ''}`}
+                aria-current={e.active ? 'page' : undefined}
+                onClick={() => runItem(e)}
+              >
+                <e.icon size={15} strokeWidth={1.7} />
+                <span>{e.label}</span>
+              </button>
+            );
+          })}
         </div>
       </Popover>
     </>
@@ -333,13 +376,11 @@ function WideNav({
   layout,
   entries,
   dnd,
-  onUpdate,
   onNavigate,
 }: {
   layout: SidebarLayout;
   entries: Record<SidebarItemId, Entry>;
   dnd: DragHandlers;
-  onUpdate: (next: SidebarLayout) => void;
   onNavigate?: () => void;
 }) {
   const hiddenSet = new Set(layout.hidden);
@@ -372,9 +413,6 @@ function WideNav({
           {visibleIds.map((id) => <WideRow key={id} e={entries[id]} dnd={dnd} after={onNavigate} />)}
         </div>
       )}
-      <div className="nav-list nav-customize-wrap">
-        <CustomizeControl wide layout={layout} entries={entries} onUpdate={onUpdate} />
-      </div>
       {showProjects ? <SidebarProjects onNavigate={onNavigate} /> : null}
       <SidebarSessions onNavigate={onNavigate} />
     </>
@@ -385,34 +423,28 @@ function NarrowNav({
   layout,
   entries,
   dnd,
-  onUpdate,
   onNavigate,
 }: {
   layout: SidebarLayout;
   entries: Record<SidebarItemId, Entry>;
   dnd: DragHandlers;
-  onUpdate: (next: SidebarLayout) => void;
   onNavigate?: () => void;
 }) {
   const hiddenSet = new Set(layout.hidden);
   const visibleIds = layout.order.filter((id) => !hiddenSet.has(id));
-  const grouped = splitContiguousSpaces(visibleIds);
+  const primaryIds = visibleIds.filter((id) => !GROUPED_NARROW_IDS.has(id));
+  const spaceIds = visibleIds.filter((id) => SPACE_IDS.has(id));
+  const extraIds = visibleIds.filter((id) => GROUPED_NARROW_IDS.has(id) && !SPACE_IDS.has(id));
 
   return (
     <>
-      {grouped ? (
+      {primaryIds.map((id) => <NarrowButton key={id} e={entries[id]} dnd={dnd} onNavigate={onNavigate} />)}
+      {spaceIds.length > 0 || extraIds.length > 0 ? (
         <>
-          {grouped.before.map((id) => <NarrowButton key={id} e={entries[id]} dnd={dnd} onNavigate={onNavigate} />)}
-          {grouped.before.length > 0 ? <span className="side-sep" aria-hidden="true" /> : null}
-          {grouped.spaces.map((id) => <NarrowButton key={id} e={entries[id]} dnd={dnd} onNavigate={onNavigate} />)}
-          {grouped.after.length > 0 ? <span className="side-sep" aria-hidden="true" /> : null}
-          {grouped.after.map((id) => <NarrowButton key={id} e={entries[id]} dnd={dnd} onNavigate={onNavigate} />)}
+          {primaryIds.length > 0 ? <span className="side-sep" aria-hidden="true" /> : null}
+          <NarrowSpacesMenu spaceIds={spaceIds} extraIds={extraIds} entries={entries} onNavigate={onNavigate} />
         </>
-      ) : (
-        visibleIds.map((id) => <NarrowButton key={id} e={entries[id]} dnd={dnd} onNavigate={onNavigate} />)
-      )}
-      <span className="side-sep" aria-hidden="true" />
-      <CustomizeControl wide={false} layout={layout} entries={entries} onUpdate={onUpdate} />
+      ) : null}
     </>
   );
 }
@@ -463,6 +495,6 @@ export function SidebarNav({ wide, mobile: _mobile, onNavigate }: { wide: boolea
   };
 
   return wide
-    ? <WideNav layout={layout} entries={entries} dnd={dnd} onUpdate={updateLayout} onNavigate={onNavigate} />
-    : <NarrowNav layout={layout} entries={entries} dnd={dnd} onUpdate={updateLayout} onNavigate={onNavigate} />;
+    ? <WideNav layout={layout} entries={entries} dnd={dnd} onNavigate={onNavigate} />
+    : <NarrowNav layout={layout} entries={entries} dnd={dnd} onNavigate={onNavigate} />;
 }

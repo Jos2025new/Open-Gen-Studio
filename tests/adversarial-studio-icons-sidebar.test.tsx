@@ -25,7 +25,7 @@ import { SessionsBrowse } from '../src/components/shell/SessionsBrowse';
 import { SPACES } from '../src/components/shell/navModel';
 import { DesignerIcon, Network } from '../src/components/ui/icons';
 import { setIconSet } from '../src/lib/theme';
-import { SidebarNav } from '../src/components/shell/SidebarNav';
+import { SidebarCustomizeEditor, SidebarNav } from '../src/components/shell/SidebarNav';
 import {
   ALL_SIDEBAR_IDS,
   DEFAULT_SIDEBAR_LAYOUT,
@@ -474,40 +474,41 @@ describe('S3 adversarial: sidebarLayout.ts + SidebarNav.tsx', () => {
         JSON.stringify({ order: ['bogus', 'studio', 'studio'], hidden: ['studio', 'bogus'] }),
       );
 
-      act(() => root.render(createElement(SidebarNav, { wide })));
+      act(() => root.render(createElement('div', null, createElement(SidebarNav, { wide }), createElement(SidebarCustomizeEditor))));
 
       const visibleOrder = () =>
         [...host.querySelectorAll<HTMLElement>('[data-sidebar-item]')].map((el) => el.dataset.sidebarItem);
 
+      const dragItem = wide ? 'designer' : 'library';
       expect(visibleOrder()[0]).toBe('studio');
-      expect(visibleOrder()).toContain('designer');
+      expect(visibleOrder()).toContain(dragItem);
 
-      // Drag 'designer' onto 'studio'
-      const source = host.querySelector<HTMLButtonElement>('[data-sidebar-item="designer"]')!;
+      // Drag item onto 'studio'
+      const source = host.querySelector<HTMLButtonElement>(`[data-sidebar-item="${dragItem}"]`)!;
       const target = host.querySelector<HTMLButtonElement>('[data-sidebar-item="studio"]')!;
       act(() => source.dispatchEvent(new Event('dragstart', { bubbles: true })));
       act(() => target.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true })));
       act(() => target.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })));
 
-      expect(visibleOrder()[0]).toBe('designer');
+      expect(visibleOrder()[0]).toBe(dragItem);
       expect(visibleOrder()[1]).toBe('studio');
-      expect(JSON.parse(localStorage.getItem(SIDEBAR_LAYOUT_KEY)!).order.slice(0, 2)).toEqual(['designer', 'studio']);
+      expect(JSON.parse(localStorage.getItem(SIDEBAR_LAYOUT_KEY)!).order.slice(0, 2)).toEqual([dragItem, 'studio']);
 
       // Drop onto self should be a no-op
       const selfBtn = host.querySelector<HTMLButtonElement>('[data-sidebar-item="studio"]')!;
       act(() => selfBtn.dispatchEvent(new Event('dragstart', { bubbles: true })));
       act(() => selfBtn.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })));
-      expect(visibleOrder().slice(0, 2)).toEqual(['designer', 'studio']);
+      expect(visibleOrder().slice(0, 2)).toEqual([dragItem, 'studio']);
 
       // Also verify dataTransfer fallback when React draggingId wasn't set
+      const dndItem = wide ? 'omni' : 'create';
       const dndDrop = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer?: unknown };
-      dndDrop.dataTransfer = { getData: () => 'omni', types: ['text/plain'] };
+      dndDrop.dataTransfer = { getData: () => dndItem, types: ['text/plain'] };
       act(() => host.querySelector('[data-sidebar-item="studio"]')!.dispatchEvent(dndDrop));
-      expect(visibleOrder().indexOf('omni')).toBe(1);
+      expect(visibleOrder().indexOf(dndItem)).toBe(1);
 
-      // Open Customize sidebar popover
-      click(host.querySelector('button[aria-label="Customize sidebar"]'));
-      const dialog = document.body.querySelector('[role="dialog"][aria-label="Customize sidebar"]')!;
+      // Customize sidebar editor (in Settings -> Look) syncs live with SidebarNav
+      const dialog = host.querySelector('[aria-label="Customize sidebar"]')!;
       expect(dialog).not.toBeNull();
 
       // Try hiding Studio -> stays checked and visible
@@ -549,7 +550,7 @@ describe('S3 adversarial: sidebarLayout.ts + SidebarNav.tsx', () => {
         expect(host.querySelector('[data-sidebar-item="projects"]')).not.toBeNull();
       }
       expect(visibleOrder()).toEqual(
-        wide ? ALL_SIDEBAR_IDS.filter((id) => id !== 'projects') : [...ALL_SIDEBAR_IDS],
+        wide ? ALL_SIDEBAR_IDS.filter((id) => id !== 'projects') : ['studio', 'create', 'library', 'projects'],
       );
       expect(resetBtn.disabled).toBe(true);
     });

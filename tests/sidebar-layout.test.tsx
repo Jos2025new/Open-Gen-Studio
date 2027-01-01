@@ -8,7 +8,7 @@ vi.mock('../src/lib/idb', () => ({
   cacheDb: { get: async () => undefined, set: async () => undefined },
 }));
 
-import { SidebarNav } from '../src/components/shell/SidebarNav';
+import { SidebarCustomizeEditor, SidebarNav } from '../src/components/shell/SidebarNav';
 import {
   ALL_SIDEBAR_IDS,
   DEFAULT_SIDEBAR_LAYOUT,
@@ -110,9 +110,15 @@ describe('SidebarNav configurable order, drag-and-drop & Customize popover', () 
     });
 
     act(() => root.render(createElement(SidebarNav, { wide: false })));
-    expect(itemIds()).toEqual(['studio', 'designer', 'create', 'library', 'canvas', 'designs', 'brand-library']);
-    expect(host.querySelector('[data-sidebar-item="omni"]')).toBeNull();
+    expect(itemIds()).toEqual(['studio', 'create', 'library']);
     expect(host.querySelector('[data-sidebar-item="projects"]')).toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Spaces"]')!.click());
+    const menuText = document.body.querySelector('[role="menu"]')?.textContent ?? '';
+    expect(menuText).toContain('Designer');
+    expect(menuText).toContain('Nodes');
+    expect(menuText).toContain('Designs');
+    expect(menuText).toContain('Brand Library');
+    expect(menuText).not.toContain('Omnicanvas');
 
     act(() => root.render(createElement(SidebarNav, { wide: true })));
     expect(itemIds()).toEqual(['studio', 'designer', 'create', 'library', 'canvas', 'designs', 'brand-library']);
@@ -120,7 +126,7 @@ describe('SidebarNav configurable order, drag-and-drop & Customize popover', () 
   });
 
   it('reorders items via drag-and-drop and persists to localStorage', () => {
-    act(() => root.render(createElement(SidebarNav, { wide: false })));
+    act(() => root.render(createElement(SidebarNav, { wide: true })));
     const source = host.querySelector<HTMLButtonElement>('[data-sidebar-item="designer"]')!;
     const target = host.querySelector<HTMLButtonElement>('[data-sidebar-item="create"]')!;
 
@@ -146,15 +152,13 @@ describe('SidebarNav configurable order, drag-and-drop & Customize popover', () 
     expect(host.querySelector('[data-sidebar-item="create"]')?.classList.contains('is-drag-over')).toBe(false);
   });
 
-  it('Customize sidebar popover toggles visibility with InlineToggle, protects Studio, and resets default', () => {
-    act(() => root.render(createElement(SidebarNav, { wide: true })));
-    const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Customize sidebar"]')!;
-    act(() => trigger.click());
+  it('Customize sidebar editor in Settings toggles visibility with InlineToggle, protects Studio, and resets default', () => {
+    act(() => root.render(createElement('div', null, createElement(SidebarNav, { wide: true }), createElement(SidebarCustomizeEditor))));
 
-    const dialog = document.body.querySelector('[role="dialog"][aria-label="Customize sidebar"]')!;
-    expect(dialog).not.toBeNull();
+    const editor = host.querySelector('[aria-label="Customize sidebar"]')!;
+    expect(editor).not.toBeNull();
 
-    const switches = [...dialog.querySelectorAll<HTMLButtonElement>('[role="switch"]')];
+    const switches = [...editor.querySelectorAll<HTMLButtonElement>('[role="switch"]')];
     expect(switches).toHaveLength(ALL_SIDEBAR_IDS.length);
 
     const studioToggle = switches.find((s) => s.textContent?.includes('Studio'))!;
@@ -167,7 +171,7 @@ describe('SidebarNav configurable order, drag-and-drop & Customize popover', () 
     expect(omniToggle.getAttribute('aria-checked')).toBe('false');
     expect(host.querySelector('[data-sidebar-item="omni"]')).toBeNull();
 
-    const resetBtn = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Reset default')!;
+    const resetBtn = [...editor.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Reset default')!;
     expect(resetBtn.disabled).toBe(false);
     act(() => resetBtn.click());
     expect(host.querySelector('[data-sidebar-item="omni"]')).not.toBeNull();
