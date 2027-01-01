@@ -93,6 +93,7 @@ function prepareRuntime(triple) {
 
   cpSync(distSrc, join(RUNTIME_DIR, 'dist'), { recursive: true });
   cpSync(join(ROOT, 'server'), join(RUNTIME_DIR, 'server'), { recursive: true });
+  cpSync(join(ROOT, 'shared'), join(RUNTIME_DIR, 'shared'), { recursive: true });
   cpSync(join(ROOT, 'public', 'icc'), join(RUNTIME_DIR, 'public', 'icc'), { recursive: true });
   mkdirSync(join(RUNTIME_DIR, 'src', 'lib'), { recursive: true });
   copyFileSync(join(ROOT, 'src', 'lib', 'mediaHosts.ts'), join(RUNTIME_DIR, 'src', 'lib', 'mediaHosts.ts'));
@@ -108,8 +109,13 @@ function prepareRuntime(triple) {
   return deps.size;
 }
 
-const triple = detectTargetTriple();
+const iconsOnly = process.argv.includes('--icons-only');
 await generateIcons();
-const sidecar = prepareSidecar(triple);
-const depCount = prepareRuntime(triple);
-console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount})`);
+if (iconsOnly) {
+  console.log('tauri-prepare: OK (icons-only)');
+} else {
+  const triple = detectTargetTriple();
+  const sidecar = prepareSidecar(triple);
+  const depCount = prepareRuntime(triple);
+  console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount})`);
+}
