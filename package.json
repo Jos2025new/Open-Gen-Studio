@@ -27,6 +27,7 @@
     "brush:check": "playwright test tests-e2e/brush-visual.spec.ts",
     "tools:check": "playwright test tests-e2e/designer-tools.spec.ts",
     "flows:check": "playwright test tests-e2e/designer-flows.spec.ts",
+    "tauri": "npx -y @tauri-apps/cli@2",
     "desktop:prepare": "npm run build && node scripts/tauri-prepare.mjs",
     "desktop:build": "npx @tauri-apps/cli@2 build --config src-tauri/tauri.desktop.conf.json",
     "android:icons": "node scripts/tauri-prepare.mjs --icons-only",
