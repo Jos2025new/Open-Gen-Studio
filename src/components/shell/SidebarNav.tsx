@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Folder, Frame, Images, LayoutGrid, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
+import { ArrowDown, ArrowUp, Folder, Frame, Images, Layers, SquarePlus, SwatchBook, type LucideIcon } from '../ui/icons';
 import { useStore } from '../../store/store';
 import { useStudioHub, useStudioHubTab } from '../../lib/studioHub';
 import { Button } from '../ui/primitives';
@@ -322,7 +322,7 @@ function NarrowSpacesMenu({
         data-tip-side="right"
         onClick={pop.toggle}
       >
-        <LayoutGrid size={18} strokeWidth={1.7} />
+        <Layers size={18} strokeWidth={1.7} />
       </button>
       <Popover
         open={pop.open}

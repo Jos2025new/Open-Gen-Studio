@@ -146,9 +146,9 @@
   min-height: 2rem;
   padding: 0 0.75rem;
   border-radius: var(--r-full);
-  background: color-mix(in oklab, var(--surface-2) 32%, transparent);
-  border: 1px solid color-mix(in oklab, var(--border) 42%, transparent);
-  color: var(--text-3);
+  background: color-mix(in oklab, var(--surface-2) 52%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 50%, transparent);
+  color: var(--text-2);
   backdrop-filter: blur(0.5rem);
   font-size: var(--fs-xs);
   font-weight: 500;
