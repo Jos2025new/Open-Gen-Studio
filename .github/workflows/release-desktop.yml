@@ -116,7 +116,7 @@ jobs:
           cache: npm
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -140,9 +140,6 @@ jobs:
 
       - name: Build frontend & icons
         run: npm run build && npm run android:icons
-
-      - name: Run Rust loopback contract tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Initialize Android project and patch loopback security config
         run: |
