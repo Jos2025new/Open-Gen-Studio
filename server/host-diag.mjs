@@ -2,10 +2,15 @@
 // Zero secrets, bounded in-memory ring buffer (20 events), near-zero idle cost.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = resolve(fileURLToPath(new URL('.', import.meta.url)));
+let HERE;
+try {
+  HERE = dirname(fileURLToPath(import.meta.url));
+} catch {
+  HERE = resolve(process.cwd(), 'server');
+}
 const POLICY_PATH = join(HERE, '..', 'shared', 'host-policy.json');
 const POLICY_RAW = readFileSync(POLICY_PATH, 'utf8');
 

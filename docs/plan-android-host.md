@@ -27,3 +27,10 @@
 | **Fase 1.5** | Próxima sesión | Pulido UX móvil real: `safe-area-inset-*`, tamaños táctiles, teclado virtual, ocultar opciones desktop-only vía `capabilities.flags` (`hostAccounts`, `mcpStdio`, atajos `Ctrl`), calibración en móvil real con *Copy diagnostics*. |
 | **Fase 2** | Condicional | Migrar `store-sqlite` / `color-io` a Rust solo si el uso real lo exige, reemplazando Node en Desktop + Android a la vez. |
 | **Fase 3** | Opcional | Absorber `mcp-bridge` y `host-accounts` en Rust y retirar el sidecar Node 22 en Desktop (~20–30 MB por instalador). |
+
+## 4. Auditorías y Verificación de Cierre (Fase 1)
+
+- **Ronda de 3 auditorías (Neon Escéptico + Helium KISS/DRY + Helium Adversarial):** fixes aplicados en `421c7879` (middleware único CORS/token con preflight `OPTIONS /x/media`, CSPRNG + comparación en tiempo constante, inyección congelada solo en `tauri.localhost`, límite real de bytes en streaming `/x/media`, `keys.json` `0o600` no destructivo + validación ASCII + `last4` `<12`, `<base-config cleartextTrafficPermitted="false"/>`, `capabilities.ts`/`hostFetch.ts`, `android-patch-manifest.mjs` contra comentarios XML, firma determinista/keystore secrets en CI).
+- **Revisión independiente agnóstica (Claude Sonnet 5.5 Medium):** veredicto **`APROBADO CON OBSERVACIONES`** (cero bloqueantes; futuras mejoras no bloqueantes: Android Keystore y restringir `network_security_config.xml` solo a `127.0.0.1`).
+- **Checks y pruebas:** `npm run check` **22/22 PASS** · Vitest full **983/983 activos (7 117 PASS)** · `cargo test` **2/2 PASS (0 warnings)** · `tauri-prepare.mjs` `smoke=PASS`.
+- **Binarios verificados:** `.AppImage` (**146 MB**, arranque real verificado) · `.exe` (**44 MB**, `smoke=PASS`) · `.apk` ARM64 firmado (**23 MB**, verificado en móvil Android real).
