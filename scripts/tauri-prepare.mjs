@@ -1,6 +1,7 @@
 // Prepares Tauri v2 sidecar (Node 22 binary), icons (from public/favicon.svg), and minimal server runtime (dist + server + sharp).
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -99,7 +100,8 @@ function prepareRuntime(triple) {
   copyFileSync(join(ROOT, 'src', 'lib', 'mediaHosts.ts'), join(RUNTIME_DIR, 'src', 'lib', 'mediaHosts.ts'));
   writeFileSync(join(RUNTIME_DIR, 'package.json'), JSON.stringify({ name: 'ogs-runtime', private: true, type: 'module' }, null, 2) + '\n');
 
-  const deps = collectRuntimeDeps('sharp', triple);
+  const deps = new Set();
+  for (const rootPkg of ['sharp', 'fflate']) collectRuntimeDeps(rootPkg, triple, deps);
   for (const dep of deps) {
     const src = join(NODE_MODULES, dep);
     const dst = join(RUNTIME_DIR, 'node_modules', dep);
@@ -107,6 +109,36 @@ function prepareRuntime(triple) {
     cpSync(src, dst, { recursive: true });
   }
   return deps.size;
+}
+
+async function smokeTestRuntime() {
+  const dataDir = mkdtempSync(join(tmpdir(), 'ogs-runtime-smoke-'));
+  const entry = join(RUNTIME_DIR, 'server', 'standalone.mjs');
+  const dist = join(RUNTIME_DIR, 'dist');
+  const child = spawn(process.execPath, [entry], {
+    cwd: RUNTIME_DIR,
+    env: { ...process.env, OGS_ROOT: RUNTIME_DIR, OGS_DIST_DIR: dist, DATA_DIR: dataDir, OGS_PORT: '0', OGS_EXIT_ON_STDIN_CLOSE: '1' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let stderr = '';
+  child.stderr.on('data', (d) => { stderr += String(d); });
+  try {
+    const url = await new Promise((resolveReady, rejectReady) => {
+      const timer = setTimeout(() => rejectReady(new Error(`Runtime smoke timed out. stderr:\n${stderr}`)), 10_000);
+      let buf = '';
+      child.stdout.on('data', (chunk) => {
+        buf += String(chunk);
+        const line = buf.split('\n').find((l) => l.startsWith('OGS_READY '));
+        if (line) { clearTimeout(timer); resolveReady(line.slice('OGS_READY '.length).trim()); }
+      });
+      child.once('exit', (code) => { clearTimeout(timer); rejectReady(new Error(`Runtime exited (${code}) before OGS_READY:\n${stderr}`)); });
+    });
+    const res = await fetch(`${url}/x/capabilities`);
+    if (!res.ok) throw new Error(`Runtime /x/capabilities returned ${res.status}`);
+  } finally {
+    child.kill();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 }
 
 const iconsOnly = process.argv.includes('--icons-only');
@@ -117,5 +149,6 @@ if (iconsOnly) {
   const triple = detectTargetTriple();
   const sidecar = prepareSidecar(triple);
   const depCount = prepareRuntime(triple);
-  console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount})`);
+  await smokeTestRuntime();
+  console.log(`tauri-prepare: OK (triple=${triple}, sidecar=${sidecar}, runtimeDeps=${depCount}, smoke=PASS)`);
 }
