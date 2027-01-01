@@ -4,6 +4,7 @@
  */
 
 import { holdsWriterLock } from './writerLock';
+import { hostFetch } from './hostFetch';
 import { buildCommitBody, pageUnloading, type SessionText } from './saveWorker';
 import { createDeltaClient, type RecordColl } from '../../server/sqlite/delta-client.mjs';
 
@@ -38,7 +39,7 @@ export const LOCAL_WRITE = {
 } as const;
 
 export function diskAvailable(): Promise<boolean> {
-  available ??= fetch('/x/store/ping', { cache: 'no-store' })
+  available ??= hostFetch('/x/store/ping', { cache: 'no-store' })
     .then(async (r) => { unavailable = !r.ok && r.status !== 404; return r.ok && (await r.text()) === 'ok'; })
     .catch(() => { unavailable = true; return false; })
     .then((ok) => { if (unavailable) available = null; return ok; });

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Download, Upload } from '../ui/icons';
+import { Copy, Download, Upload } from '../ui/icons';
 import { diskAvailable } from '../../lib/disk';
+import { copyDiagnosticsSnapshot } from '../../lib/diagnostics';
+import { hostFetch, hostUrl } from '../../lib/hostFetch';
 import { importDataZip } from '../../lib/importZip';
 import { toast, useStore } from '../../store/store';
 import { visibleSessions } from '../../store/spaceSession';
@@ -28,11 +30,20 @@ export function DataSummary() {
     let live = true;
     void diskAvailable().then(async (ok) => {
       if (!ok) { if (live) setDisk('none'); return; }
-      const info = await fetch('/x/store/info', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const info = await hostFetch('/x/store/info', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (live) setDisk(info ?? 'none');
     });
     return () => { live = false; };
   }, []);
+
+  const onCopyDiag = async () => {
+    try {
+      const copied = await copyDiagnosticsSnapshot();
+      toast(copied ? 'Diagnostics snapshot copied to clipboard.' : 'Clipboard unavailable in this browser.', copied ? 'success' : 'info');
+    } catch {
+      toast('Could not copy diagnostics snapshot.', 'error');
+    }
+  };
 
   const clearPending = () => {
     if (importing) return;
@@ -80,7 +91,14 @@ export function DataSummary() {
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}
       </dl>
       {disk === null ? <p className="set-note">Reading the disk copy…</p> : disk === 'none' ? (
-        <p className="set-note">No disk copy: the app is served without its local server, so everything lives only in this browser.</p>
+        <>
+          <p className="set-note">No disk copy: the app is served without its local server, so everything lives only in this browser.</p>
+          <div className="data-actions">
+            <Button size="sm" variant="ghost" icon={Copy} onClick={() => void onCopyDiag()} data-tip="Copy runtime capabilities, host diagnostics, and storage status (no secrets).">
+              Copy diagnostics
+            </Button>
+          </div>
+        </>
       ) : (
         <>
           <dl className="data-rows">
@@ -89,7 +107,7 @@ export function DataSummary() {
           </dl>
           <p className="set-note">Saved in <code className="data-path">{disk.path}</code>. That folder holds only your work: deleting it does not break the app (it starts empty).</p>
           <div className="data-actions">
-            <Button size="sm" variant="ghost" icon={Download} onClick={() => { window.location.href = '/x/store/export'; }} data-tip="Media, chats, designs, nodes and settings. API keys are left out.">
+            <Button size="sm" variant="ghost" icon={Download} onClick={() => { window.location.href = hostUrl('/x/store/export'); }} data-tip="Media, chats, designs, nodes and settings. API keys are left out.">
               Download all as ZIP
             </Button>
             <Button
@@ -102,6 +120,9 @@ export function DataSummary() {
               data-tip="Restore chats, designs, nodes and media from an OGS backup ZIP. Current data is backed up first."
             >
               Import ZIP
+            </Button>
+            <Button size="sm" variant="ghost" icon={Copy} onClick={() => void onCopyDiag()} data-tip="Copy runtime capabilities, host diagnostics, and storage status (no secrets).">
+              Copy diagnostics
             </Button>
             <input ref={fileRef} type="file" accept=".zip,application/zip" hidden aria-label="Choose backup ZIP" onChange={onFilePick} />
           </div>

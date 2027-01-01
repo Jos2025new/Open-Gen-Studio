@@ -5,8 +5,10 @@ export default [
     what: 'La página no tiene claves: marcador ogs:****1234; el servidor (llavero o keys.json) las añade en /x/store/proxy a una lista cerrada de hosts.',
     sides: [
       ['src/lib/providerFetch.ts', "headers.set('X-OGS-Target', url.href);"],
-      ['src/lib/providerFetch.ts', "'api.fal.ai': 'fal',"],
-      ['server/provider-proxy.js', "'api.fal.ai': 'fal',"],
+      ['shared/host-policy.json', '"api.fal.ai": "fal"'],
+      ['src/lib/providerFetch.ts', 'hostPolicy.keyedHosts'],
+      ['server/provider-proxy.js', 'HOST_POLICY.keyedHosts'],
+      ['src-tauri/src/host_loopback.rs', 'include_str!("../../shared/host-policy.json")'],
       ['server/provider-proxy.js', 'host not allowed'],
       ['server/local-store.js', "path === '/proxy' && req.method === 'POST'"],
       ['server/keys.js', "['store', '--label'"],
@@ -16,6 +18,6 @@ export default [
       ['src/engine/providers/llm.ts', 'await providerFetch(ENDPOINTS'],
       ['src/engine/providers/nanogptAudio.ts', 'await providerFetch(`${BASE}/v1/audio/speech`'],
     ],
-    tests: ['tests/provider-proxy.test.ts'],
+    tests: ['tests/provider-proxy.test.ts', 'tests/loopback-contract.test.ts'],
   },
 ];

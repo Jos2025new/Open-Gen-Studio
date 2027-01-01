@@ -1,17 +1,11 @@
 import { LOCAL_WRITE } from './disk';
+import { hostFetch } from './hostFetch';
+import hostPolicy from '../../shared/host-policy.json' with { type: 'json' };
 
 /**
- * Provider hosts whose calls carry an API key. With a stored key the page holds only a marker (`ogs:****1234`) and the
- * local server adds the real key (server/provider-proxy.js, which keeps its own copy of this list; a test compares them).
+ * Provider hosts whose calls carry an API key. Single source of truth: shared/host-policy.json.
  */
-export const KEYED_HOSTS: Record<string, string> = {
-  'api.fal.ai': 'fal',
-  'queue.fal.run': 'fal',
-  'openrouter.ai': 'openrouter',
-  'nano-gpt.com': 'nanogpt',
-  'api.atlascloud.ai': 'atlas',
-  'integrate.api.nvidia.com': 'nvidia',
-};
+export const KEYED_HOSTS: Record<string, string> = hostPolicy.keyedHosts;
 
 /** What the page keeps instead of a key. ASCII: it can travel in a header. */
 export const KEY_MARKER = 'ogs:';
@@ -25,6 +19,7 @@ const MARKED = /(^|\s)ogs:\*{4}/;
  * other host) is a plain fetch, as before.
  */
 export function providerFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  if (input.startsWith('/x/')) return hostFetch(input, init);
   const headers = new Headers(init.headers);
   const auth = `${headers.get('authorization') ?? ''} ${headers.get('x-api-key') ?? ''}`;
   let url: URL | null = null;
@@ -37,5 +32,5 @@ export function providerFetch(input: string, init: RequestInit = {}): Promise<Re
   headers.set('X-OGS-Auth', '1');
   for (const [k, v] of Object.entries(LOCAL_WRITE)) headers.set(k, v);
   const { method: _m, headers: _h, ...rest } = init;
-  return fetch('/x/store/proxy', { ...rest, method: 'POST', headers, body: ['GET', 'HEAD'].includes((init.method ?? 'GET').toUpperCase()) ? undefined : init.body });
+  return hostFetch('/x/store/proxy', { ...rest, method: 'POST', headers, body: ['GET', 'HEAD'].includes((init.method ?? 'GET').toUpperCase()) ? undefined : init.body });
 }

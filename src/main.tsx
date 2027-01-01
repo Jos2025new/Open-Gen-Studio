@@ -71,10 +71,12 @@ import { installActiveKit } from './engine/activeKit';
 import { installDoneSignal } from './lib/doneSignal';
 import { installBoardAutoOpen } from './lib/studioBoard';
 import { watchAccessibility } from './lib/theme';
+import { installDiagnostics, markFirstRender } from './lib/diagnostics';
 import { installHomeAutoClose, installHomeKeyGuard } from './components/shell/homeGuard';
 
 installHomeKeyGuard();
 watchAccessibility();
+installDiagnostics();
 installHomeAutoClose();
 installBoardAutoOpen();
 installDoneNotice();
@@ -131,6 +133,7 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+markFirstRender();
 
 // Diagnostic bank is opt-in and checks sandbox origin before exposing any actions.
 if (import.meta.env.VITE_OGS_SANDBOX === '1' && location.port === '5183' && new URLSearchParams(location.search).has('bench')) void import('./lib/designerBench');

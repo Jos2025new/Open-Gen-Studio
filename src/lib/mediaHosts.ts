@@ -4,12 +4,15 @@
  * - Atlas/BytePlus/Alibaba storage by domain.
  * - NanoGPT's results bucket on Cloudflare R2 by its exact host only (not every R2 bucket).
  */
-const MEDIA_DOMAINS = /(^|\.)(volces\.com|bytepluses\.com|atlascloud\.ai|aliyuncs\.com)$/;
-const MEDIA_EXACT = new Set(['1582531d6020f89735962a5d51046adb.r2.cloudflarestorage.com']);
+import hostPolicy from '../../shared/host-policy.json' with { type: 'json' };
+
+const MEDIA_DOMAIN_LIST: readonly string[] = hostPolicy.mediaDomains;
+const MEDIA_EXACT = new Set<string>(hostPolicy.mediaExactHosts);
 
 export function mediaHostAllowed(hostname: string): boolean {
   const h = hostname.toLowerCase();
-  return MEDIA_DOMAINS.test(h) || MEDIA_EXACT.has(h);
+  if (MEDIA_EXACT.has(h)) return true;
+  return MEDIA_DOMAIN_LIST.some((d) => h === d || h.endsWith(`.${d}`));
 }
 
 /** A URL the relay may download: https, an allowed host and the default port (url.port is '' for 443), never an allowed host's other ports. */

@@ -1,0 +1,30 @@
+{
+  "keyedHosts": {
+    "api.fal.ai": "fal",
+    "queue.fal.run": "fal",
+    "openrouter.ai": "openrouter",
+    "nano-gpt.com": "nanogpt",
+    "api.atlascloud.ai": "atlas",
+    "integrate.api.nvidia.com": "nvidia"
+  },
+  "providers": [
+    "openrouter",
+    "fal",
+    "nanogpt",
+    "atlas",
+    "nvidia",
+    "langsearch",
+    "tavily",
+    "exa",
+    "consensus"
+  ],
+  "mediaDomains": [
+    "volces.com",
+    "bytepluses.com",
+    "atlascloud.ai",
+    "aliyuncs.com"
+  ],
+  "mediaExactHosts": [
+    "1582531d6020f89735962a5d51046adb.r2.cloudflarestorage.com"
+  ]
+}

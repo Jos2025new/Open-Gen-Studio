@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "capabilities_returns_policy_and_core_flags",
+      "method": "GET",
+      "path": "/x/capabilities",
+      "expectStatus": 200,
+      "expectJson": {
+        "hasPolicyHash": true,
+        "requiredFlags": ["proxy", "keys", "mediaRelay"]
+      }
+    },
+    {
+      "name": "diag_returns_counters_and_ring_buffer",
+      "method": "GET",
+      "path": "/x/diag",
+      "expectStatus": 200,
+      "expectJson": {
+        "hasUptimeMs": true,
+        "hasCounters": ["proxyOk", "proxyErr", "mediaOk", "mediaErr"],
+        "hasRecentEventsArray": true
+      }
+    },
+    {
+      "name": "keys_status_initial",
+      "method": "GET",
+      "path": "/x/store/keys",
+      "expectStatus": 200,
+      "expectJson": {
+        "hasProvidersMap": true
+      }
+    },
+    {
+      "name": "keys_put_unknown_provider_404",
+      "method": "PUT",
+      "path": "/x/store/keys/unknown-provider",
+      "headers": { "X-OGS": "1", "Content-Type": "application/json" },
+      "body": { "key": "sk-test-1234567890" },
+      "expectStatus": 404
+    },
+    {
+      "name": "keys_put_masks_secret",
+      "method": "PUT",
+      "path": "/x/store/keys/openrouter",
+      "headers": { "X-OGS": "1", "Content-Type": "application/json" },
+      "body": { "key": "sk-or-v1-test-secret-9876" },
+      "expectStatus": 200,
+      "expectJson": {
+        "mask": "ogs:****9876",
+        "mustNotContain": "sk-or-v1-test-secret-9876"
+      }
+    },
+    {
+      "name": "keys_delete_clears_secret",
+      "method": "DELETE",
+      "path": "/x/store/keys/openrouter",
+      "headers": { "X-OGS": "1" },
+      "expectStatus": 204
+    },
+    {
+      "name": "proxy_blocks_disallowed_host",
+      "method": "POST",
+      "path": "/x/store/proxy",
+      "headers": {
+        "X-OGS": "1",
+        "X-OGS-Target": "https://example.com/v1/models",
+        "X-OGS-Method": "GET"
+      },
+      "expectStatus": 403
+    },
+    {
+      "name": "proxy_blocks_plain_http",
+      "method": "POST",
+      "path": "/x/store/proxy",
+      "headers": {
+        "X-OGS": "1",
+        "X-OGS-Target": "http://openrouter.ai/api/v1/models",
+        "X-OGS-Method": "GET"
+      },
+      "expectStatus": 403
+    },
+    {
+      "name": "proxy_returns_401_when_key_missing",
+      "method": "POST",
+      "path": "/x/store/proxy",
+      "headers": {
+        "X-OGS": "1",
+        "X-OGS-Target": "https://openrouter.ai/api/v1/models",
+        "X-OGS-Method": "GET",
+        "X-OGS-Auth": "1"
+      },
+      "expectStatus": 401
+    },
+    {
+      "name": "media_blocks_disallowed_host",
+      "method": "GET",
+      "path": "/x/media?url=https%3A%2F%2Fexample.com%2Fimage.png",
+      "expectStatus": 403
+    },
+    {
+      "name": "media_blocks_loopback_ssrf",
+      "method": "GET",
+      "path": "/x/media?url=http%3A%2F%2F127.0.0.1%2Fsecret",
+      "expectStatus": 403
+    }
+  ]
+}

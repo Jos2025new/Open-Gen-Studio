@@ -9,6 +9,9 @@ import { localStore } from './local-store.js';
 import { brandExport } from './brand-export.js';
 import { mediaRelayMiddleware, staticProxyMiddleware } from './media-relay.mjs';
 import { webResearchPlugin } from './web-research.mjs';
+import { markHostReady } from './host-diag.mjs';
+
+const BOOT_START = Date.now();
 
 const HERE = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const ROOT = resolve(process.env.OGS_ROOT || join(HERE, '..'));
@@ -95,6 +98,7 @@ export function startStandaloneServer({ root = ROOT, distDir = DIST_DIR, dataDir
     server.listen(port, '127.0.0.1', () => {
       const addr = server.address();
       const boundPort = typeof addr === 'object' && addr ? addr.port : port;
+      markHostReady(Date.now() - BOOT_START);
       resolveStart({ server, port: boundPort, url: `http://127.0.0.1:${boundPort}`, distDir });
     });
   });

@@ -1,5 +1,6 @@
 // Shared media-relay and static-proxy middlewares for both Vite dev/preview and standalone Node server.
 import { HOST_NOT_ALLOWED, TOO_MANY_REDIRECTS, mediaUrlAllowed, nextHop } from '../src/lib/mediaHosts.ts';
+import { recordDiagEvent } from './host-diag.mjs';
 
 export const PROXY_PREFIXES = [
   ['/x/atlas-static', 'https://static.atlascloud.ai'],
@@ -64,20 +65,35 @@ export async function mediaRelayMiddleware(req, res, next) {
   const target = new URL(reqUrl, 'http://local').searchParams.get('url') ?? '';
   let url;
   try { url = new URL(target); } catch { res.statusCode = 400; return res.end('bad url'); }
-  if (!mediaUrlAllowed(url)) { res.statusCode = 403; return res.end(HOST_NOT_ALLOWED); }
+  if (!mediaUrlAllowed(url)) {
+    recordDiagEvent({ op: 'media', kind: 'error', code: 'host_not_allowed', status: 403 });
+    res.statusCode = 403;
+    return res.end(HOST_NOT_ALLOWED);
+  }
 
   // Redirects are followed manually so every hop passes the same https + allow-list check.
+  const startedAt = Date.now();
   const signal = AbortSignal.timeout(30_000);
   let upstream = await fetch(url, { method: req.method, redirect: 'manual', signal }).catch(() => null);
   for (let hop = 1; upstream && upstream.status >= 300 && upstream.status < 400 && upstream.headers.get('location'); hop++) {
     const step = nextHop(url, upstream.headers.get('location'), hop);
-    if ('tooMany' in step) { res.statusCode = 508; return res.end(TOO_MANY_REDIRECTS); }
-    if ('refused' in step) { res.statusCode = 403; return res.end(`${HOST_NOT_ALLOWED}: ${step.refused}`); }
+    if ('tooMany' in step) {
+      recordDiagEvent({ op: 'media', kind: 'error', code: 'too_many_redirects', status: 508, ms: Date.now() - startedAt });
+      res.statusCode = 508;
+      return res.end(TOO_MANY_REDIRECTS);
+    }
+    if ('refused' in step) {
+      recordDiagEvent({ op: 'media', kind: 'error', code: 'redirect_refused', status: 403, ms: Date.now() - startedAt });
+      res.statusCode = 403;
+      return res.end(`${HOST_NOT_ALLOWED}: ${step.refused}`);
+    }
     url = step.url;
     upstream = await fetch(url, { method: req.method, redirect: 'manual', signal }).catch(() => null);
   }
   if (!upstream?.ok) {
-    res.statusCode = upstream?.status ?? 502;
+    const status = upstream?.status ?? 502;
+    recordDiagEvent({ op: 'media', kind: 'error', code: 'upstream_failed', status, ms: Date.now() - startedAt });
+    res.statusCode = status;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.end('upstream failed');
   }
@@ -108,6 +124,7 @@ export async function mediaRelayMiddleware(req, res, next) {
   res.setHeader('Content-Type', SAFE_MEDIA_CT.test(type) ? type : 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', 'sandbox');
+  recordDiagEvent({ op: 'media', kind: 'ok', code: 'relay', status: 200, ms: Date.now() - startedAt });
   res.end(body ?? undefined);
 }
 

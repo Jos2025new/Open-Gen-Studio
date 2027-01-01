@@ -2,16 +2,10 @@
 // /x/store/proxy with the real target in X-OGS-Target (and X-OGS-Method); the server adds the provider's key by host and
 // relays the answer as it came (status, error text, streamed body). Closed list of hosts: not an open proxy.
 import { Readable } from 'node:stream';
+import { HOST_POLICY, recordDiagEvent } from './host-diag.mjs';
 
-/** host → provider whose key it takes. Exact hosts only; keep in step with src/lib/providerHosts.ts (a test compares them). */
-export const KEYED_HOSTS = {
-  'api.fal.ai': 'fal',
-  'queue.fal.run': 'fal',
-  'openrouter.ai': 'openrouter',
-  'nano-gpt.com': 'nanogpt',
-  'api.atlascloud.ai': 'atlas',
-  'integrate.api.nvidia.com': 'nvidia',
-};
+/** host → provider whose key it takes. Single source of truth: shared/host-policy.json. */
+export const KEYED_HOSTS = HOST_POLICY.keyedHosts;
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']);
 /** Request headers the server sets itself or must never carry on: the page's own auth, cookies, origin and local markers. */
@@ -119,6 +113,7 @@ export async function handleProxy(req, res, keys, opts = {}) {
   const startedAt = Date.now();
   const logFn = typeof opts?.onLog === 'function' ? opts.onLog : (entry) => console.warn('[provider-proxy]', JSON.stringify(entry));
   const emitError = (provider, host, status, cause) => {
+    recordDiagEvent({ op: 'proxy', kind: 'error', code: `${provider || 'unknown'}:${String(cause ?? '').slice(0, 40)}`, status, ms: Date.now() - startedAt });
     try {
       logFn({
         event: 'proxy-error',
@@ -175,6 +170,8 @@ export async function handleProxy(req, res, keys, opts = {}) {
   }
   if (upstream.status >= 400) {
     emitError(provider, target.hostname, upstream.status, `http ${upstream.status}`);
+  } else {
+    recordDiagEvent({ op: 'proxy', kind: 'ok', code: provider, status: upstream.status, ms: Date.now() - startedAt });
   }
   res.statusCode = upstream.status;
   upstream.headers.forEach((v, k) => { if (!DROP_RESPONSE.test(k)) res.setHeader(k, v); });

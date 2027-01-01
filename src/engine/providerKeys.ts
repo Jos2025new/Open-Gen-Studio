@@ -1,5 +1,6 @@
 import { isKeyMarker, KEY_MARKER } from '../lib/providerFetch';
 import { LOCAL_WRITE } from '../lib/disk';
+import { hostFetch } from '../lib/hostFetch';
 import { setSettings, useStore } from '../store/store';
 import type { KeyProviderId } from './types';
 import { useSyncExternalStore } from 'react';
@@ -30,11 +31,11 @@ export async function saveKey(p: KeyProviderId, value: string, opts?: { source?:
   const source = opts?.source ?? 'keyring';
   try {
     if (!v) {
-      const r = await fetch(`/x/store/keys/${p}`, { method: 'DELETE', headers: LOCAL_WRITE });
+      const r = await hostFetch(`/x/store/keys/${p}`, { method: 'DELETE', headers: LOCAL_WRITE });
       if (!r.ok) throw new Error('delete');
       return setKey(p, '');
     }
-    const r = await fetch(`/x/store/keys/${p}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE }, body: JSON.stringify({ key: v }) });
+    const r = await hostFetch(`/x/store/keys/${p}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE }, body: JSON.stringify({ key: v }) });
     if (!r.ok) throw new Error('put');
     const j = (await r.json()) as { mask: string; warning?: string };
     setKey(p, j.mask, source);
@@ -50,7 +51,7 @@ export async function syncKeys(): Promise<void> {
   const startGen = keyOpGen;
   let server: { providers: Record<string, { set: boolean; last4?: string }>; warning?: string };
   try {
-    const r = await fetch('/x/store/keys', { cache: 'no-store' });
+    const r = await hostFetch('/x/store/keys', { cache: 'no-store' });
     if (!r.ok) return;
     server = await r.json();
   } catch { return; }
@@ -60,7 +61,7 @@ export async function syncKeys(): Promise<void> {
   for (const p of PROVIDERS) {
     const v = next[p];
     if (v && !isKeyMarker(v)) {
-      const r = await fetch(`/x/store/keys/${p}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE }, body: JSON.stringify({ key: v }) }).catch(() => null);
+      const r = await hostFetch(`/x/store/keys/${p}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE }, body: JSON.stringify({ key: v }) }).catch(() => null);
       if (r?.ok) next[p] = ((await r.json()) as { mask: string }).mask;
     } else if (server.providers[p]?.set) next[p] = `${KEY_MARKER}****${server.providers[p].last4 ?? ''}`;
     else if (isKeyMarker(v)) next[p] = '';
@@ -89,7 +90,7 @@ export interface EnvKeyCandidate {
 /** Probes allow-listed local environment variables without ever receiving secret values. */
 export async function probeEnvKeys(): Promise<{ ok: boolean; detected: EnvKeyCandidate[] }> {
   try {
-    const r = await fetch('/x/store/keys/env/probe', { method: 'POST', headers: LOCAL_WRITE, cache: 'no-store' });
+    const r = await hostFetch('/x/store/keys/env/probe', { method: 'POST', headers: LOCAL_WRITE, cache: 'no-store' });
     if (!r.ok) return { ok: false, detected: [] };
     const data = (await r.json()) as { detected?: EnvKeyCandidate[] };
     const detected = Array.isArray(data.detected)
@@ -108,7 +109,7 @@ export async function importEnvKeys(providers?: KeyProviderId[]): Promise<{
 }> {
   keyOpGen++;
   try {
-    const r = await fetch('/x/store/keys/env/import', {
+    const r = await hostFetch('/x/store/keys/env/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
       body: JSON.stringify(providers ? { providers } : {}),

@@ -8,8 +8,9 @@ import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'n
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join, resolve } from 'node:path';
+import { HOST_POLICY } from './host-diag.mjs';
 
-export const PROVIDERS = ['openrouter', 'fal', 'nanogpt', 'atlas', 'nvidia', 'langsearch', 'tavily', 'exa', 'consensus'];
+export const PROVIDERS = HOST_POLICY.providers;
 /** Closed allow-list of environment variable names checked by `Detect from environment`. */
 export const ENV_KEY_VARS = {
   openrouter: ['OPENROUTER_API_KEY'],

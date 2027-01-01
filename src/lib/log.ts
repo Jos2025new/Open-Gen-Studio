@@ -1,5 +1,6 @@
 import { safeData } from './debug';
 import { LOCAL_WRITE } from './disk';
+import { hostFetch } from './hostFetch';
 
 /*
  * A line per event that matters, in the app's own data folder (T5): the local dev/preview server appends it to
@@ -16,7 +17,7 @@ export function logEvent(kind: LogKind, data: Record<string, unknown>): void {
   const line = JSON.stringify({ at: new Date().toISOString(), kind, data: safeData(data) }).slice(0, 4000);
   chain = chain
     .then(() =>
-      fetch('/x/store/log', {
+      hostFetch('/x/store/log', {
         method: 'POST',
         body: line,
         headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },

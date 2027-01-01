@@ -10,6 +10,7 @@ import {
   setWebSearchMaxSources,
 } from '../../../engine/webResearch';
 import { LOCAL_WRITE } from '../../../lib/disk';
+import { hostFetch } from '../../../lib/hostFetch';
 import { toast } from '../../../store/store';
 import { Button } from '../../ui/primitives';
 import { SetGroup } from './SettingsRows';
@@ -76,7 +77,7 @@ export function WebSearchPluginsSection() {
   const refreshStatus = useCallback(async () => {
     const seq = ++statusSeqRef.current;
     try {
-      const r = await fetch('/x/store/keys', { cache: 'no-store' });
+      const r = await hostFetch('/x/store/keys', { cache: 'no-store' });
       if (!r.ok) return;
       const data: unknown = await r.json();
       if (seq !== statusSeqRef.current) return;
@@ -106,7 +107,7 @@ export function WebSearchPluginsSection() {
     setBusyId(id);
     statusSeqRef.current++;
     try {
-      const r = await fetch(`/x/store/keys/${id}`, {
+      const r = await hostFetch(`/x/store/keys/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
         body: JSON.stringify({ key: clean }),
@@ -135,7 +136,7 @@ export function WebSearchPluginsSection() {
     setBusyId(id);
     statusSeqRef.current++;
     try {
-      const r = await fetch(`/x/store/keys/${id}`, {
+      const r = await hostFetch(`/x/store/keys/${id}`, {
         method: 'DELETE',
         headers: LOCAL_WRITE,
       });
@@ -162,7 +163,7 @@ export function WebSearchPluginsSection() {
   const handleProbeEnv = async () => {
     setEnvState('scanning');
     try {
-      const r = await fetch('/x/store/keys/env/probe', {
+      const r = await hostFetch('/x/store/keys/env/probe', {
         method: 'POST',
         headers: LOCAL_WRITE,
         cache: 'no-store',
@@ -197,7 +198,7 @@ export function WebSearchPluginsSection() {
     setBusyId(targets.length === 1 ? targets[0] : 'env-all');
     statusSeqRef.current++;
     try {
-      const r = await fetch('/x/store/keys/env/import', {
+      const r = await hostFetch('/x/store/keys/env/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...LOCAL_WRITE },
         body: JSON.stringify({ providers: targets }),

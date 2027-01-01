@@ -14,6 +14,7 @@ import { handleHostAccounts } from './host-accounts.js';
 import { handleLocalGatewayProxy } from './local-gateway.js';
 import { createMcpBridge } from './mcp-bridge.js';
 import { handleProxy } from './provider-proxy.js';
+import { capabilitiesPayload, diagPayload } from './host-diag.mjs';
 import { recordLosses, recordsBody } from './save-guard.js';
 import { recordIndex } from './sqlite/delta-client.mjs';
 import { handleExport, handleImport, handleInfo, handleWipe } from './store-admin.js';
@@ -438,6 +439,24 @@ export function localStore(root = process.cwd(), dataDir = 'data') {
   }
 
   const middleware = (req, res, next) => {
+    const pathname = req.url ? req.url.split('?')[0] : '';
+    if (pathname === '/x/capabilities' || pathname === '/x/diag') {
+      if (!isLoopback(req.socket?.remoteAddress)) {
+        res.statusCode = 403;
+        res.setHeader('Content-Type', 'text/plain');
+        return res.end('only from this computer');
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.statusCode = 405;
+        res.setHeader('Content-Type', 'text/plain');
+        return res.end('method not allowed');
+      }
+      const payload = pathname === '/x/capabilities' ? capabilitiesPayload() : diagPayload();
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(payload));
+    }
     if (!req.url?.startsWith('/x/store/')) return next();
     handle(req, res).catch((err) => {
       res.statusCode = 500;
